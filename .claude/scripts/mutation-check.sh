@@ -1,0 +1,170 @@
+#!/usr/bin/env bash
+# mutation-check.sh — runs cargo-mutants on the changed lines and lists every mutant no test killed.
+#
+# Usage:
+#   mutation-check.sh [--base <commit>] [--all] [-p <package>] [-j N]   run in the foreground (often > 2 minutes)
+#   mutation-check.sh ... --detach    start in the background; prints "run=<dir>" and returns at once
+#   mutation-check.sh --wait [<dir>]  waits up to 100 s for the latest (or given) run; exit 5 if it still runs —
+#                                     then call --wait again. Never write your own wait loop.
+#
+# --base: diff base (default: merge-base of master and HEAD); uncommitted changes to tracked files count too.
+# --all: every mutant of the selected packages (gap backfill), not only the diff.
+# --ui [--display N]: also run the #[ignore]d window tests, on Xvfb :N (default 90). Needed whenever the diff touches
+#   startup wiring (main.rs, App::ui, data-dir resolution) that only the window test reaches.
+# Accepted survivors live in .claude/mutants/accepted.tsv: "<file>\t<mutation text>\t<reason>" — the mutation text is
+# the part of cargo-mutants' line after "file:line:col: ", so line shifts don't break entries. The reason names the
+# input that cannot tell the mutant apart. Accepted mutants still run but are reported separately.
+#
+# Builds run in copies under $TARGET_DIR/mutants-tmp (host disk), with CARGO_TARGET_DIR unset so parallel jobs do
+# not share a target dir. Without --ui, window tests (#[ignore]) are not run.
+#
+# Last line: "mutation-check: OK (<n> caught, ...)" or "mutation-check: FAILED (<n> survivors)" or "... INCOMPLETE".
+# Exit codes: 0 no unaccepted survivors, 1 survivors, 2 incomplete (baseline failed, tool missing),
+#             3 usage error, 5 still running (--wait).
+
+set -u
+# shellcheck source=lib/common.sh
+source "$(dirname "$0")/lib/common.sh"
+cd "$ROOT" || exit 3
+
+ACCEPTED="$ROOT/.claude/mutants/accepted.tsv"
+RUNS="$LOG_DIR/mutants"
+mkdir -p "$RUNS"
+
+base=""
+all=0
+detach=0
+wait_run=""
+waiting=0
+jobs=3
+ui=0
+display="$DISPLAY_VERIFY"
+packages=()
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --base) shift; base="${1:-}" ;;
+    --all) all=1 ;;
+    -p) shift; packages+=("${1:-}") ;;
+    -j) shift; jobs="${1:-3}" ;;
+    --ui) ui=1 ;;
+    --display) shift; display="${1:-}" ;;
+    --detach) detach=1 ;;
+    --wait) waiting=1; if [ -n "${2:-}" ] && [ "${2#-}" = "$2" ]; then shift; wait_run="$1"; fi ;;
+    -h|--help) sed -n '2,24p' "$0"; exit 0 ;;
+    *) echo "mutation-check: unknown argument $1"; exit 3 ;;
+  esac
+  shift
+done
+
+# Prints the digest of a finished run directory and exits with the run's verdict.
+summarize() {
+  local run="$1" out="$1/mutants.out" status
+  status="$(cat "$run/exit" 2>/dev/null || echo 2)"
+  if [ ! -d "$out" ]; then
+    tail -20 "$run/log"
+    echo "mutation-check: INCOMPLETE (no results; log: $run/log)"
+    exit 2
+  fi
+  local caught missed timeout unviable
+  caught=$(grep -c . "$out/caught.txt" 2>/dev/null || true)
+  timeout=$(grep -c . "$out/timeout.txt" 2>/dev/null || true)
+  unviable=$(grep -c . "$out/unviable.txt" 2>/dev/null || true)
+  missed=$(grep -c . "$out/missed.txt" 2>/dev/null || true)
+  local survivors=() accepted_hits=()
+  while IFS= read -r line; do
+    [ -n "$line" ] || continue
+    local file text
+    file="${line%%:*}"
+    text="$(printf '%s' "$line" | sed -E 's/^[^:]+:[0-9]+:[0-9]+: //')"
+    if [ -f "$ACCEPTED" ] && awk -F'\t' -v f="$file" -v t="$text" '$1 == f && $2 == t {found=1} END {exit !found}' "$ACCEPTED"; then
+      accepted_hits+=("$line")
+    else
+      survivors+=("$line")
+    fi
+  done < <(cat "$out/missed.txt" "$out/timeout.txt" 2>/dev/null)
+  echo "run=$run"
+  echo "caught=${caught:-0} missed=${missed:-0} timeout=${timeout:-0} unviable=${unviable:-0} accepted=${#accepted_hits[@]}"
+  if grep -qE 'baseline.*fail|FAILED in an unmutated tree' "$run/log"; then
+    grep -E -A5 'FAILED in an unmutated tree|baseline' "$run/log" | head -20
+    echo "mutation-check: INCOMPLETE (the unmutated tree fails its tests)"
+    exit 2
+  fi
+  if [ "$status" -ne 0 ] && [ "$status" -ne 2 ] && [ "$status" -ne 3 ]; then
+    # cargo-mutants: 0 all caught, 2 missed mutants, 3 timeouts; anything else is a tool or build problem.
+    tail -15 "$run/log"
+    echo "mutation-check: INCOMPLETE (cargo-mutants exited $status)"
+    exit 2
+  fi
+  if [ "${#survivors[@]}" -gt 0 ]; then
+    echo "--- survivors (kill with a sharper test, remove dead code, or accept with a reason) ---"
+    printf '%s\n' "${survivors[@]}"
+    echo "mutation-check: FAILED (${#survivors[@]} survivors)"
+    exit 1
+  fi
+  echo "mutation-check: OK (${caught:-0} caught, ${unviable:-0} unviable, ${#accepted_hits[@]} accepted)"
+  exit 0
+}
+
+if [ "$waiting" -eq 1 ]; then
+  [ -n "$wait_run" ] || wait_run="$(readlink "$RUNS/latest" 2>/dev/null || true)"
+  [ -d "$wait_run" ] || { echo "mutation-check: no run to wait for"; exit 3; }
+  for _ in $(seq 1 50); do
+    [ -f "$wait_run/exit" ] && summarize "$wait_run"
+    sleep 2
+  done
+  echo "run=$wait_run"
+  grep -oE '[0-9]+/[0-9]+ mutants tested' "$wait_run/log" 2>/dev/null | tail -1
+  echo "mutation-check: still running (call --wait again)"
+  exit 5
+fi
+
+cargo mutants --version >/dev/null 2>&1 || { echo "mutation-check: INCOMPLETE (run setup-tools.sh)"; exit 2; }
+cargo nextest --version >/dev/null 2>&1 || { echo "mutation-check: INCOMPLETE (run setup-tools.sh)"; exit 2; }
+
+run="$RUNS/$(date +%Y%m%d-%H%M%S)"
+mkdir -p "$run" "$TARGET_DIR/mutants-tmp"
+ln -sfn "$run" "$RUNS/latest"
+
+# --test-workspace: a mutant in one crate is also tested by the crates depending on it.
+# --minimum-test-timeout: longer than the window test's own 30 s deadline, so a missing window is a failure, not a
+# timeout.
+args=(mutants --test-tool nextest --test-workspace=true --minimum-test-timeout 60 --jobs "$jobs" --output "$run"
+  --no-shuffle)
+if [ "${#packages[@]}" -gt 0 ]; then
+  for p in "${packages[@]}"; do args+=(--package "$p"); done
+else
+  args+=(--workspace)
+fi
+if [ "$all" -eq 0 ]; then
+  [ -n "$base" ] || base="$(git merge-base master HEAD)"
+  git diff "$base" -- '*.rs' > "$run/diff.patch"
+  if [ ! -s "$run/diff.patch" ]; then
+    echo "mutation-check: no Rust changes against $base"
+    echo "mutation-check: OK (nothing to mutate)"
+    exit 0
+  fi
+  args+=(--in-diff "$run/diff.patch")
+  echo "base=$base"
+fi
+
+ui_env=()
+if [ "$ui" -eq 1 ]; then
+  "$ROOT/.claude/scripts/setup-display.sh" "$display" >/dev/null || { echo "mutation-check: INCOMPLETE (display)"; exit 2; }
+  args+=(--cargo-test-arg=--run-ignored=all)
+  ui_env=(-u WAYLAND_DISPLAY DISPLAY=":$display" LIBGL_ALWAYS_SOFTWARE=1)
+  echo "ui=:$display"
+fi
+
+runner() {
+  env -u CARGO_TARGET_DIR "${ui_env[@]}" TMPDIR="$TARGET_DIR/mutants-tmp" cargo "${args[@]}" >"$run/log" 2>&1
+  echo $? > "$run/exit"
+}
+
+if [ "$detach" -eq 1 ]; then
+  runner </dev/null >/dev/null 2>&1 &
+  echo "run=$run"
+  echo "mutation-check: started in the background; call --wait"
+  exit 0
+fi
+runner
+summarize "$run"

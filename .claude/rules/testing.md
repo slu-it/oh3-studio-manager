@@ -14,7 +14,8 @@ Implementers: read this before planning tests, not only when a test file opens.
 - A fix starts with a test that fails on the unfixed code.
 - After the last commit of a package run `.claude/scripts/mutation-check.sh`; every survivor is killed by a better
   test, removed as dead code, or accepted in `.claude/mutants/accepted.tsv` with the input that cannot tell it apart.
-  "No test reaches it" is a gap, not an equivalence.
+  "No test reaches it" is a gap, not an equivalence. Add `--ui` when the diff touches startup wiring (`main.rs`,
+  `App::ui`, data-dir resolution).
 - Lowest level first: logic in `oh3-core` or plain functions; views get one egui_kittest test per view→logic call.
   Window tests (`crates/*/tests/window_*.rs`, `#[ignore]`) only for what needs a real window.
 - Grep for the function and the asserted message before adding a test; extend the existing one. Same test with other

@@ -79,6 +79,24 @@ mod tests {
     }
 
     #[test]
+    fn error_heading_sits_a_quarter_down_the_window() {
+        rust_i18n::set_locale("de");
+        let mut harness = Harness::builder().with_size(egui::vec2(800.0, 600.0)).build_ui_state(
+            |ui, app: &mut OH3App| app.show(ui),
+            OH3App::new(Startup::Failed(too_new())),
+        );
+        harness.run();
+
+        let top = harness
+            .get_by_label("Die Datenbank kann nicht geöffnet werden")
+            .rect()
+            .top();
+
+        // A quarter of the panel's height below its top margin: visible, and not glued to the top edge.
+        assert!((130.0..=170.0).contains(&top), "heading top at {top}");
+    }
+
+    #[test]
     fn ready_window_shows_no_error() {
         let tmp = tempfile::tempdir().unwrap();
         let db = Database::open_in(tmp.path()).unwrap();
