@@ -5,7 +5,7 @@
 | Crate | Kind | Responsibility | May depend on |
 |---|---|---|---|
 | `oh3-core` | lib | Toolkit-free model and logic: commands in, state out. No egui, no SQLite, no I/O. | – |
-| `oh3-storage` | lib | Data directory resolution, SQLite connection, schema migrations. | – |
+| `oh3-storage` | lib | Data directory resolution, SQLite connection, schema migrations. | `oh3-core` (when it needs model types) |
 | `oh3-app` | bin `oh3-studio-manager` | egui views (thin adapters), i18n strings, wiring of core and storage, startup. | `oh3-core`, `oh3-storage` |
 
 Direction: `oh3-app` → (`oh3-core`, `oh3-storage`). Library crates never depend on `oh3-app` or on a GUI crate.

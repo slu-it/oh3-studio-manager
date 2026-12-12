@@ -7,7 +7,7 @@
 
 The model/view split is the foundation for testing without a display, so it should exist from day one. Builds run
 both in the Linux agent sandbox and natively on the user's Mac, on the same mounted working tree. The sandbox
-overlay has 19 GB; the host disk has far more.
+overlay has 20 GB (19 GB free at the start); the host disk has far more.
 
 ## Decision
 

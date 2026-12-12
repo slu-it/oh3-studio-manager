@@ -24,10 +24,6 @@ view→logic connection that fails when that call is removed. Window tests only 
 
 - `verify.sh --ui` starts Xvfb display :90 (`setup-display.sh`, which installs Xvfb, openbox, xdotool, ImageMagick,
   Mesa) and runs `crates/*/tests/window_*.rs` one at a time.
-- The sandbox sets `WAYLAND_DISPLAY` without a compositor: anything starting the app must unset it (the scripts and
-  the window test do).
-- Global state such as the i18n locale is safe to set in a test only because nextest runs each test in its own
-  process. Use `verify.sh`, not `cargo test`.
 
 ## Fakes
 

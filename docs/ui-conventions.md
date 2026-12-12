@@ -10,7 +10,7 @@
   light value. Colours are verified only in the real app, in both themes.
 
 ## Long-running work
-- Blocking I/O and heavy work never run in `update()`/`ui()`. Run them on a worker thread and send results back via a
+- Blocking I/O and heavy work never run in `ui()`. Run them on a worker thread and send results back via a
   channel, then `ctx.request_repaint()`.
 
 ## Storing state
