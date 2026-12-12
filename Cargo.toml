@@ -1,0 +1,47 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+publish = false
+authors = ["OH3 Studios"]
+repository = "https://github.com/slu-it/oh3-studio-manager"
+
+# Versions live only here; member crates use `name.workspace = true`.
+# Every dependency has a row in docs/architecture.md.
+[workspace.dependencies]
+oh3-core = { path = "crates/oh3-core" }
+oh3-storage = { path = "crates/oh3-storage" }
+
+# Test-only
+rstest = "0.29.1"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_debug_implementations = "warn"
+unreachable_pub = "warn"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+unwrap_used = "warn"
+expect_used = "warn"
+dbg_macro = "warn"
+todo = "warn"
+print_stdout = "warn"
+module_name_repetitions = "allow"
+must_use_candidate = "allow"
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "symbols"

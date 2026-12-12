@@ -20,3 +20,4 @@ Every external dependency has a row here (versions live in the workspace `Cargo.
 
 | Dependency | Used by | Why |
 |---|---|---|
+| `rstest` | all (dev) | Parameterized tests instead of copied tests. |

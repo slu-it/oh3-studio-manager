@@ -1,0 +1,20 @@
+[package]
+name = "oh3-app"
+description = "OH3 Studio Manager desktop application"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "oh3-studio-manager"
+path = "src/main.rs"
+
+[dependencies]
+oh3-core.workspace = true
+oh3-storage.workspace = true
+
+[lints]
+workspace = true

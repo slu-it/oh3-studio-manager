@@ -1,0 +1,17 @@
+[package]
+name = "oh3-core"
+description = "Toolkit-free model and logic of OH3 Studio Manager"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+
+[dev-dependencies]
+rstest.workspace = true
+
+[lints]
+workspace = true

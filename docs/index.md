@@ -19,6 +19,7 @@ Grep this file for your task's words; open only matching docs. Row format:
 |---|---|---|---|
 | [Template](adr/template.md) | Template for new ADRs | adr, template | |
 | [0001 Agent workflow](adr/0001-agent-workflow.md) | Orchestrator plus Sonnet/Opus roles, docs index as memory, red before green, scripts over prose | agents, roles, review, workflow, mutation, docs | process-lessons |
+| [0002 Workspace layout](adr/0002-workspace-layout.md) | Crate split core/storage/app, toolchain pin, nextest, sandbox CARGO_TARGET_DIR | workspace, crates, toolchain, nextest, target dir, lints | architecture |
 
 ## Features
 

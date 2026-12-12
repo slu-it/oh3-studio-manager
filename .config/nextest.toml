@@ -1,0 +1,27 @@
+# cargo-nextest configuration. Profiles: default (local), ci (GitHub Actions, JUnit), ui (window tests on Xvfb).
+
+[profile.default]
+slow-timeout = { period = "30s", terminate-after = 4 }
+
+[profile.ci]
+fail-fast = false
+retries = 0
+slow-timeout = { period = "60s", terminate-after = 5 }
+
+[profile.ci.junit]
+path = "junit.xml"
+store-success-output = false
+store-failure-output = true
+
+[profile.ui]
+# Window tests share one X display: run them one at a time.
+test-threads = 1
+slow-timeout = { period = "60s", terminate-after = 3 }
+
+[profile.ui-ci]
+inherits = "ui"
+fail-fast = false
+
+[profile.ui-ci.junit]
+path = "junit-ui.xml"
+store-failure-output = true
