@@ -15,7 +15,8 @@ set -u
 source "$(dirname "$0")/lib/common.sh"
 cd "$ROOT" || exit 2
 
-running="$(ps -eo pid,args | grep -E '[c]argo(-[a-z]+)? (build|test|nextest|clippy|mutants|run|doc|check)' || true)"
+# By process name, never by command line (a command-line grep can match the caller's own shell).
+running="$(ps -eo pid,comm | awk '$2 ~ /^(cargo|cargo-nextest|cargo-mutants|rustc|clippy-driver)$/' || true)"
 if [ -n "$running" ]; then
   echo "full-build: refused, cargo is running:"
   echo "$running"
@@ -37,14 +38,24 @@ step "verify (fmt check, clippy, tests)" "$ROOT/.claude/scripts/verify.sh" --no-
 if [ "${1:-}" != "--no-ui" ]; then
   step "window tests" "$ROOT/.claude/scripts/verify.sh" --ui --display "$DISPLAY_FULL_BUILD"
 fi
+# shellcheck disable=SC2317  # functions below are called through step()
 doc() {
-  RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked >"$LOG_DIR/full-build-doc.log" 2>&1 \
-    && echo "doc: OK" || { grep -E -A5 '^(error|warning)' "$LOG_DIR/full-build-doc.log" | head -30; return 1; }
+  if RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked >"$LOG_DIR/full-build-doc.log" 2>&1; then
+    echo "doc: OK"
+  else
+    grep -E -A5 '^(error|warning)' "$LOG_DIR/full-build-doc.log" | head -30
+    return 1
+  fi
 }
 step "cargo doc" doc
 step "docs index" "$ROOT/.claude/scripts/check-docs-index.sh"
 if command -v shellcheck >/dev/null 2>&1; then
-  shell() { shellcheck -x "$ROOT"/.claude/scripts/*.sh "$ROOT"/packaging/*.sh 2>/dev/null && echo "shellcheck: OK"; }
+  # shellcheck disable=SC2317
+  shell() {
+    local files=("$ROOT"/.claude/scripts/*.sh)
+    [ -d "$ROOT/packaging" ] && files+=("$ROOT"/packaging/*.sh)
+    shellcheck -x -P SCRIPTDIR "${files[@]}" && echo "shellcheck: OK"
+  }
   step "shellcheck" shell
 else
   echo "=== shellcheck: not installed (sudo apt-get install -y shellcheck), skipped"

@@ -17,12 +17,20 @@ oh3-core = { path = "crates/oh3-core" }
 oh3-storage = { path = "crates/oh3-storage" }
 
 dirs = "7.0.0"
+eframe = "0.38.0"
+egui = "0.38.0"
+rust-i18n = "4.2.4"
+sys-locale = "0.3.2"
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 rusqlite = { version = "0.44.0", features = ["bundled"] }
 thiserror = "2.0.21"
 
 # Test-only
 rstest = "0.29.1"
 tempfile = "3.27.0"
+egui_kittest = "0.38.0"
+toml = "1.2.3"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

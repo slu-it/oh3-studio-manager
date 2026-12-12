@@ -25,3 +25,9 @@ Every external dependency has a row here (versions live in the workspace `Cargo.
 | `dirs` | `oh3-storage` | The OS per-user data directory (`~/Library/Application Support`, `$XDG_DATA_HOME`). |
 | `thiserror` | `oh3-storage` | Typed errors in library crates. |
 | `tempfile` | `oh3-storage` (dev) | Temp dirs in tests; never the user's real data dir. |
+| `eframe`, `egui` | `oh3-app` | GUI toolkit and native window/renderer (wgpu) (ADR 0004). |
+| `rust-i18n` | `oh3-app` | German/English strings from `locales/app.toml` via `t!` (ADR 0005). |
+| `sys-locale` | `oh3-app` | The OS language at startup (ADR 0005). |
+| `tracing`, `tracing-subscriber` | `oh3-app` | Logging to stderr, filtered by `RUST_LOG`. |
+| `egui_kittest` | `oh3-app` (dev) | Headless view tests through the AccessKit tree (ADR 0006). |
+| `toml` | `oh3-app` (dev) | Parses the locale file in the completeness test. |

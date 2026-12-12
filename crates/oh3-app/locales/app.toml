@@ -1,0 +1,11 @@
+# All user-visible strings (rust-i18n locale file format version 2: every key holds each language side by side).
+# Every key needs both `de` and `en`; a unit test enforces it. Placeholders: %{name}.
+_version = 2
+
+[window]
+title = { de = "OH3 Studio Manager", en = "OH3 Studio Manager" }
+
+[startup.db_error]
+title = { de = "Die Datenbank kann nicht geöffnet werden", en = "The database cannot be opened" }
+too_new = { de = "Die Datenbank %{path} stammt von einer neueren Version von OH3 Studio Manager. Bitte installieren Sie die neueste Version. Die Datei wurde nicht verändert.", en = "The database %{path} was written by a newer version of OH3 Studio Manager. Please install the latest version. The file was not changed." }
+generic = { de = "Beim Öffnen der Datenbank ist ein Fehler aufgetreten. Die Daten wurden nicht verändert. Technische Details:", en = "An error occurred while opening the database. No data was changed. Technical details:" }
