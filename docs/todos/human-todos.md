@@ -3,6 +3,12 @@
 Checks and decisions only the user can do (macOS, packaging, signing, real hardware). Newest section first.
 Tick a box when done, or write a note under the item; notes become bug reports for the next round.
 
+## 2026-12-13 — local-dev.sh
+
+- [ ] On the Mac: `./local-dev.sh` opens the window; the data lands in `tmp/dev-data`, not in Application Support.
+- [ ] `brew install watchexec`, then `./local-dev.sh --watch`: saving a `.rs` file closes and reopens the window;
+      Ctrl-C stops everything. Note whether the restart time is acceptable.
+
 ## 2026-12-12 — Bootstrap round
 
 ### CI and release (never ran: the sandbox cannot run GitHub Actions)
