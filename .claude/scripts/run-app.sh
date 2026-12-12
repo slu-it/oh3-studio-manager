@@ -88,7 +88,7 @@ pid=$!
 
 window=""
 for _ in $(seq 1 100); do
-  window="$(DISPLAY=":$display" xdotool search --pid "$pid" --name "OH3 Studio Manager" 2>/dev/null | head -1)"
+  window="$(DISPLAY=":$display" xdotool search --all --pid "$pid" --name '^OH3 Studio Manager$' 2>/dev/null | head -1)"
   [ -n "$window" ] && break
   kill -0 "$pid" 2>/dev/null || break
   sleep 0.2

@@ -43,7 +43,8 @@ fn wait_for_window(app: &mut App) -> bool {
     let start = Instant::now();
     while start.elapsed() < WINDOW_DEADLINE {
         let found = Command::new("xdotool")
-            .args(["search", "--pid", &pid, "--name", "OH3 Studio Manager"])
+            // `--all`: xdotool ORs its conditions by default, which would match any process's window.
+            .args(["search", "--all", "--pid", &pid, "--name", "^OH3 Studio Manager$"])
             .output()
             .expect("xdotool is installed (setup-display.sh)");
         if found.status.success() && !found.stdout.is_empty() {
