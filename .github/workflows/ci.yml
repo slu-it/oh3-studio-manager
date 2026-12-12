@@ -1,0 +1,21 @@
+# CI: every push to master and every pull request. Master pushes also upload the packages (kept 7 days).
+name: ci
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    uses: ./.github/workflows/build.yml
+    with:
+      package: ${{ github.event_name == 'push' }}
+      include-sha: true

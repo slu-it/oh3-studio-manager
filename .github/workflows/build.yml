@@ -1,0 +1,182 @@
+# Reusable build: format, lint and test on Linux x86_64 and macOS arm64, optionally package.
+# Called by ci.yml (master, pull requests) and release.yml (tags). See docs/adr/0007-ci-packaging-release.md.
+name: build
+
+on:
+  workflow_call:
+    inputs:
+      package:
+        description: Build the three package artifacts after the tests pass
+        type: boolean
+        required: true
+      include-sha:
+        description: Put the first 7 characters of the commit into the package names
+        type: boolean
+        required: true
+    outputs:
+      version:
+        description: Workspace version, e.g. 0.1.0
+        value: ${{ jobs.meta.outputs.version }}
+      linux-name:
+        description: Base name of the Linux package (file is <name>.tar.gz, artifact has the same name)
+        value: ${{ jobs.meta.outputs.linux-name }}
+      macos-name:
+        description: Base name of the macOS packages (files are <name>.tar.gz and <name>.dmg, artifacts have the same names)
+        value: ${{ jobs.meta.outputs.macos-name }}
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  CARGO_TERM_COLOR: never
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  meta:
+    name: Names and version
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.names.outputs.version }}
+      linux-name: ${{ steps.names.outputs.linux-name }}
+      macos-name: ${{ steps.names.outputs.macos-name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install the pinned toolchain
+        run: rustup toolchain install
+      - name: Compute names
+        id: names
+        env:
+          INCLUDE_SHA: ${{ inputs.include-sha }}
+        run: |
+          version="$(packaging/version.sh)"
+          base="oh3-studio-manager-${version}"
+          if [ "$INCLUDE_SHA" = "true" ]; then base="${base}-${GITHUB_SHA::7}"; fi
+          {
+            echo "version=${version}"
+            echo "linux-name=${base}-linux-x86_64"
+            echo "macos-name=${base}-macos-arm64"
+          } | tee -a "$GITHUB_OUTPUT"
+
+  test:
+    name: Test (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux, os: ubuntu-24.04 }
+          - { name: macos, os: macos-15 }
+    env:
+      MACOSX_DEPLOYMENT_TARGET: ${{ matrix.name == 'macos' && '11.0' || '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install the pinned toolchain
+        run: |
+          rustup toolchain install
+          rustup show
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        with:
+          tool: cargo-nextest
+      - name: Prepare log folder
+        run: mkdir -p logs
+      - name: Format
+        run: cargo fmt --all -- --check 2>&1 | tee logs/fmt.log
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings 2>&1 | tee logs/clippy.log
+      - name: Tests
+        run: cargo nextest run --workspace --locked --profile ci 2>&1 | tee logs/nextest.log
+      - name: Install window test runtime (Linux)
+        if: matrix.name == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb xdotool mesa-vulkan-drivers libvulkan1 libegl1 libgl1-mesa-dri \
+            libxkbcommon-x11-0 libxcursor1 libxrandr2 libxi6
+      - name: Window tests (Linux, Xvfb)
+        if: matrix.name == 'linux'
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: |
+          xvfb-run -a cargo nextest run --workspace --locked --profile ui-ci --run-ignored only \
+            -E 'kind(test) and binary(/^window_/)' 2>&1 | tee logs/nextest-ui.log
+      - name: Packaging script tests (Linux)
+        if: matrix.name == 'linux'
+        run: packaging/test-packaging.sh 2>&1 | tee logs/test-packaging.log
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-reports-${{ matrix.name }}
+          path: |
+            target/nextest/ci/junit.xml
+            target/nextest/ui-ci/junit-ui.xml
+            logs/
+          if-no-files-found: warn
+          retention-days: 7
+
+  package-linux:
+    name: Package (linux)
+    if: inputs.package
+    needs: [meta, test]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install the pinned toolchain
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Build release binary
+        run: cargo build --release --locked --bin oh3-studio-manager
+      - name: Package
+        env:
+          NAME: ${{ needs.meta.outputs.linux-name }}
+        run: packaging/package-linux.sh target/release/oh3-studio-manager dist "$NAME"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ needs.meta.outputs.linux-name }}.tar.gz
+          path: dist/${{ needs.meta.outputs.linux-name }}.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+
+  package-macos:
+    name: Package (macos)
+    if: inputs.package
+    needs: [meta, test]
+    runs-on: macos-15
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install the pinned toolchain
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Build release binary
+        run: cargo build --release --locked --bin oh3-studio-manager
+      - name: Plain binary tarball
+        env:
+          NAME: ${{ needs.meta.outputs.macos-name }}
+        run: |
+          mkdir -p "dist/$NAME"
+          install -m 755 target/release/oh3-studio-manager "dist/$NAME/oh3-studio-manager"
+          tar -C dist -czf "dist/$NAME.tar.gz" "$NAME"
+          rm -rf "dist/$NAME"
+      - name: App bundle and dmg
+        env:
+          NAME: ${{ needs.meta.outputs.macos-name }}
+          VERSION: ${{ needs.meta.outputs.version }}
+        run: packaging/package-macos.sh target/release/oh3-studio-manager "$VERSION" dist "$NAME"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ needs.meta.outputs.macos-name }}.tar.gz
+          path: dist/${{ needs.meta.outputs.macos-name }}.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ needs.meta.outputs.macos-name }}.dmg
+          path: dist/${{ needs.meta.outputs.macos-name }}.dmg
+          if-no-files-found: error
+          retention-days: 7
