@@ -13,3 +13,4 @@ Add a row whenever a rule, hook or script is added because something went wrong.
 | 2026-12-12 | `xdotool search --pid P --name T` ORs conditions by default; the window test matched any window with the title. | `--all` and an anchored title in the window test and `run-app.sh`. |
 | 2026-12-12 | Mutation runs skipped `#[ignore]`d window tests, so startup wiring looked untested. | `mutation-check.sh --ui` runs them on Xvfb. |
 | 2026-12-12 | A review "Should" (busy timeout set too late) described no defect: rusqlite already defaults to 5 s. The test written for it could not fail and slept. | Measure a library's default before fixing a finding about it; delete tests that cannot fail. |
+| 2026-12-13 | An edited `locales/app.toml` did not rebuild the app: rust-i18n's build script watches its own crate only. Found while measuring `local-dev.sh --watch`. | `crates/oh3-app/build.rs` (`rerun-if-changed=locales`), ADR 0005. |
