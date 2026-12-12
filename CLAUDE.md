@@ -38,6 +38,6 @@ UI strings are German and English (rust-i18n); code, docs and commits are Englis
 ## Delegation
 - explorer (Sonnet) researches, spiker (Sonnet) measures foreign tools, implementer (Sonnet) builds from briefs in a
   worktree, reviewer (Opus) reviews every package and every main-session production fix. Subagents don't spawn
-  agents. Built-in Explore/Plan are refused by a hook.
+  agents. Built-in Explore, Plan and general-purpose agents are refused by a hook.
 - Load the `delegate` skill before handing work out. `/feature` plans a feature by asking. `/ci-failure` handles CI
   reports dropped into `tmp/`.

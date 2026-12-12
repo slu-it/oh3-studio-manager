@@ -1,2 +1,2 @@
 # Accepted surviving mutants: <file>\t<mutation text>\t<reason naming the input that cannot tell it apart>
-crates/oh3-app/src/app.rs	replace <impl eframe::App for OH3App>::ui with ()	One-line delegation to show(), which the kittest tests cover. With a Ready database the window is empty either way, so the window test (title, process alive, DB created) cannot tell it apart; the error path was checked by screenshot.
+crates/oh3-app/src/app.rs	replace <impl eframe::App for OH3App>::ui with ()	Gap, accepted: one-line delegation to show(), which the kittest tests cover. A failed startup would tell it apart, but only by its painted text, which the window test cannot read (xdotool); checked by screenshot of the error path. With a Ready database the window is empty either way.

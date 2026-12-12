@@ -90,12 +90,15 @@ if [ "${#packages[@]}" -gt 0 ]; then
 else
   args+=(--workspace)
 fi
-[ -n "$filter" ] && args+=(-E "$filter")
+window_filter='kind(test) and binary(/^window_/)'
+if [ "$ui" -eq 0 ] && [ -n "$filter" ]; then args+=(-E "$filter"); fi
 if [ "$ui" -eq 1 ]; then
   "$ROOT/.claude/scripts/setup-display.sh" "$display" >>"$log" 2>&1 \
     || incomplete "display :$display not available (see log)"
   export DISPLAY=":$display"
-  args+=(--profile ui --run-ignored only -E 'kind(test) and binary(/^window_/)')
+  # One expression: nextest ORs several -E options, which would let the filter pick non-window ignored tests.
+  if [ -n "$filter" ]; then window_filter="($filter) and $window_filter"; fi
+  args+=(--profile ui --run-ignored only -E "$window_filter")
 fi
 
 cargo "${args[@]}" >>"$log" 2>&1
