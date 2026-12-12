@@ -9,7 +9,7 @@ Add a row whenever a rule, hook or script is added because something went wrong.
 | 2026-12-12 | Inherited: ~38% of reviews found a test that could not fail. | Red before green + `mutation-check.sh` over every package. |
 | 2026-12-12 | Inherited: docs not linked from an index were never found by agents. | `check-docs-index.sh` as PostToolUse hook. |
 | 2026-12-12 | Inherited: built-in Explore/Plan agents ran on the expensive model and ignored role files. | PreToolUse hook denies them. |
-| 2026-12-12 | A worktree agent started from `origin/master` (an unrelated root commit), not local `master`. | implementer.md: check the base, reset an empty branch onto it. |
+| 2026-12-12 | A worktree agent started from a stale dangling commit (likely the HEAD recorded at session start), not current `master`. | implementer.md: check the base, reset an empty branch onto it. |
 | 2026-12-12 | Agent role files created mid-session were not available as agent types right away (they appeared later in the session). | Use `claude` + "follow .claude/agents/<role>.md" until they are listed. |
 | 2026-12-12 | Mutants in `oh3-storage` survived because cargo-mutants tested only the mutated crate; the window test in `oh3-app` never ran. | `mutation-check.sh` passes `--test-workspace=true`. |
 | 2026-12-12 | The release tag check passed on a wrong tag: a caller workflow has no `pipefail` without `defaults.run.shell: bash`, so `check \| tee` took tee's exit code. Found by the Opus review. | `shell: bash` default in every workflow; guard in the publish step. |
