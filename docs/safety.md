@@ -1,0 +1,28 @@
+# Safety: the user's data
+
+The studio's data lives only on the user's Mac. Losing it costs bookings and money.
+
+## Files and the database
+- Never overwrite or lose a file silently. Renames never replace an existing file. Replacing a file the user picked
+  asks first and writes a temp file plus an atomic rename.
+- The app refuses to open a database whose schema is newer than it knows (an old app version must not damage data
+  written by a newer one).
+- Schema migrations run in a transaction; a failed migration leaves the database as it was.
+
+## Destructive actions
+- Ask first, name what is lost, Cancel is the default button. Reversible actions don't ask.
+
+## Commands
+- Values never become shell code: argument lists, a timeout or cancel, never on the UI thread.
+
+## Network
+- No network access in the background or on startup unless an ADR decided it. Currently: none.
+
+## Untrusted input
+- Imported files are parsed with limits on what is read and tested with hostile input.
+
+## Secrets
+- Never logged, shown masked.
+
+## Known deviations
+None.

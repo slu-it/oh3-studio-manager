@@ -1,0 +1,22 @@
+# Architecture
+
+## Crates
+
+| Crate | Kind | Responsibility | May depend on |
+|---|---|---|---|
+| `oh3-core` | lib | Toolkit-free model and logic: commands in, state out. No egui, no SQLite, no I/O. | – |
+| `oh3-storage` | lib | Data directory resolution, SQLite connection, schema migrations. | – |
+| `oh3-app` | bin `oh3-studio-manager` | egui views (thin adapters), i18n strings, wiring of core and storage, startup. | `oh3-core`, `oh3-storage` |
+
+Direction: `oh3-app` → (`oh3-core`, `oh3-storage`). Library crates never depend on `oh3-app` or on a GUI crate.
+When storage needs model types, `oh3-storage` may depend on `oh3-core`, never the reverse. Unrelated feature crates
+do not depend on each other; the app crate wires them. A piece two crates need goes into a small shared crate.
+
+Public surface: `pub` only for what another crate uses; everything else `pub(crate)` or private.
+
+## Dependencies
+
+Every external dependency has a row here (versions live in the workspace `Cargo.toml`).
+
+| Dependency | Used by | Why |
+|---|---|---|

@@ -7,5 +7,29 @@
   "statusLine": {
     "type": "command",
     "command": "bash .claude/scripts/statusline.sh"
+  },
+  "permissions": {
+    "allow": [
+      "Bash(.claude/scripts/check-docs-index.sh:*)",
+      "Bash(.claude/scripts/verify.sh:*)",
+      "Bash(.claude/scripts/full-build.sh:*)",
+      "Bash(.claude/scripts/mutation-check.sh:*)",
+      "Bash(.claude/scripts/run-app.sh:*)",
+      "Bash(.claude/scripts/setup-display.sh:*)",
+      "Bash(.claude/scripts/setup-tools.sh:*)"
+    ]
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/scripts/check-docs-index.sh\" --hook"
+          }
+        ]
+      }
+    ]
   }
 }

@@ -1,0 +1,37 @@
+# Docs index
+
+Grep this file for your task's words; open only matching docs. Row format:
+`| [title](path) | summary (≤120 chars) | keywords (≤12, comma-separated) | related |`
+
+## Guides
+
+| Doc | Summary | Keywords | Related |
+|---|---|---|---|
+| [Architecture](architecture.md) | Crates, dependency direction, public surface, external dependencies with reasons | crates, workspace, dependencies, layering, pub | ADR 0002 |
+| [Testing](testing.md) | Test kinds, running subsets, choosing the level, fakes, portability, running the real app | tests, nextest, kittest, xvfb, portability, fakes, ui tests | ADR 0006 |
+| [Safety](safety.md) | Rules protecting the studio's data: files, DB, destructive actions, commands, network, secrets | data loss, database, schema, network, secrets, delete | ADR 0003 |
+| [UI conventions](ui-conventions.md) | Strings and i18n keys, theme colours, long-running work, where state is stored | ui, egui, i18n, strings, theme, dark, threads | ADR 0005 |
+| [Process lessons](process-lessons.md) | Incidents behind the agent-workflow rules, for humans | process, incidents, lessons, hooks, rules | ADR 0001 |
+
+## ADRs
+
+| Doc | Summary | Keywords | Related |
+|---|---|---|---|
+| [Template](adr/template.md) | Template for new ADRs | adr, template | |
+| [0001 Agent workflow](adr/0001-agent-workflow.md) | Orchestrator plus Sonnet/Opus roles, docs index as memory, red before green, scripts over prose | agents, roles, review, workflow, mutation, docs | process-lessons |
+
+## Features
+
+| Doc | Summary | Keywords | Related |
+|---|---|---|---|
+
+## Ideas
+
+| Doc | Summary | Keywords | Related |
+|---|---|---|---|
+
+## Todos
+
+| Doc | Summary | Keywords | Related |
+|---|---|---|---|
+| [Human todos](todos/human-todos.md) | Checks and decisions only the user can do: macOS, packaging, signing, look | macos, manual, checks, decide, release | |
