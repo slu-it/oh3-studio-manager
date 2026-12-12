@@ -23,11 +23,11 @@ pub enum StorageError {
         source: rusqlite::Error,
     },
 
-    /// The database was written by a newer app version; it is left untouched.
+    /// The database was written by a newer app version; nothing was written to it.
     #[error("database {path} has schema version {found}, but this app knows only up to {known}; update the app")]
     SchemaTooNew { path: PathBuf, found: u32, known: u32 },
 
-    /// A schema migration failed; its transaction was rolled back.
+    /// A schema migration failed; the whole run was rolled back, no migration of this run was kept.
     #[error("cannot migrate database {path} to schema version {version}: {source}")]
     Migrate {
         path: PathBuf,

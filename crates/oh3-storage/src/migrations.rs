@@ -72,6 +72,8 @@ pub(crate) fn migrate(conn: &mut Connection, path: &Path, migrations: &[&str]) -
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::time::{Duration, Instant};
 
     fn version(conn: &Connection) -> u32 {
         current_version(conn, Path::new(":memory:")).unwrap()
@@ -148,6 +150,44 @@ mod tests {
         );
         assert!(!table_exists(&conn, "a"));
         assert_eq!(version(&conn), 5);
+    }
+
+    /// Set by the busy handler of the connection under test once it waits for another connection's write lock.
+    static WAITING_FOR_LOCK: AtomicBool = AtomicBool::new(false);
+
+    fn note_waiting(_attempt: i32) -> bool {
+        WAITING_FOR_LOCK.store(true, Ordering::SeqCst);
+        std::thread::sleep(Duration::from_millis(1));
+        true
+    }
+
+    // Two app instances starting together: the other one migrates while this one waits for the write lock. This one
+    // must then find the schema current instead of applying migration 1 again. The busy handler is the signal that it
+    // waits. The static flag is safe because only this test registers `note_waiting`; don't reuse it in another test.
+    #[test]
+    fn a_migration_another_instance_applied_while_waiting_is_not_applied_again() {
+        let tmp = tempfile::tempdir().unwrap();
+        let path = tmp.path().join("db.sqlite3");
+        let holder = Connection::open(&path).unwrap();
+        holder.pragma_update(None, "journal_mode", "WAL").unwrap();
+        holder.execute_batch("BEGIN IMMEDIATE;").unwrap();
+        let mut waiter = Connection::open(&path).unwrap();
+        waiter.busy_handler(Some(note_waiting)).unwrap();
+        let path_for_waiter = path.clone();
+        let migrating = std::thread::spawn(move || {
+            migrate(&mut waiter, &path_for_waiter, &["CREATE TABLE a (x)"]).map(|()| version(&waiter))
+        });
+
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while !WAITING_FOR_LOCK.load(Ordering::SeqCst) {
+            assert!(Instant::now() < deadline, "migrate never waited for the lock");
+            std::thread::yield_now();
+        }
+        holder
+            .execute_batch("CREATE TABLE a (x); PRAGMA user_version = 1; COMMIT;")
+            .unwrap();
+
+        assert_eq!(migrating.join().unwrap().unwrap(), 1);
     }
 
     #[test]

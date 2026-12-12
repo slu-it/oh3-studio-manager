@@ -20,12 +20,17 @@ id>`. `rusqlite_migration` 2.9 (the usual migration crate) required rusqlite 0.4
 - Schema migrations are an append-only list of SQL batches in `oh3-storage/src/migrations.rs`; `PRAGMA
   user_version` counts the applied ones. All pending migrations and the version bump run in one `IMMEDIATE`
   transaction that reads the version only after taking the write lock, so a failed run changes nothing and two
-  instances starting together cannot apply a migration twice. Our own ~20-line
+  instances starting together cannot apply a migration twice (tested with a busy handler as the signal).
+  Consequence for authors: a migration runs inside that transaction, so it cannot switch `PRAGMA foreign_keys`
+  (SQLite ignores it there), and `foreign_keys` is ON while migrations run. So a table-rebuild migration must never
+  `DROP` a table that other tables reference with `ON DELETE CASCADE`: the drop deletes every row first and silently
+  deletes the child rows with them. Such a migration needs its own design (and an ADR amendment). Our own ~20-line
   runner instead of `rusqlite_migration`, to stay free of its rusqlite version lock-step.
 - Opening reads `user_version` before writing anything. A file that is no database, or whose version is above the
   known one, is refused before anything is written to it (`StorageError::Open` / `SchemaTooNew`). Closing the connection may
   fold a `-wal` file a newer version left behind into the main file; the contents stay the same.
-- Connection settings: 5 s busy timeout (set before the first read; rusqlite's default is the same, measured),
+- Connection settings: 5 s busy timeout (set before the first read; rusqlite's default is the same, measured, so
+  no test can tell the two apart),
   WAL journal, `foreign_keys = ON`.
 - The app opens the database on the main thread before the event loop starts; on failure the window shows the
   error instead of crashing.

@@ -40,7 +40,10 @@ releases. There is no Apple developer account yet. The workflows cannot run in t
   prefix and tag without `v` equals the workspace version, else the run fails. Then tests and packages (names
   without sha) run, and `publish` (the only job with `contents: write`) creates the GitHub Release with the three
   files, `--verify-tag`, generated notes, `--prerelease` for versions with a `-` suffix. Release runs are never
-  cancelled.
+  cancelled. The publish step refuses an empty version.
+- **Shell:** every workflow with `run:` steps sets `defaults.run.shell: bash`. Without it GitHub runs `bash -e`
+  without `pipefail`, and a failing `check | tee` step passes (a reusable workflow's default is not inherited by
+  its caller).
 - **macOS:** `MACOSX_DEPLOYMENT_TARGET=11.0` for the builds, matching `LSMinimumSystemVersion`. The bundle version
   is the numeric `X.Y.Z` of the workspace version (Apple allows no pre-release suffix there).
 - **Linux:** the binary links the glibc of ubuntu-24.04 (2.39), so it needs that or newer.

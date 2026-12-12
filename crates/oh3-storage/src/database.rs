@@ -118,32 +118,6 @@ mod tests {
     }
 
     #[test]
-    fn open_waits_for_another_connections_lock_instead_of_failing() {
-        let tmp = tempfile::tempdir().unwrap();
-        let path = tmp.path().join(DATABASE_FILE_NAME);
-        let holder = Connection::open(&path).unwrap();
-        // A fresh file uses the rollback journal, where an exclusive lock blocks even the first read of open().
-        holder
-            .execute_batch("CREATE TABLE t (x); BEGIN EXCLUSIVE; INSERT INTO t VALUES (1);")
-            .unwrap();
-        let (locked_tx, locked_rx) = std::sync::mpsc::channel();
-        let release = std::thread::spawn(move || {
-            locked_rx.recv().unwrap();
-            // Release while open() waits: 300 ms is far below the 5 s busy timeout, so a slow runner can only make
-            // open() start after the release (then the test proves less), never fail falsely. Shown red with a zero
-            // busy timeout: open() then fails with "database is locked".
-            std::thread::sleep(std::time::Duration::from_millis(300));
-            holder.execute_batch("COMMIT;").unwrap();
-        });
-        locked_tx.send(()).unwrap();
-
-        let opened = Database::open(&path);
-
-        release.join().unwrap();
-        assert!(opened.is_ok(), "{:?}", opened.err());
-    }
-
-    #[test]
     fn open_migrates_to_the_known_version_and_reopening_keeps_data() {
         let tmp = tempfile::tempdir().unwrap();
         let db = Database::open_in(tmp.path()).unwrap();
