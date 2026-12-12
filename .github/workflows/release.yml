@@ -1,0 +1,79 @@
+# Release: a pushed tag vX.Y.Z[-pre] that equals the workspace version becomes a GitHub Release with the packages.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+# bash with -eo pipefail: a failing check-tag.sh must not be hidden by `| tee`.
+defaults:
+  run:
+    shell: bash
+
+# Never cancel a release run.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    name: Validate tag
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+      prerelease: ${{ steps.check.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install the pinned toolchain
+        run: rustup toolchain install
+      - name: Check tag against semver and workspace version
+        id: check
+        env:
+          TAG: ${{ github.ref_name }}
+        run: packaging/check-tag.sh "$TAG" | tee -a "$GITHUB_OUTPUT"
+
+  build:
+    needs: validate
+    uses: ./.github/workflows/build.yml
+    with:
+      package: true
+      include-sha: false
+
+  publish:
+    name: Publish release
+    needs: [validate, build]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.build.outputs.linux-name }}.tar.gz
+          path: dist
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.build.outputs.macos-name }}.tar.gz
+          path: dist
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.build.outputs.macos-name }}.dmg
+          path: dist
+      - name: Create the GitHub Release
+        env:
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ needs.validate.outputs.version }}
+          PRERELEASE: ${{ needs.validate.outputs.prerelease }}
+        run: |
+          # Second guard: never publish without a validated version.
+          if [ -z "$VERSION" ]; then echo "publish: empty version, refusing to release" >&2; exit 1; fi
+          flags=()
+          if [ "$PRERELEASE" = "true" ]; then flags+=(--prerelease); fi
+          ls -l dist
+          gh release create "$TAG" dist/*.tar.gz dist/*.dmg --verify-tag \
+            --title "OH3 Studio Manager $VERSION" --generate-notes "${flags[@]}"
