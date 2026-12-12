@@ -39,8 +39,9 @@ impl Database {
 
     /// Opens (creating if needed) the database file at `path` and migrates it.
     ///
-    /// A file that is no SQLite database, or whose schema is newer than this app knows, is refused and left
-    /// byte-for-byte untouched.
+    /// A file that is no SQLite database, or whose schema is newer than this app knows, is refused before anything is
+    /// written to it. (Closing the connection may still fold a `-wal` file a newer version left behind into the main
+    /// file; its contents stay the same.)
     ///
     /// # Errors
     /// [`StorageError::Open`], [`StorageError::SchemaTooNew`], [`StorageError::Migrate`].
@@ -50,13 +51,14 @@ impl Database {
             source,
         };
         let mut conn = Connection::open(path).map_err(open_err)?;
-        // Read-only checks first: nothing may be written to a file this app must not touch.
+        // Before the first read: another instance may hold a lock (writes nothing to the file).
+        conn.busy_timeout(BUSY_TIMEOUT).map_err(open_err)?;
+        // Read-only checks next: nothing may be written to a file this app must not touch.
         let found = current_version(&conn, path)?;
         ensure_known(path, found, known_version(MIGRATIONS))?;
-        conn.busy_timeout(BUSY_TIMEOUT).map_err(open_err)?;
         conn.pragma_update(None, "journal_mode", "WAL").map_err(open_err)?;
         conn.pragma_update(None, "foreign_keys", true).map_err(open_err)?;
-        migrate(&mut conn, path, found, MIGRATIONS)?;
+        migrate(&mut conn, path, MIGRATIONS)?;
         Ok(Self {
             conn,
             path: path.to_path_buf(),
@@ -113,6 +115,32 @@ mod tests {
         assert_eq!(pragma::<String>(&db, "journal_mode"), "wal");
         assert_eq!(pragma::<i64>(&db, "foreign_keys"), 1);
         assert_eq!(pragma::<i64>(&db, "busy_timeout"), 5000);
+    }
+
+    #[test]
+    fn open_waits_for_another_connections_lock_instead_of_failing() {
+        let tmp = tempfile::tempdir().unwrap();
+        let path = tmp.path().join(DATABASE_FILE_NAME);
+        let holder = Connection::open(&path).unwrap();
+        // A fresh file uses the rollback journal, where an exclusive lock blocks even the first read of open().
+        holder
+            .execute_batch("CREATE TABLE t (x); BEGIN EXCLUSIVE; INSERT INTO t VALUES (1);")
+            .unwrap();
+        let (locked_tx, locked_rx) = std::sync::mpsc::channel();
+        let release = std::thread::spawn(move || {
+            locked_rx.recv().unwrap();
+            // Release while open() waits: 300 ms is far below the 5 s busy timeout, so a slow runner can only make
+            // open() start after the release (then the test proves less), never fail falsely. Shown red with a zero
+            // busy timeout: open() then fails with "database is locked".
+            std::thread::sleep(std::time::Duration::from_millis(300));
+            holder.execute_batch("COMMIT;").unwrap();
+        });
+        locked_tx.send(()).unwrap();
+
+        let opened = Database::open(&path);
+
+        release.join().unwrap();
+        assert!(opened.is_ok(), "{:?}", opened.err());
     }
 
     #[test]

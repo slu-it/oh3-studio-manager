@@ -7,7 +7,7 @@ The studio's data lives only on the user's Mac. Losing it costs bookings and mon
   asks first and writes a temp file plus an atomic rename.
 - The app refuses to open a database whose schema is newer than it knows (an old app version must not damage data
   written by a newer one).
-- Schema migrations run in a transaction; a failed migration leaves the database as it was.
+- All pending schema migrations run in one transaction; a failed run leaves the database as it was.
 
 ## Destructive actions
 - Ask first, name what is lost, Cancel is the default button. Reversible actions don't ask.

@@ -18,11 +18,15 @@ id>`. `rusqlite_migration` 2.9 (the usual migration crate) required rusqlite 0.4
   elsewhere (`$XDG_DATA_HOME`, usually `~/.local/share`). Not `directories::ProjectDirs`, which would name the Linux
   folder just `manager`. The folder name is pinned by a test, because changing it strands user data.
 - Schema migrations are an append-only list of SQL batches in `oh3-storage/src/migrations.rs`; `PRAGMA
-  user_version` counts the applied ones. Each migration and its version bump run in one transaction. Our own ~20-line
+  user_version` counts the applied ones. All pending migrations and the version bump run in one `IMMEDIATE`
+  transaction that reads the version only after taking the write lock, so a failed run changes nothing and two
+  instances starting together cannot apply a migration twice. Our own ~20-line
   runner instead of `rusqlite_migration`, to stay free of its rusqlite version lock-step.
 - Opening reads `user_version` before writing anything. A file that is no database, or whose version is above the
-  known one, is refused and left byte-for-byte untouched (`StorageError::Open` / `SchemaTooNew`).
-- Connection settings: WAL journal, `foreign_keys = ON`, 5 s busy timeout.
+  known one, is refused before anything is written to it (`StorageError::Open` / `SchemaTooNew`). Closing the connection may
+  fold a `-wal` file a newer version left behind into the main file; the contents stay the same.
+- Connection settings: 5 s busy timeout (set before the first read; rusqlite's default is the same, measured),
+  WAL journal, `foreign_keys = ON`.
 - The app opens the database on the main thread before the event loop starts; on failure the window shows the
   error instead of crashing.
 
