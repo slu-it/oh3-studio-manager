@@ -5,6 +5,6 @@ mod database;
 mod error;
 mod migrations;
 
-pub use data_dir::{APP_DIR_NAME, data_dir_in, default_data_dir};
+pub use data_dir::{APP_DIR_NAME, DATA_DIR_ENV, data_dir_in, default_data_dir};
 pub use database::{DATABASE_FILE_NAME, Database};
 pub use error::StorageError;

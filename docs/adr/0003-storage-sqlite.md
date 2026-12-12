@@ -17,6 +17,9 @@ id>`. `rusqlite_migration` 2.9 (the usual migration crate) required rusqlite 0.4
 - Location: `dirs::data_dir()` + app folder: `de.oh3-studios.manager` on macOS (the bundle id), `oh3-studio-manager`
   elsewhere (`$XDG_DATA_HOME`, usually `~/.local/share`). Not `directories::ProjectDirs`, which would name the Linux
   folder just `manager`. The folder name is pinned by a test, because changing it strands user data.
+- `OH3_DATA_DIR` (non-empty) replaces the whole data folder, used as given (relative to the working directory if
+  relative). For development (`local-dev.sh` points it
+  at `tmp/dev-data`), so a dev run never migrates or damages the real data; users never set it.
 - Schema migrations are an append-only list of SQL batches in `oh3-storage/src/migrations.rs`; `PRAGMA
   user_version` counts the applied ones. All pending migrations and the version bump run in one `IMMEDIATE`
   transaction that reads the version only after taking the write lock, so a failed run changes nothing and two

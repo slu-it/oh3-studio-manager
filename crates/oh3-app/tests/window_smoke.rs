@@ -21,8 +21,14 @@ impl Drop for App {
     }
 }
 
-fn start_app(home: &Path) -> App {
-    let child = Command::new(env!("CARGO_BIN_EXE_oh3-studio-manager"))
+/// Starts the app with a throwaway `home`; `data_dir_override` sets `OH3_DATA_DIR`, `None` removes it.
+fn start_app(home: &Path, data_dir_override: Option<&Path>) -> App {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_oh3-studio-manager"));
+    match data_dir_override {
+        Some(dir) => command.env(oh3_storage::DATA_DIR_ENV, dir),
+        None => command.env_remove(oh3_storage::DATA_DIR_ENV),
+    };
+    let child = command
         // The sandbox advertises a Wayland socket without a compositor; winit would pick it over X11.
         .env_remove("WAYLAND_DISPLAY")
         .env("HOME", home)
@@ -66,7 +72,7 @@ fn window_opens_and_database_is_created_in_the_data_dir() {
         "DISPLAY is not set; use verify.sh --ui"
     );
     let home = tempfile::tempdir().unwrap();
-    let mut app = start_app(home.path());
+    let mut app = start_app(home.path(), None);
 
     assert!(
         wait_for_window(&mut app),
@@ -79,4 +85,26 @@ fn window_opens_and_database_is_created_in_the_data_dir() {
     );
     let db = home.path().join("data/oh3-studio-manager/oh3-studio-manager.sqlite3");
     assert!(db.is_file(), "database not created at {}", db.display());
+}
+
+#[test]
+#[ignore = "needs an X display; run via .claude/scripts/verify.sh --ui"]
+fn data_dir_override_replaces_the_data_dir() {
+    assert!(
+        std::env::var_os("DISPLAY").is_some(),
+        "DISPLAY is not set; use verify.sh --ui"
+    );
+    let home = tempfile::tempdir().unwrap();
+    let dev_data = home.path().join("dev-data");
+    let mut app = start_app(home.path(), Some(&dev_data));
+
+    assert!(
+        wait_for_window(&mut app),
+        "no window: the app exited or {WINDOW_DEADLINE:?} passed"
+    );
+
+    let db = dev_data.join(oh3_storage::DATABASE_FILE_NAME);
+    assert!(db.is_file(), "database not created at {}", db.display());
+    let default_dir = home.path().join("data/oh3-studio-manager");
+    assert!(!default_dir.exists(), "the default data dir was created as well");
 }
