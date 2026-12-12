@@ -1,0 +1,29 @@
+---
+name: feature
+description: Plan a new feature with the user by asking until nothing is open, then build it with the delegate skill. Use when the user brings a feature idea or asks for new behaviour.
+---
+
+# Plan and build a feature
+
+1. **Plan mode.** Nothing but the plan file changes until the user approves.
+2. **Orient:** read `docs/ui-conventions.md` (and `docs/safety.md` if files, commands, data or secrets are
+   involved); grep `docs/index.md` for the feature's words and read the matching ADRs and feature pages. Send wide
+   code research to `explorer` and tool behaviour to `spiker`.
+3. **Suggest optional extras** when the request is open. Extras kept for later go to `docs/ideas/` (with an index
+   row).
+4. **Ask until nothing is open:** rounds of up to four questions, each with 2–4 concrete options, the recommended
+   one first. Cover: behaviour and corner cases (empty, huge, invalid, concurrent, errors), layout and defaults,
+   entry points, key bindings, persistence and migrations, German and English wording, platforms, naming, and what
+   is out of scope. Don't ask what the code answers.
+5. **Plan file sections:** Context; Decisions (every answer — this is the spec); Packages (sized per the delegate
+   skill, each with model, files, test levels, docs); Interactions (coordinate spaces, which actions are the
+   user's vs the app's, key/focus ownership, lifecycle of background work); Order (what runs in parallel);
+   Verification; Network (every host a download needs, asked once).
+6. **After approval:** write a round note in memory (plan path, decisions, progress line with clock times per step).
+   A resumed session checks `git log` first.
+7. **Build** with the `delegate` skill. Report what was built, commits, Sonnet/Opus counts, Nits dropped, what was
+   not verified, timings per package.
+8. **Close the round:** lessons go where they belong (one-line rule in `.claude/rules/`, workflow step in a skill,
+   role behaviour in `.claude/agents/`, the story in `docs/process-lessons.md` or the ADR); user checks go to
+   `docs/todos/human-todos.md` (newest section first); agent-side leftovers to an open-follow-ups memory note; delete
+   the round note.

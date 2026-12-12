@@ -16,7 +16,9 @@
       "Bash(.claude/scripts/mutation-check.sh:*)",
       "Bash(.claude/scripts/run-app.sh:*)",
       "Bash(.claude/scripts/setup-display.sh:*)",
-      "Bash(.claude/scripts/setup-tools.sh:*)"
+      "Bash(.claude/scripts/setup-tools.sh:*)",
+      "Bash(.claude/scripts/hook-agent-types.sh:*)",
+      "Bash(.claude/scripts/hook-bash-loops.sh:*)"
     ]
   },
   "hooks": {
@@ -27,6 +29,26 @@
           {
             "type": "command",
             "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/scripts/check-docs-index.sh\" --hook"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Agent|Task",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/scripts/hook-agent-types.sh\""
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/scripts/hook-bash-loops.sh\""
           }
         ]
       }
