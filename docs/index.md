@@ -20,11 +20,13 @@ Grep this file for your task's words; open only matching docs. Row format:
 | [Template](adr/template.md) | Template for new ADRs | adr, template | |
 | [0001 Agent workflow](adr/0001-agent-workflow.md) | Orchestrator plus Sonnet/Opus roles, docs index as memory, red before green, scripts over prose | agents, roles, review, workflow, mutation, docs | process-lessons |
 | [0002 Workspace layout](adr/0002-workspace-layout.md) | Crate split core/storage/app, toolchain pin, nextest, sandbox CARGO_TARGET_DIR | workspace, crates, toolchain, nextest, target dir, lints | architecture |
+| [0003 Storage](adr/0003-storage-sqlite.md) | SQLite file in OS data dir, bundle-id folder, own user_version migrations, refuse newer schema | sqlite, rusqlite, data dir, migrations, schema, user_version, bundle id | data-storage |
 
 ## Features
 
 | Doc | Summary | Keywords | Related |
 |---|---|---|---|
+| [Data storage](features/data-storage.md) | Where the database lives per OS, what happens on start, refusing foreign or newer files | database, sqlite, data folder, application support, startup, error | ADR 0003 |
 
 ## Ideas
 

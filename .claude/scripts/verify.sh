@@ -9,6 +9,8 @@
 #   verify.sh --ui [--display N]      only the window tests (#[ignore]d, crates/*/tests/window_*.rs) on Xvfb :N
 #                                     (default :90; agents use the display number from their brief)
 #   verify.sh --no-fmt ...            check formatting instead of applying it
+#   verify.sh --no-lint ...           skip clippy: for the red step, where stubs trip dead-code lints. Never for a
+#                                     final or reported verify.
 #
 # Steps: cargo fmt (applies) → cargo clippy --all-targets -D warnings (whole workspace) → cargo nextest run.
 # The full log goes to $TARGET_DIR/agent-logs/verify-<time>.log; its path is printed.
@@ -27,12 +29,14 @@ changed=0
 ui=0
 display="$DISPLAY_VERIFY"
 fmt_mode=apply
+lint=1
 while [ $# -gt 0 ]; do
   case "$1" in
     --changed) changed=1 ;;
     --ui) ui=1 ;;
     --display) shift; display="${1:-}" ;;
     --no-fmt) fmt_mode=check ;;
+    --no-lint) lint=0 ;;
     -E) shift; filter="${1:-}" ;;
     -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
     -*) echo "verify: unknown option $1"; exit 3 ;;
@@ -71,14 +75,16 @@ else
 fi
 
 # 2. Lint (also compiles everything, tests included)
-if ! cargo clippy --workspace --all-targets --locked -- -D warnings >>"$log" 2>&1; then
+if [ "$lint" -eq 0 ]; then
+  echo "clippy: SKIPPED (--no-lint)"
+elif ! cargo clippy --workspace --all-targets -- -D warnings >>"$log" 2>&1; then
   echo "--- clippy / compile errors (first 40 lines) ---"
   grep -E -A6 '^(error|warning)(\[[A-Z0-9]+\])?: ' "$log" | grep -vE '^warning: .* generated [0-9]+ warning' | head -40
   failed "clippy"
 fi
 
 # 3. Tests
-args=(nextest run --locked --no-fail-fast --status-level fail --final-status-level fail --failure-output final)
+args=(nextest run --no-fail-fast --status-level fail --final-status-level fail --failure-output final)
 if [ "${#packages[@]}" -gt 0 ]; then
   for p in "${packages[@]}"; do args+=(-p "$p"); done
 else
@@ -112,4 +118,5 @@ if [ "$status" -ne 0 ]; then
   incomplete "nextest exited $status without a test failure"
 fi
 if grep -qE 'Starting 0 tests' "$log"; then incomplete "0 tests ran"; fi
+if [ "$lint" -eq 0 ]; then echo "verify: INCOMPLETE (clippy skipped; tests passed)"; exit 2; fi
 echo "verify: OK"

@@ -16,8 +16,13 @@ repository = "https://github.com/slu-it/oh3-studio-manager"
 oh3-core = { path = "crates/oh3-core" }
 oh3-storage = { path = "crates/oh3-storage" }
 
+dirs = "7.0.0"
+rusqlite = { version = "0.44.0", features = ["bundled"] }
+thiserror = "2.0.21"
+
 # Test-only
 rstest = "0.29.1"
+tempfile = "3.27.0"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

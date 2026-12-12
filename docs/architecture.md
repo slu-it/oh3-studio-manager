@@ -21,3 +21,7 @@ Every external dependency has a row here (versions live in the workspace `Cargo.
 | Dependency | Used by | Why |
 |---|---|---|
 | `rstest` | all (dev) | Parameterized tests instead of copied tests. |
+| `rusqlite` (bundled) | `oh3-storage` | SQLite access; bundled SQLite gives every platform the same version (ADR 0003). |
+| `dirs` | `oh3-storage` | The OS per-user data directory (`~/Library/Application Support`, `$XDG_DATA_HOME`). |
+| `thiserror` | `oh3-storage` | Typed errors in library crates. |
+| `tempfile` | `oh3-storage` (dev) | Temp dirs in tests; never the user's real data dir. |
