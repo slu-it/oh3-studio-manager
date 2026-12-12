@@ -14,7 +14,7 @@ UI strings are German and English (rust-i18n); code, docs and commits are Englis
 - The main branch is `master`.
 
 ## Commands
-- Subset: `.claude/scripts/verify.sh <crate|test filter|--changed>` (usage in its header). Ends with
+- Subset: `.claude/scripts/verify.sh [<crate>] [-E '<nextest filter>'] [--changed]` (usage in its header). Ends with
   `verify: OK|FAILED|INCOMPLETE`; full log path is printed.
 - Full gate: `.claude/scripts/full-build.sh` (main session only, after the last review). Read its output in full.
 - Mutation run: `.claude/scripts/mutation-check.sh` (usage in its header; `--detach`/`--wait`).
@@ -23,17 +23,15 @@ UI strings are German and English (rust-i18n); code, docs and commits are Englis
 - Format/lint by hand: `cargo fmt`, `cargo clippy --all-targets -- -D warnings`.
 
 ## Rules for everyone
-- Versions only in the workspace `Cargo.toml` (`[workspace.dependencies]`); member crates use `workspace = true`.
 - Tests that need a window live in `crates/oh3-app/tests/window_*.rs`, are `#[ignore]`d and run via
   `verify.sh --ui`; everything else is headless (egui_kittest). Never claim UI was verified without running it.
 - Red before green. Lowest test level first; extend existing tests. Details: `.claude/rules/testing.md`.
 - Significant decisions → ADR in `docs/adr/`; features → `docs/features/`; undecided ideas → `docs/ideas/`; every doc
   gets an index row. A fix that replaces a mechanism updates its ADR and feature page.
 - What the sandbox cannot verify (macOS, packaging, signing, look on Retina) → `docs/todos/human-todos.md`.
-- Big files: find with Grep, read ranges. Keep `.rs` files under ~500 lines; split one near 550 before adding to it.
-- curl downloads use `-L` and a checksum check.
-- Commits: small, one logical step, imperative subject, compiles with its tests, no attribution. Commit finished
-  steps on `master`; never push.
+- Big files: find with Grep, read ranges.
+- Commits: small, one logical step, imperative subject, compiles with its tests, no attribution. The main session
+  commits finished steps on `master`; implementers commit on their worktree branch. Never push.
 
 ## Delegation
 - explorer (Sonnet) researches, spiker (Sonnet) measures foreign tools, implementer (Sonnet) builds from briefs in a

@@ -1,6 +1,6 @@
 ---
 name: delegate
-description: Run a round of work packages through implementer and reviewer subagents. Load before handing any implementation work to a subagent.
+description: Run a round of work packages through implementer and reviewer subagents, or a small fix by the main session. Load before handing any implementation work to a subagent.
 ---
 
 # Delegate a round
@@ -11,11 +11,21 @@ brief → `implementer` in a worktree (`isolation: "worktree"`) → `reviewer` �
 check (`run-app.sh`, screenshots in both themes, looked at). After the last package: a cross-package review,
 `full-build.sh`, a last real-app check, then remove the worktrees (never before the gate is green).
 
+One implementer at a time: worktrees still share the target dir and the mutation-run folder. Parallel packages need
+`worktree-check.sh`, `merge-package.sh` and an ADR on per-worktree `CARGO_TARGET_DIR` first.
+
+Role files created or changed in this session may not be listed as agent types yet: until they are, use the
+`claude` agent type with "read and follow `.claude/agents/<role>.md`" and the role's model.
+
+## Small fix by the main session
+One file, a few lines: fix it yourself, test red first, commit, run
+`mutation-check.sh --base <commit before the fix>`, then a `reviewer` on `git diff <commit before>..HEAD`.
+
 ## Model choice: split first, escalate second
 Sonnet by default. Opus for an implementer only for: the foundation package others build on (cross-crate API, the
-core of a new ADR); concurrency, process or file-watcher internals; a new view or custom widget whose layout, focus
-or event timing its tests pin down; a design gap a better brief cannot close; a package that failed review twice
-on Sonnet (once for UI work). Put the reason in the description: `[opus: concurrency] P2 sync engine`.
+core of a new ADR); concurrency or schema-migration internals; a new view or custom widget whose layout or event
+timing its tests pin down; a design gap a better brief cannot close; a package that failed review twice on Sonnet
+(once for UI work). Put the reason in the description: `[opus: concurrency] P2 sync engine`.
 
 ## The brief (the implementer knows nothing else)
 1. Goal and acceptance criteria as observable behaviour.
@@ -25,26 +35,24 @@ on Sonnet (once for UI work). Put the reason in the description: `[opus: concurr
    input on which only each new guard decides; the failing-on-master test for a fix; hostile inputs.
 5. Test targets beyond `verify.sh --changed`.
 6. Docs to update, 7. docs to read (with sections), so it skips the index.
-8. Base commit: paste the output of `git rev-parse master`, never type a hash. Its display number (93–99) and its
-   scratch folder (`/tmp/claude-…/scratchpad/<package>`), both named explicitly.
-9. The interactions the plan decided (coordinate spaces, whose events are the user's, key/focus ownership,
-   lifecycle), repeated in every brief that provides or uses the hook.
+8. Base commit: paste the output of `git rev-parse master`, never type a hash. Its display number (ADR 0006) and its
+   scratch folder (`<session scratchpad>/<package>`), both named explicitly.
+9. The interactions the plan decided (which thread does what, who starts and stops background work, which package
+   owns which migration), repeated in every brief that provides or uses them.
 
 ## Review loop
 - Give the reviewer the diff command, the brief and the report, not your conclusions.
-- Blockers and Shoulds go back to the same implementer, each fix with its test shown red first. Re-review only after
-  a Blocker fix; for Shoulds read the fix diff yourself. Nits: fix in a line yourself or drop and list them.
+- Before sending a finding back, check it: declared errors, every caller, the call order, and library defaults
+  (measure them). A finding that describes no defect is dropped, not fixed.
+- Blockers and Shoulds go back to the same implementer as `fixup!` commits, each fix with its test shown red first.
+  Re-review only after a Blocker fix; for Shoulds read the fix diff yourself. Nits: fix in a line yourself or drop
+  and list them.
 - A requirement change while a package runs waits for the next review message.
 
 ## Merge
-Rebase the package branch onto master, compile every commit (`git rebase -x 'cargo check --all-targets'`), run
-`verify.sh --changed`, fast-forward master. Never two merges at once. (Add `merge-package.sh` and
-`worktree-check.sh` with the first round of parallel packages.)
-
-## Parallel packages (at most three)
-Disjoint files except their own index/architecture rows; one owner per shared declaration, others use the frozen
-name; freeze shared constructor signatures; named anchors in shared registries; split a file near the size limit
-before the wave. Decide the worktrees' `CARGO_TARGET_DIR` first (ADR due).
+The worktree's `git status --short` is empty. In the worktree: `GIT_SEQUENCE_EDITOR=: git rebase -i --autosquash
+master`, then `git rebase -x 'cargo check --all-targets' master` (every commit compiles), then
+`.claude/scripts/verify.sh --changed`. In the main tree: `git merge --ff-only <branch>`. Never two merges at once.
 
 ## Housekeeping
 When an agent reports: list its leftover processes (`ps -eo pid,etime,comm | grep -E 'cargo|rustc|oh3'`) and stop

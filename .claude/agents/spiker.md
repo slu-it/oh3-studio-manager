@@ -14,15 +14,13 @@ Rules:
 - Work only in your scratch folder; leave `git status` of the repository clean.
 - Every claim names the command that showed it and the file holding its output. Anything taken from docs or source
   is marked "read, not measured".
-- Recordings of protocol traffic (for fakes) are scrubbed of user paths and names.
 - Stop every process you started, and only those: find PIDs with `ps -eo pid,comm` or remember `$!`; never
   `pkill -f` (it matches its own shell). No unbounded wait loops: use `timeout N` or a bounded `for` loop.
-- GUI spikes: use `.claude/scripts/setup-display.sh <your display>` and unset `WAYLAND_DISPLAY`.
+- GUI spikes: use `.claude/scripts/setup-display.sh <your display>` and unset `WAYLAND_DISPLAY` (ADR 0004).
 - Stop at the time box and report what is open.
 
 Output:
 1. Contradictions to the plan, first.
 2. One section per question: verdict, measured facts, commands, output files.
-3. Recordings with one README line each.
-4. A fake contract: what goes in, what comes out in which order, what never arrives, each statement citing
-   recording lines.
+3. When a test fake will stand in for the tool: what the fake must reproduce, each point with the command that
+   showed it.
