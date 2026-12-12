@@ -12,7 +12,8 @@
 #   verify.sh --no-lint ...           skip clippy: for the red step, where stubs trip dead-code lints. Never for a
 #                                     final or reported verify.
 #
-# Steps: cargo fmt (applies) → cargo clippy --all-targets -D warnings (whole workspace) → cargo nextest run.
+# Steps: docs index check → cargo fmt (applies) → cargo clippy --all-targets -D warnings (whole workspace) →
+# cargo nextest run.
 # The full log goes to $TARGET_DIR/agent-logs/verify-<time>.log; its path is printed.
 #
 # Last line: "verify: OK", "verify: FAILED (<step>)" or "verify: INCOMPLETE (<reason>)".
@@ -63,6 +64,12 @@ if [ "$changed" -eq 1 ]; then
   mapfile -t packages < <(with_dependents "${base[@]}" "${packages[@]}")
 fi
 [ "${#packages[@]}" -gt 0 ] && echo "packages: ${packages[*]}"
+
+# 0. Docs index (cheap; catches docs edited without their index row)
+if ! "$ROOT/.claude/scripts/check-docs-index.sh" >>"$log" 2>&1; then
+  grep -E '^  - ' "$log" | head -10
+  failed "docs index"
+fi
 
 # 1. Format
 if [ "$fmt_mode" = apply ]; then

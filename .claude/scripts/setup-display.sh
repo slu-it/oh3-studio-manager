@@ -8,7 +8,7 @@
 #                               xdpyinfo, Mesa software renderers (GL llvmpipe, Vulkan lavapipe)
 #   setup-display.sh --stop N   stop display :N and its window manager
 #
-# Display numbers: 90 verify --ui, 91 run-app, 92 full-build, 93–99 for agents (named in their brief).
+# Display numbers: see lib/common.sh (agents use the number from their brief).
 # Software rendering: the scripts export LIBGL_ALWAYS_SOFTWARE=1; wgpu picks lavapipe or GL (ADR 0004).
 #
 # Exit codes: 0 display ready (or installed/stopped), 1 install failed, 2 display did not come up, 3 usage error.

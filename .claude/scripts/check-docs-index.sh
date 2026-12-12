@@ -4,7 +4,8 @@
 # Usage:
 #   check-docs-index.sh           check and print problems
 #   check-docs-index.sh --hook    PostToolUse hook mode: reads the hook JSON on stdin and checks only when the
-#                                 edited file is below docs/; problems go to stderr with exit 2 (shown to Claude)
+#                                 edited file is below docs/ of its repository (main tree or worktree); problems go
+#                                 to stderr with exit 2 (shown to Claude)
 #
 # Checks: every docs/**/*.md (except index.md) is linked from docs/index.md; every link in the index points to an
 # existing file; each row's summary is at most 120 characters; at most 12 comma-separated keywords.
@@ -13,17 +14,22 @@
 
 set -u
 root="$(cd "$(dirname "$0")/../.." && pwd)"
-index="$root/docs/index.md"
 
 if [ "${1:-}" = "--hook" ]; then
   input="$(cat)"
   command -v jq >/dev/null 2>&1 || exit 0
   file="$(printf '%s' "$input" | jq -r '.tool_input.file_path // empty' 2>/dev/null)"
+  [ -n "$file" ] || exit 0
+  # The repository the edited file belongs to: the main tree or an agent's worktree.
+  dir="$(dirname "$file")"
+  [ -d "$dir" ] || exit 0
+  root="$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null)" || exit 0
   case "$file" in
-    "$root"/docs/*|docs/*) ;;
+    "$root"/docs/*) ;;
     *) exit 0 ;;
   esac
 fi
+index="$root/docs/index.md"
 
 problems=()
 

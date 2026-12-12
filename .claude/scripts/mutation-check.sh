@@ -8,6 +8,7 @@
 #                                     then call --wait again. Never write your own wait loop.
 #
 # --base: diff base (default: merge-base of master and HEAD); uncommitted changes to tracked files count too.
+#   On master itself that default is HEAD: pass --base <commit before the change>, or the run is INCOMPLETE.
 # --all: every mutant of the selected packages (gap backfill), not only the diff.
 # --ui [--display N]: also run the #[ignore]d window tests, on Xvfb :N (default 90). Needed whenever the diff touches
 #   startup wiring (main.rs, App::ui, data-dir resolution) that only the window test reaches.
@@ -17,6 +18,9 @@
 #
 # Builds run in copies under $TARGET_DIR/mutants-tmp (host disk), with CARGO_TARGET_DIR unset so parallel jobs do
 # not share a target dir. Without --ui, window tests (#[ignore]) are not run.
+#
+# Measured 2026-12-12 (12 cores, -j 4, --ui): 28 mutants across all three crates in about 2 minutes, most of it
+# building eframe in the copies.
 #
 # Last line: "mutation-check: OK (<n> caught, ...)" or "mutation-check: FAILED (<n> survivors)" or "... INCOMPLETE".
 # Exit codes: 0 no unaccepted survivors, 1 survivors, 2 incomplete (baseline failed, tool missing),
@@ -136,7 +140,13 @@ else
   args+=(--workspace)
 fi
 if [ "$all" -eq 0 ]; then
-  [ -n "$base" ] || base="$(git merge-base master HEAD)"
+  if [ -z "$base" ]; then
+    base="$(git merge-base master HEAD)"
+    if [ "$base" = "$(git rev-parse HEAD)" ] && git diff --quiet HEAD -- '*.rs'; then
+      echo "mutation-check: INCOMPLETE (on master with nothing uncommitted: pass --base <commit before the change>)"
+      exit 2
+    fi
+  fi
   git diff "$base" -- '*.rs' > "$run/diff.patch"
   if [ ! -s "$run/diff.patch" ]; then
     echo "mutation-check: no Rust changes against $base"
