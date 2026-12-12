@@ -1,0 +1,27 @@
+# Docker Sandbox environment file: Claude Code + session storage + Rust.
+#
+# Copy this file into the root of a new project, then run from there:
+#   sbx env plan    # preview what will be created
+#   sbx env run     # create the sandbox (if needed) and attach
+#
+# Prerequisites (once per host):
+#   sbx v0.45 or later (kit format v3)
+#   sbx settings set kit.allowedSources '["docker.io/","ghcr.io/slu-it/"]'
+schemaVersion: "1"
+
+# Built-in Claude Code agent (a v3 workload, so it combines with v3 mixins).
+agent: claude
+
+# No `name`: sbx derives it as <agent>-<workspace-basename>, e.g. claude-my-project.
+
+# Mount the directory this file lives in (the project root) as the workspace.
+workspace: .
+
+kits:
+  # Claude Code session storage.
+  - docker.io/sbx/claude-sessions
+
+  # Rust toolchain (rustup, cargo, clippy, rustfmt) plus a C toolchain for linking.
+  # The image tag selects the toolchain; kit args don't change a published image.
+  # To switch inside the sandbox: slu-rust-install <version>
+  - ghcr.io/slu-it/slu-sbx-rust-kit:stable
