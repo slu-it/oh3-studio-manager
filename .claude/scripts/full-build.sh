@@ -5,7 +5,7 @@
 #
 # Steps: refuse if another cargo process runs (a shared target dir makes files vanish under running tests) →
 # verify.sh --no-fmt (fmt check, clippy, all headless tests) → verify.sh --ui on display :92 (window tests) →
-# cargo doc with warnings denied → docs index check → shellcheck of .claude/scripts and packaging (if installed).
+# cargo doc with warnings denied → docs index check → packaging/test-packaging.sh → shellcheck of .claude/scripts and packaging (if installed).
 #
 # Last line: "full-build: OK" or "full-build: FAILED (<steps>)".
 # Exit codes: 0 OK, 1 a step failed, 2 refused (another cargo process runs) or incomplete.
@@ -49,6 +49,7 @@ doc() {
 }
 step "cargo doc" doc
 step "docs index" "$ROOT/.claude/scripts/check-docs-index.sh"
+step "packaging tests" bash "$ROOT/packaging/test-packaging.sh"
 if command -v shellcheck >/dev/null 2>&1; then
   # shellcheck disable=SC2317
   shell() {
