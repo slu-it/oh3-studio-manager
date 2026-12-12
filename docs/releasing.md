@@ -1,0 +1,53 @@
+# Releasing
+
+How a version of OH3 Studio Manager gets built and published. Background: [ADR 0007](adr/0007-ci-packaging-release.md).
+
+## Master builds
+
+Every push to `master` runs the tests on Linux and macOS and, if they pass, uploads three artifacts to the workflow
+run (Actions tab, kept 7 days):
+
+- `oh3-studio-manager-<version>-<sha7>-linux-x86_64.tar.gz`
+- `oh3-studio-manager-<version>-<sha7>-macos-arm64.tar.gz` (plain binary)
+- `oh3-studio-manager-<version>-<sha7>-macos-arm64.dmg` (app bundle plus `Applications` link)
+
+Pull requests run the same tests but build no packages. When a run fails, the artifacts `test-reports-linux` and
+`test-reports-macos` hold the JUnit files and logs; download them into `tmp/` (see the `ci-failure` skill).
+
+## Making a release
+
+1. Set `version` under `[workspace.package]` in `Cargo.toml` (e.g. `0.2.0`, or `0.2.0-rc.1` for a pre-release);
+   run `cargo build --locked` once so `Cargo.lock` follows if needed, commit and push to `master`.
+2. Wait for the master run to pass.
+3. `git tag v0.2.0 && git push origin v0.2.0`
+
+The tag must be strict semver with a `v` prefix and equal the workspace version without the `v`; otherwise the
+`release` workflow stops in its first job. Check locally: `packaging/check-tag.sh v0.2.0`.
+
+The workflow then runs the tests again, builds the three packages (names without `<sha7>`) and creates a GitHub
+Release "OH3 Studio Manager 0.2.0" with the three files and generated notes. A version with a `-` suffix is marked
+as pre-release. Release files do not expire.
+
+Local checks of the scripts: `packaging/test-packaging.sh`.
+
+## First start of an unsigned build on macOS
+
+The builds are only ad-hoc signed (no Apple developer account yet), so macOS warns once.
+
+1. Open the `.dmg`, drag `OH3 Studio Manager` onto `Applications`.
+2. Double-click the app in Applications. macOS says it cannot verify the developer; close the dialog.
+3. Open System Settings > Privacy & Security, scroll to the message about "OH3 Studio Manager" and click
+   "Open Anyway"; confirm.
+
+If macOS claims the app is damaged or nothing helps, remove the download quarantine flag:
+
+```
+xattr -dr com.apple.quarantine "/Applications/OH3 Studio Manager.app"
+```
+
+## Where the data lives
+
+- macOS: `~/Library/Application Support/de.oh3-studios.manager/`
+- Linux: `~/.local/share/oh3-studio-manager/` (`$XDG_DATA_HOME/oh3-studio-manager`)
+
+Replacing the app never touches this folder.

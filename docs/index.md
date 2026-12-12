@@ -12,6 +12,7 @@ Grep this file for your task's words; open only matching docs. Row format:
 | [Safety](safety.md) | Rules protecting the studio's data: files, DB, destructive actions, commands, network, secrets | data loss, database, schema, network, secrets, delete | ADR 0003 |
 | [UI conventions](ui-conventions.md) | Strings and i18n keys, theme colours, long-running work, where state is stored | ui, egui, i18n, strings, theme, dark, threads | ADR 0005 |
 | [Process lessons](process-lessons.md) | Incidents behind the agent-workflow rules, for humans | process, incidents, lessons, hooks, rules | ADR 0001 |
+| [Releasing](releasing.md) | Master builds, making a tagged release, first start of the unsigned macOS build, data folders | release, tag, version, dmg, gatekeeper, unsigned, packaging, ci artifacts | ADR 0007 |
 
 ## ADRs
 
@@ -24,6 +25,7 @@ Grep this file for your task's words; open only matching docs. Row format:
 | [0004 egui with wgpu](adr/0004-egui-wgpu.md) | egui/eframe 0.38, wgpu renderer; measured under Xvfb with lavapipe; WAYLAND_DISPLAY workaround | egui, eframe, wgpu, renderer, xvfb, wayland, lavapipe, theme | main-window |
 | [0005 i18n](adr/0005-i18n-rust-i18n.md) | rust-i18n v2 TOML file with de+en per key, language from OS locale, completeness test | i18n, rust-i18n, german, english, locale, translation, strings | ui-conventions |
 | [0006 Headless UI testing](adr/0006-headless-ui-testing.md) | egui_kittest for views, one Xvfb window smoke test, run-app.sh, display numbers | kittest, ui tests, xvfb, window test, screenshots, display numbers | testing |
+| [0007 CI, packaging, release](adr/0007-ci-packaging-release.md) | Reusable build workflow, pinned actions, scripted .app/dmg/tar.gz, ad-hoc signing, tag release with version check | ci, github actions, release, packaging, dmg, codesign, semver, tag | releasing |
 
 ## Features
 
