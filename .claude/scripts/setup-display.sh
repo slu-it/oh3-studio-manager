@@ -53,7 +53,7 @@ stop_display() {
   kill_pidfile "$logdir/xvfb-$n.pid" Xvfb
   # An Xvfb started elsewhere: its pid is in the X lock file.
   if [ -f "/tmp/.X$n-lock" ]; then
-    pid="$(tr -d ' ' < "/tmp/.X$n-lock")"
+    pid="$(tr -d ' ' < "/tmp/.X$n-lock" 2>/dev/null)"  # may vanish when the Xvfb killed above exits
     if [ "$(ps -o comm= -p "$pid" 2>/dev/null)" = "Xvfb" ]; then kill "$pid" 2>/dev/null; fi
   fi
   rm -f "/tmp/.X$n-lock" "/tmp/.X11-unix/X$n"
