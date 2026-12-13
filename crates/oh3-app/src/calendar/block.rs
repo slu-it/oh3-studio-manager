@@ -144,7 +144,7 @@ pub(crate) fn stripes(rect: Rect, spacing: f32) -> Vec<[Pos2; 2]> {
 const STRIPE_TINT: f32 = 0.4;
 
 /// The stripes' colour: the fill moved away from `mark` (toward white under black text, toward black under white), so
-/// text crossing a stripe contrasts at least as much as on the fill.
+/// text crossing a stripe contrasts at least as much as on the fill. `mark` is `contrast_mark`'s, so black or white.
 pub(crate) fn stripe_color(fill: Color32, mark: Color32) -> Color32 {
     let away = if mark == Color32::BLACK {
         Color32::WHITE

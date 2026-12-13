@@ -33,10 +33,11 @@
 # 10.1 s to 4.4 s. The digest's minutes= line is the run's wall time.
 #
 # Last line: "mutation-check: OK (<n> caught, ...)" or "mutation-check: FAILED (<n> survivors)" or "... INCOMPLETE".
-# One run at a time, across the main session and every agent: a run refuses to start while another cargo-mutants
-# process is alive (exit 4). Two runs at once (6 build jobs on the virtiofs target dir) hung ld.lld in D state and
-# wedged the sandbox until a restart (2026-12-13, 23:52 + 23:56). An interrupted run leaves no process, so there is
-# no lock to clear after a restart.
+# One run at a time, across the main session and every agent: a run refuses to start (exit 4) while a cargo-mutants
+# process is alive, or a cargo, rustc, linker or test process still works in the mutant copies (a hard-killed run
+# can leave those behind). Two runs at once (6 build jobs on the virtiofs target dir) hung ld.lld in D state and
+# wedged the sandbox until a restart (2026-12-13, 23:52 + 23:56). There is no lock file to clear; a run killed before
+# it finished never writes its exit file, so --wait on it reports "still running": start a new run instead.
 #
 # Exit codes: 0 no survivors outside accepted.tsv/gaps.tsv, 1 survivors, 2 incomplete (baseline failed, tool missing),
 #             3 usage error, 4 another run is active, 5 still running (--wait).
@@ -181,9 +182,12 @@ for f in "${files[@]}"; do
   fi
 done
 
+# By process name, never by a pattern on the command line: that would also match shells and editors naming the tool.
 active="$(pgrep -x cargo-mutants | head -1)"
+[ -n "$active" ] || active="$(ps -eo pid=,comm=,args= | awk -v copies="$TARGET_DIR/mutants-tmp/" \
+  '$2 ~ /^(cargo|rustc|ld|ld.lld|cc|cargo-nextest)$/ && index($0, copies) { print $1; exit }')"
 if [ -n "$active" ]; then
-  echo "mutation-check: another run is active (cargo-mutants pid $active, latest run=$(readlink "$RUNS/latest"))."
+  echo "mutation-check: another run is active (pid $active, latest run=$(readlink "$RUNS/latest"))."
   echo "mutation-check: one run at a time: let it finish (--wait <dir>), then start yours."
   exit 4
 fi
