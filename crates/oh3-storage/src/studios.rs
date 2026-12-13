@@ -382,4 +382,15 @@ mod tests {
         assert!(matches!(err, StorageError::ReorderMismatch), "{err:?}");
         assert_eq!(db.studios().unwrap(), added);
     }
+
+    #[test]
+    fn two_studios_may_share_a_name() {
+        let tmp = tempfile::tempdir().unwrap();
+        let db = open(&tmp);
+
+        let (first, second) = (add(&db, "Studio"), add(&db, "Studio"));
+
+        assert_ne!(first.id, second.id);
+        assert_eq!(db.studios().unwrap(), [first, second]);
+    }
 }
