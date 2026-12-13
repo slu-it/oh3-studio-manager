@@ -108,7 +108,10 @@ impl Database {
     /// [`StorageError::BookingTypeNotFound`] (nothing changed), [`StorageError::Query`].
     pub fn delete_booking_type(&self, id: BookingTypeId) -> Result<(), StorageError> {
         let tx = self.write_transaction()?;
-        // Dropping the transaction rolls it back; it changed nothing anyway.
+        // The reference has no ON DELETE action (see `MIGRATIONS`), so the bookings are untyped first.
+        tx.execute("UPDATE bookings SET type_id = NULL WHERE type_id = ?1", [id.0])
+            .map_err(query)?;
+        // Dropping the transaction rolls it back, with the bookings' update (which found none anyway).
         if !delete_ordered(&tx, "booking_types", id.0)? {
             return Err(StorageError::BookingTypeNotFound { id });
         }

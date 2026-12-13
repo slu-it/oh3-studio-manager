@@ -1,6 +1,9 @@
 //! Tests of the `booking_types` table: its seeds, schema and the `Database` booking type methods.
 
-use oh3_core::{BookingType, BookingTypeId, NameError, SEED_BOOKING_TYPES, StudioColor, StudioId, TypeName};
+use oh3_core::{
+    BookingDetails, BookingType, BookingTypeId, NameError, NewBooking, SEED_BOOKING_TYPES, StudioColor, StudioId,
+    StudioName, TimeRange, TypeName,
+};
 
 use rstest::rstest;
 
@@ -282,4 +285,40 @@ fn reorder_not_listing_every_type_once_fails_and_changes_nothing(#[case] indices
 
     assert!(matches!(result, Err(StorageError::TypeReorderMismatch)), "{result:?}");
     assert_eq!(db.booking_types().unwrap(), seeds());
+}
+
+#[test]
+fn deleting_a_type_untypes_only_its_bookings() {
+    let tmp = tempfile::tempdir().unwrap();
+    let db = open(&tmp);
+    let studio = db
+        .add_studio(&StudioName::parse("A").unwrap(), StudioColor::Blue)
+        .unwrap()
+        .id;
+    let morning = TimeRange::new(
+        "2026-03-30T08:00:00Z".parse().unwrap(),
+        "2026-03-30T09:00:00Z".parse().unwrap(),
+    )
+    .unwrap();
+    let (rental, event) = (SEED_BOOKING_TYPES[1].0, SEED_BOOKING_TYPES[4].0);
+    let bookings: Vec<_> = [Some(rental), Some(event), None, Some(rental)]
+        .into_iter()
+        .map(|kind| {
+            db.add_booking(&NewBooking {
+                studio,
+                kind,
+                time: morning,
+                details: BookingDetails::default(),
+            })
+            .unwrap()
+        })
+        .collect();
+
+    let result = db.delete_booking_type(rental);
+
+    assert!(result.is_ok(), "{result:?}");
+    let mut expected = bookings;
+    expected[0].kind = None;
+    expected[3].kind = None;
+    assert_eq!(db.bookings_in(&morning).unwrap(), expected);
 }
