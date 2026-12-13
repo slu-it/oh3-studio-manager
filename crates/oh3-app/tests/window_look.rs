@@ -1,5 +1,5 @@
-//! Window test: the painted window shows the sidebar and the content area in different colours (what `App::ui`
-//! draws). Needs `DISPLAY` (Xvfb); run with `.claude/scripts/verify.sh --ui`.
+//! Window tests of the painted window: the sidebar and the content area are painted in different colours (what
+//! `App::ui` draws), and the window opens 1200 by 800. Needs `DISPLAY` (Xvfb); run with `.claude/scripts/verify.sh --ui`.
 #![cfg(target_os = "linux")]
 // Test helpers: a failed expect is a test failure with its message.
 #![allow(clippy::expect_used, clippy::unwrap_used)]

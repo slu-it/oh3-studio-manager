@@ -1,5 +1,5 @@
-//! The error banner above a page: tells that a change could not be saved or the studios not loaded, shows the technical text, and can be
-//! dismissed.
+//! The error banner above a page: tells that a change could not be saved or the studios not loaded, shows the
+//! technical text, and can be dismissed.
 
 use egui::accesskit::Role;
 use egui::{Button, Color32, Frame, RichText, Ui, WidgetInfo};

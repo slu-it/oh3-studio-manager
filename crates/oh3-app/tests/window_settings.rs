@@ -1,4 +1,5 @@
-//! Window test: the settings file is written when the window is closed, and a damaged one does not stop the app.
+//! Window tests: the settings file is written when the window is closed, stored settings are loaded at start and kept,
+//! and a damaged file does not stop the app.
 //! Needs `DISPLAY` (Xvfb) and `xdotool`; run with `.claude/scripts/verify.sh --ui`.
 #![cfg(target_os = "linux")]
 // Test helpers: a failed expect is a test failure with its message.

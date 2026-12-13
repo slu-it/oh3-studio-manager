@@ -27,7 +27,8 @@ timeout (ADR 0003) one write that waits for another connection's lock would free
   its running state there, before `std::process::exit`); check it again on every eframe upgrade. A panicked worker is
   logged, never re-raised in `Drop`.
 - If the worker thread cannot be spawned, the store sends `StoreEvent::Failed` of kind `Load` with the OS error at
-  once, so the UI reports that the studios could not be loaded instead of silently showing an empty list; commands are then logged and dropped.
+  once, so the UI reports that the studios could not be loaded instead of silently showing an empty list; commands
+  are then logged and dropped.
 - The UI shows the last list the worker confirmed, with one exception: reordering is shown optimistically. After a
   drop on the Studios page the app re-sorts its list into the new order at once and sends `Reorder`; the worker's next
   list replaces it (after a failure, the old order with the error banner). A list answering an earlier command that

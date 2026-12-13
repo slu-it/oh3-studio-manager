@@ -14,8 +14,8 @@
   The app never modifies the file in that case (ADR 0003).
 
 ## Key bindings
-Enter and Escape in the studio sheet and the delete dialog, Space/Enter on focused rows and buttons: see
-`navigation.md` and `studios.md`.
+Enter and Escape in the studio sheet (Enter saves, Escape cancels), Escape in the delete dialog (Enter does nothing
+there), Space/Enter on focused rows and buttons: see `navigation.md` and `studios.md`.
 
 ## Code
 `crates/oh3-app/src/{main,app,startup,theme,style,settings}.rs`; strings in `crates/oh3-app/locales/app.toml`.

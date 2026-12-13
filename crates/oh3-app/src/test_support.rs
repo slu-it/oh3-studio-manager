@@ -22,9 +22,9 @@ pub(crate) fn studio(id: i64, text: &str) -> Studio {
     }
 }
 
-/// The buttons labelled `label` in the sidebar, the left `SIDEBAR_WIDTH` points of the window. The content area
-/// can hold buttons of the same names (the Studios page lists the studios and has an add row), so a query over the whole
-/// window cannot tell them apart.
+/// The buttons labelled `label` in the sidebar, the left `SIDEBAR_WIDTH` points of the window. The content area can
+/// hold buttons of the same names (the Studios page lists the studios and has an add row), so a query over the
+/// whole window cannot tell them apart.
 pub(crate) fn sidebar_buttons<'h>(harness: &'h Harness<'static, OH3App>, label: &'h str) -> Vec<Node<'h>> {
     harness
         .query_all_by_role_and_label(Role::Button, label)
