@@ -1,33 +1,23 @@
 //! View tests of the Studios page, on the whole app.
 
 use super::Parts;
-use crate::app::{OH3App, content_button, sidebar_button, test_harness};
-use crate::store::{FakeWorker, Store, StoreEvent};
+use crate::app::{OH3App, content_button, sidebar_button};
+use crate::store::FakeWorker;
 use crate::style::{
     CONTENT_MARGIN, ICON_HIGHLIGHT_GAP, MIN_TOUCH, ROW_HEIGHT, SIDEBAR_WIDTH, destructive, sidebar_fill,
 };
+use crate::test_support::{click_content, harness_with, has, heading, shapes, studio};
 use egui::accesskit::Role;
 use egui::{Color32, Rect};
 use egui_kittest::Harness;
-use egui_kittest::kittest::{NodeT as _, Queryable};
-use oh3_core::{Studio, StudioId, StudioName};
+use egui_kittest::kittest::Queryable;
+use oh3_core::Studio;
 use rstest::rstest;
-
-pub(super) fn studio(id: i64, name: &str) -> Studio {
-    Studio {
-        id: StudioId(id),
-        name: StudioName::parse(name).unwrap(),
-    }
-}
 
 // nextest runs every test in its own process, so setting the global locale here cannot leak into other tests.
 /// The app with `studios` confirmed and the Studios page open.
 pub(super) fn page_with(locale: &str, studios: Vec<Studio>) -> (Harness<'static, OH3App>, FakeWorker) {
-    rust_i18n::set_locale(locale);
-    let (store, worker) = Store::fake();
-    let mut harness = test_harness(OH3App::with_store(store));
-    worker.emit(StoreEvent::Studios(studios));
-    harness.run();
+    let (mut harness, worker) = harness_with(locale, studios);
     sidebar_button(&harness, "Studios").click();
     harness.run();
     (harness, worker)
@@ -36,24 +26,6 @@ pub(super) fn page_with(locale: &str, studios: Vec<Studio>) -> (Harness<'static,
 /// The German page with studios A (1) and B (2) in that order.
 pub(super) fn page() -> (Harness<'static, OH3App>, FakeWorker) {
     page_with("de", vec![studio(1, "A"), studio(2, "B")])
-}
-
-fn click(harness: &mut Harness<'static, OH3App>, label: &str) {
-    content_button(harness, label).click();
-    harness.run();
-}
-
-/// The page's title (the only heading in the window).
-pub(super) fn heading(harness: &Harness<'static, OH3App>) -> String {
-    harness
-        .get_by_role(Role::Heading)
-        .accesskit_node()
-        .label()
-        .unwrap_or_default()
-}
-
-pub(super) fn has(harness: &Harness<'static, OH3App>, label: &str) -> bool {
-    harness.query_by_label(label).is_some()
 }
 
 #[test]
@@ -69,7 +41,7 @@ fn the_rows_follow_the_confirmed_order() {
 fn clicking_a_rows_name_opens_the_studio() {
     let (mut harness, _worker) = page();
 
-    click(&mut harness, "B");
+    click_content(&mut harness, "B");
 
     assert_eq!(heading(&harness), "B");
 }
@@ -92,7 +64,7 @@ fn a_key_on_the_focused_row_opens_the_studio(#[case] key: egui::Key) {
 fn the_pencil_opens_the_edit_sheet_of_its_studio_and_stays() {
     let (mut harness, _worker) = page();
 
-    click(&mut harness, "B bearbeiten");
+    click_content(&mut harness, "B bearbeiten");
 
     harness.get_by_label("Studio bearbeiten");
     assert_eq!(harness.get_by_role(Role::TextInput).value().as_deref(), Some("B"));
@@ -103,7 +75,7 @@ fn the_pencil_opens_the_edit_sheet_of_its_studio_and_stays() {
 fn the_trash_asks_to_delete_its_studio_and_stays() {
     let (mut harness, _worker) = page();
 
-    click(&mut harness, "B löschen");
+    click_content(&mut harness, "B löschen");
 
     harness.get_by_label("Studio löschen?");
     harness.get_by_label_contains("„B“ wird endgültig gelöscht");
@@ -114,28 +86,13 @@ fn the_trash_asks_to_delete_its_studio_and_stays() {
 fn the_add_row_opens_the_new_sheet_and_stays() {
     let (mut harness, _worker) = page();
 
-    click(&mut harness, "Studio hinzufügen");
+    click_content(&mut harness, "Studio hinzufügen");
 
     assert!(has(&harness, "Neues Studio"));
     assert_eq!(heading(&harness), "Studios");
 }
 
 // Painted shapes.
-
-/// Every shape painted in the last frame, nested shape lists flattened.
-pub(super) fn shapes(harness: &Harness<'static, OH3App>) -> Vec<egui::Shape> {
-    fn flatten(shape: &egui::Shape, out: &mut Vec<egui::Shape>) {
-        match shape {
-            egui::Shape::Vec(shapes) => shapes.iter().for_each(|shape| flatten(shape, out)),
-            other => out.push(other.clone()),
-        }
-    }
-    let mut out = Vec::new();
-    for clipped in &harness.output().shapes {
-        flatten(&clipped.shape, &mut out);
-    }
-    out
-}
 
 /// A text painted in the content area: what it says, its colour and where it is.
 #[derive(Debug)]

@@ -2,10 +2,11 @@
 //! drag looks is in `drag_look_tests.rs`.
 use super::drag_look_tests::{insertion_lines, is_dimmed};
 
-use super::tests::{content_texts, heading, page_with, studio, theme};
+use super::tests::{content_texts, page_with, theme};
 use crate::app::{OH3App, content_button, sidebar_button};
 use crate::store::{FakeWorker, StoreCommand, StoreEvent};
 use crate::style::MIN_TOUCH;
+use crate::test_support::{heading, studio};
 use egui::Pos2;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;

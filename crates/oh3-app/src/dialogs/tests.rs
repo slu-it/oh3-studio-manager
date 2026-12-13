@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::style;
+use crate::test_support::{click_button, press, shapes, studio, type_text};
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable};
@@ -14,13 +15,6 @@ struct Fixture {
 
 fn name(text: &str) -> StudioName {
     StudioName::parse(text).unwrap()
-}
-
-fn studio(id: i64, text: &str) -> Studio {
-    Studio {
-        id: StudioId(id),
-        name: name(text),
-    }
 }
 
 // nextest runs every test in its own process, so setting the global locale here cannot leak into other tests.
@@ -56,21 +50,6 @@ fn new_sheet() -> Harness<'static, Fixture> {
 
 fn is_open(harness: &Harness<'static, Fixture>, title: &str) -> bool {
     harness.query_by_label(title).is_some()
-}
-
-fn press(harness: &mut Harness<'static, Fixture>, key: egui::Key) {
-    harness.key_press(key);
-    harness.run();
-}
-
-fn click(harness: &mut Harness<'static, Fixture>, label: &str) {
-    harness.get_by_role_and_label(Role::Button, label).click();
-    harness.run();
-}
-
-fn type_text(harness: &mut Harness<'static, Fixture>, text: &str) {
-    harness.get_by_role(Role::TextInput).type_text(text);
-    harness.run();
 }
 
 fn field_text(harness: &Harness<'static, Fixture>) -> String {
@@ -111,7 +90,7 @@ fn saving_sends_the_trimmed_name_and_closes_the_sheet() {
     let mut harness = new_sheet();
     type_text(&mut harness, "  Studio C  ");
 
-    click(&mut harness, "Speichern");
+    click_button(&mut harness, "Speichern");
 
     assert_eq!(harness.state().sent, [StoreCommand::Add(name("Studio C"))]);
     assert!(!is_open(&harness, "Neues Studio"), "still open");
@@ -156,7 +135,7 @@ fn the_cancel_button_cancels_without_a_command() {
     let mut harness = new_sheet();
     type_text(&mut harness, "Studio C");
 
-    click(&mut harness, "Abbrechen");
+    click_button(&mut harness, "Abbrechen");
 
     assert_eq!(harness.state().sent, Vec::new());
     assert!(!is_open(&harness, "Neues Studio"), "still open");
@@ -215,7 +194,7 @@ fn editing_starts_with_the_current_name_and_renames_when_changed() {
     assert_eq!(field_text(&harness), "Studio A");
 
     type_text(&mut harness, " 2");
-    click(&mut harness, "Speichern");
+    click_button(&mut harness, "Speichern");
 
     assert_eq!(
         harness.state().sent,
@@ -228,7 +207,7 @@ fn editing_starts_with_the_current_name_and_renames_when_changed() {
 fn saving_an_unchanged_name_closes_without_a_command() {
     let mut harness = harness("de", |d| d.open_edit(&studio(7, "Studio A")));
 
-    click(&mut harness, "Speichern");
+    click_button(&mut harness, "Speichern");
 
     assert_eq!(harness.state().sent, Vec::new());
     assert!(!is_open(&harness, "Studio bearbeiten"), "still open");
@@ -262,21 +241,6 @@ fn asking() -> Harness<'static, Fixture> {
 
 const DELETE_TITLE: &str = "Studio löschen?";
 
-/// Every shape painted in the last frame, nested shape lists flattened.
-fn shapes(harness: &Harness<'static, Fixture>) -> Vec<egui::Shape> {
-    fn flatten(shape: &egui::Shape, out: &mut Vec<egui::Shape>) {
-        match shape {
-            egui::Shape::Vec(shapes) => shapes.iter().for_each(|shape| flatten(shape, out)),
-            other => out.push(other.clone()),
-        }
-    }
-    let mut out = Vec::new();
-    for clipped in &harness.output().shapes {
-        flatten(&clipped.shape, &mut out);
-    }
-    out
-}
-
 /// The colour `text` was painted in.
 fn text_color(harness: &Harness<'static, Fixture>, text: &str) -> egui::Color32 {
     let found = shapes(harness).into_iter().find_map(|shape| match shape {
@@ -298,7 +262,7 @@ fn the_dialog_names_the_studio_and_warns_it_cannot_be_undone() {
 fn deleting_sends_the_delete_command_and_closes_the_dialog() {
     let mut harness = asking();
 
-    click(&mut harness, "Löschen");
+    click_button(&mut harness, "Löschen");
 
     assert_eq!(harness.state().sent, [StoreCommand::Delete(StudioId(7))]);
     assert!(!is_open(&harness, DELETE_TITLE), "still open");
@@ -318,7 +282,7 @@ fn escape_closes_the_dialog_without_a_command() {
 fn the_cancel_button_closes_the_dialog_without_a_command() {
     let mut harness = asking();
 
-    click(&mut harness, "Abbrechen");
+    click_button(&mut harness, "Abbrechen");
 
     assert!(!is_open(&harness, DELETE_TITLE), "still open");
     assert_eq!(harness.state().sent, Vec::new());
@@ -494,7 +458,7 @@ fn the_header_has_cancel_left_the_title_centred_and_save_right() {
 fn undo_in_one_sheet_does_not_bring_back_text_of_an_earlier_one() {
     let mut harness = harness("de", |d| d.open_edit(&studio(1, "Studio A")));
     type_text(&mut harness, " typed");
-    click(&mut harness, "Abbrechen");
+    click_button(&mut harness, "Abbrechen");
     harness.state_mut().dialogs.open_edit(&studio(2, "Studio B"));
     harness.run();
     assert_eq!(field_text(&harness), "Studio B", "setup");

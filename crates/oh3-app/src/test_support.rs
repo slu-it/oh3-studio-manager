@@ -1,0 +1,98 @@
+//! Helpers the view tests share. The queries that tell the sidebar from the content area (`sidebar_button`,
+//! `content_button`, ...) and `test_harness` live next to the app in `app.rs`.
+
+use crate::app::{OH3App, content_button, sidebar_button, sidebar_buttons, test_harness};
+use crate::store::{FakeWorker, Store, StoreEvent};
+use egui::accesskit::Role;
+use egui_kittest::Harness;
+use egui_kittest::kittest::{NodeT as _, Queryable};
+use oh3_core::{Studio, StudioId, StudioName};
+
+/// A studio with `id` and `name` (a valid name).
+pub(crate) fn studio(id: i64, name: &str) -> Studio {
+    Studio {
+        id: StudioId(id),
+        name: StudioName::parse(name).unwrap(),
+    }
+}
+
+// nextest runs every test in its own process, so setting the global locale here cannot leak into other tests.
+/// The app with the touch style as `main` applies it, and `studios` confirmed.
+pub(crate) fn harness_with(locale: &str, studios: Vec<Studio>) -> (Harness<'static, OH3App>, FakeWorker) {
+    rust_i18n::set_locale(locale);
+    let (store, worker) = Store::fake();
+    let mut harness = test_harness(OH3App::with_store(store));
+    worker.emit(StoreEvent::Studios(studios));
+    harness.run();
+    (harness, worker)
+}
+
+/// Every shape painted in the last frame, nested shape lists flattened.
+pub(crate) fn shapes<S>(harness: &Harness<'static, S>) -> Vec<egui::Shape> {
+    fn flatten(shape: &egui::Shape, out: &mut Vec<egui::Shape>) {
+        match shape {
+            egui::Shape::Vec(shapes) => shapes.iter().for_each(|shape| flatten(shape, out)),
+            other => out.push(other.clone()),
+        }
+    }
+    let mut out = Vec::new();
+    for clipped in &harness.output().shapes {
+        flatten(&clipped.shape, &mut out);
+    }
+    out
+}
+
+/// Clicks the only button labelled `label` (anywhere in the window) and runs a frame.
+pub(crate) fn click_button<S>(harness: &mut Harness<'static, S>, label: &str) {
+    harness.get_by_role_and_label(Role::Button, label).click();
+    harness.run();
+}
+
+/// Clicks the sidebar's button labelled `label`, then runs a frame.
+pub(crate) fn click_sidebar(harness: &mut Harness<'static, OH3App>, label: &str) {
+    sidebar_button(harness, label).click();
+    harness.run();
+}
+
+/// Clicks the content area's button labelled `label`, then runs a frame.
+pub(crate) fn click_content(harness: &mut Harness<'static, OH3App>, label: &str) {
+    content_button(harness, label).click();
+    harness.run();
+}
+
+/// Clicks the button labelled `label`: the sidebar's when there is exactly one, else the only one in the window.
+pub(crate) fn click(harness: &mut Harness<'static, OH3App>, label: &str) {
+    let mut sidebar = sidebar_buttons(harness, label);
+    if sidebar.len() == 1 {
+        sidebar.remove(0).click();
+    } else {
+        harness.get_by_role_and_label(Role::Button, label).click();
+    }
+    harness.run();
+}
+
+/// Whether a node labelled `label` is in the window.
+pub(crate) fn has<S>(harness: &Harness<'static, S>, label: &str) -> bool {
+    harness.query_by_label(label).is_some()
+}
+
+/// The page's title (the only heading in the window).
+pub(crate) fn heading<S>(harness: &Harness<'static, S>) -> String {
+    harness
+        .get_by_role(Role::Heading)
+        .accesskit_node()
+        .label()
+        .unwrap_or_default()
+}
+
+/// Presses `key` and runs a frame.
+pub(crate) fn press<S>(harness: &mut Harness<'static, S>, key: egui::Key) {
+    harness.key_press(key);
+    harness.run();
+}
+
+/// Types `text` into the only text input and runs a frame.
+pub(crate) fn type_text<S>(harness: &mut Harness<'static, S>, text: &str) {
+    harness.get_by_role(Role::TextInput).type_text(text);
+    harness.run();
+}

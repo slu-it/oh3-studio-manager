@@ -1,9 +1,10 @@
 //! View tests of how a drag looks: the insertion line, the dimmed dragged row and the cursor.
 
 use super::drag_tests::{Target, centre, move_to, press, press_and_move, three};
-use super::tests::{content_text, filled, shapes, theme};
+use super::tests::{content_text, filled, theme};
 use crate::app::{OH3App, content_button};
 use crate::style::{HIGHLIGHT_INSET, SIDEBAR_WIDTH};
+use crate::test_support::shapes;
 use egui::Rect;
 use egui_kittest::Harness;
 use rstest::rstest;

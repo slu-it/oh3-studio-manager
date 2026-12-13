@@ -309,6 +309,7 @@ mod studio_tests;
 mod tests {
     use super::*;
     use crate::store::FailureKind;
+    use crate::test_support::studio;
     use egui_kittest::Harness;
     use egui_kittest::kittest::Queryable;
     use oh3_storage::{Database, StorageError};
@@ -391,13 +392,6 @@ mod tests {
 
         harness.get_by_label_contains("Beim Öffnen der Datenbank ist ein Fehler aufgetreten");
         harness.get_by_label(&detail);
-    }
-
-    fn studio(id: i64, name: &str) -> Studio {
-        Studio {
-            id: oh3_core::StudioId(id),
-            name: oh3_core::StudioName::parse(name).unwrap(),
-        }
     }
 
     #[test]

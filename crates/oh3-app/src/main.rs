@@ -8,6 +8,8 @@ mod sidebar;
 mod startup;
 mod store;
 mod style;
+#[cfg(test)]
+mod test_support;
 mod theme;
 mod widgets;
 

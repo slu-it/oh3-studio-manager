@@ -53,9 +53,9 @@ fn row(ui: &mut egui::Ui, label: &str, control: impl FnOnce(&mut egui::Ui) -> bo
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::app::{OH3App, test_harness};
+    use crate::app::{OH3App, content_buttons, test_harness};
     use crate::store::Store;
-    use crate::style::SIDEBAR_WIDTH;
+    use crate::test_support::heading;
     use egui::accesskit::{Role, Toggled};
     use egui_kittest::Harness;
     use egui_kittest::kittest::{NodeT as _, Queryable};
@@ -78,26 +78,8 @@ mod tests {
         harness
     }
 
-    /// The `index`th button labelled `label` in the content area (its centre right of the sidebar, as in
-    /// `sidebar/tests.rs`): "System" is on both controls.
-    fn nth<'h>(harness: &'h AppHarness, label: &'h str, index: usize) -> egui_kittest::Node<'h> {
-        harness
-            .query_all_by_role_and_label(Role::Button, label)
-            .filter(|node| node.rect().center().x >= SIDEBAR_WIDTH)
-            .nth(index)
-            .unwrap_or_else(|| panic!("no button {label} #{index} in the content area"))
-    }
-
     fn is_selected(node: &egui_kittest::Node<'_>) -> bool {
         node.accesskit_node().toggled() == Some(Toggled::True)
-    }
-
-    fn title(harness: &AppHarness) -> String {
-        harness
-            .get_by_role(Role::Heading)
-            .accesskit_node()
-            .label()
-            .unwrap_or_default()
     }
 
     #[test]
@@ -107,7 +89,7 @@ mod tests {
         // The sidebar's sub row and the tab segment have the same name.
         let named = harness.query_all_by_role_and_label(Role::Button, "Darstellung").count();
         assert_eq!(named, 2, "Darstellung buttons: sidebar row and tab");
-        assert!(is_selected(&nth(&harness, "Darstellung", 0)));
+        assert!(is_selected(&content_buttons(&harness, "Darstellung").remove(0)));
         harness.get_by_label("Sprache");
         harness.get_by_label("Erscheinungsbild");
     }
@@ -116,10 +98,10 @@ mod tests {
     fn both_controls_start_on_system() {
         let harness = on_configuration(Settings::default(), Language::German);
 
-        assert!(is_selected(&nth(&harness, "System", 0)), "language");
-        assert!(is_selected(&nth(&harness, "System", 1)), "theme");
-        assert!(!is_selected(&nth(&harness, "Deutsch", 0)));
-        assert!(!is_selected(&nth(&harness, "Dunkel", 0)));
+        assert!(is_selected(&content_buttons(&harness, "System").remove(0)), "language");
+        assert!(is_selected(&content_buttons(&harness, "System").remove(1)), "theme");
+        assert!(!is_selected(&content_buttons(&harness, "Deutsch").remove(0)));
+        assert!(!is_selected(&content_buttons(&harness, "Dunkel").remove(0)));
     }
 
     #[test]
@@ -129,7 +111,7 @@ mod tests {
         harness.get_by_role_and_label(Role::Button, "English").click();
         harness.run();
 
-        assert_eq!(title(&harness), "Configuration");
+        assert_eq!(heading(&harness), "Configuration");
         for label in ["Overview", "Studios", "Configuration"] {
             assert!(
                 harness.query_by_role_and_label(Role::Button, label).is_some(),
@@ -161,12 +143,12 @@ mod tests {
             theme: ThemeChoice::System,
         };
         let mut harness = on_configuration(settings, Language::English);
-        assert_eq!(title(&harness), "Einstellungen");
+        assert_eq!(heading(&harness), "Einstellungen");
 
-        nth(&harness, "System", 0).click();
+        content_buttons(&harness, "System").remove(0).click();
         harness.run();
 
-        assert_eq!(title(&harness), "Configuration");
+        assert_eq!(heading(&harness), "Configuration");
         assert_eq!(&*rust_i18n::locale(), "en");
     }
 
@@ -185,7 +167,7 @@ mod tests {
 
         assert_eq!(harness.ctx.options(|options| options.theme_preference), preference);
         assert_eq!(harness.state().settings().theme, choice);
-        assert!(is_selected(&nth(&harness, label, 0)));
+        assert!(is_selected(&content_buttons(&harness, label).remove(0)));
     }
 
     #[test]
@@ -195,7 +177,7 @@ mod tests {
         harness.get_by_role_and_label(Role::Button, "Dark").click();
         harness.run();
 
-        assert_eq!(title(&harness), "Configuration");
+        assert_eq!(heading(&harness), "Configuration");
         assert_eq!(harness.state().settings().language, LanguageChoice::System);
     }
 

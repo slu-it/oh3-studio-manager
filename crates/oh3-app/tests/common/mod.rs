@@ -94,12 +94,16 @@ pub(crate) fn wait_for_exit(app: &mut App) -> Option<bool> {
     None
 }
 
-/// Reads the window's pixels once; `None` while the window is not mapped yet (the X server answers `Match`) or is
-/// still tiny. Returns the colour `(r, g, b)` at each of `points` (window coordinates, given as a function of the
-/// window size) assuming the 32-bit little-endian BGRX `ZPixmap` of Xvfb's default visual.
+/// Reads the window's pixels once and returns the colour `(r, g, b)` at each of `points` (window coordinates, given
+/// as a function of the window size); assumes the 32-bit little-endian BGRX `ZPixmap` of Xvfb's default visual.
+/// `None` while the window is not mapped yet or still tiny, or when another window lay over it during the read:
+/// without a compositor `GetImage` returns what is on the screen, so a window of another process (the tests and the
+/// mutation runs share one display) over ours would be read instead of ours. Callers poll until `Some`.
 pub(crate) fn try_pixels(window: u32, points: impl Fn(u16, u16) -> Vec<(u16, u16)>) -> Option<Vec<(u8, u8, u8)>> {
+    use x11rb::connection::Connection as _;
     use x11rb::protocol::xproto::{ImageFormat, MapState};
-    let (conn, _) = RustConnection::connect(None).expect("connect to the X display");
+    let (conn, screen) = RustConnection::connect(None).expect("connect to the X display");
+    let root = conn.setup().roots[screen].root;
     let attributes = conn.get_window_attributes(window).ok()?.reply().ok()?;
     if attributes.map_state != MapState::VIEWABLE {
         return None;
@@ -113,6 +117,30 @@ pub(crate) fn try_pixels(window: u32, points: impl Fn(u16, u16) -> Vec<(u16, u16
         .ok()?
         .reply()
         .ok()?;
+    // Our window's place on the screen, and the top-level windows stacked above ours (the ancestor below the root).
+    let origin = conn.translate_coordinates(window, root, 0, 0).ok()?.reply().ok()?;
+    let mut top = window;
+    loop {
+        let parent = conn.query_tree(top).ok()?.reply().ok()?.parent;
+        if parent == root || parent == x11rb::NONE {
+            break;
+        }
+        top = parent;
+    }
+    let siblings = conn.query_tree(root).ok()?.reply().ok()?.children;
+    let own = siblings.iter().position(|&sibling| sibling == top)?;
+    for &above in &siblings[own + 1..] {
+        let viewable = conn.get_window_attributes(above).ok()?.reply().ok()?.map_state == MapState::VIEWABLE;
+        let rect = conn.get_geometry(above).ok()?.reply().ok()?;
+        let overlaps = i32::from(rect.x) < i32::from(origin.dst_x) + i32::from(geometry.width)
+            && i32::from(rect.x) + i32::from(rect.width) > i32::from(origin.dst_x)
+            && i32::from(rect.y) < i32::from(origin.dst_y) + i32::from(geometry.height)
+            && i32::from(rect.y) + i32::from(rect.height) > i32::from(origin.dst_y);
+        // The window manager's 1x1 helper windows overlap too, but hide nothing.
+        if viewable && overlaps && rect.width > 1 && rect.height > 1 {
+            return None;
+        }
+    }
     let stride = image.data.len() / usize::from(geometry.height);
     Some(
         points(geometry.width, geometry.height)

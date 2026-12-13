@@ -61,6 +61,7 @@ pub(crate) fn show(ui: &mut Ui, failure: &Failure) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_support::shapes;
     use egui_kittest::Harness;
     use egui_kittest::kittest::Queryable;
 
@@ -120,20 +121,6 @@ mod tests {
             );
             assert!((10..=60).contains(&fill.a()), "alpha {}", fill.a());
         }
-    }
-
-    fn shapes(harness: &Harness<'static, bool>) -> Vec<egui::Shape> {
-        fn flatten(shape: &egui::Shape, out: &mut Vec<egui::Shape>) {
-            match shape {
-                egui::Shape::Vec(shapes) => shapes.iter().for_each(|shape| flatten(shape, out)),
-                other => out.push(other.clone()),
-            }
-        }
-        let mut out = Vec::new();
-        for clipped in &harness.output().shapes {
-            flatten(&clipped.shape, &mut out);
-        }
-        out
     }
 
     /// The first section of the painted text containing `needle`: its colour and font size.

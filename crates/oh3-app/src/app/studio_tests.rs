@@ -3,6 +3,7 @@
 use super::*;
 use crate::store::{FailureKind, FakeWorker, StoreEvent};
 use crate::style::{MIN_TOUCH, SIDEBAR_WIDTH, SUB_ROW_HEIGHT};
+use crate::test_support::{click, harness_with, has, heading, press, studio, type_text};
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable};
@@ -12,67 +13,13 @@ fn name(text: &str) -> StudioName {
     StudioName::parse(text).unwrap()
 }
 
-fn studio(id: i64, text: &str) -> Studio {
-    Studio {
-        id: StudioId(id),
-        name: name(text),
-    }
-}
-
 // nextest runs every test in its own process, so setting the global locale here cannot leak into other tests.
-/// The app with `studios` confirmed.
-fn harness_with(locale: &str, studios: Vec<Studio>) -> (Harness<'static, OH3App>, FakeWorker) {
-    rust_i18n::set_locale(locale);
-    let (store, worker) = Store::fake();
-    let mut harness = test_harness(OH3App::with_store(store));
-    worker.emit(StoreEvent::Studios(studios));
-    harness.run();
-    (harness, worker)
-}
-
 /// The German app with studios A (1) and B (2); the Studios submenu is open and studio A's page shown.
 fn on_studio_a() -> (Harness<'static, OH3App>, FakeWorker) {
     let (mut harness, worker) = harness_with("de", vec![studio(1, "A"), studio(2, "B")]);
     click(&mut harness, "Studios");
     click(&mut harness, "A");
     (harness, worker)
-}
-
-/// Clicks the button labelled `label`: the sidebar's when there is one, else the only one.
-fn click(harness: &mut Harness<'static, OH3App>, label: &str) {
-    sidebar_or_content(harness, label).click();
-    harness.run();
-}
-
-fn sidebar_or_content<'h>(harness: &'h Harness<'static, OH3App>, label: &'h str) -> egui_kittest::Node<'h> {
-    let mut sidebar = sidebar_buttons(harness, label);
-    if sidebar.len() == 1 {
-        sidebar.remove(0)
-    } else {
-        harness.get_by_role_and_label(Role::Button, label)
-    }
-}
-
-fn has(harness: &Harness<'static, OH3App>, label: &str) -> bool {
-    harness.query_by_label(label).is_some()
-}
-
-fn press(harness: &mut Harness<'static, OH3App>, key: egui::Key) {
-    harness.key_press(key);
-    harness.run();
-}
-
-fn type_text(harness: &mut Harness<'static, OH3App>, text: &str) {
-    harness.get_by_role(Role::TextInput).type_text(text);
-    harness.run();
-}
-
-fn heading(harness: &Harness<'static, OH3App>) -> String {
-    harness
-        .get_by_role(Role::Heading)
-        .accesskit_node()
-        .label()
-        .unwrap_or_default()
 }
 
 // The "Add studio" row in the sidebar.

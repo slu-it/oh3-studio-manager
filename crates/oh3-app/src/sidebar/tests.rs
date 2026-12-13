@@ -1,13 +1,13 @@
 //! Unit tests of the sidebar's logic and view tests of the sidebar with the pages, on the whole app.
 
 use super::*;
-use crate::app::{OH3App, sidebar_button, sidebar_buttons, test_harness};
-use crate::store::{FakeWorker, Store, StoreEvent};
+use crate::app::{OH3App, sidebar_button, sidebar_buttons};
+use crate::store::{FakeWorker, StoreEvent};
 use crate::style::{CONTENT_MARGIN, ICON_HIGHLIGHT_GAP, ROW_HEIGHT, SIDEBAR_WIDTH, SUB_ROW_HEIGHT};
+use crate::test_support::{click_sidebar, harness_with, heading, shapes, studio};
 use egui::accesskit::{Role, Toggled};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable};
-use oh3_core::StudioName;
 use rstest::rstest;
 
 #[rstest]
@@ -49,24 +49,7 @@ fn the_open_pages_row_is_highlighted_or_its_section_while_collapsed(
     assert_eq!(highlighted(&nav), row);
 }
 
-fn studio(id: i64, name: &str) -> Studio {
-    Studio {
-        id: StudioId(id),
-        name: StudioName::parse(name).unwrap(),
-    }
-}
-
 // nextest runs every test in its own process, so setting the global locale here cannot leak into other tests.
-/// The app with the touch style as `main` applies it, and `studios` confirmed.
-fn harness_with(locale: &str, studios: Vec<Studio>) -> (Harness<'static, OH3App>, FakeWorker) {
-    rust_i18n::set_locale(locale);
-    let (store, worker) = Store::fake();
-    let mut harness = test_harness(OH3App::with_store(store));
-    worker.emit(StoreEvent::Studios(studios));
-    harness.run();
-    (harness, worker)
-}
-
 /// [`harness_with`] the studios A (1) and B (2).
 fn harness(locale: &str) -> (Harness<'static, OH3App>, FakeWorker) {
     harness_with(locale, vec![studio(1, "A"), studio(2, "B")])
@@ -75,7 +58,7 @@ fn harness(locale: &str) -> (Harness<'static, OH3App>, FakeWorker) {
 /// The German app with `studios` confirmed and the Studios page open, so its submenu shows them.
 fn studios_open(studios: Vec<Studio>) -> Harness<'static, OH3App> {
     let (mut harness, _worker) = harness_with("de", studios);
-    click(&mut harness, "Studios");
+    click_sidebar(&mut harness, "Studios");
     harness
 }
 
@@ -83,11 +66,6 @@ fn studios_open(studios: Vec<Studio>) -> Harness<'static, OH3App> {
 fn a_and_long() -> (Vec<Studio>, String) {
     let long = "W".repeat(oh3_core::MAX_NAME_CHARS);
     (vec![studio(1, "A"), studio(2, &long)], long)
-}
-
-fn click(harness: &mut Harness<'static, OH3App>, label: &str) {
-    sidebar_button(harness, label).click();
-    harness.run();
 }
 
 fn has_button(harness: &Harness<'static, OH3App>, label: &str) -> bool {
@@ -98,20 +76,11 @@ fn toggled(harness: &Harness<'static, OH3App>, label: &str) -> Option<Toggled> {
     sidebar_button(harness, label).accesskit_node().toggled()
 }
 
-/// The page's title (the only heading in the window).
-fn title(harness: &Harness<'static, OH3App>) -> String {
-    harness
-        .get_by_role(Role::Heading)
-        .accesskit_node()
-        .label()
-        .unwrap_or_default()
-}
-
 #[test]
 fn startup_shows_the_overview_and_three_collapsed_entries() {
     let (harness, _worker) = harness("de");
 
-    assert_eq!(title(&harness), "Übersicht");
+    assert_eq!(heading(&harness), "Übersicht");
     for label in ["Übersicht", "Studios", "Einstellungen"] {
         assert!(has_button(&harness, label), "{label}");
     }
@@ -124,12 +93,12 @@ fn startup_shows_the_overview_and_three_collapsed_entries() {
 fn a_section_label_opens_its_page_and_only_its_submenu() {
     let (mut harness, _worker) = harness("de");
 
-    click(&mut harness, "Studios");
-    assert_eq!(title(&harness), "Studios");
+    click_sidebar(&mut harness, "Studios");
+    assert_eq!(heading(&harness), "Studios");
     assert!(has_button(&harness, "A") && has_button(&harness, "B"));
 
-    click(&mut harness, "Einstellungen");
-    assert_eq!(title(&harness), "Einstellungen");
+    click_sidebar(&mut harness, "Einstellungen");
+    assert_eq!(heading(&harness), "Einstellungen");
     assert!(!has_button(&harness, "A"));
     assert!(has_button(&harness, "Darstellung"));
 }
@@ -137,28 +106,28 @@ fn a_section_label_opens_its_page_and_only_its_submenu() {
 #[test]
 fn the_overview_collapses_the_open_submenu() {
     let (mut harness, _worker) = harness("de");
-    click(&mut harness, "Studios");
+    click_sidebar(&mut harness, "Studios");
 
-    click(&mut harness, "Übersicht");
+    click_sidebar(&mut harness, "Übersicht");
 
-    assert_eq!(title(&harness), "Übersicht");
+    assert_eq!(heading(&harness), "Übersicht");
     assert!(!has_button(&harness, "A"));
 }
 
 #[test]
 fn the_chevron_toggles_its_submenu_without_navigating() {
     let (mut harness, _worker) = harness("de");
-    click(&mut harness, "Studios");
+    click_sidebar(&mut harness, "Studios");
 
-    click(&mut harness, "Einstellungen aufklappen");
+    click_sidebar(&mut harness, "Einstellungen aufklappen");
     assert!(has_button(&harness, "Darstellung"));
     assert!(!has_button(&harness, "A"));
     assert!(has_button(&harness, "Studios aufklappen"));
-    assert_eq!(title(&harness), "Studios");
+    assert_eq!(heading(&harness), "Studios");
 
-    click(&mut harness, "Einstellungen zuklappen");
+    click_sidebar(&mut harness, "Einstellungen zuklappen");
     assert!(!has_button(&harness, "Darstellung"));
-    assert_eq!(title(&harness), "Studios");
+    assert_eq!(heading(&harness), "Studios");
 }
 
 #[test]
@@ -184,7 +153,7 @@ fn the_focused_row_and_chevron_react_to_the_key(#[case] key: egui::Key) {
     let (mut harness, _worker) = harness("de");
 
     press_on(&mut harness, "Studios", key);
-    assert_eq!(title(&harness), "Studios");
+    assert_eq!(heading(&harness), "Studios");
 
     press_on(&mut harness, "Einstellungen aufklappen", key);
     assert!(has_button(&harness, "Darstellung"));
@@ -193,11 +162,11 @@ fn the_focused_row_and_chevron_react_to_the_key(#[case] key: egui::Key) {
 #[test]
 fn a_studio_row_opens_its_detail_page_and_is_the_only_selected_row() {
     let (mut harness, _worker) = harness("de");
-    click(&mut harness, "Studios");
+    click_sidebar(&mut harness, "Studios");
 
-    click(&mut harness, "B");
+    click_sidebar(&mut harness, "B");
 
-    assert_eq!(title(&harness), "B");
+    assert_eq!(heading(&harness), "B");
     assert_eq!(
         ["Übersicht", "Studios", "A", "B", "Einstellungen"].map(|label| toggled(&harness, label)),
         [false, false, false, true, false].map(|on| Some(if on { Toggled::True } else { Toggled::False }))
@@ -207,11 +176,11 @@ fn a_studio_row_opens_its_detail_page_and_is_the_only_selected_row() {
 #[test]
 fn the_display_row_opens_the_configuration_page_and_is_selected() {
     let (mut harness, _worker) = harness("de");
-    click(&mut harness, "Einstellungen aufklappen");
+    click_sidebar(&mut harness, "Einstellungen aufklappen");
 
-    click(&mut harness, "Darstellung");
+    click_sidebar(&mut harness, "Darstellung");
 
-    assert_eq!(title(&harness), "Einstellungen");
+    assert_eq!(heading(&harness), "Einstellungen");
     assert_eq!(toggled(&harness, "Darstellung"), Some(Toggled::True));
     assert_eq!(toggled(&harness, "Einstellungen"), Some(Toggled::False));
 }
@@ -219,13 +188,13 @@ fn the_display_row_opens_the_configuration_page_and_is_selected() {
 #[test]
 fn a_list_without_the_open_studio_opens_the_studios_page() {
     let (mut harness, worker) = harness("de");
-    click(&mut harness, "Studios");
-    click(&mut harness, "B");
+    click_sidebar(&mut harness, "Studios");
+    click_sidebar(&mut harness, "B");
 
     worker.emit(StoreEvent::Studios(vec![studio(1, "A")]));
     harness.run();
 
-    assert_eq!(title(&harness), "Studios");
+    assert_eq!(heading(&harness), "Studios");
     assert!(!has_button(&harness, "B"));
 }
 
@@ -246,21 +215,6 @@ fn rows_and_chevrons_have_touch_sizes_and_the_sidebar_its_width() {
     assert!((long_row.height() - SUB_ROW_HEIGHT).abs() < 0.5, "{long_row:?}");
     assert_eq!(long_row.right(), overview.right(), "{long_row:?}");
     assert_eq!(chevron.size(), egui::vec2(ROW_HEIGHT, ROW_HEIGHT));
-}
-
-/// Every shape painted in the last frame, nested shape lists flattened.
-fn shapes(harness: &Harness<'static, OH3App>) -> Vec<egui::Shape> {
-    fn flatten(shape: &egui::Shape, out: &mut Vec<egui::Shape>) {
-        match shape {
-            egui::Shape::Vec(shapes) => shapes.iter().for_each(|shape| flatten(shape, out)),
-            other => out.push(other.clone()),
-        }
-    }
-    let mut out = Vec::new();
-    for clipped in &harness.output().shapes {
-        flatten(&clipped.shape, &mut out);
-    }
-    out
 }
 
 /// The rects painted filled with `fill` in the last frame.
@@ -320,8 +274,8 @@ fn row_text_is_inset_centred_and_truncated_before_the_rows_end() {
 #[test]
 fn the_selected_and_the_hovered_row_are_filled() {
     let (mut harness, _worker) = harness("de");
-    click(&mut harness, "Studios");
-    click(&mut harness, "B");
+    click_sidebar(&mut harness, "Studios");
+    click_sidebar(&mut harness, "B");
 
     harness.get_by_role_and_label(Role::Button, "A").hover();
     harness.run();
@@ -452,8 +406,8 @@ fn the_entries_are_english_with_locale_en() {
     ] {
         assert!(has_button(&harness, label), "{label}");
     }
-    assert_eq!(title(&harness), "Overview");
+    assert_eq!(heading(&harness), "Overview");
 
-    click(&mut harness, "Studios");
+    click_sidebar(&mut harness, "Studios");
     assert!(has_button(&harness, "Collapse Studios"));
 }
