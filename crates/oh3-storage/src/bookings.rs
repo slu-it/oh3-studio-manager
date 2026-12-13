@@ -199,6 +199,41 @@ impl Database {
         found(changed, id)?;
         tx.commit().map_err(query)
     }
+
+    /// Deletes booking `id`.
+    ///
+    /// # Errors
+    /// [`StorageError::BookingNotFound`] (nothing changed), [`StorageError::Query`].
+    pub fn delete_booking(&self, id: BookingId) -> Result<(), StorageError> {
+        let changed = self
+            .conn
+            .execute("DELETE FROM bookings WHERE id = ?1", [id.0])
+            .map_err(query)?;
+        found(changed, id)
+    }
+
+    /// How many bookings studio `id` has; 0 for an unknown studio.
+    ///
+    /// # Errors
+    /// [`StorageError::Query`].
+    pub fn booking_count_for_studio(&self, id: StudioId) -> Result<u64, StorageError> {
+        self.count("SELECT count(*) FROM bookings WHERE studio_id = ?1", id.0)
+    }
+
+    /// How many bookings have type `id`; 0 for an unknown type.
+    ///
+    /// # Errors
+    /// [`StorageError::Query`].
+    pub fn booking_count_for_type(&self, id: BookingTypeId) -> Result<u64, StorageError> {
+        self.count("SELECT count(*) FROM bookings WHERE type_id = ?1", id.0)
+    }
+
+    /// The count a `SELECT count(*)` statement with one parameter returns.
+    fn count(&self, sql: &str, param: impl ToSql) -> Result<u64, StorageError> {
+        let count: i64 = self.conn.query_row(sql, [param], |row| row.get(0)).map_err(query)?;
+        // count(*) is never negative.
+        Ok(count.unsigned_abs())
+    }
 }
 
 #[cfg(test)]

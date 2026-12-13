@@ -483,3 +483,50 @@ fn updating_a_booking_to_an_unknown_studio_or_type_fails_and_changes_nothing(#[c
     assert!(expected, "{result:?}");
     assert_eq!(db.bookings_in(&everything()).unwrap(), [kept]);
 }
+
+#[test]
+fn delete_removes_only_that_booking() {
+    let tmp = tempfile::tempdir().unwrap();
+    let db = open(&tmp);
+    let studio = add_studio(&db, "A");
+    let first = db.add_booking(&new_booking(studio, None, ten_to_eleven())).unwrap();
+    let second = db.add_booking(&new_booking(studio, None, ten_to_eleven())).unwrap();
+
+    db.delete_booking(first.id).unwrap();
+
+    assert_eq!(db.bookings_in(&everything()).unwrap(), [second]);
+}
+
+#[test]
+fn deleting_an_unknown_booking_fails_and_changes_nothing() {
+    let tmp = tempfile::tempdir().unwrap();
+    let db = open(&tmp);
+    let studio = add_studio(&db, "A");
+    let kept = db.add_booking(&new_booking(studio, None, ten_to_eleven())).unwrap();
+    let unknown = BookingId::new();
+
+    let result = db.delete_booking(unknown);
+
+    assert!(
+        matches!(&result, Err(StorageError::BookingNotFound { id }) if *id == unknown),
+        "{result:?}"
+    );
+    assert_eq!(db.bookings_in(&everything()).unwrap(), [kept]);
+}
+
+#[test]
+fn counts_tell_how_many_bookings_a_studio_and_a_type_have() {
+    let tmp = tempfile::tempdir().unwrap();
+    let db = open(&tmp);
+    let (a, b) = (add_studio(&db, "A"), add_studio(&db, "B"));
+    let (shooting, rental) = (SEED_BOOKING_TYPES[0].0, SEED_BOOKING_TYPES[1].0);
+    for (studio, kind) in [(a, Some(shooting)), (a, Some(shooting)), (a, None), (b, Some(rental))] {
+        db.add_booking(&new_booking(studio, kind, ten_to_eleven())).unwrap();
+    }
+
+    let studios = [a, b, StudioId::new()].map(|id| db.booking_count_for_studio(id).unwrap());
+    let types = [shooting, rental, SEED_BOOKING_TYPES[2].0, BookingTypeId::new()]
+        .map(|id| db.booking_count_for_type(id).unwrap());
+
+    assert_eq!((studios, types), ([3, 1, 0], [2, 1, 0, 0]));
+}
