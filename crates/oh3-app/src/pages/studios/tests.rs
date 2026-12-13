@@ -1,6 +1,5 @@
 //! View tests of the Studios page, on the whole app.
 
-use super::Parts;
 use crate::app::OH3App;
 use crate::store::FakeWorker;
 use crate::style::{
@@ -10,6 +9,7 @@ use crate::style::{
 use crate::test_support::{
     click_content, content_button, filled, harness_with, has, heading, shapes, sidebar_button, studio,
 };
+use crate::widgets::ordered_list::Parts;
 use egui::accesskit::Role;
 use egui::{Color32, Rect};
 use egui_kittest::Harness;

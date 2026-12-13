@@ -140,15 +140,16 @@ pub(crate) fn parse_name(input: &str, max: usize) -> Result<String, NameError> {
     Ok(name)
 }
 
-/// `order` with the studio at index `from` moved so that it is at index `to` of the result; the others keep their
-/// relative order. A `to` past the end moves the studio to the end; a `from` past the end returns `order` unchanged.
-pub fn moved(order: &[StudioId], from: usize, to: usize) -> Vec<StudioId> {
+/// `order` with the item at index `from` moved so that it is at index `to` of the result; the others keep their
+/// relative order. A `to` past the end moves the item to the end; a `from` past the end returns `order` unchanged.
+/// Used for the ids of studios and of booking types.
+pub fn moved<T: Copy>(order: &[T], from: usize, to: usize) -> Vec<T> {
     let mut result = order.to_vec();
     if from >= result.len() {
         return result;
     }
-    let studio = result.remove(from);
-    result.insert(to.min(result.len()), studio);
+    let item = result.remove(from);
+    result.insert(to.min(result.len()), item);
     result
 }
 
@@ -296,6 +297,11 @@ mod tests {
         #[case] expected: &[u128],
     ) {
         assert_eq!(moved(&ids(order), from, to), ids(expected));
+    }
+
+    #[test]
+    fn moved_also_reorders_other_copy_items() {
+        assert_eq!(moved(&['a', 'b', 'c'], 0, 2), ['b', 'c', 'a']);
     }
 
     #[rstest]
