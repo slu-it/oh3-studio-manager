@@ -29,8 +29,9 @@ them by dragging (Reorder, below).
   is at the end, right-aligned: "Abbrechen"/"Cancel", then the emphasised "Speichern"/"Save" (disabled while the name
   is invalid); each button at least 128 x 44 pt, wider if its label needs it (`dialogs/buttons.rs`, shared with the
   confirmation). Focus order: field, Cancel, Save. The hint's line stays reserved while the name is valid, so the
-  sheet does not change height. Saving sends Add (new) or Rename (edit); an edit whose trimmed name equals the current
-  one closes without a command. The sheet closes at once; the result shows when the storage worker's list arrives.
+  sheet does not change height. Saving sends Add (a new studio, blue) or Update (an edit: the new name and the studio's
+  unchanged colour); an edit whose trimmed name equals the current one closes without a command. The sheet closes at
+  once; the result shows when the storage worker's list arrives.
 - **Keys:** Enter saves whenever the name is valid and no other widget had focus at the start of the frame (in the
   field, or after a click on the backdrop took the focus away); with Cancel or Save focused, Enter presses that
   button. The frame in which the sheet opens ignores Enter, because that Enter may be the one that pressed the button

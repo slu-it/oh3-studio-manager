@@ -41,13 +41,13 @@ id>`. `rusqlite_migration` 2.9 (the usual migration crate) required rusqlite 0.4
 
 ## Consequences
 
-Migration 1 creates the `studios` table (studio management); its methods live in `oh3-storage/src/studios.rs`
-as an `impl Database` block, one module per table. Writes that touch several rows (delete with renumbering,
-reorder) run in an `IMMEDIATE` transaction. `oh3-storage` now depends on `oh3-core` for the model types it stores
-and returns (`Studio`, `StudioId`, `StudioName`), and re-checks a stored name with `StudioName::parse` when reading
-(an invalid one is `StorageError::InvalidStudioName`, never a panic). Backups, export and a
-second instance writing the same file are open topics (ideas when they come up). The macOS location is verified only
-by the user (human-todo).
+Migration 1 creates the `studios` table (studio management), migration 2 adds its `color` column (ADR 0012); its methods
+live in `oh3-storage/src/studios.rs` as an `impl Database` block, one module per table. Writes that touch several rows
+(delete with renumbering, reorder) run in an `IMMEDIATE` transaction. `oh3-storage` now depends on `oh3-core` for the
+model types it stores and returns (`Studio`, `StudioColor`, `StudioId`, `StudioName`), and re-checks a stored name with
+`StudioName::parse` when reading (an invalid one is `StorageError::InvalidStudioName`, an unknown colour key
+`InvalidStudioColor`, never a panic). Backups, export and a second instance writing the same file are open topics (ideas
+when they come up). The macOS location is verified only by the user (human-todo).
 
 Studio ids are UUIDv7s the app makes, stored as 16-byte BLOBs, so a deleted studio's id is never handed out again
 and held ids (navigation, open sheet or dialog, future bookings) can never point at another studio: ADR 0011.

@@ -13,7 +13,7 @@ Where the studio's data lives and how the app opens it. Decision and reasons: AD
   A data file made before ADR 0011 (schema 1 with integer ids, local dev runs only) is not migrated: the studio list
   fails to load and Add fails. Delete it.
 - Tables:
-  - `studios` (migration 1, `WITHOUT ROWID`): `id`, `name`, `position`.
+  - `studios` (migration 1, `WITHOUT ROWID`): `id`, `name`, `position`; `color` since migration 2.
     - `id`: the `StudioId`, a UUIDv7 the app makes when adding (ADR 0011), stored as a 16-byte BLOB (`CHECK
       (typeof(id) = 'blob' AND length(id) = 16)`; `hex(id)` shows it in the `sqlite3` CLI). A deleted studio's id is
       never handed out again. Studios on the same position (only by editing the file) are listed in id order.
@@ -22,6 +22,9 @@ Where the studio's data lives and how the app opens it. Decision and reasons: AD
       space, then trims and counts, so a pasted "Studio⏎A" becomes "Studio A". A `CHECK` guards the file as well:
       `length(name) BETWEEN 1 AND 100` and no NUL (SQLite's `length()` stops counting at a NUL). Reading parses
       every stored name again: one with surrounding spaces is trimmed, an empty or too long one is an error.
+    - `color` (migration 2): the key of a `StudioColor` (`red`, `orange`, `yellow`, `green`, `teal`, `blue`, `purple`,
+      `pink`), never RGB (ADR 0012). `NOT NULL DEFAULT 'blue'` with a `CHECK` on the eight keys; studios that existed
+      before the migration are blue. Reading maps the key back; an unknown one is `InvalidStudioColor`.
     - `position`: the user's order, 0-based and contiguous (0..n-1). A new studio comes last; deleting one moves
       the ones after it up; a reorder must list every studio exactly once, otherwise nothing changes. No UNIQUE
       index on it, so a reorder can rewrite the positions one by one inside its transaction.
@@ -30,5 +33,6 @@ Where the studio's data lives and how the app opens it. Decision and reasons: AD
 
 ## Code
 `crates/oh3-storage`: `default_data_dir()`, `Database::open_in()`, `StorageError`; migrations in `migrations.rs`;
-studio methods (`studios`, `add_studio`, `rename_studio`, `delete_studio`, `reorder_studios`) in `studios.rs`.
+studio methods (`studios`, `add_studio`, `update_studio` (name and colour together), `delete_studio`,
+`reorder_studios`) in `studios.rs`.
 Model types and the name rule: `crates/oh3-core/src/studio.rs`.

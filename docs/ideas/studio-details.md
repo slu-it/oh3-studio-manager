@@ -1,7 +1,6 @@
 # Idea: more details per studio
 
-Not decided. A studio is only a name today. Fields that might help day-to-day work:
-- a colour tag (to tell studios apart in lists and later in a calendar),
+Not decided. A studio is a name and a colour today (ADR 0012). Fields that might help day-to-day work:
 - size in m²,
 - hourly price,
 - a description (equipment, ceiling height, daylight),

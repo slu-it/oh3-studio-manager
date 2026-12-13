@@ -30,6 +30,7 @@ Grep this file for your task's words; open only matching docs. Row format:
 | [0009 Touch-ready design](adr/0009-touch-ready-design.md) | 17/28-pt text, 44-pt targets, 280-pt sidebar accordion, page header with actions, Phosphor icons with labels | touch, ipad, hig, sizes, sidebar, accordion, header, icons, phosphor, style, accessibility | navigation, ui-conventions |
 | [0010 Settings via eframe persistence](adr/0010-settings-eframe-persistence.md) | settings.ron in the data dir via eframe persistence; keys language/theme; window geometry; OH3_THEME wins | settings, persistence, eframe, ron, language, theme, window size, settings.ron, OH3_DATA_DIR | configuration, ADR 0005 |
 | [0011 UUIDv7 ids](adr/0011-uuid-v7-ids.md) | Entity ids are UUIDv7 made by the app, stored as 16-byte BLOBs in WITHOUT ROWID tables; StudioId wraps Uuid | id, uuid, uuidv7, blob, primary key, without rowid, StudioId, sync, merge | ADR 0003, data-storage, sync-readiness |
+| [0012 Studio colours](adr/0012-studio-colours.md) | Eight fixed named colours, stored by key with a CHECK; RGB lives in the app; a new colour needs a table rebuild | colour, color, palette, studio, swatch, key, check, migration | ADR 0003, ADR 0011, data-storage |
 
 ## Features
 
@@ -46,7 +47,7 @@ Grep this file for your task's words; open only matching docs. Row format:
 | Doc | Summary | Keywords | Related |
 |---|---|---|---|
 | [Dialog accessibility](ideas/dialog-accessibility.md) | Dialog or AlertDialog role named by the title for the sheet and the delete dialog; egui Modal has none (not decided) | dialog, modal, sheet, accessibility, accesskit, screen reader, role | ADR 0009, studios |
-| [Studio details](ideas/studio-details.md) | More fields per studio: colour tag, size in m², hourly price, description, photo (not decided) | studio, fields, colour, size, price, description, photo | studios |
+| [Studio details](ideas/studio-details.md) | More fields per studio: size in m², hourly price, description, photo (not decided) | studio, fields, size, price, description, photo | studios |
 | [Studio list extras](ideas/studio-list-extras.md) | Reorder studios by keyboard, autoscroll while dragging, reorder in the sidebar (not decided) | studio, reorder, drag, keyboard, autoscroll, sidebar, grip | studios |
 | [Sync readiness](ideas/sync-readiness.md) | What UUIDs leave open for syncing/merging: deletes, shared order, change tracking, conflict rules (not decided) | sync, merge, multi-client, tombstone, delete, order, position, conflict, timestamps, change log | ADR 0011 |
 
