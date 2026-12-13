@@ -31,6 +31,7 @@ Grep this file for your task's words; open only matching docs. Row format:
 | [0010 Settings via eframe persistence](adr/0010-settings-eframe-persistence.md) | settings.ron in the data dir via eframe persistence; keys language/theme; window geometry; OH3_THEME wins | settings, persistence, eframe, ron, language, theme, window size, settings.ron, OH3_DATA_DIR | configuration, ADR 0005 |
 | [0011 UUIDv7 ids](adr/0011-uuid-v7-ids.md) | Entity ids are UUIDv7 made by the app, stored as 16-byte BLOBs in WITHOUT ROWID tables; StudioId wraps Uuid | id, uuid, uuidv7, blob, primary key, without rowid, StudioId, sync, merge | ADR 0003, data-storage, sync-readiness |
 | [0012 Studio colours](adr/0012-studio-colours.md) | Eight fixed named colours stored by key with a CHECK; RGB table in studio_colors.rs; new colour = table rebuild | colour, color, palette, studio, swatch, key, check, migration, rgb, dot | ADR 0003, ADR 0011, data-storage, studios |
+| [0013 Calendar time and bookings](adr/0013-calendar-time-and-bookings.md) | UTC instants, Europe/Berlin wall clock via jiff's bundled tzdb, quarter grid, DST gap later/fold earlier, seed type ids | calendar, booking, time zone, berlin, dst, jiff, tzdb, quarter, timestamp, seed types, week | ADR 0011, calendar |
 
 ## Features
 
