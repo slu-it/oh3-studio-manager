@@ -157,6 +157,73 @@ fn the_time_shows_only_when_it_fits_above_the_bottom_padding(#[case] room: f32, 
 }
 
 #[test]
+fn a_booking_across_midnight_is_a_block_in_each_days_column_up_to_and_from_midnight() {
+    let tuesday = date(2026, 12, 15);
+    // The whole day in view, so both parts' buttons are on screen.
+    let harness = Fixture::new()
+        .span(24.0)
+        .bookings(vec![booking_between(
+            1,
+            1,
+            (TODAY, "22:00"),
+            (tuesday, "02:00"),
+            "X",
+            None,
+        )])
+        .harness("de");
+    let monday = rect_of(&harness, Role::Label, "Mo 14.12.");
+    let tuesday_column = rect_of(&harness, Role::Label, "Di 15.12.");
+    let state = &harness.state().state;
+
+    let evening = block(&harness, "X, 22:00–24:00, A");
+    let night = block(&harness, "X, 00:00–02:00, A");
+
+    let inset = crate::style::BLOCK_INSET;
+    assert!(monday.x_range().contains(evening.center().x), "{evening:?}");
+    assert!(
+        (evening.top() - inset - y_of(monday, state, 22.0 * 60.0)).abs() < 0.5,
+        "{evening:?}"
+    );
+    assert!(
+        (evening.bottom() + inset - y_of(monday, state, 24.0 * 60.0)).abs() < 0.5,
+        "{evening:?}"
+    );
+    assert!(tuesday_column.x_range().contains(night.center().x), "{night:?}");
+    assert!(
+        (night.top() - inset - y_of(monday, state, 0.0)).abs() < 0.5,
+        "{night:?}"
+    );
+    assert!(
+        (night.bottom() + inset - y_of(monday, state, 2.0 * 60.0)).abs() < 0.5,
+        "{night:?}"
+    );
+}
+
+#[test]
+fn a_booking_from_the_week_before_shows_only_its_part_in_this_week() {
+    let sunday_before = date(2026, 12, 13);
+    let harness = Fixture::new()
+        .span(24.0)
+        .bookings(vec![booking_between(
+            1,
+            1,
+            (sunday_before, "22:00"),
+            (TODAY, "02:00"),
+            "X",
+            None,
+        )])
+        .harness("de");
+
+    let buttons: Vec<String> = harness
+        .query_all_by_role(Role::Button)
+        .filter_map(|node| node.accesskit_node().label())
+        .filter(|label| label.starts_with("X,"))
+        .collect();
+
+    assert_eq!(buttons, ["X, 00:00–02:00, A"]);
+}
+
+#[test]
 fn a_striped_type_paints_stripes_clipped_inside_the_rounded_block() {
     let harness = Fixture::new()
         .bookings(vec![booking(1, 1, TODAY, "10:00", "12:00", "Closed", Some(2))])

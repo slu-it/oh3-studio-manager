@@ -117,15 +117,30 @@ pub(super) fn booking(
     title: &str,
     kind: Option<u128>,
 ) -> Booking {
-    let quarter = |text: &str| {
+    booking_between(n, studio, (day, start), (day, end), title, kind)
+}
+
+/// [`booking`] from `start` to `end`, each a day and "HH:MM".
+pub(super) fn booking_between(
+    n: u128,
+    studio: u128,
+    start: (Date, &str),
+    end: (Date, &str),
+    title: &str,
+    kind: Option<u128>,
+) -> Booking {
+    let at_text = |(day, text): (Date, &str)| {
         let (hour, minute) = text.split_once(':').unwrap();
-        Quarter::from_hm(hour.parse().unwrap(), minute.parse().unwrap()).unwrap()
+        at(
+            day,
+            Quarter::from_hm(hour.parse().unwrap(), minute.parse().unwrap()).unwrap(),
+        )
     };
     Booking {
         id: BookingId(uuid::Uuid::from_u128(n)),
         studio: id(studio),
         kind: kind.map(|n| BookingTypeId(uuid::Uuid::from_u128(n))),
-        time: TimeRange::new(at(day, quarter(start)), at(day, quarter(end))).unwrap(),
+        time: TimeRange::new(at_text(start), at_text(end)).unwrap(),
         details: BookingDetails::parse(&RawDetails {
             title: title.to_owned(),
             ..RawDetails::default()
