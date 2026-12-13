@@ -1,10 +1,15 @@
 //! Tests of the `bookings` table: its schema and the `Database` booking methods.
 
-use oh3_core::{BookingId, BookingTypeId, StudioColor, StudioId, StudioName};
+use jiff::Timestamp;
+use oh3_core::{
+    Booking, BookingDetails, BookingId, BookingTypeId, NewBooking, RawDetails, SEED_BOOKING_TYPES, StudioColor,
+    StudioId, StudioName, TimeRange,
+};
 use rstest::rstest;
 use rusqlite::types::Value;
 
-use crate::Database;
+use super::BOOKINGS_IN;
+use crate::{Database, StorageError};
 
 fn open(dir: &tempfile::TempDir) -> Database {
     Database::open_in(dir.path()).unwrap()
@@ -19,7 +24,8 @@ fn add_studio(db: &Database, text: &str) -> StudioId {
 /// 2026-03-30 10:00 Berlin (08:00 UTC) in Unix seconds.
 const TEN_O_CLOCK: i64 = 1_774_857_600;
 
-/// Inserts a booking row past the app: valid values for every column except the ones `changes` gives.
+/// Inserts a booking row past the app: valid values for every column except the ones `changes` gives (the text
+/// columns default to empty).
 fn insert_raw(db: &Database, studio: StudioId, changes: &[(&str, Value)]) -> rusqlite::Result<usize> {
     let mut columns: Vec<(&str, Value)> = vec![
         ("id", Value::Blob(BookingId::new().0.as_bytes().to_vec())),
@@ -30,8 +36,9 @@ fn insert_raw(db: &Database, studio: StudioId, changes: &[(&str, Value)]) -> rus
         ("people", Value::Null),
     ];
     for (name, value) in changes {
-        if let Some(column) = columns.iter_mut().find(|(column, _)| column == name) {
-            column.1 = value.clone();
+        match columns.iter_mut().find(|(column, _)| column == name) {
+            Some(column) => column.1 = value.clone(),
+            None => columns.push((name, value.clone())),
         }
     }
     let names: Vec<&str> = columns.iter().map(|(name, _)| *name).collect();
@@ -150,4 +157,217 @@ fn people_given_as_a_digit_text_are_stored_as_an_integer() {
 
     assert!(inserted.is_ok(), "{inserted:?}");
     assert_eq!(stored.map_err(|err| err.to_string()), Ok(("integer".to_owned(), 3)));
+}
+
+fn at(text: &str) -> Timestamp {
+    text.parse().unwrap()
+}
+
+fn range(start: &str, end: &str) -> TimeRange {
+    TimeRange::new(at(start), at(end)).unwrap()
+}
+
+/// Every field filled: a multi-line note and the most people.
+fn full_details() -> BookingDetails {
+    BookingDetails::parse(&RawDetails {
+        title: "Hochzeit Müller".to_owned(),
+        note: "Erste Zeile\nzweite Zeile".to_owned(),
+        customer_name: "Anna Müller".to_owned(),
+        customer_phone: "+49 (30) 123-456".to_owned(),
+        customer_email: "anna@example.de".to_owned(),
+        people: "999".to_owned(),
+    })
+    .unwrap()
+}
+
+fn new_booking(studio: StudioId, kind: Option<BookingTypeId>, time: TimeRange) -> NewBooking {
+    NewBooking {
+        studio,
+        kind,
+        time,
+        details: full_details(),
+    }
+}
+
+/// The whole of 2026 and a bit, so it holds every booking of these tests.
+fn everything() -> TimeRange {
+    range("2025-12-01T00:00:00Z", "2027-02-01T00:00:00Z")
+}
+
+// The DST days: on 2026-03-29 Berlin jumps from 02:00 to 03:00 (01:00 UTC), on 2026-10-25 from 03:00 back to 02:00
+// (01:00 UTC). Seconds since the epoch know no wall clock, so these read back as they were stored.
+#[rstest]
+#[case::ordinary_day("2026-03-30T08:00:00Z", "2026-03-30T10:15:00Z")]
+#[case::over_the_spring_forward("2026-03-29T00:30:00Z", "2026-03-29T01:30:00Z")]
+#[case::over_the_fall_back("2026-10-25T00:30:00Z", "2026-10-25T01:30:00Z")]
+fn an_added_booking_reads_back_with_every_field(#[case] start: &str, #[case] end: &str) {
+    let tmp = tempfile::tempdir().unwrap();
+    let db = open(&tmp);
+    let studio = add_studio(&db, "A");
+    let new = new_booking(studio, Some(SEED_BOOKING_TYPES[2].0), range(start, end));
+
+    let added = db.add_booking(&new).unwrap();
+
+    let expected = Booking {
+        id: added.id,
+        studio,
+        kind: Some(SEED_BOOKING_TYPES[2].0),
+        time: range(start, end),
+        details: full_details(),
+    };
+    assert_eq!(added, expected);
+    assert_eq!(added.id.0.get_version_num(), 7);
+    assert_eq!(db.bookings_in(&everything()).unwrap(), [expected]);
+}
+
+#[test]
+fn a_booking_without_type_and_details_reads_back_without_them() {
+    let tmp = tempfile::tempdir().unwrap();
+    let db = open(&tmp);
+    let studio = add_studio(&db, "A");
+    let new = NewBooking {
+        studio,
+        kind: None,
+        time: range("2026-03-30T08:00:00Z", "2026-03-30T09:00:00Z"),
+        details: BookingDetails::default(),
+    };
+
+    let added = db.add_booking(&new).unwrap();
+
+    assert_eq!(db.bookings_in(&everything()).unwrap(), [added]);
+}
+
+// The later booking is added first, so its id is the smaller one: listing by id would put it first.
+#[test]
+fn bookings_are_listed_by_start() {
+    let tmp = tempfile::tempdir().unwrap();
+    let db = open(&tmp);
+    let studio = add_studio(&db, "A");
+    let later = db
+        .add_booking(&new_booking(
+            studio,
+            None,
+            range("2026-03-30T10:00:00Z", "2026-03-30T11:00:00Z"),
+        ))
+        .unwrap();
+    let earlier = db
+        .add_booking(&new_booking(
+            studio,
+            None,
+            range("2026-03-30T08:00:00Z", "2026-03-30T12:00:00Z"),
+        ))
+        .unwrap();
+
+    assert_eq!(db.bookings_in(&everything()).unwrap(), [earlier, later]);
+}
+
+// The booking is 10:00 to 11:00 UTC; ranges are half-open, so one that ends at 10:00 or starts at 11:00 only touches it.
+#[rstest]
+#[case::ending_at_its_start("2026-03-30T09:00:00Z", "2026-03-30T10:00:00Z", false)]
+#[case::starting_at_its_end("2026-03-30T11:00:00Z", "2026-03-30T12:00:00Z", false)]
+#[case::taking_its_first_second("2026-03-30T09:00:00Z", "2026-03-30T10:00:01Z", true)]
+#[case::taking_its_last_second("2026-03-30T10:59:59Z", "2026-03-30T12:00:00Z", true)]
+#[case::inside_it("2026-03-30T10:15:00Z", "2026-03-30T10:30:00Z", true)]
+#[case::spanning_it("2026-03-30T00:00:00Z", "2026-03-31T00:00:00Z", true)]
+#[case::the_same("2026-03-30T10:00:00Z", "2026-03-30T11:00:00Z", true)]
+fn bookings_in_lists_a_booking_when_the_range_shares_time_with_it(
+    #[case] start: &str,
+    #[case] end: &str,
+    #[case] listed: bool,
+) {
+    let tmp = tempfile::tempdir().unwrap();
+    let db = open(&tmp);
+    let studio = add_studio(&db, "A");
+    let booking = db
+        .add_booking(&new_booking(
+            studio,
+            None,
+            range("2026-03-30T10:00:00Z", "2026-03-30T11:00:00Z"),
+        ))
+        .unwrap();
+
+    let found = db.bookings_in(&range(start, end)).unwrap();
+
+    let expected = if listed { vec![booking] } else { Vec::new() };
+    assert_eq!(found, expected);
+}
+
+// A booking lasts up to 25 hours, so one that began up to a day before the range can still reach into it. The range is
+// 10:00 to 11:00 UTC; the second booking is the longest there is and takes the range's first second.
+#[rstest]
+#[case::a_day_before("2026-03-29T10:00:00Z", "2026-03-30T10:30:00Z")]
+#[case::the_longest_booking("2026-03-29T09:00:01Z", "2026-03-30T10:00:01Z")]
+fn bookings_in_lists_a_booking_that_began_a_day_before_the_range(#[case] start: &str, #[case] end: &str) {
+    let tmp = tempfile::tempdir().unwrap();
+    let db = open(&tmp);
+    let studio = add_studio(&db, "A");
+    let booking = db.add_booking(&new_booking(studio, None, range(start, end))).unwrap();
+
+    let found = db
+        .bookings_in(&range("2026-03-30T10:00:00Z", "2026-03-30T11:00:00Z"))
+        .unwrap();
+
+    assert_eq!(found, [booking]);
+}
+
+// The calendar re-reads its visible range after every change (ADR 0008), so the read must not scan the table, nor the
+// whole history before the range: it searches the start index between the range's end and the longest booking
+// before its start.
+#[test]
+fn bookings_in_searches_the_start_index() {
+    let tmp = tempfile::tempdir().unwrap();
+    let db = open(&tmp);
+
+    let mut stmt = db
+        .connection()
+        .prepare(&format!("EXPLAIN QUERY PLAN {BOOKINGS_IN}"))
+        .unwrap();
+    let plan: Vec<String> = stmt
+        .query_map([0, 0, 0], |r| r.get(3))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+
+    assert_eq!(
+        plan,
+        ["SEARCH bookings USING INDEX bookings_by_start (starts_at>? AND starts_at<?)"]
+    );
+}
+
+// Only a file changed outside the app holds such rows; the CHECKs are switched off to write the last three. The read
+// spans all of jiff's time, so a start one second before it still lies within the longest booking before the range.
+#[rstest]
+#[case::invalid_email(&[("customer_email", Value::Text("x".to_owned()))], "customer_email: Some(InvalidEmail)")]
+#[case::start_before_the_earliest_time(
+    &[("starts_at", Value::Integer(Timestamp::MIN.as_second() - 1))],
+    "Unix timestamp seconds"
+)]
+#[case::end_after_the_latest_time(&[("ends_at", Value::Integer(i64::MAX))], "Unix timestamp seconds")]
+#[case::end_not_after_start(&[("ends_at", Value::Integer(TEN_O_CLOCK))], "the end is not after the start")]
+fn a_stored_booking_breaking_the_rules_is_an_error_naming_it(
+    #[case] changes: &[(&str, Value)],
+    #[case] reason_part: &str,
+) {
+    let tmp = tempfile::tempdir().unwrap();
+    let db = open(&tmp);
+    let studio = add_studio(&db, "A");
+    db.connection()
+        .execute_batch("PRAGMA ignore_check_constraints = ON;")
+        .unwrap();
+    let id = BookingId::new();
+    let mut changes = changes.to_vec();
+    changes.push(("id", Value::Blob(id.0.as_bytes().to_vec())));
+    insert_raw(&db, studio, &changes).unwrap();
+
+    let result = db.bookings_in(&TimeRange::new(Timestamp::MIN, Timestamp::MAX).unwrap());
+
+    assert!(
+        matches!(&result, Err(StorageError::InvalidBooking { id: found, reason }) if *found == id && reason.contains(reason_part)),
+        "{result:?}"
+    );
+    let message = result.unwrap_err().to_string();
+    assert!(
+        message.starts_with(&format!("booking {id} has invalid data in the database: ")),
+        "{message}"
+    );
 }
