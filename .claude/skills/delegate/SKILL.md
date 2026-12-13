@@ -34,11 +34,13 @@ timing its tests pin down; a design gap a better brief cannot close; a package t
 1. Goal and acceptance criteria as observable behaviour.
 2. Files and types to touch; anything else needs a stop-and-report.
 3. Signatures and behaviour of new API, incl. which thread it runs on. External tools' behaviour as measured.
-4. Tests per behaviour with their level; the function to extract from a widget; existing test files to extend; the
-   input on which only each new guard decides; the failing-on-master test for a fix; hostile inputs.
+4. Tests per behaviour with their level; the function to extract from a widget; existing test files to extend (one
+   near 500 lines: name the new file to split into); the input on which only each new guard decides; the
+   failing-on-master test for a fix; hostile inputs.
 5. Test targets beyond `verify.sh --changed`; whether the package needs the window-test mutation run (wiring only
    window tests reach).
-6. Docs to update, 7. docs to read (with sections), so it skips the index.
+6. Docs to update (a package that replaces an API or command: grep `docs/` for its name and list every hit),
+   7. docs to read (with sections), so it skips the index.
 8. Base commit: paste the output of `git rev-parse master`, never type a hash. Its display number (ADR 0006) and its
    scratch folder (`<session scratchpad>/<package>`), both named explicitly. Worktrees share the target dir: after
    building in a second checkout, `touch` the sources before the next verify, or a stale binary runs.
