@@ -21,15 +21,17 @@ const WINDOW_GAP: f32 = 16.0;
 pub(crate) enum Mode {
     /// A new studio.
     New,
-    /// This studio's name.
+    /// This studio's name and colour.
     Edit(Studio),
 }
 
-/// An open sheet: what it edits and the text typed so far.
+/// An open sheet: what it edits, the text typed so far and the colour chosen.
 #[derive(Debug)]
 pub(super) struct Sheet {
     mode: Mode,
     text: String,
+    /// The chosen colour: blue for a new studio, the studio's when editing; stored only on Save.
+    color: StudioColor,
     /// Set until the first frame asked for the keyboard focus.
     focus_pending: bool,
     /// Tells this opening's text field from every other's, so undo history does not carry over between sheets.
@@ -38,13 +40,14 @@ pub(super) struct Sheet {
 
 impl Sheet {
     pub(super) fn new(mode: Mode, opening: u64) -> Self {
-        let text = match &mode {
-            Mode::New => String::new(),
-            Mode::Edit(studio) => studio.name.as_str().to_owned(),
+        let (text, color) = match &mode {
+            Mode::New => (String::new(), StudioColor::default()),
+            Mode::Edit(studio) => (studio.name.as_str().to_owned(), studio.color),
         };
         Self {
             mode,
             text,
+            color,
             focus_pending: true,
             opening,
         }
@@ -93,7 +96,7 @@ impl Sheet {
         // Enter saves whatever has focus (the field, which it unfocuses, or nothing, e.g. after a click on the backdrop).
         // With a button focused the button's own click comes first below and closes the sheet its way.
         let enter = !opening && ui.input(|input| input.key_pressed(Key::Enter));
-        let outcome = save_outcome(&self.mode, &self.text);
+        let outcome = save_outcome(&self.mode, &self.text, self.color);
         let valid = outcome != SaveOutcome::Invalid;
         // The hint's line stays reserved while the name is valid, so the sheet does not change height (and the buttons do
         // not jump) when it goes away.
@@ -137,15 +140,15 @@ pub(crate) enum SaveOutcome {
     Send(StoreCommand),
 }
 
-/// The outcome of saving `text` in `mode`.
-pub(crate) fn save_outcome(mode: &Mode, text: &str) -> SaveOutcome {
+/// The outcome of saving `text` with the chosen `color` in `mode`.
+pub(crate) fn save_outcome(mode: &Mode, text: &str, color: StudioColor) -> SaveOutcome {
     let Ok(name) = StudioName::parse(text) else {
         return SaveOutcome::Invalid;
     };
     match mode {
-        Mode::New => SaveOutcome::Send(StoreCommand::Add(name, StudioColor::default())),
-        Mode::Edit(studio) if studio.name == name => SaveOutcome::Unchanged,
-        Mode::Edit(studio) => SaveOutcome::Send(StoreCommand::Update(studio.id, name, studio.color)),
+        Mode::New => SaveOutcome::Send(StoreCommand::Add(name, color)),
+        Mode::Edit(studio) if studio.name == name && studio.color == color => SaveOutcome::Unchanged,
+        Mode::Edit(studio) => SaveOutcome::Send(StoreCommand::Update(studio.id, name, color)),
     }
 }
 
@@ -167,32 +170,49 @@ mod tests {
     }
 
     #[test]
-    fn a_new_studio_is_added_with_the_trimmed_name() {
+    fn a_new_studio_is_added_with_the_trimmed_name_and_the_chosen_colour() {
         assert_eq!(
-            save_outcome(&Mode::New, "  Studio C  "),
-            SaveOutcome::Send(StoreCommand::Add(name("Studio C"), StudioColor::Blue))
+            save_outcome(&Mode::New, "  Studio C  ", StudioColor::Green),
+            SaveOutcome::Send(StoreCommand::Add(name("Studio C"), StudioColor::Green))
+        );
+    }
+
+    #[rstest::rstest]
+    #[case::colour_kept(StudioColor::Red)]
+    #[case::colour_changed_too(StudioColor::Purple)]
+    fn a_changed_name_updates_the_studio_with_the_chosen_colour(#[case] chosen: StudioColor) {
+        assert_eq!(
+            save_outcome(&editing_in("Studio A", StudioColor::Red), "Studio B", chosen),
+            SaveOutcome::Send(StoreCommand::Update(id(7), name("Studio B"), chosen))
         );
     }
 
     #[test]
-    fn a_changed_name_updates_the_studio_and_keeps_its_colour() {
+    fn a_changed_colour_alone_updates_the_studio_with_the_same_name() {
         assert_eq!(
-            save_outcome(&editing_in("Studio A", StudioColor::Red), "Studio B"),
-            SaveOutcome::Send(StoreCommand::Update(id(7), name("Studio B"), StudioColor::Red))
+            save_outcome(
+                &editing_in("Studio A", StudioColor::Red),
+                " Studio A ",
+                StudioColor::Teal
+            ),
+            SaveOutcome::Send(StoreCommand::Update(id(7), name("Studio A"), StudioColor::Teal))
         );
     }
 
     #[test]
-    fn the_same_name_after_trimming_closes_without_a_command() {
+    fn the_same_name_after_trimming_and_the_same_colour_close_without_a_command() {
         assert_eq!(
-            save_outcome(&editing("Studio A"), "  Studio A "),
+            save_outcome(&editing("Studio A"), "  Studio A ", StudioColor::Blue),
             SaveOutcome::Unchanged
         );
     }
 
     #[test]
     fn a_blank_name_is_invalid_when_adding_and_when_editing() {
-        assert_eq!(save_outcome(&Mode::New, "   "), SaveOutcome::Invalid);
-        assert_eq!(save_outcome(&editing("Studio A"), ""), SaveOutcome::Invalid);
+        assert_eq!(save_outcome(&Mode::New, "   ", StudioColor::Blue), SaveOutcome::Invalid);
+        assert_eq!(
+            save_outcome(&editing("Studio A"), "", StudioColor::Red),
+            SaveOutcome::Invalid
+        );
     }
 }

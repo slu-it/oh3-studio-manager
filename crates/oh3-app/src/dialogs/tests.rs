@@ -208,9 +208,19 @@ fn editing_starts_with_the_current_name_and_renames_when_changed() {
     assert!(!is_open(&harness, "Studio bearbeiten"), "still open");
 }
 
-#[test]
-fn saving_an_unchanged_name_closes_without_a_command() {
-    let mut harness = harness("de", |d| d.open_edit(&studio(7, "Studio A")));
+/// Studio A (7) in `color`.
+fn studio_in(color: StudioColor) -> oh3_core::Studio {
+    oh3_core::Studio {
+        color,
+        ..studio(7, "Studio A")
+    }
+}
+
+#[rstest::rstest]
+#[case::blue(StudioColor::Blue)]
+#[case::red(StudioColor::Red)]
+fn saving_an_unchanged_name_closes_without_a_command(#[case] color: StudioColor) {
+    let mut harness = harness("de", |d| d.open_edit(&studio_in(color)));
 
     click_button(&mut harness, "Speichern");
 
