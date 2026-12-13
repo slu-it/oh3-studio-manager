@@ -69,13 +69,16 @@ fn run(db: &Database, commands: &mpsc::Receiver<StoreCommand>, events: &mpsc::Se
         notify();
     };
     let send_list = || {
-        if let Ok(studios) = db.studios() {
-            emit(StoreEvent::Studios(studios));
-        }
+        emit(match db.studios() {
+            Ok(studios) => StoreEvent::Studios(studios),
+            Err(err) => StoreEvent::Failed(err.to_string()),
+        });
     };
     send_list();
     for command in commands {
-        let _ = execute(db, command);
+        if let Err(err) = execute(db, command) {
+            emit(StoreEvent::Failed(err.to_string()));
+        }
         send_list();
     }
 }
@@ -93,6 +96,7 @@ fn execute(db: &Database, command: StoreCommand) -> Result<(), StorageError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use oh3_core::NameError;
     use rstest::rstest;
     use std::sync::mpsc::Receiver;
     use std::time::Duration;
@@ -164,5 +168,86 @@ mod tests {
             panic!("expected one list, got {events:?}");
         };
         assert_eq!(names(studios), expected);
+    }
+
+    #[test]
+    fn a_failing_command_sends_the_failure_then_the_unchanged_list() {
+        let tmp = tempfile::tempdir().unwrap();
+        let db = Database::open_in(tmp.path()).unwrap();
+        let a = db.add_studio(&name("A")).unwrap();
+        let (store, signals) = start(db);
+        events(&store, &signals, 1);
+        let unknown = StudioId(a.id.0 + 1);
+
+        store.send(StoreCommand::Rename(unknown, name("X")));
+
+        let failure = StorageError::StudioNotFound { id: unknown.0 }.to_string();
+        assert_eq!(
+            events(&store, &signals, 2),
+            vec![StoreEvent::Failed(failure), StoreEvent::Studios(vec![a])]
+        );
+    }
+
+    /// A second connection to the database file, for changes the app itself never makes.
+    fn raw(dir: &tempfile::TempDir) -> rusqlite::Connection {
+        rusqlite::Connection::open(dir.path().join(oh3_storage::DATABASE_FILE_NAME)).unwrap()
+    }
+
+    #[test]
+    fn a_list_that_cannot_be_read_after_a_command_sends_only_the_failure() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (store, signals) = start(Database::open_in(tmp.path()).unwrap());
+        events(&store, &signals, 1);
+        // Passes the table's CHECK, but is no valid StudioName, so reading the list fails.
+        let raw = raw(&tmp);
+        raw.execute("INSERT INTO studios (name, position) VALUES ('   ', 0)", [])
+            .unwrap();
+        let blank = raw.last_insert_rowid();
+
+        store.send(StoreCommand::Add(name("A")));
+
+        let failure = StorageError::InvalidStudioName {
+            id: blank,
+            reason: NameError::Empty,
+        }
+        .to_string();
+        assert_eq!(events(&store, &signals, 1), vec![StoreEvent::Failed(failure)]);
+        drop(store);
+        // The worker ends once the store is dropped; a further event would arrive as a signal before that.
+        assert_eq!(
+            signals.recv_timeout(DEADLINE),
+            Err(mpsc::RecvTimeoutError::Disconnected),
+            "no further event"
+        );
+    }
+
+    #[test]
+    fn when_command_and_list_both_fail_both_failures_are_sent_and_no_list() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (store, signals) = start(Database::open_in(tmp.path()).unwrap());
+        events(&store, &signals, 1);
+        raw(&tmp).execute("DROP TABLE studios", []).unwrap();
+
+        store.send(StoreCommand::Delete(StudioId(1)));
+
+        let events = events(&store, &signals, 2);
+        let texts: Vec<&str> = events
+            .iter()
+            .map(|event| match event {
+                StoreEvent::Failed(text) => text.as_str(),
+                StoreEvent::Studios(_) => panic!("expected only failures, got {events:?}"),
+            })
+            .collect();
+        assert_eq!(texts.len(), 2, "{events:?}");
+        assert!(
+            texts.iter().all(|text| text.contains("no such table: studios")),
+            "{texts:?}"
+        );
+        drop(store);
+        assert_eq!(
+            signals.recv_timeout(DEADLINE),
+            Err(mpsc::RecvTimeoutError::Disconnected),
+            "no further event"
+        );
     }
 }
