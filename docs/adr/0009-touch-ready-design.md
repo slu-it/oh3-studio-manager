@@ -44,6 +44,10 @@ touch device.
   title centred and an emphasised Save right; the dialog names what is lost, has Cancel (emphasised, the default; no
   button has focus, so Enter does nothing) and Delete in the destructive red. Errors of a failed change show in a
   dismissible banner above the page header (`widgets/banner.rs`). See `features/studios.md`.
+- **Inset-grouped list** (the Studios page, `pages/studios.rs`): a rounded card in `style::sidebar_fill` holding 48-pt
+  rows with 1-pt separators inset from the left; the row's name area is one button, trailing icon buttons are 44 x 44 pt
+  (pencil, trash in the destructive red), the last row is an add row with a plus in the accent colour
+  (`visuals.hyperlink_color`).
 - **Destructive red:** Delete buttons, the dialog's Delete and the error banner (fill, stroke, icon) use
   `style::destructive`, a hard-coded iOS-like system red with a dark value (#FF453A) and a light one (#FF3B30), chosen by
   `visuals.dark_mode`. egui's own `error_fg_color` is pure red, harsh and low-contrast on the dark grey buttons.

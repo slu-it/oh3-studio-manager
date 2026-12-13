@@ -1,9 +1,18 @@
 # Studios
 
 A studio is a room the photo studio rents out: an id and a name. Studios are listed in the order the user arranged
-them (the Studios page and drag-to-reorder follow in later packages).
+them (drag-to-reorder follows in a later package).
 
 ## Behaviour
+- **Studios page:** an inset-grouped list (ADR 0009): a rounded card (the sidebar's fill, so it stands out from the page
+  in both themes) with one 48-pt row per studio in the confirmed order and the add row last, 1-pt separators inset 16 pt
+  from the left (also before the add row, none after it). A row's name (one line, truncated with "…") opens the studio's
+  detail page; it is a button, so Space/Enter work on focus, and it highlights on hover. Right of the name: a pencil
+  ("A bearbeiten"/"Edit A") opening the edit sheet and a trash in the destructive red ("A löschen"/"Delete A") asking
+  to delete, each 44 x 44 pt; 44 pt are kept free at the right end for the drag grip. The add row ("Studio
+  hinzufügen"/"Add studio", plus and text in the accent colour) opens the new-studio sheet; the page stays. Without
+  studios the weak hint "Noch keine Studios"/"No studios yet" shows above the card, which then holds only the add row.
+  The whole page, header included, scrolls vertically. The list shows the last confirmed state (below).
 - **Name rule:** 1 to 100 characters after trimming; control characters become spaces; several studios may share a
   name (`oh3_core::StudioName`).
 - **Add:** with the Studios submenu open, the row "Studio hinzufügen"/"Add studio" at its end opens the sheet "Neues
