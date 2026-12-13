@@ -1,6 +1,7 @@
 //! The storage worker: one thread owns the [`Database`], executes studio commands and sends the studio list back, so
 //! the UI thread never touches SQLite (ADR 0008).
 
+use std::io;
 use std::sync::mpsc;
 use std::thread::JoinHandle;
 
@@ -38,20 +39,38 @@ impl Store {
     /// Spawns the worker thread (name "oh3-storage"), which owns `db`. It first sends the current list. After every
     /// event it calls `notify` (the app passes `request_repaint`).
     pub(crate) fn start(db: Database, notify: impl Fn() + Send + 'static) -> Store {
+        Self::start_with(db, notify, spawn_worker)
+    }
+
+    /// [`Store::start`] with the thread spawner as a parameter, so a test can make spawning fail.
+    fn start_with(db: Database, notify: impl Fn() + Send + 'static, spawn: Spawn) -> Store {
         let (commands, command_rx) = mpsc::channel();
         let (event_tx, events) = mpsc::channel();
-        let worker = std::thread::spawn(move || run(&db, &command_rx, &event_tx, &notify));
+        // Kept here: if spawning fails, the work (and its sender) is dropped, but the UI must still learn why.
+        let failure = event_tx.clone();
+        let worker = match spawn(Box::new(move || run(&db, &command_rx, &event_tx, &notify))) {
+            Ok(worker) => Some(worker),
+            Err(err) => {
+                tracing::error!(%err, "cannot start the storage worker");
+                // The receiver is in the store built below, so sending cannot fail. The first frame shows it like a
+                // failed command; the command channel is closed, so `send` logs every command it drops.
+                let _ = failure.send(StoreEvent::Failed(err.to_string()));
+                None
+            }
+        };
         Store {
             commands: Some(commands),
             events,
-            worker: Some(worker),
+            worker,
         }
     }
 
-    /// Queues a command; never blocks.
+    /// Queues a command; never blocks. If the worker is gone (it panicked or never started), logs and drops it.
     pub(crate) fn send(&self, command: StoreCommand) {
-        if let Some(commands) = &self.commands {
-            let _ = commands.send(command);
+        if let Some(commands) = &self.commands
+            && let Err(mpsc::SendError(command)) = commands.send(command)
+        {
+            tracing::error!(?command, "the storage worker is gone; command dropped");
         }
     }
 
@@ -72,6 +91,14 @@ impl Drop for Store {
             tracing::error!("the storage worker panicked");
         }
     }
+}
+
+/// Starts a thread that runs the given work.
+type Spawn = fn(Box<dyn FnOnce() + Send>) -> io::Result<JoinHandle<()>>;
+
+/// The real [`Spawn`]: a thread named "oh3-storage".
+fn spawn_worker(work: Box<dyn FnOnce() + Send>) -> io::Result<JoinHandle<()>> {
+    std::thread::Builder::new().name("oh3-storage".to_owned()).spawn(work)
 }
 
 /// The worker's loop: sends the list, then executes commands until the [`Store`] closes the channel.
@@ -276,5 +303,68 @@ mod tests {
         // The notify closure, and with it the signal sender, is dropped when the worker thread ends.
         signals.try_iter().for_each(drop);
         assert_eq!(signals.try_recv(), Err(mpsc::TryRecvError::Disconnected));
+    }
+
+    #[test]
+    fn the_worker_thread_is_named_oh3_storage() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (thread_name, thread_names) = mpsc::channel();
+        let _store = Store::start(Database::open_in(tmp.path()).unwrap(), move || {
+            thread_name
+                .send(std::thread::current().name().map(str::to_owned))
+                .unwrap();
+        });
+
+        assert_eq!(thread_names.recv_timeout(DEADLINE), Ok(Some("oh3-storage".to_owned())));
+    }
+
+    #[test]
+    fn a_worker_that_cannot_start_is_reported_as_a_failure() {
+        let tmp = tempfile::tempdir().unwrap();
+
+        let store = Store::start_with(
+            Database::open_in(tmp.path()).unwrap(),
+            || {},
+            |_| Err(io::Error::other("no threads left")),
+        );
+
+        assert_eq!(
+            store.try_events(),
+            vec![StoreEvent::Failed("no threads left".to_owned())]
+        );
+    }
+
+    #[test]
+    fn a_command_sent_right_before_dropping_the_store_is_still_executed() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (store, _signals) = start(Database::open_in(tmp.path()).unwrap());
+
+        store.send(StoreCommand::Add(name("A")));
+        drop(store);
+
+        // A plain read: under WAL it does not wait for a writer (opening a `Database` would, via its migration lock).
+        let stored: Vec<String> = raw(&tmp)
+            .prepare("SELECT name FROM studios")
+            .unwrap()
+            .query_map([], |row| row.get(0))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        assert_eq!(stored, ["A"]);
+    }
+
+    #[test]
+    fn notify_is_called_once_per_event() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (store, signals) = start(Database::open_in(tmp.path()).unwrap());
+        // One event at start, two for a failing command.
+        let mut received = events(&store, &signals, 1);
+        store.send(StoreCommand::Delete(StudioId(1)));
+        received.extend(events(&store, &signals, 2));
+
+        drop(store);
+
+        assert_eq!(received.len(), 3, "{received:?}");
+        assert_eq!(signals.try_iter().count(), 0, "notify calls beyond the events");
     }
 }
