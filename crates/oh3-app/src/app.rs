@@ -251,7 +251,7 @@ mod studio_tests;
 mod tests {
     use super::*;
     use crate::store::FailureKind;
-    use crate::test_support::{studio, test_harness};
+    use crate::test_support::{id, studio, test_harness};
     use egui_kittest::Harness;
     use egui_kittest::kittest::Queryable;
     use oh3_storage::{Database, StorageError};
@@ -366,9 +366,9 @@ mod tests {
         let (store, worker) = Store::fake();
         let app = OH3App::with_store(store);
 
-        app.send(StoreCommand::Delete(oh3_core::StudioId(3)));
+        app.send(StoreCommand::Delete(id(3)));
 
-        assert_eq!(worker.commands(), [StoreCommand::Delete(oh3_core::StudioId(3))]);
+        assert_eq!(worker.commands(), [StoreCommand::Delete(id(3))]);
     }
 
     #[test]

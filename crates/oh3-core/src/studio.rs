@@ -1,11 +1,30 @@
 //! Studios: the rooms the studio rents out, in the order the user arranged them.
 
+use uuid::Uuid;
+
 /// The most characters a studio name may have, counted as Unicode scalar values after trimming.
 pub const MAX_NAME_CHARS: usize = 100;
 
-/// Identifies a stored studio (its SQLite rowid).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct StudioId(pub i64);
+/// Identifies a studio: a UUID version 7, made by the app, never by the database (ADR 0011). Ids made later in the
+/// same process compare greater.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct StudioId(pub Uuid);
+
+impl StudioId {
+    /// A new, globally unique id.
+    // Not `Default`: a default value that differs on every call would surprise.
+    #[allow(clippy::new_without_default)]
+    pub fn new() -> StudioId {
+        StudioId(Uuid::now_v7())
+    }
+}
+
+/// The hyphenated UUID, for logs and error messages.
+impl std::fmt::Display for StudioId {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.0.hyphenated().fmt(f)
+    }
+}
 
 /// A stored studio.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -139,8 +158,34 @@ mod tests {
         assert_eq!(StudioName::parse(&input).map(|n| n.as_str().to_owned()), Ok(stored));
     }
 
-    fn ids(ids: &[i64]) -> Vec<StudioId> {
-        ids.iter().copied().map(StudioId).collect()
+    #[test]
+    fn new_ids_are_uuid_version_7() {
+        assert_eq!(StudioId::new().0.get_version_num(), 7);
+    }
+
+    #[test]
+    fn two_new_ids_differ() {
+        assert_ne!(StudioId::new(), StudioId::new());
+    }
+
+    // uuid's now_v7 guarantees "All UUIDs generated through this method by the same process are guaranteed to be
+    // ordered by their creation" (a counter orders ids made in the same millisecond).
+    #[test]
+    fn ids_made_later_compare_greater() {
+        let ids: Vec<StudioId> = (0..1000).map(|_| StudioId::new()).collect();
+
+        assert_eq!(ids.windows(2).find(|pair| pair[0] >= pair[1]), None);
+    }
+
+    #[test]
+    fn an_id_reads_as_the_hyphenated_uuid() {
+        let id = StudioId(Uuid::from_u128(0x0193_b3c4_8f5e_7a3b_9c4d_1234_5678_9abc));
+
+        assert_eq!(id.to_string(), "0193b3c4-8f5e-7a3b-9c4d-123456789abc");
+    }
+
+    fn ids(ids: &[u128]) -> Vec<StudioId> {
+        ids.iter().map(|&n| StudioId(Uuid::from_u128(n))).collect()
     }
 
     #[rstest]
@@ -156,10 +201,10 @@ mod tests {
     #[case::from_beyond_the_end_changes_nothing(&[1, 2, 3], 3, 0, &[1, 2, 3])]
     #[case::empty(&[], 0, 0, &[])]
     fn moved_puts_the_studio_at_its_new_index(
-        #[case] order: &[i64],
+        #[case] order: &[u128],
         #[case] from: usize,
         #[case] to: usize,
-        #[case] expected: &[i64],
+        #[case] expected: &[u128],
     ) {
         assert_eq!(moved(&ids(order), from, to), ids(expected));
     }

@@ -13,7 +13,7 @@ fn query(source: rusqlite::Error) -> StorageError {
 /// Turns the number of rows a statement on one studio changed into [`StorageError::StudioNotFound`] if it was none.
 fn found(changed: usize, id: StudioId) -> Result<(), StorageError> {
     if changed == 0 {
-        return Err(StorageError::StudioNotFound { id: id.0 });
+        return Err(StorageError::StudioNotFound { id });
     }
     Ok(())
 }
@@ -39,33 +39,31 @@ impl Database {
             .prepare("SELECT id, name FROM studios ORDER BY position, id")
             .map_err(query)?;
         let rows = stmt
-            .query_map([], |row| Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?)))
+            .query_map([], |row| Ok((StudioId(row.get(0)?), row.get::<_, String>(1)?)))
             .map_err(query)?;
         let mut studios = Vec::new();
         for row in rows {
             let (id, stored) = row.map_err(query)?;
             let name = StudioName::parse(&stored).map_err(|reason| StorageError::InvalidStudioName { id, reason })?;
-            studios.push(Studio { id: StudioId(id), name });
+            studios.push(Studio { id, name });
         }
         Ok(studios)
     }
 
-    /// Stores a new studio after the last one.
+    /// Stores a new studio after the last one, under a new id.
     ///
     /// # Errors
     /// [`StorageError::Query`].
     pub fn add_studio(&self, name: &StudioName) -> Result<Studio, StorageError> {
+        let id = StudioId::new();
         self.conn
             .execute(
-                "INSERT INTO studios (name, position)
-                 VALUES (?1, (SELECT coalesce(max(position) + 1, 0) FROM studios))",
-                [name.as_str()],
+                "INSERT INTO studios (id, name, position)
+                 VALUES (?1, ?2, (SELECT coalesce(max(position) + 1, 0) FROM studios))",
+                (id.0, name.as_str()),
             )
             .map_err(query)?;
-        Ok(Studio {
-            id: StudioId(self.conn.last_insert_rowid()),
-            name: name.clone(),
-        })
+        Ok(Studio { id, name: name.clone() })
     }
 
     /// Gives studio `id` a new name.
@@ -94,7 +92,7 @@ impl Database {
             .map_err(query)?;
         // Dropping the transaction rolls it back; it changed nothing anyway.
         let Some(position) = position else {
-            return Err(StorageError::StudioNotFound { id: id.0 });
+            return Err(StorageError::StudioNotFound { id });
         };
         tx.execute(
             "UPDATE studios SET position = position - 1 WHERE position > ?1",
@@ -112,14 +110,14 @@ impl Database {
     pub fn reorder_studios(&self, order: &[StudioId]) -> Result<(), StorageError> {
         let tx = self.write_transaction()?;
         {
-            let mut stored: Vec<i64> = tx
+            let mut stored: Vec<StudioId> = tx
                 .prepare("SELECT id FROM studios")
                 .map_err(query)?
-                .query_map([], |row| row.get(0))
+                .query_map([], |row| row.get(0).map(StudioId))
                 .map_err(query)?
                 .collect::<Result<_, _>>()
                 .map_err(query)?;
-            let mut given: Vec<i64> = order.iter().map(|id| id.0).collect();
+            let mut given = order.to_vec();
             stored.sort_unstable();
             given.sort_unstable();
             // Equal sorted lists: every stored id exactly once, nothing else. Dropping the transaction rolls it back.

@@ -9,6 +9,7 @@ authors.workspace = true
 repository.workspace = true
 
 [dependencies]
+uuid.workspace = true
 
 [dev-dependencies]
 rstest.workspace = true

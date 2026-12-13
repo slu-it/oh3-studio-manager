@@ -93,9 +93,14 @@ mod tests {
     use crate::StudioName;
     use rstest::rstest;
 
-    fn studio(id: i64) -> Studio {
+    /// A fixed id, readable in test cases.
+    fn id(n: u128) -> StudioId {
+        StudioId(uuid::Uuid::from_u128(n))
+    }
+
+    fn studio(n: u128) -> Studio {
         Studio {
-            id: StudioId(id),
+            id: id(n),
             name: StudioName::parse("A").unwrap(),
         }
     }
@@ -117,8 +122,8 @@ mod tests {
     #[case::overview_collapses_configuration(Some(Section::Configuration), Page::Overview, None)]
     #[case::studios(None, Page::Studios, Some(Section::Studios))]
     #[case::studios_from_configuration(Some(Section::Configuration), Page::Studios, Some(Section::Studios))]
-    #[case::studio(None, Page::Studio(StudioId(4)), Some(Section::Studios))]
-    #[case::studio_from_configuration(Some(Section::Configuration), Page::Studio(StudioId(4)), Some(Section::Studios))]
+    #[case::studio(None, Page::Studio(id(4)), Some(Section::Studios))]
+    #[case::studio_from_configuration(Some(Section::Configuration), Page::Studio(id(4)), Some(Section::Studios))]
     #[case::configuration(None, Page::Configuration(ConfigTab::Display), Some(Section::Configuration))]
     #[case::configuration_from_studios(
         Some(Section::Studios),
@@ -130,7 +135,7 @@ mod tests {
         #[case] page: Page,
         #[case] expanded: Option<Section>,
     ) {
-        let mut nav = at(Page::Studio(StudioId(9)), before);
+        let mut nav = at(Page::Studio(id(9)), before);
 
         nav.go(page);
 
@@ -158,13 +163,13 @@ mod tests {
     }
 
     #[rstest]
-    #[case::open_studio_missing(Page::Studio(StudioId(2)), &[1, 3], Page::Studios)]
-    #[case::open_studio_present(Page::Studio(StudioId(3)), &[1, 3], Page::Studio(StudioId(3)))]
-    #[case::empty_list_on_a_studio(Page::Studio(StudioId(3)), &[], Page::Studios)]
+    #[case::open_studio_missing(Page::Studio(id(2)), &[1, 3], Page::Studios)]
+    #[case::open_studio_present(Page::Studio(id(3)), &[1, 3], Page::Studio(id(3)))]
+    #[case::empty_list_on_a_studio(Page::Studio(id(3)), &[], Page::Studios)]
     #[case::overview(Page::Overview, &[], Page::Overview)]
     #[case::configuration(Page::Configuration(ConfigTab::Display), &[], Page::Configuration(ConfigTab::Display))]
-    fn a_deleted_open_studio_opens_the_studios_page(#[case] page: Page, #[case] ids: &[i64], #[case] expected: Page) {
-        let studios: Vec<Studio> = ids.iter().map(|&id| studio(id)).collect();
+    fn a_deleted_open_studio_opens_the_studios_page(#[case] page: Page, #[case] ids: &[u128], #[case] expected: Page) {
+        let studios: Vec<Studio> = ids.iter().map(|&n| studio(n)).collect();
         let mut nav = at(page, Some(Section::Studios));
 
         nav.studios_changed(&studios);

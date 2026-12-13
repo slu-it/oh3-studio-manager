@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use oh3_core::NameError;
+use oh3_core::{NameError, StudioId};
 
 /// Everything that can go wrong while locating or opening the database, or
 /// querying and changing its data.
@@ -48,7 +48,7 @@ pub enum StorageError {
 
     /// No studio has this id (it may have been deleted); nothing was changed.
     #[error("there is no studio with id {id}")]
-    StudioNotFound { id: i64 },
+    StudioNotFound { id: StudioId },
 
     /// A new studio order does not list every stored studio exactly once; the order was left unchanged.
     #[error("the new studio order does not list every studio exactly once")]
@@ -56,5 +56,5 @@ pub enum StorageError {
 
     /// A stored studio name breaks the name rule (the file was changed outside the app).
     #[error("studio {id} has an invalid name in the database: {reason}")]
-    InvalidStudioName { id: i64, reason: NameError },
+    InvalidStudioName { id: StudioId, reason: NameError },
 }

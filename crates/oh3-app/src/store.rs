@@ -208,7 +208,7 @@ fn execute(db: &Database, command: StoreCommand) -> Result<(), StorageError> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_support::name;
+    use crate::test_support::{id, name};
     use oh3_core::NameError;
     use rstest::rstest;
     use std::sync::mpsc::Receiver;
@@ -286,11 +286,11 @@ mod tests {
         let a = db.add_studio(&name("A")).unwrap();
         let (store, signals) = start(db);
         events(&store, &signals, 1);
-        let unknown = StudioId(a.id.0 + 1);
+        let unknown = StudioId::new();
 
         store.send(StoreCommand::Rename(unknown, name("X")));
 
-        let failure = StorageError::StudioNotFound { id: unknown.0 }.to_string();
+        let failure = StorageError::StudioNotFound { id: unknown }.to_string();
         assert_eq!(
             events(&store, &signals, 2),
             vec![
@@ -312,9 +312,12 @@ mod tests {
         events(&store, &signals, 1);
         // Passes the table's CHECK, but is no valid StudioName, so reading the list fails.
         let raw = raw(&tmp);
-        raw.execute("INSERT INTO studios (name, position) VALUES ('   ', 0)", [])
-            .unwrap();
-        let blank = raw.last_insert_rowid();
+        let blank = StudioId::new();
+        raw.execute(
+            "INSERT INTO studios (id, name, position) VALUES (?1, '   ', 0)",
+            [blank.0],
+        )
+        .unwrap();
 
         store.send(StoreCommand::Add(name("A")));
 
@@ -359,7 +362,7 @@ mod tests {
         events(&store, &signals, 1);
         raw(&tmp).execute("DROP TABLE studios", []).unwrap();
 
-        store.send(StoreCommand::Delete(StudioId(1)));
+        store.send(StoreCommand::Delete(id(1)));
 
         let events = events(&store, &signals, 2);
         let failures: Vec<&Failure> = events
@@ -453,7 +456,7 @@ mod tests {
         let (store, signals) = start(Database::open_in(tmp.path()).unwrap());
         // One event at start, two for a failing command.
         let mut received = events(&store, &signals, 1);
-        store.send(StoreCommand::Delete(StudioId(1)));
+        store.send(StoreCommand::Delete(id(1)));
         received.extend(events(&store, &signals, 2));
 
         drop(store);
@@ -479,12 +482,12 @@ mod tests {
     fn fake_sees_the_commands_sent() {
         let (store, worker) = Store::fake();
 
-        store.send(StoreCommand::Delete(StudioId(1)));
+        store.send(StoreCommand::Delete(id(1)));
         store.send(StoreCommand::Add(name("A")));
 
         assert_eq!(
             worker.commands(),
-            vec![StoreCommand::Delete(StudioId(1)), StoreCommand::Add(name("A"))]
+            vec![StoreCommand::Delete(id(1)), StoreCommand::Add(name("A"))]
         );
         assert_eq!(worker.commands(), vec![]);
     }

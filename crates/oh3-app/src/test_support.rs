@@ -14,10 +14,15 @@ pub(crate) fn name(text: &str) -> StudioName {
     StudioName::parse(text).unwrap()
 }
 
-/// A studio with `id` and a valid `name`.
-pub(crate) fn studio(id: i64, text: &str) -> Studio {
+/// A fixed studio id made from a small number, so tests stay readable.
+pub(crate) fn id(n: u128) -> StudioId {
+    StudioId(uuid::Uuid::from_u128(n))
+}
+
+/// A studio with the fixed id `n` and a valid `name`.
+pub(crate) fn studio(n: u128, text: &str) -> Studio {
     Studio {
-        id: StudioId(id),
+        id: id(n),
         name: name(text),
     }
 }

@@ -2,11 +2,10 @@
 
 use super::*;
 use crate::style;
-use crate::test_support::{click_button, name, press, shapes, studio, type_text};
+use crate::test_support::{click_button, id, name, press, shapes, studio, type_text};
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable};
-use oh3_core::StudioId;
 
 struct Fixture {
     dialogs: Dialogs,
@@ -192,10 +191,7 @@ fn editing_starts_with_the_current_name_and_renames_when_changed() {
     type_text(&mut harness, " 2");
     click_button(&mut harness, "Speichern");
 
-    assert_eq!(
-        harness.state().sent,
-        [StoreCommand::Rename(StudioId(7), name("Studio A 2"))]
-    );
+    assert_eq!(harness.state().sent, [StoreCommand::Rename(id(7), name("Studio A 2"))]);
     assert!(!is_open(&harness, "Studio bearbeiten"), "still open");
 }
 
@@ -260,7 +256,7 @@ fn deleting_sends_the_delete_command_and_closes_the_dialog() {
 
     click_button(&mut harness, "Löschen");
 
-    assert_eq!(harness.state().sent, [StoreCommand::Delete(StudioId(7))]);
+    assert_eq!(harness.state().sent, [StoreCommand::Delete(id(7))]);
     assert!(!is_open(&harness, DELETE_TITLE), "still open");
 }
 
@@ -408,10 +404,7 @@ fn text_and_enter_in_one_frame_save_what_was_typed() {
     harness.step();
     harness.run();
 
-    assert_eq!(
-        harness.state().sent,
-        [StoreCommand::Rename(StudioId(7), name("Studio A 2"))]
-    );
+    assert_eq!(harness.state().sent, [StoreCommand::Rename(id(7), name("Studio A 2"))]);
 }
 
 #[test]

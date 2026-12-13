@@ -5,7 +5,7 @@ use crate::app::OH3App;
 use crate::store::{FakeWorker, StoreEvent};
 use crate::style::{CONTENT_MARGIN, ICON_HIGHLIGHT_GAP, ROW_HEIGHT, SIDEBAR_WIDTH, SUB_ROW_HEIGHT};
 use crate::test_support::{
-    click_sidebar, filled_rects as filled, harness_with, heading, shapes, sidebar_button, sidebar_buttons, studio,
+    click_sidebar, filled_rects as filled, harness_with, heading, id, shapes, sidebar_button, sidebar_buttons, studio,
 };
 use egui::accesskit::{Role, Toggled};
 use egui_kittest::Harness;
@@ -26,9 +26,9 @@ fn the_chevron_points_down_while_expanded(#[case] expanded: bool, #[case] icon: 
 #[case::overview_with_studios_open(Page::Overview, Some(Section::Studios), Row::Overview)]
 #[case::studios(Page::Studios, Some(Section::Studios), Row::Studios)]
 #[case::studios_collapsed(Page::Studios, None, Row::Studios)]
-#[case::studio(Page::Studio(StudioId(3)), Some(Section::Studios), Row::Studio(StudioId(3)))]
-#[case::studio_collapsed(Page::Studio(StudioId(3)), None, Row::Studios)]
-#[case::studio_other_open(Page::Studio(StudioId(3)), Some(Section::Configuration), Row::Studios)]
+#[case::studio(Page::Studio(id(3)), Some(Section::Studios), Row::Studio(id(3)))]
+#[case::studio_collapsed(Page::Studio(id(3)), None, Row::Studios)]
+#[case::studio_other_open(Page::Studio(id(3)), Some(Section::Configuration), Row::Studios)]
 #[case::tab(
     Page::Configuration(ConfigTab::Display),
     Some(Section::Configuration),

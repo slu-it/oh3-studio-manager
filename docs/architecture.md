@@ -4,7 +4,7 @@
 
 | Crate | Kind | Responsibility | May depend on |
 |---|---|---|---|
-| `oh3-core` | lib | Toolkit-free model and logic: commands in, state out (studios, language, settings choices, navigation). No egui, no SQLite, no I/O. | – |
+| `oh3-core` | lib | Toolkit-free model and logic: commands in, state out (studios, language, settings choices, navigation). No egui, no SQLite; no file, network or database I/O; only `StudioId::new()` reads the clock and OS randomness (ADR 0011). | – |
 | `oh3-storage` | lib | Data directory resolution, SQLite connection, schema migrations, the tables (studios). | `oh3-core` (model types: used since the studios table) |
 | `oh3-app` | bin `oh3-studio-manager` | egui views (thin adapters), i18n strings, wiring of core and storage, startup. | `oh3-core`, `oh3-storage` |
 
@@ -21,7 +21,8 @@ Every external dependency has a row here (versions live in the workspace `Cargo.
 | Dependency | Used by | Why |
 |---|---|---|
 | `rstest` | all (dev) | Parameterized tests instead of copied tests. |
-| `rusqlite` (bundled) | `oh3-storage`, `oh3-app` (dev) | SQLite access; bundled SQLite gives every platform the same version (ADR 0003). In app tests: a second connection that breaks the file in ways the app never would. |
+| `rusqlite` (bundled, uuid) | `oh3-storage`, `oh3-app` (dev) | SQLite access; bundled SQLite gives every platform the same version (ADR 0003). The `uuid` feature stores a `Uuid` as a 16-byte BLOB (ADR 0011). In app tests: a second connection that breaks the file in ways the app never would. |
+| `uuid` (v7) | `oh3-core`, `oh3-app` (dev) | Entity ids: `StudioId` wraps a UUIDv7 the app makes (ADR 0011). In app tests: fixed ids from small numbers. |
 | `dirs` | `oh3-storage` | The OS per-user data directory (`~/Library/Application Support`, `$XDG_DATA_HOME`). |
 | `thiserror` | `oh3-storage` | Typed errors in library crates. |
 | `tempfile` | `oh3-storage`, `oh3-app` (dev) | Temp dirs in tests; never the user's real data dir. |

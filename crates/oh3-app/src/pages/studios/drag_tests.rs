@@ -6,7 +6,7 @@ use super::tests::{content_texts, page_with, theme};
 use crate::app::OH3App;
 use crate::store::{Failure, FailureKind, FakeWorker, StoreCommand, StoreEvent};
 use crate::style::MIN_TOUCH;
-use crate::test_support::{content_button, heading, sidebar_button, studio};
+use crate::test_support::{content_button, heading, id, sidebar_button, studio};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
 use egui_phosphor::regular::DOTS_SIX_VERTICAL;
@@ -101,8 +101,8 @@ fn shown_orders(harness: &Harness<'static, OH3App>) -> (Vec<String>, Vec<String>
     (order(content.to_vec()), order(sidebar.to_vec()))
 }
 
-fn ids(ids: &[i64]) -> Vec<StudioId> {
-    ids.iter().copied().map(StudioId).collect()
+fn ids(ids: &[u128]) -> Vec<StudioId> {
+    ids.iter().map(|&n| id(n)).collect()
 }
 
 #[rstest]
@@ -115,7 +115,7 @@ fn ids(ids: &[i64]) -> Vec<StudioId> {
 fn dropping_a_grip_sends_the_new_order_once_and_shows_it_at_once(
     #[case] target: Target,
     #[case] dragged: &str,
-    #[case] order: &[i64],
+    #[case] order: &[u128],
     #[case] shown: [&str; 3],
 ) {
     let (mut harness, worker) = three();

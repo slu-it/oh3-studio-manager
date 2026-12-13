@@ -2,11 +2,33 @@
 
 use oh3_core::{MAX_NAME_CHARS, Studio, StudioId, StudioName};
 use rstest::rstest;
+use rusqlite::types::Value;
 
 use crate::{Database, StorageError};
 
 fn open(dir: &tempfile::TempDir) -> Database {
     Database::open_in(dir.path()).unwrap()
+}
+
+#[test]
+fn added_studios_get_uuid_version_7_ids() {
+    let tmp = tempfile::tempdir().unwrap();
+    let db = open(&tmp);
+
+    let added: Vec<Studio> = (0..10).map(|_| add(&db, "A")).collect();
+
+    let versions: Vec<usize> = added.iter().map(|s| s.id.0.get_version_num()).collect();
+    assert_eq!(versions, [7; 10]);
+}
+
+#[test]
+fn ids_of_consecutive_adds_increase() {
+    let tmp = tempfile::tempdir().unwrap();
+    let db = open(&tmp);
+
+    let ids: Vec<StudioId> = (0..10).map(|_| add(&db, "A").id).collect();
+
+    assert_eq!(ids.windows(2).find(|pair| pair[0] >= pair[1]), None);
 }
 
 #[test]
@@ -39,9 +61,12 @@ fn opening_a_new_database_creates_the_studios_table() {
     assert_eq!(tables, 1);
 }
 
+/// Inserts a row with a new valid id, bypassing `add_studio`.
 fn insert_raw(db: &Database, name: &str) -> rusqlite::Result<usize> {
-    db.connection()
-        .execute("INSERT INTO studios (name, position) VALUES (?1, 0)", [name])
+    db.connection().execute(
+        "INSERT INTO studios (id, name, position) VALUES (?1, ?2, 0)",
+        (StudioId::new().0, name),
+    )
 }
 
 #[rstest]
@@ -66,6 +91,61 @@ fn the_table_accepts_the_longest_name_counted_in_chars() {
     let db = open(&tmp);
 
     assert_eq!(insert_raw(&db, &"ä".repeat(MAX_NAME_CHARS)).unwrap(), 1);
+}
+
+#[test]
+fn ids_are_stored_as_16_byte_blobs() {
+    let tmp = tempfile::tempdir().unwrap();
+    let db = open(&tmp);
+    add(&db, "A");
+
+    let stored: (i64, String) = db
+        .connection()
+        .query_row("SELECT length(id), typeof(id) FROM studios", [], |r| {
+            Ok((r.get(0)?, r.get(1)?))
+        })
+        .unwrap();
+
+    assert_eq!(stored, (16, "blob".to_owned()));
+}
+
+// The id is the primary key and the rows are small, the case SQLite recommends WITHOUT ROWID for.
+#[test]
+fn the_studios_table_has_no_rowid() {
+    let tmp = tempfile::tempdir().unwrap();
+    let db = open(&tmp);
+
+    let without_rowid: i64 = db
+        .connection()
+        .query_row("SELECT wr FROM pragma_table_list WHERE name = 'studios'", [], |r| {
+            r.get(0)
+        })
+        .unwrap();
+
+    assert_eq!(without_rowid, 1);
+}
+
+#[rstest]
+#[case::blob_of_15_bytes(Value::Blob(vec![7; 15]), "CHECK")]
+#[case::blob_of_17_bytes(Value::Blob(vec![7; 17]), "CHECK")]
+#[case::text_uuid(Value::Text("0190f5c4-8f5e-7a3b-9c4d-123456789abc".to_owned()), "CHECK")]
+// length() counts the characters of a TEXT and the digits of an INTEGER, so these pass a length check alone.
+#[case::text_of_16_chars(Value::Text("0123456789abcdef".to_owned()), "CHECK")]
+#[case::integer_of_16_digits(Value::Integer(1_234_567_890_123_456), "CHECK")]
+// SQLite already refuses NULL in the primary key of a WITHOUT ROWID table (the NOT NULL says it explicitly).
+#[case::null(Value::Null, "NOT NULL")]
+fn the_table_refuses_ids_that_are_not_16_byte_blobs(#[case] id: Value, #[case] refused_by: &str) {
+    let tmp = tempfile::tempdir().unwrap();
+    let db = open(&tmp);
+
+    let result = db
+        .connection()
+        .execute("INSERT INTO studios (id, name, position) VALUES (?1, 'A', 0)", [id]);
+
+    assert!(
+        matches!(&result, Err(err) if err.to_string().contains(&format!("{refused_by} constraint failed"))),
+        "{result:?}"
+    );
 }
 
 fn name(text: &str) -> StudioName {
@@ -121,6 +201,47 @@ fn an_invalid_stored_name_is_an_error() {
     assert!(err.to_string().ends_with(": the name is empty"), "{err}");
 }
 
+// Every 16 bytes are a valid UUID, so only an id of another length or type, written past the CHECK, is unreadable.
+#[rstest]
+#[case::blob_of_15_bytes(Value::Blob(vec![7; 15]))]
+#[case::text_uuid(Value::Text("0190f5c4-8f5e-7a3b-9c4d-123456789abc".to_owned()))]
+// An id from a data file made before ADR 0011 (integer ids).
+#[case::integer(Value::Integer(1))]
+fn an_unreadable_stored_id_is_an_error(#[case] id: Value) {
+    let tmp = tempfile::tempdir().unwrap();
+    let db = open(&tmp);
+    db.connection()
+        .execute_batch("PRAGMA ignore_check_constraints = ON;")
+        .unwrap();
+    db.connection()
+        .execute("INSERT INTO studios (id, name, position) VALUES (?1, 'A', 0)", [id])
+        .unwrap();
+
+    let err = db.studios().unwrap_err();
+
+    assert!(matches!(err, StorageError::Query { .. }), "{err:?}");
+}
+
+// Guards the documented listing order: studios on the same position (only possible by writing the file past the app)
+// are listed in StudioId order. The `, id` in ORDER BY cannot be observed on its own while the table is WITHOUT
+// ROWID: SQLite reads the rows in primary-key order, so they come out in id order without it.
+#[test]
+fn studios_on_the_same_position_are_listed_by_id() {
+    let tmp = tempfile::tempdir().unwrap();
+    let db = open(&tmp);
+    let mut ids = [StudioId::new(), StudioId::new(), StudioId::new()];
+    for id in ids.iter().rev() {
+        db.connection()
+            .execute("INSERT INTO studios (id, name, position) VALUES (?1, 'A', 0)", [id.0])
+            .unwrap();
+    }
+    ids.sort();
+
+    let listed: Vec<StudioId> = db.studios().unwrap().iter().map(|s| s.id).collect();
+
+    assert_eq!(listed, ids);
+}
+
 // A pasted NUL becomes a space in StudioName, so the name passes the table's NUL check.
 #[test]
 fn a_name_typed_with_a_nul_can_be_added() {
@@ -152,12 +273,12 @@ fn renaming_an_unknown_studio_fails_and_changes_nothing() {
     let tmp = tempfile::tempdir().unwrap();
     let db = open(&tmp);
     let a = add(&db, "A");
-    let unknown = StudioId(a.id.0 + 1);
+    let unknown = StudioId::new();
 
     let err = db.rename_studio(unknown, &name("X")).unwrap_err();
 
     assert!(
-        matches!(err, StorageError::StudioNotFound { id } if id == unknown.0),
+        matches!(err, StorageError::StudioNotFound { id } if id == unknown),
         "{err:?}"
     );
     assert_eq!(db.studios().unwrap(), [a]);
@@ -203,12 +324,12 @@ fn deleting_an_unknown_studio_fails_and_changes_nothing() {
     let tmp = tempfile::tempdir().unwrap();
     let db = open(&tmp);
     let a = add(&db, "A");
-    let unknown = StudioId(a.id.0 + 1);
+    let unknown = StudioId::new();
 
     let err = db.delete_studio(unknown).unwrap_err();
 
     assert!(
-        matches!(err, StorageError::StudioNotFound { id } if id == unknown.0),
+        matches!(err, StorageError::StudioNotFound { id } if id == unknown),
         "{err:?}"
     );
     assert_eq!(db.studios().unwrap(), [a]);
@@ -244,7 +365,7 @@ fn reorder_not_listing_every_studio_once_fails_and_changes_nothing(#[case] indic
     let tmp = tempfile::tempdir().unwrap();
     let db = open(&tmp);
     let added = vec![add(&db, "A"), add(&db, "B"), add(&db, "C")];
-    let unknown = StudioId(added.iter().map(|s| s.id.0).max().unwrap() + 1);
+    let unknown = StudioId::new();
     let order: Vec<StudioId> = indices
         .iter()
         .map(|&i| if i == UNKNOWN { unknown } else { added[i].id })

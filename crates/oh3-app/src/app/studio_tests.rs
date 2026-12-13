@@ -4,12 +4,12 @@ use super::*;
 use crate::store::{FailureKind, FakeWorker, StoreEvent};
 use crate::style::{MIN_TOUCH, SIDEBAR_WIDTH, SUB_ROW_HEIGHT};
 use crate::test_support::{
-    click, harness_with, has, heading, name, press, sidebar_button, studio, test_harness, type_text,
+    click, harness_with, has, heading, id, name, press, sidebar_button, studio, test_harness, type_text,
 };
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable};
-use oh3_core::{Page, StudioId};
+use oh3_core::Page;
 
 /// The German app with studios A (1) and B (2); the Studios submenu is open and studio A's page shown.
 fn on_studio_a() -> (Harness<'static, OH3App>, FakeWorker) {
@@ -138,7 +138,7 @@ fn clicking_the_add_row_opens_the_new_studio_sheet_and_keeps_the_page() {
     click(&mut harness, "Studio hinzufügen");
 
     harness.get_by_label("Neues Studio");
-    assert_eq!(harness.state().navigation.page(), Page::Studio(StudioId(1)));
+    assert_eq!(harness.state().navigation.page(), Page::Studio(id(1)));
 }
 
 #[test]
@@ -171,7 +171,7 @@ fn an_open_sheet_blocks_the_sidebar() {
 
     click(&mut harness, "B");
 
-    assert_eq!(harness.state().navigation.page(), Page::Studio(StudioId(1)));
+    assert_eq!(harness.state().navigation.page(), Page::Studio(id(1)));
     harness.get_by_label("Neues Studio");
 }
 
@@ -187,7 +187,7 @@ fn edit_opens_the_sheet_with_the_name_and_saving_a_change_renames() {
     assert_eq!(harness.get_by_role(Role::TextInput).value().as_deref(), Some("A"));
     type_text(&mut harness, "x");
     click(&mut harness, "Speichern");
-    assert_eq!(worker.commands(), [StoreCommand::Rename(StudioId(1), name("Ax"))]);
+    assert_eq!(worker.commands(), [StoreCommand::Rename(id(1), name("Ax"))]);
 }
 
 #[test]
@@ -226,7 +226,7 @@ fn confirming_the_delete_sends_it_and_the_new_list_shows_the_studios_page() {
     buttons.last().unwrap().click();
     harness.run();
 
-    assert_eq!(worker.commands(), [StoreCommand::Delete(StudioId(1))]);
+    assert_eq!(worker.commands(), [StoreCommand::Delete(id(1))]);
     assert!(!has(&harness, "Studio löschen?"), "dialog still open");
     worker.emit(StoreEvent::Studios(vec![studio(2, "B")]));
     harness.run();

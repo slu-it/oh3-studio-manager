@@ -165,12 +165,11 @@ pub(crate) fn save_outcome(mode: &Mode, text: &str) -> SaveOutcome {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_support::name;
-    use oh3_core::StudioId;
+    use crate::test_support::{id, name};
 
     fn editing(text: &str) -> Mode {
         Mode::Edit(Studio {
-            id: StudioId(7),
+            id: id(7),
             name: name(text),
         })
     }
@@ -187,7 +186,7 @@ mod tests {
     fn a_changed_name_renames_the_studio() {
         assert_eq!(
             save_outcome(&editing("Studio A"), "Studio B"),
-            SaveOutcome::Send(StoreCommand::Rename(StudioId(7), name("Studio B")))
+            SaveOutcome::Send(StoreCommand::Rename(id(7), name("Studio B")))
         );
     }
 

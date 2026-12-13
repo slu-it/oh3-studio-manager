@@ -8,13 +8,15 @@ use crate::StorageError;
 
 /// The app's schema migrations, oldest first. Append only: never edit or reorder an entry that was released.
 pub(crate) const MIGRATIONS: &[&str] = &[
-    // 1: studios. `position` is the user's order, 0-based and contiguous; names are not unique. length() stops at a
-    // NUL, so NULs are refused on their own (StudioName never contains one). AUTOINCREMENT: ids are never reused.
+    // 1: studios. `id` is a UUIDv7 the app makes, stored as its 16 bytes (ADR 0011); typeof() too, because length()
+    // counts the characters of a TEXT and the digits of an INTEGER. WITHOUT ROWID: the id is the primary key and the
+    // rows are small. `position` is the user's order, 0-based and contiguous; names are not
+    // unique. length() stops at a NUL, so NULs are refused on their own (StudioName never contains one).
     "CREATE TABLE studios (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        id BLOB PRIMARY KEY NOT NULL CHECK (typeof(id) = 'blob' AND length(id) = 16),
         name TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 100 AND instr(name, char(0)) = 0),
         position INTEGER NOT NULL
-    );",
+    ) WITHOUT ROWID;",
 ];
 
 /// The schema version this app knows: the number of migrations.
