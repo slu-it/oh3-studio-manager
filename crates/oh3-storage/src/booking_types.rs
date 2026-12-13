@@ -3,7 +3,7 @@
 use oh3_core::{BookingType, BookingTypeId, TypeName};
 use rusqlite::Connection;
 
-use crate::database::query;
+use crate::database::{delete_ordered, query, reorder};
 use crate::{Database, StorageError};
 
 /// All booking types in the user's order, read on `conn` (the database or a transaction on it).
@@ -98,6 +98,35 @@ impl Database {
             .map_err(query)?;
         // Dropping the transaction rolls it back; it changed nothing anyway.
         found(changed, id)?;
+        tx.commit().map_err(query)
+    }
+
+    /// Deletes booking type `id`; its bookings keep everything but their type. The types after it move up, so
+    /// positions stay 0..n-1.
+    ///
+    /// # Errors
+    /// [`StorageError::BookingTypeNotFound`] (nothing changed), [`StorageError::Query`].
+    pub fn delete_booking_type(&self, id: BookingTypeId) -> Result<(), StorageError> {
+        let tx = self.write_transaction()?;
+        // Dropping the transaction rolls it back; it changed nothing anyway.
+        if !delete_ordered(&tx, "booking_types", id.0)? {
+            return Err(StorageError::BookingTypeNotFound { id });
+        }
+        tx.commit().map_err(query)
+    }
+
+    /// Puts the booking types in exactly the order of `order`, in one transaction.
+    ///
+    /// # Errors
+    /// [`StorageError::TypeReorderMismatch`] if `order` does not list every stored type exactly once (nothing
+    /// changed), [`StorageError::Query`].
+    pub fn reorder_booking_types(&self, order: &[BookingTypeId]) -> Result<(), StorageError> {
+        let tx = self.write_transaction()?;
+        let ids: Vec<_> = order.iter().map(|id| id.0).collect();
+        // Dropping the transaction rolls it back; it changed nothing anyway.
+        if !reorder(&tx, "booking_types", &ids)? {
+            return Err(StorageError::TypeReorderMismatch);
+        }
         tx.commit().map_err(query)
     }
 }

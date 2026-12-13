@@ -200,3 +200,86 @@ fn a_type_may_be_renamed_to_its_own_name_in_other_case() {
     expected[4] = seed_changed(4, "EVENT", false);
     assert_eq!(db.booking_types().unwrap(), expected);
 }
+
+fn positions(db: &Database) -> Vec<i64> {
+    let mut stmt = db
+        .connection()
+        .prepare("SELECT position FROM booking_types ORDER BY position")
+        .unwrap();
+    stmt.query_map([], |r| r.get(0))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap()
+}
+
+#[test]
+fn delete_removes_the_type_and_keeps_the_others_in_order_with_contiguous_positions() {
+    let tmp = tempfile::tempdir().unwrap();
+    let db = open(&tmp);
+
+    db.delete_booking_type(SEED_BOOKING_TYPES[1].0).unwrap();
+
+    let mut expected = seeds();
+    expected.remove(1);
+    assert_eq!(db.booking_types().unwrap(), expected);
+    assert_eq!(positions(&db), [0, 1, 2, 3]);
+}
+
+#[test]
+fn deleting_an_unknown_type_fails_and_changes_nothing() {
+    let tmp = tempfile::tempdir().unwrap();
+    let db = open(&tmp);
+    let unknown = BookingTypeId::new();
+
+    let result = db.delete_booking_type(unknown);
+
+    assert!(
+        matches!(&result, Err(StorageError::BookingTypeNotFound { id }) if *id == unknown),
+        "{result:?}"
+    );
+    assert_eq!(db.booking_types().unwrap(), seeds());
+}
+
+#[test]
+fn reorder_sets_the_given_order_with_contiguous_positions_and_it_survives_reopening() {
+    let tmp = tempfile::tempdir().unwrap();
+    let db = open(&tmp);
+    let added = add(&db, "Kurs");
+    let mut types = [seeds(), vec![added]].concat();
+    types.rotate_right(2);
+    let order: Vec<BookingTypeId> = types.iter().map(|t| t.id).collect();
+
+    db.reorder_booking_types(&order).unwrap();
+    drop(db);
+
+    let db = open(&tmp);
+    assert_eq!(db.booking_types().unwrap(), types);
+    assert_eq!(positions(&db), [0, 1, 2, 3, 4, 5]);
+}
+
+/// Stands for an id no stored type has.
+const UNKNOWN: usize = usize::MAX;
+
+// Every non-empty case starts with a type other than the first, so applying it partly would show in the stored
+// order; the empty case would write nothing anyway and checks only the error.
+#[rstest]
+#[case::missing(&[1, 0, 2, 3])]
+#[case::none(&[])]
+#[case::extra(&[4, 3, 2, 1, 0, UNKNOWN])]
+#[case::duplicate_instead_of_one(&[1, 1, 0, 2, 3])]
+#[case::duplicate_on_top(&[4, 3, 2, 1, 0, 4])]
+#[case::unknown_instead_of_one(&[4, 3, 2, UNKNOWN, 0])]
+fn reorder_not_listing_every_type_once_fails_and_changes_nothing(#[case] indices: &[usize]) {
+    let tmp = tempfile::tempdir().unwrap();
+    let db = open(&tmp);
+    let unknown = BookingTypeId::new();
+    let order: Vec<BookingTypeId> = indices
+        .iter()
+        .map(|&i| if i == UNKNOWN { unknown } else { SEED_BOOKING_TYPES[i].0 })
+        .collect();
+
+    let result = db.reorder_booking_types(&order);
+
+    assert!(matches!(result, Err(StorageError::TypeReorderMismatch)), "{result:?}");
+    assert_eq!(db.booking_types().unwrap(), seeds());
+}
