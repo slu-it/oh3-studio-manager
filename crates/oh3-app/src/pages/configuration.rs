@@ -195,6 +195,7 @@ mod tests {
         let settings = Settings {
             language: LanguageChoice::German,
             theme: ThemeChoice::System,
+            ..Settings::default()
         };
         let mut harness = on_configuration(settings, Language::English);
         assert_eq!(heading(&harness), "Einstellungen");

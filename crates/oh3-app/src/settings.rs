@@ -2,7 +2,7 @@
 //! to the window (ADR 0010).
 
 use egui::ThemePreference;
-use oh3_core::{Language, LanguageChoice, ThemeChoice};
+use oh3_core::{CalendarMode, HourSpan, Language, LanguageChoice, ThemeChoice};
 use rust_i18n::t;
 
 use crate::theme;
@@ -14,28 +14,43 @@ pub(crate) const FILE_NAME: &str = "settings.ron";
 const LANGUAGE_KEY: &str = "language";
 /// Storage key of the theme choice.
 const THEME_KEY: &str = "theme";
+/// Storage key of the calendar's mode (`CalendarMode::key`).
+const CALENDAR_MODE_KEY: &str = "calendar_mode";
+/// Storage key of the hours the calendar's day and week views show in their height, as a decimal number.
+const CALENDAR_HOURS_KEY: &str = "calendar_hours";
 
-/// What the user picked on the Display tab.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+/// What the user picked on the Display tab, and how the calendar was left: its mode and zoom.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub(crate) struct Settings {
     pub(crate) language: LanguageChoice,
     pub(crate) theme: ThemeChoice,
+    pub(crate) calendar_mode: CalendarMode,
+    pub(crate) calendar_span: HourSpan,
 }
 
 impl Settings {
-    /// Reads the stored choices; missing storage, missing keys and unknown values give System.
+    /// Reads the stored choices; missing storage, missing keys and unknown values give System, the Week view and 14
+    /// hours.
     pub(crate) fn load(storage: Option<&dyn eframe::Storage>) -> Self {
         let read = |key| storage.and_then(|storage| storage.get_string(key));
         Self {
             language: read(LANGUAGE_KEY).map_or_else(Default::default, |code| LanguageChoice::from_code(&code)),
             theme: read(THEME_KEY).map_or_else(Default::default, |code| ThemeChoice::from_code(&code)),
+            calendar_mode: read(CALENDAR_MODE_KEY)
+                .and_then(|key| CalendarMode::from_key(&key))
+                .unwrap_or_default(),
+            calendar_span: read(CALENDAR_HOURS_KEY)
+                .and_then(|hours| hours.parse().ok())
+                .map_or_else(HourSpan::default, HourSpan::from_stored),
         }
     }
 
-    /// Writes both choices; eframe flushes them to the file.
+    /// Writes the choices and the calendar's mode and zoom; eframe flushes them to the file.
     pub(crate) fn save(self, storage: &mut dyn eframe::Storage) {
         storage.set_string(LANGUAGE_KEY, self.language.code().to_owned());
         storage.set_string(THEME_KEY, self.theme.code().to_owned());
+        storage.set_string(CALENDAR_MODE_KEY, self.calendar_mode.key().to_owned());
+        storage.set_string(CALENDAR_HOURS_KEY, self.calendar_span.hours().to_string());
     }
 }
 
@@ -94,11 +109,20 @@ pub(crate) mod tests {
         storage
     }
 
+    fn stored_calendar(mode: &str, hours: &str) -> MemoryStorage {
+        let mut storage = MemoryStorage::default();
+        storage.set_string(CALENDAR_MODE_KEY, mode.to_owned());
+        storage.set_string(CALENDAR_HOURS_KEY, hours.to_owned());
+        storage
+    }
+
     #[test]
     fn no_storage_gives_the_defaults() {
         assert_eq!(Settings::load(None), Settings::default());
         assert_eq!(Settings::default().language, LanguageChoice::System);
         assert_eq!(Settings::default().theme, ThemeChoice::System);
+        assert_eq!(Settings::default().calendar_mode, CalendarMode::Week);
+        assert_eq!(Settings::default().calendar_span.hours(), 14.0);
     }
 
     #[test]
@@ -120,11 +144,70 @@ pub(crate) mod tests {
     }
 
     #[rstest]
+    #[case::day("day", "8.5", CalendarMode::Day, 8.5)]
+    #[case::month("month", "24", CalendarMode::Month, 24.0)]
+    #[case::clamped_to_the_whole_day("week", "99", CalendarMode::Week, 24.0)]
+    #[case::clamped_to_three_hours("week", "1", CalendarMode::Week, 3.0)]
+    fn the_stored_calendar_mode_and_hours_are_loaded(
+        #[case] mode: &str,
+        #[case] hours: &str,
+        #[case] expected_mode: CalendarMode,
+        #[case] expected_hours: f32,
+    ) {
+        let settings = Settings::load(Some(&stored_calendar(mode, hours)));
+
+        assert_eq!(settings.calendar_mode, expected_mode);
+        assert_eq!(settings.calendar_span.hours(), expected_hours);
+    }
+
+    #[rstest]
+    #[case::unknown("year", "many")]
+    #[case::wrong_case("Day", "NaN")]
+    #[case::empty("", "")]
+    fn unknown_calendar_values_give_the_week_and_14_hours(#[case] mode: &str, #[case] hours: &str) {
+        let mut storage = stored_calendar("day", "8");
+        storage.set_string(CALENDAR_MODE_KEY, mode.to_owned());
+        storage.set_string(CALENDAR_HOURS_KEY, hours.to_owned());
+
+        let settings = Settings::load(Some(&storage));
+
+        assert_eq!(settings.calendar_mode, CalendarMode::Week);
+        assert_eq!(settings.calendar_span, HourSpan::default());
+    }
+
+    #[rstest]
+    #[case(CalendarMode::Day, HourSpan::default(), "day", "14")]
+    #[case(CalendarMode::Week, HourSpan::default().zoom_in(), "week", "11.2")]
+    fn the_calendar_mode_and_hours_are_saved_as_text(
+        #[case] mode: CalendarMode,
+        #[case] span: HourSpan,
+        #[case] mode_text: &str,
+        #[case] hours_text: &str,
+    ) {
+        let settings = Settings {
+            calendar_mode: mode,
+            calendar_span: span,
+            ..Settings::default()
+        };
+        let mut storage = MemoryStorage::default();
+
+        settings.save(&mut storage);
+
+        assert_eq!(storage.get_string("calendar_mode").as_deref(), Some(mode_text));
+        assert_eq!(storage.get_string("calendar_hours").as_deref(), Some(hours_text));
+        assert_eq!(Settings::load(Some(&storage)), settings);
+    }
+
+    #[rstest]
     #[case(LanguageChoice::German, ThemeChoice::Light)]
     #[case(LanguageChoice::English, ThemeChoice::Dark)]
     #[case(LanguageChoice::System, ThemeChoice::System)]
     fn saved_settings_load_again(#[case] language: LanguageChoice, #[case] theme: ThemeChoice) {
-        let settings = Settings { language, theme };
+        let settings = Settings {
+            language,
+            theme,
+            ..Settings::default()
+        };
         let mut storage = MemoryStorage::default();
 
         settings.save(&mut storage);
@@ -171,6 +254,7 @@ pub(crate) mod tests {
         let settings = Settings {
             language: choice,
             theme: ThemeChoice::System,
+            ..Settings::default()
         };
 
         apply_startup(&ctx, settings, os, None);
@@ -190,6 +274,7 @@ pub(crate) mod tests {
         let settings = Settings {
             language: LanguageChoice::System,
             theme: ThemeChoice::Dark,
+            ..Settings::default()
         };
 
         apply_startup(&ctx, settings, Language::German, env);
