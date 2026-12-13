@@ -142,10 +142,12 @@ fn the_selected_and_the_hovered_row_are_filled() {
     harness.run();
 
     let visuals = harness.ctx.global_style().visuals.clone();
-    assert_eq!(
-        filled(&harness, visuals.selection.bg_fill),
-        [rect(&harness, "B").shrink2(HIGHLIGHT_INSET)]
-    );
+    // The studio page's calendar fills its selected mode segment the same way; only the sidebar counts here.
+    let selected: Vec<_> = filled(&harness, visuals.selection.bg_fill)
+        .into_iter()
+        .filter(|fill| fill.center().x < SIDEBAR_WIDTH)
+        .collect();
+    assert_eq!(selected, [rect(&harness, "B").shrink2(HIGHLIGHT_INSET)]);
     assert_eq!(
         filled(&harness, visuals.widgets.hovered.weak_bg_fill),
         [rect(&harness, "A").shrink2(HIGHLIGHT_INSET)]

@@ -324,7 +324,12 @@ fn a_load_failure_without_any_command_shows_the_load_wording(
     harness.get_by_label(load_text);
     harness.get_by_label("no such table: studios");
     assert!(!has(&harness, save_text), "save wording shown for a load failure");
-    assert_eq!(worker.commands(), Vec::new());
+    // Only the Overview's calendar asked for something: its week's bookings.
+    let commands = worker.commands();
+    assert!(
+        commands.iter().all(|command| matches!(command, StoreCommand::Watch(_))),
+        "{commands:?}"
+    );
 }
 
 #[test]

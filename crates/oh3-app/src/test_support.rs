@@ -115,6 +115,8 @@ pub(crate) fn harness_with(locale: &str, studios: Vec<Studio>) -> (Harness<'stat
     let mut harness = test_harness(OH3App::with_store(store));
     worker.emit(StoreEvent::Studios(studios));
     harness.run();
+    // The Overview's calendar asked for its week's bookings; tests count only the commands they cause.
+    worker.commands();
     (harness, worker)
 }
 

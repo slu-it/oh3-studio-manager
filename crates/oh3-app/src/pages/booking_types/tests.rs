@@ -23,6 +23,8 @@ fn tab_with(types: Vec<BookingType>) -> (AppHarness, FakeWorker) {
     harness.run();
     click(&mut harness, "Einstellungen aufklappen");
     click(&mut harness, "Terminarten");
+    // The Overview's calendar asked for its week's bookings; tests count only the commands they cause.
+    worker.commands();
     (harness, worker)
 }
 

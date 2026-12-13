@@ -8,9 +8,12 @@ use egui_kittest::kittest::Queryable;
 use jiff::Timestamp;
 use oh3_core::{Booking, BookingDetails, BookingId, BookingType, BookingTypeId, TimeRange, TypeName};
 
+/// The app on the Studios page: the Overview's calendar would set the watch every frame.
 fn app() -> (Harness<'static, OH3App>, crate::store::FakeWorker) {
     let (store, worker) = Store::fake();
-    let mut harness = test_harness(OH3App::with_store(store));
+    let mut app = OH3App::with_store(store);
+    app.navigation.go(oh3_core::Page::Studios);
+    let mut harness = test_harness(app);
     harness.run();
     (harness, worker)
 }
