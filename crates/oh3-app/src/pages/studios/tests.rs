@@ -2,11 +2,13 @@
 
 use crate::app::{OH3App, test_harness};
 use crate::store::{FakeWorker, Store, StoreEvent};
-use crate::style::SIDEBAR_WIDTH;
+use crate::style::{MIN_TOUCH, ROW_HEIGHT, SIDEBAR_WIDTH, destructive, sidebar_fill};
 use egui::accesskit::Role;
+use egui::{Color32, Rect};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable};
 use oh3_core::{Studio, StudioId, StudioName};
+use rstest::rstest;
 
 fn studio(id: i64, name: &str) -> Studio {
     Studio {
@@ -135,4 +137,303 @@ fn the_add_row_opens_the_new_sheet_and_stays() {
 
     assert!(has(&harness, "Neues Studio"));
     assert_eq!(heading(&harness), "Studios");
+}
+
+// Painted shapes.
+
+/// Every shape painted in the last frame, nested shape lists flattened.
+fn shapes(harness: &Harness<'static, OH3App>) -> Vec<egui::Shape> {
+    fn flatten(shape: &egui::Shape, out: &mut Vec<egui::Shape>) {
+        match shape {
+            egui::Shape::Vec(shapes) => shapes.iter().for_each(|shape| flatten(shape, out)),
+            other => out.push(other.clone()),
+        }
+    }
+    let mut out = Vec::new();
+    for clipped in &harness.output().shapes {
+        flatten(&clipped.shape, &mut out);
+    }
+    out
+}
+
+/// A text painted in the content area: what it says, its colour and where it is.
+#[derive(Debug)]
+struct Painted {
+    text: String,
+    /// The text as shown: truncated with an ellipsis when it does not fit.
+    shown: String,
+    color: Color32,
+    rect: Rect,
+}
+
+fn content_texts(harness: &Harness<'static, OH3App>) -> Vec<Painted> {
+    let texts = shapes(harness).into_iter().filter_map(|shape| match shape {
+        egui::Shape::Text(text) if text.pos.x >= SIDEBAR_WIDTH => {
+            // `painter.text` puts the colour into the layout job, `painter.galley` passes it as the fallback.
+            let color = text
+                .galley
+                .job
+                .sections
+                .first()
+                .map_or(text.fallback_color, |s| s.format.color);
+            let color = if color == Color32::PLACEHOLDER {
+                text.fallback_color
+            } else {
+                color
+            };
+            Some(Painted {
+                text: text.galley.text().to_owned(),
+                shown: text.galley.rows.iter().map(|row| row.text()).collect(),
+                color,
+                rect: text.galley.rect.translate(text.pos.to_vec2()),
+            })
+        }
+        _ => None,
+    });
+    texts.collect()
+}
+
+/// The one text in the content area that contains `needle`.
+fn content_text(harness: &Harness<'static, OH3App>, needle: &str) -> Painted {
+    let mut found: Vec<_> = content_texts(harness)
+        .into_iter()
+        .filter(|t| t.text.contains(needle))
+        .collect();
+    assert_eq!(found.len(), 1, "texts containing {needle}");
+    found.remove(0)
+}
+
+/// The rects in the content area painted filled with `fill`.
+fn filled(harness: &Harness<'static, OH3App>, fill: Color32) -> Vec<(Rect, egui::CornerRadius)> {
+    let rects = shapes(harness).into_iter().filter_map(|shape| match shape {
+        egui::Shape::Rect(r) if r.fill == fill && r.rect.left() >= SIDEBAR_WIDTH => Some((r.rect, r.corner_radius)),
+        _ => None,
+    });
+    rects.collect()
+}
+
+fn theme(harness: &mut Harness<'static, OH3App>, theme: egui::Theme) -> egui::Visuals {
+    harness.ctx.set_theme(theme);
+    harness.run();
+    harness.ctx.style_of(theme).visuals.clone()
+}
+
+#[test]
+fn rows_are_48_tall_and_their_buttons_at_least_44_square() {
+    let (harness, _worker) = page();
+
+    let name = content_button(&harness, "A").rect();
+    assert_eq!(name.height(), ROW_HEIGHT, "name");
+    for label in ["A bearbeiten", "A löschen"] {
+        let rect = content_button(&harness, label).rect();
+        assert!(
+            rect.width() >= MIN_TOUCH && rect.height() >= MIN_TOUCH,
+            "{label}: {rect:?}"
+        );
+    }
+    let add = content_button(&harness, "Studio hinzufügen").rect();
+    assert_eq!(add.height(), ROW_HEIGHT, "add row");
+    assert!(add.width() >= MIN_TOUCH, "{add:?}");
+    let b = content_button(&harness, "B").rect();
+    assert_eq!(b.top() - name.top(), ROW_HEIGHT, "row pitch");
+    assert_eq!(add.top() - b.top(), ROW_HEIGHT, "row pitch");
+}
+
+#[test]
+fn a_long_name_is_truncated_on_one_line_and_keeps_clear_of_the_icons() {
+    let long = "W".repeat(oh3_core::MAX_NAME_CHARS);
+    let (harness, _worker) = page_with("de", vec![studio(1, &long)]);
+
+    let name = content_button(&harness, &long).rect();
+    let pencil = content_button(&harness, &format!("{long} bearbeiten")).rect();
+    let text = content_texts(&harness)
+        .into_iter()
+        .find(|t| t.text.starts_with('W'))
+        .unwrap();
+    assert_eq!(name.height(), ROW_HEIGHT);
+    assert!(
+        text.shown.ends_with('…') && text.shown.len() < long.len(),
+        "{}",
+        text.shown
+    );
+    assert!(text.rect.height() < ROW_HEIGHT, "wrapped: {:?}", text.rect);
+    assert!(
+        text.rect.right() <= pencil.left(),
+        "{:?} overlaps {pencil:?}",
+        text.rect
+    );
+    assert!(name.right() <= pencil.left(), "{name:?} overlaps {pencil:?}");
+}
+
+#[rstest]
+#[case::dark(egui::Theme::Dark)]
+#[case::light(egui::Theme::Light)]
+fn the_trash_is_painted_destructive_and_the_pencil_is_not(#[case] which: egui::Theme) {
+    let (mut harness, _worker) = page();
+    let visuals = theme(&mut harness, which);
+
+    let trashes: Vec<_> = content_texts(&harness)
+        .into_iter()
+        .filter(|t| t.text == egui_phosphor::regular::TRASH)
+        .collect();
+    let pencils: Vec<_> = content_texts(&harness)
+        .into_iter()
+        .filter(|t| t.text == egui_phosphor::regular::PENCIL_SIMPLE)
+        .collect();
+    assert_eq!(trashes.len(), 2);
+    assert_eq!(pencils.len(), 2);
+    assert!(trashes.iter().all(|t| t.color == destructive(&visuals)), "{trashes:?}");
+    assert!(pencils.iter().all(|t| t.color != destructive(&visuals)), "{pencils:?}");
+}
+
+#[rstest]
+#[case::dark(egui::Theme::Dark)]
+#[case::light(egui::Theme::Light)]
+fn the_add_row_is_a_plus_and_text_in_the_accent_colour(#[case] which: egui::Theme) {
+    let (mut harness, _worker) = page();
+    let visuals = theme(&mut harness, which);
+
+    let add = content_text(&harness, "Studio hinzufügen");
+
+    assert!(add.text.starts_with(egui_phosphor::regular::PLUS), "{}", add.text);
+    assert_eq!(add.color, visuals.hyperlink_color);
+}
+
+#[rstest]
+#[case::dark(egui::Theme::Dark)]
+#[case::light(egui::Theme::Light)]
+fn the_rows_sit_in_a_rounded_card_that_stands_out_from_the_page(#[case] which: egui::Theme) {
+    let (mut harness, _worker) = page();
+    let visuals = theme(&mut harness, which);
+
+    let card = filled(&harness, sidebar_fill(&visuals));
+
+    assert_eq!(card.len(), 1, "{card:?}");
+    let (rect, corner) = card[0];
+    let (a, add) = (
+        content_button(&harness, "A").rect(),
+        content_button(&harness, "Studio hinzufügen").rect(),
+    );
+    assert_eq!(corner, egui::CornerRadius::same(10));
+    assert_eq!((rect.top(), rect.bottom()), (a.top(), add.bottom()), "spans the rows");
+    assert!(rect.left() <= a.left() && rect.right() >= add.right(), "{rect:?}");
+    assert_ne!(sidebar_fill(&visuals), visuals.panel_fill);
+}
+
+/// The y of every horizontal separator line painted in the content area, and the x it starts at.
+fn separators(harness: &Harness<'static, OH3App>, visuals: &egui::Visuals) -> Vec<(f32, f32)> {
+    let colour = visuals.widgets.noninteractive.bg_stroke.color;
+    let lines = shapes(harness).into_iter().filter_map(|shape| match shape {
+        egui::Shape::LineSegment { points, stroke }
+            if stroke.color == colour && (points[0].y - points[1].y).abs() < 0.01 =>
+        {
+            Some((points[0].y, points[0].x.min(points[1].x)))
+        }
+        _ => None,
+    });
+    lines.filter(|(_, x)| *x >= SIDEBAR_WIDTH).collect()
+}
+
+#[test]
+fn a_separator_follows_every_studio_and_none_the_add_row() {
+    let (harness, _worker) = page();
+    let visuals = egui::Visuals::dark();
+
+    let a = content_button(&harness, "A").rect();
+    let b = content_button(&harness, "B").rect();
+    let lines = separators(&harness, &visuals);
+
+    assert_eq!(lines.len(), 2, "{lines:?}");
+    for (line, row) in lines.iter().zip([a, b]) {
+        assert!((line.0 - row.bottom()).abs() <= 1.0, "{line:?} not under {row:?}");
+        assert_eq!(line.1, row.left() + 16.0, "inset from the left");
+    }
+}
+
+#[test]
+fn the_empty_list_has_a_weak_hint_above_the_add_row_and_no_separator() {
+    let (harness, _worker) = page_with("de", Vec::new());
+    let visuals = egui::Visuals::dark();
+
+    let hint = content_text(&harness, "Noch keine Studios");
+    let add = content_button(&harness, "Studio hinzufügen").rect();
+
+    assert_eq!(hint.color, visuals.weak_text_color());
+    assert!(hint.rect.bottom() <= add.top(), "{:?} not above {add:?}", hint.rect);
+    assert_eq!(separators(&harness, &visuals), Vec::new());
+}
+
+#[test]
+fn with_studios_there_is_no_hint() {
+    let (harness, _worker) = page();
+
+    assert!(
+        content_texts(&harness)
+            .iter()
+            .all(|t| !t.text.contains("Noch keine Studios"))
+    );
+}
+
+#[test]
+fn the_page_is_in_english() {
+    let (harness, _worker) = page_with("en", vec![studio(1, "A")]);
+
+    for label in ["Edit A", "Delete A", "Add studio"] {
+        content_button(&harness, label);
+    }
+    let (harness, _worker) = page_with("en", Vec::new());
+    content_text(&harness, "No studios yet");
+}
+
+#[rstest]
+#[case::name("A")]
+#[case::pencil("A bearbeiten")]
+#[case::trash("A löschen")]
+#[case::add("Studio hinzufügen")]
+fn hovering_a_button_highlights_it_and_only_it(#[case] label: &str) {
+    let (mut harness, _worker) = page();
+    let fill = egui::Visuals::dark().widgets.hovered.weak_bg_fill;
+    harness.remove_cursor();
+    harness.run();
+    assert_eq!(filled(&harness, fill), Vec::new(), "highlighted unhovered");
+
+    content_button(&harness, label).hover();
+    harness.run();
+
+    let highlights = filled(&harness, fill);
+    let button = content_button(&harness, label).rect();
+    assert_eq!(highlights.len(), 1, "{highlights:?}");
+    assert!(
+        button.contains_rect(highlights[0].0),
+        "{:?} not inside {button:?}",
+        highlights[0].0
+    );
+}
+
+#[test]
+fn many_studios_scroll_and_the_add_row_can_be_reached() {
+    let studios = (1..=40).map(|i| studio(i, &format!("Studio {i}"))).collect();
+    let (mut harness, _worker) = page_with("de", studios);
+    harness.set_size(egui::vec2(800.0, 600.0));
+    harness.run();
+    let window = harness.ctx.content_rect();
+    let before = content_button(&harness, "Studio hinzufügen").rect();
+    assert!(before.top() > window.bottom(), "{before:?} visible already");
+
+    harness.hover_at(egui::pos2(500.0, 300.0));
+    harness.event(egui::Event::MouseWheel {
+        unit: egui::MouseWheelUnit::Point,
+        source: egui::MouseWheelSource::Wheel,
+        delta: egui::vec2(0.0, -3000.0),
+        phase: egui::TouchPhase::Move,
+        modifiers: egui::Modifiers::NONE,
+    });
+    harness.run_steps(30); // the scroll animates
+
+    let after = content_button(&harness, "Studio hinzufügen").rect();
+    assert!(
+        after.bottom() <= window.bottom() + 0.5,
+        "{after:?} still below {window:?}"
+    );
+    assert!(after.top() >= window.top());
 }
