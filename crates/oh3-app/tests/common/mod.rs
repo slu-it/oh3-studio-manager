@@ -9,6 +9,7 @@ use std::path::Path;
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
+use x11rb::connection::Connection as _;
 use x11rb::protocol::xproto::{ClientMessageEvent, ConnectionExt as _, EventMask};
 use x11rb::rust_connection::RustConnection;
 
@@ -94,63 +95,69 @@ pub(crate) fn wait_for_exit(app: &mut App) -> Option<bool> {
     None
 }
 
-/// Reads the window's pixels once and returns the colour `(r, g, b)` at each of `points` (window coordinates, given
-/// as a function of the window size); assumes the 32-bit little-endian BGRX `ZPixmap` of Xvfb's default visual.
-/// `None` while the window is not mapped yet or still tiny, or when another window overlaps it: without a
-/// compositor `GetImage` returns what is on the screen, so a window of another process (the tests and the mutation
-/// runs share one display) would be read instead of ours, or show through where ours has painted nothing. Callers poll until `Some`.
-pub(crate) fn try_pixels(window: u32, points: impl Fn(u16, u16) -> Vec<(u16, u16)>) -> Option<Vec<(u8, u8, u8)>> {
-    use x11rb::connection::Connection as _;
-    use x11rb::protocol::xproto::{ImageFormat, MapState};
-    let (conn, screen) = RustConnection::connect(None).expect("connect to the X display");
-    let root = conn.setup().roots[screen].root;
-    let attributes = conn.get_window_attributes(window).ok()?.reply().ok()?;
-    if attributes.map_state != MapState::VIEWABLE {
-        return None;
+/// The window's own pixels, read through the Composite extension: the window is redirected to an off-screen pixmap,
+/// so windows of other processes lying over it (tests and mutation runs share one display) do not matter. The
+/// redirection lasts as long as this value (its connection) lives; create it as soon as the window exists, so the
+/// app's first frames land in the pixmap.
+pub(crate) struct WindowCapture {
+    conn: RustConnection,
+    window: u32,
+}
+
+impl WindowCapture {
+    pub(crate) fn new(window: u32) -> Self {
+        use x11rb::protocol::composite::{ConnectionExt as _, Redirect};
+        let (conn, _) = RustConnection::connect(None).expect("connect to the X display");
+        conn.composite_redirect_window(window, Redirect::MANUAL)
+            .unwrap()
+            .check()
+            .expect("the X server supports the Composite extension");
+        Self { conn, window }
     }
-    let geometry = conn.get_geometry(window).ok()?.reply().ok()?;
-    if geometry.width < 800 || geometry.height < 500 {
-        return None;
-    }
-    let image = conn
-        .get_image(ImageFormat::Z_PIXMAP, window, 0, 0, geometry.width, geometry.height, !0)
-        .ok()?
-        .reply()
-        .ok()?;
-    // Our window's place on the screen, and the other top-level windows (children of the root; ours is the ancestor
-    // below it). One below ours would show through wherever ours has painted nothing yet.
-    let origin = conn.translate_coordinates(window, root, 0, 0).ok()?.reply().ok()?;
-    let mut top = window;
-    loop {
-        let parent = conn.query_tree(top).ok()?.reply().ok()?.parent;
-        if parent == root || parent == x11rb::NONE {
-            break;
-        }
-        top = parent;
-    }
-    let siblings = conn.query_tree(root).ok()?.reply().ok()?.children;
-    for &other in siblings.iter().filter(|&&sibling| sibling != top) {
-        let viewable = conn.get_window_attributes(other).ok()?.reply().ok()?.map_state == MapState::VIEWABLE;
-        let rect = conn.get_geometry(other).ok()?.reply().ok()?;
-        let overlaps = i32::from(rect.x) < i32::from(origin.dst_x) + i32::from(geometry.width)
-            && i32::from(rect.x) + i32::from(rect.width) > i32::from(origin.dst_x)
-            && i32::from(rect.y) < i32::from(origin.dst_y) + i32::from(geometry.height)
-            && i32::from(rect.y) + i32::from(rect.height) > i32::from(origin.dst_y);
-        // The window manager's 1x1 helper windows overlap too, but hide nothing.
-        if viewable && overlaps && rect.width > 1 && rect.height > 1 {
+
+    /// Reads the pixels once and returns the colour `(r, g, b)` at each of `points` (window coordinates, given as a
+    /// function of the window size). `None` while the window is not mapped yet or still tiny; callers poll until
+    /// `Some`. Panics on a pixel format other than 24/32-bit BGRX (little endian).
+    pub(crate) fn pixels(&self, points: impl Fn(u16, u16) -> Vec<(u16, u16)>) -> Option<Vec<(u8, u8, u8)>> {
+        use x11rb::protocol::composite::ConnectionExt as _;
+        use x11rb::protocol::xproto::{ImageFormat, MapState};
+        let conn = &self.conn;
+        let attributes = conn.get_window_attributes(self.window).ok()?.reply().ok()?;
+        if attributes.map_state != MapState::VIEWABLE {
             return None;
         }
+        let geometry = conn.get_geometry(self.window).ok()?.reply().ok()?;
+        if geometry.width < 800 || geometry.height < 500 {
+            return None;
+        }
+        // The pixmap holds the window's contents at the size it has now; name it afresh on every read.
+        let pixmap = conn.generate_id().ok()?;
+        conn.composite_name_window_pixmap(self.window, pixmap)
+            .ok()?
+            .check()
+            .ok()?;
+        let image = conn
+            .get_image(ImageFormat::Z_PIXMAP, pixmap, 0, 0, geometry.width, geometry.height, !0)
+            .ok()
+            .and_then(|cookie| cookie.reply().ok());
+        let _ = conn.free_pixmap(pixmap);
+        let image = image?;
+        assert!(
+            matches!(image.depth, 24 | 32),
+            "unexpected pixel depth {}; the test reads 24/32-bit BGRX",
+            image.depth
+        );
+        let stride = image.data.len() / usize::from(geometry.height);
+        Some(
+            points(geometry.width, geometry.height)
+                .into_iter()
+                .map(|(x, y)| {
+                    let at = usize::from(y) * stride + usize::from(x) * 4;
+                    (image.data[at + 2], image.data[at + 1], image.data[at])
+                })
+                .collect(),
+        )
     }
-    let stride = image.data.len() / usize::from(geometry.height);
-    Some(
-        points(geometry.width, geometry.height)
-            .into_iter()
-            .map(|(x, y)| {
-                let at = usize::from(y) * stride + usize::from(x) * 4;
-                (image.data[at + 2], image.data[at + 1], image.data[at])
-            })
-            .collect(),
-    )
 }
 
 /// The window's width and height in pixels.

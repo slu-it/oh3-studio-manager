@@ -31,5 +31,5 @@ Every external dependency has a row here (versions live in the workspace `Cargo.
 | `sys-locale` | `oh3-app` | The OS language at startup (ADR 0005). |
 | `tracing`, `tracing-subscriber` | `oh3-app` | Logging to stderr, filtered by `RUST_LOG`. |
 | `egui_kittest` | `oh3-app` (dev) | Headless view tests through the AccessKit tree (ADR 0006). |
-| `x11rb` | `oh3-app` (dev) | Window tests send `WM_DELETE_WINDOW` to close the real window gracefully (already in the lock file through winit). |
+| `x11rb` | `oh3-app` (dev) | Window tests send `WM_DELETE_WINDOW` to close the real window gracefully, and read the window's own pixels through the Composite extension (feature `composite`; already in the lock file through winit). |
 | `toml` | `oh3-app` (dev) | Parses the locale file in the completeness test. |
