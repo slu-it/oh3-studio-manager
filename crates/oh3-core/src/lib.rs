@@ -1,14 +1,17 @@
 //! Toolkit-free model and logic of OH3 Studio Manager.
 //!
 //! No GUI, database or I/O types belong here: commands go in, state comes out, and everything is testable as plain
-//! Rust.
+//! Rust. The only clock and randomness reads are the ids' `new()` (`StudioId`, `BookingId`, `BookingTypeId`); "now"
+//! and "today" are always parameters.
 
+mod booking;
 mod calendar;
 mod language;
 mod navigation;
 mod settings;
 mod studio;
 
+pub use booking::{BookingId, BookingType, BookingTypeId, MAX_TYPE_NAME_CHARS, SEED_BOOKING_TYPES, TypeName};
 pub use calendar::{
     CORE_HOURS, CalendarMode, CalendarView, DEFAULT_TOP_HOUR, HourSpan, MonthWeeks, Placement, Quarter, TimeRange, at,
     berlin, clip_to_day, day_range, floor_quarter, iso_week, lanes, local, snap,

@@ -4,7 +4,7 @@
 
 | Crate | Kind | Responsibility | May depend on |
 |---|---|---|---|
-| `oh3-core` | lib | Toolkit-free model and logic: commands in, state out (studios, language, settings choices, navigation). No egui, no SQLite; no file, network or database I/O; only `StudioId::new()` reads the clock and OS randomness (ADR 0011). | – |
+| `oh3-core` | lib | Toolkit-free model and logic: commands in, state out (studios, bookings, calendar time and view, language, settings choices, navigation). No egui, no SQLite; no file, network or database I/O; only the ids' `new()` (`StudioId`, `BookingId`, `BookingTypeId`) read the clock and OS randomness (ADR 0011); "now" and "today" are parameters (ADR 0013). | – |
 | `oh3-storage` | lib | Data directory resolution, SQLite connection, schema migrations, the tables (studios). | `oh3-core` (model types: used since the studios table) |
 | `oh3-app` | bin `oh3-studio-manager` | egui views (thin adapters), i18n strings, wiring of core and storage, startup. | `oh3-core`, `oh3-storage` |
 
