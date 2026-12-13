@@ -7,10 +7,12 @@ use crate::style::MIN_TOUCH;
 
 /// Narrowest a segment gets, so short labels do not make a cramped control.
 const MIN_SEGMENT_WIDTH: f32 = 120.0;
-/// Corner radius of the container; the selected segment's is `INSET` smaller.
+/// Corner radius of the container.
 const CORNER: f32 = 10.0;
 /// Gap between the container's edge and a segment's fill.
 const INSET: f32 = 3.0;
+/// Corner radius of a segment's fill: concentric with the container's.
+const FILL_CORNER: f32 = CORNER - INSET;
 /// Space kept free left and right of a segment's text.
 const TEXT_PADDING: f32 = 10.0;
 
@@ -42,7 +44,7 @@ pub(crate) fn show<T: Copy + PartialEq>(
             let visuals = ui.style().interact_selectable(&response, is_selected);
             if is_filled(is_selected, response.hovered(), response.has_focus()) {
                 ui.painter()
-                    .rect_filled(rect.shrink(INSET), CORNER - INSET, visuals.weak_bg_fill);
+                    .rect_filled(rect.shrink(INSET), FILL_CORNER, visuals.weak_bg_fill);
             }
             let galley = WidgetText::from(label.as_str()).into_galley(
                 ui,
@@ -151,6 +153,46 @@ mod tests {
             );
         harness.run();
         harness
+    }
+
+    /// The rects painted in the last frame with their corner radius, nested shape lists flattened.
+    fn painted_rects(harness: &Harness<'static, (Pick, usize)>) -> Vec<(egui::Rect, egui::CornerRadius)> {
+        fn collect(shape: &egui::Shape, out: &mut Vec<(egui::Rect, egui::CornerRadius)>) {
+            match shape {
+                egui::Shape::Vec(shapes) => shapes.iter().for_each(|shape| collect(shape, out)),
+                egui::Shape::Rect(rect) => out.push((rect.rect, rect.corner_radius)),
+                _ => {}
+            }
+        }
+        let mut out = Vec::new();
+        for clipped in &harness.output().shapes {
+            collect(&clipped.shape, &mut out);
+        }
+        out
+    }
+
+    #[test]
+    fn the_selected_segment_is_filled_inset_in_the_container_with_concentric_corners() {
+        let harness = harness();
+        let segment = harness.get_by_role_and_label(Role::Button, "Alpha").rect();
+
+        let rects = painted_rects(&harness);
+
+        // The container's corners are 10 pt; the fill sits 3 pt inside, so its corners are 10 - 3 = 7 pt.
+        let fills: Vec<_> = rects
+            .iter()
+            .filter(|(_, radius)| *radius == egui::CornerRadius::same(7))
+            .collect();
+        assert_eq!(fills.len(), 1, "{rects:?}");
+        assert_eq!(fills[0].0, segment.shrink(3.0));
+        assert!(
+            rects
+                .iter()
+                .any(|(rect, radius)| *radius == egui::CornerRadius::same(10)
+                    && rect.height() == MIN_TOUCH
+                    && rect.contains_rect(segment)),
+            "no container: {rects:?}"
+        );
     }
 
     #[test]

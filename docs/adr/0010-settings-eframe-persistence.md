@@ -24,8 +24,8 @@ It writes with `File::create` on its own thread, not with a temp file and rename
   uses its default place. Window size and position stay on (`persist_window`), in the same file.
 - egui's own memory (key `egui`: theme preference, scroll offsets, open areas) is not persisted
   (`App::persist_egui_memory` returns false): it would be a second store for the theme. The file holds only
-  `language`, `theme` and eframe's `window` geometry. eframe still loads a leftover `egui` key at startup (the creator overrides its theme) and keeps it in the
-  file; no released build wrote it.
+  `language`, `theme` and eframe's `window` geometry. eframe still loads a leftover `egui` key at startup (the
+  creator overrides its theme) and keeps it in the file; no released build wrote it.
 - The settings are read once in the `run_native` creator from `cc.storage` and applied before the first frame (locale,
   theme, window title). They are written by `eframe::App::save`, which eframe calls on exit and every 30 s. The storage
   worker (ADR 0008) is not involved.
