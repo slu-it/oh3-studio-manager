@@ -15,20 +15,24 @@
     (opening it collapses the other) and never changes the page. It points right when collapsed, down when expanded;
     its accessible name is "Studios aufklappen"/"Expand Studios", "… zuklappen"/"Collapse …".
 - **Studios submenu:** one 44-pt row per studio, in the order the storage worker confirmed; long names are truncated
-  with "…". A row opens the studio's detail page.
+  with "…". A row opens the studio's detail page. After the last studio (also with none) comes "Studio
+  hinzufügen"/"Add studio": 44 pt, a plus icon and the text in the accent colour (`visuals.hyperlink_color`). It
+  opens the new-studio sheet (`studios.md`); the page does not change and the row is never selected.
 - **Configuration submenu:** one row per tab, so far "Darstellung"/"Display"; it opens the Configuration page on that
   tab.
 - **Selection:** the open page's row is highlighted (`visuals.selection`; a studio's row on its detail page, the tab's
   row on Configuration). A section row is highlighted instead only while the submenu holding that row is collapsed.
   Rows highlight on hover; AccessKit sees each row as a button with its selected state.
-- **Pages:** each starts with a header: the title (28 pt, wraps) on the left, page actions right-aligned (none yet).
-  Overview: "Übersicht"/"Overview". Studios: "Studios". Studio detail: the studio's name. Configuration:
-  "Einstellungen"/"Configuration".
+- **Pages:** each starts with a header: the title (28 pt, wraps) on the left, page actions right-aligned (a studio's
+  page: Edit and Delete). Overview: "Übersicht"/"Overview". Studios: "Studios". Studio detail: the studio's name.
+  Configuration: "Einstellungen"/"Configuration".
 - **Deleted studio:** when the confirmed studio list no longer contains the open studio, the Studios page opens.
 - **Startup:** Overview, all submenus collapsed. Navigation is not persisted.
 
 ## Key bindings
-None (rows and chevrons take keyboard focus like buttons; Space/Enter activates the focused one).
+Rows and chevrons take keyboard focus like buttons; Space/Enter activates the focused one. In the studio sheet Enter
+saves (when the name is valid) and Escape cancels; in the delete dialog Escape cancels and Enter does nothing
+(`studios.md`).
 
 ## Code
 `crates/oh3-core/src/navigation.rs` (model), `crates/oh3-app/src/{sidebar,style}.rs`, `crates/oh3-app/src/pages/`;

@@ -38,8 +38,15 @@ touch device.
   actions (Edit, Delete, Add) right-aligned: `pages::header`.
 - **Icons:** egui-phosphor (Regular), installed into the fonts at startup, for an SF-Symbols-like look. Every
   icon-only button carries a translated accessible name (`Response::widget_info` label), e.g. "Studios aufklappen".
-- **Forms and confirmations** (built in a later package): forms open as sheets (modal panels over the page);
-  destructive actions confirm in a dialog that names what is lost and defaults to Cancel.
+- **Forms and confirmations:** forms open as sheets, destructive actions confirm in a dialog. Both are `egui::Modal`s
+  (`crates/oh3-app/src/dialogs/`): centred, over a dimmed backdrop that blocks the rest of the window. A click outside
+  does not close them (it would lose typed text); Escape cancels. The sheet is about 480 pt wide with Cancel left, the
+  title centred and an emphasised Save right; the dialog names what is lost, has Cancel (emphasised, the default; no
+  button has focus, so Enter does nothing) and Delete in the destructive red. Errors of a failed change show in a
+  dismissible banner above the page header (`widgets/banner.rs`). See `features/studios.md`.
+- **Destructive red:** Delete buttons, the dialog's Delete and the error banner (fill, stroke, icon) use
+  `style::destructive`, a hard-coded iOS-like system red with a dark value (#FF453A) and a light one (#FF3B30), chosen by
+  `visuals.dark_mode`. egui's own `error_fg_color` is pure red, harsh and low-contrast on the dark grey buttons.
 
 ## Consequences
 
