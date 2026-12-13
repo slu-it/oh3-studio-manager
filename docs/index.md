@@ -39,7 +39,7 @@ Grep this file for your task's words; open only matching docs. Row format:
 | [Main window](features/main-window.md) | Window title/size, theme, language, sidebar + page content, startup database error display | window, theme, language, startup, error, title | ADR 0004, ADR 0005, navigation |
 | [Navigation](features/navigation.md) | Sidebar accordion (Overview, Studios, Configuration), chevrons, selection, pages with headers, deleted-studio rule | sidebar, navigation, accordion, chevron, pages, header, selection, studios, configuration, overview | ADR 0009, main-window |
 | [Configuration](features/configuration.md) | Configuration page, its tab control, the Display tab (language, theme), where the settings file lives per OS | configuration, settings, display, language, theme, tabs, segmented, persistence, settings.ron, window size | ADR 0010, ADR 0005, navigation |
-| [Data storage](features/data-storage.md) | Where the database lives per OS, what happens on start, refusing foreign or newer files, the tables (studios) | database, sqlite, tables, studios, data folder, application support, startup, error, OH3_DATA_DIR, local-dev, dev data | ADR 0003 |
+| [Data storage](features/data-storage.md) | Where the database lives per OS, what happens on start, refusing foreign or newer files, the tables (studios) | database, sqlite, colour, color, migration, data folder, application support, startup, error, OH3_DATA_DIR, local-dev, dev data | ADR 0003, ADR 0012 |
 | [Studios](features/studios.md) | Studios page (list, rows, drag reorder); add, edit, delete: name rule, colour picker, dots, sheet, dialog, banner | studio, row, scroll, reorder, drag, add, edit, rename, delete, sheet, colour, swatch | ADR 0008, ADR 0009, ADR 0012, navigation, safety |
 
 ## Ideas
