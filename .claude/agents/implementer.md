@@ -13,13 +13,17 @@ worktree may start from a stale commit instead; if your branch has no commits of
 
 Process:
 1. Red before green, per behaviour: write the test, run `.claude/scripts/verify.sh --no-lint <crate> -E '<filter>'`
-   and see it fail on its assertion (not a compile error, not `todo!()`). Keep the red line for your report. Guards
-   and wiring lines get their test last, one at a time.
+   and see it fail on its assertion (not a compile error, not `todo!()`). Append the red line to `red.txt` in your
+   scratch folder before writing that behaviour's code. A test written after its code is shown red by a scratch
+   edit that breaks the line it covers; never leave one unseen. Guards and wiring lines get their test last, one at
+   a time.
 2. Implement until green. Then one `.claude/scripts/verify.sh --changed` (add the brief's extra targets; window
    tests: `--ui --display <number from the brief>`) and read the digest; the last line must be `verify: OK`.
 3. Update the docs the brief names (ADR, feature page, `docs/index.md` row, `docs/architecture.md` row).
 4. Commit: small commits, one logical step each, imperative subject, each compiling with its tests. No attribution.
-5. Mutation run: `.claude/scripts/mutation-check.sh --base <base commit> --detach` prints `run=<dir>`; then
+5. Review fixes: `fixup!` commits that autosquash cleanly onto the base. Check on a throwaway branch
+   (`GIT_SEQUENCE_EDITOR=: git rebase -i --autosquash <base>`, then `git diff <your branch> <throwaway>` is empty).
+6. Mutation run: `.claude/scripts/mutation-check.sh --base <base commit> --detach` prints `run=<dir>`; then
    `--wait <dir>` until it is done (exit 5 means still running: call it again). Handle survivors per
    `.claude/rules/testing.md`.
 

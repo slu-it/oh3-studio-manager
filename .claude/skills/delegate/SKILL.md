@@ -41,7 +41,8 @@ timing its tests pin down; a design gap a better brief cannot close; a package t
    owns which migration), repeated in every brief that provides or uses them.
 
 ## Review loop
-- Give the reviewer the diff command, the brief and the report, not your conclusions.
+- Give the reviewer the diff command, the brief and the report, not your conclusions. Check the implementer's
+  `red.txt` against its new tests first; tests never seen red go back before the review.
 - Before sending a finding back, check it: declared errors, every caller, the call order, and library defaults
   (measure them). A finding that describes no defect is dropped, not fixed.
 - Blockers and Shoulds go back to the same implementer as `fixup!` commits, each fix with its test shown red first.
@@ -53,6 +54,8 @@ timing its tests pin down; a design gap a better brief cannot close; a package t
 The worktree's `git status --short` is empty. In the worktree: `GIT_SEQUENCE_EDITOR=: git rebase -i --autosquash
 master`, then `git rebase -x 'cargo check --all-targets' master` (every commit compiles), then
 `.claude/scripts/verify.sh --changed`. In the main tree: `git merge --ff-only <branch>`. Never two merges at once.
+If the autosquash conflicts: abort, soft-reset to `master` and regroup into logical commits; `git diff <old head>
+HEAD` must stay empty.
 
 ## Housekeeping
 When an agent reports: list its leftover processes (`ps -eo pid,etime,comm | grep -E 'cargo|rustc|oh3'`) and stop
