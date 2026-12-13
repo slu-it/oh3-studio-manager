@@ -25,6 +25,13 @@ pub(crate) const MIGRATIONS: &[&str] = &[
     // 3: booking types and bookings (ADR 0013). `booking_types` is ordered like `studios` (id, contiguous
     // `position`); its names are unique ignoring case, which the app checks (`TypeName::same_as`), not SQL. The five
     // seeds have the fixed ids of `oh3_core::SEED_BOOKING_TYPES` (a test compares them).
+    // A booking's time is the half-open range [starts_at, ends_at) in UTC Unix seconds; typeof() because the
+    // INTEGER affinity keeps a text that is no number as text. `type_id` NULL: no type (its type was deleted).
+    // A booking lies within one Berlin day (ADR 0013), so it lasts at most 25 hours (90000 s, the fall-back day); the
+    // range read (`bookings_in`) relies on that bound.
+    // The text columns are checked by the app's rules (BookingDetails), not by SQL; reading checks them again.
+    // The references have no ON DELETE action, on purpose: see the rebuild rule above. Deleting a studio or a type
+    // deletes or untypes its bookings in the app's statement instead.
     "CREATE TABLE booking_types (
         id BLOB PRIMARY KEY NOT NULL CHECK (typeof(id) = 'blob' AND length(id) = 16),
         name TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 50 AND instr(name, char(0)) = 0),
@@ -36,7 +43,24 @@ pub(crate) const MIGRATIONS: &[&str] = &[
         (X'01a26cb3000070008000000000000002', 'Mietstudio', 0, 1),
         (X'01a26cb3000070008000000000000003', 'All-You-Can-Shoot', 0, 2),
         (X'01a26cb3000070008000000000000004', 'Blockiert', 0, 3),
-        (X'01a26cb3000070008000000000000005', 'Event', 0, 4);",
+        (X'01a26cb3000070008000000000000005', 'Event', 0, 4);
+    CREATE TABLE bookings (
+        id BLOB PRIMARY KEY NOT NULL CHECK (typeof(id) = 'blob' AND length(id) = 16),
+        studio_id BLOB NOT NULL REFERENCES studios (id),
+        type_id BLOB REFERENCES booking_types (id),
+        starts_at INTEGER NOT NULL CHECK (typeof(starts_at) = 'integer'),
+        ends_at INTEGER NOT NULL
+            CHECK (typeof(ends_at) = 'integer' AND ends_at > starts_at AND ends_at - starts_at <= 90000),
+        title TEXT NOT NULL DEFAULT '',
+        note TEXT NOT NULL DEFAULT '',
+        customer_name TEXT NOT NULL DEFAULT '',
+        customer_phone TEXT NOT NULL DEFAULT '',
+        customer_email TEXT NOT NULL DEFAULT '',
+        people INTEGER CHECK (people IS NULL OR (typeof(people) = 'integer' AND people BETWEEN 1 AND 999))
+    ) WITHOUT ROWID;
+    CREATE INDEX bookings_by_start ON bookings (starts_at);
+    CREATE INDEX bookings_by_studio ON bookings (studio_id, starts_at);
+    CREATE INDEX bookings_by_type ON bookings (type_id);",
 ];
 
 /// The schema version this app knows: the number of migrations.
