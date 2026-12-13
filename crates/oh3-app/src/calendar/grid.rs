@@ -396,6 +396,10 @@ fn header_row(ui: &mut egui::Ui, grid: &Grid<'_>, screen: Rect, to_screen: &impl
             Sense::hover(),
         );
         response.widget_info(|| WidgetInfo::labeled(Role::Label, true, &text));
+        // Out of view: named for screen readers, but nothing to lay out.
+        if !header_ui.is_rect_visible(cell) {
+            continue;
+        }
         let mut left = cell.left() + TEXT_GAP;
         if let Some(fill) = dot {
             studio_colors::dot(
@@ -428,6 +432,7 @@ fn time_axis(ui: &mut egui::Ui, grid: &Grid<'_>, screen: Rect, origin: egui::Pos
     painter.rect_filled(strip, 0.0, visuals.panel_fill);
     painter.vline(strip.right(), strip.y_range(), visuals.widgets.noninteractive.bg_stroke);
     let font = TextStyle::Small.resolve(ui.style());
+    let row = ui.text_style_height(&TextStyle::Small);
     for hour in 0..24u8 {
         let y = origin.y + grid.geometry.y_at(f32::from(hour) * 60.0);
         let anchor = if hour == 0 {
@@ -435,6 +440,11 @@ fn time_axis(ui: &mut egui::Ui, grid: &Grid<'_>, screen: Rect, origin: egui::Pos
         } else {
             Align2::RIGHT_CENTER
         };
+        // A label reaches at most a row above or below its line; out of view it is not laid out.
+        let reach = Rect::from_x_y_ranges(strip.x_range(), y - row..=y + row);
+        if !painter.clip_rect().intersects(reach) {
+            continue;
+        }
         painter.text(
             pos2(strip.right() - TEXT_GAP, y),
             anchor,

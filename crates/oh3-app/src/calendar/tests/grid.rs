@@ -112,6 +112,9 @@ fn many_studios_keep_their_minimum_width_and_scroll_sideways() {
 
     assert!((first.width() - MIN_STUDIO_COLUMN).abs() < 0.5, "{first:?}");
     assert!(last.right() > SIZE.x, "{last:?} fits");
+    // Cells out of view keep their accessible node but paint nothing.
+    painted_one(&harness, "S1");
+    assert!(painted(&harness, "S10").is_empty() && painted(&harness, "S9").is_empty());
 }
 
 #[test]
@@ -332,7 +335,8 @@ fn a_header_cell_is_the_row_high_with_its_dot_and_name_centred_in_it_and_the_nam
 
 #[test]
 fn the_time_axis_labels_every_hour_at_its_line() {
-    let harness = Fixture::new().harness("de");
+    // The whole day in view.
+    let harness = Fixture::new().span(24.0).harness("de");
     let monday = rect_of(&harness, Role::Label, "Mo 14.12.");
     let state = &harness.state().state;
 
@@ -347,10 +351,28 @@ fn the_time_axis_labels_every_hour_at_its_line() {
             (clip.top() - monday.bottom()).abs() < 0.5 && (clip.right() - monday.left()).abs() < 0.5,
             "{clip:?}"
         );
+        let y = y_of(monday, state, f32::from(hour) * 60.0);
         if hour > 0 {
-            let y = y_of(monday, state, f32::from(hour) * 60.0);
             assert!((rect.center().y - y).abs() < 0.5, "{hour}: {rect:?}, line at {y}");
+        } else {
+            assert!((rect.top() - y).abs() < 0.5, "{hour}: {rect:?}, line at {y}");
         }
+    }
+}
+
+#[test]
+fn the_time_axis_paints_only_the_labels_in_view() {
+    // Opened at 09:00 with 6 hours in view: 09:00 at the top of the body, 15:00 at its bottom.
+    let harness = Fixture::new().span(6.0).harness("de");
+
+    for hour in (0..=8u8).chain(16..=23) {
+        assert!(
+            painted(&harness, &format::hour_label(hour)).is_empty(),
+            "{hour}:00 painted"
+        );
+    }
+    for hour in 9..=15u8 {
+        painted_one(&harness, &format::hour_label(hour));
     }
 }
 

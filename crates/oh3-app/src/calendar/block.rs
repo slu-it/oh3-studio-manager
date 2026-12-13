@@ -71,9 +71,14 @@ pub(crate) fn show(ui: &egui::Ui, id: Id, block: &Block<'_>) -> egui::Response {
         text_painter.galley(pos2(left, top), galley, mark);
         top += height;
     }
-    let time =
-        WidgetText::from(block.time.as_str()).into_galley(ui, Some(TextWrapMode::Truncate), width, TextStyle::Small);
-    if top + time.size().y <= text_rect.bottom() {
+    // One row of small text: laid out only when it fits whole.
+    if top + ui.text_style_height(&TextStyle::Small) <= text_rect.bottom() {
+        let time = WidgetText::from(block.time.as_str()).into_galley(
+            ui,
+            Some(TextWrapMode::Truncate),
+            width,
+            TextStyle::Small,
+        );
         text_painter.galley(pos2(left, top), time, mark);
     }
     if response.has_focus() {
