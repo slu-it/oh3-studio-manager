@@ -9,6 +9,8 @@ pub(crate) const SIDEBAR_WIDTH: f32 = 280.0;
 pub(crate) const ROW_HEIGHT: f32 = 48.0;
 /// Height of a submenu row.
 pub(crate) const SUB_ROW_HEIGHT: f32 = 44.0;
+/// Margin around a page in the content area: 24 pt left and right, 20 pt top and bottom.
+pub(crate) const CONTENT_MARGIN: egui::Margin = egui::Margin::symmetric(24, 20);
 /// Smallest width and height of anything the user taps (Apple HIG).
 pub(crate) const MIN_TOUCH: f32 = 44.0;
 /// Body and button text.
@@ -19,6 +21,15 @@ pub(crate) const TITLE: f32 = 28.0;
 pub(crate) const SMALL: f32 = 13.0;
 /// Technical text (error details).
 const MONOSPACE: f32 = 15.0;
+
+/// How far the sidebar's background moves from the panel colour toward the text colour.
+const SIDEBAR_TINT: f32 = 0.08;
+
+/// The sidebar's background: the panel colour moved a little toward the text colour, so it is a shade lighter than
+/// the content area in the dark theme and a shade darker in the light one.
+pub(crate) fn sidebar_fill(visuals: &egui::Visuals) -> egui::Color32 {
+    visuals.panel_fill.lerp_to_gamma(visuals.text_color(), SIDEBAR_TINT)
+}
 
 /// Applies the touch-ready style to both themes and installs the Phosphor icon font. Called once at startup; view
 /// tests call it the same way.
@@ -71,6 +82,15 @@ mod tests {
             );
             assert_eq!(style.spacing.interact_size, vec2(MIN_TOUCH, MIN_TOUCH), "{theme:?}");
         }
+    }
+
+    #[test]
+    fn the_sidebar_is_lighter_than_the_content_in_dark_and_darker_in_light() {
+        let (dark, light) = (egui::Visuals::dark(), egui::Visuals::light());
+        let grey = |color: egui::Color32| color.r();
+
+        assert!(grey(sidebar_fill(&dark)) > grey(dark.panel_fill), "dark");
+        assert!(grey(sidebar_fill(&light)) < grey(light.panel_fill), "light");
     }
 
     #[test]

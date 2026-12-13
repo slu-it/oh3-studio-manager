@@ -80,10 +80,16 @@ impl OH3App {
                 egui::Panel::left("sidebar")
                     .resizable(false)
                     .exact_size(style::SIDEBAR_WIDTH)
-                    .frame(egui::Frame::side_top_panel(ui.style()).inner_margin(egui::Margin::symmetric(0, 8)))
+                    .frame(
+                        egui::Frame::side_top_panel(ui.style())
+                            .inner_margin(egui::Margin::symmetric(0, 8))
+                            .fill(style::sidebar_fill(ui.visuals())),
+                    )
                     .show(ui, |ui| sidebar::show(ui, &mut self.navigation, &self.studios));
                 let page = self.navigation.page();
-                egui::CentralPanel::default().show(ui, |ui| pages::show(ui, page, self.studios()));
+                egui::CentralPanel::default()
+                    .frame(egui::Frame::central_panel(ui.style()).inner_margin(style::CONTENT_MARGIN))
+                    .show(ui, |ui| pages::show(ui, page, self.studios()));
             }
             State::Failed(err) => {
                 egui::CentralPanel::default().show(ui, |ui| show_startup_error(ui, err));

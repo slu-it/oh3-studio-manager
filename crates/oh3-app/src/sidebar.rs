@@ -7,7 +7,7 @@ use egui_phosphor::regular::{CARET_DOWN, CARET_RIGHT};
 use oh3_core::{ConfigTab, Navigation, Page, Section, Studio, StudioId};
 use rust_i18n::t;
 
-use crate::style::{BODY, MIN_TOUCH, ROW_HEIGHT, SUB_ROW_HEIGHT};
+use crate::style::{BODY, ROW_HEIGHT, SUB_ROW_HEIGHT};
 
 /// Gap between a row's highlight and the sidebar's edges (x) and the next row's highlight (y, each side).
 const INSET: Vec2 = vec2(8.0, 2.0);
@@ -17,8 +17,8 @@ const CORNER: f32 = 8.0;
 const TEXT_PADDING: f32 = 12.0;
 /// How much further in submenu rows start.
 const SUB_INDENT: f32 = 16.0;
-/// Width of a chevron's hit area without the inset at the sidebar's edge; as tall as the row.
-const CHEVRON_WIDTH: f32 = MIN_TOUCH + 4.0;
+/// Width of a chevron's hit area at the row's right end; as tall as the row, so square and above `MIN_TOUCH`.
+const CHEVRON_WIDTH: f32 = ROW_HEIGHT;
 /// Gap around a chevron's hover highlight, inside its hit area.
 const CHEVRON_GAP: f32 = 4.0;
 
@@ -53,6 +53,9 @@ enum Action {
 
 /// Draws the sidebar (scrolling when taller than the window) and navigates on clicks.
 pub(crate) fn show(ui: &mut Ui, nav: &mut Navigation, studios: &[Studio]) {
+    // A solid scroll bar takes its own room right of the rows; egui's default floating one lies over the rows' right
+    // end and takes the clicks meant for the chevrons.
+    ui.spacing_mut().scroll = egui::style::ScrollStyle::solid();
     let action = egui::ScrollArea::vertical()
         .auto_shrink(false)
         .show(ui, |ui| rows(ui, nav, studios))
@@ -62,7 +65,7 @@ pub(crate) fn show(ui: &mut Ui, nav: &mut Navigation, studios: &[Studio]) {
             Action::Go(page) => nav.go(page),
             Action::Toggle(section) => nav.toggle(section),
         }
-        // The rows above the clicked one were drawn with the old state.
+        // Every row of this frame was drawn with the old state.
         ui.ctx().request_repaint();
     }
 }
@@ -149,7 +152,7 @@ fn top_row(ui: &mut Ui, key: &str, text: &str, selected: bool, expanded: Option<
             chevron: false,
         };
     };
-    let chevron_rect = Rect::from_min_max(pos2(rect.right() - INSET.x - CHEVRON_WIDTH, rect.top()), rect.max);
+    let chevron_rect = Rect::from_min_max(pos2(rect.right() - CHEVRON_WIDTH, rect.top()), rect.max);
     let label_rect = Rect::from_min_max(rect.min, pos2(chevron_rect.left(), rect.bottom()));
     let row = row_button(ui, id, label_rect, rect.right(), text, 0.0, selected);
     let (icon, name) = chevron(expanded, text);
@@ -185,7 +188,8 @@ fn sub_row(ui: &mut Ui, id: Id, text: &str, selected: bool) -> bool {
 }
 
 /// The clickable part of a row (`hit`): reports itself as a button that is selected or not, highlights the whole row up
-/// to `right` when selected or hovered, and shows `text` on one line, truncated with "…" before `hit`'s right end.
+/// to `right` when selected or hovered, and shows `text` on one line, truncated with "…" `TEXT_PADDING` before the
+/// highlight's right edge or (with a chevron) before `hit`'s right end, whichever comes first.
 fn row_button(ui: &Ui, id: Id, hit: Rect, right: f32, text: &str, indent: f32, selected: bool) -> bool {
     let response: Response = ui.interact(hit, id, Sense::click());
     response.widget_info(|| WidgetInfo::selected(Role::Button, ui.is_enabled(), selected, text));
@@ -197,7 +201,8 @@ fn row_button(ui: &Ui, id: Id, hit: Rect, right: f32, text: &str, indent: f32, s
                 .rect_filled(row.shrink2(INSET), CORNER, visuals.weak_bg_fill);
         }
         let left = hit.left() + INSET.x + TEXT_PADDING + indent;
-        let width = (hit.right() - TEXT_PADDING - left).max(0.0);
+        let end = hit.right().min(right - INSET.x) - TEXT_PADDING;
+        let width = (end - left).max(0.0);
         let galley = WidgetText::from(text).into_galley(ui, Some(TextWrapMode::Truncate), width, TextStyle::Button);
         let top = hit.center().y - galley.size().y / 2.0;
         ui.painter().galley(pos2(left, top), galley, visuals.text_color());
@@ -215,244 +220,4 @@ fn chevron(expanded: bool, section: &str) -> (&'static str, String) {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::app::{OH3App, test_harness};
-    use crate::store::{FakeWorker, Store, StoreEvent};
-    use crate::style::{MIN_TOUCH, ROW_HEIGHT, SIDEBAR_WIDTH, SUB_ROW_HEIGHT};
-    use egui::accesskit::{Role, Toggled};
-    use egui_kittest::Harness;
-    use egui_kittest::kittest::{NodeT as _, Queryable};
-    use oh3_core::StudioName;
-    use rstest::rstest;
-
-    #[rstest]
-    #[case::collapsed(false, CARET_RIGHT, "Studios aufklappen")]
-    #[case::expanded(true, CARET_DOWN, "Studios zuklappen")]
-    fn the_chevron_points_down_while_expanded(#[case] expanded: bool, #[case] icon: &str, #[case] name: &str) {
-        rust_i18n::set_locale("de");
-
-        assert_eq!(chevron(expanded, "Studios"), (icon, name.to_owned()));
-    }
-
-    #[rstest]
-    #[case::overview(Page::Overview, None, Row::Overview)]
-    #[case::overview_with_studios_open(Page::Overview, Some(Section::Studios), Row::Overview)]
-    #[case::studios(Page::Studios, Some(Section::Studios), Row::Studios)]
-    #[case::studios_collapsed(Page::Studios, None, Row::Studios)]
-    #[case::studio(Page::Studio(StudioId(3)), Some(Section::Studios), Row::Studio(StudioId(3)))]
-    #[case::studio_collapsed(Page::Studio(StudioId(3)), None, Row::Studios)]
-    #[case::studio_other_open(Page::Studio(StudioId(3)), Some(Section::Configuration), Row::Studios)]
-    #[case::tab(
-        Page::Configuration(ConfigTab::Display),
-        Some(Section::Configuration),
-        Row::Tab(ConfigTab::Display)
-    )]
-    #[case::tab_collapsed(Page::Configuration(ConfigTab::Display), None, Row::Configuration)]
-    #[case::tab_other_open(Page::Configuration(ConfigTab::Display), Some(Section::Studios), Row::Configuration)]
-    fn the_open_pages_row_is_highlighted_or_its_section_while_collapsed(
-        #[case] page: Page,
-        #[case] expanded: Option<Section>,
-        #[case] row: Row,
-    ) {
-        let mut nav = Navigation::default();
-        nav.go(page);
-        if nav.expanded() != expanded {
-            nav.toggle(expanded.or(nav.expanded()).unwrap());
-        }
-        assert_eq!(nav.expanded(), expanded, "setup");
-
-        assert_eq!(highlighted(&nav), row);
-    }
-
-    fn studio(id: i64, name: &str) -> Studio {
-        Studio {
-            id: StudioId(id),
-            name: StudioName::parse(name).unwrap(),
-        }
-    }
-
-    // nextest runs every test in its own process, so setting the global locale here cannot leak into other tests.
-    /// The app with the touch style as `main` applies it, and the studios A (1) and B (2) confirmed.
-    fn harness(locale: &str) -> (Harness<'static, OH3App>, FakeWorker) {
-        rust_i18n::set_locale(locale);
-        let (store, worker) = Store::fake();
-        let mut harness = test_harness(OH3App::with_store(store));
-        worker.emit(StoreEvent::Studios(vec![studio(1, "A"), studio(2, "B")]));
-        harness.run();
-        (harness, worker)
-    }
-
-    fn click(harness: &mut Harness<'static, OH3App>, label: &str) {
-        harness.get_by_role_and_label(Role::Button, label).click();
-        harness.run();
-    }
-
-    fn has_button(harness: &Harness<'static, OH3App>, label: &str) -> bool {
-        harness.query_by_role_and_label(Role::Button, label).is_some()
-    }
-
-    fn toggled(harness: &Harness<'static, OH3App>, label: &str) -> Option<Toggled> {
-        harness
-            .get_by_role_and_label(Role::Button, label)
-            .accesskit_node()
-            .toggled()
-    }
-
-    /// The page's title (the only heading in the window).
-    fn title(harness: &Harness<'static, OH3App>) -> String {
-        harness
-            .get_by_role(Role::Heading)
-            .accesskit_node()
-            .label()
-            .unwrap_or_default()
-    }
-
-    #[test]
-    fn startup_shows_the_overview_and_three_collapsed_entries() {
-        let (harness, _worker) = harness("de");
-
-        assert_eq!(title(&harness), "Übersicht");
-        for label in ["Übersicht", "Studios", "Einstellungen"] {
-            assert!(has_button(&harness, label), "{label}");
-        }
-        assert!(!has_button(&harness, "A"));
-        assert!(!has_button(&harness, "Darstellung"));
-    }
-
-    #[test]
-    fn a_section_label_opens_its_page_and_only_its_submenu() {
-        let (mut harness, _worker) = harness("de");
-
-        click(&mut harness, "Studios");
-        assert_eq!(title(&harness), "Studios");
-        assert!(has_button(&harness, "A") && has_button(&harness, "B"));
-
-        click(&mut harness, "Einstellungen");
-        assert_eq!(title(&harness), "Einstellungen");
-        assert!(!has_button(&harness, "A"));
-        assert!(has_button(&harness, "Darstellung"));
-    }
-
-    #[test]
-    fn the_overview_collapses_the_open_submenu() {
-        let (mut harness, _worker) = harness("de");
-        click(&mut harness, "Studios");
-
-        click(&mut harness, "Übersicht");
-
-        assert_eq!(title(&harness), "Übersicht");
-        assert!(!has_button(&harness, "A"));
-    }
-
-    #[test]
-    fn the_chevron_toggles_its_submenu_without_navigating() {
-        let (mut harness, _worker) = harness("de");
-        click(&mut harness, "Studios");
-
-        click(&mut harness, "Einstellungen aufklappen");
-        assert!(has_button(&harness, "Darstellung"));
-        assert!(!has_button(&harness, "A"));
-        assert!(has_button(&harness, "Studios aufklappen"));
-        assert_eq!(title(&harness), "Studios");
-
-        click(&mut harness, "Einstellungen zuklappen");
-        assert!(!has_button(&harness, "Darstellung"));
-        assert_eq!(title(&harness), "Studios");
-    }
-
-    #[test]
-    fn a_studio_row_opens_its_detail_page_and_is_the_only_selected_row() {
-        let (mut harness, _worker) = harness("de");
-        click(&mut harness, "Studios");
-
-        click(&mut harness, "B");
-
-        assert_eq!(title(&harness), "B");
-        assert_eq!(
-            ["Übersicht", "Studios", "A", "B", "Einstellungen"].map(|label| toggled(&harness, label)),
-            [false, false, false, true, false].map(|on| Some(if on { Toggled::True } else { Toggled::False }))
-        );
-    }
-
-    #[test]
-    fn the_display_row_opens_the_configuration_page_and_is_selected() {
-        let (mut harness, _worker) = harness("de");
-        click(&mut harness, "Einstellungen aufklappen");
-
-        click(&mut harness, "Darstellung");
-
-        assert_eq!(title(&harness), "Einstellungen");
-        assert_eq!(toggled(&harness, "Darstellung"), Some(Toggled::True));
-        assert_eq!(toggled(&harness, "Einstellungen"), Some(Toggled::False));
-    }
-
-    #[test]
-    fn a_list_without_the_open_studio_opens_the_studios_page() {
-        let (mut harness, worker) = harness("de");
-        click(&mut harness, "Studios");
-        click(&mut harness, "B");
-
-        worker.emit(StoreEvent::Studios(vec![studio(1, "A")]));
-        harness.run();
-
-        assert_eq!(title(&harness), "Studios");
-        assert!(!has_button(&harness, "B"));
-    }
-
-    #[test]
-    fn rows_and_chevrons_have_touch_sizes_and_the_sidebar_its_width() {
-        let (mut harness, worker) = harness("de");
-        let long = "W".repeat(oh3_core::MAX_NAME_CHARS);
-        worker.emit(StoreEvent::Studios(vec![studio(1, "A"), studio(2, &long)]));
-        harness.run();
-        click(&mut harness, "Studios");
-
-        let overview = harness.get_by_role_and_label(Role::Button, "Übersicht").rect();
-        let studio_row = harness.get_by_role_and_label(Role::Button, "A").rect();
-        let long_row = harness.get_by_role_and_label(Role::Button, &long).rect();
-        let chevron = harness.get_by_role_and_label(Role::Button, "Studios zuklappen").rect();
-
-        assert!((overview.height() - ROW_HEIGHT).abs() < 0.5, "{overview:?}");
-        // The Overview row spans the sidebar, less the 1-pt separator line (kittest insets the window by 8 pt).
-        assert!((overview.width() - SIDEBAR_WIDTH).abs() <= 1.0, "{overview:?}");
-        assert!((studio_row.height() - SUB_ROW_HEIGHT).abs() < 0.5, "{studio_row:?}");
-        assert!((long_row.height() - SUB_ROW_HEIGHT).abs() < 0.5, "{long_row:?}");
-        assert_eq!(long_row.right(), overview.right(), "{long_row:?}");
-        assert!(
-            chevron.width() >= MIN_TOUCH && chevron.height() >= MIN_TOUCH,
-            "{chevron:?}"
-        );
-    }
-
-    #[test]
-    fn the_sidebar_scrolls_when_its_rows_are_taller_than_the_window() {
-        let (mut harness, worker) = harness("de");
-        let many: Vec<Studio> = (1..=30).map(|id| studio(id, &format!("S{id}"))).collect();
-        worker.emit(StoreEvent::Studios(many));
-        harness.run();
-        click(&mut harness, "Studios");
-
-        harness.get_by_role_and_label(Role::Button, "S30").scroll_to_me();
-        harness.run();
-
-        let last = harness.get_by_role_and_label(Role::Button, "S30").rect();
-        assert!(last.bottom() <= 600.0, "{last:?}");
-    }
-
-    #[test]
-    fn the_entries_are_english_with_locale_en() {
-        let (harness, _worker) = harness("en");
-
-        for label in [
-            "Overview",
-            "Studios",
-            "Configuration",
-            "Expand Studios",
-            "Expand Configuration",
-        ] {
-            assert!(has_button(&harness, label), "{label}");
-        }
-        assert_eq!(title(&harness), "Overview");
-    }
-}
+mod tests;
