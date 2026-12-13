@@ -15,12 +15,8 @@ pub const DATABASE_FILE_NAME: &str = "oh3-studio-manager.sqlite3";
 /// The app's open SQLite database, migrated to the schema this app knows.
 #[derive(Debug)]
 pub struct Database {
-    // Holds the connection open for the app's lifetime; the first feature with tables reads it.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "no tables yet; read by the first feature with tables")
-    )]
-    conn: Connection,
+    // Held open for the app's lifetime; the per-table modules (e.g. `studios.rs`) query it.
+    pub(crate) conn: Connection,
     path: PathBuf,
 }
 

@@ -7,7 +7,15 @@ use rusqlite::{Connection, TransactionBehavior};
 use crate::StorageError;
 
 /// The app's schema migrations, oldest first. Append only: never edit or reorder an entry that was released.
-pub(crate) const MIGRATIONS: &[&str] = &[];
+pub(crate) const MIGRATIONS: &[&str] = &[
+    // 1: studios. `position` is the user's order, 0-based and contiguous; names are not unique. length() stops at a
+    // NUL, so NULs are refused on their own (StudioName never contains one).
+    "CREATE TABLE studios (
+        id INTEGER PRIMARY KEY,
+        name TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 100 AND instr(name, char(0)) = 0),
+        position INTEGER NOT NULL
+    );",
+];
 
 /// The schema version this app knows: the number of migrations.
 pub(crate) fn known_version(migrations: &[&str]) -> u32 {
