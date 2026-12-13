@@ -52,7 +52,7 @@ pub(crate) fn destructive(visuals: &egui::Visuals) -> egui::Color32 {
 }
 
 /// Space between a list row's leading slot (a studio's dot or the add row's plus) and its text.
-pub(crate) const SLOT_GAP: f32 = 8.0;
+const SLOT_GAP: f32 = 8.0;
 
 /// A list row's leading slot starting at `left`, shared by a studio's dot and the add row's plus: as wide as the plus in
 /// button text, so the dot and the plus centre on one x and the texts after them start on one x. Returns the slot's
