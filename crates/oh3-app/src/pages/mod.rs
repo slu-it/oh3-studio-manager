@@ -6,7 +6,7 @@ pub(crate) mod studio_detail;
 pub(crate) mod studios;
 
 use egui::accesskit::Role;
-use oh3_core::{Navigation, Page, Studio, StudioId};
+use oh3_core::{Booking, BookingType, Navigation, Page, Studio, StudioId};
 
 use crate::dialogs::Dialogs;
 use crate::settings::Settings;
@@ -16,6 +16,12 @@ use crate::settings::Settings;
 pub(crate) struct PageContext<'a> {
     /// All studios in the user's order.
     pub(crate) studios: &'a [Studio],
+    /// All booking types in the user's order.
+    #[expect(dead_code, reason = "the calendar and settings pages of later packages read it")]
+    pub(crate) booking_types: &'a [BookingType],
+    /// The bookings of the current watch.
+    #[expect(dead_code, reason = "the calendar page of a later package reads it")]
+    pub(crate) bookings: &'a [Booking],
     /// Where the user is; a page changes it to open another.
     pub(crate) navigation: &'a mut Navigation,
     /// The display settings the Configuration page edits.

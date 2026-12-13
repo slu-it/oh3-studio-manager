@@ -25,6 +25,7 @@ tracing-subscriber.workspace = true
 
 [dev-dependencies]
 egui_kittest.workspace = true
+jiff.workspace = true
 x11rb.workspace = true
 rstest.workspace = true
 rusqlite.workspace = true

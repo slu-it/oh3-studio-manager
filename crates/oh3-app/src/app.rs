@@ -1,6 +1,6 @@
 //! The main window.
 
-use oh3_core::{Language, Navigation, Studio, StudioId};
+use oh3_core::{Booking, BookingType, Language, Navigation, Studio, StudioId};
 use oh3_storage::StorageError;
 use rust_i18n::t;
 
@@ -8,16 +8,25 @@ use crate::dialogs::Dialogs;
 use crate::pages::PageContext;
 use crate::settings::{self, Settings};
 use crate::startup::Startup;
-use crate::store::{Failure, Store, StoreCommand, StoreEvent};
+use crate::store::{CountOf, Failure, Store, StoreCommand, StoreEvent, Watch};
 use crate::widgets::banner;
 use crate::{pages, sidebar, style};
 
-/// The application: holds the storage worker's handle and the last studio list it confirmed, and draws the main window.
+/// The application: holds the storage worker's handle and the studios, booking types and bookings it last confirmed,
+/// and draws the main window.
 #[derive(Debug)]
 pub(crate) struct OH3App {
     state: State,
     /// All studios in the user's order, as the storage worker last reported them.
     studios: Vec<Studio>,
+    /// All booking types in the user's order, as the storage worker last reported them.
+    booking_types: Vec<BookingType>,
+    /// The bookings of the current watch, as the storage worker last reported them; empty until it has answered.
+    bookings: Vec<Booking>,
+    /// The time ranges the views asked for.
+    watch: Watch,
+    /// The last booking count the worker reported, and what it counted.
+    booking_count: Option<(CountOf, u64)>,
     /// The last failure the storage worker reported, shown in the error banner until dismissed.
     last_error: Option<Failure>,
     /// The open sheet and confirmation dialog.
@@ -80,6 +89,10 @@ impl OH3App {
         Self {
             state,
             studios: Vec::new(),
+            booking_types: Vec::new(),
+            bookings: Vec::new(),
+            watch: Watch::default(),
+            booking_count: None,
             last_error: None,
             dialogs: Dialogs::default(),
             navigation: Navigation::default(),
@@ -98,6 +111,38 @@ impl OH3App {
     )]
     pub(crate) fn studios(&self) -> &[Studio] {
         &self.studios
+    }
+
+    /// All booking types in the user's order, as last confirmed by the storage worker.
+    #[cfg(test)]
+    pub(crate) fn booking_types(&self) -> &[BookingType] {
+        &self.booking_types
+    }
+
+    /// The bookings of the current watch, as last confirmed by the storage worker.
+    #[cfg(test)]
+    pub(crate) fn bookings(&self) -> &[Booking] {
+        &self.bookings
+    }
+
+    /// The last booking count the storage worker reported.
+    #[cfg(test)]
+    pub(crate) fn booking_count(&self) -> Option<(CountOf, u64)> {
+        self.booking_count
+    }
+
+    /// Asks for the bookings in `watch`. A different watch than the current one is sent to the worker and clears the
+    /// bookings (none is confirmed for the new ranges yet); the same watch does nothing, so views call this every frame.
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "the calendar view of a later package calls it every frame")
+    )]
+    pub(crate) fn watch(&mut self, watch: Watch) {
+        if watch != self.watch {
+            self.watch = watch;
+            self.bookings.clear();
+            self.send(StoreCommand::Watch(watch));
+        }
     }
 
     /// Hands `command` to the storage worker. Without a database there is none: the command is logged and dropped.
@@ -135,6 +180,8 @@ impl OH3App {
                         }
                         let mut cx = PageContext {
                             studios: &self.studios,
+                            booking_types: &self.booking_types,
+                            bookings: &self.bookings,
                             navigation: &mut self.navigation,
                             settings: &mut self.settings,
                             dialogs: &mut self.dialogs,
@@ -197,6 +244,14 @@ impl OH3App {
                     self.navigation.studios_changed(&studios);
                     self.studios = studios;
                 }
+                StoreEvent::BookingTypes(types) => self.booking_types = types,
+                // An answer to an earlier watch (the user navigated on) is stale.
+                StoreEvent::Bookings(watch, bookings) => {
+                    if watch == self.watch {
+                        self.bookings = bookings;
+                    }
+                }
+                StoreEvent::BookingCount(of, count) => self.booking_count = Some((of, count)),
                 StoreEvent::Failed(failure) => {
                     tracing::warn!(?failure, "storage failed");
                     self.last_error = Some(failure);
@@ -244,6 +299,8 @@ fn show_startup_error(ui: &mut egui::Ui, err: &StorageError) {
     });
 }
 
+#[cfg(test)]
+mod booking_tests;
 #[cfg(test)]
 mod studio_tests;
 
