@@ -7,6 +7,7 @@ mod settings;
 mod sidebar;
 mod startup;
 mod store;
+mod studio_colors;
 mod style;
 #[cfg(test)]
 mod test_support;

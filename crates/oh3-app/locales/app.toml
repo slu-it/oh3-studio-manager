@@ -47,8 +47,21 @@ delete_label = { de = "%{name} löschen", en = "Delete %{name}" }
 # Accessible name of a studio row's drag grip.
 move_label = { de = "%{name} verschieben", en = "Move %{name}" }
 name_hint = { de = "Bitte einen Namen eingeben", en = "Please enter a name" }
+# Label of the colour picker in the sheet.
+color = { de = "Farbe", en = "Colour" }
 delete_title = { de = "Studio löschen?", en = "Delete studio?" }
 delete_text = { de = "„%{name}“ wird endgültig gelöscht. Das kann nicht rückgängig gemacht werden.", en = "\"%{name}\" will be deleted permanently. This cannot be undone." }
+
+# The names of the studio colours (ADR 0012): the swatches' accessible names.
+[color]
+red = { de = "Rot", en = "Red" }
+orange = { de = "Orange", en = "Orange" }
+yellow = { de = "Gelb", en = "Yellow" }
+green = { de = "Grün", en = "Green" }
+teal = { de = "Türkis", en = "Teal" }
+blue = { de = "Blau", en = "Blue" }
+purple = { de = "Lila", en = "Purple" }
+pink = { de = "Pink", en = "Pink" }
 
 # The banner above the page when a change could not be saved.
 [banner]
