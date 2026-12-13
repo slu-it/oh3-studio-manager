@@ -208,6 +208,7 @@ fn execute(db: &Database, command: StoreCommand) -> Result<(), StorageError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_support::name;
     use oh3_core::NameError;
     use rstest::rstest;
     use std::sync::mpsc::Receiver;
@@ -215,10 +216,6 @@ mod tests {
 
     /// How long a test waits for the worker before it counts as failed.
     const DEADLINE: Duration = Duration::from_secs(10);
-
-    fn name(text: &str) -> StudioName {
-        StudioName::parse(text).unwrap()
-    }
 
     /// Starts a store whose `notify` sends a signal per call.
     fn start(db: Database) -> (Store, Receiver<()>) {

@@ -1,19 +1,76 @@
-//! Helpers the view tests share. The queries that tell the sidebar from the content area (`sidebar_button`,
-//! `content_button`, ...) and `test_harness` live next to the app in `app.rs`.
+//! Helpers the view tests share: the app harness, studio fixtures, queries that tell the sidebar from the content
+//! area, painted-shape queries and the common interactions.
 
-use crate::app::{OH3App, content_button, sidebar_button, sidebar_buttons, test_harness};
+use crate::app::OH3App;
 use crate::store::{FakeWorker, Store, StoreEvent};
+use crate::style::SIDEBAR_WIDTH;
 use egui::accesskit::Role;
-use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable};
+use egui_kittest::{Harness, Node};
 use oh3_core::{Studio, StudioId, StudioName};
 
-/// A studio with `id` and `name` (a valid name).
-pub(crate) fn studio(id: i64, name: &str) -> Studio {
+/// A valid studio name.
+pub(crate) fn name(text: &str) -> StudioName {
+    StudioName::parse(text).unwrap()
+}
+
+/// A studio with `id` and a valid `name`.
+pub(crate) fn studio(id: i64, text: &str) -> Studio {
     Studio {
         id: StudioId(id),
-        name: StudioName::parse(name).unwrap(),
+        name: name(text),
     }
+}
+
+/// The buttons labelled `label` in the sidebar, the left `SIDEBAR_WIDTH` points of the window. The content area
+/// can hold buttons of the same names (the Studios page lists the studios and has an add row), so a query over the whole
+/// window cannot tell them apart.
+pub(crate) fn sidebar_buttons<'h>(harness: &'h Harness<'static, OH3App>, label: &'h str) -> Vec<Node<'h>> {
+    harness
+        .query_all_by_role_and_label(Role::Button, label)
+        .filter(|node| node.rect().center().x < SIDEBAR_WIDTH)
+        .collect()
+}
+
+/// The buttons labelled `label` in the content area, right of the sidebar.
+pub(crate) fn content_buttons<'h>(harness: &'h Harness<'static, OH3App>, label: &'h str) -> Vec<Node<'h>> {
+    harness
+        .query_all_by_role_and_label(Role::Button, label)
+        .filter(|node| node.rect().center().x >= SIDEBAR_WIDTH)
+        .collect()
+}
+
+/// The one button labelled `label` in the sidebar.
+pub(crate) fn sidebar_button<'h>(harness: &'h Harness<'static, OH3App>, label: &'h str) -> Node<'h> {
+    let mut found = sidebar_buttons(harness, label);
+    assert_eq!(found.len(), 1, "sidebar buttons labelled {label}");
+    found.remove(0)
+}
+
+/// The `index`th button labelled `label` in the content area, for labels that occur more than once ("System" is on
+/// the language and on the theme control); panics naming the missing button.
+pub(crate) fn nth_content_button<'h>(harness: &'h Harness<'static, OH3App>, label: &'h str, index: usize) -> Node<'h> {
+    let mut found = content_buttons(harness, label);
+    assert!(
+        index < found.len(),
+        "no button {label} #{index} in the content area ({} found)",
+        found.len()
+    );
+    found.remove(index)
+}
+
+/// The one button labelled `label` in the content area.
+pub(crate) fn content_button<'h>(harness: &'h Harness<'static, OH3App>, label: &'h str) -> Node<'h> {
+    let mut found = content_buttons(harness, label);
+    assert_eq!(found.len(), 1, "content buttons labelled {label}");
+    found.remove(0)
+}
+
+/// A view-test harness on `app` (800 × 600 points), styled the way `main` styles the window.
+pub(crate) fn test_harness(app: OH3App) -> Harness<'static, OH3App> {
+    Harness::builder()
+        .with_context_setup(crate::style::apply)
+        .build_ui_state(|ui, app: &mut OH3App| app.show(ui), app)
 }
 
 // nextest runs every test in its own process, so setting the global locale here cannot leak into other tests.
@@ -40,6 +97,22 @@ pub(crate) fn shapes<S>(harness: &Harness<'static, S>) -> Vec<egui::Shape> {
         flatten(&clipped.shape, &mut out);
     }
     out
+}
+
+/// The rects painted filled with `fill` in the last frame, with their corner radii.
+pub(crate) fn filled<S>(harness: &Harness<'static, S>, fill: egui::Color32) -> Vec<(egui::Rect, egui::CornerRadius)> {
+    shapes(harness)
+        .into_iter()
+        .filter_map(|shape| match shape {
+            egui::Shape::Rect(rect) if rect.fill == fill => Some((rect.rect, rect.corner_radius)),
+            _ => None,
+        })
+        .collect()
+}
+
+/// [`filled`] without the corner radii.
+pub(crate) fn filled_rects<S>(harness: &Harness<'static, S>, fill: egui::Color32) -> Vec<egui::Rect> {
+    filled(harness, fill).into_iter().map(|(rect, _)| rect).collect()
 }
 
 /// Clicks the only button labelled `label` (anywhere in the window) and runs a frame.

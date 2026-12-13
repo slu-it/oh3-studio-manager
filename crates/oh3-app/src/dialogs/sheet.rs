@@ -165,11 +165,8 @@ pub(crate) fn save_outcome(mode: &Mode, text: &str) -> SaveOutcome {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_support::name;
     use oh3_core::StudioId;
-
-    fn name(text: &str) -> StudioName {
-        StudioName::parse(text).unwrap()
-    }
 
     fn editing(text: &str) -> Mode {
         Mode::Edit(Studio {

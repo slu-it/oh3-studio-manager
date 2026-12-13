@@ -1,34 +1,15 @@
 //! View tests of how a drag looks: the insertion line, the dimmed dragged row and the cursor.
 
-use super::drag_tests::{Target, centre, move_to, press, press_and_move, three};
-use super::tests::{content_text, filled, theme};
-use crate::app::{OH3App, content_button};
-use crate::style::{HIGHLIGHT_INSET, SIDEBAR_WIDTH};
-use crate::test_support::shapes;
+use super::drag_support::{Target, centre, insertion_lines, move_to, pointer_button, press_and_move, three};
+use super::tests::{content_text, filled_in_content, theme};
+use crate::app::OH3App;
+use crate::style::HIGHLIGHT_INSET;
+use crate::test_support::content_button;
 use egui::Rect;
 use egui_kittest::Harness;
 use rstest::rstest;
 
 // The insertion line.
-
-/// Every horizontal line painted in `colour` in the content area: its y, left and right end and width.
-fn lines_in(harness: &Harness<'static, OH3App>, colour: egui::Color32) -> Vec<(f32, f32, f32, f32)> {
-    let lines = shapes(harness).into_iter().filter_map(|shape| match shape {
-        egui::Shape::LineSegment { points, stroke }
-            if stroke.color == colour && (points[0].y - points[1].y).abs() < 0.01 =>
-        {
-            let (left, right) = (points[0].x.min(points[1].x), points[0].x.max(points[1].x));
-            Some((points[0].y, left, right, stroke.width))
-        }
-        _ => None,
-    });
-    lines.filter(|line| line.1 >= SIDEBAR_WIDTH).collect()
-}
-
-/// The insertion lines: horizontal, in the accent colour.
-pub(super) fn insertion_lines(harness: &Harness<'static, OH3App>) -> Vec<(f32, f32, f32, f32)> {
-    lines_in(harness, harness.ctx.global_style().visuals.hyperlink_color)
-}
 
 #[rstest]
 #[case::dark(egui::Theme::Dark)]
@@ -105,15 +86,6 @@ fn the_line_is_gone_from_the_drop_frame_on() {
 
 // The lifted look: the dragged row stays in place, dimmed.
 
-/// Whether the row of the studio `name` is filled as the dragged row: with the hover highlight's colour, inset.
-pub(super) fn is_dimmed(harness: &Harness<'static, OH3App>, name: &str) -> bool {
-    let fill = harness.ctx.global_style().visuals.widgets.hovered.weak_bg_fill;
-    let grip = content_button(harness, &format!("{name} verschieben")).rect();
-    let name = content_button(harness, name).rect();
-    let row = Rect::from_min_max(name.min, grip.max).shrink2(HIGHLIGHT_INSET);
-    filled(harness, fill).iter().any(|(rect, _)| *rect == row)
-}
-
 #[rstest]
 #[case::dark(egui::Theme::Dark)]
 #[case::light(egui::Theme::Light)]
@@ -130,11 +102,14 @@ fn the_dragged_row_is_filled_and_its_name_dimmed(#[case] which: egui::Theme) {
 
     press_and_move(&mut harness, grip.center(), to);
 
-    let filled: Vec<_> = filled(&harness, fill).into_iter().map(|(rect, _)| rect).collect();
+    let filled: Vec<_> = filled_in_content(&harness, fill)
+        .into_iter()
+        .map(|(rect, _)| rect)
+        .collect();
     assert_eq!(filled, [row]);
     assert_eq!(content_text(&harness, "C").color, visuals.weak_text_color());
     assert_eq!(content_text(&harness, "A").color, normal, "another row");
-    press(&mut harness, to, false);
+    pointer_button(&mut harness, to, false);
     assert_eq!(content_text(&harness, "C").color, normal, "after the drop");
 }
 
@@ -158,7 +133,7 @@ fn the_cursor_is_an_open_hand_over_the_grip_and_a_closed_one_while_dragging() {
     press_and_move(&mut harness, grip, to);
     assert_eq!(cursor(&harness), egui::CursorIcon::Grabbing, "while dragging");
 
-    press(&mut harness, to, false);
+    pointer_button(&mut harness, to, false);
     assert_eq!(
         cursor(&harness),
         egui::CursorIcon::Grab,

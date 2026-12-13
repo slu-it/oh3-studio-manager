@@ -3,17 +3,14 @@
 use super::*;
 use crate::store::{FailureKind, FakeWorker, StoreEvent};
 use crate::style::{MIN_TOUCH, SIDEBAR_WIDTH, SUB_ROW_HEIGHT};
-use crate::test_support::{click, harness_with, has, heading, press, studio, type_text};
+use crate::test_support::{
+    click, harness_with, has, heading, name, press, sidebar_button, studio, test_harness, type_text,
+};
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable};
-use oh3_core::{Page, StudioId, StudioName};
+use oh3_core::{Page, StudioId};
 
-fn name(text: &str) -> StudioName {
-    StudioName::parse(text).unwrap()
-}
-
-// nextest runs every test in its own process, so setting the global locale here cannot leak into other tests.
 /// The German app with studios A (1) and B (2); the Studios submenu is open and studio A's page shown.
 fn on_studio_a() -> (Harness<'static, OH3App>, FakeWorker) {
     let (mut harness, worker) = harness_with("de", vec![studio(1, "A"), studio(2, "B")]);

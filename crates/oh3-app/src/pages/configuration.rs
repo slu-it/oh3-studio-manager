@@ -53,9 +53,9 @@ fn row(ui: &mut egui::Ui, label: &str, control: impl FnOnce(&mut egui::Ui) -> bo
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::app::{OH3App, content_buttons, test_harness};
+    use crate::app::OH3App;
     use crate::store::Store;
-    use crate::test_support::heading;
+    use crate::test_support::{heading, nth_content_button, test_harness};
     use egui::accesskit::{Role, Toggled};
     use egui_kittest::Harness;
     use egui_kittest::kittest::{NodeT as _, Queryable};
@@ -89,7 +89,7 @@ mod tests {
         // The sidebar's sub row and the tab segment have the same name.
         let named = harness.query_all_by_role_and_label(Role::Button, "Darstellung").count();
         assert_eq!(named, 2, "Darstellung buttons: sidebar row and tab");
-        assert!(is_selected(&content_buttons(&harness, "Darstellung").remove(0)));
+        assert!(is_selected(&nth_content_button(&harness, "Darstellung", 0)));
         harness.get_by_label("Sprache");
         harness.get_by_label("Erscheinungsbild");
     }
@@ -98,10 +98,10 @@ mod tests {
     fn both_controls_start_on_system() {
         let harness = on_configuration(Settings::default(), Language::German);
 
-        assert!(is_selected(&content_buttons(&harness, "System").remove(0)), "language");
-        assert!(is_selected(&content_buttons(&harness, "System").remove(1)), "theme");
-        assert!(!is_selected(&content_buttons(&harness, "Deutsch").remove(0)));
-        assert!(!is_selected(&content_buttons(&harness, "Dunkel").remove(0)));
+        assert!(is_selected(&nth_content_button(&harness, "System", 0)), "language");
+        assert!(is_selected(&nth_content_button(&harness, "System", 1)), "theme");
+        assert!(!is_selected(&nth_content_button(&harness, "Deutsch", 0)));
+        assert!(!is_selected(&nth_content_button(&harness, "Dunkel", 0)));
     }
 
     #[test]
@@ -145,7 +145,7 @@ mod tests {
         let mut harness = on_configuration(settings, Language::English);
         assert_eq!(heading(&harness), "Einstellungen");
 
-        content_buttons(&harness, "System").remove(0).click();
+        nth_content_button(&harness, "System", 0).click();
         harness.run();
 
         assert_eq!(heading(&harness), "Configuration");
@@ -167,7 +167,7 @@ mod tests {
 
         assert_eq!(harness.ctx.options(|options| options.theme_preference), preference);
         assert_eq!(harness.state().settings().theme, choice);
-        assert!(is_selected(&content_buttons(&harness, label).remove(0)));
+        assert!(is_selected(&nth_content_button(&harness, label, 0)));
     }
 
     #[test]

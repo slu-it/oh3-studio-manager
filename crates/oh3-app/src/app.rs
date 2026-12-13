@@ -221,64 +221,6 @@ impl eframe::App for OH3App {
     }
 }
 
-/// The buttons labelled `label` in the sidebar, the left `style::SIDEBAR_WIDTH` points of the window. The content area
-/// can hold buttons of the same names (the Studios page lists the studios and has an add row), so a query over the whole
-/// window cannot tell them apart.
-#[cfg(test)]
-pub(crate) fn sidebar_buttons<'h>(
-    harness: &'h egui_kittest::Harness<'static, OH3App>,
-    label: &'h str,
-) -> Vec<egui_kittest::Node<'h>> {
-    use egui_kittest::kittest::Queryable as _;
-    harness
-        .query_all_by_role_and_label(egui::accesskit::Role::Button, label)
-        .filter(|node| node.rect().center().x < style::SIDEBAR_WIDTH)
-        .collect()
-}
-
-/// The buttons labelled `label` in the content area, right of the sidebar.
-#[cfg(test)]
-pub(crate) fn content_buttons<'h>(
-    harness: &'h egui_kittest::Harness<'static, OH3App>,
-    label: &'h str,
-) -> Vec<egui_kittest::Node<'h>> {
-    use egui_kittest::kittest::Queryable as _;
-    harness
-        .query_all_by_role_and_label(egui::accesskit::Role::Button, label)
-        .filter(|node| node.rect().center().x >= style::SIDEBAR_WIDTH)
-        .collect()
-}
-
-/// The one button labelled `label` in the sidebar.
-#[cfg(test)]
-pub(crate) fn sidebar_button<'h>(
-    harness: &'h egui_kittest::Harness<'static, OH3App>,
-    label: &'h str,
-) -> egui_kittest::Node<'h> {
-    let mut found = sidebar_buttons(harness, label);
-    assert_eq!(found.len(), 1, "sidebar buttons labelled {label}");
-    found.remove(0)
-}
-
-/// The one button labelled `label` in the content area.
-#[cfg(test)]
-pub(crate) fn content_button<'h>(
-    harness: &'h egui_kittest::Harness<'static, OH3App>,
-    label: &'h str,
-) -> egui_kittest::Node<'h> {
-    let mut found = content_buttons(harness, label);
-    assert_eq!(found.len(), 1, "content buttons labelled {label}");
-    found.remove(0)
-}
-
-/// A view-test harness on `app` (800 × 600 points), styled the way `main` styles the window.
-#[cfg(test)]
-pub(crate) fn test_harness(app: OH3App) -> egui_kittest::Harness<'static, OH3App> {
-    egui_kittest::Harness::builder()
-        .with_context_setup(style::apply)
-        .build_ui_state(|ui, app: &mut OH3App| app.show(ui), app)
-}
-
 fn show_startup_error(ui: &mut egui::Ui, err: &StorageError) {
     /// Widest the message text gets, so long lines stay readable in a big window.
     const MAX_TEXT_WIDTH: f32 = 640.0;
@@ -309,7 +251,7 @@ mod studio_tests;
 mod tests {
     use super::*;
     use crate::store::FailureKind;
-    use crate::test_support::studio;
+    use crate::test_support::{studio, test_harness};
     use egui_kittest::Harness;
     use egui_kittest::kittest::Queryable;
     use oh3_storage::{Database, StorageError};

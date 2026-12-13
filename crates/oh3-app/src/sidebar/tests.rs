@@ -1,10 +1,12 @@
 //! Unit tests of the sidebar's logic and view tests of the sidebar with the pages, on the whole app.
 
 use super::*;
-use crate::app::{OH3App, sidebar_button, sidebar_buttons};
+use crate::app::OH3App;
 use crate::store::{FakeWorker, StoreEvent};
 use crate::style::{CONTENT_MARGIN, ICON_HIGHLIGHT_GAP, ROW_HEIGHT, SIDEBAR_WIDTH, SUB_ROW_HEIGHT};
-use crate::test_support::{click_sidebar, harness_with, heading, shapes, studio};
+use crate::test_support::{
+    click_sidebar, filled_rects as filled, harness_with, heading, shapes, sidebar_button, sidebar_buttons, studio,
+};
 use egui::accesskit::{Role, Toggled};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable};
@@ -49,7 +51,6 @@ fn the_open_pages_row_is_highlighted_or_its_section_while_collapsed(
     assert_eq!(highlighted(&nav), row);
 }
 
-// nextest runs every test in its own process, so setting the global locale here cannot leak into other tests.
 /// [`harness_with`] the studios A (1) and B (2).
 fn harness(locale: &str) -> (Harness<'static, OH3App>, FakeWorker) {
     harness_with(locale, vec![studio(1, "A"), studio(2, "B")])
@@ -215,15 +216,6 @@ fn rows_and_chevrons_have_touch_sizes_and_the_sidebar_its_width() {
     assert!((long_row.height() - SUB_ROW_HEIGHT).abs() < 0.5, "{long_row:?}");
     assert_eq!(long_row.right(), overview.right(), "{long_row:?}");
     assert_eq!(chevron.size(), egui::vec2(ROW_HEIGHT, ROW_HEIGHT));
-}
-
-/// The rects painted filled with `fill` in the last frame.
-fn filled(harness: &Harness<'static, OH3App>, fill: egui::Color32) -> Vec<Rect> {
-    let rects = shapes(harness).into_iter().filter_map(|shape| match shape {
-        egui::Shape::Rect(rect) if rect.fill == fill => Some(rect.rect),
-        _ => None,
-    });
-    rects.collect()
 }
 
 /// The first painted text `matches` accepts, and where it was painted.

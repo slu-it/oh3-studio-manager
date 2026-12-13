@@ -1,12 +1,15 @@
 //! View tests of the Studios page, on the whole app.
 
 use super::Parts;
-use crate::app::{OH3App, content_button, sidebar_button};
+use crate::app::OH3App;
 use crate::store::FakeWorker;
 use crate::style::{
-    CONTENT_MARGIN, ICON_HIGHLIGHT_GAP, MIN_TOUCH, ROW_HEIGHT, SIDEBAR_WIDTH, destructive, sidebar_fill,
+    CONTENT_MARGIN, HIGHLIGHT_INSET, ICON_HIGHLIGHT_GAP, MIN_TOUCH, ROW_HEIGHT, SIDEBAR_WIDTH, destructive,
+    sidebar_fill,
 };
-use crate::test_support::{click_content, harness_with, has, heading, shapes, studio};
+use crate::test_support::{
+    click_content, content_button, filled, harness_with, has, heading, shapes, sidebar_button, studio,
+};
 use egui::accesskit::Role;
 use egui::{Color32, Rect};
 use egui_kittest::Harness;
@@ -14,7 +17,6 @@ use egui_kittest::kittest::Queryable;
 use oh3_core::Studio;
 use rstest::rstest;
 
-// nextest runs every test in its own process, so setting the global locale here cannot leak into other tests.
 /// The app with `studios` confirmed and the Studios page open.
 pub(super) fn page_with(locale: &str, studios: Vec<Studio>) -> (Harness<'static, OH3App>, FakeWorker) {
     let (mut harness, worker) = harness_with(locale, studios);
@@ -142,12 +144,11 @@ pub(super) fn content_text(harness: &Harness<'static, OH3App>, needle: &str) -> 
 }
 
 /// The rects in the content area painted filled with `fill`.
-pub(super) fn filled(harness: &Harness<'static, OH3App>, fill: Color32) -> Vec<(Rect, egui::CornerRadius)> {
-    let rects = shapes(harness).into_iter().filter_map(|shape| match shape {
-        egui::Shape::Rect(r) if r.fill == fill && r.rect.left() >= SIDEBAR_WIDTH => Some((r.rect, r.corner_radius)),
-        _ => None,
-    });
-    rects.collect()
+pub(super) fn filled_in_content(harness: &Harness<'static, OH3App>, fill: Color32) -> Vec<(Rect, egui::CornerRadius)> {
+    filled(harness, fill)
+        .into_iter()
+        .filter(|(rect, _)| rect.left() >= SIDEBAR_WIDTH)
+        .collect()
 }
 
 pub(super) fn theme(harness: &mut Harness<'static, OH3App>, theme: egui::Theme) -> egui::Visuals {
@@ -247,7 +248,7 @@ fn the_rows_sit_in_a_rounded_card_that_stands_out_from_the_page(#[case] which: e
     let (mut harness, _worker) = page();
     let visuals = theme(&mut harness, which);
 
-    let card = filled(&harness, sidebar_fill(&visuals));
+    let card = filled_in_content(&harness, sidebar_fill(&visuals));
 
     assert_eq!(card.len(), 1, "{card:?}");
     let (rect, corner) = card[0];
@@ -334,43 +335,29 @@ fn the_page_is_in_english() {
     content_text(&harness, "No studios yet");
 }
 
+/// A highlight is inset from its button's hit area: by the rows' inset for the name and the add row, by the icon gap
+/// for the pencil and the trash.
 #[rstest]
-#[case::name("A")]
-#[case::pencil("A bearbeiten")]
-#[case::trash("A löschen")]
-#[case::add("Studio hinzufügen")]
-fn hovering_a_button_highlights_it_and_only_it(#[case] label: &str) {
+#[case::name("A", HIGHLIGHT_INSET)]
+#[case::pencil("A bearbeiten", egui::Vec2::splat(ICON_HIGHLIGHT_GAP))]
+#[case::trash("A löschen", egui::Vec2::splat(ICON_HIGHLIGHT_GAP))]
+#[case::add("Studio hinzufügen", HIGHLIGHT_INSET)]
+fn hovering_a_button_highlights_it_and_only_it(#[case] label: &str, #[case] inset: egui::Vec2) {
     let (mut harness, _worker) = page();
-    let fill = egui::Visuals::dark().widgets.hovered.weak_bg_fill;
+    let fill = harness.ctx.global_style().visuals.widgets.hovered.weak_bg_fill;
     harness.remove_cursor();
     harness.run();
-    assert_eq!(filled(&harness, fill), Vec::new(), "highlighted unhovered");
+    assert_eq!(filled_in_content(&harness, fill), Vec::new(), "highlighted unhovered");
 
     content_button(&harness, label).hover();
     harness.run();
 
-    let highlights = filled(&harness, fill);
+    let highlights: Vec<Rect> = filled_in_content(&harness, fill)
+        .into_iter()
+        .map(|(rect, _)| rect)
+        .collect();
     let button = content_button(&harness, label).rect();
-    assert_eq!(highlights.len(), 1, "{highlights:?}");
-    assert!(
-        button.contains_rect(highlights[0].0),
-        "{:?} not inside {button:?}",
-        highlights[0].0
-    );
-}
-
-#[rstest]
-#[case::pencil("A bearbeiten")]
-#[case::trash("A löschen")]
-fn an_icon_buttons_highlight_is_inset_from_its_hit_area(#[case] label: &str) {
-    let (mut harness, _worker) = page();
-    content_button(&harness, label).hover();
-    harness.run();
-
-    let fill = egui::Visuals::dark().widgets.hovered.weak_bg_fill;
-    let button = content_button(&harness, label).rect();
-    let highlights: Vec<Rect> = filled(&harness, fill).into_iter().map(|(rect, _)| rect).collect();
-    assert_eq!(highlights, [button.shrink(ICON_HIGHLIGHT_GAP)]);
+    assert_eq!(highlights, [button.shrink2(inset)]);
 }
 
 #[test]
@@ -439,12 +426,12 @@ fn a_focused_button_is_highlighted(#[case] label: &str) {
     let fill = egui::Visuals::dark().widgets.active.weak_bg_fill;
     harness.remove_cursor();
     harness.run();
-    assert_eq!(filled(&harness, fill), Vec::new(), "highlighted unfocused");
+    assert_eq!(filled_in_content(&harness, fill), Vec::new(), "highlighted unfocused");
 
     content_button(&harness, label).focus();
     harness.run();
 
-    let highlights = filled(&harness, fill);
+    let highlights = filled_in_content(&harness, fill);
     let button = content_button(&harness, label).rect();
     assert_eq!(highlights.len(), 1, "{highlights:?}");
     assert!(

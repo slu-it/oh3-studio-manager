@@ -2,19 +2,15 @@
 
 use super::*;
 use crate::style;
-use crate::test_support::{click_button, press, shapes, studio, type_text};
+use crate::test_support::{click_button, name, press, shapes, studio, type_text};
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable};
-use oh3_core::{StudioId, StudioName};
+use oh3_core::StudioId;
 
 struct Fixture {
     dialogs: Dialogs,
     sent: Vec<StoreCommand>,
-}
-
-fn name(text: &str) -> StudioName {
-    StudioName::parse(text).unwrap()
 }
 
 // nextest runs every test in its own process, so setting the global locale here cannot leak into other tests.
