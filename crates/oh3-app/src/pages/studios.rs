@@ -245,6 +245,8 @@ fn add_row(ui: &egui::Ui, row: Rect) -> bool {
 }
 
 #[cfg(test)]
+mod drag_look_tests;
+#[cfg(test)]
 mod drag_tests;
 #[cfg(test)]
 mod scroll_tests;
