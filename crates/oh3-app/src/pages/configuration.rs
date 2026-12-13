@@ -212,4 +212,20 @@ mod tests {
         assert_eq!(storage.0.get("language").map(String::as_str), Some("en"));
         assert_eq!(storage.0.get("theme").map(String::as_str), Some("dark"));
     }
+
+    #[test]
+    fn unchanged_settings_leave_a_theme_and_locale_set_by_other_means_alone() {
+        // `OH3_THEME` sets the theme at startup, over the stored System.
+        let mut harness = on_configuration(Settings::default(), Language::German);
+        harness.ctx.set_theme(egui::ThemePreference::Dark);
+        rust_i18n::set_locale("en");
+
+        harness.run();
+
+        assert_eq!(
+            harness.ctx.options(|options| options.theme_preference),
+            egui::ThemePreference::Dark
+        );
+        assert_eq!(&*rust_i18n::locale(), "en");
+    }
 }

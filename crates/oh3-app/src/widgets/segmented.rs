@@ -26,40 +26,32 @@ pub(crate) fn show<T: Copy + PartialEq>(
 ) -> bool {
     let id = ui.scope_id().with(id_salt);
     let count = as_f32(options.len().max(1));
-    let width = ui
-        .available_width()
-        .min(count * MIN_SEGMENT_WIDTH.max(widest_label(ui, options) + 2.0 * TEXT_PADDING));
+    let width = control_width(ui.available_width(), count, widest_label(ui, options));
     let (container, _) = ui.allocate_exact_size(vec2(width, MIN_TOUCH), Sense::hover());
     if ui.is_rect_visible(container) {
         ui.painter()
             .rect_filled(container, CORNER, ui.visuals().extreme_bg_color);
     }
-    let segment_width = container.width() / count;
     let mut chosen = None;
     for (index, (value, label)) in options.iter().enumerate() {
-        let left = container.left() + segment_width * as_f32(index);
-        let rect = egui::Rect::from_min_max(
-            pos2(left, container.top()),
-            pos2(left + segment_width, container.bottom()),
-        );
+        let rect = segment_rect(container, index, options.len());
         let is_selected = value == selected;
         let response = ui.interact(rect, segment_id(id, index), Sense::click());
         response.widget_info(|| WidgetInfo::selected(Role::Button, ui.is_enabled(), is_selected, label));
         if ui.is_rect_visible(rect) {
             let visuals = ui.style().interact_selectable(&response, is_selected);
-            if is_selected || response.hovered() || response.has_focus() {
+            if is_filled(is_selected, response.hovered(), response.has_focus()) {
                 ui.painter()
                     .rect_filled(rect.shrink(INSET), CORNER - INSET, visuals.weak_bg_fill);
             }
             let galley = WidgetText::from(label.as_str()).into_galley(
                 ui,
                 Some(TextWrapMode::Truncate),
-                (segment_width - 2.0 * TEXT_PADDING).max(0.0),
+                text_width(rect.width()),
                 TextStyle::Button,
             );
-            let top = rect.center().y - galley.size().y / 2.0;
-            let left = rect.center().x - galley.size().x / 2.0;
-            ui.painter().galley(pos2(left, top), galley, visuals.text_color());
+            ui.painter()
+                .galley(centered_origin(rect, galley.size()), galley, visuals.text_color());
         }
         if response.clicked() {
             chosen = Some(*value);
@@ -72,6 +64,34 @@ pub(crate) fn show<T: Copy + PartialEq>(
         }
         _ => false,
     }
+}
+
+/// Width of a control with `count` segments for a widest label of `widest`: each segment fits the label with padding and
+/// is at least `MIN_SEGMENT_WIDTH`, but the whole never exceeds `available`.
+fn control_width(available: f32, count: f32, widest: f32) -> f32 {
+    available.min(count * MIN_SEGMENT_WIDTH.max(widest + 2.0 * TEXT_PADDING))
+}
+
+/// The `index`th of `count` equally wide segments of `container`.
+fn segment_rect(container: egui::Rect, index: usize, count: usize) -> egui::Rect {
+    let width = container.width() / as_f32(count.max(1));
+    let left = container.left() + width * as_f32(index);
+    egui::Rect::from_min_max(pos2(left, container.top()), pos2(left + width, container.bottom()))
+}
+
+/// Widest a label may be inside a segment of `segment_width`.
+fn text_width(segment_width: f32) -> f32 {
+    (segment_width - 2.0 * TEXT_PADDING).max(0.0)
+}
+
+/// Top left corner that centres something of `size` in `rect`.
+fn centered_origin(rect: egui::Rect, size: egui::Vec2) -> egui::Pos2 {
+    pos2(rect.center().x - size.x / 2.0, rect.center().y - size.y / 2.0)
+}
+
+/// Whether a segment gets a fill: the selected one, and the one under the pointer or focused.
+fn is_filled(selected: bool, hovered: bool, focused: bool) -> bool {
+    selected || hovered || focused
 }
 
 /// A segment count or index as a coordinate factor; a control never has anywhere near 65 535 segments.
@@ -188,6 +208,85 @@ mod tests {
             assert!((rect.width() - rects[0].width()).abs() < 0.5, "{rects:?}");
         }
         assert!(rects[0].right() <= rects[1].left() + 0.5 && rects[1].right() <= rects[2].left() + 0.5);
+    }
+
+    #[rstest]
+    #[case::fits_the_minimum(1000.0, 3.0, 50.0, 360.0)]
+    #[case::wide_label_widens(1000.0, 3.0, 200.0, 660.0)]
+    #[case::cut_to_the_room(300.0, 3.0, 50.0, 300.0)]
+    fn the_width_fits_the_labels_within_the_room(
+        #[case] available: f32,
+        #[case] count: f32,
+        #[case] widest: f32,
+        #[case] expected: f32,
+    ) {
+        assert!((control_width(available, count, widest) - expected).abs() < 0.01);
+    }
+
+    #[test]
+    fn segments_split_the_container_evenly() {
+        let container = egui::Rect::from_min_size(pos2(10.0, 20.0), vec2(300.0, 44.0));
+
+        let rects: Vec<_> = (0..3).map(|index| segment_rect(container, index, 3)).collect();
+
+        assert_eq!(
+            rects,
+            [
+                egui::Rect::from_min_size(pos2(10.0, 20.0), vec2(100.0, 44.0)),
+                egui::Rect::from_min_size(pos2(110.0, 20.0), vec2(100.0, 44.0)),
+                egui::Rect::from_min_size(pos2(210.0, 20.0), vec2(100.0, 44.0)),
+            ]
+        );
+    }
+
+    #[rstest]
+    #[case(100.0, 80.0)]
+    #[case(10.0, 0.0)]
+    fn the_text_keeps_its_padding_but_never_goes_negative(#[case] segment: f32, #[case] expected: f32) {
+        assert!((text_width(segment) - expected).abs() < 0.01);
+    }
+
+    #[test]
+    fn the_origin_centres_the_size_in_the_rect() {
+        let rect = egui::Rect::from_min_size(pos2(100.0, 200.0), vec2(120.0, 44.0));
+
+        assert_eq!(centered_origin(rect, vec2(40.0, 20.0)), pos2(140.0, 212.0));
+    }
+
+    #[rstest]
+    #[case(false, false, false, false)]
+    #[case(true, false, false, true)]
+    #[case(false, true, false, true)]
+    #[case(false, false, true, true)]
+    fn a_segment_is_filled_when_selected_hovered_or_focused(
+        #[case] selected: bool,
+        #[case] hovered: bool,
+        #[case] focused: bool,
+        #[case] filled: bool,
+    ) {
+        assert_eq!(is_filled(selected, hovered, focused), filled);
+    }
+
+    #[test]
+    fn a_long_label_makes_its_segment_wider_than_the_minimum() {
+        let mut harness = Harness::builder()
+            .with_size(vec2(1500.0, 200.0))
+            .with_context_setup(crate::style::apply)
+            .build_ui_state(
+                |ui, value: &mut u8| {
+                    let options = [
+                        (0, "Short".to_owned()),
+                        (1, "A very long segment label indeed, wider".to_owned()),
+                    ];
+                    show(ui, "wide", &options, value);
+                },
+                0,
+            );
+        harness.run();
+
+        let width = harness.get_by_role_and_label(Role::Button, "Short").rect().width();
+
+        assert!(width > 2.0 * MIN_SEGMENT_WIDTH, "{width}");
     }
 
     #[rstest]
