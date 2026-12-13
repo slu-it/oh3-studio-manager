@@ -299,10 +299,10 @@ fn failed(kind: FailureKind, detail: &str) -> StoreEvent {
 #[rstest::rstest]
 #[case::german(
     "de",
-    "Die Studios konnten nicht geladen werden.",
+    "Die Daten konnten nicht geladen werden.",
     "Die Änderung konnte nicht gespeichert werden."
 )]
-#[case::english("en", "The studios could not be loaded.", "The change could not be saved.")]
+#[case::english("en", "The data could not be loaded.", "The change could not be saved.")]
 fn a_load_failure_without_any_command_shows_the_load_wording(
     #[case] locale: &str,
     #[case] load_text: &str,

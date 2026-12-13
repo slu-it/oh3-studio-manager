@@ -1,6 +1,6 @@
 # 0008. Storage worker thread: one thread owns the database, the UI holds the last confirmed list
 
-- **Status:** Accepted
+- **Status:** Accepted; amended 2026-12-13 (bookings)
 - **Date:** 2026-12-13
 
 ## Context
@@ -15,8 +15,8 @@ timeout (ADR 0003) one write that waits for another connection's lock would free
   (`crates/oh3-app/src/store.rs`). The UI thread holds a `Store`: it sends `StoreCommand`s (add, update (name and
   colour), delete, reorder studios) and drains `StoreEvent`s once per frame, never blocking (`std::sync::mpsc`).
 - The worker sends the full studio list (`StoreEvent::Studios`) when it starts and after every command, read back
-  from the database. A failing command first sends `StoreEvent::Failed` of kind `Save` (the `StorageError`'s technical
-  text), then the list as the database now holds it. If reading the list fails (at start or after a command), a
+  from the database (and more since the amendment below). A failing command first sends `StoreEvent::Failed` of kind
+  `Save` (the `StorageError`'s technical text), then the list as the database now holds it. If reading the list fails (at start or after a command), a
   `Failed` of kind `Load` is sent instead of the list (so a command and a read that both fail send a `Save` and a
   `Load` failure and no list). The kind decides the banner's wording: "could not be saved" or "could not be loaded".
 - After every event the worker calls a `notify` callback; the app passes `egui::Context::request_repaint`, so the UI
@@ -27,7 +27,7 @@ timeout (ADR 0003) one write that waits for another connection's lock would free
   its running state there, before `std::process::exit`); check it again on every eframe upgrade. A panicked worker is
   logged, never re-raised in `Drop`.
 - If the worker thread cannot be spawned, the store sends `StoreEvent::Failed` of kind `Load` with the OS error at
-  once, so the UI reports that the studios could not be loaded instead of silently showing an empty list; commands
+  once, so the UI reports that the data could not be loaded instead of silently showing an empty list; commands
   are then logged and dropped.
 - The UI shows the last list the worker confirmed, with one exception: reordering is shown optimistically. After a
   drop on the Studios page the app re-sorts its list into the new order at once and sends `Reorder`; the worker's next
@@ -45,3 +45,28 @@ View tests use `Store::fake()`, which returns the worker's channel ends (`FakeWo
 instead of starting a thread. Store tests use a real database in a temp dir and wait on the `notify` signal, never a
 fixed sleep. Sending the whole list after every command is cheap for a studio's handful of rows; a table with many
 rows will need a narrower event (an ADR amendment when it comes).
+
+## Amendment: bookings (2026-12-13)
+
+Booking types and bookings (ADR 0013) add commands and events; the rules above stay.
+
+- Commands: `AddType`, `UpdateType`, `DeleteType`, `ReorderTypes`, `AddBooking`, `UpdateBooking`, `DeleteBooking`,
+  `Watch` and `CountBookings`. The booking commands carry their `NewBooking` boxed (clippy's large-variant lint).
+- At start the worker sends `Studios`, then `BookingTypes` (each, or its `Failed(Load)`), and no bookings until the UI
+  has said which it shows. After every changing command (studio, type or booking) it sends, on an error first
+  `Failed(Save)`, then, success or not, `Studios`, `BookingTypes` and, if the watch has a range, `Bookings`. Everything
+  is sent, not only what the command touched: simpler to reason about, and a studio's handful of rows and an indexed
+  range query are cheap. The one-event-per-failed-read rule holds per list: a list that cannot be read is a
+  `Failed(Load)` in its place.
+- The watch: the UI names up to two time ranges, the calendar's visible range and the booking sheet's day
+  (`Watch { calendar, sheet_day }`). The worker keeps the last one, answers `Watch` with `Bookings(watch, list)`
+  (the bookings meeting either range, each once, ordered by start then id; an empty watch answers an empty list
+  without a query) and sends the list again after every changing command. The answer carries the watch it belongs to;
+  the app replaces its bookings only if that is its current watch and drops the answer of an earlier navigation. The
+  app clears its bookings when it sends a different watch, and sends nothing for the same watch again, so views can
+  ask every frame.
+- Counts: `CountBookings(CountOf::Studio | Type)` is answered with `BookingCount(of, n)` (the delete dialogs show it);
+  a read error is a `Failed(Load)`. It changes nothing, so it is not followed by the lists.
+- Moving a booking by drag (a later package) will be shown optimistically like the reorder above: the app moves it at
+  once and sends `UpdateBooking`; the worker's next `Bookings` replaces it (the old place, with the banner, after a
+  failure).

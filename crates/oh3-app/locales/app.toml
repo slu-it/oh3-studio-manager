@@ -66,5 +66,5 @@ pink = { de = "Pink", en = "Pink" }
 # The banner above the page when a change could not be saved.
 [banner]
 save_failed = { de = "Die Änderung konnte nicht gespeichert werden.", en = "The change could not be saved." }
-load_failed = { de = "Die Studios konnten nicht geladen werden.", en = "The studios could not be loaded." }
+load_failed = { de = "Die Daten konnten nicht geladen werden.", en = "The data could not be loaded." }
 dismiss = { de = "Meldung schließen", en = "Dismiss message" }
