@@ -49,6 +49,6 @@ and returns (`Studio`, `StudioId`, `StudioName`), and re-checks a stored name wi
 second instance writing the same file are open topics (ideas when they come up). The macOS location is verified only
 by the user (human-todo).
 
-Migration 1 was amended before the first release (nothing had shipped) to declare `studios.id` as `INTEGER PRIMARY KEY
-AUTOINCREMENT`, so a studio's id is never reused after it is deleted; held ids (navigation, open sheet or dialog,
-future bookings) can then never point at another studio. The append-only rule applies from the first release on.
+Studio ids are UUIDv7s the app makes, stored as 16-byte BLOBs, so a deleted studio's id is never handed out again
+and held ids (navigation, open sheet or dialog, future bookings) can never point at another studio: ADR 0011.
+The append-only rule applies from the first release on; migration 1 was amended before it (nothing had shipped).

@@ -10,8 +10,13 @@ Where the studio's data lives and how the app opens it. Decision and reasons: AD
 - The same folder holds `settings.ron`, the language and theme choices and the window geometry
   ([configuration](configuration.md)).
 - The schema is migrated to the version the app knows (currently 1).
+  A data file made before ADR 0011 (schema 1 with integer ids, local dev runs only) is not migrated: the studio list
+  fails to load and Add fails. Delete it.
 - Tables:
-  - `studios` (migration 1): `id` (rowid, the `StudioId`), `name`, `position`.
+  - `studios` (migration 1, `WITHOUT ROWID`): `id`, `name`, `position`.
+    - `id`: the `StudioId`, a UUIDv7 the app makes when adding (ADR 0011), stored as a 16-byte BLOB (`CHECK
+      (typeof(id) = 'blob' AND length(id) = 16)`; `hex(id)` shows it in the `sqlite3` CLI). A deleted studio's id is
+      never handed out again. Studios on the same position (only by editing the file) are listed in id order.
     - `name`: trimmed, 1 to 100 characters (Unicode characters, not bytes), no control characters; several studios
       may share a name. `StudioName::parse` (oh3-core) turns every control character (tab, newline, NUL, …) into a
       space, then trims and counts, so a pasted "Studio⏎A" becomes "Studio A". A `CHECK` guards the file as well:
