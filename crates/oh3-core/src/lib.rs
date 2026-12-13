@@ -9,7 +9,9 @@ mod navigation;
 mod settings;
 mod studio;
 
-pub use calendar::{Quarter, TimeRange, at, berlin, day_range, floor_quarter, local, snap};
+pub use calendar::{
+    Placement, Quarter, TimeRange, at, berlin, clip_to_day, day_range, floor_quarter, lanes, local, snap,
+};
 pub use language::Language;
 pub use navigation::{ConfigTab, Navigation, Page, Section};
 pub use settings::{LanguageChoice, ThemeChoice};

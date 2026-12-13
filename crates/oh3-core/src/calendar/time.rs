@@ -8,7 +8,7 @@ use jiff::tz::TimeZone;
 use jiff::{SignedDuration, Timestamp};
 
 /// Minutes from midnight to midnight on the wall clock, the minute of 24:00.
-const DAY_MINUTES: u16 = 1440;
+pub(super) const DAY_MINUTES: u16 = 1440;
 
 static BERLIN: LazyLock<TimeZone> = LazyLock::new(|| {
     // The tzdb is compiled into the binary (jiff feature `tzdb-bundle-always`) and contains Europe/Berlin, so this
