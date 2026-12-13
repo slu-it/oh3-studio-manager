@@ -255,8 +255,8 @@ fn name_area<Item>(ui: &egui::Ui, id: Id, rect: Rect, item: &Row<'_, Item>, dimm
         keep_focus_in_view(&response);
     }
     if ui.is_rect_visible(rect) {
-        // A plain-text label keeps the colour of a resting button label; egui's non-interactive colour would make it
-        // look disabled.
+        // A plain-text label keeps the colour of a resting button label: egui's plain-text colour is dimmer, so these
+        // names would look weaker than the studio names.
         let visuals = if item.opens {
             ui.style().interact(&response)
         } else {

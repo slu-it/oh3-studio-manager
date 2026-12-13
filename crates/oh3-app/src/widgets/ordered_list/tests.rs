@@ -269,9 +269,9 @@ fn a_label_of_a_row_that_does_not_open_is_no_button() {
 }
 
 // Measured in the real app: a hover-only label took egui's non-interactive text colour, so the booking type names
-// looked disabled next to the studio names.
+// looked weaker than the studio names.
 #[test]
-fn a_label_that_does_not_open_has_the_colour_of_one_that_does() {
+fn a_label_that_does_not_open_has_the_resting_colour_of_one_that_does() {
     let opening = text(
         &list(State {
             opens: true,
