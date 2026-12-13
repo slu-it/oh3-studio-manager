@@ -2,6 +2,7 @@
 //! Read-only for now: a click on a block or on New booking is reported, not handled.
 
 pub(crate) mod block;
+mod filter;
 pub(crate) mod format;
 pub(crate) mod grid;
 mod keys;
@@ -9,6 +10,8 @@ pub(crate) mod month;
 mod toolbar;
 mod zoom;
 
+use std::collections::HashSet;
+use std::rc::Rc;
 use std::time::Duration;
 
 use jiff::Timestamp;
@@ -19,6 +22,7 @@ use oh3_core::{
 };
 
 use grid::{Geometry, Grid};
+use rust_i18n::t;
 use toolbar::ToolbarAction;
 
 use crate::style::{CALENDAR_HEADER_HEIGHT, MIN_STUDIO_COLUMN};
@@ -41,6 +45,15 @@ pub(crate) struct CalendarData<'a> {
     pub(crate) booking_types: &'a [BookingType],
     /// The bookings of the current watch.
     pub(crate) bookings: &'a [Booking],
+    /// The studios the Overview's filter hides: no column and no booking of theirs is drawn. `None`: none.
+    pub(crate) hidden: Option<&'a HashSet<StudioId>>,
+}
+
+impl CalendarData<'_> {
+    /// Whether the filter hides `studio`.
+    pub(crate) fn is_hidden(&self, studio: StudioId) -> bool {
+        self.hidden.is_some_and(|hidden| hidden.contains(&studio))
+    }
 }
 
 /// What the user asked the calendar for; the app handles it.
@@ -87,6 +100,8 @@ pub(crate) struct State {
     span: HourSpan,
     /// The zoom of the month view.
     weeks: MonthWeeks,
+    /// The studios the Overview's filter hides; not stored, so every studio shows at each start.
+    hidden: Rc<HashSet<StudioId>>,
     /// The zoom factor of a pinch in the month view that has not yet made a step.
     month_zoom: f32,
     /// Set for one frame after a change of what is shown or of the zoom.
@@ -106,6 +121,7 @@ impl State {
             view: CalendarView::new(mode, today),
             span,
             weeks,
+            hidden: Rc::new(HashSet::new()),
             month_zoom: 1.0,
             scroll: None,
             last_shown: None,
@@ -219,29 +235,54 @@ pub(crate) fn show(
         let pressed = ui.input_mut(|input| keys::pressed(input, can_add, focused));
         action = action.or_else(|| pressed.and_then(|pressed| state.apply(pressed, today)));
     }
+    let hidden = filtered_studios(ui, state, scope, data);
+    let filtered = (!hidden.is_empty()).then(|| CalendarData {
+        hidden: Some(&hidden),
+        ..*data
+    });
+    let hint = if data.studios.is_empty() {
+        Some(t!("calendar.no_studios"))
+    } else if filtered.is_some_and(|filtered| data.studios.iter().all(|studio| filtered.is_hidden(studio.id))) {
+        Some(t!("calendar.none_selected"))
+    } else {
+        None
+    };
+    let data = filtered.as_ref().unwrap_or(data);
     state.note_shown(scope);
     let screen = ui.available_rect_before_wrap();
-    if let Some(pointer) = ui
-        .input(|input| input.pointer.hover_pos())
-        .filter(|at| screen.contains(*at))
-    {
+    // `rect_contains_pointer`, not a position test: a sheet or dialog over the calendar takes the pointer.
+    let pointer = ui
+        .rect_contains_pointer(screen)
+        .then(|| ui.input(|input| input.pointer.hover_pos()))
+        .flatten();
+    if let Some(pointer) = pointer {
         let delta = ui.input(egui::InputState::zoom_delta);
         if (delta - 1.0).abs() <= f32::EPSILON {
             state.month_zoom = 1.0;
         } else {
             state.pinch(delta, (pointer.y - screen.top() - CALENDAR_HEADER_HEIGHT).max(0.0));
         }
+    } else {
+        state.month_zoom = 1.0;
     }
     if state.view.mode == CalendarMode::Month {
-        return show_month(ui, state, scope, data, today, action);
+        return show_month(ui, state, scope, data, today, hint.as_deref(), action);
     }
-    let columns = grid::columns(scope, state.view, data.studios);
+    let columns = grid::columns(scope, state.view, data);
     let studio_headers = scope == Scope::Combined && state.view.mode == CalendarMode::Day;
     let min_column = if studio_headers { MIN_STUDIO_COLUMN } else { 0.0 };
     let viewport = screen.size();
     let geometry = Geometry::new(viewport, columns.len(), min_column, state.span);
     let body = grid::body_height(viewport.y);
+    // The scroll area bounds an offset by the last frame's content: after a change of the hour height (the rows above
+    // the grid changed, or another page) a target waits a frame, or the area springs back from it.
+    let height_changed = grid::hour_height_changed(state.last_hour_height, geometry.hour_height);
     let scroll_to = match state.scroll.take() {
+        Some(waiting @ (ScrollTo::Top(_) | ScrollTo::Centre(_) | ScrollTo::Anchor { .. })) if height_changed => {
+            state.scroll = Some(waiting);
+            ui.ctx().request_repaint();
+            None
+        }
         Some(ScrollTo::Top(hour)) => Some(grid::offset_for_top(hour, geometry.hour_height, body)),
         Some(ScrollTo::Centre(hour)) => Some(grid::offset_for_centre(hour, geometry.hour_height, body)),
         Some(ScrollTo::Anchor { hour, from_top }) => {
@@ -271,6 +312,7 @@ pub(crate) fn show(
             today,
             now_minutes,
             screen,
+            hint: hint.as_deref(),
         },
         scroll_to,
     );
@@ -287,6 +329,23 @@ pub(crate) fn show(
     }
 }
 
+/// On the Overview, the filter's row of chips under the toolbar, after dropping studios that are gone from what it
+/// hides; returns what it hides now (shared with the state, so a frame copies nothing), empty on a studio's page.
+fn filtered_studios(
+    ui: &mut egui::Ui,
+    state: &mut State,
+    scope: Scope,
+    data: &CalendarData<'_>,
+) -> Rc<HashSet<StudioId>> {
+    if scope != Scope::Combined || data.studios.is_empty() {
+        return Rc::default();
+    }
+    let hidden = Rc::make_mut(&mut state.hidden);
+    hidden.retain(|hidden| data.studios.iter().any(|studio| studio.id == *hidden));
+    filter::show(ui, data.studios, hidden);
+    Rc::clone(&state.hidden)
+}
+
 /// The month view below the toolbar: a click on a day opens it in the Day view, a click on a chip reports its booking.
 fn show_month(
     ui: &mut egui::Ui,
@@ -294,6 +353,7 @@ fn show_month(
     scope: Scope,
     data: &CalendarData<'_>,
     today: Date,
+    hint: Option<&str>,
     action: Option<CalendarAction>,
 ) -> CalendarOutput {
     // The month scrolls by itself; the day and week views' scroll target is of no use to it.
@@ -310,6 +370,7 @@ fn show_month(
             data,
             studio,
             today,
+            hint,
         },
     );
     if let Some(day) = shown.day {

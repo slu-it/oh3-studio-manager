@@ -3,6 +3,7 @@
 
 mod app;
 mod blocks;
+mod filter;
 mod grid;
 mod keys;
 mod month;
@@ -120,10 +121,22 @@ impl Fixture {
 
     /// The calendar on this fixture in `locale`, after its first frames.
     pub(super) fn harness(self, locale: &str) -> Harness<'static, Fixture> {
+        self.harness_sized(locale, SIZE)
+    }
+
+    /// [`Fixture::harness`] in a window of `size`.
+    pub(super) fn harness_sized(self, locale: &str, size: egui::Vec2) -> Harness<'static, Fixture> {
+        let mut harness = self.harness_after_first_frame(locale, size);
+        harness.run();
+        harness
+    }
+
+    /// The calendar on this fixture in `locale` after the one frame the builder runs (`run` runs more).
+    pub(super) fn harness_after_first_frame(self, locale: &str, size: egui::Vec2) -> Harness<'static, Fixture> {
         // nextest runs every test in its own process, so setting the global locale here cannot leak into other tests.
         rust_i18n::set_locale(locale);
-        let mut harness = Harness::builder()
-            .with_size(SIZE)
+        Harness::builder()
+            .with_size(size)
             .with_context_setup(crate::style::apply)
             .build_ui_state(
                 |ui, fixture: &mut Fixture| {
@@ -131,6 +144,7 @@ impl Fixture {
                         studios: &fixture.studios,
                         booking_types: &fixture.types,
                         bookings: &fixture.bookings,
+                        hidden: None,
                     };
                     if let Some(text) = &mut fixture.field {
                         ui.add(egui::TextEdit::singleline(text).hint_text("Notiz"));
@@ -147,9 +161,7 @@ impl Fixture {
                     fixture.output = Some(output);
                 },
                 self,
-            );
-        harness.run();
-        harness
+            )
     }
 }
 
@@ -225,6 +237,23 @@ pub(super) fn painted_one<S>(harness: &Harness<'static, S>, text: &str) -> (Rect
     let found = painted(harness, text);
     assert_eq!(found.len(), 1, "{text} painted {} times", found.len());
     found[0]
+}
+
+/// The bottom of the filter chips (0 without chips): what lies below it is the grid.
+pub(super) fn chips_bottom<S>(harness: &Harness<'static, S>) -> f32 {
+    harness
+        .query_all_by_role(Role::CheckBox)
+        .map(|node| node.rect().bottom())
+        .fold(0.0, f32::max)
+}
+
+/// [`painted`] below the filter chips: the grid's texts, not the chips' names.
+pub(super) fn painted_in_grid<S>(harness: &Harness<'static, S>, text: &str) -> Vec<(Rect, Color32, Rect)> {
+    let top = chips_bottom(harness);
+    painted(harness, text)
+        .into_iter()
+        .filter(|(rect, ..)| rect.top() >= top)
+        .collect()
 }
 
 /// The rect of the node labelled `label` with `role`.
@@ -341,6 +370,7 @@ fn the_toolbar_fits_one_row_in_the_default_window_with_the_longest_day(
                     studios: &fixture.studios,
                     booking_types: &fixture.types,
                     bookings: &fixture.bookings,
+                    hidden: None,
                 };
                 show(ui, &mut fixture.state, fixture.scope, &data, fixture.now, true);
             },
@@ -376,6 +406,7 @@ fn the_toolbar_wraps_when_narrow_and_keeps_every_button() {
                     studios: &fixture.studios,
                     booking_types: &fixture.types,
                     bookings: &fixture.bookings,
+                    hidden: None,
                 };
                 show(ui, &mut fixture.state, fixture.scope, &data, fixture.now, true);
             },

@@ -66,6 +66,14 @@ pub(crate) const MONTH_CELL_PADDING: f32 = 4.0;
 /// Height of a booking chip in a month cell, and the gap between two chips.
 pub(crate) const MONTH_CHIP_HEIGHT: f32 = 20.0;
 pub(crate) const MONTH_CHIP_GAP: f32 = 2.0;
+/// Height of a studio filter chip on the Overview: a touch target.
+pub(crate) const FILTER_CHIP_HEIGHT: f32 = MIN_TOUCH;
+/// Gap between the filter chips, across and down, and between a chip's edge and its dot and its text and its dot.
+pub(crate) const FILTER_CHIP_GAP: f32 = 8.0;
+/// Space between a filter chip's edge and its dot (left) and its text (right).
+pub(crate) const FILTER_CHIP_PADDING: f32 = 14.0;
+/// Widest a filter chip's name gets before it is truncated.
+pub(crate) const FILTER_CHIP_MAX_TEXT: f32 = 240.0;
 /// How far the calendar's hours outside the core hours move from the panel colour toward the text colour.
 const OFF_HOURS_TINT: f32 = 0.04;
 

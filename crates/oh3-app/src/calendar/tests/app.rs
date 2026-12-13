@@ -145,6 +145,36 @@ fn coming_back_to_the_overview_scrolls_to_nine_again() {
 }
 
 #[test]
+fn the_grid_settles_at_nine_when_the_hour_height_changes_with_the_page() {
+    // The Overview's filter row is above its grid; a studio's page has none, so the hours are taller there. The scroll
+    // area would spring back from a nine o'clock offset set against the Overview's shorter content for many frames,
+    // and `click_sidebar` runs only a few. A small window makes the difference large.
+    let (mut harness, _worker) = crate::test_support::harness_with(
+        "de",
+        vec![
+            coloured(1, "A", StudioColor::Blue),
+            coloured(2, "B", StudioColor::Orange),
+        ],
+    );
+    let overview = harness.state().calendar().hour_height();
+
+    click_sidebar(&mut harness, "Studios");
+    click_sidebar(&mut harness, "B");
+
+    let calendar = harness.state().calendar();
+    assert!(
+        calendar.hour_height() > overview + 1.0,
+        "{} {overview}",
+        calendar.hour_height()
+    );
+    assert!(
+        (calendar.offset() - 9.0 * calendar.hour_height()).abs() < 0.5,
+        "{}",
+        calendar.offset()
+    );
+}
+
+#[test]
 fn the_mode_and_zoom_are_saved() {
     let (mut harness, _worker) = app();
     click(&mut harness, "Tag");
@@ -178,6 +208,23 @@ fn the_shortcuts_work_on_the_overview_and_stop_while_a_dialog_is_open() {
 }
 
 #[test]
+fn a_pinch_does_not_zoom_the_calendar_behind_an_open_dialog() {
+    let (mut harness, _worker) = app();
+    let studio = coloured(1, "A", StudioColor::Blue);
+    harness.state_mut().dialogs_mut().ask_delete(&studio);
+    harness.run();
+    let span = harness.state().calendar().span();
+    let dialog = harness.get_by_role_and_label(Role::Button, "Abbrechen").rect().center();
+
+    harness.hover_at(dialog);
+    harness.run();
+    harness.event(egui::Event::Zoom(1.5));
+    harness.run();
+
+    assert_eq!(harness.state().calendar().span(), span);
+}
+
+#[test]
 fn the_shortcuts_work_on_a_studio_page_and_stop_while_the_delete_dialog_is_open() {
     let (mut harness, _worker) = app();
     click_sidebar(&mut harness, "Studios");
@@ -195,6 +242,27 @@ fn the_shortcuts_work_on_a_studio_page_and_stop_while_the_delete_dialog_is_open(
         (calendar.mode(), calendar.view.anchor),
         (CalendarMode::Week, date(2026, 12, 21))
     );
+}
+
+#[test]
+fn hiding_a_studio_in_the_filter_changes_nothing_that_is_saved() {
+    let (mut harness, _worker) = app();
+    let mut before = MemoryStorage::default();
+    harness.state_mut().save(&mut before);
+
+    harness.get_by_role_and_label(Role::CheckBox, "A").click();
+    harness.run();
+    let mut after = MemoryStorage::default();
+    harness.state_mut().save(&mut after);
+
+    assert_eq!(
+        harness
+            .get_by_role_and_label(Role::CheckBox, "A")
+            .accesskit_node()
+            .toggled(),
+        Some(egui::accesskit::Toggled::False)
+    );
+    assert_eq!(after.0, before.0);
 }
 
 #[test]

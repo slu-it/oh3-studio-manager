@@ -5,10 +5,9 @@ use egui::accesskit::Role;
 use egui::{Align2, Rect, Sense, Stroke, TextStyle, TextWrapMode, Vec2, WidgetInfo, WidgetText, pos2, vec2};
 use jiff::civil::Date;
 use oh3_core::{
-    Booking, BookingId, CORE_HOURS, CalendarMode, CalendarView, DEFAULT_TOP_HOUR, HourSpan, Studio, StudioId,
-    clip_to_day, lanes,
+    Booking, BookingId, CORE_HOURS, CalendarMode, CalendarView, DEFAULT_TOP_HOUR, HourSpan, StudioId, clip_to_day,
+    lanes,
 };
-use rust_i18n::t;
 
 use super::block::{self, Block};
 use super::{CalendarData, Scope, format};
@@ -143,6 +142,12 @@ pub(crate) fn offset_for_anchor(hour: f32, from_top: f32, hour_height: f32, body
     clamp_offset(hour * hour_height - from_top, hour_height, body_height)
 }
 
+/// Whether the hour height `now` differs from the `last` frame's by more than rounding; a first frame (no last height
+/// yet) is not a change.
+pub(crate) fn hour_height_changed(last: f32, now: f32) -> bool {
+    last > 0.0 && (now - last).abs() > 0.01
+}
+
 /// `offset` within the scroll range of a day of `hour_height` hours in a body `body_height` tall.
 fn clamp_offset(offset: f32, hour_height: f32, body_height: f32) -> f32 {
     offset.clamp(0.0, max_offset(hour_height, body_height))
@@ -167,10 +172,12 @@ pub(crate) struct Column {
 
 /// The columns of `scope` for `view`, left to right: a studio's day or week; all studios' week, a day per column; or
 /// all studios' day, a studio per column in the user's order.
-pub(crate) fn columns(scope: Scope, view: CalendarView, studios: &[Studio]) -> Vec<Column> {
+pub(crate) fn columns(scope: Scope, view: CalendarView, data: &CalendarData<'_>) -> Vec<Column> {
     match (scope, view.mode) {
-        (Scope::Combined, CalendarMode::Day) => studios
+        (Scope::Combined, CalendarMode::Day) => data
+            .studios
             .iter()
+            .filter(|studio| !data.is_hidden(studio.id))
             .map(|studio| Column {
                 date: view.anchor,
                 studio: Some(studio.id),
@@ -195,6 +202,7 @@ pub(crate) fn column_bookings<'a>(column: Column, data: &CalendarData<'a>) -> Ve
     data.bookings
         .iter()
         .filter(|booking| column.studio.is_none_or(|studio| studio == booking.studio))
+        .filter(|booking| !data.is_hidden(booking.studio))
         .filter(|booking| data.studios.iter().any(|studio| studio.id == booking.studio))
         .filter_map(|booking| clip_to_day(&booking.time, column.date).map(|(start, end)| (booking, start, end)))
         .collect()
@@ -213,6 +221,8 @@ pub(crate) struct Grid<'a> {
     pub(crate) now_minutes: u16,
     /// Where the grid's viewport is on the screen: the rest of the page.
     pub(crate) screen: Rect,
+    /// What the body says instead of columns' content: there is no studio, or none is selected.
+    pub(crate) hint: Option<&'a str>,
 }
 
 /// What the grid reports after a frame.
@@ -254,8 +264,8 @@ pub(crate) fn show(ui: &mut egui::Ui, grid: &Grid<'_>, scroll_to: Option<f32>) -
         paint_now_line(&body_ui, grid, &to_screen);
         header_row(ui, grid, screen, &to_screen);
         time_axis(ui, grid, screen, origin);
-        if grid.data.studios.is_empty() {
-            let text = egui::RichText::new(t!("calendar.no_studios")).color(ui.visuals().widgets.inactive.text_color());
+        if let Some(hint) = grid.hint {
+            let text = egui::RichText::new(hint).color(ui.visuals().widgets.inactive.text_color());
             body_ui.put(body, egui::Label::new(text));
         }
         GridOutput {

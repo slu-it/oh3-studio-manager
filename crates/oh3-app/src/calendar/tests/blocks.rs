@@ -138,10 +138,11 @@ fn a_short_block_shows_only_what_fits_inside_it() {
 #[case::only_without_the_bottom_padding(-1.0, false)]
 fn the_time_shows_only_when_it_fits_above_the_bottom_padding(#[case] room: f32, #[case] shown: bool) {
     let shooting = || vec![booking(1, 1, TODAY, "10:00", "11:00", "Shooting", None)];
-    let tall = Fixture::new().bookings(shooting()).harness("de");
+    // Few hours in view: the blocks are tall enough for their time whatever room the toolbar and chips leave.
+    let tall = Fixture::new().span(6.0).bookings(shooting()).harness("de");
     let title = painted_one(&tall, "Shooting").0.height();
     let time = painted_one(&tall, "10:00–11:00").0.height();
-    let body = tall.state().state.hour_height() * HourSpan::default().hours();
+    let body = tall.state().state.hour_height() * 6.0;
     let need = block::TEXT_PADDING.y + title + time + block::TEXT_PADDING.y;
     // The block is the hour less its inset at the top and the bottom.
     let hour_height = need + room + 2.0 * crate::style::BLOCK_INSET;

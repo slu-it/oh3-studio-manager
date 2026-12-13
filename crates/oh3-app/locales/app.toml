@@ -111,6 +111,8 @@ zoom_out = { de = "Verkleinern", en = "Zoom out" }
 zoom_in = { de = "Vergrößern", en = "Zoom in" }
 new_booking = { de = "Neuer Termin", en = "New booking" }
 no_studios = { de = "Lege zuerst ein Studio an", en = "Add a studio first" }
+# The grid's text when the filter has hidden every studio.
+none_selected = { de = "Keine Studios ausgewählt", en = "No studios selected" }
 # A block's main text when the booking has neither a title nor a customer name (accessible name only).
 booking = { de = "Termin", en = "Booking" }
 # The toolbar's label in the Day view: "Montag, 14. Dezember 2026" / "Monday 14 December 2026".

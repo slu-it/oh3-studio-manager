@@ -94,7 +94,9 @@ fn the_combined_day_has_a_header_per_studio_in_order_with_its_dot() {
         "{cells:?}"
     );
     let dark = harness.ctx.global_style().visuals.dark_mode;
-    let dot = filled_circles(&harness, crate::studio_colors::fill(StudioColor::Green, dark));
+    let mut dot = filled_circles(&harness, crate::studio_colors::fill(StudioColor::Green, dark));
+    // The filter chips have dots too, above the grid.
+    dot.retain(|(center, _)| center.y >= chips_bottom(&harness));
     assert_eq!(dot.len(), 1, "{dot:?}");
     assert!(cells[2].contains(dot[0].0), "{dot:?} not in {:?}", cells[2]);
     assert!(harness.query_by_label("Mo 14.12.").is_none(), "no day headers");
@@ -113,8 +115,8 @@ fn many_studios_keep_their_minimum_width_and_scroll_sideways() {
     assert!((first.width() - MIN_STUDIO_COLUMN).abs() < 0.5, "{first:?}");
     assert!(last.right() > SIZE.x, "{last:?} fits");
     // Cells out of view keep their accessible node but paint nothing.
-    painted_one(&harness, "S1");
-    assert!(painted(&harness, "S10").is_empty() && painted(&harness, "S9").is_empty());
+    assert_eq!(painted_in_grid(&harness, "S1").len(), 1);
+    assert!(painted_in_grid(&harness, "S10").is_empty() && painted_in_grid(&harness, "S9").is_empty());
 }
 
 #[test]
@@ -313,8 +315,12 @@ fn a_header_cell_is_the_row_high_with_its_dot_and_name_centred_in_it_and_the_nam
         .harness("de");
     let cell = rect_of(&harness, Role::Label, long);
     let dark = harness.ctx.global_style().visuals.dark_mode;
-    let dot = filled_circles(&harness, crate::studio_colors::fill(StudioColor::Blue, dark));
-    let (name, _, _) = painted_one(&harness, long);
+    let mut dot = filled_circles(&harness, crate::studio_colors::fill(StudioColor::Blue, dark));
+    // The filter chips have dots and names too, above the grid.
+    dot.retain(|(center, _)| center.y >= chips_bottom(&harness));
+    let in_grid = painted_in_grid(&harness, long);
+    assert_eq!(in_grid.len(), 1, "{in_grid:?}");
+    let (name, _, _) = in_grid[0];
 
     assert!((cell.height() - CALENDAR_HEADER_HEIGHT).abs() < 0.5, "{cell:?}");
     assert_eq!(dot.len(), 1, "{dot:?}");
@@ -393,5 +399,19 @@ fn the_header_row_stays_on_top_while_the_body_scrolls() {
     assert!(
         (moved.left() - nine.left()).abs() < 0.5,
         "the axis moved sideways: {moved:?}"
+    );
+}
+
+#[test]
+fn the_first_frame_already_scrolls_to_nine() {
+    // The builder runs the first frame (two passes: installing the icon font repeats it, so the deferral of a target
+    // after a change of the hour height, which a first frame is not, is tested on its own: `grid` tests).
+    let harness = Fixture::new().harness_after_first_frame("de", SIZE);
+
+    let state = &harness.state().state;
+    assert!(
+        (state.offset() - 9.0 * state.hour_height()).abs() < 0.5,
+        "{}",
+        state.offset()
     );
 }

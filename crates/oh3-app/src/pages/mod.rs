@@ -51,6 +51,7 @@ impl<'a> PageContext<'a> {
             studios: self.studios,
             booking_types: self.booking_types,
             bookings: self.bookings,
+            hidden: None,
         }
     }
 }

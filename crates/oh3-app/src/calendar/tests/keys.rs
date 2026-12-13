@@ -187,7 +187,7 @@ fn the_shortcuts_act_again_when_the_text_field_loses_the_focus() {
 #[rstest]
 #[case::right(Key::ArrowRight)]
 #[case::left(Key::ArrowLeft)]
-fn an_arrow_key_with_a_widget_focused_moves_the_focus_and_not_the_range(#[case] key: Key) {
+fn an_arrow_key_with_a_widget_focused_leaves_the_range(#[case] key: Key) {
     let mut harness = Fixture::new().harness("de");
     harness.get_by_role_and_label(Role::Button, "Heute").focus();
     harness.run();

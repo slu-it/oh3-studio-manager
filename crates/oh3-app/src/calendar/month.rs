@@ -101,6 +101,8 @@ pub(crate) struct MonthGrid<'a> {
     /// The studio whose bookings are shown; `None`: every studio's.
     pub(crate) studio: Option<StudioId>,
     pub(crate) today: Date,
+    /// What the body says instead of the chips: there is no studio, or none is selected.
+    pub(crate) hint: Option<&'a str>,
 }
 
 /// What the month view reports after a frame.
@@ -127,6 +129,10 @@ pub(crate) fn show(ui: &mut egui::Ui, grid: &MonthGrid<'_>) -> MonthOutput {
             for (index, date) in grid.view.days().into_iter().enumerate() {
                 let cell = cell_rect(index, content.width(), height).translate(content.min.to_vec2());
                 cell_at(ui, grid, date, cell, &mut output);
+            }
+            if let Some(hint) = grid.hint {
+                let text = egui::RichText::new(hint).color(ui.visuals().widgets.inactive.text_color());
+                ui.put(ui.clip_rect(), egui::Label::new(text));
             }
         });
     output
