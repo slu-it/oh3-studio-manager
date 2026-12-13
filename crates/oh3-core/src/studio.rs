@@ -113,21 +113,31 @@ impl StudioName {
     /// [`NameError::Empty`] for an input of only whitespace and control characters, [`NameError::TooLong`] for more
     /// than [`MAX_NAME_CHARS`] characters after trimming.
     pub fn parse(input: &str) -> Result<StudioName, NameError> {
-        let spaced: String = input.chars().map(|c| if c.is_control() { ' ' } else { c }).collect();
-        let name = spaced.trim();
-        if name.is_empty() {
-            return Err(NameError::Empty);
-        }
-        if name.chars().count() > MAX_NAME_CHARS {
-            return Err(NameError::TooLong { max: MAX_NAME_CHARS });
-        }
-        Ok(StudioName(name.to_owned()))
+        parse_name(input, MAX_NAME_CHARS).map(StudioName)
     }
 
     /// The name as text.
     pub fn as_str(&self) -> &str {
         &self.0
     }
+}
+
+/// `input` on one line: every control character (NUL, tab, newline, …) replaced with a space, then trimmed.
+pub(crate) fn single_line(input: &str) -> String {
+    let spaced: String = input.chars().map(|c| if c.is_control() { ' ' } else { c }).collect();
+    spaced.trim().to_owned()
+}
+
+/// `input` on one line ([`single_line`]), if that is 1 to `max` characters: the rule of studio and booking type names.
+pub(crate) fn parse_name(input: &str, max: usize) -> Result<String, NameError> {
+    let name = single_line(input);
+    if name.is_empty() {
+        return Err(NameError::Empty);
+    }
+    if name.chars().count() > max {
+        return Err(NameError::TooLong { max });
+    }
+    Ok(name)
 }
 
 /// `order` with the studio at index `from` moved so that it is at index `to` of the result; the others keep their
