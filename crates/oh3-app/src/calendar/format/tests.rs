@@ -40,7 +40,7 @@ fn the_week_has_its_iso_number_and_its_days(
 fn the_range_label_follows_the_mode(#[case] locale: &str, #[case] mode: CalendarMode, #[case] expected: &str) {
     rust_i18n::set_locale(locale);
 
-    assert_eq!(range_label(&CalendarView::new(mode, date(2026, 12, 16))), expected);
+    assert_eq!(range_label(CalendarView::new(mode, date(2026, 12, 16))), expected);
 }
 
 #[rstest]

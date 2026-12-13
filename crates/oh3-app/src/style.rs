@@ -49,6 +49,8 @@ pub(crate) const BLOCK_CORNER: f32 = 4.0;
 pub(crate) const STRIPE_SPACING: f32 = 8.0;
 /// Width of one stripe.
 pub(crate) const STRIPE_WIDTH: f32 = 3.0;
+/// Diameter of the colour dot before a studio's name in the calendar's header row.
+pub(crate) const CALENDAR_DOT: f32 = 10.0;
 /// Width of the line marking the current time.
 pub(crate) const NOW_LINE_WIDTH: f32 = 2.0;
 /// Diameter of the dot at the now line's left end.

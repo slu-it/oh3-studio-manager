@@ -1,0 +1,177 @@
+//! The calendar in the app: on the Overview and a studio's page, the watch, the clock and the settings.
+
+use super::*;
+use crate::app::OH3App;
+use crate::settings::Settings;
+use crate::settings::tests::MemoryStorage;
+use crate::store::{FakeWorker, Store, StoreCommand, StoreEvent, Watch};
+use crate::test_support::{click_sidebar, heading};
+use eframe::{App as _, Storage as _};
+use oh3_core::Language;
+
+/// The app at the acceptance size (1200 × 800) on the fixed clock with `settings`, studios A and B confirmed.
+fn app_with(settings: Settings) -> (Harness<'static, OH3App>, FakeWorker) {
+    rust_i18n::set_locale("de");
+    let (store, worker) = Store::fake();
+    let app = OH3App::with_store(store)
+        .with_clock(now)
+        .with_settings(settings, Language::German);
+    let mut harness = Harness::builder()
+        .with_size(vec2(1200.0, 800.0))
+        .with_context_setup(crate::style::apply)
+        .build_ui_state(|ui, app: &mut OH3App| app.show(ui), app);
+    worker.emit(StoreEvent::Studios(vec![
+        coloured(1, "A", StudioColor::Blue),
+        coloured(2, "B", StudioColor::Orange),
+    ]));
+    harness.run();
+    (harness, worker)
+}
+
+fn app() -> (Harness<'static, OH3App>, FakeWorker) {
+    app_with(Settings::default())
+}
+
+/// The calendar ranges the app asked the worker to watch, in order.
+fn watched(worker: &FakeWorker) -> Vec<Option<TimeRange>> {
+    worker
+        .commands()
+        .into_iter()
+        .filter_map(|command| match command {
+            StoreCommand::Watch(Watch { calendar, .. }) => Some(calendar),
+            _ => None,
+        })
+        .collect()
+}
+
+fn week_of(monday: Date) -> TimeRange {
+    CalendarView::new(CalendarMode::Week, monday).range()
+}
+
+#[test]
+fn the_overview_shows_its_title_then_the_toolbar_then_this_week_with_today_marked() {
+    let (harness, _worker) = app();
+
+    assert_eq!(heading(&harness), "Übersicht");
+    let title = harness.get_by_role(Role::Heading).rect();
+    let range = harness.get_by_label("KW 51 · 14.–20. Dez. 2026").rect();
+    let monday = rect_of(&harness, Role::Label, "Mo 14.12.");
+    assert!(
+        title.bottom() <= range.top() && range.bottom() <= monday.top(),
+        "{title:?} {range:?} {monday:?}"
+    );
+    let accent = harness.ctx.global_style().visuals.hyperlink_color;
+    assert_eq!(painted_one(&harness, "Mo 14.12.").1, accent);
+    // At the window's default size the toolbar is one row.
+    let rows: Vec<f32> = super::TOOLBAR
+        .map(|label| rect_of(&harness, Role::Button, label).center().y)
+        .into();
+    let all: Vec<Rect> = super::TOOLBAR
+        .map(|label| rect_of(&harness, Role::Button, label))
+        .into();
+    let range = harness.get_by_label("KW 51 · 14.–20. Dez. 2026").rect();
+    assert!(rows.iter().all(|y| (y - rows[0]).abs() < 1.0), "{all:?} {range:?}");
+}
+
+#[test]
+fn the_overview_watches_the_shown_week_and_after_next_the_following_week() {
+    let (mut harness, worker) = app();
+    assert_eq!(watched(&worker), [Some(week_of(TODAY))]);
+
+    click(&mut harness, "Weiter");
+
+    // `commands` drains: only the new watch is left.
+    assert_eq!(watched(&worker), [Some(week_of(date(2026, 12, 21)))]);
+}
+
+#[test]
+fn the_overview_draws_the_watched_bookings() {
+    let (mut harness, worker) = app();
+    let watch = Watch {
+        calendar: Some(week_of(TODAY)),
+        sheet_day: None,
+    };
+
+    worker.emit(StoreEvent::Bookings(
+        watch,
+        vec![booking(1, 2, TODAY, "10:00", "12:00", "Shooting", None)],
+    ));
+    harness.run();
+
+    harness.get_by_role_and_label(Role::Button, "Shooting, 10:00–12:00, B");
+}
+
+#[test]
+fn a_studio_page_shows_its_header_and_only_its_bookings() {
+    let (mut harness, worker) = app();
+    let watch = Watch {
+        calendar: Some(week_of(TODAY)),
+        sheet_day: None,
+    };
+    worker.emit(StoreEvent::Bookings(
+        watch,
+        vec![
+            booking(1, 1, TODAY, "10:00", "12:00", "Of A", None),
+            booking(2, 2, TODAY, "10:00", "12:00", "Of B", None),
+        ],
+    ));
+    click_sidebar(&mut harness, "Studios");
+    click_sidebar(&mut harness, "B");
+
+    assert_eq!(heading(&harness), "B");
+    let edit = harness.get_by_role_and_label(Role::Button, "Bearbeiten").rect();
+    let range = harness.get_by_label("KW 51 · 14.–20. Dez. 2026").rect();
+    assert!(edit.bottom() <= range.top(), "{edit:?} {range:?}");
+    harness.get_by_role_and_label(Role::Button, "Of B, 10:00–12:00, B");
+    assert!(harness.query_by_label_contains("Of A").is_none());
+}
+
+#[test]
+fn coming_back_to_the_overview_scrolls_to_nine_again() {
+    let (mut harness, _worker) = app();
+    let monday = rect_of(&harness, Role::Label, "Mo 14.12.");
+    wheel(&mut harness, monday.center() + vec2(0.0, 200.0), -600.0);
+    let nine = 9.0 * harness.state().calendar().hour_height();
+    assert!(harness.state().calendar().offset() < nine - 50.0);
+
+    click_sidebar(&mut harness, "Studios");
+    click_sidebar(&mut harness, "Übersicht");
+
+    assert!(
+        (harness.state().calendar().offset() - nine).abs() < 0.5,
+        "{}",
+        harness.state().calendar().offset()
+    );
+}
+
+#[test]
+fn the_mode_and_zoom_are_saved() {
+    let (mut harness, _worker) = app();
+    click(&mut harness, "Tag");
+    click(&mut harness, "Vergrößern");
+    let mut storage = MemoryStorage::default();
+
+    harness.state_mut().save(&mut storage);
+
+    assert_eq!(storage.get_string("calendar_mode").as_deref(), Some("day"));
+    assert_eq!(storage.get_string("calendar_hours").as_deref(), Some("11.2"));
+}
+
+#[rstest::rstest]
+#[case::stored("day", "8", "Montag, 14. Dezember 2026", 8.0)]
+#[case::garbage("fortnight", "lots", "KW 51 · 14.–20. Dez. 2026", 14.0)]
+fn stored_settings_open_the_calendar_in_their_mode_and_zoom(
+    #[case] mode: &str,
+    #[case] hours: &str,
+    #[case] label: &str,
+    #[case] span: f32,
+) {
+    let mut storage = MemoryStorage::default();
+    storage.set_string("calendar_mode", mode.to_owned());
+    storage.set_string("calendar_hours", hours.to_owned());
+
+    let (harness, _worker) = app_with(Settings::load(Some(&storage)));
+
+    harness.get_by_label(label);
+    assert_eq!(harness.state().calendar().span().hours(), span);
+}

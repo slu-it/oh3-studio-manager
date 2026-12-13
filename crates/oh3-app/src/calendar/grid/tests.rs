@@ -81,6 +81,15 @@ fn minutes_go_down_by_the_hour_height_below_the_header(#[case] minutes: f32, #[c
     assert_eq!(grid.minutes_at(y), minutes);
 }
 
+#[test]
+fn a_block_of_no_length_is_drawn_a_minute_long() {
+    let grid = geometry(7, 0.0);
+
+    let rect = grid.block_rect(grid.column_rect(1), 600, 600, 0, 1);
+
+    assert_eq!(rect, grid.block_rect(grid.column_rect(1), 600, 601, 0, 1));
+}
+
 #[rstest]
 #[case::alone(0, 1, TIME_AXIS_WIDTH + 100.0, TIME_AXIS_WIDTH + 200.0)]
 #[case::left_of_two(0, 2, TIME_AXIS_WIDTH + 100.0, TIME_AXIS_WIDTH + 150.0)]
@@ -132,9 +141,12 @@ fn the_top_hour_offset_stays_in_the_scroll_range(#[case] hour: f32, #[case] hour
     assert!((offset_for_top(hour, hour_height, 700.0) - expected).abs() < 1e-3);
 }
 
-#[test]
-fn the_centre_hour_is_half_the_body_below_the_offset() {
-    assert_eq!(centre_hour(450.0, 50.0, 700.0), 16.0);
+#[rstest]
+#[case::half_the_body_below(450.0, 50.0, 16.0)]
+// Before the first frame has measured the body there are no hours to centre: the default top hour.
+#[case::no_hour_height_yet(450.0, 0.0, 9.0)]
+fn the_centre_hour_is_half_the_body_below_the_offset(#[case] offset: f32, #[case] hour_height: f32, #[case] hour: f32) {
+    assert_eq!(centre_hour(offset, hour_height, 700.0), hour);
 }
 
 #[rstest]

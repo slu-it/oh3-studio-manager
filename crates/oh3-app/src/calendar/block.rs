@@ -1,8 +1,91 @@
 //! One booking block: its text, its stripes, how a screen reader names it, and painting it as a button of its own.
 
-use egui::{Color32, Pos2, Rect, pos2};
+use egui::accesskit::Role;
+use egui::{Color32, Id, Pos2, Rect, Sense, Stroke, StrokeKind, TextStyle, TextWrapMode, WidgetInfo, WidgetText, pos2};
 use oh3_core::BookingDetails;
 use rust_i18n::t;
+
+use crate::studio_colors::contrast_mark;
+use crate::style::{BLOCK_CORNER, STRIPE_SPACING, STRIPE_WIDTH};
+
+/// Space between a block's edges and its text.
+const TEXT_PADDING: egui::Vec2 = egui::vec2(4.0, 2.0);
+
+/// One booking's block as the grid places it.
+#[derive(Debug)]
+pub(crate) struct Block<'a> {
+    /// Where it goes on the screen.
+    pub(crate) rect: Rect,
+    /// Its studio's colour.
+    pub(crate) fill: Color32,
+    /// Whether its type is drawn striped.
+    pub(crate) striped: bool,
+    /// Its type's name, if it has a known type.
+    pub(crate) kind: Option<&'a str>,
+    /// The title, else the customer's name.
+    pub(crate) main: Option<&'a str>,
+    /// "10:00–12:00".
+    pub(crate) time: String,
+    /// Its studio's name.
+    pub(crate) studio: &'a str,
+}
+
+/// Draws `block` as a button of its own (`id`), clipped to `ui`'s clip rect: the fill with rounded corners, the stripes,
+/// then the type (small), the main text and, if it fits whole, the time (small), each one line, in the colour readable
+/// on the fill. A focused block gets the selection stroke around it.
+pub(crate) fn show(ui: &egui::Ui, id: Id, block: &Block<'_>) -> egui::Response {
+    let response = ui.interact(block.rect, id, Sense::click());
+    response.widget_info(|| {
+        WidgetInfo::labeled(
+            Role::Button,
+            ui.is_enabled(),
+            accessible_label(block.main, &block.time, block.studio, block.kind),
+        )
+    });
+    if !ui.is_rect_visible(block.rect) {
+        return response;
+    }
+    let painter = ui.painter();
+    painter.rect_filled(block.rect, BLOCK_CORNER, block.fill);
+    let mark = contrast_mark(block.fill);
+    if block.striped {
+        let clip = stripe_clip(block.rect, BLOCK_CORNER, STRIPE_WIDTH);
+        let stripes_painter = painter.with_clip_rect(clip.intersect(painter.clip_rect()));
+        let stroke = Stroke::new(STRIPE_WIDTH, stripe_color(block.fill, mark));
+        for segment in stripes(clip, STRIPE_SPACING) {
+            stripes_painter.line_segment(segment, stroke);
+        }
+    }
+    let text_painter = painter.with_clip_rect(block.rect.intersect(painter.clip_rect()));
+    let width = (block.rect.width() - 2.0 * TEXT_PADDING.x).max(0.0);
+    let left = block.rect.left() + TEXT_PADDING.x;
+    let mut top = block.rect.top() + TEXT_PADDING.y;
+    let lines = [(block.kind, TextStyle::Small), (block.main, TextStyle::Body)];
+    for (text, style) in lines {
+        let Some(text) = text else { continue };
+        if top >= block.rect.bottom() {
+            break;
+        }
+        let galley = WidgetText::from(text).into_galley(ui, Some(TextWrapMode::Truncate), width, style);
+        let height = galley.size().y;
+        text_painter.galley(pos2(left, top), galley, mark);
+        top += height;
+    }
+    let time =
+        WidgetText::from(block.time.as_str()).into_galley(ui, Some(TextWrapMode::Truncate), width, TextStyle::Small);
+    if top + time.size().y <= block.rect.bottom() - TEXT_PADDING.y {
+        text_painter.galley(pos2(left, top), time, mark);
+    }
+    if response.has_focus() {
+        painter.rect_stroke(
+            block.rect,
+            BLOCK_CORNER,
+            ui.visuals().selection.stroke,
+            StrokeKind::Outside,
+        );
+    }
+    response
+}
 
 /// The text a block shows below its type: the title, else the customer's name, else nothing.
 pub(crate) fn main_text(details: &BookingDetails) -> Option<&str> {
@@ -15,15 +98,16 @@ pub(crate) fn main_text(details: &BookingDetails) -> Option<&str> {
 /// "Termin" / "Booking".
 pub(crate) fn accessible_label(main: Option<&str>, time: &str, studio: &str, kind: Option<&str>) -> String {
     let text = main.map_or_else(|| t!("calendar.booking").into_owned(), str::to_owned);
-    let label = match kind {
-        Some(kind) => t!(
+    let label = if let Some(kind) = kind {
+        t!(
             "calendar.block_typed",
             text = text,
             time = time,
             studio = studio,
             kind = kind
-        ),
-        None => t!("calendar.block", text = text, time = time, studio = studio),
+        )
+    } else {
+        t!("calendar.block", text = text, time = time, studio = studio)
     };
     label.into_owned()
 }

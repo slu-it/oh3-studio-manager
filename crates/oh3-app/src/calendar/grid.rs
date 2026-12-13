@@ -1,10 +1,21 @@
 //! The day and week grid: where columns, hours and blocks go (pure geometry, in points from the content's top left
 //! corner), and painting the grid with its sticky header row and time axis.
 
-use egui::{Pos2, Rect, Vec2, pos2, vec2};
-use oh3_core::{CORE_HOURS, HourSpan};
+use egui::accesskit::Role;
+use egui::{Align2, Rect, Sense, Stroke, TextStyle, TextWrapMode, Vec2, WidgetInfo, WidgetText, pos2, vec2};
+use jiff::civil::Date;
+use oh3_core::{
+    Booking, BookingId, CORE_HOURS, CalendarMode, CalendarView, DEFAULT_TOP_HOUR, HourSpan, Studio, StudioId,
+    clip_to_day, lanes,
+};
+use rust_i18n::t;
 
-use crate::style::{BLOCK_INSET, CALENDAR_HEADER_HEIGHT, TIME_AXIS_WIDTH};
+use super::block::{self, Block};
+use super::{CalendarData, Scope, format};
+use crate::studio_colors;
+use crate::style::{
+    BLOCK_INSET, CALENDAR_DOT, CALENDAR_HEADER_HEIGHT, NOW_DOT, NOW_LINE_WIDTH, TIME_AXIS_WIDTH, off_hours_fill,
+};
 
 /// Minutes in an hour, as a coordinate factor.
 const MINUTES_PER_HOUR: f32 = 60.0;
@@ -57,6 +68,10 @@ impl Geometry {
     }
 
     /// The column at `x`, if any.
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "the slot click of a later package maps the pointer with it")
+    )]
     pub(crate) fn column_at(&self, x: f32) -> Option<usize> {
         (0..self.columns).find(|&index| {
             let rect = self.column_rect(index);
@@ -70,6 +85,10 @@ impl Geometry {
     }
 
     /// The minutes since midnight at `y`; the inverse of [`Geometry::y_at`].
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "the slot click of a later package maps the pointer with it")
+    )]
     pub(crate) fn minutes_at(&self, y: f32) -> f32 {
         (y - CALENDAR_HEADER_HEIGHT) / self.hour_height * MINUTES_PER_HOUR
     }
@@ -81,7 +100,8 @@ impl Geometry {
         let left = column.left() + lane_width * as_f32(lane);
         Rect::from_min_max(
             pos2(left, self.y_at(f32::from(start))),
-            pos2(left + lane_width, self.y_at(f32::from(end))),
+            // A zero-length booking (the fall-back day's repeated hour) is drawn a minute long, as `lanes` places it.
+            pos2(left + lane_width, self.y_at(f32::from(end.max(start + 1)))),
         )
         .shrink(BLOCK_INSET)
     }
@@ -104,8 +124,12 @@ pub(crate) fn offset_for_top(hour: f32, hour_height: f32, body_height: f32) -> f
     clamp_offset(hour * hour_height, hour_height, body_height)
 }
 
-/// The hour at the middle of the body when it is scrolled to `offset`.
+/// The hour at the middle of the body when it is scrolled to `offset`; the default top hour while no hour height is
+/// known yet.
 pub(crate) fn centre_hour(offset: f32, hour_height: f32, body_height: f32) -> f32 {
+    if hour_height <= 0.0 {
+        return f32::from(DEFAULT_TOP_HOUR);
+    }
     (offset + body_height / 2.0) / hour_height
 }
 
@@ -122,6 +146,297 @@ fn clamp_offset(offset: f32, hour_height: f32, body_height: f32) -> f32 {
 /// A column count or index as a coordinate factor; a calendar never has anywhere near 65 535 columns.
 fn as_f32(n: usize) -> f32 {
     f32::from(u16::try_from(n).unwrap_or(u16::MAX))
+}
+
+/// One column of the grid: a day, and the studio whose bookings it holds (`None`: every studio's).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Column {
+    pub(crate) date: Date,
+    pub(crate) studio: Option<StudioId>,
+}
+
+/// The columns of `scope` for `view`, left to right: a studio's day or week; all studios' week, a day per column; or
+/// all studios' day, a studio per column in the user's order.
+pub(crate) fn columns(scope: Scope, view: CalendarView, studios: &[Studio]) -> Vec<Column> {
+    match (scope, view.mode) {
+        (Scope::Combined, CalendarMode::Day) => studios
+            .iter()
+            .map(|studio| Column {
+                date: view.anchor,
+                studio: Some(studio.id),
+            })
+            .collect(),
+        (Scope::Combined, _) => view
+            .days()
+            .into_iter()
+            .map(|date| Column { date, studio: None })
+            .collect(),
+        (Scope::Studio(id), _) => view
+            .days()
+            .into_iter()
+            .map(|date| Column { date, studio: Some(id) })
+            .collect(),
+    }
+}
+
+/// The bookings `column` holds, with the minutes of its day they cover: those of its studio (or of every studio
+/// known), touching its day. Bookings of studios not in the list are left out.
+pub(crate) fn column_bookings<'a>(column: Column, data: &CalendarData<'a>) -> Vec<(&'a Booking, u16, u16)> {
+    data.bookings
+        .iter()
+        .filter(|booking| column.studio.is_none_or(|studio| studio == booking.studio))
+        .filter(|booking| data.studios.iter().any(|studio| studio.id == booking.studio))
+        .filter_map(|booking| clip_to_day(&booking.time, column.date).map(|(start, end)| (booking, start, end)))
+        .collect()
+}
+
+/// What the grid draws in a frame.
+#[derive(Debug)]
+pub(crate) struct Grid<'a> {
+    pub(crate) geometry: Geometry,
+    pub(crate) columns: &'a [Column],
+    /// Whether the header row names the columns' studios (the combined Day view) instead of their days.
+    pub(crate) studio_headers: bool,
+    pub(crate) data: &'a CalendarData<'a>,
+    /// Today and the minute of now on the Berlin wall clock: the now line.
+    pub(crate) today: Date,
+    pub(crate) now_minutes: u16,
+    /// Where the grid's viewport is on the screen: the rest of the page.
+    pub(crate) screen: Rect,
+}
+
+/// What the grid reports after a frame.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct GridOutput {
+    /// The booking whose block was clicked.
+    pub(crate) clicked: Option<BookingId>,
+    /// The vertical scroll offset the grid was drawn at.
+    pub(crate) offset: f32,
+}
+
+/// Space between a header cell's or the time axis's edge and its text.
+const TEXT_GAP: f32 = 6.0;
+/// How much fainter a half-hour line is than an hour line.
+const HALF_HOUR_OPACITY: f32 = 0.5;
+
+/// Draws `grid` filling the rest of `ui` in a scroll area, scrolled to `scroll_to` (a vertical offset) in this frame
+/// only, with the header row and the time axis kept at the viewport's top and left edges.
+pub(crate) fn show(ui: &mut egui::Ui, grid: &Grid<'_>, scroll_to: Option<f32>) -> GridOutput {
+    let mut area = egui::ScrollArea::both().id_salt("calendar grid").auto_shrink(false);
+    if let Some(offset) = scroll_to {
+        area = area.vertical_scroll_offset(offset);
+    }
+    area.show_viewport(ui, |ui, viewport| {
+        let origin = ui.min_rect().min;
+        ui.set_min_size(grid.geometry.content_size());
+        // The viewport on the screen, and its parts: the body right of the axis and below the header row. Taken from
+        // the page, not from the scrolled origin, so the sticky parts do not move by rounding while scrolling.
+        let screen = Rect::from_min_size(grid.screen.min, viewport.size());
+        let body = Rect::from_min_max(
+            pos2(screen.left() + TIME_AXIS_WIDTH, screen.top() + CALENDAR_HEADER_HEIGHT),
+            screen.max,
+        );
+        let to_screen = |rect: Rect| rect.translate(origin.to_vec2());
+        let mut body_ui = ui.new_child(egui::UiBuilder::new().max_rect(screen));
+        body_ui.set_clip_rect(body.intersect(ui.clip_rect()));
+        paint_body(&body_ui, grid, origin);
+        let clicked = blocks(&body_ui, grid, &to_screen);
+        paint_now_line(&body_ui, grid, &to_screen);
+        header_row(ui, grid, screen, &to_screen);
+        time_axis(ui, grid, screen, origin);
+        if grid.data.studios.is_empty() {
+            let text = egui::RichText::new(t!("calendar.no_studios")).color(ui.visuals().widgets.inactive.text_color());
+            body_ui.put(body, egui::Label::new(text));
+        }
+        GridOutput {
+            clicked,
+            offset: viewport.min.y,
+        }
+    })
+    .inner
+}
+
+/// The shade outside the core hours, the hour and half-hour lines and the column separators.
+fn paint_body(ui: &egui::Ui, grid: &Grid<'_>, origin: egui::Pos2) {
+    let painter = ui.painter();
+    let geometry = &grid.geometry;
+    let (left, right) = (
+        origin.x + TIME_AXIS_WIDTH,
+        origin.x + TIME_AXIS_WIDTH + geometry.column_width * as_f32(geometry.columns),
+    );
+    let shade = off_hours_fill(ui.visuals());
+    for (top, bottom) in geometry.shade_bands() {
+        let band = Rect::from_min_max(pos2(left, origin.y + top), pos2(right, origin.y + bottom));
+        painter.rect_filled(band, 0.0, shade);
+    }
+    let stroke = ui.visuals().widgets.noninteractive.bg_stroke;
+    let faint = Stroke::new(stroke.width, stroke.color.gamma_multiply(HALF_HOUR_OPACITY));
+    let line_right = origin.x + geometry.width;
+    for half_hour in 0..=48u16 {
+        let y = origin.y + geometry.y_at(f32::from(half_hour) * 30.0);
+        let stroke = if half_hour % 2 == 0 { stroke } else { faint };
+        painter.hline(left..=line_right, y, stroke);
+    }
+    for index in 0..=geometry.columns {
+        let x = origin.x + TIME_AXIS_WIDTH + geometry.column_width * as_f32(index);
+        painter.vline(
+            x,
+            origin.y + CALENDAR_HEADER_HEIGHT..=origin.y + geometry.content_size().y,
+            stroke,
+        );
+    }
+}
+
+/// Every column's blocks, side by side where they overlap; returns the booking whose block was clicked.
+fn blocks(ui: &egui::Ui, grid: &Grid<'_>, to_screen: &impl Fn(Rect) -> Rect) -> Option<BookingId> {
+    let dark = ui.visuals().dark_mode;
+    let mut clicked = None;
+    for (index, column) in grid.columns.iter().enumerate() {
+        let column_rect = grid.geometry.column_rect(index);
+        let items = column_bookings(*column, grid.data);
+        let keyed: Vec<(usize, u16, u16)> = items
+            .iter()
+            .enumerate()
+            .map(|(key, &(_, start, end))| (key, start, end))
+            .collect();
+        for placement in lanes(&keyed) {
+            let (booking, start, end) = items[placement.key];
+            let Some(studio) = grid.data.studios.iter().find(|studio| studio.id == booking.studio) else {
+                continue;
+            };
+            let kind = booking
+                .kind
+                .and_then(|kind| grid.data.booking_types.iter().find(|known| known.id == kind));
+            let rect = grid
+                .geometry
+                .block_rect(column_rect, start, end, placement.lane, placement.lanes);
+            let block = Block {
+                rect: to_screen(rect),
+                fill: studio_colors::fill(studio.color, dark),
+                striped: kind.is_some_and(|kind| kind.striped),
+                kind: kind.map(|kind| kind.name.as_str()),
+                main: block::main_text(&booking.details),
+                time: format::time_span(start, end),
+                studio: studio.name.as_str(),
+            };
+            let id = ui.scope_id().with(("calendar block", booking.id, column.date));
+            if block::show(ui, id, &block).clicked() {
+                clicked = Some(booking.id);
+            }
+        }
+    }
+    clicked
+}
+
+/// The line at the current minute across today's columns, with a dot at each one's left end.
+fn paint_now_line(ui: &egui::Ui, grid: &Grid<'_>, to_screen: &impl Fn(Rect) -> Rect) {
+    let color = crate::style::destructive(ui.visuals());
+    for (index, column) in grid.columns.iter().enumerate() {
+        if column.date != grid.today {
+            continue;
+        }
+        let rect = to_screen(grid.geometry.column_rect(index));
+        let y = rect.top() + grid.geometry.y_at(f32::from(grid.now_minutes)) - CALENDAR_HEADER_HEIGHT;
+        ui.painter()
+            .hline(rect.left()..=rect.right(), y, Stroke::new(NOW_LINE_WIDTH, color));
+        studio_colors::dot(ui.painter(), pos2(rect.left(), y), NOW_DOT, color);
+    }
+}
+
+/// The header row at the viewport's top: a cell per column with its day (today in the accent colour) or, in the
+/// combined Day view, its studio's dot and name. Each cell is a label for screen readers.
+fn header_row(ui: &mut egui::Ui, grid: &Grid<'_>, screen: Rect, to_screen: &impl Fn(Rect) -> Rect) {
+    let strip = Rect::from_min_max(
+        pos2(screen.left() + TIME_AXIS_WIDTH, screen.top()),
+        pos2(screen.right(), screen.top() + CALENDAR_HEADER_HEIGHT),
+    );
+    let mut header_ui = ui.new_child(egui::UiBuilder::new().max_rect(screen));
+    header_ui.set_clip_rect(strip.intersect(ui.clip_rect()));
+    let visuals = ui.visuals().clone();
+    header_ui.painter().rect_filled(strip, 0.0, visuals.panel_fill);
+    header_ui.painter().hline(
+        strip.x_range(),
+        strip.bottom(),
+        visuals.widgets.noninteractive.bg_stroke,
+    );
+    for (index, column) in grid.columns.iter().enumerate() {
+        let column_rect = to_screen(grid.geometry.column_rect(index));
+        let cell = Rect::from_x_y_ranges(column_rect.x_range(), strip.y_range());
+        let studio = column
+            .studio
+            .filter(|_| grid.studio_headers)
+            .and_then(|id| grid.data.studios.iter().find(|studio| studio.id == id));
+        let (text, color, dot) = match studio {
+            Some(studio) => (
+                studio.name.as_str().to_owned(),
+                visuals.widgets.inactive.text_color(),
+                Some(studio_colors::fill(studio.color, visuals.dark_mode)),
+            ),
+            None if column.date == grid.today => (format::day_header(column.date), visuals.hyperlink_color, None),
+            None => (
+                format::day_header(column.date),
+                visuals.widgets.inactive.text_color(),
+                None,
+            ),
+        };
+        let response = header_ui.interact(
+            cell,
+            header_ui.scope_id().with(("calendar header", index)),
+            Sense::hover(),
+        );
+        response.widget_info(|| WidgetInfo::labeled(Role::Label, true, &text));
+        let mut left = cell.left() + TEXT_GAP;
+        if let Some(fill) = dot {
+            studio_colors::dot(
+                header_ui.painter(),
+                pos2(left + CALENDAR_DOT / 2.0, cell.center().y),
+                CALENDAR_DOT,
+                fill,
+            );
+            left += CALENDAR_DOT + TEXT_GAP;
+        }
+        let galley = WidgetText::from(text).into_galley(
+            &header_ui,
+            Some(TextWrapMode::Truncate),
+            (cell.right() - TEXT_GAP - left).max(0.0),
+            TextStyle::Body,
+        );
+        let top = cell.center().y - galley.size().y / 2.0;
+        header_ui.painter().galley(pos2(left, top), galley, color);
+    }
+}
+
+/// The time axis at the viewport's left edge: "00:00" to "23:00" at the hour lines, the first below its line.
+fn time_axis(ui: &mut egui::Ui, grid: &Grid<'_>, screen: Rect, origin: egui::Pos2) {
+    let visuals = ui.visuals().clone();
+    let strip = Rect::from_min_max(
+        pos2(screen.left(), screen.top() + CALENDAR_HEADER_HEIGHT),
+        pos2(screen.left() + TIME_AXIS_WIDTH, screen.bottom()),
+    );
+    let painter = ui.painter().with_clip_rect(strip.intersect(ui.clip_rect()));
+    painter.rect_filled(strip, 0.0, visuals.panel_fill);
+    painter.vline(strip.right(), strip.y_range(), visuals.widgets.noninteractive.bg_stroke);
+    let font = TextStyle::Small.resolve(ui.style());
+    for hour in 0..24u8 {
+        let y = origin.y + grid.geometry.y_at(f32::from(hour) * 60.0);
+        let anchor = if hour == 0 {
+            Align2::RIGHT_TOP
+        } else {
+            Align2::RIGHT_CENTER
+        };
+        painter.text(
+            pos2(strip.right() - TEXT_GAP, y),
+            anchor,
+            format::hour_label(hour),
+            font.clone(),
+            visuals.weak_text_color(),
+        );
+    }
+    // The corner above the axis, left of the header row.
+    let corner = Rect::from_min_max(screen.min, pos2(strip.right(), strip.top()));
+    ui.painter()
+        .with_clip_rect(corner.intersect(ui.clip_rect()))
+        .rect_filled(corner, 0.0, visuals.panel_fill);
 }
 
 #[cfg(test)]

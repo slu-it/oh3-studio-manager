@@ -1,5 +1,231 @@
 //! The calendar of the Overview (all studios) and of a studio's page: toolbar, day and week grid, booking blocks.
+//! Read-only for now: a click on a block or on New booking is reported, not handled.
 
 pub(crate) mod block;
 pub(crate) mod format;
 pub(crate) mod grid;
+mod toolbar;
+
+use std::time::Duration;
+
+use jiff::Timestamp;
+use jiff::civil::Date;
+use oh3_core::{
+    Booking, BookingId, BookingType, CalendarMode, CalendarView, DEFAULT_TOP_HOUR, HourSpan, Studio, StudioId,
+    TimeRange,
+};
+
+use grid::{Geometry, Grid};
+use toolbar::ToolbarAction;
+
+use crate::style::MIN_STUDIO_COLUMN;
+
+/// Whose bookings the calendar shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Scope {
+    /// All studios (the Overview): in the Day view one column per studio, in the Week view all in each day.
+    Combined,
+    /// One studio (its page).
+    Studio(StudioId),
+}
+
+/// What the calendar draws from: the app's lists, borrowed for the frame.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct CalendarData<'a> {
+    /// All studios in the user's order.
+    pub(crate) studios: &'a [Studio],
+    /// All booking types.
+    pub(crate) booking_types: &'a [BookingType],
+    /// The bookings of the current watch.
+    pub(crate) bookings: &'a [Booking],
+}
+
+/// What the user asked the calendar for; the app handles it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum CalendarAction {
+    /// The toolbar's New booking.
+    NewBooking,
+    /// A click on a booking's block.
+    OpenBooking(BookingId),
+}
+
+/// What the calendar reports each frame.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct CalendarOutput {
+    /// The time the shown days cover: the app watches its bookings.
+    pub(crate) range: TimeRange,
+    /// What the user asked for in this frame, if anything.
+    pub(crate) action: Option<CalendarAction>,
+}
+
+/// Where the next frame scrolls the grid to.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum ScrollTo {
+    /// This hour at the top of the body.
+    Top(f32),
+    /// This hour in the middle of the body.
+    Centre(f32),
+    /// This hour in the middle of the body, from the next frame on: the zoom changes the content's height, and the
+    /// scroll area bounds an offset by the last frame's height (an offset past it would spring back).
+    CentreAfterZoom(f32),
+}
+
+/// The calendar's state across frames, shared by the Overview and the studio pages: switching pages keeps the date.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct State {
+    /// The mode and the date shown.
+    view: CalendarView,
+    /// The zoom of the day and week views.
+    span: HourSpan,
+    /// Set for one frame after a change of what is shown or of the zoom.
+    scroll: Option<ScrollTo>,
+    /// What was shown in the last frame; `None` after a frame without the calendar.
+    last_shown: Option<(Scope, CalendarMode, Date)>,
+    /// The grid's vertical scroll offset, hour height and body height in the last frame, to zoom around the middle.
+    last_offset: f32,
+    last_hour_height: f32,
+    last_body_height: f32,
+}
+
+impl State {
+    /// `mode` around `today`, zoomed to `span`. A stored Month shows the Week until the month view exists.
+    pub(crate) fn new(mode: CalendarMode, span: HourSpan, today: Date) -> State {
+        let mode = if mode == CalendarMode::Month {
+            CalendarMode::Week
+        } else {
+            mode
+        };
+        State {
+            view: CalendarView::new(mode, today),
+            span,
+            scroll: None,
+            last_shown: None,
+            last_offset: 0.0,
+            last_hour_height: 0.0,
+            last_body_height: 0.0,
+        }
+    }
+
+    /// The mode shown, for the settings file.
+    pub(crate) fn mode(&self) -> CalendarMode {
+        self.view.mode
+    }
+
+    /// The zoom, for the settings file.
+    pub(crate) fn span(&self) -> HourSpan {
+        self.span
+    }
+
+    /// The page shows no calendar in this frame: the next one it shows scrolls to the top hour again.
+    pub(crate) fn hidden(&mut self) {
+        self.last_shown = None;
+    }
+
+    /// Zooms to `span`, keeping the hour in the middle of the body where it is.
+    fn zoom(&mut self, span: HourSpan) {
+        let middle = grid::centre_hour(self.last_offset, self.last_hour_height, self.last_body_height);
+        self.span = span;
+        self.scroll = Some(ScrollTo::CentreAfterZoom(middle));
+    }
+
+    /// Takes in a click of the toolbar on `today`; returns the action it reports to the app, if any.
+    fn apply(&mut self, action: ToolbarAction, today: Date) -> Option<CalendarAction> {
+        match action {
+            ToolbarAction::Today => self.view.today(today),
+            ToolbarAction::Previous => self.view.prev(),
+            ToolbarAction::Next => self.view.next(),
+            ToolbarAction::Mode(mode) => self.view.set_mode(mode),
+            ToolbarAction::ZoomOut => self.zoom(self.span.zoom_out()),
+            ToolbarAction::ZoomIn => self.zoom(self.span.zoom_in()),
+            ToolbarAction::NewBooking => return Some(CalendarAction::NewBooking),
+        }
+        None
+    }
+
+    /// Notes what `scope` shows now; a change since the last frame (or a first frame) scrolls to the top hour.
+    fn note_shown(&mut self, scope: Scope) {
+        let shown = (scope, self.view.mode, self.view.anchor);
+        if self.last_shown != Some(shown) {
+            self.last_shown = Some(shown);
+            self.scroll = Some(ScrollTo::Top(f32::from(DEFAULT_TOP_HOUR)));
+        }
+    }
+
+    /// The grid's vertical scroll offset in the last frame.
+    #[cfg(test)]
+    pub(crate) fn offset(&self) -> f32 {
+        self.last_offset
+    }
+
+    /// The height of an hour in the last frame.
+    #[cfg(test)]
+    pub(crate) fn hour_height(&self) -> f32 {
+        self.last_hour_height
+    }
+}
+
+/// Draws the toolbar and the grid of `scope` filling the rest of `ui`, as of `now`, and reports the shown range and
+/// what the user asked for.
+pub(crate) fn show(
+    ui: &mut egui::Ui,
+    state: &mut State,
+    scope: Scope,
+    data: &CalendarData<'_>,
+    now: Timestamp,
+) -> CalendarOutput {
+    let (today, now_minutes) = oh3_core::local(now);
+    let mut action =
+        toolbar::show(ui, state.view, !data.studios.is_empty()).and_then(|clicked| state.apply(clicked, today));
+    state.note_shown(scope);
+    let columns = grid::columns(scope, state.view, data.studios);
+    let studio_headers = scope == Scope::Combined && state.view.mode == CalendarMode::Day;
+    let min_column = if studio_headers { MIN_STUDIO_COLUMN } else { 0.0 };
+    let screen = ui.available_rect_before_wrap();
+    let viewport = screen.size();
+    let geometry = Geometry::new(viewport, columns.len(), min_column, state.span);
+    let body = grid::body_height(viewport.y);
+    let scroll_to = match state.scroll.take() {
+        Some(ScrollTo::Top(hour)) => Some(grid::offset_for_top(hour, geometry.hour_height, body)),
+        Some(ScrollTo::Centre(hour)) => Some(grid::offset_for_centre(hour, geometry.hour_height, body)),
+        Some(ScrollTo::CentreAfterZoom(hour)) => {
+            state.scroll = Some(ScrollTo::Centre(hour));
+            ui.ctx().request_repaint();
+            None
+        }
+        None => None,
+    };
+    let shown = grid::show(
+        ui,
+        &Grid {
+            geometry,
+            columns: &columns,
+            studio_headers,
+            data,
+            today,
+            now_minutes,
+            screen,
+        },
+        scroll_to,
+    );
+    state.last_offset = shown.offset;
+    state.last_hour_height = geometry.hour_height;
+    state.last_body_height = body;
+    if let Some(id) = shown.clicked {
+        action = Some(CalendarAction::OpenBooking(id));
+    }
+    ui.ctx().request_repaint_after(until_next_minute(now));
+    CalendarOutput {
+        range: state.view.range(),
+        action,
+    }
+}
+
+/// How long from `now` until the next full minute, when the now line moves.
+pub(crate) fn until_next_minute(now: Timestamp) -> Duration {
+    const MINUTE: i128 = 60_000_000_000;
+    let left = MINUTE - now.as_nanosecond().rem_euclid(MINUTE);
+    Duration::from_nanos(u64::try_from(left).unwrap_or(0))
+}
+
+#[cfg(test)]
+mod tests;

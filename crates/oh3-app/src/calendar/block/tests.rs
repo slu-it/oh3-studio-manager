@@ -81,7 +81,7 @@ fn stripes_rise_at_45_degrees_spacing_apart_and_cover_the_block() {
 
     let lines = stripes(rect, 8.0);
 
-    assert!(!lines.is_empty());
+    assert!(lines.len() > 1, "{lines:?}");
     // A line rising at 45° keeps x + y; consecutive lines differ in it by the spacing times √2.
     let sums: Vec<f32> = lines.iter().map(|[start, _]| start.x + start.y).collect();
     for [start, end] in &lines {

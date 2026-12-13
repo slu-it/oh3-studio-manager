@@ -1,7 +1,12 @@
-//! The Overview page: the start page. Empty for now.
+//! The Overview page: the start page, with the calendar of all studios.
 
 use rust_i18n::t;
 
-pub(crate) fn show(ui: &mut egui::Ui) {
+use super::PageContext;
+use crate::calendar::{self, Scope};
+
+pub(crate) fn show(ui: &mut egui::Ui, cx: &mut PageContext<'_>) {
     super::header(ui, &t!("nav.overview"), None, |_| {});
+    let data = cx.calendar_data();
+    cx.calendar_output = Some(calendar::show(ui, cx.calendar, Scope::Combined, &data, cx.now));
 }

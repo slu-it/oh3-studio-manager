@@ -6,7 +6,7 @@ use oh3_core::{CalendarMode, CalendarView, iso_week};
 use rust_i18n::t;
 
 /// The toolbar's label for what `view` shows: the day written out, or the week with its ISO number.
-pub(crate) fn range_label(view: &CalendarView) -> String {
+pub(crate) fn range_label(view: CalendarView) -> String {
     match view.mode {
         CalendarMode::Day => day_label(view.anchor),
         // The month view comes with its own label in a later package; until then a stored month shows the week.
