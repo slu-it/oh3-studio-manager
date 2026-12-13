@@ -70,47 +70,52 @@ pub(crate) fn show(
     navigation: &mut Navigation,
     dialogs: &mut Dialogs,
 ) -> Option<Vec<StudioId>> {
-    egui::ScrollArea::vertical()
-        .auto_shrink([false, false])
-        .show(ui, |ui| {
-            super::header(ui, &t!("nav.studios"), |_| {});
-            if studios.is_empty() {
-                ui.label(RichText::new(t!("studio.empty")).weak());
-                ui.add_space(ui.spacing().item_spacing.y);
-            }
-            let rows = studios.len() + 1;
-            let (card, _) =
-                ui.allocate_exact_size(vec2(ui.available_width(), ROW_HEIGHT * as_f32(rows)), Sense::hover());
-            if ui.is_rect_visible(card) {
-                ui.painter().rect_filled(card, CARD_CORNER, sidebar_fill(ui.visuals()));
-            }
-            let mut drag = None;
-            for (index, studio) in studios.iter().enumerate() {
-                let row = row_rect(card, index);
-                let (action, grip) = studio_row(ui, studio, row);
-                match action {
-                    Some(RowAction::Open) => navigation.go(Page::Studio(studio.id)),
-                    Some(RowAction::Edit) => dialogs.open_edit(studio),
-                    Some(RowAction::Delete) => dialogs.ask_delete(studio),
-                    None => {}
+    ui.scope(|ui| {
+        // A solid scroll bar takes its own room right of the card; egui's default floating one lies over the grips.
+        ui.spacing_mut().scroll = egui::style::ScrollStyle::solid();
+        egui::ScrollArea::vertical()
+            .auto_shrink([false, false])
+            .show(ui, |ui| {
+                super::header(ui, &t!("nav.studios"), |_| {});
+                if studios.is_empty() {
+                    ui.label(RichText::new(t!("studio.empty")).weak());
+                    ui.add_space(ui.spacing().item_spacing.y);
                 }
-                separator(ui, row);
-                if grip.dragged() || grip.drag_stopped() {
-                    drag = Some(Drag { from: index, grip });
+                let rows = studios.len() + 1;
+                let (card, _) =
+                    ui.allocate_exact_size(vec2(ui.available_width(), ROW_HEIGHT * as_f32(rows)), Sense::hover());
+                if ui.is_rect_visible(card) {
+                    ui.painter().rect_filled(card, CARD_CORNER, sidebar_fill(ui.visuals()));
                 }
-            }
-            if add_row(ui, row_rect(card, studios.len())) {
-                dialogs.open_new();
-            }
-            let drag = drag?;
-            if drag.interrupted(ui) {
-                ui.ctx().stop_dragging();
-                return None;
-            }
-            drag.paint_line(ui, card, studios.len());
-            drag.dropped(ui, card, studios)
-        })
-        .inner
+                let mut drag = None;
+                for (index, studio) in studios.iter().enumerate() {
+                    let row = row_rect(card, index);
+                    let (action, grip) = studio_row(ui, studio, row);
+                    match action {
+                        Some(RowAction::Open) => navigation.go(Page::Studio(studio.id)),
+                        Some(RowAction::Edit) => dialogs.open_edit(studio),
+                        Some(RowAction::Delete) => dialogs.ask_delete(studio),
+                        None => {}
+                    }
+                    separator(ui, row);
+                    if grip.dragged() || grip.drag_stopped() {
+                        drag = Some(Drag { from: index, grip });
+                    }
+                }
+                if add_row(ui, row_rect(card, studios.len())) {
+                    dialogs.open_new();
+                }
+                let drag = drag?;
+                if drag.interrupted(ui) {
+                    ui.ctx().stop_dragging();
+                    return None;
+                }
+                drag.paint_line(ui, card, studios.len());
+                drag.dropped(ui, card, studios)
+            })
+            .inner
+    })
+    .inner
 }
 
 /// A row count or index as a coordinate factor; nobody has 65 535 studios.
