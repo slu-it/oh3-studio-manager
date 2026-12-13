@@ -44,6 +44,8 @@ empty = { de = "Noch keine Studios", en = "No studios yet" }
 # Accessible names of a studio row's icon buttons.
 edit_label = { de = "%{name} bearbeiten", en = "Edit %{name}" }
 delete_label = { de = "%{name} löschen", en = "Delete %{name}" }
+# Accessible name of a studio row's drag grip.
+move_label = { de = "%{name} verschieben", en = "Move %{name}" }
 name_hint = { de = "Bitte einen Namen eingeben", en = "Please enter a name" }
 delete_title = { de = "Studio löschen?", en = "Delete studio?" }
 delete_text = { de = "„%{name}“ wird endgültig gelöscht. Das kann nicht rückgängig gemacht werden.", en = "\"%{name}\" will be deleted permanently. This cannot be undone." }

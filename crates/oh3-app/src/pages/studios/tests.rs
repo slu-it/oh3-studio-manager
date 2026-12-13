@@ -11,7 +11,7 @@ use egui_kittest::kittest::{NodeT as _, Queryable};
 use oh3_core::{Studio, StudioId, StudioName};
 use rstest::rstest;
 
-fn studio(id: i64, name: &str) -> Studio {
+pub(super) fn studio(id: i64, name: &str) -> Studio {
     Studio {
         id: StudioId(id),
         name: StudioName::parse(name).unwrap(),
@@ -20,7 +20,7 @@ fn studio(id: i64, name: &str) -> Studio {
 
 // nextest runs every test in its own process, so setting the global locale here cannot leak into other tests.
 /// The app with `studios` confirmed and the Studios page open.
-fn page_with(locale: &str, studios: Vec<Studio>) -> (Harness<'static, OH3App>, FakeWorker) {
+pub(super) fn page_with(locale: &str, studios: Vec<Studio>) -> (Harness<'static, OH3App>, FakeWorker) {
     rust_i18n::set_locale(locale);
     let (store, worker) = Store::fake();
     let mut harness = test_harness(OH3App::with_store(store));
@@ -32,7 +32,7 @@ fn page_with(locale: &str, studios: Vec<Studio>) -> (Harness<'static, OH3App>, F
 }
 
 /// The German page with studios A (1) and B (2) in that order.
-fn page() -> (Harness<'static, OH3App>, FakeWorker) {
+pub(super) fn page() -> (Harness<'static, OH3App>, FakeWorker) {
     page_with("de", vec![studio(1, "A"), studio(2, "B")])
 }
 
@@ -42,7 +42,7 @@ fn click(harness: &mut Harness<'static, OH3App>, label: &str) {
 }
 
 /// The page's title (the only heading in the window).
-fn heading(harness: &Harness<'static, OH3App>) -> String {
+pub(super) fn heading(harness: &Harness<'static, OH3App>) -> String {
     harness
         .get_by_role(Role::Heading)
         .accesskit_node()
@@ -121,7 +121,7 @@ fn the_add_row_opens_the_new_sheet_and_stays() {
 // Painted shapes.
 
 /// Every shape painted in the last frame, nested shape lists flattened.
-fn shapes(harness: &Harness<'static, OH3App>) -> Vec<egui::Shape> {
+pub(super) fn shapes(harness: &Harness<'static, OH3App>) -> Vec<egui::Shape> {
     fn flatten(shape: &egui::Shape, out: &mut Vec<egui::Shape>) {
         match shape {
             egui::Shape::Vec(shapes) => shapes.iter().for_each(|shape| flatten(shape, out)),
@@ -137,15 +137,15 @@ fn shapes(harness: &Harness<'static, OH3App>) -> Vec<egui::Shape> {
 
 /// A text painted in the content area: what it says, its colour and where it is.
 #[derive(Debug)]
-struct Painted {
-    text: String,
+pub(super) struct Painted {
+    pub(super) text: String,
     /// The text as shown: truncated with an ellipsis when it does not fit.
-    shown: String,
-    color: Color32,
-    rect: Rect,
+    pub(super) shown: String,
+    pub(super) color: Color32,
+    pub(super) rect: Rect,
 }
 
-fn content_texts(harness: &Harness<'static, OH3App>) -> Vec<Painted> {
+pub(super) fn content_texts(harness: &Harness<'static, OH3App>) -> Vec<Painted> {
     let texts = shapes(harness).into_iter().filter_map(|shape| match shape {
         egui::Shape::Text(text) if text.pos.x >= SIDEBAR_WIDTH => {
             // `painter.text` puts the colour into the layout job, `painter.galley` passes it as the fallback.
@@ -173,7 +173,7 @@ fn content_texts(harness: &Harness<'static, OH3App>) -> Vec<Painted> {
 }
 
 /// The one text in the content area that contains `needle`.
-fn content_text(harness: &Harness<'static, OH3App>, needle: &str) -> Painted {
+pub(super) fn content_text(harness: &Harness<'static, OH3App>, needle: &str) -> Painted {
     let mut found: Vec<_> = content_texts(harness)
         .into_iter()
         .filter(|t| t.text.contains(needle))
@@ -183,7 +183,7 @@ fn content_text(harness: &Harness<'static, OH3App>, needle: &str) -> Painted {
 }
 
 /// The rects in the content area painted filled with `fill`.
-fn filled(harness: &Harness<'static, OH3App>, fill: Color32) -> Vec<(Rect, egui::CornerRadius)> {
+pub(super) fn filled(harness: &Harness<'static, OH3App>, fill: Color32) -> Vec<(Rect, egui::CornerRadius)> {
     let rects = shapes(harness).into_iter().filter_map(|shape| match shape {
         egui::Shape::Rect(r) if r.fill == fill && r.rect.left() >= SIDEBAR_WIDTH => Some((r.rect, r.corner_radius)),
         _ => None,
@@ -191,7 +191,7 @@ fn filled(harness: &Harness<'static, OH3App>, fill: Color32) -> Vec<(Rect, egui:
     rects.collect()
 }
 
-fn theme(harness: &mut Harness<'static, OH3App>, theme: egui::Theme) -> egui::Visuals {
+pub(super) fn theme(harness: &mut Harness<'static, OH3App>, theme: egui::Theme) -> egui::Visuals {
     harness.ctx.set_theme(theme);
     harness.run();
     harness.ctx.style_of(theme).visuals.clone()
@@ -433,13 +433,17 @@ fn many_studios_scroll_and_the_add_row_can_be_reached() {
 }
 
 #[test]
-fn a_rows_parts_are_the_name_two_icon_buttons_and_the_grip_space() {
+fn a_rows_parts_are_the_name_two_icon_buttons_and_the_grip() {
     let row = Rect::from_min_size(egui::pos2(10.0, 20.0), egui::vec2(400.0, 48.0));
 
     let parts = Parts::of(row);
 
     let button = |center_x: f32| Rect::from_center_size(egui::pos2(center_x, 44.0), egui::vec2(44.0, 44.0));
-    // 400 wide: 44 of grip space, the trash, the pencil, then the name.
+    // 400 wide: the 44-wide grip as tall as the row, the trash, the pencil, then the name.
+    assert_eq!(
+        parts.grip,
+        Rect::from_min_max(egui::pos2(366.0, 20.0), egui::pos2(410.0, 68.0))
+    );
     assert_eq!(parts.delete, button(344.0));
     assert_eq!(parts.edit, button(300.0));
     assert_eq!(

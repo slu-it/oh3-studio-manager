@@ -7,6 +7,8 @@ use egui_phosphor::regular::{PENCIL_SIMPLE, PLUS, TRASH};
 use oh3_core::{Navigation, Page, Studio};
 use rust_i18n::t;
 
+mod drag;
+
 use crate::dialogs::Dialogs;
 use crate::style::{
     BODY, CARD_CORNER, HIGHLIGHT_CORNER, HIGHLIGHT_INSET, MIN_TOUCH, ROW_HEIGHT, destructive, keep_focus_in_view,
@@ -17,7 +19,7 @@ use crate::style::{
 const TEXT_INDENT: f32 = 16.0;
 /// Width of an icon button's hit area; its height too.
 const ICON_SIZE: f32 = MIN_TOUCH;
-/// Width reserved at the row's right end for the drag grip (a later package draws it).
+/// Width of the drag grip at the row's right end.
 const GRIP_WIDTH: f32 = MIN_TOUCH;
 
 /// What the user did with a studio row.
@@ -35,6 +37,8 @@ struct Parts {
     name: Rect,
     edit: Rect,
     delete: Rect,
+    /// The drag grip: the row's right end, `GRIP_WIDTH` wide and as tall as the row.
+    grip: Rect,
 }
 
 impl Parts {
@@ -51,6 +55,7 @@ impl Parts {
             name: Rect::from_min_max(row.min, pos2(edit_right - ICON_SIZE, row.bottom())),
             edit: button(edit_right),
             delete: button(delete_right),
+            grip: Rect::from_min_max(pos2(delete_right, row.top()), row.max),
         }
     }
 }
@@ -123,6 +128,7 @@ fn studio_row(ui: &mut egui::Ui, studio: &Studio, row: Rect) -> Option<RowAction
     if icon_button(ui, id.with("delete"), parts.delete, TRASH, Some(red), &delete) {
         action = Some(RowAction::Delete);
     }
+    drag::grip(ui, id.with("grip"), parts.grip, name);
     action
 }
 
@@ -194,5 +200,7 @@ fn add_row(ui: &egui::Ui, row: Rect) -> bool {
     response.clicked()
 }
 
+#[cfg(test)]
+mod drag_tests;
 #[cfg(test)]
 mod tests;
