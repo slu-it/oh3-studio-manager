@@ -3,18 +3,20 @@
 use super::Parts;
 use crate::app::OH3App;
 use crate::store::FakeWorker;
+use crate::studio_colors;
 use crate::style::{
     CONTENT_MARGIN, HIGHLIGHT_INSET, ICON_HIGHLIGHT_GAP, MIN_TOUCH, ROW_HEIGHT, SIDEBAR_WIDTH, destructive,
     sidebar_fill,
 };
 use crate::test_support::{
-    click_content, content_button, filled, harness_with, has, heading, shapes, sidebar_button, studio,
+    click_content, coloured, content_button, filled, filled_circles, harness_with, has, heading, shapes,
+    sidebar_button, studio,
 };
 use egui::accesskit::Role;
 use egui::{Color32, Rect};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
-use oh3_core::Studio;
+use oh3_core::{Studio, StudioColor};
 use rstest::rstest;
 
 /// The app with `studios` confirmed and the Studios page open.
@@ -157,6 +159,98 @@ pub(super) fn theme(harness: &mut Harness<'static, OH3App>, theme: egui::Theme) 
     harness.ctx.style_of(theme).visuals.clone()
 }
 
+/// The studios A (1, red) and B (2, purple) on the Studios page.
+fn red_and_purple() -> (Harness<'static, OH3App>, FakeWorker) {
+    page_with(
+        "de",
+        vec![
+            coloured(1, "A", StudioColor::Red),
+            coloured(2, "B", StudioColor::Purple),
+        ],
+    )
+}
+
+/// The centres and diameters of the circles of `color`'s fill painted in the content area.
+fn dots_in_content(harness: &Harness<'static, OH3App>, color: StudioColor) -> Vec<(egui::Pos2, f32)> {
+    let dark = harness.ctx.global_style().visuals.dark_mode;
+    filled_circles(harness, studio_colors::fill(color, dark))
+        .into_iter()
+        .filter(|(centre, _)| centre.x >= SIDEBAR_WIDTH)
+        .collect()
+}
+
+#[test]
+fn every_row_shows_a_12_point_dot_of_its_colour_at_the_text_inset() {
+    let (harness, _worker) = red_and_purple();
+
+    for (label, color) in [("A", StudioColor::Red), ("B", StudioColor::Purple)] {
+        let row = content_button(&harness, label).rect();
+        let centre = egui::pos2(row.left() + 16.0 + slot(&harness) / 2.0, row.center().y);
+        assert_eq!(dots_in_content(&harness, color), [(centre, 12.0)], "{label}");
+    }
+}
+
+/// The width of the rows' leading slot: the add row's plus as painted.
+fn slot(harness: &Harness<'static, OH3App>) -> f32 {
+    let plus = content_texts_equal(harness, egui_phosphor::regular::PLUS);
+    assert_eq!(plus.len(), 1, "{plus:?}");
+    plus[0].rect.width()
+}
+
+/// The painted texts in the content area that equal `text`.
+fn content_texts_equal(harness: &Harness<'static, OH3App>, text: &str) -> Vec<Painted> {
+    content_texts(harness).into_iter().filter(|t| t.text == text).collect()
+}
+
+#[test]
+fn the_add_rows_text_is_indented_like_a_name_and_its_plus_centred_on_the_dot() {
+    let (harness, _worker) = red_and_purple();
+
+    let add = content_button(&harness, "Studio hinzufügen").rect();
+    let text = content_texts_equal(&harness, "Studio hinzufügen");
+    let name = content_texts_equal(&harness, "A");
+    let plus = content_texts_equal(&harness, egui_phosphor::regular::PLUS);
+    let dots = dots_in_content(&harness, StudioColor::Red);
+
+    assert_eq!(
+        (text.len(), name.len(), plus.len(), dots.len()),
+        (1, 1, 1, 1),
+        "{text:?} {plus:?} {dots:?}"
+    );
+    assert_eq!(text[0].rect.left(), name[0].rect.left(), "indent");
+    assert!(
+        (plus[0].rect.center().x - dots[0].0.x).abs() < 0.01,
+        "plus {:?}, dot {:?}",
+        plus[0].rect,
+        dots[0]
+    );
+    assert!(
+        (plus[0].rect.center().y - add.center().y).abs() < 1.0,
+        "{:?} in {add:?}",
+        plus[0].rect
+    );
+}
+
+#[test]
+fn a_click_on_the_dot_opens_the_studio() {
+    let (mut harness, _worker) = red_and_purple();
+    let (centre, _) = dots_in_content(&harness, StudioColor::Purple)[0];
+
+    harness.hover_at(centre);
+    harness.run();
+    for pressed in [true, false] {
+        harness.event(egui::Event::PointerButton {
+            pos: centre,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        });
+    }
+    harness.run();
+
+    assert_eq!(heading(&harness), "B");
+}
+
 #[test]
 fn rows_are_48_tall_and_their_buttons_at_least_44_square() {
     let (harness, _worker) = page();
@@ -236,9 +330,12 @@ fn the_add_row_is_a_plus_and_text_in_the_accent_colour(#[case] which: egui::Them
     let visuals = theme(&mut harness, which);
 
     let add = content_text(&harness, "Studio hinzufügen");
+    let plus = content_texts_equal(&harness, egui_phosphor::regular::PLUS);
 
-    assert!(add.text.starts_with(egui_phosphor::regular::PLUS), "{}", add.text);
+    assert_eq!(add.text, "Studio hinzufügen");
     assert_eq!(add.color, visuals.hyperlink_color);
+    assert_eq!(plus.len(), 1, "{plus:?}");
+    assert_eq!(plus[0].color, visuals.hyperlink_color);
 }
 
 #[rstest]
@@ -380,14 +477,15 @@ fn a_rows_parts_are_the_name_two_icon_buttons_and_the_grip() {
     );
 }
 
+/// The colour dot sits in the leading slot at the 16-point text inset; the name follows 8 points after the slot.
 #[test]
-fn the_name_starts_16_in_and_is_centred_in_its_row() {
+fn the_name_follows_the_colour_dot_and_is_centred_in_its_row() {
     let (harness, _worker) = page();
 
     let row = content_button(&harness, "A").rect();
     let text = content_text(&harness, "A");
 
-    assert_eq!(text.rect.left(), row.left() + 16.0);
+    assert_eq!(text.rect.left(), row.left() + 16.0 + slot(&harness) + 8.0);
     assert!(
         (text.rect.center().y - row.center().y).abs() < 0.5,
         "{:?} in {row:?}",
@@ -396,15 +494,16 @@ fn the_name_starts_16_in_and_is_centred_in_its_row() {
 }
 
 #[test]
-fn the_add_rows_text_starts_16_in_is_centred_and_truncated_16_before_the_end() {
+fn the_add_rows_text_follows_its_plus_is_centred_and_truncated_16_before_the_end() {
     let (mut harness, _worker) = page();
-    harness.set_size(egui::vec2(SIDEBAR_WIDTH + CONTENT_MARGIN.leftf() + 110.0, 600.0));
+    // Narrow enough that the text truncates, wide enough for the plus and part of the text.
+    harness.set_size(egui::vec2(SIDEBAR_WIDTH + CONTENT_MARGIN.leftf() + 140.0, 600.0));
     harness.run();
 
     let row = content_button(&harness, "Studio hinzufügen").rect();
     let text = content_text(&harness, "Studio hinzufügen");
 
-    assert_eq!(text.rect.left(), row.left() + 16.0);
+    assert_eq!(text.rect.left(), row.left() + 16.0 + slot(&harness) + 8.0);
     assert!(
         (text.rect.center().y - row.center().y).abs() < 0.5,
         "{:?} in {row:?}",

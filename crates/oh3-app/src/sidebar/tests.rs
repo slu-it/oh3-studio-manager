@@ -299,7 +299,10 @@ fn studio_rows_show_a_dot_of_their_colour_before_the_name(#[case] theme: egui::T
     for (label, color) in [("A", StudioColor::Red), ("B", StudioColor::Teal)] {
         let row = rect(&harness, label);
         let (_, text) = painted_text(&harness, |text| text == label);
-        let dots = filled_circles(&harness, studio_colors::fill(color, dark));
+        let dots: Vec<_> = filled_circles(&harness, studio_colors::fill(color, dark))
+            .into_iter()
+            .filter(|(centre, _)| centre.x < SIDEBAR_WIDTH)
+            .collect();
         assert_eq!(dots.len(), 1, "{label}: {dots:?}");
         let (centre, diameter) = dots[0];
         assert_eq!(diameter, 10.0, "{label}");

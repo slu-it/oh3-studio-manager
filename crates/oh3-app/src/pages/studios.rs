@@ -3,8 +3,10 @@
 //! header included, scrolls.
 
 use egui::accesskit::Role;
-use egui::{Id, Rect, Response, RichText, Sense, Stroke, TextStyle, TextWrapMode, WidgetInfo, WidgetText, pos2, vec2};
-use egui_phosphor::regular::{PENCIL_SIMPLE, PLUS, TRASH};
+use egui::{
+    Color32, Id, Rect, Response, RichText, Sense, Stroke, TextStyle, TextWrapMode, WidgetInfo, WidgetText, pos2, vec2,
+};
+use egui_phosphor::regular::{PENCIL_SIMPLE, TRASH};
 use oh3_core::{Navigation, Page, Studio, StudioId};
 use rust_i18n::t;
 
@@ -13,9 +15,10 @@ mod drag;
 use drag::Drag;
 
 use crate::dialogs::Dialogs;
+use crate::studio_colors;
 use crate::style::{
     BODY, CARD_CORNER, HIGHLIGHT_CORNER, HIGHLIGHT_INSET, ICON_HIGHLIGHT_GAP, MIN_TOUCH, ROW_HEIGHT, destructive,
-    keep_focus_in_view, sidebar_fill,
+    keep_focus_in_view, leading_slot, plus, sidebar_fill,
 };
 
 /// Space between the row's left edge and the text, and the separator's inset (as in iOS, it starts at the text).
@@ -24,6 +27,8 @@ const TEXT_INDENT: f32 = 16.0;
 const ICON_SIZE: f32 = MIN_TOUCH;
 /// Width of the drag grip at the row's right end.
 const GRIP_WIDTH: f32 = MIN_TOUCH;
+/// Diameter of the colour dot before a studio's name.
+const DOT: f32 = 12.0;
 
 /// What the user did with a studio row.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -154,7 +159,8 @@ fn studio_row(ui: &mut egui::Ui, studio: &Studio, row: Rect) -> (Option<RowActio
             .rect_filled(row.shrink2(HIGHLIGHT_INSET), HIGHLIGHT_CORNER, fill);
     }
     let mut action = None;
-    if name_area(ui, id, parts.name, name, dimmed) {
+    let dot = studio_colors::fill(studio.color, ui.visuals().dark_mode);
+    if name_area(ui, id, parts.name, name, dot, dimmed) {
         action = Some(RowAction::Open);
     }
     let edit = t!("studio.edit_label", name = name);
@@ -170,9 +176,9 @@ fn studio_row(ui: &mut egui::Ui, studio: &Studio, row: Rect) -> (Option<RowActio
     (action, grip)
 }
 
-/// The studio's name as a button over `rect`, truncated with "…", in the weak text colour when `dimmed`; returns
-/// whether it was activated.
-fn name_area(ui: &egui::Ui, id: Id, rect: Rect, name: &str, dimmed: bool) -> bool {
+/// The studio's colour dot (`dot`) and name as a button over `rect`, the name truncated with "…"; when `dimmed`, the
+/// dot at half opacity and the name in the weak text colour. Returns whether it was activated.
+fn name_area(ui: &egui::Ui, id: Id, rect: Rect, name: &str, dot: Color32, dimmed: bool) -> bool {
     let response = ui.interact(rect, id, Sense::click());
     response.widget_info(|| WidgetInfo::labeled(Role::Button, ui.is_enabled(), name));
     keep_focus_in_view(&response);
@@ -182,7 +188,10 @@ fn name_area(ui: &egui::Ui, id: Id, rect: Rect, name: &str, dimmed: bool) -> boo
             ui.painter()
                 .rect_filled(rect.shrink2(HIGHLIGHT_INSET), HIGHLIGHT_CORNER, visuals.weak_bg_fill);
         }
-        let width = (rect.width() - 2.0 * TEXT_INDENT).max(0.0);
+        let (center, left) = leading_slot(ui, rect.left() + TEXT_INDENT, rect.center().y);
+        let dot = if dimmed { dot.gamma_multiply(0.5) } else { dot };
+        studio_colors::dot(ui.painter(), center, DOT, dot);
+        let width = (rect.right() - TEXT_INDENT - left).max(0.0);
         let galley = WidgetText::from(name).into_galley(ui, Some(TextWrapMode::Truncate), width, TextStyle::Button);
         let top = rect.center().y - galley.size().y / 2.0;
         let color = if dimmed {
@@ -190,7 +199,7 @@ fn name_area(ui: &egui::Ui, id: Id, rect: Rect, name: &str, dimmed: bool) -> boo
         } else {
             visuals.text_color()
         };
-        ui.painter().galley(pos2(rect.left() + TEXT_INDENT, top), galley, color);
+        ui.painter().galley(pos2(left, top), galley, color);
     }
     response.clicked()
 }
@@ -231,15 +240,13 @@ fn add_row(ui: &egui::Ui, row: Rect) -> bool {
             ui.painter()
                 .rect_filled(row.shrink2(HIGHLIGHT_INSET), HIGHLIGHT_CORNER, hover);
         }
-        let shown = format!("{PLUS}  {text}");
-        let width = (row.width() - 2.0 * TEXT_INDENT).max(0.0);
-        let galley = WidgetText::from(shown).into_galley(ui, Some(TextWrapMode::Truncate), width, TextStyle::Button);
+        let accent = ui.visuals().hyperlink_color;
+        let (center, left) = leading_slot(ui, row.left() + TEXT_INDENT, row.center().y);
+        plus(ui, center, accent);
+        let width = (row.right() - TEXT_INDENT - left).max(0.0);
+        let galley = WidgetText::from(&*text).into_galley(ui, Some(TextWrapMode::Truncate), width, TextStyle::Button);
         let top = row.center().y - galley.size().y / 2.0;
-        ui.painter().galley(
-            pos2(row.left() + TEXT_INDENT, top),
-            galley,
-            ui.visuals().hyperlink_color,
-        );
+        ui.painter().galley(pos2(left, top), galley, accent);
     }
     response.clicked()
 }

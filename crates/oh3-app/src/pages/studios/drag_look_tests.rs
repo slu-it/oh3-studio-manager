@@ -3,10 +3,13 @@
 use super::drag_support::{Target, centre, insertion_lines, move_to, pointer_button, press_and_move, three};
 use super::tests::{content_text, filled_in_content, theme};
 use crate::app::OH3App;
+use crate::studio_colors;
 use crate::style::HIGHLIGHT_INSET;
-use crate::test_support::content_button;
+use crate::style::SIDEBAR_WIDTH;
+use crate::test_support::{content_button, filled_circles};
 use egui::Rect;
 use egui_kittest::Harness;
+use oh3_core::StudioColor;
 use rstest::rstest;
 
 // The insertion line.
@@ -89,7 +92,7 @@ fn the_line_is_gone_from_the_drop_frame_on() {
 #[rstest]
 #[case::dark(egui::Theme::Dark)]
 #[case::light(egui::Theme::Light)]
-fn the_dragged_row_is_filled_and_its_name_dimmed(#[case] which: egui::Theme) {
+fn the_dragged_row_is_filled_and_its_name_and_dot_dimmed(#[case] which: egui::Theme) {
     let (mut harness, _worker) = three();
     let visuals = theme(&mut harness, which);
     let fill = visuals.widgets.hovered.weak_bg_fill;
@@ -109,6 +112,20 @@ fn the_dragged_row_is_filled_and_its_name_dimmed(#[case] which: egui::Theme) {
     assert_eq!(filled, [row]);
     assert_eq!(content_text(&harness, "C").color, visuals.weak_text_color());
     assert_eq!(content_text(&harness, "A").color, normal, "another row");
+    // The studios are blue: C's dot at half opacity, A's and B's as they are.
+    let blue = studio_colors::fill(StudioColor::Blue, visuals.dark_mode);
+    let dot_y = |circles: Vec<(egui::Pos2, f32)>| -> Vec<f32> {
+        circles
+            .into_iter()
+            .filter(|(centre, _)| centre.x >= SIDEBAR_WIDTH)
+            .map(|(centre, _)| centre.y)
+            .collect()
+    };
+    assert_eq!(
+        dot_y(filled_circles(&harness, blue.gamma_multiply(0.5))),
+        [name.center().y]
+    );
+    assert_eq!(dot_y(filled_circles(&harness, blue)).len(), 2, "A's and B's dots");
     pointer_button(&mut harness, to, false);
     assert_eq!(content_text(&harness, "C").color, normal, "after the drop");
 }

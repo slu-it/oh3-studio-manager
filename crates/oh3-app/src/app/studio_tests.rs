@@ -92,7 +92,10 @@ fn the_add_rows_text_is_indented_like_a_studio_and_its_plus_centred_on_the_dot()
     let name = sidebar_texts(&harness, "A");
     let plus = sidebar_texts(&harness, egui_phosphor::regular::PLUS);
     let dark = harness.ctx.global_style().visuals.dark_mode;
-    let dots = filled_circles(&harness, crate::studio_colors::fill(StudioColor::Blue, dark));
+    let dots: Vec<_> = filled_circles(&harness, crate::studio_colors::fill(StudioColor::Blue, dark))
+        .into_iter()
+        .filter(|(centre, _)| centre.x < SIDEBAR_WIDTH)
+        .collect();
 
     assert_eq!(
         (text.len(), name.len(), plus.len(), dots.len()),
