@@ -140,8 +140,16 @@ fn studio_row(ui: &mut egui::Ui, studio: &Studio, row: Rect) -> (Option<RowActio
     let parts = Parts::of(row);
     let id = ui.scope_id().with(("studio row", studio.id));
     let name = studio.name.as_str();
+    let grip_id = id.with("grip");
+    // While its grip is dragged the row stays in place, dimmed: filled like a hovered row, its name weak.
+    let dimmed = ui.ctx().is_being_dragged(grip_id);
+    if dimmed {
+        let fill = ui.visuals().widgets.hovered.weak_bg_fill;
+        ui.painter()
+            .rect_filled(row.shrink2(HIGHLIGHT_INSET), HIGHLIGHT_CORNER, fill);
+    }
     let mut action = None;
-    if name_area(ui, id, parts.name, name) {
+    if name_area(ui, id, parts.name, name, dimmed) {
         action = Some(RowAction::Open);
     }
     let edit = t!("studio.edit_label", name = name);
@@ -153,12 +161,13 @@ fn studio_row(ui: &mut egui::Ui, studio: &Studio, row: Rect) -> (Option<RowActio
     if icon_button(ui, id.with("delete"), parts.delete, TRASH, Some(red), &delete) {
         action = Some(RowAction::Delete);
     }
-    let grip = drag::grip(ui, id.with("grip"), parts.grip, name);
+    let grip = drag::grip(ui, grip_id, parts.grip, name);
     (action, grip)
 }
 
-/// The studio's name as a button over `rect`, truncated with "…"; returns whether it was activated.
-fn name_area(ui: &egui::Ui, id: Id, rect: Rect, name: &str) -> bool {
+/// The studio's name as a button over `rect`, truncated with "…", in the weak text colour when `dimmed`; returns
+/// whether it was activated.
+fn name_area(ui: &egui::Ui, id: Id, rect: Rect, name: &str, dimmed: bool) -> bool {
     let response = ui.interact(rect, id, Sense::click());
     response.widget_info(|| WidgetInfo::labeled(Role::Button, ui.is_enabled(), name));
     keep_focus_in_view(&response);
@@ -171,8 +180,12 @@ fn name_area(ui: &egui::Ui, id: Id, rect: Rect, name: &str) -> bool {
         let width = (rect.width() - 2.0 * TEXT_INDENT).max(0.0);
         let galley = WidgetText::from(name).into_galley(ui, Some(TextWrapMode::Truncate), width, TextStyle::Button);
         let top = rect.center().y - galley.size().y / 2.0;
-        ui.painter()
-            .galley(pos2(rect.left() + TEXT_INDENT, top), galley, visuals.text_color());
+        let color = if dimmed {
+            ui.visuals().weak_text_color()
+        } else {
+            visuals.text_color()
+        };
+        ui.painter().galley(pos2(rect.left() + TEXT_INDENT, top), galley, color);
     }
     response.clicked()
 }

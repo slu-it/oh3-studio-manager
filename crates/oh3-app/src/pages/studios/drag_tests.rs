@@ -1,10 +1,10 @@
 //! View tests of reordering studios by dragging a row's grip, on the whole app.
 
-use super::tests::{content_texts, heading, page_with, shapes, studio, theme};
+use super::tests::{content_text, content_texts, filled, heading, page_with, shapes, studio, theme};
 use crate::app::{OH3App, content_button, sidebar_button};
 use crate::store::{FakeWorker, StoreCommand, StoreEvent};
-use crate::style::{MIN_TOUCH, SIDEBAR_WIDTH};
-use egui::Pos2;
+use crate::style::{HIGHLIGHT_INSET, MIN_TOUCH, SIDEBAR_WIDTH};
+use egui::{Pos2, Rect};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
 use egui_phosphor::regular::DOTS_SIX_VERTICAL;
@@ -275,6 +275,7 @@ fn a_drag_whose_release_was_lost_never_drops_on_a_later_click(#[case] focus_lost
     harness.run();
     press(&mut harness, b, true);
     assert_eq!(insertion_lines(&harness), [], "line after the new press");
+    assert!(!is_dimmed(&harness, "C"), "dimmed after the new press");
     press(&mut harness, b, false);
 
     assert_eq!(worker.commands(), []);
@@ -287,10 +288,12 @@ fn losing_the_window_focus_cancels_the_drag() {
     let grip = centre(&harness, "C verschieben");
     let to = Target::UpperHalf("A").pos(&harness, grip.x);
     press_and_move(&mut harness, grip, to);
+    assert!(is_dimmed(&harness, "C"), "while dragging");
 
     harness.event(egui::Event::WindowFocused(false));
     harness.run();
     assert_eq!(insertion_lines(&harness), [], "line after the focus loss");
+    assert!(!is_dimmed(&harness, "C"), "dimmed after the focus loss");
     press(&mut harness, to, false);
 
     assert_eq!(worker.commands(), []);
@@ -485,4 +488,39 @@ fn the_line_is_gone_from_the_drop_frame_on() {
     harness.step(); // only the frame with the release
 
     assert_eq!(insertion_lines(&harness), []);
+}
+
+// The lifted look: the dragged row stays in place, dimmed.
+
+/// Whether the row of the studio `name` is filled as the dragged row: with the hover highlight's colour, inset.
+fn is_dimmed(harness: &Harness<'static, OH3App>, name: &str) -> bool {
+    let fill = harness.ctx.global_style().visuals.widgets.hovered.weak_bg_fill;
+    let grip = content_button(harness, &format!("{name} verschieben")).rect();
+    let name = content_button(harness, name).rect();
+    let row = Rect::from_min_max(name.min, grip.max).shrink2(HIGHLIGHT_INSET);
+    filled(harness, fill).iter().any(|(rect, _)| *rect == row)
+}
+
+#[rstest]
+#[case::dark(egui::Theme::Dark)]
+#[case::light(egui::Theme::Light)]
+fn the_dragged_row_is_filled_and_its_name_dimmed(#[case] which: egui::Theme) {
+    let (mut harness, _worker) = three();
+    let visuals = theme(&mut harness, which);
+    let fill = visuals.widgets.hovered.weak_bg_fill;
+    let grip = content_button(&harness, "C verschieben").rect();
+    let name = content_button(&harness, "C").rect();
+    let row = Rect::from_min_max(name.min, grip.max).shrink2(HIGHLIGHT_INSET);
+    let to = Target::UpperHalf("A").pos(&harness, grip.center().x);
+    let normal = content_text(&harness, "C").color;
+    assert_ne!(normal, visuals.weak_text_color());
+
+    press_and_move(&mut harness, grip.center(), to);
+
+    let filled: Vec<_> = filled(&harness, fill).into_iter().map(|(rect, _)| rect).collect();
+    assert_eq!(filled, [row]);
+    assert_eq!(content_text(&harness, "C").color, visuals.weak_text_color());
+    assert_eq!(content_text(&harness, "A").color, normal, "another row");
+    press(&mut harness, to, false);
+    assert_eq!(content_text(&harness, "C").color, normal, "after the drop");
 }
