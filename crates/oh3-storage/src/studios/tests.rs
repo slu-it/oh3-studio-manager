@@ -302,15 +302,23 @@ fn updating_an_unknown_studio_fails_and_changes_nothing() {
     assert_eq!(db.studios().unwrap(), [a]);
 }
 
+/// Every colour passes the table's CHECK and reads back as itself; a typo in one of the CHECK's keys fails here.
 #[test]
-fn an_added_studio_keeps_its_colour() {
+fn an_added_studio_keeps_its_colour_for_every_colour() {
     let tmp = tempfile::tempdir().unwrap();
     let db = open(&tmp);
 
-    let added = db.add_studio(&name("A"), StudioColor::Green).unwrap();
+    let results: Vec<(StudioColor, Result<Studio, StorageError>)> = StudioColor::ALL
+        .into_iter()
+        .map(|color| (color, db.add_studio(&name(color.key()), color)))
+        .collect();
 
-    assert_eq!(added.color, StudioColor::Green);
-    assert_eq!(db.studios().unwrap(), [added]);
+    let refused: Vec<StudioColor> = results.iter().filter(|(_, r)| r.is_err()).map(|(c, _)| *c).collect();
+    assert_eq!(refused, [], "colours the table refused");
+    let added: Vec<Studio> = results.into_iter().filter_map(|(_, r)| r.ok()).collect();
+    let colors: Vec<StudioColor> = added.iter().map(|studio| studio.color).collect();
+    assert_eq!(colors, StudioColor::ALL);
+    assert_eq!(db.studios().unwrap(), added);
 }
 
 #[rstest]
