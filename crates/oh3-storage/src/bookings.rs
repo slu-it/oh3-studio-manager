@@ -237,4 +237,6 @@ impl Database {
 }
 
 #[cfg(test)]
+mod rebuild_tests;
+#[cfg(test)]
 mod tests;

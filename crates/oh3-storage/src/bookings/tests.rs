@@ -11,11 +11,11 @@ use rusqlite::types::Value;
 use super::BOOKINGS_IN;
 use crate::{Database, StorageError};
 
-fn open(dir: &tempfile::TempDir) -> Database {
+pub(super) fn open(dir: &tempfile::TempDir) -> Database {
     Database::open_in(dir.path()).unwrap()
 }
 
-fn add_studio(db: &Database, text: &str) -> StudioId {
+pub(super) fn add_studio(db: &Database, text: &str) -> StudioId {
     db.add_studio(&StudioName::parse(text).unwrap(), StudioColor::Blue)
         .unwrap()
         .id
@@ -180,7 +180,7 @@ fn full_details() -> BookingDetails {
     .unwrap()
 }
 
-fn new_booking(studio: StudioId, kind: Option<BookingTypeId>, time: TimeRange) -> NewBooking {
+pub(super) fn new_booking(studio: StudioId, kind: Option<BookingTypeId>, time: TimeRange) -> NewBooking {
     NewBooking {
         studio,
         kind,
@@ -190,7 +190,7 @@ fn new_booking(studio: StudioId, kind: Option<BookingTypeId>, time: TimeRange) -
 }
 
 /// The whole of 2026 and a bit, so it holds every booking of these tests.
-fn everything() -> TimeRange {
+pub(super) fn everything() -> TimeRange {
     range("2025-12-01T00:00:00Z", "2027-02-01T00:00:00Z")
 }
 
@@ -372,7 +372,7 @@ fn a_stored_booking_breaking_the_rules_is_an_error_naming_it(
     );
 }
 
-fn ten_to_eleven() -> TimeRange {
+pub(super) fn ten_to_eleven() -> TimeRange {
     range("2026-03-30T10:00:00Z", "2026-03-30T11:00:00Z")
 }
 

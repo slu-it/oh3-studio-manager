@@ -7,6 +7,23 @@ use rusqlite::{Connection, TransactionBehavior};
 use crate::StorageError;
 
 /// The app's schema migrations, oldest first. Append only: never edit or reorder an entry that was released.
+///
+/// The rebuild rule. A migration runs inside the migration transaction with `foreign_keys` ON, which it cannot switch
+/// off there. So references to other tables never have an `ON DELETE` (or `ON UPDATE`) action: dropping a table deletes
+/// its rows first, which would delete (`CASCADE`) or untype (`SET NULL`) every booking. A migration that rebuilds a
+/// referenced table (`studios`, `booking_types`), e.g. to change a CHECK, takes exactly these steps:
+/// 1. `PRAGMA defer_foreign_keys = ON;` as its first statement: the drop's violations are counted, and checked only
+///    at the commit (the pragma ends with the transaction);
+/// 2. `CREATE TABLE t_copy AS SELECT … FROM t;` a plain copy of the rows;
+/// 3. `DROP TABLE t;`
+/// 4. `CREATE TABLE t (…)` again under its own name, with the new definition;
+/// 5. `INSERT INTO t (…) SELECT … FROM t_copy;` which counts the violations down again;
+/// 6. `DROP TABLE t_copy;`
+///
+/// Never create `t_new` and rename it onto `t`: a rename does not count the violations down, so the commit fails
+/// (measured with SQLite 3.55.0). A rebuild that loses a referenced row fails at the commit too, and the whole run
+/// rolls back. Tests: `rebuilding_a_referenced_table_with_deferred_foreign_keys_keeps_the_bookings` and its neighbours
+/// in `bookings/rebuild_tests.rs`.
 pub(crate) const MIGRATIONS: &[&str] = &[
     // 1: studios. `id` is a UUIDv7 the app makes, stored as its 16 bytes (ADR 0011); typeof() too, because length()
     // counts the characters of a TEXT and the digits of an INTEGER. WITHOUT ROWID: the id is the primary key and the
@@ -30,8 +47,8 @@ pub(crate) const MIGRATIONS: &[&str] = &[
     // A booking lies within one Berlin day (ADR 0013), so it lasts at most 25 hours (90000 s, the fall-back day); the
     // range read (`bookings_in`) relies on that bound.
     // The text columns are checked by the app's rules (BookingDetails), not by SQL; reading checks them again.
-    // The references have no ON DELETE action, on purpose: see the rebuild rule above. Deleting a studio or a type
-    // deletes or untypes its bookings in the app's statement instead.
+    // The references have no ON DELETE action, on purpose: see the rebuild rule above. `delete_studio` and
+    // `delete_booking_type` delete or untype the bookings themselves, in their transaction.
     "CREATE TABLE booking_types (
         id BLOB PRIMARY KEY NOT NULL CHECK (typeof(id) = 'blob' AND length(id) = 16),
         name TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 50 AND instr(name, char(0)) = 0),
