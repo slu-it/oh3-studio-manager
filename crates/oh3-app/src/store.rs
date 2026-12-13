@@ -80,6 +80,53 @@ impl Store {
     }
 }
 
+#[cfg(test)]
+impl Store {
+    /// A store without a worker, for view tests: the [`FakeWorker`] holds the other channel ends, so a test pushes
+    /// events and reads the commands a view sent.
+    pub(crate) fn fake() -> (Store, FakeWorker) {
+        let (commands, command_rx) = mpsc::channel();
+        let (event_tx, events) = mpsc::channel();
+        let store = Store {
+            commands: Some(commands),
+            events,
+            worker: None,
+        };
+        (
+            store,
+            FakeWorker {
+                commands: command_rx,
+                events: event_tx,
+            },
+        )
+    }
+}
+
+/// The worker's side of a [`Store::fake`].
+// Behaves like the worker on the channel level because it holds the very channel ends `start` hands the worker (same
+// `mpsc::channel` calls, same `Store` fields): events reach `try_events`, commands sent with `send` arrive in order.
+// Checked by `fake_events_arrive_via_try_events` and `fake_sees_the_commands_sent`, which use the same `Store` calls as
+// the worker tests.
+#[cfg(test)]
+#[derive(Debug)]
+pub(crate) struct FakeWorker {
+    commands: mpsc::Receiver<StoreCommand>,
+    events: mpsc::Sender<StoreEvent>,
+}
+
+#[cfg(test)]
+impl FakeWorker {
+    /// Sends `event` as the worker would (without a notify: tests run the UI themselves).
+    pub(crate) fn emit(&self, event: StoreEvent) {
+        self.events.send(event).unwrap();
+    }
+
+    /// Drains the commands sent so far.
+    pub(crate) fn commands(&self) -> Vec<StoreCommand> {
+        self.commands.try_iter().collect()
+    }
+}
+
 /// Closes the command channel, so the worker ends after the commands already queued, and waits for it: a running write
 /// finishes before the app exits.
 impl Drop for Store {
@@ -366,5 +413,32 @@ mod tests {
 
         assert_eq!(received.len(), 3, "{received:?}");
         assert_eq!(signals.try_iter().count(), 0, "notify calls beyond the events");
+    }
+
+    #[test]
+    fn fake_events_arrive_via_try_events() {
+        let (store, worker) = Store::fake();
+        let failed = StoreEvent::Failed("x".to_owned());
+        let studios = StoreEvent::Studios(Vec::new());
+
+        worker.emit(failed.clone());
+        worker.emit(studios.clone());
+
+        assert_eq!(store.try_events(), vec![failed, studios]);
+        assert_eq!(store.try_events(), vec![]);
+    }
+
+    #[test]
+    fn fake_sees_the_commands_sent() {
+        let (store, worker) = Store::fake();
+
+        store.send(StoreCommand::Delete(StudioId(1)));
+        store.send(StoreCommand::Add(name("A")));
+
+        assert_eq!(
+            worker.commands(),
+            vec![StoreCommand::Delete(StudioId(1)), StoreCommand::Add(name("A"))]
+        );
+        assert_eq!(worker.commands(), vec![]);
     }
 }
