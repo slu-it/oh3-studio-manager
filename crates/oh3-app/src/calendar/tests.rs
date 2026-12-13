@@ -5,11 +5,12 @@ mod app;
 mod blocks;
 mod grid;
 mod month;
+mod zoom;
 
 use super::*;
 use crate::test_support::{coloured, id, kind};
 use egui::accesskit::Role;
-use egui::{Color32, Pos2, Rect, vec2};
+use egui::{Color32, Pos2, Rect, pos2, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable};
 use jiff::civil::date;

@@ -157,6 +157,19 @@ fn the_centre_hour_offset_stays_in_the_scroll_range(#[case] hour: f32, #[case] e
     assert_eq!(offset_for_centre(hour, 40.0, 700.0), expected);
 }
 
+#[rstest]
+#[case::free(6.0, 100.0, 140.0)]
+#[case::at_the_top_edge(6.0, 0.0, 240.0)]
+#[case::clamped_to_the_start(2.0, 100.0, 0.0)]
+#[case::clamped_to_the_end(22.0, 100.0, 24.0 * 40.0 - 700.0)]
+fn the_anchor_offset_puts_the_hour_where_the_pointer_is_and_stays_in_the_scroll_range(
+    #[case] hour: f32,
+    #[case] from_top: f32,
+    #[case] expected: f32,
+) {
+    assert_eq!(offset_for_anchor(hour, from_top, 40.0, 700.0), expected);
+}
+
 #[test]
 fn zooming_in_keeps_the_hour_in_the_middle_of_the_body() {
     let (body, before) = (700.0, 50.0);

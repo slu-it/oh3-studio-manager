@@ -6,6 +6,7 @@ pub(crate) mod format;
 pub(crate) mod grid;
 pub(crate) mod month;
 mod toolbar;
+mod zoom;
 
 use std::time::Duration;
 
@@ -19,7 +20,7 @@ use oh3_core::{
 use grid::{Geometry, Grid};
 use toolbar::ToolbarAction;
 
-use crate::style::MIN_STUDIO_COLUMN;
+use crate::style::{CALENDAR_HEADER_HEIGHT, MIN_STUDIO_COLUMN};
 
 /// Whose bookings the calendar shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -66,6 +67,11 @@ enum ScrollTo {
     Top(f32),
     /// This hour in the middle of the body.
     Centre(f32),
+    /// A zoom frame around the pointer: this hour `from_top` points below the body's top at once, as far as the last
+    /// frame's scroll range reaches, then `Anchor` in the next frame for what the range did not allow.
+    Zoomed { hour: f32, from_top: f32 },
+    /// This hour `from_top` points below the body's top.
+    Anchor { hour: f32, from_top: f32 },
     /// This hour in the middle of the body, from the next frame on: the zoom changes the content's height, and the
     /// scroll area bounds an offset by the last frame's height (an offset past it would spring back).
     CentreAfterZoom(f32),
@@ -80,6 +86,8 @@ pub(crate) struct State {
     span: HourSpan,
     /// The zoom of the month view.
     weeks: MonthWeeks,
+    /// The zoom factor of a pinch in the month view that has not yet made a step.
+    month_zoom: f32,
     /// Set for one frame after a change of what is shown or of the zoom.
     scroll: Option<ScrollTo>,
     /// What was shown in the last frame; `None` after a frame without the calendar.
@@ -97,6 +105,7 @@ impl State {
             view: CalendarView::new(mode, today),
             span,
             weeks,
+            month_zoom: 1.0,
             scroll: None,
             last_shown: None,
             last_offset: 0.0,
@@ -130,6 +139,26 @@ impl State {
         let middle = grid::centre_hour(self.last_offset, self.last_hour_height, self.last_body_height);
         self.span = span;
         self.scroll = Some(ScrollTo::CentreAfterZoom(middle));
+    }
+
+    /// Takes in a pinch or Ctrl/Cmd+scroll of `delta` (above 1 zooms in) with the pointer `from_top` points below the
+    /// top of the body: the day and week views zoom around the hour under it, the month steps its weeks.
+    fn pinch(&mut self, delta: f32, from_top: f32) {
+        if self.view.mode == CalendarMode::Month {
+            (self.month_zoom, self.weeks) = zoom::step_weeks(self.month_zoom, self.weeks, delta);
+            return;
+        }
+        let span = self.span.scaled(delta);
+        if span == self.span {
+            return;
+        }
+        // An anchor not yet applied (the zoom goes on over several frames) is the hour to keep, not the last frame's.
+        let hour = match self.scroll {
+            Some(ScrollTo::Zoomed { hour, .. } | ScrollTo::Anchor { hour, .. }) => hour,
+            _ => zoom::hour_at(self.last_offset, self.last_hour_height, from_top),
+        };
+        self.span = span;
+        self.scroll = Some(ScrollTo::Zoomed { hour, from_top });
     }
 
     /// Takes in a click of the toolbar on `today`; returns the action it reports to the app, if any.
@@ -183,19 +212,40 @@ pub(crate) fn show(
     let mut action =
         toolbar::show(ui, state.view, !data.studios.is_empty()).and_then(|clicked| state.apply(clicked, today));
     state.note_shown(scope);
+    let screen = ui.available_rect_before_wrap();
+    if let Some(pointer) = ui
+        .input(|input| input.pointer.hover_pos())
+        .filter(|at| screen.contains(*at))
+    {
+        let delta = ui.input(egui::InputState::zoom_delta);
+        if (delta - 1.0).abs() <= f32::EPSILON {
+            state.month_zoom = 1.0;
+        } else {
+            state.pinch(delta, (pointer.y - screen.top() - CALENDAR_HEADER_HEIGHT).max(0.0));
+        }
+    }
     if state.view.mode == CalendarMode::Month {
         return show_month(ui, state, scope, data, today, action);
     }
     let columns = grid::columns(scope, state.view, data.studios);
     let studio_headers = scope == Scope::Combined && state.view.mode == CalendarMode::Day;
     let min_column = if studio_headers { MIN_STUDIO_COLUMN } else { 0.0 };
-    let screen = ui.available_rect_before_wrap();
     let viewport = screen.size();
     let geometry = Geometry::new(viewport, columns.len(), min_column, state.span);
     let body = grid::body_height(viewport.y);
     let scroll_to = match state.scroll.take() {
         Some(ScrollTo::Top(hour)) => Some(grid::offset_for_top(hour, geometry.hour_height, body)),
         Some(ScrollTo::Centre(hour)) => Some(grid::offset_for_centre(hour, geometry.hour_height, body)),
+        Some(ScrollTo::Anchor { hour, from_top }) => {
+            Some(grid::offset_for_anchor(hour, from_top, geometry.hour_height, body))
+        }
+        Some(ScrollTo::Zoomed { hour, from_top }) => {
+            state.scroll = Some(ScrollTo::Anchor { hour, from_top });
+            ui.ctx().request_repaint();
+            // The scroll area bounds the offset by the last frame's content.
+            let reach = grid::max_offset(state.last_hour_height, state.last_body_height);
+            Some(grid::offset_for_anchor(hour, from_top, geometry.hour_height, body).min(reach))
+        }
         Some(ScrollTo::CentreAfterZoom(hour)) => {
             state.scroll = Some(ScrollTo::Centre(hour));
             ui.ctx().request_repaint();

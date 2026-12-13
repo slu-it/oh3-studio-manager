@@ -138,9 +138,19 @@ pub(crate) fn offset_for_centre(hour: f32, hour_height: f32, body_height: f32) -
     clamp_offset(hour * hour_height - body_height / 2.0, hour_height, body_height)
 }
 
+/// The vertical scroll offset that puts `hour` `from_top` points below the top of the body, within the scroll range.
+pub(crate) fn offset_for_anchor(hour: f32, from_top: f32, hour_height: f32, body_height: f32) -> f32 {
+    clamp_offset(hour * hour_height - from_top, hour_height, body_height)
+}
+
 /// `offset` within the scroll range of a day of `hour_height` hours in a body `body_height` tall.
 fn clamp_offset(offset: f32, hour_height: f32, body_height: f32) -> f32 {
-    offset.clamp(0.0, (DAY_HOURS * hour_height - body_height).max(0.0))
+    offset.clamp(0.0, max_offset(hour_height, body_height))
+}
+
+/// The largest vertical scroll offset of a day of `hour_height` hours in a body `body_height` tall.
+pub(crate) fn max_offset(hour_height: f32, body_height: f32) -> f32 {
+    (DAY_HOURS * hour_height - body_height).max(0.0)
 }
 
 /// A column count or index as a coordinate factor; a calendar never has anywhere near 65 535 columns.
