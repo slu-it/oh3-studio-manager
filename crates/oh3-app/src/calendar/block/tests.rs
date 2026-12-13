@@ -91,22 +91,27 @@ fn stripes_rise_at_45_degrees_spacing_apart_and_cover_the_block() {
     for pair in sums.windows(2) {
         assert!((pair[1] - pair[0] - step).abs() < 1e-3, "{sums:?}");
     }
-    assert!(
-        sums[0] <= rect.left() + rect.top(),
-        "starts after the top left corner: {sums:?}"
-    );
-    assert!(
-        sums[sums.len() - 1] + step > rect.right() + rect.bottom(),
-        "ends before the bottom right corner: {sums:?}"
-    );
+    // The first line goes through the top left corner, the last within a step past the bottom right one.
+    assert!((sums[0] - (rect.left() + rect.top())).abs() < 1e-3, "{sums:?}");
+    let last = sums[sums.len() - 1];
+    let corner = rect.right() + rect.bottom();
+    assert!(last >= corner - step && last < corner + step, "{sums:?}");
 }
 
 #[test]
 fn the_stripe_colour_is_a_quarter_toward_the_mark() {
     let fill = Color32::from_rgb(0, 100, 200);
 
-    assert_eq!(
-        stripe_color(fill, Color32::WHITE),
-        fill.lerp_to_gamma(Color32::WHITE, 0.25)
-    );
+    // A quarter of the way per channel, rounded: 0 → 64 (63.75), 100 → 139 (138.75), 200 → 214 (213.75).
+    assert_eq!(stripe_color(fill, Color32::WHITE), Color32::from_rgb(64, 139, 214));
+}
+
+#[test]
+fn no_stripe_lies_a_whole_step_past_the_bottom_right_corner() {
+    // A rect whose corner sums are whole steps apart, added up the way the stripes are: the line one step past the
+    // bottom right corner would touch nothing.
+    let step = 8.0 * std::f32::consts::SQRT_2;
+    let rect = Rect::from_min_max(pos2(0.0, 0.0), pos2(step + step, step));
+
+    assert_eq!(stripes(rect, 8.0).len(), 4);
 }

@@ -60,6 +60,12 @@ impl Fixture {
         self
     }
 
+    /// The zoom: `hours` fill the body.
+    pub(super) fn span(mut self, hours: f32) -> Fixture {
+        self.state = State::new(self.state.mode(), HourSpan::from_stored(hours), TODAY);
+        self
+    }
+
     pub(super) fn scope(mut self, scope: Scope) -> Fixture {
         self.scope = scope;
         self

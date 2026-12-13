@@ -78,18 +78,23 @@ fn a_bookings_fill_is_its_studios_colour_with_round_corners() {
     );
 }
 
+/// A title wider than a day column of the week, of narrow letters so the cut lands within a few points of the width.
+const LONG_TITLE: &str = "Illi, Lili, Lilli, Ilil, Lill, Illi, Lili, Lilli, Ilil, Lill, Illi, Lili, Lilli";
+
 #[test]
 fn a_blocks_lines_are_its_type_its_text_and_its_time_in_the_mark_colour() {
     let harness = Fixture::new()
-        .bookings(vec![booking(1, 1, TODAY, "10:00", "13:00", "Shooting", Some(1))])
+        .bookings(vec![booking(1, 1, TODAY, "10:00", "13:00", LONG_TITLE, Some(1))])
         .harness("de");
-    let rect = block(&harness, "Shooting, 10:00–13:00, A, Event");
+    let rect = block(&harness, &format!("{LONG_TITLE}, 10:00–13:00, A, Event"));
     let mark = contrast_mark(fill(StudioColor::Blue, dark(&harness)));
 
-    let lines = ["Event", "Shooting", "10:00–13:00"].map(|text| painted_one(&harness, text));
+    // The title is wider than the column and truncated inside the padding.
+    let lines = ["Event", LONG_TITLE, "10:00–13:00"].map(|text| painted_one(&harness, text));
 
+    let inside = rect.shrink2(block::TEXT_PADDING);
     for (text, color, _) in &lines {
-        assert!(rect.contains_rect(*text), "{text:?} outside {rect:?}");
+        assert!(inside.contains_rect(*text), "{text:?} outside {inside:?}");
         assert_eq!(*color, mark);
     }
     assert!(
@@ -127,6 +132,31 @@ fn a_short_block_shows_only_what_fits_inside_it() {
 
     assert!(rect.contains_rect(clip), "{clip:?} reaches out of {rect:?}");
     assert!(painted(&harness, "10:00–10:15").is_empty(), "the time does not fit");
+}
+
+// The block is an hour tall at a zoom that makes it `room` points taller than its padded title and time need: the
+// time shows only when it fits above the bottom padding as well.
+#[rstest::rstest]
+#[case::fits(1.0, true)]
+#[case::only_without_the_bottom_padding(-1.0, false)]
+fn the_time_shows_only_when_it_fits_above_the_bottom_padding(#[case] room: f32, #[case] shown: bool) {
+    let shooting = || vec![booking(1, 1, TODAY, "10:00", "11:00", "Shooting", None)];
+    let tall = Fixture::new().bookings(shooting()).harness("de");
+    let title = painted_one(&tall, "Shooting").0.height();
+    let time = painted_one(&tall, "10:00–11:00").0.height();
+    let body = tall.state().state.hour_height() * HourSpan::default().hours();
+    let need = block::TEXT_PADDING.y + title + time + block::TEXT_PADDING.y;
+    // The block is the hour less its inset at the top and the bottom.
+    let hour_height = need + room + 2.0 * crate::style::BLOCK_INSET;
+
+    let harness = Fixture::new()
+        .span(body / hour_height)
+        .bookings(shooting())
+        .harness("de");
+
+    let rect = block(&harness, "Shooting, 10:00–11:00, A");
+    assert!((rect.height() - need - room).abs() < 0.1, "{rect:?}, need {need}");
+    assert_eq!(painted(&harness, "10:00–11:00").len(), usize::from(shown));
 }
 
 #[test]

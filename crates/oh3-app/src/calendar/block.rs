@@ -9,7 +9,7 @@ use crate::studio_colors::contrast_mark;
 use crate::style::{BLOCK_CORNER, STRIPE_SPACING, STRIPE_WIDTH};
 
 /// Space between a block's edges and its text.
-const TEXT_PADDING: egui::Vec2 = egui::vec2(4.0, 2.0);
+pub(crate) const TEXT_PADDING: egui::Vec2 = egui::vec2(4.0, 2.0);
 
 /// One booking's block as the grid places it.
 #[derive(Debug)]
@@ -57,9 +57,9 @@ pub(crate) fn show(ui: &egui::Ui, id: Id, block: &Block<'_>) -> egui::Response {
         }
     }
     let text_painter = painter.with_clip_rect(block.rect.intersect(painter.clip_rect()));
-    let width = (block.rect.width() - 2.0 * TEXT_PADDING.x).max(0.0);
-    let left = block.rect.left() + TEXT_PADDING.x;
-    let mut top = block.rect.top() + TEXT_PADDING.y;
+    let text_rect = block.rect.shrink2(TEXT_PADDING);
+    let (left, width) = (text_rect.left(), text_rect.width().max(0.0));
+    let mut top = text_rect.top();
     let lines = [(block.kind, TextStyle::Small), (block.main, TextStyle::Body)];
     for (text, style) in lines {
         let Some(text) = text else { continue };
@@ -73,7 +73,7 @@ pub(crate) fn show(ui: &egui::Ui, id: Id, block: &Block<'_>) -> egui::Response {
     }
     let time =
         WidgetText::from(block.time.as_str()).into_galley(ui, Some(TextWrapMode::Truncate), width, TextStyle::Small);
-    if top + time.size().y <= block.rect.bottom() - TEXT_PADDING.y {
+    if top + time.size().y <= text_rect.bottom() {
         text_painter.galley(pos2(left, top), time, mark);
     }
     if response.has_focus() {
