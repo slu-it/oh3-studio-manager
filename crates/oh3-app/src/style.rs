@@ -31,6 +31,16 @@ pub(crate) fn sidebar_fill(visuals: &egui::Visuals) -> egui::Color32 {
     visuals.panel_fill.lerp_to_gamma(visuals.text_color(), SIDEBAR_TINT)
 }
 
+/// The colour of destructive actions and error accents (Delete, the error banner): iOS-like system red, one value per
+/// theme, softer than egui's pure `error_fg_color` and readable on both panel colours.
+pub(crate) fn destructive(visuals: &egui::Visuals) -> egui::Color32 {
+    if visuals.dark_mode {
+        egui::Color32::from_rgb(255, 69, 58)
+    } else {
+        egui::Color32::from_rgb(255, 59, 48)
+    }
+}
+
 /// Applies the touch-ready style to both themes and installs the Phosphor icon font. Called once at startup; view
 /// tests call it the same way.
 pub(crate) fn apply(ctx: &egui::Context) {
@@ -82,6 +92,18 @@ mod tests {
             );
             assert_eq!(style.spacing.interact_size, vec2(MIN_TOUCH, MIN_TOUCH), "{theme:?}");
         }
+    }
+
+    #[test]
+    fn destructive_is_the_system_red_of_the_theme() {
+        assert_eq!(
+            destructive(&egui::Visuals::dark()),
+            egui::Color32::from_rgb(255, 69, 58)
+        );
+        assert_eq!(
+            destructive(&egui::Visuals::light()),
+            egui::Color32::from_rgb(255, 59, 48)
+        );
     }
 
     #[test]
