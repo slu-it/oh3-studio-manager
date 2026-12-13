@@ -7,7 +7,9 @@ description: Run a round of work packages through implementer and reviewer subag
 
 ## Order per package
 brief → `implementer` in a worktree (`isolation: "worktree"`) → `reviewer` → fixes by the same implementer
-(SendMessage) → final mutation run → merge. After each merged package that changes what the user sees: a real-app
+(SendMessage) → after "Merge: yes", the window-test mutation run if the brief asked for one → merge. Mutation runs are
+bounded (implementer.md step 6): one over the diff, one rerun of the survivors' files, fixes only over the fixes.
+Leftovers the reviewer cannot kill with a named test are listed as known gaps in the round report, never rerun. After each merged package that changes what the user sees: a real-app
 check (`run-app.sh`, screenshots in both themes, looked at). After the last package: a cross-package review,
 `full-build.sh`, a last real-app check, then remove the worktrees (never before the gate is green).
 
@@ -33,7 +35,8 @@ timing its tests pin down; a design gap a better brief cannot close; a package t
 3. Signatures and behaviour of new API, incl. which thread it runs on. External tools' behaviour as measured.
 4. Tests per behaviour with their level; the function to extract from a widget; existing test files to extend; the
    input on which only each new guard decides; the failing-on-master test for a fix; hostile inputs.
-5. Test targets beyond `verify.sh --changed`.
+5. Test targets beyond `verify.sh --changed`; whether the package needs the window-test mutation run (wiring only
+   window tests reach).
 6. Docs to update, 7. docs to read (with sections), so it skips the index.
 8. Base commit: paste the output of `git rev-parse master`, never type a hash. Its display number (ADR 0006) and its
    scratch folder (`<session scratchpad>/<package>`), both named explicitly. Worktrees share the target dir: after
@@ -59,5 +62,6 @@ If the autosquash conflicts: abort, soft-reset to `master` and regroup into logi
 HEAD` must stay empty.
 
 ## Housekeeping
-When an agent reports: list its leftover processes (`ps -eo pid,etime,comm | grep -E 'cargo|rustc|oh3'`) and stop
-them. In the round report: Sonnet/Opus counts, Nits dropped, what was not verified, timings per package.
+When an agent reports: list its leftover processes (`ps -eo pid,etime,comm | grep -E 'cargo|rustc|oh3|Xvfb'`) and stop
+them. In the round report: Sonnet/Opus counts, Nits dropped, what was not verified, timings per package with their
+mutation minutes (the `minutes=` lines).

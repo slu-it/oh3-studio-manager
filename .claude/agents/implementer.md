@@ -23,9 +23,15 @@ Process:
 4. Commit: small commits, one logical step each, imperative subject, each compiling with its tests. No attribution.
 5. Review fixes: `fixup!` commits that autosquash cleanly onto the base. Check on a throwaway branch
    (`GIT_SEQUENCE_EDITOR=: git rebase -i --autosquash <base>`, then `git diff <your branch> <throwaway>` is empty).
-6. Mutation run: `.claude/scripts/mutation-check.sh --base <base commit> --detach` prints `run=<dir>`; then
-   `--wait <dir>` until it is done (exit 5 means still running: call it again). Handle survivors per
-   `.claude/rules/testing.md`.
+6. Mutation run, bounded: `.claude/scripts/mutation-check.sh --base <base commit> --detach` prints `run=<dir>`; then
+   `--wait <dir>` until it is done (exit 5 means still running: call it again).
+   - Handle every survivor per `.claude/rules/testing.md` first, then rerun once with only the `-f` list the failed
+     run printed. Never rerun the whole diff for one survivor. What is left after that rerun goes into the report
+     with its line and why no test reaches it; the reviewer decides.
+   - Review fixes: mutate only the fixes, `--base <last commit the reviewer saw>`.
+   - Window tests (`--ui --display <brief's number>`) only when the brief names wiring that only they reach, and only
+     once, after the reviewer's "Merge: yes" when the main session asks, with the `-f` files of the leftovers. Never
+     run `verify.sh --ui` while your own `--ui` mutation run is going: both use your display.
 
 Stop and report instead of guessing when: the brief leaves a design decision open, the code contradicts the brief,
 or a change outside the named files is needed.
@@ -36,5 +42,5 @@ start (`pkill -f` kills your own shell); write `while`/`until` loops that wait w
 Report (only what `git show` of your commits proves, no code dumps):
 - commits (hash + subject); the verify command and its last line;
 - per new test: its name and its red line;
-- mutation summary; accepted mutants with reasons;
+- mutation runs with their `minutes=` line; leftovers and accepted mutants with reasons;
 - deviations from the brief; what needs a real-app look (layout, colours, both themes).
