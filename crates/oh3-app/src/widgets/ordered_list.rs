@@ -42,8 +42,12 @@ pub(crate) struct Row<'a, Id> {
     pub(crate) id: Id,
     /// The text, truncated with "…" when it does not fit.
     pub(crate) label: &'a str,
-    /// The colour of the dot before the label.
-    pub(crate) dot: Color32,
+    /// The colour of the dot before the label, if it has one.
+    pub(crate) dot: Option<Color32>,
+    /// A small weak text after the label, if there is one.
+    pub(crate) secondary: Option<&'a str>,
+    /// Whether a click on the label opens the item (the row's name is a button); else it is plain text.
+    pub(crate) opens: bool,
     /// Accessible names of the pencil, the trash and the grip.
     pub(crate) edit_label: String,
     pub(crate) delete_label: String,
@@ -226,31 +230,67 @@ fn item_row<Id: Copy + Eq + std::hash::Hash>(
     (action, grip)
 }
 
-/// The row's colour dot and label as a button over `rect`, the label truncated with "…"; when `dimmed`, the dot at half
-/// opacity and the label in the weak text colour. Returns whether it was activated.
+/// Space between a label and the secondary text after it.
+const SECONDARY_GAP: f32 = 8.0;
+
+/// The row's colour dot (if any), label and secondary text over `rect`, the label truncated with "…". When the row
+/// opens, the area is a button, highlighted when hovered or focused; else it is plain text. When `dimmed`, the dot is
+/// at half opacity and the label in the weak text colour. Returns whether it was activated.
 fn name_area<Item>(ui: &egui::Ui, id: Id, rect: Rect, item: &Row<'_, Item>, dimmed: bool) -> bool {
-    let response = ui.interact(rect, id, Sense::click());
-    response.widget_info(|| WidgetInfo::labeled(Role::Button, ui.is_enabled(), item.label));
-    keep_focus_in_view(&response);
+    let (sense, role) = if item.opens {
+        (Sense::click(), Role::Button)
+    } else {
+        (Sense::hover(), Role::Label)
+    };
+    let response = ui.interact(rect, id, sense);
+    // A screen reader hears the secondary text after the label: "Shooting, striped".
+    response.widget_info(|| {
+        let name = match item.secondary {
+            Some(secondary) => format!("{}, {secondary}", item.label),
+            None => item.label.to_owned(),
+        };
+        WidgetInfo::labeled(role, ui.is_enabled(), name)
+    });
+    if item.opens {
+        keep_focus_in_view(&response);
+    }
     if ui.is_rect_visible(rect) {
         let visuals = ui.style().interact(&response);
-        if response.hovered() || response.has_focus() {
+        if item.opens && (response.hovered() || response.has_focus()) {
             ui.painter()
                 .rect_filled(rect.shrink2(HIGHLIGHT_INSET), HIGHLIGHT_CORNER, visuals.weak_bg_fill);
         }
+        // The leading slot is there without a dot too, so every label starts where the add row's text does.
         let (center, left) = leading_slot(ui, rect.left() + TEXT_INDENT, rect.center().y);
-        let dot = if dimmed { item.dot.gamma_multiply(0.5) } else { item.dot };
-        studio_colors::dot(ui.painter(), center, DOT, dot);
+        if let Some(dot) = item.dot {
+            let dot = if dimmed { dot.gamma_multiply(0.5) } else { dot };
+            studio_colors::dot(ui.painter(), center, DOT, dot);
+        }
         let width = (rect.right() - TEXT_INDENT - left).max(0.0);
-        let galley =
-            WidgetText::from(item.label).into_galley(ui, Some(TextWrapMode::Truncate), width, TextStyle::Button);
+        let secondary = item.secondary.map(|text| {
+            let text = RichText::new(text).small();
+            WidgetText::from(text).into_galley(ui, Some(TextWrapMode::Truncate), width, TextStyle::Small)
+        });
+        let reserved = secondary.as_ref().map_or(0.0, |galley| galley.size().x + SECONDARY_GAP);
+        let galley = WidgetText::from(item.label).into_galley(
+            ui,
+            Some(TextWrapMode::Truncate),
+            (width - reserved).max(0.0),
+            TextStyle::Button,
+        );
         let top = rect.center().y - galley.size().y / 2.0;
         let color = if dimmed {
             ui.visuals().weak_text_color()
         } else {
             visuals.text_color()
         };
+        let after = left + galley.size().x + SECONDARY_GAP;
         ui.painter().galley(pos2(left, top), galley, color);
+        if let Some(galley) = secondary {
+            let top = rect.center().y - galley.size().y / 2.0;
+            ui.painter()
+                .galley(pos2(after, top), galley, ui.visuals().weak_text_color());
+        }
     }
     response.clicked()
 }
@@ -300,3 +340,6 @@ fn add_row(ui: &egui::Ui, row: Rect, text: &str) -> bool {
     }
     response.clicked()
 }
+
+#[cfg(test)]
+mod tests;

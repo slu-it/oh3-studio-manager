@@ -24,7 +24,9 @@ pub(crate) fn show(
             Row {
                 id: studio.id,
                 label: name,
-                dot: studio_colors::fill(studio.color, dark),
+                dot: Some(studio_colors::fill(studio.color, dark)),
+                secondary: None,
+                opens: true,
                 edit_label: t!("studio.edit_label", name = name).into_owned(),
                 delete_label: t!("studio.delete_label", name = name).into_owned(),
                 move_label: t!("studio.move_label", name = name).into_owned(),
