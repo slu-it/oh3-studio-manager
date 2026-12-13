@@ -32,7 +32,7 @@ Grep this file for your task's words; open only matching docs. Row format:
 | Doc | Summary | Keywords | Related |
 |---|---|---|---|
 | [Main window](features/main-window.md) | Window title/size, theme, language, empty content, startup database error display | window, theme, language, startup, error, title | ADR 0004, ADR 0005 |
-| [Data storage](features/data-storage.md) | Where the database lives per OS, what happens on start, refusing foreign or newer files | database, sqlite, data folder, application support, startup, error, OH3_DATA_DIR, local-dev, dev data | ADR 0003 |
+| [Data storage](features/data-storage.md) | Where the database lives per OS, what happens on start, refusing foreign or newer files, the tables (studios) | database, sqlite, tables, studios, data folder, application support, startup, error, OH3_DATA_DIR, local-dev, dev data | ADR 0003 |
 
 ## Ideas
 
