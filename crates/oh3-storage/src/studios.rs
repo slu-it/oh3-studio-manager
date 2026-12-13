@@ -150,6 +150,19 @@ mod tests {
     }
 
     #[test]
+    fn a_deleted_studios_id_is_not_given_to_the_next_one() {
+        let tmp = tempfile::tempdir().unwrap();
+        let db = open(&tmp);
+        db.add_studio(&StudioName::parse("A").unwrap()).unwrap();
+        let b = db.add_studio(&StudioName::parse("B").unwrap()).unwrap();
+        db.delete_studio(b.id).unwrap();
+
+        let c = db.add_studio(&StudioName::parse("C").unwrap()).unwrap();
+
+        assert_ne!(c.id, b.id);
+    }
+
+    #[test]
     fn opening_a_new_database_creates_the_studios_table() {
         let tmp = tempfile::tempdir().unwrap();
 

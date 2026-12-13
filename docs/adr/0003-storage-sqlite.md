@@ -48,3 +48,7 @@ and returns (`Studio`, `StudioId`, `StudioName`), and re-checks a stored name wi
 (an invalid one is `StorageError::InvalidStudioName`, never a panic). Backups, export and a
 second instance writing the same file are open topics (ideas when they come up). The macOS location is verified only
 by the user (human-todo).
+
+Migration 1 was amended before the first release (nothing had shipped) to declare `studios.id` as `INTEGER PRIMARY KEY
+AUTOINCREMENT`, so a studio's id is never reused after it is deleted; held ids (navigation, open sheet or dialog,
+future bookings) can then never point at another studio. The append-only rule applies from the first release on.
