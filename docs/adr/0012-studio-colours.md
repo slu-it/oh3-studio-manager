@@ -12,7 +12,7 @@ Measured:
 - SQLite accepts `ALTER TABLE studios ADD COLUMN color TEXT NOT NULL DEFAULT 'blue' CHECK (...)` on the `WITHOUT
   ROWID` table, and the rows that exist get `'blue'`
   (test `studios_of_a_version_1_database_turn_blue_when_it_is_migrated`: a version 1 file with two studios is opened
-  and both read back blue, names and order kept, `user_version` 2).
+  and both read back blue, names and order kept, `user_version` at the current version).
 - The CHECK refuses `'grey'`, `'Blue'` and `''` (test `the_table_refuses_colours_that_are_no_key`).
 
 Read: SQLite cannot alter a CHECK constraint on an existing column; changing it needs a rebuilt table.
@@ -28,9 +28,20 @@ Read: SQLite cannot alter a CHECK constraint on an existing column; changing it 
   the app (`crates/oh3-app/src/studio_colors.rs`), one light and one dark value per colour, never in the database or
   `oh3-core`.
 - Reading maps the key back; an unknown key is `StorageError::InvalidStudioColor { id, key }`, not a silent fallback.
-- Adding a colour later = a new enum variant, its key, and a table-rebuild migration (create a new table with the
-  longer CHECK, copy, drop the old one, rename). The schema version rises, so an older app refuses the newer file
-  (ADR 0003's newer-schema rule) instead of failing on a key it does not know.
+- Adding a colour later takes all of these:
+  - `oh3-core`: the enum variant, its arm in `key()`, and its place in `StudioColor::ALL`. Nothing forces the last
+    one, but `from_key` and the picker read `ALL`, so a colour missing there can neither be read back nor picked.
+  - `oh3-app`: its light and dark value in `studio_colors::fill` and its arm in `studio_colors::name`, and its names
+    (de and en) in the `[color]` table of `locales/app.toml`.
+  - The check mark: decide whether the new fill is light (relative luminance above 0.5, near-black mark) and update
+    `the_mark_is_dark_on_yellow_and_white_on_the_other_colours`, which names yellow as the only light fill.
+  - `oh3-storage`: a table-rebuild migration with the longer CHECK (create a new table, copy, drop the old one,
+    rename). The schema version rises, so an older app refuses the newer file (ADR 0003's newer-schema rule) instead
+    of failing on a key it does not know.
+  - The docs: the table of values below, the palette in `features/studios.md`, the keys in `features/data-storage.md`.
+  - The layout: nine swatches need 9 x 44 + 8 x 12 = 492 pt, more than the sheet's 440-pt content, so the row would
+    wrap in the wide sheet too and the `case::wide` case of `the_swatches_fit_in_the_sheet_and_wrap_when_it_is_narrow`
+    changes. Decide the layout (smaller spacing, a wider sheet, or two rows) then.
 - Changing name and colour is one command: `StoreCommand::Update(id, name, color)` and `Database::update_studio`,
   one `UPDATE` of both columns; it replaces `Rename` / `rename_studio`.
 
