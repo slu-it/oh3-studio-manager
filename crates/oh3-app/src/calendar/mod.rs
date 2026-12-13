@@ -4,6 +4,7 @@
 pub(crate) mod block;
 pub(crate) mod format;
 pub(crate) mod grid;
+pub(crate) mod month;
 mod toolbar;
 
 use std::time::Duration;
@@ -11,8 +12,8 @@ use std::time::Duration;
 use jiff::Timestamp;
 use jiff::civil::Date;
 use oh3_core::{
-    Booking, BookingId, BookingType, CalendarMode, CalendarView, DEFAULT_TOP_HOUR, HourSpan, Studio, StudioId,
-    TimeRange,
+    Booking, BookingId, BookingType, CalendarMode, CalendarView, DEFAULT_TOP_HOUR, HourSpan, MonthWeeks, Studio,
+    StudioId, TimeRange,
 };
 
 use grid::{Geometry, Grid};
@@ -77,6 +78,8 @@ pub(crate) struct State {
     view: CalendarView,
     /// The zoom of the day and week views.
     span: HourSpan,
+    /// The zoom of the month view.
+    weeks: MonthWeeks,
     /// Set for one frame after a change of what is shown or of the zoom.
     scroll: Option<ScrollTo>,
     /// What was shown in the last frame; `None` after a frame without the calendar.
@@ -88,16 +91,12 @@ pub(crate) struct State {
 }
 
 impl State {
-    /// `mode` around `today`, zoomed to `span`. A stored Month shows the Week until the month view exists.
-    pub(crate) fn new(mode: CalendarMode, span: HourSpan, today: Date) -> State {
-        let mode = if mode == CalendarMode::Month {
-            CalendarMode::Week
-        } else {
-            mode
-        };
+    /// `mode` around `today`, zoomed to `span` hours (Day and Week) or `weeks` weeks (Month).
+    pub(crate) fn new(mode: CalendarMode, span: HourSpan, weeks: MonthWeeks, today: Date) -> State {
         State {
             view: CalendarView::new(mode, today),
             span,
+            weeks,
             scroll: None,
             last_shown: None,
             last_offset: 0.0,
@@ -114,6 +113,11 @@ impl State {
     /// The zoom, for the settings file.
     pub(crate) fn span(&self) -> HourSpan {
         self.span
+    }
+
+    /// The month view's zoom, for the settings file.
+    pub(crate) fn weeks(&self) -> MonthWeeks {
+        self.weeks
     }
 
     /// The page shows no calendar in this frame: the next one it shows scrolls to the top hour again.
@@ -135,6 +139,8 @@ impl State {
             ToolbarAction::Previous => self.view.prev(),
             ToolbarAction::Next => self.view.next(),
             ToolbarAction::Mode(mode) => self.view.set_mode(mode),
+            ToolbarAction::ZoomOut if self.view.mode == CalendarMode::Month => self.weeks = self.weeks.zoom_out(),
+            ToolbarAction::ZoomIn if self.view.mode == CalendarMode::Month => self.weeks = self.weeks.zoom_in(),
             ToolbarAction::ZoomOut => self.zoom(self.span.zoom_out()),
             ToolbarAction::ZoomIn => self.zoom(self.span.zoom_in()),
             ToolbarAction::NewBooking => return Some(CalendarAction::NewBooking),
@@ -177,6 +183,9 @@ pub(crate) fn show(
     let mut action =
         toolbar::show(ui, state.view, !data.studios.is_empty()).and_then(|clicked| state.apply(clicked, today));
     state.note_shown(scope);
+    if state.view.mode == CalendarMode::Month {
+        return show_month(ui, state, scope, data, today, action);
+    }
     let columns = grid::columns(scope, state.view, data.studios);
     let studio_headers = scope == Scope::Combined && state.view.mode == CalendarMode::Day;
     let min_column = if studio_headers { MIN_STUDIO_COLUMN } else { 0.0 };
@@ -217,6 +226,41 @@ pub(crate) fn show(
     CalendarOutput {
         range: state.view.range(),
         action,
+    }
+}
+
+/// The month view below the toolbar: a click on a day opens it in the Day view, a click on a chip reports its booking.
+fn show_month(
+    ui: &mut egui::Ui,
+    state: &mut State,
+    scope: Scope,
+    data: &CalendarData<'_>,
+    today: Date,
+    action: Option<CalendarAction>,
+) -> CalendarOutput {
+    // The month scrolls by itself; the day and week views' scroll target is of no use to it.
+    state.scroll = None;
+    let studio = match scope {
+        Scope::Combined => None,
+        Scope::Studio(id) => Some(id),
+    };
+    let shown = month::show(
+        ui,
+        &month::MonthGrid {
+            view: state.view,
+            weeks: state.weeks,
+            data,
+            studio,
+            today,
+        },
+    );
+    if let Some(day) = shown.day {
+        state.view.go_to(day);
+        state.view.set_mode(CalendarMode::Day);
+    }
+    CalendarOutput {
+        range: state.view.range(),
+        action: shown.clicked.map(CalendarAction::OpenBooking).or(action),
     }
 }
 

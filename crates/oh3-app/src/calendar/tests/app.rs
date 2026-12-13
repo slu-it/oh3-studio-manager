@@ -157,6 +157,26 @@ fn the_mode_and_zoom_are_saved() {
     assert_eq!(storage.get_string("calendar_hours").as_deref(), Some("11.2"));
 }
 
+#[test]
+fn the_month_weeks_are_saved_and_a_stored_month_and_weeks_open_the_month() {
+    let (mut harness, _worker) = app();
+    click(&mut harness, "Monat");
+    click(&mut harness, "Vergrößern");
+    click(&mut harness, "Vergrößern");
+    let mut storage = MemoryStorage::default();
+
+    harness.state_mut().save(&mut storage);
+
+    assert_eq!(storage.get_string("calendar_mode").as_deref(), Some("month"));
+    assert_eq!(storage.get_string("calendar_weeks").as_deref(), Some("4"));
+    assert_eq!(storage.get_string("calendar_hours").as_deref(), Some("14"));
+
+    let (harness, _worker) = app_with(Settings::load(Some(&storage)));
+
+    harness.get_by_label("Dezember 2026");
+    assert_eq!(harness.state().calendar().weeks().weeks(), 4);
+}
+
 #[rstest::rstest]
 #[case::stored("day", "8", "Montag, 14. Dezember 2026", 8.0)]
 #[case::garbage("fortnight", "lots", "KW 51 · 14.–20. Dez. 2026", 14.0)]

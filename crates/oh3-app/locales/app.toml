@@ -106,6 +106,7 @@ previous = { de = "Zurück", en = "Previous" }
 next = { de = "Weiter", en = "Next" }
 day = { de = "Tag", en = "Day" }
 week = { de = "Woche", en = "Week" }
+month_mode = { de = "Monat", en = "Month" }
 zoom_out = { de = "Verkleinern", en = "Zoom out" }
 zoom_in = { de = "Vergrößern", en = "Zoom in" }
 new_booking = { de = "Neuer Termin", en = "New booking" }
@@ -120,6 +121,15 @@ week_two_months = { de = "KW %{week} · %{first}. %{first_month} – %{last}. %{
 week_two_years = { de = "KW %{week} · %{first}. %{first_month} %{first_year} – %{last}. %{last_month} %{last_year}", en = "Week %{week} · %{first} %{first_month} %{first_year} – %{last} %{last_month} %{last_year}" }
 # A day column's header: "Mo 14.12." / "Mon 14 Dec"; %{month} is the number, %{month_name} the short name.
 day_header = { de = "%{weekday} %{day}.%{month}.", en = "%{weekday} %{day} %{month_name}" }
+# The toolbar's label in the Month view: "Dezember 2026" / "December 2026".
+month_label = { de = "%{month} %{year}", en = "%{month} %{year}" }
+# A month chip's accessible name: time, main text (or "Termin"), studio.
+month_chip = { de = "%{time}, %{text}, %{studio}", en = "%{time}, %{text}, %{studio}" }
+# A month cell's accessible name: the long day label and how many bookings touch it.
+cell = { de = "%{day}, %{count} Termine", en = "%{day}, %{count} bookings" }
+cell_empty = { de = "%{day}, keine Termine", en = "%{day}, no bookings" }
+# The last line of a crowded month cell.
+more = { de = "+%{count} weitere", en = "+%{count} more" }
 # A block's accessible name: main text, time, studio and, for a typed booking, the type.
 block = { de = "%{text}, %{time}, %{studio}", en = "%{text}, %{time}, %{studio}" }
 block_typed = { de = "%{text}, %{time}, %{studio}, %{kind}", en = "%{text}, %{time}, %{studio}, %{kind}" }

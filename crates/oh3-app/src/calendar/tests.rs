@@ -4,6 +4,7 @@
 mod app;
 mod blocks;
 mod grid;
+mod month;
 
 use super::*;
 use crate::test_support::{coloured, id, kind};
@@ -41,7 +42,7 @@ impl Fixture {
     /// The Week view of all studios, A (blue) and B (orange), with the type "Event" and no bookings.
     pub(super) fn new() -> Fixture {
         Fixture {
-            state: State::new(CalendarMode::Week, HourSpan::default(), TODAY),
+            state: State::new(CalendarMode::Week, HourSpan::default(), MonthWeeks::default(), TODAY),
             scope: Scope::Combined,
             studios: vec![
                 coloured(1, "A", StudioColor::Blue),
@@ -56,13 +57,29 @@ impl Fixture {
     }
 
     pub(super) fn mode(mut self, mode: CalendarMode) -> Fixture {
-        self.state = State::new(mode, HourSpan::default(), TODAY);
+        self.state = State::new(mode, HourSpan::default(), self.state.weeks(), TODAY);
         self
     }
 
     /// The zoom: `hours` fill the body.
     pub(super) fn span(mut self, hours: f32) -> Fixture {
-        self.state = State::new(self.state.mode(), HourSpan::from_stored(hours), TODAY);
+        self.state = State::new(
+            self.state.mode(),
+            HourSpan::from_stored(hours),
+            self.state.weeks(),
+            TODAY,
+        );
+        self
+    }
+
+    /// The month view's zoom: `weeks` fill the body.
+    pub(super) fn weeks(mut self, weeks: u8) -> Fixture {
+        self.state = State::new(
+            self.state.mode(),
+            self.state.span(),
+            MonthWeeks::from_stored(weeks),
+            TODAY,
+        );
         self
     }
 
@@ -214,24 +231,26 @@ pub(super) fn wheel_with<S>(harness: &mut Harness<'static, S>, at: Pos2, points:
 }
 
 /// The toolbar's buttons in German, in their order.
-const TOOLBAR: [&str; 8] = [
+const TOOLBAR: [&str; 9] = [
     "Heute",
     "Zurück",
     "Weiter",
     "Tag",
     "Woche",
+    "Monat",
     "Verkleinern",
     "Vergrößern",
     "Neuer Termin",
 ];
 
 /// The toolbar's buttons in English, in their order.
-const TOOLBAR_EN: [&str; 8] = [
+const TOOLBAR_EN: [&str; 9] = [
     "Today",
     "Previous",
     "Next",
     "Day",
     "Week",
+    "Month",
     "Zoom out",
     "Zoom in",
     "New booking",
@@ -264,7 +283,7 @@ fn the_toolbar_shows_its_buttons_as_touch_targets_in_one_row_and_the_range() {
         "{rects:?}"
     );
     // New booking sits at the right end.
-    assert!(SIZE.x - rects[7].right() < 20.0, "{:?}", rects[7]);
+    assert!(SIZE.x - rects[8].right() < 20.0, "{:?}", rects[8]);
 }
 
 /// Width of the content area in the window's default size: 1200 less the sidebar and the page's margins, plus the 8-pt
@@ -282,7 +301,7 @@ fn the_toolbar_fits_one_row_in_the_default_window_with_the_longest_day(
 ) {
     rust_i18n::set_locale(locale);
     let mut fixture = Fixture::new();
-    fixture.state = State::new(CalendarMode::Day, HourSpan::default(), day);
+    fixture.state = State::new(CalendarMode::Day, HourSpan::default(), MonthWeeks::default(), day);
     let mut harness = Harness::builder()
         .with_size(vec2(DEFAULT_CONTENT, 700.0))
         .with_context_setup(crate::style::apply)
@@ -306,8 +325,13 @@ fn the_toolbar_fits_one_row_in_the_default_window_with_the_longest_day(
         .into();
 
     assert!(rows.iter().all(|y| (y - rows[0]).abs() < 1.0), "{rows:?}");
-    let week = if locale == "de" { "Woche" } else { "Week" };
-    assert_eq!(painted(&harness, week).len(), 1, "the mode's label is cut");
+    for label in if locale == "de" {
+        ["Tag", "Woche", "Monat"]
+    } else {
+        ["Day", "Week", "Month"]
+    } {
+        assert_eq!(painted(&harness, label).len(), 1, "the mode's label {label} is cut");
+    }
 }
 
 #[test]
@@ -370,14 +394,6 @@ fn the_mode_control_switches_between_day_and_week() {
     harness.get_by_role_and_label(Role::Label, "Mon 14 Dec");
 
     click(&mut harness, "Week");
-
-    harness.get_by_label("Week 51 · 14–20 Dec 2026");
-    assert_eq!(harness.state().state.mode(), CalendarMode::Week);
-}
-
-#[test]
-fn a_stored_month_shows_the_week() {
-    let harness = Fixture::new().mode(CalendarMode::Month).harness("en");
 
     harness.get_by_label("Week 51 · 14–20 Dec 2026");
     assert_eq!(harness.state().state.mode(), CalendarMode::Week);

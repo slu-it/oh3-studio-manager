@@ -5,17 +5,22 @@ use jiff::civil::{Date, Weekday};
 use oh3_core::{CalendarMode, CalendarView, iso_week};
 use rust_i18n::t;
 
-/// The toolbar's label for what `view` shows: the day written out, or the week with its ISO number.
+/// The toolbar's label for what `view` shows: the day written out, the week with its ISO number, or the month.
 pub(crate) fn range_label(view: CalendarView) -> String {
     match view.mode {
         CalendarMode::Day => day_label(view.anchor),
-        // The month view comes with its own label in a later package; until then a stored month shows the week.
-        CalendarMode::Week | CalendarMode::Month => {
-            let days = CalendarView::new(CalendarMode::Week, view.anchor).days();
+        CalendarMode::Week => {
+            let days = view.days();
             let first = days.first().copied().unwrap_or(view.anchor);
             let last = days.last().copied().unwrap_or(view.anchor);
             week_label(first, last)
         }
+        CalendarMode::Month => t!(
+            "calendar.month_label",
+            month = month_long(view.anchor.month()),
+            year = view.anchor.year()
+        )
+        .into_owned(),
     }
 }
 
@@ -92,7 +97,7 @@ pub(crate) fn time_span(start: u16, end: u16) -> String {
 }
 
 /// `HH:MM` of `minutes` since midnight.
-fn clock(minutes: u16) -> String {
+pub(crate) fn clock(minutes: u16) -> String {
     format!("{:02}:{:02}", minutes / 60, minutes % 60)
 }
 

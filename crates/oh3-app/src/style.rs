@@ -55,6 +55,17 @@ pub(crate) const CALENDAR_DOT: f32 = 10.0;
 pub(crate) const NOW_LINE_WIDTH: f32 = 2.0;
 /// Diameter of the dot at the now line's left end.
 pub(crate) const NOW_DOT: f32 = 8.0;
+/// Height of the month view's weekday header row.
+pub(crate) const MONTH_HEADER_HEIGHT: f32 = 32.0;
+/// Height of the row at the top of a month cell that holds the day number.
+pub(crate) const MONTH_NUMBER_ROW: f32 = 28.0;
+/// Diameter of the circle behind today's day number.
+pub(crate) const MONTH_NUMBER_CIRCLE: f32 = 24.0;
+/// Space between a month cell's edges and its day number and chips.
+pub(crate) const MONTH_CELL_PADDING: f32 = 4.0;
+/// Height of a booking chip in a month cell, and the gap between two chips.
+pub(crate) const MONTH_CHIP_HEIGHT: f32 = 20.0;
+pub(crate) const MONTH_CHIP_GAP: f32 = 2.0;
 /// How far the calendar's hours outside the core hours move from the panel colour toward the text colour.
 const OFF_HOURS_TINT: f32 = 0.04;
 

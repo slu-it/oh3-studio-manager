@@ -36,7 +36,8 @@ fn the_week_has_its_iso_number_and_its_days(
 #[rstest]
 #[case::german_day("de", CalendarMode::Day, "Mittwoch, 16. Dezember 2026")]
 #[case::english_week("en", CalendarMode::Week, "Week 51 · 14–20 Dec 2026")]
-#[case::a_stored_month_shows_the_week("en", CalendarMode::Month, "Week 51 · 14–20 Dec 2026")]
+#[case::english_month("en", CalendarMode::Month, "December 2026")]
+#[case::german_month("de", CalendarMode::Month, "Dezember 2026")]
 fn the_range_label_follows_the_mode(#[case] locale: &str, #[case] mode: CalendarMode, #[case] expected: &str) {
     rust_i18n::set_locale(locale);
 

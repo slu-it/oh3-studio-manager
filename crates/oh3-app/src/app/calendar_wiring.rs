@@ -40,6 +40,7 @@ impl OH3App {
         Settings {
             calendar_mode: self.calendar.mode(),
             calendar_span: self.calendar.span(),
+            calendar_weeks: self.calendar.weeks(),
             ..self.settings
         }
     }
@@ -50,6 +51,7 @@ pub(super) fn state(settings: Settings, clock: fn() -> Timestamp) -> State {
     State::new(
         settings.calendar_mode,
         settings.calendar_span,
+        settings.calendar_weeks,
         oh3_core::local(clock()).0,
     )
 }
