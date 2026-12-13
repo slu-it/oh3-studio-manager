@@ -364,7 +364,10 @@ fn c_dropped_above_a() -> (Harness<'static, OH3App>, FakeWorker) {
 fn after_a_failed_reorder_the_old_order_comes_back_with_the_banner() {
     let (mut harness, worker) = c_dropped_above_a();
 
-    worker.emit(StoreEvent::Failed("ids differ".to_owned()));
+    worker.emit(StoreEvent::Failed(crate::store::Failure::new(
+        crate::store::FailureKind::Save,
+        "ids differ",
+    )));
     worker.emit(StoreEvent::Studios(vec![
         studio(1, "A"),
         studio(2, "B"),

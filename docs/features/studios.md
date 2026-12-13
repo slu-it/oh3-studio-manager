@@ -37,8 +37,10 @@ them by dragging (Reorder, below).
   (emphasised, the default) and "Löschen"/"Delete" in the destructive red. Escape cancels; Enter does nothing (no
   button has focus); a click outside does nothing. Deleting sends Delete; when the worker's new list arrives the
   Studios page opens (`navigation.md`, deleted-studio rule). Rule: `docs/safety.md`.
-- **Error banner:** when the storage worker reports a failed command, a banner sits above the page header: a warning
-  icon, "Die Änderung konnte nicht gespeichert werden."/"The change could not be saved.", the technical text below in
+- **Error banner:** when the storage worker reports a failure, a banner sits above the page header: a warning
+  icon, "Die Änderung konnte nicht gespeichert werden."/"The change could not be saved." for a failed command, or
+  "Die Studios konnten nicht geladen werden."/"The studios could not be loaded." when the list could not be read
+  (at start, after a command, or the worker could not start), the technical text below in
   small weak type, and a close button ("Meldung schließen"/"Dismiss message", 44 × 44 pt). A newer failure replaces
   the text; closing clears it. Not shown on the startup error screen.
 - The view shows the last list the worker confirmed; only a reorder is shown before it is confirmed (ADR 0008).

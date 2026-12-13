@@ -15,9 +15,10 @@ timeout (ADR 0003) one write that waits for another connection's lock would free
   The UI thread holds a `Store`: it sends `StoreCommand`s (add, rename, delete, reorder studios) and drains
   `StoreEvent`s once per frame, never blocking (`std::sync::mpsc`).
 - The worker sends the full studio list (`StoreEvent::Studios`) when it starts and after every command, read back
-  from the database. A failing command first sends `StoreEvent::Failed` (the `StorageError`'s technical text), then
-  the list as the database now holds it. If reading the list fails, that failure is sent instead of the list (so a
-  command and a read that both fail send two failures and no list).
+  from the database. A failing command first sends `StoreEvent::Failed` of kind `Save` (the `StorageError`'s technical
+  text), then the list as the database now holds it. If reading the list fails (at start or after a command), a
+  `Failed` of kind `Load` is sent instead of the list (so a command and a read that both fail send a `Save` and a
+  `Load` failure and no list). The kind decides the banner's wording: "could not be saved" or "could not be loaded".
 - After every event the worker calls a `notify` callback; the app passes `egui::Context::request_repaint`, so the UI
   wakes up without polling.
 - The worker ends when the `Store` is dropped: dropping closes the command channel, the worker finishes the commands
@@ -25,8 +26,8 @@ timeout (ADR 0003) one write that waits for another connection's lock would free
   relies on eframe 0.38 dropping the `App` on the main thread in `save_and_destroy` (`WgpuWinitApp` takes and drops
   its running state there, before `std::process::exit`); check it again on every eframe upgrade. A panicked worker is
   logged, never re-raised in `Drop`.
-- If the worker thread cannot be spawned, the store sends `StoreEvent::Failed` with the OS error at once, so the UI
-  reports it like a failed command instead of silently showing an empty list; commands are then logged and dropped.
+- If the worker thread cannot be spawned, the store sends `StoreEvent::Failed` of kind `Load` with the OS error at
+  once, so the UI reports that the studios could not be loaded instead of silently showing an empty list; commands are then logged and dropped.
 - The UI shows the last list the worker confirmed, with one exception: reordering is shown optimistically. After a
   drop on the Studios page the app re-sorts its list into the new order at once and sends `Reorder`; the worker's next
   list replaces it (after a failure, the old order with the error banner). A list answering an earlier command that

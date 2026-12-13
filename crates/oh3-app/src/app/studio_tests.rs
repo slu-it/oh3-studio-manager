@@ -1,7 +1,7 @@
 //! View tests of adding, renaming and deleting studios and of the error banner, on the whole app.
 
 use super::*;
-use crate::store::{FakeWorker, StoreEvent};
+use crate::store::{FailureKind, FakeWorker, StoreEvent};
 use crate::style::{MIN_TOUCH, SIDEBAR_WIDTH, SUB_ROW_HEIGHT};
 use egui::accesskit::Role;
 use egui_kittest::Harness;
@@ -330,6 +330,35 @@ fn the_detail_actions_are_touch_sized_and_labelled_in_english() {
 
 // The error banner.
 
+fn failed(kind: FailureKind, detail: &str) -> StoreEvent {
+    StoreEvent::Failed(Failure::new(kind, detail))
+}
+
+#[rstest::rstest]
+#[case::german(
+    "de",
+    "Die Studios konnten nicht geladen werden.",
+    "Die Änderung konnte nicht gespeichert werden."
+)]
+#[case::english("en", "The studios could not be loaded.", "The change could not be saved.")]
+fn a_load_failure_without_any_command_shows_the_load_wording(
+    #[case] locale: &str,
+    #[case] load_text: &str,
+    #[case] save_text: &str,
+) {
+    rust_i18n::set_locale(locale);
+    let (store, worker) = Store::fake();
+    let mut harness = test_harness(OH3App::with_store(store));
+
+    worker.emit(failed(FailureKind::Load, "no such table: studios"));
+    harness.run();
+
+    harness.get_by_label(load_text);
+    harness.get_by_label("no such table: studios");
+    assert!(!has(&harness, save_text), "save wording shown for a load failure");
+    assert_eq!(worker.commands(), Vec::new());
+}
+
 #[test]
 fn there_is_no_banner_without_a_failure() {
     let (harness, _worker) = on_studio_a();
@@ -341,7 +370,7 @@ fn there_is_no_banner_without_a_failure() {
 fn a_failure_shows_the_banner_above_the_page_header_and_a_newer_one_replaces_it() {
     let (mut harness, worker) = on_studio_a();
 
-    worker.emit(StoreEvent::Failed("disk full".to_owned()));
+    worker.emit(failed(FailureKind::Save, "disk full"));
     harness.run();
 
     harness.get_by_label("Die Änderung konnte nicht gespeichert werden.");
@@ -350,7 +379,7 @@ fn a_failure_shows_the_banner_above_the_page_header_and_a_newer_one_replaces_it(
     let title = harness.get_by_role(Role::Heading).rect();
     assert!(banner.bottom() <= title.top(), "{banner:?} not above {title:?}");
 
-    worker.emit(StoreEvent::Failed("locked".to_owned()));
+    worker.emit(failed(FailureKind::Save, "locked"));
     harness.run();
     harness.get_by_label("locked");
     assert!(!has(&harness, "disk full"), "old text kept");
@@ -359,7 +388,7 @@ fn a_failure_shows_the_banner_above_the_page_header_and_a_newer_one_replaces_it(
 #[test]
 fn dismissing_the_banner_removes_it_and_clears_the_error() {
     let (mut harness, worker) = on_studio_a();
-    worker.emit(StoreEvent::Failed("disk full".to_owned()));
+    worker.emit(failed(FailureKind::Save, "disk full"));
     harness.run();
 
     click(&mut harness, "Meldung schließen");
@@ -377,7 +406,7 @@ fn the_startup_error_screen_has_no_banner() {
         Language::German,
         || {},
     );
-    app.last_error = Some("disk full".to_owned());
+    app.last_error = Some(Failure::new(FailureKind::Save, "disk full"));
     let mut harness = test_harness(app);
     harness.run();
 

@@ -8,7 +8,7 @@ use crate::dialogs::Dialogs;
 use crate::pages::PageContext;
 use crate::settings::{self, Settings};
 use crate::startup::Startup;
-use crate::store::{Store, StoreCommand, StoreEvent};
+use crate::store::{Failure, Store, StoreCommand, StoreEvent};
 use crate::widgets::banner;
 use crate::{pages, sidebar, style};
 
@@ -18,8 +18,8 @@ pub(crate) struct OH3App {
     state: State,
     /// All studios in the user's order, as the storage worker last reported them.
     studios: Vec<Studio>,
-    /// The technical text of the last failed store command, shown in the error banner until dismissed.
-    last_error: Option<String>,
+    /// The last failure the storage worker reported, shown in the error banner until dismissed.
+    last_error: Option<Failure>,
     /// The open sheet and confirmation dialog.
     dialogs: Dialogs,
     /// The open page and the expanded sidebar section.
@@ -128,8 +128,8 @@ impl OH3App {
                 let reordered = egui::CentralPanel::default()
                     .frame(egui::Frame::central_panel(ui.style()).inner_margin(style::CONTENT_MARGIN))
                     .show(ui, |ui| {
-                        if let Some(detail) = &self.last_error
-                            && banner::show(ui, detail)
+                        if let Some(failure) = &self.last_error
+                            && banner::show(ui, failure)
                         {
                             self.last_error = None;
                         }
@@ -197,9 +197,9 @@ impl OH3App {
                     self.navigation.studios_changed(&studios);
                     self.studios = studios;
                 }
-                StoreEvent::Failed(text) => {
-                    tracing::warn!(%text, "storage failed");
-                    self.last_error = Some(text);
+                StoreEvent::Failed(failure) => {
+                    tracing::warn!(?failure, "storage failed");
+                    self.last_error = Some(failure);
                 }
             }
         }
@@ -308,6 +308,7 @@ mod studio_tests;
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::store::FailureKind;
     use egui_kittest::Harness;
     use egui_kittest::kittest::Queryable;
     use oh3_storage::{Database, StorageError};
@@ -417,10 +418,11 @@ mod tests {
         let (store, worker) = Store::fake();
         let mut harness = test_harness(OH3App::with_store(store));
 
-        worker.emit(StoreEvent::Failed("disk full".to_owned()));
+        let failure = Failure::new(FailureKind::Save, "disk full");
+        worker.emit(StoreEvent::Failed(failure.clone()));
         harness.run();
 
-        assert_eq!(harness.state().last_error.as_deref(), Some("disk full"));
+        assert_eq!(harness.state().last_error, Some(failure));
     }
 
     #[test]

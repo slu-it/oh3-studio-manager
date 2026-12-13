@@ -1,4 +1,4 @@
-//! The error banner above a page: tells that a change could not be saved, shows the technical text, and can be
+//! The error banner above a page: tells that a change could not be saved or the studios not loaded, shows the technical text, and can be
 //! dismissed.
 
 use egui::accesskit::Role;
@@ -6,6 +6,7 @@ use egui::{Button, Color32, Frame, RichText, Ui, WidgetInfo};
 use egui_phosphor::regular::{WARNING, X};
 use rust_i18n::t;
 
+use crate::store::{Failure, FailureKind};
 use crate::style::MIN_TOUCH;
 
 /// Fraction of the error colour in the banner's fill; the rest is transparent, so the page shows through.
@@ -18,8 +19,9 @@ pub(crate) fn fill(visuals: &egui::Visuals) -> Color32 {
     crate::style::destructive(visuals).gamma_multiply(FILL_STRENGTH)
 }
 
-/// Draws the banner for a failed change with `detail` as the technical text; returns whether it was dismissed.
-pub(crate) fn show(ui: &mut Ui, detail: &str) -> bool {
+/// Draws the banner for `failure`: the generic text for its kind and the technical text below; returns whether it was
+/// dismissed.
+pub(crate) fn show(ui: &mut Ui, failure: &Failure) -> bool {
     let error = crate::style::destructive(ui.visuals());
     let mut dismissed = false;
     Frame::new()
@@ -34,8 +36,11 @@ pub(crate) fn show(ui: &mut Ui, detail: &str) -> bool {
                 |ui| {
                     ui.label(RichText::new(WARNING).color(error).size(24.0));
                     ui.vertical(|ui| {
-                        ui.label(t!("banner.save_failed"));
-                        ui.label(RichText::new(detail).small().weak());
+                        ui.label(match failure.kind {
+                            FailureKind::Load => t!("banner.load_failed"),
+                            FailureKind::Save => t!("banner.save_failed"),
+                        });
+                        ui.label(RichText::new(&failure.detail).small().weak());
                     });
                 },
                 |ui| {
@@ -64,7 +69,10 @@ mod tests {
         let mut harness = Harness::builder()
             .with_size(egui::vec2(700.0, 300.0))
             .with_context_setup(crate::style::apply)
-            .build_ui_state(|ui, closed: &mut bool| *closed |= show(ui, "disk full"), false);
+            .build_ui_state(
+                |ui, closed: &mut bool| *closed |= show(ui, &Failure::new(FailureKind::Save, "disk full")),
+                false,
+            );
         harness.run();
         harness
     }

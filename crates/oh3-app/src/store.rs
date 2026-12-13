@@ -22,8 +22,33 @@ pub(crate) enum StoreCommand {
 pub(crate) enum StoreEvent {
     /// All studios in the user's order, as the database holds them now.
     Studios(Vec<Studio>),
-    /// A command or reading the list failed; the technical text of the `StorageError`.
-    Failed(String),
+    /// A command or reading the list failed.
+    Failed(Failure),
+}
+
+/// What kind of work failed, so the UI can word the message.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum FailureKind {
+    /// The studio list could not be read (at start, or after a command), or the worker could not be started.
+    Load,
+    /// A command (add, rename, delete, reorder) failed.
+    Save,
+}
+
+/// A failure the worker reports: its kind and the technical text (the `StorageError`'s or the OS error's).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Failure {
+    pub(crate) kind: FailureKind,
+    pub(crate) detail: String,
+}
+
+impl Failure {
+    pub(crate) fn new(kind: FailureKind, detail: impl std::fmt::Display) -> Self {
+        Self {
+            kind,
+            detail: detail.to_string(),
+        }
+    }
 }
 
 /// The UI thread's handle on the storage worker.
@@ -52,9 +77,9 @@ impl Store {
             Ok(worker) => Some(worker),
             Err(err) => {
                 tracing::error!(%err, "cannot start the storage worker");
-                // The receiver is in the store built below, so sending cannot fail. The first frame shows it like a
-                // failed command; the command channel is closed, so `send` logs every command it drops.
-                let _ = failure.send(StoreEvent::Failed(err.to_string()));
+                // The receiver is in the store built below, so sending cannot fail. The first frame shows it as a
+                // load failure; the command channel is closed, so `send` logs every command it drops.
+                let _ = failure.send(StoreEvent::Failed(Failure::new(FailureKind::Load, err)));
                 None
             }
         };
@@ -158,13 +183,13 @@ fn run(db: &Database, commands: &mpsc::Receiver<StoreCommand>, events: &mpsc::Se
     let send_list = || {
         emit(match db.studios() {
             Ok(studios) => StoreEvent::Studios(studios),
-            Err(err) => StoreEvent::Failed(err.to_string()),
+            Err(err) => StoreEvent::Failed(Failure::new(FailureKind::Load, err)),
         });
     };
     send_list();
     for command in commands {
         if let Err(err) = execute(db, command) {
-            emit(StoreEvent::Failed(err.to_string()));
+            emit(StoreEvent::Failed(Failure::new(FailureKind::Save, err)));
         }
         send_list();
     }
@@ -271,7 +296,10 @@ mod tests {
         let failure = StorageError::StudioNotFound { id: unknown.0 }.to_string();
         assert_eq!(
             events(&store, &signals, 2),
-            vec![StoreEvent::Failed(failure), StoreEvent::Studios(vec![a])]
+            vec![
+                StoreEvent::Failed(Failure::new(FailureKind::Save, failure)),
+                StoreEvent::Studios(vec![a])
+            ]
         );
     }
 
@@ -298,7 +326,10 @@ mod tests {
             reason: NameError::Empty,
         }
         .to_string();
-        assert_eq!(events(&store, &signals, 1), vec![StoreEvent::Failed(failure)]);
+        assert_eq!(
+            events(&store, &signals, 1),
+            vec![StoreEvent::Failed(Failure::new(FailureKind::Load, failure))]
+        );
         drop(store);
         // The worker ends once the store is dropped; a further event would arrive as a signal before that.
         assert_eq!(
@@ -306,6 +337,22 @@ mod tests {
             Err(mpsc::RecvTimeoutError::Disconnected),
             "no further event"
         );
+    }
+
+    #[test]
+    fn a_list_that_cannot_be_read_at_start_is_a_load_failure() {
+        let tmp = tempfile::tempdir().unwrap();
+        let db = Database::open_in(tmp.path()).unwrap();
+        raw(&tmp).execute("DROP TABLE studios", []).unwrap();
+
+        let (store, signals) = start(db);
+
+        let events = events(&store, &signals, 1);
+        let [StoreEvent::Failed(failure)] = events.as_slice() else {
+            panic!("expected one failure, got {events:?}");
+        };
+        assert_eq!(failure.kind, FailureKind::Load);
+        assert!(failure.detail.contains("no such table: studios"), "{failure:?}");
     }
 
     #[test]
@@ -318,13 +365,16 @@ mod tests {
         store.send(StoreCommand::Delete(StudioId(1)));
 
         let events = events(&store, &signals, 2);
-        let texts: Vec<&str> = events
+        let failures: Vec<&Failure> = events
             .iter()
             .map(|event| match event {
-                StoreEvent::Failed(text) => text.as_str(),
+                StoreEvent::Failed(failure) => failure,
                 StoreEvent::Studios(_) => panic!("expected only failures, got {events:?}"),
             })
             .collect();
+        let kinds: Vec<FailureKind> = failures.iter().map(|failure| failure.kind).collect();
+        assert_eq!(kinds, [FailureKind::Save, FailureKind::Load]);
+        let texts: Vec<&str> = failures.iter().map(|failure| failure.detail.as_str()).collect();
         assert_eq!(texts.len(), 2, "{events:?}");
         assert!(
             texts.iter().all(|text| text.contains("no such table: studios")),
@@ -377,7 +427,7 @@ mod tests {
 
         assert_eq!(
             store.try_events(),
-            vec![StoreEvent::Failed("no threads left".to_owned())]
+            vec![StoreEvent::Failed(Failure::new(FailureKind::Load, "no threads left"))]
         );
     }
 
@@ -418,7 +468,7 @@ mod tests {
     #[test]
     fn fake_events_arrive_via_try_events() {
         let (store, worker) = Store::fake();
-        let failed = StoreEvent::Failed("x".to_owned());
+        let failed = StoreEvent::Failed(Failure::new(FailureKind::Save, "x"));
         let studios = StoreEvent::Studios(Vec::new());
 
         worker.emit(failed.clone());
