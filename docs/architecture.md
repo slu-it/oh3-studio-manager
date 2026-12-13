@@ -4,7 +4,7 @@
 
 | Crate | Kind | Responsibility | May depend on |
 |---|---|---|---|
-| `oh3-core` | lib | Toolkit-free model and logic: commands in, state out. No egui, no SQLite, no I/O. | – |
+| `oh3-core` | lib | Toolkit-free model and logic: commands in, state out (studios, language, navigation). No egui, no SQLite, no I/O. | – |
 | `oh3-storage` | lib | Data directory resolution, SQLite connection, schema migrations, the tables (studios). | `oh3-core` (model types: used since the studios table) |
 | `oh3-app` | bin `oh3-studio-manager` | egui views (thin adapters), i18n strings, wiring of core and storage, startup. | `oh3-core`, `oh3-storage` |
 
@@ -26,6 +26,7 @@ Every external dependency has a row here (versions live in the workspace `Cargo.
 | `thiserror` | `oh3-storage` | Typed errors in library crates. |
 | `tempfile` | `oh3-storage`, `oh3-app` (dev) | Temp dirs in tests; never the user's real data dir. |
 | `eframe`, `egui` | `oh3-app` | GUI toolkit and native window/renderer (wgpu) (ADR 0004). |
+| `egui-phosphor` (Regular) | `oh3-app` | Icon font (Phosphor) installed at startup: icon-only buttons with an SF-Symbols-like look (ADR 0009). |
 | `rust-i18n` | `oh3-app` | German/English strings from `locales/app.toml` via `t!` (ADR 0005). |
 | `sys-locale` | `oh3-app` | The OS language at startup (ADR 0005). |
 | `tracing`, `tracing-subscriber` | `oh3-app` | Logging to stderr, filtered by `RUST_LOG`. |

@@ -19,6 +19,7 @@ oh3-storage = { path = "crates/oh3-storage" }
 dirs = "7.0.0"
 eframe = "0.38.0"
 egui = "0.38.0"
+egui-phosphor = "0.15.0"
 rust-i18n = "4.2.4"
 sys-locale = "0.3.2"
 tracing = "0.1.44"

@@ -3,6 +3,7 @@
 mod app;
 mod startup;
 mod store;
+mod style;
 mod theme;
 
 use rust_i18n::t;
@@ -35,6 +36,7 @@ fn main() -> eframe::Result {
         options,
         Box::new(move |cc| {
             cc.egui_ctx.set_theme(theme);
+            style::apply(&cc.egui_ctx);
             let ctx = cc.egui_ctx.clone();
             Ok(Box::new(app::OH3App::new(startup, move || ctx.request_repaint())))
         }),
