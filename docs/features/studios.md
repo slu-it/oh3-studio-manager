@@ -106,8 +106,8 @@ order the user arranged them by dragging (Reorder, below).
 `crates/oh3-app/src/dialogs/` (sheet, confirmation, `Dialogs` state), `widgets/banner.rs`, `widgets/swatches.rs` (the
 colour picker), `studio_colors.rs` (the colours' values, names, check colour and the dot), `style.rs` (the rows' leading
 slot shared by the dot and the add row's plus), `pages/studio_detail.rs`, `pages/studios.rs` (the page; its view tests
-are in `pages/studios/tests.rs` and `scroll_tests.rs`), `pages/studios/drag.rs` (grip, insertion line, `drop_gap` and
-`new_index`: where a drop lands; view tests in `drag_tests.rs`), `oh3_core::moved` (the new order), `pages/mod.rs`
-(`PageContext::reordered` hands the order to the app), `sidebar.rs` (the add row), `app.rs` (draws banner and dialogs,
-applies a dropped order and sends the commands); strings `studio.*`, `color.*`, `action.*`, `banner.*` in
+are in `pages/studios/tests.rs`, `dot_tests.rs` and `scroll_tests.rs`), `pages/studios/drag.rs` (grip, insertion line,
+`drop_gap` and `new_index`: where a drop lands; view tests in `drag_tests.rs`), `oh3_core::moved` (the new order),
+`pages/mod.rs` (`PageContext::reordered` hands the order to the app), `sidebar.rs` (the add row), `app.rs` (draws banner
+and dialogs, applies a dropped order and sends the commands); strings `studio.*`, `color.*`, `action.*`, `banner.*` in
 `locales/app.toml`.
