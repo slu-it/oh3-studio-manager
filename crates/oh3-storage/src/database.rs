@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use rusqlite::Connection;
+use rusqlite::{Connection, Transaction, TransactionBehavior};
 
 use crate::StorageError;
 use crate::migrations::{MIGRATIONS, current_version, ensure_known, known_version, migrate};
@@ -11,6 +11,11 @@ const BUSY_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// File name of the database inside the data directory.
 pub const DATABASE_FILE_NAME: &str = "oh3-studio-manager.sqlite3";
+
+/// Wraps a failed statement.
+pub(crate) fn query(source: rusqlite::Error) -> StorageError {
+    StorageError::Query { source }
+}
 
 /// The app's open SQLite database, migrated to the schema this app knows.
 #[derive(Debug)]
@@ -59,6 +64,16 @@ impl Database {
             conn,
             path: path.to_path_buf(),
         })
+    }
+
+    /// Starts a transaction that takes the write lock at once (`IMMEDIATE`): no other connection (a second app
+    /// instance) can write between the transaction's reads and its writes, and there is no later read→write lock
+    /// upgrade, which under WAL fails with `SQLITE_BUSY` at once instead of waiting for the busy timeout.
+    ///
+    /// `&self` suffices: the per-table methods never nest transactions, which is what the borrow checker would
+    /// otherwise prove.
+    pub(crate) fn write_transaction(&self) -> Result<Transaction<'_>, StorageError> {
+        Transaction::new_unchecked(&self.conn, TransactionBehavior::Immediate).map_err(query)
     }
 
     /// Path of the database file.

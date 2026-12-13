@@ -1,14 +1,10 @@
 //! The `studios` table: the user's studios in the order the user arranged them.
 
 use oh3_core::{Studio, StudioColor, StudioId, StudioName};
-use rusqlite::{OptionalExtension, Transaction, TransactionBehavior};
+use rusqlite::OptionalExtension;
 
+use crate::database::query;
 use crate::{Database, StorageError};
-
-/// Wraps a failed statement.
-fn query(source: rusqlite::Error) -> StorageError {
-    StorageError::Query { source }
-}
 
 /// Turns the number of rows a statement on one studio changed into [`StorageError::StudioNotFound`] if it was none.
 fn found(changed: usize, id: StudioId) -> Result<(), StorageError> {
@@ -19,16 +15,6 @@ fn found(changed: usize, id: StudioId) -> Result<(), StorageError> {
 }
 
 impl Database {
-    /// Starts a transaction that takes the write lock at once (`IMMEDIATE`): no other connection (a second app
-    /// instance) can write between the transaction's reads and its writes, and there is no later read→write lock
-    /// upgrade, which under WAL fails with `SQLITE_BUSY` at once instead of waiting for the busy timeout.
-    ///
-    /// `&self` suffices: the methods of this module never nest transactions, which is what the borrow checker would
-    /// otherwise prove.
-    fn write_transaction(&self) -> Result<Transaction<'_>, StorageError> {
-        Transaction::new_unchecked(&self.conn, TransactionBehavior::Immediate).map_err(query)
-    }
-
     /// All studios in the user's order.
     ///
     /// # Errors
