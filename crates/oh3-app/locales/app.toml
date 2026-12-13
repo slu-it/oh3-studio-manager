@@ -15,6 +15,7 @@ overview = { de = "Übersicht", en = "Overview" }
 studios = { de = "Studios", en = "Studios" }
 configuration = { de = "Einstellungen", en = "Configuration" }
 display = { de = "Darstellung", en = "Display" }
+booking_types = { de = "Terminarten", en = "Booking types" }
 # Accessible names of the chevron buttons; %{name} is the section's label.
 expand = { de = "%{name} aufklappen", en = "Expand %{name}" }
 collapse = { de = "%{name} zuklappen", en = "Collapse %{name}" }
@@ -51,6 +52,34 @@ name_hint = { de = "Bitte einen Namen eingeben", en = "Please enter a name" }
 color = { de = "Farbe", en = "Colour" }
 delete_title = { de = "Studio löschen?", en = "Delete studio?" }
 delete_text = { de = "„%{name}“ wird endgültig gelöscht. Das kann nicht rückgängig gemacht werden.", en = "\"%{name}\" will be deleted permanently. This cannot be undone." }
+# Second line of the delete dialog: what else the deletion takes along (0 bookings: no line).
+delete_count_one = { de = "Sein 1 Termin wird mit gelöscht.", en = "Its 1 booking will be deleted too." }
+delete_count_many = { de = "Seine %{count} Termine werden mit gelöscht.", en = "Its %{count} bookings will be deleted too." }
+
+# Adding, editing and deleting booking types.
+[type]
+add = { de = "Terminart hinzufügen", en = "Add booking type" }
+new_title = { de = "Neue Terminart", en = "New booking type" }
+edit_title = { de = "Terminart bearbeiten", en = "Edit booking type" }
+name = { de = "Name", en = "Name" }
+empty = { de = "Noch keine Terminarten", en = "No booking types yet" }
+# Accessible names of a booking type row's icon buttons and drag grip.
+edit_label = { de = "%{name} bearbeiten", en = "Edit %{name}" }
+delete_label = { de = "%{name} löschen", en = "Delete %{name}" }
+move_label = { de = "%{name} verschieben", en = "Move %{name}" }
+# The small label after the name of a striped type, and the sheet's checkbox.
+striped = { de = "gestreift", en = "striped" }
+striped_option = { de = "Gestreift darstellen", en = "Show striped" }
+# The sheet's hints while Save is disabled.
+name_hint = { de = "Bitte einen Namen eingeben", en = "Please enter a name" }
+name_too_long = { de = "Der Name darf höchstens %{max} Zeichen lang sein", en = "The name may have at most %{max} characters" }
+name_taken = { de = "Diese Terminart gibt es schon", en = "This booking type already exists" }
+delete_title = { de = "Terminart löschen?", en = "Delete booking type?" }
+delete_text = { de = "„%{name}“ wird endgültig gelöscht.", en = "\"%{name}\" will be deleted permanently." }
+# Second line of the delete dialog, from the count of bookings of the type.
+delete_count_none = { de = "Kein Termin nutzt diese Terminart.", en = "No booking uses this booking type." }
+delete_count_one = { de = "1 Termin verliert seine Terminart.", en = "1 booking will lose its booking type." }
+delete_count_many = { de = "%{count} Termine verlieren ihre Terminart.", en = "%{count} bookings will lose their booking type." }
 
 # The names of the studio colours (ADR 0012): the swatches' accessible names.
 [color]

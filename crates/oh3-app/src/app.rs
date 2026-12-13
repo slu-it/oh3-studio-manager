@@ -215,8 +215,14 @@ impl OH3App {
 
     /// Draws the open sheet or dialog over the window and sends what the user confirmed.
     fn show_dialogs(&mut self, ctx: &egui::Context) {
+        if self.dialogs.counting() {
+            self.booking_count = None;
+        }
         let mut commands = Vec::new();
-        self.dialogs.show(ctx, |command| commands.push(command));
+        self.dialogs
+            .show(ctx, self.booking_count, &self.booking_types, |command| {
+                commands.push(command)
+            });
         for command in commands {
             self.send(command);
         }

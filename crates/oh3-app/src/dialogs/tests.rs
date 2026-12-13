@@ -10,7 +10,14 @@ use oh3_core::StudioColor;
 
 pub(super) struct Fixture {
     pub(super) dialogs: Dialogs,
+    /// The commands sent, except the count requests.
     pub(super) sent: Vec<StoreCommand>,
+    /// What the dialogs asked the worker to count, in order.
+    pub(super) counted: Vec<CountOf>,
+    /// The booking count the app last reported.
+    pub(super) count: Option<(CountOf, u64)>,
+    /// The booking types the app confirmed.
+    pub(super) types: Vec<BookingType>,
 }
 
 // nextest runs every test in its own process, so setting the global locale here cannot leak into other tests.
@@ -29,14 +36,26 @@ pub(super) fn harness_sized(
     let fixture = Fixture {
         dialogs,
         sent: Vec::new(),
+        counted: Vec::new(),
+        count: None,
+        types: Vec::new(),
     };
     let mut harness = Harness::builder()
         .with_size(size)
         .with_context_setup(style::apply)
         .build_ui_state(
             |ui, fixture: &mut Fixture| {
-                let Fixture { dialogs, sent } = fixture;
-                dialogs.show(ui.ctx(), |command| sent.push(command));
+                let Fixture {
+                    dialogs,
+                    sent,
+                    counted,
+                    count,
+                    types,
+                } = fixture;
+                dialogs.show(ui.ctx(), *count, types, |command| match command {
+                    StoreCommand::CountBookings(of) => counted.push(of),
+                    other => sent.push(other),
+                });
             },
             fixture,
         );

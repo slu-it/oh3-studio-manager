@@ -33,6 +33,57 @@ fn the_dialog_names_the_studio_and_warns_it_cannot_be_undone() {
 }
 
 #[test]
+fn opening_the_dialog_asks_for_the_studios_booking_count_once() {
+    let mut harness = asking();
+
+    harness.run();
+    harness.run();
+
+    assert_eq!(harness.state().counted, [CountOf::Studio(id(7))]);
+}
+
+/// The studio dialog after the app reported `count`.
+fn with_count(count: Option<(CountOf, u64)>) -> Harness<'static, Fixture> {
+    let mut harness = asking();
+    harness.state_mut().count = count;
+    harness.run();
+    harness
+}
+
+#[rstest::rstest]
+#[case::one(1, Some("Sein 1 Termin wird mit gelöscht."))]
+#[case::many(12, Some("Seine 12 Termine werden mit gelöscht."))]
+#[case::none(0, None)]
+fn the_dialog_says_how_many_bookings_go_with_the_studio(#[case] n: u64, #[case] line: Option<&str>) {
+    let harness = with_count(Some((CountOf::Studio(id(7)), n)));
+
+    for text in [
+        "Sein 1 Termin wird mit gelöscht.",
+        "Seine 12 Termine werden mit gelöscht.",
+    ] {
+        assert_eq!(harness.query_by_label(text).is_some(), line == Some(text), "{text}");
+    }
+}
+
+#[rstest::rstest]
+#[case::another_studio(CountOf::Studio(id(8)))]
+#[case::a_type_with_the_same_number(CountOf::Type(oh3_core::BookingTypeId(uuid::Uuid::from_u128(7))))]
+fn a_count_of_something_else_is_ignored(#[case] of: CountOf) {
+    let harness = with_count(Some((of, 5)));
+
+    assert!(harness.query_by_label_contains("Termine werden mit gelöscht").is_none());
+}
+
+#[test]
+fn the_count_line_is_in_english() {
+    let mut harness = harness("en", |d| d.ask_delete(&studio(7, "Studio A")));
+    harness.state_mut().count = Some((CountOf::Studio(id(7)), 1));
+    harness.run();
+
+    harness.get_by_label("Its 1 booking will be deleted too.");
+}
+
+#[test]
 fn deleting_sends_the_delete_command_and_closes_the_dialog() {
     let mut harness = asking();
 

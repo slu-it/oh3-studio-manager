@@ -4,6 +4,7 @@ use super::*;
 use crate::store::{CountOf, Watch};
 use crate::test_support::{id, test_harness};
 use egui_kittest::Harness;
+use egui_kittest::kittest::Queryable;
 use jiff::Timestamp;
 use oh3_core::{Booking, BookingDetails, BookingId, BookingType, BookingTypeId, TimeRange, TypeName};
 
@@ -121,4 +122,21 @@ fn a_booking_count_from_the_store_is_kept() {
     harness.run();
 
     assert_eq!(harness.state().booking_count(), Some((CountOf::Studio(id(2)), 7)));
+}
+
+#[test]
+fn opening_a_delete_dialog_forgets_the_last_count_until_its_own_arrives() {
+    use crate::test_support::{click, click_content, harness_with, studio};
+    let (mut harness, worker) = harness_with("de", vec![studio(1, "A")]);
+    worker.emit(StoreEvent::BookingCount(CountOf::Studio(id(1)), 5));
+    harness.run();
+    click(&mut harness, "Studios");
+
+    click_content(&mut harness, "A löschen");
+
+    assert!(harness.query_by_label_contains("Termine werden mit gelöscht").is_none());
+    assert_eq!(worker.commands(), [StoreCommand::CountBookings(CountOf::Studio(id(1)))]);
+    worker.emit(StoreEvent::BookingCount(CountOf::Studio(id(1)), 6));
+    harness.run();
+    harness.get_by_label("Seine 6 Termine werden mit gelöscht.");
 }

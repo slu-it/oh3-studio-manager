@@ -50,13 +50,6 @@ pub(crate) struct Watch {
 }
 
 /// What [`StoreCommand::CountBookings`] counts the bookings of.
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "the delete dialogs of later packages count the bookings of a studio or type"
-    )
-)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) enum CountOf {
     Studio(StudioId),

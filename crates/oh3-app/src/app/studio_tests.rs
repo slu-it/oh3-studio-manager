@@ -220,7 +220,7 @@ fn saving_the_edit_sheet_unchanged_sends_nothing() {
 }
 
 #[test]
-fn delete_asks_first_and_cancelling_sends_nothing() {
+fn delete_asks_first_and_cancelling_sends_only_the_count_request() {
     let (mut harness, worker) = on_studio_a();
 
     click(&mut harness, "Löschen");
@@ -231,7 +231,7 @@ fn delete_asks_first_and_cancelling_sends_nothing() {
     assert!(has(&harness, "Studio löschen?"), "Enter closed it");
     press(&mut harness, egui::Key::Escape);
     assert!(!has(&harness, "Studio löschen?"), "Escape left it open");
-    assert_eq!(worker.commands(), Vec::new());
+    assert_eq!(worker.commands(), [StoreCommand::CountBookings(CountOf::Studio(id(1)))]);
 }
 
 #[test]
@@ -244,7 +244,13 @@ fn confirming_the_delete_sends_it_and_the_new_list_shows_the_studios_page() {
     buttons.last().unwrap().click();
     harness.run();
 
-    assert_eq!(worker.commands(), [StoreCommand::Delete(id(1))]);
+    assert_eq!(
+        worker.commands(),
+        [
+            StoreCommand::CountBookings(CountOf::Studio(id(1))),
+            StoreCommand::Delete(id(1))
+        ]
+    );
     assert!(!has(&harness, "Studio löschen?"), "dialog still open");
     worker.emit(StoreEvent::Studios(vec![studio(2, "B")]));
     harness.run();

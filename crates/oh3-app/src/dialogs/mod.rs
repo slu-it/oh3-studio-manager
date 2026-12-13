@@ -11,9 +11,9 @@ mod sheet_color_tests;
 #[cfg(test)]
 mod tests;
 
-use oh3_core::Studio;
+use oh3_core::{BookingType, Studio};
 
-use crate::store::StoreCommand;
+use crate::store::{CountOf, StoreCommand};
 
 /// What the user did with a modal this frame.
 #[derive(Debug, PartialEq)]
@@ -29,6 +29,8 @@ enum Step {
 pub(crate) struct Dialogs {
     sheet: Option<sheet::Sheet>,
     confirm: Option<confirm::ConfirmDelete>,
+    /// What the dialogs opened since the last frame want counted; `show` asks the worker.
+    count_requests: Vec<CountOf>,
     /// How many sheets were opened so far.
     openings: u64,
 }
@@ -51,11 +53,29 @@ impl Dialogs {
 
     /// Asks whether to delete `studio`; the dialog names it as it is now.
     pub(crate) fn ask_delete(&mut self, studio: &Studio) {
-        self.confirm = Some(confirm::ConfirmDelete::new(studio));
+        self.confirm = Some(confirm::ConfirmDelete::new(confirm::Target::Studio(studio.clone())));
+        self.count_requests.push(CountOf::Studio(studio.id));
     }
 
-    /// Draws whatever is open and hands the commands the user confirmed to `send`.
-    pub(crate) fn show(&mut self, ctx: &egui::Context, mut send: impl FnMut(StoreCommand)) {
+    /// Whether a dialog opened since the last frame, so that `show` asks for a count: the app's last count is an older
+    /// one, which the dialog must not show.
+    pub(crate) fn counting(&self) -> bool {
+        !self.count_requests.is_empty()
+    }
+
+    /// Draws whatever is open and hands the commands the user confirmed to `send`. `booking_count` is the app's last
+    /// booking count, `booking_types` its confirmed booking types.
+    pub(crate) fn show(
+        &mut self,
+        ctx: &egui::Context,
+        booking_count: Option<(CountOf, u64)>,
+        booking_types: &[BookingType],
+        mut send: impl FnMut(StoreCommand),
+    ) {
+        for of in self.count_requests.drain(..) {
+            send(StoreCommand::CountBookings(of));
+        }
+        let _ = booking_types;
         if let Some(sheet) = &mut self.sheet
             && let Step::Close(command) = sheet.show(ctx)
         {
@@ -65,7 +85,7 @@ impl Dialogs {
             }
         }
         if let Some(confirm) = &mut self.confirm
-            && let Step::Close(command) = confirm.show(ctx)
+            && let Step::Close(command) = confirm.show(ctx, counted(booking_count, confirm.of()))
         {
             self.confirm = None;
             if let Some(command) = command {
@@ -73,6 +93,11 @@ impl Dialogs {
             }
         }
     }
+}
+
+/// The number of bookings in `count` if it counted `of`; a count of something else is an older one.
+fn counted(count: Option<(CountOf, u64)>, of: CountOf) -> Option<u64> {
+    count.filter(|(counted, _)| *counted == of).map(|(_, n)| n)
 }
 
 /// Whether the user pressed Escape for this modal, which is the only way a modal closes besides its buttons: a click
