@@ -8,6 +8,7 @@ use oh3_core::{ConfigTab, Navigation, Page, Section, Studio, StudioId};
 use rust_i18n::t;
 
 use crate::dialogs::Dialogs;
+use crate::pages::configuration;
 use crate::studio_colors;
 use crate::style::{
     BODY, HIGHLIGHT_CORNER, HIGHLIGHT_INSET, ICON_HIGHLIGHT_GAP, ROW_HEIGHT, SUB_ROW_HEIGHT, keep_focus_in_view,
@@ -125,16 +126,12 @@ fn rows(ui: &mut Ui, nav: &Navigation, studios: &[Studio]) -> Option<Action> {
     );
     action = clicks.action(first_tab, Section::Configuration).or(action);
     if configuration_open {
-        // One row per tab; Display is the only one so far.
-        let tab = ConfigTab::Display;
-        let id = ui.scope_id().with(("tab", tab));
-        if sub_row(
-            ui,
-            id,
-            &t!("nav.display"),
-            Look::plain(SUB_INDENT, selected == Row::Tab(tab)),
-        ) {
-            action = Some(Action::Go(Page::Configuration(tab)));
+        for tab in configuration::TABS {
+            let id = ui.scope_id().with(("tab", tab));
+            let look = Look::plain(SUB_INDENT, selected == Row::Tab(tab));
+            if sub_row(ui, id, &configuration::tab_label(tab), look) {
+                action = Some(Action::Go(Page::Configuration(tab)));
+            }
         }
     }
     action
@@ -296,5 +293,7 @@ fn chevron(expanded: bool, section: &str) -> (&'static str, String) {
     }
 }
 
+#[cfg(test)]
+mod look_tests;
 #[cfg(test)]
 mod tests;

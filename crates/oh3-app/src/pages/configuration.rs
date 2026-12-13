@@ -1,24 +1,47 @@
 //! The Configuration page: a tab control and the open tab.
 
-use oh3_core::{ConfigTab, LanguageChoice, Navigation, Page, ThemeChoice};
+use oh3_core::{BookingType, BookingTypeId, ConfigTab, LanguageChoice, Navigation, Page, ThemeChoice};
 use rust_i18n::t;
 
+use crate::dialogs::Dialogs;
 use crate::settings::Settings;
 use crate::widgets::segmented;
 
-pub(crate) fn show(ui: &mut egui::Ui, tab: ConfigTab, nav: &mut Navigation, settings: &mut Settings) {
+/// The tabs in the order the sidebar's submenu and the tab control list them.
+pub(crate) const TABS: [ConfigTab; 2] = [ConfigTab::Display, ConfigTab::BookingTypes];
+
+/// The label of `tab`: its sidebar row and its segment.
+pub(crate) fn tab_label(tab: ConfigTab) -> String {
+    match tab {
+        ConfigTab::Display => t!("nav.display"),
+        ConfigTab::BookingTypes => t!("nav.booking_types"),
+    }
+    .into_owned()
+}
+
+/// Draws the page; returns the new order of all booking type ids when the user dropped a type in a new place.
+pub(crate) fn show(
+    ui: &mut egui::Ui,
+    tab: ConfigTab,
+    nav: &mut Navigation,
+    settings: &mut Settings,
+    types: &[BookingType],
+    dialogs: &mut Dialogs,
+) -> Option<Vec<BookingTypeId>> {
     super::header(ui, &t!("nav.configuration"), None, |_| {});
     let mut shown = tab;
-    let tabs = [(ConfigTab::Display, t!("nav.display").into_owned())];
+    let tabs = TABS.map(|tab| (tab, tab_label(tab)));
     if segmented::show(ui, "config-tabs", &tabs, &mut shown) {
-        // With one tab the selected segment is the only one, so this cannot fire yet; the tab -> navigation wiring gets
-        // its test with the second tab.
         nav.go(Page::Configuration(shown));
         ui.ctx().request_repaint();
     }
     ui.add_space(ui.spacing().item_spacing.y);
     match tab {
-        ConfigTab::Display => display(ui, settings),
+        ConfigTab::Display => {
+            display(ui, settings);
+            None
+        }
+        ConfigTab::BookingTypes => super::booking_types::show(ui, types, dialogs),
     }
 }
 
@@ -92,6 +115,37 @@ mod tests {
         assert!(is_selected(&nth_content_button(&harness, "Darstellung", 0)));
         harness.get_by_label("Sprache");
         harness.get_by_label("Erscheinungsbild");
+    }
+
+    #[test]
+    fn clicking_the_booking_types_segment_opens_that_tab() {
+        let mut harness = on_configuration(Settings::default(), Language::German);
+
+        nth_content_button(&harness, "Terminarten", 0).click();
+        harness.run();
+
+        assert!(is_selected(&nth_content_button(&harness, "Terminarten", 0)), "segment");
+        assert!(
+            !is_selected(&nth_content_button(&harness, "Darstellung", 0)),
+            "other segment"
+        );
+        assert!(harness.query_by_label("Sprache").is_none(), "display tab still shown");
+        // The sidebar follows: its Terminarten row is the selected one.
+        let rows: Vec<_> = crate::test_support::sidebar_buttons(&harness, "Terminarten");
+        assert!(is_selected(&rows[0]), "sidebar row");
+    }
+
+    #[test]
+    fn clicking_the_display_segment_returns_to_the_display_tab() {
+        let mut harness = on_configuration(Settings::default(), Language::German);
+        nth_content_button(&harness, "Terminarten", 0).click();
+        harness.run();
+
+        nth_content_button(&harness, "Darstellung", 0).click();
+        harness.run();
+
+        assert!(is_selected(&nth_content_button(&harness, "Darstellung", 0)));
+        harness.get_by_label("Sprache");
     }
 
     #[test]

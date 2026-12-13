@@ -1,6 +1,6 @@
 //! The main window.
 
-use oh3_core::{Booking, BookingType, Language, Navigation, Studio, StudioId};
+use oh3_core::{Booking, BookingType, BookingTypeId, Language, Navigation, Studio, StudioId};
 use oh3_storage::StorageError;
 use rust_i18n::t;
 
@@ -170,7 +170,7 @@ impl OH3App {
                         sidebar::show(ui, &mut self.navigation, &self.studios, &mut self.dialogs);
                     });
                 let before = self.settings;
-                let reordered = egui::CentralPanel::default()
+                let (reordered, reordered_types) = egui::CentralPanel::default()
                     .frame(egui::Frame::central_panel(ui.style()).inner_margin(style::CONTENT_MARGIN))
                     .show(ui, |ui| {
                         if let Some(failure) = &self.last_error
@@ -186,13 +186,17 @@ impl OH3App {
                             settings: &mut self.settings,
                             dialogs: &mut self.dialogs,
                             reordered: None,
+                            reordered_types: None,
                         };
                         pages::show(ui, &mut cx);
-                        cx.reordered
+                        (cx.reordered, cx.reordered_types)
                     })
                     .inner;
                 if let Some(order) = reordered {
                     self.reorder(order);
+                }
+                if let Some(order) = reordered_types {
+                    self.reorder_types(order);
                 }
                 self.apply_settings_change(ui.ctx(), before);
                 self.show_dialogs(ui.ctx());
@@ -211,6 +215,15 @@ impl OH3App {
         self.studios
             .sort_by_key(|studio| order.iter().position(|id| *id == studio.id));
         self.send(StoreCommand::Reorder(order));
+    }
+
+    /// Shows the booking types in `order` at once and asks the worker to store it; `order` is a permutation of the
+    /// current booking type ids (the types tab builds it from this list). The worker's next list replaces this
+    /// optimistic one (the old order, after a failure).
+    fn reorder_types(&mut self, order: Vec<BookingTypeId>) {
+        self.booking_types
+            .sort_by_key(|kind| order.iter().position(|id| *id == kind.id));
+        self.send(StoreCommand::ReorderTypes(order));
     }
 
     /// Draws the open sheet or dialog over the window and sends what the user confirmed.

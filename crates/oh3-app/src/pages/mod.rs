@@ -1,12 +1,13 @@
 //! The pages of the content area, one module each, and the header every page starts with.
 
+pub(crate) mod booking_types;
 pub(crate) mod configuration;
 pub(crate) mod overview;
 pub(crate) mod studio_detail;
 pub(crate) mod studios;
 
 use egui::accesskit::Role;
-use oh3_core::{Booking, BookingType, Navigation, Page, Studio, StudioId};
+use oh3_core::{Booking, BookingType, BookingTypeId, Navigation, Page, Studio, StudioId};
 
 use crate::dialogs::Dialogs;
 use crate::settings::Settings;
@@ -17,7 +18,6 @@ pub(crate) struct PageContext<'a> {
     /// All studios in the user's order.
     pub(crate) studios: &'a [Studio],
     /// All booking types in the user's order.
-    #[expect(dead_code, reason = "the calendar and settings pages of later packages read it")]
     pub(crate) booking_types: &'a [BookingType],
     /// The bookings of the current watch.
     #[expect(dead_code, reason = "the calendar page of a later package reads it")]
@@ -32,6 +32,9 @@ pub(crate) struct PageContext<'a> {
     // here because `studios` is borrowed immutably by the page while it draws.
     /// Set by the Studios page when the user dropped a studio in a new place: the new order of all studio ids.
     pub(crate) reordered: Option<Vec<StudioId>>,
+    /// Set by the Configuration page's booking types tab when the user dropped a type in a new place: the new order of
+    /// all booking type ids.
+    pub(crate) reordered_types: Option<Vec<BookingTypeId>>,
 }
 
 /// Draws the open page. A studio page whose studio is not in `studios` draws nothing; it cannot happen, because the
@@ -45,7 +48,9 @@ pub(crate) fn show(ui: &mut egui::Ui, cx: &mut PageContext<'_>) {
                 studio_detail::show(ui, studio, cx.dialogs);
             }
         }
-        Page::Configuration(tab) => configuration::show(ui, tab, cx.navigation, cx.settings),
+        Page::Configuration(tab) => {
+            cx.reordered_types = configuration::show(ui, tab, cx.navigation, cx.settings, cx.booking_types, cx.dialogs);
+        }
     }
 }
 
