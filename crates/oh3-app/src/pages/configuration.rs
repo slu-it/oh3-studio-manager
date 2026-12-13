@@ -78,11 +78,11 @@ mod tests {
         harness
     }
 
-    /// The `index`th button labelled `label` in the content area (right of the sidebar): "System" is on both controls.
+    /// The `index`th button labelled `label` in the content area (its centre right of the sidebar, as in `sidebar/tests.rs`): "System" is on both controls.
     fn nth<'h>(harness: &'h AppHarness, label: &'h str, index: usize) -> egui_kittest::Node<'h> {
         harness
             .query_all_by_role_and_label(Role::Button, label)
-            .filter(|node| node.rect().left() >= SIDEBAR_WIDTH)
+            .filter(|node| node.rect().center().x >= SIDEBAR_WIDTH)
             .nth(index)
             .unwrap_or_else(|| panic!("no button {label} #{index} in the content area"))
     }

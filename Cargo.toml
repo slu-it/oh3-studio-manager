@@ -32,6 +32,7 @@ rstest = "0.29.1"
 tempfile = "3.27.0"
 egui_kittest = "0.38.0"
 toml = "1.2.3"
+x11rb = "0.13.2"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

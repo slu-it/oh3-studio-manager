@@ -176,6 +176,11 @@ impl eframe::App for OH3App {
     fn save(&mut self, storage: &mut dyn eframe::Storage) {
         self.settings.save(storage);
     }
+
+    /// egui's memory (theme preference, scroll offsets, areas) would be a second store for the theme (ADR 0010).
+    fn persist_egui_memory(&self) -> bool {
+        false
+    }
 }
 
 /// A view-test harness on `app` (800 × 600 points), styled the way `main` styles the window.
