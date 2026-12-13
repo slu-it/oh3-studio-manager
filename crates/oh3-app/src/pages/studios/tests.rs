@@ -50,7 +50,7 @@ pub(super) fn heading(harness: &Harness<'static, OH3App>) -> String {
         .unwrap_or_default()
 }
 
-fn has(harness: &Harness<'static, OH3App>, label: &str) -> bool {
+pub(super) fn has(harness: &Harness<'static, OH3App>, label: &str) -> bool {
     harness.query_by_label(label).is_some()
 }
 
@@ -401,38 +401,6 @@ fn hovering_a_button_highlights_it_and_only_it(#[case] label: &str) {
 }
 
 #[test]
-fn many_studios_scroll_and_the_add_row_can_be_reached() {
-    let studios = (1..=40).map(|i| studio(i, &format!("Studio {i}"))).collect();
-    let (mut harness, _worker) = page_with("de", studios);
-    harness.set_size(egui::vec2(800.0, 600.0));
-    harness.run();
-    let window = harness.ctx.content_rect();
-    let before = content_button(&harness, "Studio hinzufügen").rect();
-    assert!(before.top() > window.bottom(), "{before:?} visible already");
-
-    harness.hover_at(egui::pos2(500.0, 300.0));
-    harness.event(egui::Event::MouseWheel {
-        unit: egui::MouseWheelUnit::Point,
-        source: egui::MouseWheelSource::Wheel,
-        delta: egui::vec2(0.0, -3000.0),
-        phase: egui::TouchPhase::Move,
-        modifiers: egui::Modifiers::NONE,
-    });
-    harness.run_steps(30); // the scroll animates
-
-    let after = content_button(&harness, "Studio hinzufügen").rect();
-    // Scrolled to the end, the last row ends one content margin above the window's bottom (kittest's own margin
-    // of the window's edge included).
-    let margin = sidebar_button(&harness, "Übersicht").rect().left();
-    let end = window.bottom() - margin - CONTENT_MARGIN.bottomf();
-    assert!((after.bottom() - end).abs() < 0.5, "{after:?} does not end at {end}");
-    assert!(after.top() >= window.top());
-    content_button(&harness, "Studio hinzufügen").click();
-    harness.run();
-    assert!(has(&harness, "Neues Studio"), "the add row did not react");
-}
-
-#[test]
 fn a_rows_parts_are_the_name_two_icon_buttons_and_the_grip() {
     let row = Rect::from_min_size(egui::pos2(10.0, 20.0), egui::vec2(400.0, 48.0));
 
@@ -511,30 +479,4 @@ fn a_focused_button_is_highlighted(#[case] label: &str) {
         "{:?} not inside {button:?}",
         highlights[0].0
     );
-}
-
-#[test]
-fn tabbing_down_the_list_scrolls_the_focused_button_into_view() {
-    let studios = (1..=40).map(|i| studio(i, &format!("Studio {i}"))).collect();
-    let (mut harness, _worker) = page_with("de", studios);
-    let window = harness.ctx.content_rect();
-    content_button(&harness, "Studio 1").focus();
-    harness.run();
-
-    // Three stops per row: well below the 600-point window.
-    for _ in 0..45 {
-        harness.key_press(egui::Key::Tab);
-        harness.run_steps(10); // the scroll animates
-    }
-
-    let focused = harness
-        .query_all_by_role(Role::Button)
-        .find(|node| node.accesskit_node().is_focused())
-        .expect("a focused button");
-    let rect = focused.rect();
-    assert!(
-        rect.top() >= window.top() && rect.bottom() <= window.bottom(),
-        "{rect:?} outside {window:?}"
-    );
-    assert!(rect.top() > 100.0, "{rect:?}: nothing scrolled?");
 }
