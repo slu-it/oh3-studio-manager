@@ -67,8 +67,8 @@ order the user arranged them by dragging (Reorder, below).
   same frame.
 - **Picker:** in the sheet, one row of eight swatches in palette order, wrapping when the sheet is narrow. A swatch is
   a filled circle 32 pt across in a 44 x 44 pt hit area, spaced by egui's item spacing. The selected one has a 2-pt
-  ring in the text colour with a 2-pt gap around the circle and a Phosphor check in its middle: white, near-black
-  (#1C1C1E) on fills with a WCAG relative luminance above 0.5 (only yellow). A hovered or focused swatch gets the
+  ring in the text colour with a 2-pt gap around the circle and a Phosphor check in its middle: black or white,
+  whichever contrasts more with the fill (black on all eight; ADR 0012). A hovered or focused swatch gets the
   rows' icon-button highlight (inset 4 pt in its hit area), the ring on top.
 - **Selection:** the sheet starts with blue (new) or the studio's colour (edit). A click, or Space/Enter on the focused
   swatch, picks a colour; it only changes the sheet's choice: Save stores it, Cancel and Escape drop it. Every swatch

@@ -33,8 +33,9 @@ Read: SQLite cannot alter a CHECK constraint on an existing column; changing it 
     one, but `from_key` and the picker read `ALL`, so a colour missing there can neither be read back nor picked.
   - `oh3-app`: its light and dark value in `studio_colors::fill` and its arm in `studio_colors::name`, and its names
     (de and en) in the `[color]` table of `locales/app.toml`.
-  - The check mark: decide whether the new fill is light (relative luminance above 0.5, near-black mark) and update
-    `the_mark_is_dark_on_yellow_and_white_on_the_other_colours`, which names yellow as the only light fill.
+  - The mark (the swatch's check, a calendar block's text): nothing to decide; `contrast_mark` picks black or white,
+    whichever contrasts more, and `the_mark_on_every_fill_reaches_the_contrast_for_small_text` checks the new fill
+    reaches 4.5:1. A fill on which neither does needs another value.
   - `oh3-storage`: a table-rebuild migration with the longer CHECK, following the rebuild rule in the `MIGRATIONS`
     doc comment (bookings reference `studios` since migration 3): `PRAGMA defer_foreign_keys = ON;` as the first
     statement; `CREATE TABLE studios_copy AS SELECT … FROM studios;`; `DROP TABLE studios;`; `CREATE TABLE studios
@@ -79,3 +80,9 @@ Read: SQLite cannot alter a CHECK constraint on an existing column; changing it 
   | blue | Blau / Blue | #007AFF | #0A84FF |
   | purple | Lila / Purple | #AF52DE | #BF5AF2 |
   | pink | Pink / Pink | #E5399E | #F25AB4 |
+- Marks on a fill (the swatch's check, a calendar block's text since ADR 0013) are black or white, whichever has the
+  higher WCAG contrast ratio with the fill (`studio_colors::contrast_mark`). On this palette that is black everywhere,
+  from 5.1:1 (light purple) to 14.9:1 (dark yellow). Amended 2026-12-13: the first rule drew white on every fill but
+  yellow (white above relative luminance 0.5, near-black #1C1C1E above), which left block text in the calendar at
+  2.0–4.1:1, under WCAG AA's 4.5:1 for small text on every colour; near-black still missed it on light blue, purple
+  and pink.

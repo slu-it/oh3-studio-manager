@@ -38,22 +38,18 @@ pub(crate) fn name(color: StudioColor) -> String {
     name.into_owned()
 }
 
-/// The mark's colour on light fills: near-black (#1C1C1E).
-pub(crate) const NEAR_BLACK: Color32 = Color32::from_rgb(0x1C, 0x1C, 0x1E);
-
-/// Relative luminance above which a mark on a fill is drawn dark instead of white.
-const LIGHT_FILL: f32 = 0.5;
-
-/// The colour of a mark (the swatch's check) on `fill`: near-black on fills with a WCAG relative luminance above
-/// 0.5 (of the palette only yellow), white on the others.
+/// The colour of a mark (the swatch's check, a calendar block's text) on `fill`: black or white, whichever contrasts
+/// more with it (WCAG 2). Black on every palette colour, at least 5:1; white would stay under 4.5:1 on all of them.
 pub(crate) fn contrast_mark(fill: Color32) -> Color32 {
     mark_for(relative_luminance(fill))
 }
 
-/// The mark's colour on a fill of this relative luminance: near-black above [`LIGHT_FILL`], else white.
+/// The mark's colour on a fill of this relative luminance: black when black's contrast ratio, (L + 0.05) / 0.05, is at
+/// least white's, 1.05 / (L + 0.05); else white.
 fn mark_for(luminance: f32) -> Color32 {
-    if luminance > LIGHT_FILL {
-        NEAR_BLACK
+    let on_fill = luminance + 0.05;
+    if on_fill / 0.05 >= 1.05 / on_fill {
+        Color32::BLACK
     } else {
         Color32::WHITE
     }
@@ -128,22 +124,30 @@ mod tests {
         );
     }
 
-    #[test]
-    fn the_mark_turns_dark_only_above_half_luminance() {
-        assert_eq!(mark_for(LIGHT_FILL), Color32::WHITE, "at the threshold");
-        assert_eq!(mark_for(LIGHT_FILL + f32::EPSILON), NEAR_BLACK, "just above");
+    /// WCAG 2 contrast ratio of two colours, 1 to 21.
+    fn contrast(a: Color32, b: Color32) -> f32 {
+        let (a, b) = (relative_luminance(a), relative_luminance(b));
+        (a.max(b) + 0.05) / (a.min(b) + 0.05)
     }
 
+    // Where black and white contrast equally with a fill: (L + 0.05) / 0.05 = 1.05 / (L + 0.05).
+    const EQUAL_CONTRAST: f32 = 0.179_129;
+
+    #[rstest::rstest]
+    #[case::just_below(EQUAL_CONTRAST - 1e-3, Color32::WHITE)]
+    #[case::just_above(EQUAL_CONTRAST + 1e-3, Color32::BLACK)]
+    fn the_mark_is_whichever_of_black_and_white_contrasts_more(#[case] luminance: f32, #[case] expected: Color32) {
+        assert_eq!(mark_for(luminance), expected);
+    }
+
+    // WCAG AA asks 4.5:1 for normal text; the calendar's block text is small.
     #[test]
-    fn the_mark_is_dark_on_yellow_and_white_on_the_other_colours() {
+    fn the_mark_on_every_fill_reaches_the_contrast_for_small_text() {
         for dark in THEMES {
             for color in StudioColor::ALL {
-                let expected = if color == StudioColor::Yellow {
-                    NEAR_BLACK
-                } else {
-                    Color32::WHITE
-                };
-                assert_eq!(contrast_mark(fill(color, dark)), expected, "{color:?}, dark: {dark}");
+                let fill = fill(color, dark);
+                let ratio = contrast(contrast_mark(fill), fill);
+                assert!(ratio >= 4.5, "{ratio:.2} on {color:?}, dark: {dark}");
             }
         }
     }
