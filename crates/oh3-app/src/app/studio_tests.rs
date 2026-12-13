@@ -193,7 +193,7 @@ fn an_open_sheet_blocks_the_sidebar() {
 // Edit and delete on the detail page.
 
 #[test]
-fn edit_opens_the_sheet_with_the_name_and_saving_a_change_renames() {
+fn edit_opens_the_sheet_with_the_name_and_saving_a_change_updates() {
     let (mut harness, worker) = on_studio_a();
 
     click(&mut harness, "Bearbeiten");

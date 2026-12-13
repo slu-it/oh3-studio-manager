@@ -197,7 +197,7 @@ fn the_field_takes_at_most_the_longest_name() {
 }
 
 #[test]
-fn editing_starts_with_the_current_name_and_renames_when_changed() {
+fn editing_starts_with_the_current_name_and_updates_when_changed() {
     let mut harness = harness("de", |d| d.open_edit(&studio(7, "Studio A")));
     assert!(is_open(&harness, "Studio bearbeiten"), "title");
     assert_eq!(field_text(&harness), "Studio A");

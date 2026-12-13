@@ -1,4 +1,5 @@
-//! The modal sheet that adds or renames a studio and the dialog that confirms deleting one (ADR 0009).
+//! The modal sheet that adds a studio or edits its name and colour, and the dialog that confirms deleting one
+//! (ADR 0009).
 
 mod buttons;
 mod confirm;

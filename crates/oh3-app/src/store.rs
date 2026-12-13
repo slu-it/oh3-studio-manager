@@ -32,7 +32,7 @@ pub(crate) enum StoreEvent {
 pub(crate) enum FailureKind {
     /// The studio list could not be read (at start, or after a command), or the worker could not be started.
     Load,
-    /// A command (add, rename, delete, reorder) failed.
+    /// A command (add, update, delete, reorder) failed.
     Save,
 }
 
