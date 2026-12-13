@@ -1,7 +1,7 @@
 //! Unit tests of the sidebar's logic and view tests of the sidebar with the pages, on the whole app.
 
 use super::*;
-use crate::app::{OH3App, test_harness};
+use crate::app::{OH3App, sidebar_button, sidebar_buttons, test_harness};
 use crate::store::{FakeWorker, Store, StoreEvent};
 use crate::style::{CONTENT_MARGIN, ROW_HEIGHT, SIDEBAR_WIDTH, SUB_ROW_HEIGHT};
 use egui::accesskit::{Role, Toggled};
@@ -83,23 +83,6 @@ fn studios_open(studios: Vec<Studio>) -> Harness<'static, OH3App> {
 fn a_and_long() -> (Vec<Studio>, String) {
     let long = "W".repeat(oh3_core::MAX_NAME_CHARS);
     (vec![studio(1, "A"), studio(2, &long)], long)
-}
-
-/// The buttons labelled `label` inside the sidebar. The Configuration page's tab control has a button named like the
-/// sidebar's Display row, so a query over the whole window cannot tell them apart; the sidebar is the left
-/// `SIDEBAR_WIDTH` points.
-fn sidebar_buttons<'h>(harness: &'h Harness<'static, OH3App>, label: &'h str) -> Vec<egui_kittest::Node<'h>> {
-    harness
-        .query_all_by_role_and_label(Role::Button, label)
-        .filter(|node| node.rect().center().x < SIDEBAR_WIDTH)
-        .collect()
-}
-
-/// The one sidebar button labelled `label`.
-fn sidebar_button<'h>(harness: &'h Harness<'static, OH3App>, label: &'h str) -> egui_kittest::Node<'h> {
-    let mut found = sidebar_buttons(harness, label);
-    assert_eq!(found.len(), 1, "sidebar buttons labelled {label}");
-    found.remove(0)
 }
 
 fn click(harness: &mut Harness<'static, OH3App>, label: &str) {

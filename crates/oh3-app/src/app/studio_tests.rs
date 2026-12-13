@@ -38,28 +38,19 @@ fn on_studio_a() -> (Harness<'static, OH3App>, FakeWorker) {
     (harness, worker)
 }
 
-/// The button labelled `label` in the sidebar (the left `SIDEBAR_WIDTH` points); the Studios page lists the studios and
-/// has an add row of its own, so the window holds two buttons of those names.
-fn sidebar_button<'h>(harness: &'h Harness<'static, OH3App>, label: &'h str) -> egui_kittest::Node<'h> {
-    let mut found = harness
-        .query_all_by_role_and_label(Role::Button, label)
-        .filter(|node| node.rect().center().x < SIDEBAR_WIDTH);
-    let first = found.next().unwrap_or_else(|| panic!("no sidebar button {label}"));
-    assert!(found.next().is_none(), "several sidebar buttons {label}");
-    first
-}
-
 /// Clicks the button labelled `label`: the sidebar's when there is one, else the only one.
 fn click(harness: &mut Harness<'static, OH3App>, label: &str) {
-    let in_sidebar = harness
-        .query_all_by_role_and_label(Role::Button, label)
-        .any(|node| node.rect().center().x < SIDEBAR_WIDTH);
-    if in_sidebar {
-        sidebar_button(harness, label).click();
-    } else {
-        harness.get_by_role_and_label(Role::Button, label).click();
-    }
+    sidebar_or_content(harness, label).click();
     harness.run();
+}
+
+fn sidebar_or_content<'h>(harness: &'h Harness<'static, OH3App>, label: &'h str) -> egui_kittest::Node<'h> {
+    let mut sidebar = sidebar_buttons(harness, label);
+    if sidebar.len() == 1 {
+        sidebar.remove(0)
+    } else {
+        harness.get_by_role_and_label(Role::Button, label)
+    }
 }
 
 fn has(harness: &Harness<'static, OH3App>, label: &str) -> bool {

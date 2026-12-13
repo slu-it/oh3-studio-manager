@@ -1,7 +1,7 @@
 //! View tests of the Studios page, on the whole app.
 
 use super::Parts;
-use crate::app::{OH3App, test_harness};
+use crate::app::{OH3App, content_button, sidebar_button, test_harness};
 use crate::store::{FakeWorker, Store, StoreEvent};
 use crate::style::{MIN_TOUCH, ROW_HEIGHT, SIDEBAR_WIDTH, destructive, sidebar_fill};
 use egui::accesskit::Role;
@@ -34,30 +34,6 @@ fn page_with(locale: &str, studios: Vec<Studio>) -> (Harness<'static, OH3App>, F
 /// The German page with studios A (1) and B (2) in that order.
 fn page() -> (Harness<'static, OH3App>, FakeWorker) {
     page_with("de", vec![studio(1, "A"), studio(2, "B")])
-}
-
-/// The buttons labelled `label` in the content area; the sidebar (the left `SIDEBAR_WIDTH` points) shows the same
-/// studio names and the same add row.
-fn content_buttons<'h>(harness: &'h Harness<'static, OH3App>, label: &'h str) -> Vec<egui_kittest::Node<'h>> {
-    harness
-        .query_all_by_role_and_label(Role::Button, label)
-        .filter(|node| node.rect().center().x >= SIDEBAR_WIDTH)
-        .collect()
-}
-
-fn content_button<'h>(harness: &'h Harness<'static, OH3App>, label: &'h str) -> egui_kittest::Node<'h> {
-    let mut found = content_buttons(harness, label);
-    assert_eq!(found.len(), 1, "content buttons labelled {label}");
-    found.remove(0)
-}
-
-fn sidebar_button<'h>(harness: &'h Harness<'static, OH3App>, label: &'h str) -> egui_kittest::Node<'h> {
-    let mut found: Vec<_> = harness
-        .query_all_by_role_and_label(Role::Button, label)
-        .filter(|node| node.rect().center().x < SIDEBAR_WIDTH)
-        .collect();
-    assert_eq!(found.len(), 1, "sidebar buttons labelled {label}");
-    found.remove(0)
 }
 
 fn click(harness: &mut Harness<'static, OH3App>, label: &str) {
