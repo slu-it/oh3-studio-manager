@@ -255,7 +255,13 @@ fn name_area<Item>(ui: &egui::Ui, id: Id, rect: Rect, item: &Row<'_, Item>, dimm
         keep_focus_in_view(&response);
     }
     if ui.is_rect_visible(rect) {
-        let visuals = ui.style().interact(&response);
+        // A plain-text label keeps the colour of a resting button label; egui's non-interactive colour would make it
+        // look disabled.
+        let visuals = if item.opens {
+            ui.style().interact(&response)
+        } else {
+            &ui.visuals().widgets.inactive
+        };
         if item.opens && (response.hovered() || response.has_focus()) {
             ui.painter()
                 .rect_filled(rect.shrink2(HIGHLIGHT_INSET), HIGHLIGHT_CORNER, visuals.weak_bg_fill);

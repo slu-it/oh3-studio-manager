@@ -267,3 +267,21 @@ fn a_label_of_a_row_that_does_not_open_is_no_button() {
 
     assert_eq!(harness.state().outcome.action, None);
 }
+
+// Measured in the real app: a hover-only label took egui's non-interactive text colour, so the booking type names
+// looked disabled next to the studio names.
+#[test]
+fn a_label_that_does_not_open_has_the_colour_of_one_that_does() {
+    let opening = text(
+        &list(State {
+            opens: true,
+            ..State::default()
+        }),
+        "Ärger",
+    )
+    .1;
+
+    let plain = text(&list(State::default()), "Ärger").1;
+
+    assert_eq!(plain, opening);
+}
