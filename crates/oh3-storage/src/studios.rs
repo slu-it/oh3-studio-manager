@@ -103,6 +103,39 @@ impl Database {
         .map_err(query)?;
         tx.commit().map_err(query)
     }
+
+    /// Puts the studios in exactly the order of `order`, in one transaction.
+    ///
+    /// # Errors
+    /// [`StorageError::ReorderMismatch`] if `order` does not list every stored studio exactly once (nothing changed),
+    /// [`StorageError::Query`].
+    pub fn reorder_studios(&self, order: &[StudioId]) -> Result<(), StorageError> {
+        let tx = self.write_transaction()?;
+        {
+            let mut stored: Vec<i64> = tx
+                .prepare("SELECT id FROM studios")
+                .map_err(query)?
+                .query_map([], |row| row.get(0))
+                .map_err(query)?
+                .collect::<Result<_, _>>()
+                .map_err(query)?;
+            let mut given: Vec<i64> = order.iter().map(|id| id.0).collect();
+            stored.sort_unstable();
+            given.sort_unstable();
+            // Equal sorted lists: every stored id exactly once, nothing else. Dropping the transaction rolls it back.
+            if stored != given {
+                return Err(StorageError::ReorderMismatch);
+            }
+            // No UNIQUE index on position, so positions may collide while this loop runs.
+            let mut update = tx
+                .prepare("UPDATE studios SET position = ?1 WHERE id = ?2")
+                .map_err(query)?;
+            for (position, id) in (0_i64..).zip(order) {
+                update.execute((position, id.0)).map_err(query)?;
+            }
+        }
+        tx.commit().map_err(query)
+    }
 }
 
 #[cfg(test)]
@@ -306,5 +339,47 @@ mod tests {
             "{err:?}"
         );
         assert_eq!(db.studios().unwrap(), [a]);
+    }
+
+    #[test]
+    fn reorder_sets_the_given_order_with_contiguous_positions_and_it_survives_reopening() {
+        let tmp = tempfile::tempdir().unwrap();
+        let db = open(&tmp);
+        let (a, b, c) = (add(&db, "A"), add(&db, "B"), add(&db, "C"));
+
+        db.reorder_studios(&[c.id, a.id, b.id]).unwrap();
+        drop(db);
+
+        let db = open(&tmp);
+        assert_eq!(db.studios().unwrap(), [c, a, b]);
+        assert_eq!(positions(&db), [0, 1, 2]);
+    }
+
+    /// Stands for an id no stored studio has.
+    const UNKNOWN: usize = usize::MAX;
+
+    // Every non-empty case starts with a studio other than the first, so applying it partly would show in the stored
+    // order; the empty case would write nothing anyway and checks only the error.
+    #[rstest]
+    #[case::missing(&[1, 0])]
+    #[case::none(&[])]
+    #[case::extra(&[2, 1, 0, UNKNOWN])]
+    #[case::duplicate_instead_of_one(&[1, 1, 0])]
+    #[case::duplicate_on_top(&[2, 1, 0, 2])]
+    #[case::unknown_instead_of_one(&[2, UNKNOWN, 0])]
+    fn reorder_not_listing_every_studio_once_fails_and_changes_nothing(#[case] indices: &[usize]) {
+        let tmp = tempfile::tempdir().unwrap();
+        let db = open(&tmp);
+        let added = vec![add(&db, "A"), add(&db, "B"), add(&db, "C")];
+        let unknown = StudioId(added.iter().map(|s| s.id.0).max().unwrap() + 1);
+        let order: Vec<StudioId> = indices
+            .iter()
+            .map(|&i| if i == UNKNOWN { unknown } else { added[i].id })
+            .collect();
+
+        let err = db.reorder_studios(&order).unwrap_err();
+
+        assert!(matches!(err, StorageError::ReorderMismatch), "{err:?}");
+        assert_eq!(db.studios().unwrap(), added);
     }
 }
