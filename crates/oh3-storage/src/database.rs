@@ -1,7 +1,8 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use rusqlite::{Connection, Transaction, TransactionBehavior};
+use rusqlite::types::FromSql;
+use rusqlite::{Connection, OptionalExtension, ToSql, Transaction, TransactionBehavior};
 
 use crate::StorageError;
 use crate::migrations::{MIGRATIONS, current_version, ensure_known, known_version, migrate};
@@ -15,6 +16,60 @@ pub const DATABASE_FILE_NAME: &str = "oh3-studio-manager.sqlite3";
 /// Wraps a failed statement.
 pub(crate) fn query(source: rusqlite::Error) -> StorageError {
     StorageError::Query { source }
+}
+
+/// Deletes row `id` of `table` and moves the rows after it up, so `position` stays 0..n-1. `table` is a table the
+/// user orders (an `id` and a contiguous `position`), written in the code, never user input. Returns false if there
+/// is no such row; nothing was changed then.
+pub(crate) fn delete_ordered(tx: &Transaction<'_>, table: &'static str, id: impl ToSql) -> Result<bool, StorageError> {
+    let position: Option<i64> = tx
+        .query_row(
+            &format!("DELETE FROM {table} WHERE id = ?1 RETURNING position"),
+            [id],
+            |row| row.get(0),
+        )
+        .optional()
+        .map_err(query)?;
+    let Some(position) = position else {
+        return Ok(false);
+    };
+    tx.execute(
+        &format!("UPDATE {table} SET position = position - 1 WHERE position > ?1"),
+        [position],
+    )
+    .map_err(query)?;
+    Ok(true)
+}
+
+/// Puts the rows of `table` (as in [`delete_ordered`]) in exactly the order of `order`. Returns false if `order` does
+/// not list every stored id exactly once; nothing was changed then.
+pub(crate) fn reorder<Id: ToSql + FromSql + Ord + Clone>(
+    tx: &Transaction<'_>,
+    table: &'static str,
+    order: &[Id],
+) -> Result<bool, StorageError> {
+    let mut stored: Vec<Id> = tx
+        .prepare(&format!("SELECT id FROM {table}"))
+        .map_err(query)?
+        .query_map([], |row| row.get(0))
+        .map_err(query)?
+        .collect::<Result<_, _>>()
+        .map_err(query)?;
+    let mut given = order.to_vec();
+    stored.sort_unstable();
+    given.sort_unstable();
+    // Equal sorted lists: every stored id exactly once, nothing else.
+    if stored != given {
+        return Ok(false);
+    }
+    // No UNIQUE index on position, so positions may collide while this loop runs.
+    let mut update = tx
+        .prepare(&format!("UPDATE {table} SET position = ?1 WHERE id = ?2"))
+        .map_err(query)?;
+    for (position, id) in (0_i64..).zip(order) {
+        update.execute((position, id)).map_err(query)?;
+    }
+    Ok(true)
 }
 
 /// The app's open SQLite database, migrated to the schema this app knows.

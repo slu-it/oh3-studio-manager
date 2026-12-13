@@ -1,9 +1,8 @@
 //! The `studios` table: the user's studios in the order the user arranged them.
 
 use oh3_core::{Studio, StudioColor, StudioId, StudioName};
-use rusqlite::OptionalExtension;
 
-use crate::database::query;
+use crate::database::{delete_ordered, query, reorder};
 use crate::{Database, StorageError};
 
 /// Turns the number of rows a statement on one studio changed into [`StorageError::StudioNotFound`] if it was none.
@@ -85,21 +84,10 @@ impl Database {
     /// [`StorageError::StudioNotFound`] (nothing changed), [`StorageError::Query`].
     pub fn delete_studio(&self, id: StudioId) -> Result<(), StorageError> {
         let tx = self.write_transaction()?;
-        let position: Option<i64> = tx
-            .query_row("DELETE FROM studios WHERE id = ?1 RETURNING position", [id.0], |row| {
-                row.get(0)
-            })
-            .optional()
-            .map_err(query)?;
         // Dropping the transaction rolls it back; it changed nothing anyway.
-        let Some(position) = position else {
+        if !delete_ordered(&tx, "studios", id.0)? {
             return Err(StorageError::StudioNotFound { id });
-        };
-        tx.execute(
-            "UPDATE studios SET position = position - 1 WHERE position > ?1",
-            [position],
-        )
-        .map_err(query)?;
+        }
         tx.commit().map_err(query)
     }
 
@@ -110,28 +98,10 @@ impl Database {
     /// [`StorageError::Query`].
     pub fn reorder_studios(&self, order: &[StudioId]) -> Result<(), StorageError> {
         let tx = self.write_transaction()?;
-        {
-            let mut stored: Vec<StudioId> = tx
-                .prepare("SELECT id FROM studios")
-                .map_err(query)?
-                .query_map([], |row| row.get(0).map(StudioId))
-                .map_err(query)?
-                .collect::<Result<_, _>>()
-                .map_err(query)?;
-            let mut given = order.to_vec();
-            stored.sort_unstable();
-            given.sort_unstable();
-            // Equal sorted lists: every stored id exactly once, nothing else. Dropping the transaction rolls it back.
-            if stored != given {
-                return Err(StorageError::ReorderMismatch);
-            }
-            // No UNIQUE index on position, so positions may collide while this loop runs.
-            let mut update = tx
-                .prepare("UPDATE studios SET position = ?1 WHERE id = ?2")
-                .map_err(query)?;
-            for (position, id) in (0_i64..).zip(order) {
-                update.execute((position, id.0)).map_err(query)?;
-            }
+        let ids: Vec<_> = order.iter().map(|id| id.0).collect();
+        // Dropping the transaction rolls it back; it changed nothing anyway.
+        if !reorder(&tx, "studios", &ids)? {
+            return Err(StorageError::ReorderMismatch);
         }
         tx.commit().map_err(query)
     }
