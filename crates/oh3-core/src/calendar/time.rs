@@ -121,9 +121,16 @@ impl TimeRange {
 /// day. The outermost days jiff knows (-9999-01-01, 9999-12-31) have no Berlin midnight; their range is empty, at the
 /// first or last instant.
 pub fn day_range(date: Date) -> TimeRange {
+    days_range(date, date)
+}
+
+/// From Berlin midnight of `first` to the Berlin midnight after `last` (`last` not before `first`). At -9999-01-01 and
+/// 9999-12-31 jiff's range ends and the times saturate, so the range can be empty (start equals end), unlike what
+/// `TimeRange::new` allows.
+pub(super) fn days_range(first: Date, last: Date) -> TimeRange {
     TimeRange {
-        start: wall_clock(date, 0),
-        end: wall_clock(date, DAY_MINUTES),
+        start: wall_clock(first, 0),
+        end: wall_clock(last, DAY_MINUTES),
     }
 }
 
