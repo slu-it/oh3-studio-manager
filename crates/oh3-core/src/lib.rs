@@ -10,8 +10,8 @@ mod settings;
 mod studio;
 
 pub use calendar::{
-    CORE_HOURS, CalendarMode, CalendarView, DEFAULT_TOP_HOUR, Placement, Quarter, TimeRange, at, berlin, clip_to_day,
-    day_range, floor_quarter, iso_week, lanes, local, snap,
+    CORE_HOURS, CalendarMode, CalendarView, DEFAULT_TOP_HOUR, HourSpan, MonthWeeks, Placement, Quarter, TimeRange, at,
+    berlin, clip_to_day, day_range, floor_quarter, iso_week, lanes, local, snap,
 };
 pub use language::Language;
 pub use navigation::{ConfigTab, Navigation, Page, Section};
