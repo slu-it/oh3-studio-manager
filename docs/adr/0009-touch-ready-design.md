@@ -1,0 +1,50 @@
+# 0009. Touch-ready design: large text, 44-pt targets, sidebar navigation
+
+- **Status:** Accepted
+- **Date:** 2026-12-13
+
+## Context
+
+Studio staff may run the app on a touchscreen (a convertible or a touch monitor at the front desk), not only with
+mouse and keyboard. Apple's Human Interface Guidelines for iPad apps are the guide: hit areas of at least 44 × 44 pt,
+17-pt body text, a sidebar for top-level navigation, page titles in large type. egui's defaults are built for the
+mouse: about 13-pt body text (14 pt on screen), interactive widgets about 20 pt tall (`spacing.interact_size`
+40 × 20), small button padding. Read in egui 0.38 (`style/spacing.rs`, `style/text_style.rs`), not measured on a
+touch device.
+
+## Decision
+
+- **Sizes** live in `crates/oh3-app/src/style.rs` and are applied once at startup to both themes by `style::apply`
+  (main's creator closure; view tests use the same function through `app::test_harness`): body and button text
+  17 pt, large title (`TextStyle::Heading`) 28 pt, small text 13 pt, monospace 15 pt; `spacing.interact_size`
+  44 × 44, so every button, text field, combo box and checkbox row is at least 44 pt tall; button padding 14 × 8,
+  item spacing 12 × 10, checkbox icons 22 pt.
+- **Layout:** a sidebar on the left, fixed 280 pt wide, not resizable, scrolling vertically; the open page on the
+  right with a margin of 24 pt left and right and 20 pt top and bottom (`style::CONTENT_MARGIN`). The sidebar's
+  background is the panel colour moved 8 % toward the text colour (`style::sidebar_fill`): a shade lighter than the
+  content in the dark theme, a shade darker in the light one; a 1-pt separator line divides them. Top-level rows are
+  48 pt tall and span the sidebar, submenu rows are 44 pt tall and indented; long names are truncated with "…", never
+  wrapped. The sidebar uses egui's solid scroll bar, which takes its own room right of the rows: the default floating
+  one lies over the rows' right end and took the clicks meant for the chevrons (measured with kittest, 30 studios).
+- **Accordion:** at most one submenu is open. A top-level label opens its page and expands its submenu (collapsing
+  the other); a chevron at the right end of a row (own square hit area, as tall as the row: 48 × 48 pt) only toggles
+  the submenu. The open page's row is highlighted with `visuals.selection`; a section row is highlighted only while
+  the submenu holding the open page's row is collapsed. Navigation state is not persisted. Model:
+  `oh3_core::Navigation`.
+- **Accessibility of rows:** each row reports role Button, its label and whether it is selected as AccessKit
+  `toggled`, as egui's own selectable widgets do (`WidgetInfo::selected`); egui 0.38 has no hook for AccessKit's
+  `selected` or `expanded`, so the chevron's state is in its name ("… aufklappen" / "… zuklappen").
+- **Page header:** every page starts with its title (28 pt, wrapping, AccessKit role Heading) on the left and its
+  actions (Edit, Delete, Add) right-aligned: `pages::header`.
+- **Icons:** egui-phosphor (Regular), installed into the fonts at startup, for an SF-Symbols-like look. Every
+  icon-only button carries a translated accessible name (`Response::widget_info` label), e.g. "Studios aufklappen".
+- **Forms and confirmations** (built in a later package): forms open as sheets (modal panels over the page);
+  destructive actions confirm in a dialog that names what is lost and defaults to Cancel.
+
+## Consequences
+
+- Less fits on a screen; the minimum window size (800 × 500) still holds the 280-pt sidebar and a page.
+- Custom widgets (the sidebar rows) must report role, label and selected state to AccessKit themselves, or kittest
+  and screen readers cannot see them.
+- Colours, spacing and the look of the chevrons are verified only in the real app, in both themes; the feel on a
+  touchscreen and the look on a Retina display only by a human.

@@ -9,6 +9,15 @@
 - egui follows the system theme. Prefer `ui.visuals()` semantic colours. Every hard-coded colour has a dark and a
   light value. Colours are verified only in the real app, in both themes.
 
+## Touch-ready
+- The app is built for touch as well as mouse (ADR 0009): sizes come from `crates/oh3-app/src/style.rs` (text sizes,
+  `MIN_TOUCH` 44 pt, sidebar and row heights); never hard-code a size a constant there already names.
+- Every tap target is at least 44 × 44 pt; egui widgets get that from `spacing.interact_size`, custom widgets check
+  it themselves.
+- Icons come from egui-phosphor (Regular). Every icon-only button gets a translated accessible name; a custom widget
+  reports role, label and selected state with `Response::widget_info`.
+- Pages start with `pages::header` (title left, actions right).
+
 ## Long-running work
 - Blocking I/O and heavy work never run in `ui()`. Run them on a worker thread and send results back via a
   channel, then `ctx.request_repaint()`.

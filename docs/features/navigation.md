@@ -1,0 +1,35 @@
+# Navigation
+
+## Behaviour
+- With an open database the window shows a sidebar (left, 280 pt, a shade apart from the content's background,
+  scrolls when taller than the window; a strip right of the rows is kept for the scroll bar, which shows when the
+  pointer comes near and never covers a chevron) and the open page (right, 24 pt margin left and right, 20 pt top
+  and bottom). With a failed startup only the error screen shows
+  (`main-window.md`).
+- Sidebar entries, top to bottom: "Übersicht"/"Overview", "Studios", "Einstellungen"/"Configuration". Top-level rows
+  are 48 pt tall.
+- **Accordion:** at most one submenu is open.
+  - Clicking a top-level label opens its page and expands its submenu, collapsing the other. Overview has no submenu;
+    clicking it collapses any open one.
+  - Studios and Configuration have a chevron at the right end (own 48 × 48 hit area). It only toggles the submenu
+    (opening it collapses the other) and never changes the page. It points right when collapsed, down when expanded;
+    its accessible name is "Studios aufklappen"/"Expand Studios", "… zuklappen"/"Collapse …".
+- **Studios submenu:** one 44-pt row per studio, in the order the storage worker confirmed; long names are truncated
+  with "…". A row opens the studio's detail page.
+- **Configuration submenu:** one row per tab, so far "Darstellung"/"Display"; it opens the Configuration page on that
+  tab.
+- **Selection:** the open page's row is highlighted (`visuals.selection`; a studio's row on its detail page, the tab's
+  row on Configuration). A section row is highlighted instead only while the submenu holding that row is collapsed.
+  Rows highlight on hover; AccessKit sees each row as a button with its selected state.
+- **Pages:** each starts with a header: the title (28 pt, wraps) on the left, page actions right-aligned (none yet).
+  Overview: "Übersicht"/"Overview". Studios: "Studios". Studio detail: the studio's name. Configuration:
+  "Einstellungen"/"Configuration".
+- **Deleted studio:** when the confirmed studio list no longer contains the open studio, the Studios page opens.
+- **Startup:** Overview, all submenus collapsed. Navigation is not persisted.
+
+## Key bindings
+None (rows and chevrons take keyboard focus like buttons; Space/Enter activates the focused one).
+
+## Code
+`crates/oh3-core/src/navigation.rs` (model), `crates/oh3-app/src/{sidebar,style}.rs`, `crates/oh3-app/src/pages/`;
+strings `nav.*` in `crates/oh3-app/locales/app.toml`. Design: ADR 0009.

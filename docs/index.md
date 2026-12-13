@@ -10,7 +10,7 @@ Grep this file for your task's words; open only matching docs. Row format:
 | [Architecture](architecture.md) | Crates, dependency direction, public surface, external dependencies with reasons | crates, workspace, dependencies, layering, pub | ADR 0002 |
 | [Testing](testing.md) | Test kinds, running subsets, choosing the level, fakes, portability, running the real app | tests, nextest, kittest, xvfb, portability, fakes, ui tests | ADR 0006 |
 | [Safety](safety.md) | Rules protecting the studio's data: files, DB, destructive actions, commands, network, secrets | data loss, database, schema, network, secrets, delete | ADR 0003 |
-| [UI conventions](ui-conventions.md) | Strings and i18n keys, theme colours, long-running work, where state is stored | ui, egui, i18n, strings, theme, dark, threads | ADR 0005 |
+| [UI conventions](ui-conventions.md) | Strings and i18n keys, theme colours, touch-ready sizes and icons, long-running work, where state is stored | ui, egui, i18n, strings, theme, dark, threads, touch, icons, sizes | ADR 0005, ADR 0009 |
 | [Process lessons](process-lessons.md) | Incidents behind the agent-workflow rules, for humans | process, incidents, lessons, hooks, rules | ADR 0001 |
 | [Releasing](releasing.md) | Master builds, making a tagged release, first start of the unsigned macOS build, data folders | release, tag, version, dmg, gatekeeper, unsigned, packaging, ci artifacts | ADR 0007 |
 
@@ -27,12 +27,14 @@ Grep this file for your task's words; open only matching docs. Row format:
 | [0006 Headless UI testing](adr/0006-headless-ui-testing.md) | egui_kittest for views, one Xvfb window smoke test, run-app.sh, display numbers | kittest, ui tests, xvfb, window test, screenshots, display numbers | testing |
 | [0007 CI, packaging, release](adr/0007-ci-packaging-release.md) | Reusable build workflow, pinned actions, scripted .app/dmg/tar.gz, ad-hoc signing, tag release with version check | ci, github actions, release, packaging, dmg, codesign, semver, tag | releasing |
 | [0008 Storage worker thread](adr/0008-storage-worker-thread.md) | One `oh3-storage` thread owns the Database; full studio list after each command, Failed then list, Drop joins | storage worker, thread, store, channel, mpsc, request_repaint, blocking, fake | ui-conventions |
+| [0009 Touch-ready design](adr/0009-touch-ready-design.md) | 17/28-pt text, 44-pt targets, 280-pt sidebar accordion, page header with actions, Phosphor icons with labels | touch, ipad, hig, sizes, sidebar, accordion, header, icons, phosphor, style, accessibility | navigation, ui-conventions |
 
 ## Features
 
 | Doc | Summary | Keywords | Related |
 |---|---|---|---|
-| [Main window](features/main-window.md) | Window title/size, theme, language, empty content, startup database error display | window, theme, language, startup, error, title | ADR 0004, ADR 0005 |
+| [Main window](features/main-window.md) | Window title/size, theme, language, sidebar + page content, startup database error display | window, theme, language, startup, error, title | ADR 0004, ADR 0005, navigation |
+| [Navigation](features/navigation.md) | Sidebar accordion (Overview, Studios, Configuration), chevrons, selection, pages with headers, deleted-studio rule | sidebar, navigation, accordion, chevron, pages, header, selection, studios, configuration, overview | ADR 0009, main-window |
 | [Data storage](features/data-storage.md) | Where the database lives per OS, what happens on start, refusing foreign or newer files, the tables (studios) | database, sqlite, tables, studios, data folder, application support, startup, error, OH3_DATA_DIR, local-dev, dev data | ADR 0003 |
 
 ## Ideas

@@ -4,9 +4,10 @@
 - Title "OH3 Studio Manager", initial size 1200×800, minimum 800×500, app id `oh3-studio-manager`.
 - Theme follows the system (`OH3_THEME=dark|light` overrides, for checks).
 - Language follows the OS: English for `en*` locales, German otherwise (ADR 0005).
-- Content: empty while there are no features.
-- If the database cannot be opened, the window shows "Die Datenbank kann nicht geöffnet werden" / "The database
-  cannot be opened" and below it:
+- Content: the sidebar and the open page ([navigation](navigation.md)); text sizes and hit areas follow the
+  touch-ready style (ADR 0009).
+- If the database cannot be opened, the window shows no sidebar, only "Die Datenbank kann nicht geöffnet werden" /
+  "The database cannot be opened" and below it:
   - for a database from a newer app version: a hint to install the latest version, with the file's path;
   - otherwise: a generic text and the technical error in monospace.
   The app never modifies the file in that case (ADR 0003).
@@ -15,4 +16,4 @@
 None yet.
 
 ## Code
-`crates/oh3-app/src/{main,app,startup,theme}.rs`; strings in `crates/oh3-app/locales/app.toml`.
+`crates/oh3-app/src/{main,app,startup,theme,style}.rs`; strings in `crates/oh3-app/locales/app.toml`.
