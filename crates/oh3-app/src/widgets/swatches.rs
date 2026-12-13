@@ -215,7 +215,7 @@ mod tests {
 
     #[rstest::rstest]
     #[case::white_on_blue(StudioColor::Blue, egui::Color32::WHITE)]
-    #[case::near_black_on_yellow(StudioColor::Yellow, egui::Color32::from_rgb(0x1C, 0x1C, 0x1E))]
+    #[case::near_black_on_yellow(StudioColor::Yellow, studio_colors::NEAR_BLACK)]
     fn only_the_selected_swatch_has_a_ring_around_it_and_a_check_in_it(
         #[case] selected: StudioColor,
         #[case] mark: egui::Color32,

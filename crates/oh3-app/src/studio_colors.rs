@@ -38,6 +38,9 @@ pub(crate) fn name(color: StudioColor) -> String {
     name.into_owned()
 }
 
+/// The mark's colour on light fills: near-black (#1C1C1E).
+pub(crate) const NEAR_BLACK: Color32 = Color32::from_rgb(0x1C, 0x1C, 0x1E);
+
 /// Relative luminance above which a mark on a fill is drawn dark instead of white.
 const LIGHT_FILL: f32 = 0.5;
 
@@ -50,7 +53,7 @@ pub(crate) fn contrast_mark(fill: Color32) -> Color32 {
 /// The mark's colour on a fill of this relative luminance: near-black above [`LIGHT_FILL`], else white.
 fn mark_for(luminance: f32) -> Color32 {
     if luminance > LIGHT_FILL {
-        Color32::from_rgb(0x1C, 0x1C, 0x1E)
+        NEAR_BLACK
     } else {
         Color32::WHITE
     }
@@ -127,19 +130,16 @@ mod tests {
 
     #[test]
     fn the_mark_turns_dark_only_above_half_luminance() {
-        let near_black = Color32::from_rgb(0x1C, 0x1C, 0x1E);
-
         assert_eq!(mark_for(LIGHT_FILL), Color32::WHITE, "at the threshold");
-        assert_eq!(mark_for(LIGHT_FILL + f32::EPSILON), near_black, "just above");
+        assert_eq!(mark_for(LIGHT_FILL + f32::EPSILON), NEAR_BLACK, "just above");
     }
 
     #[test]
     fn the_mark_is_dark_on_yellow_and_white_on_the_other_colours() {
-        let near_black = Color32::from_rgb(0x1C, 0x1C, 0x1E);
         for dark in THEMES {
             for color in StudioColor::ALL {
                 let expected = if color == StudioColor::Yellow {
-                    near_black
+                    NEAR_BLACK
                 } else {
                     Color32::WHITE
                 };
