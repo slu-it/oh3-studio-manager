@@ -320,12 +320,23 @@ fn blocks(ui: &egui::Ui, grid: &Grid<'_>, to_screen: &impl Fn(Rect) -> Rect) -> 
                 studio: studio.name.as_str(),
             };
             let id = ui.scope_id().with(("calendar block", booking.id, column.date));
-            if block::show(ui, id, &block).clicked() {
+            let response = block::show(ui, id, &block);
+            keep_block_in_view(ui, &response);
+            if response.clicked() {
                 clicked = Some(booking.id);
             }
         }
     }
     clicked
+}
+
+/// Scrolls a block that has just gained keyboard focus into view below the header row and right of the time axis,
+/// which cover the viewport's top and left edges (`style::keep_focus_in_view` would scroll it under them).
+fn keep_block_in_view(ui: &egui::Ui, response: &egui::Response) {
+    if response.gained_focus() {
+        let margin = vec2(TIME_AXIS_WIDTH, CALENDAR_HEADER_HEIGHT);
+        ui.scroll_to_rect(Rect::from_min_max(response.rect.min - margin, response.rect.max), None);
+    }
 }
 
 /// The line at the current minute across today's columns, with a dot at each one's left end.

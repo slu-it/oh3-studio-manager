@@ -223,6 +223,104 @@ fn a_booking_from_the_week_before_shows_only_its_part_in_this_week() {
     assert_eq!(buttons, ["X, 00:00–02:00, A"]);
 }
 
+/// Presses Tab until the button `label` has the keyboard focus, letting each scroll finish.
+fn tab_to(harness: &mut Harness<'static, Fixture>, label: &str) {
+    let mut presses = 0;
+    while !harness
+        .get_by_role_and_label(Role::Button, label)
+        .accesskit_node()
+        .is_focused()
+    {
+        assert!(presses < 30, "Tab never reached {label}");
+        harness.key_press(egui::Key::Tab);
+        harness.run_steps(10); // the scroll animates
+        presses += 1;
+    }
+    harness.run();
+}
+
+#[test]
+fn tabbing_to_a_block_above_the_view_scrolls_it_below_the_header_and_outlines_it() {
+    let mut harness = Fixture::new()
+        .bookings(vec![booking(1, 1, TODAY, "07:00", "08:00", "Early", None)])
+        .harness("de");
+    let monday = rect_of(&harness, Role::Label, "Mo 14.12.");
+    let at_nine = harness.state().state.offset();
+    let label = "Early, 07:00–08:00, A";
+
+    tab_to(&mut harness, label);
+
+    let rect = block(&harness, label);
+    let window = harness.ctx.content_rect();
+    assert!(harness.state().state.offset() < at_nine, "not scrolled");
+    assert!(
+        rect.top() >= monday.bottom() - 0.5 && rect.bottom() <= window.bottom(),
+        "{rect:?} under the header row or off screen"
+    );
+    let selection = harness.ctx.global_style().visuals.selection.stroke;
+    let outlines: Vec<Rect> = crate::test_support::shapes(&harness)
+        .into_iter()
+        .filter_map(|shape| match shape {
+            egui::Shape::Rect(shape) if shape.stroke == selection => Some(shape.rect),
+            _ => None,
+        })
+        .collect();
+    let same = |outline: &Rect| (outline.min - rect.min).length() < 0.5 && (outline.max - rect.max).length() < 0.5;
+    assert!(outlines.iter().any(same), "{outlines:?} around {rect:?}");
+}
+
+#[test]
+fn tabbing_to_a_block_under_the_time_axis_scrolls_it_right_of_the_axis() {
+    let mut studios = vec![coloured(1, "S1", StudioColor::Green)];
+    studios.extend((2..=10).map(|n| coloured(n, &format!("S{n}"), StudioColor::Blue)));
+    let mut harness = Fixture::new()
+        .mode(CalendarMode::Day)
+        .studios(studios)
+        .bookings(vec![booking(1, 1, TODAY, "10:00", "11:00", "Early", None)])
+        .harness("de");
+    let first = rect_of(&harness, Role::Label, "S1");
+    // Sideways until S1's column is under the axis.
+    super::wheel_with(
+        &mut harness,
+        first.center() + vec2(0.0, 200.0),
+        100.0,
+        egui::Modifiers::SHIFT,
+    );
+    let green = fill(StudioColor::Green, dark(&harness));
+    let under = crate::test_support::filled_rects(&harness, green);
+    assert!(under[0].left() < first.left(), "not under the axis: {under:?}");
+
+    tab_to(&mut harness, "Early, 10:00–11:00, S1");
+
+    // The painted block, right of the axis: where the first column started before the sideways scroll. (The header
+    // cell moves with its column, so it is no measure.)
+    let painted = crate::test_support::filled_rects(&harness, green);
+    assert!(
+        painted[0].left() >= first.left() - 0.5,
+        "{painted:?} under the axis, which ends at {}",
+        first.left()
+    );
+}
+
+#[test]
+fn a_focused_block_lets_the_wheel_scroll_it_out_of_view() {
+    // Late in the day: in view at the 09:00 offset, out of it near midnight.
+    let mut harness = Fixture::new()
+        .bookings(vec![booking(1, 1, TODAY, "22:00", "23:00", "Late", None)])
+        .harness("de");
+    tab_to(&mut harness, "Late, 22:00–23:00, A");
+    let before = harness.state().state.offset();
+    let monday = rect_of(&harness, Role::Label, "Mo 14.12.");
+
+    wheel(&mut harness, monday.center() + vec2(0.0, 200.0), -600.0);
+
+    let after = harness.state().state.offset();
+    assert!(
+        after < before - 300.0,
+        "the focused block held the scroll: {before} → {after}"
+    );
+}
+
 #[test]
 fn a_striped_type_paints_stripes_clipped_inside_the_rounded_block() {
     let harness = Fixture::new()
