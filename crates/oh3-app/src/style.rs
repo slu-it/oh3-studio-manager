@@ -3,6 +3,12 @@
 
 use egui::{FontId, TextStyle, vec2};
 
+/// Width of the sidebar, in points.
+pub(crate) const SIDEBAR_WIDTH: f32 = 280.0;
+/// Height of a top-level sidebar row.
+pub(crate) const ROW_HEIGHT: f32 = 48.0;
+/// Height of a submenu row.
+pub(crate) const SUB_ROW_HEIGHT: f32 = 44.0;
 /// Smallest width and height of anything the user taps (Apple HIG).
 pub(crate) const MIN_TOUCH: f32 = 44.0;
 /// Body and button text.

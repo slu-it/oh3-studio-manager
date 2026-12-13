@@ -1,11 +1,12 @@
 //! The main window.
 
-use oh3_core::Studio;
+use oh3_core::{Navigation, Studio};
 use oh3_storage::StorageError;
 use rust_i18n::t;
 
 use crate::startup::Startup;
 use crate::store::{Store, StoreCommand, StoreEvent};
+use crate::{pages, sidebar, style};
 
 /// The application: holds the storage worker's handle and the last studio list it confirmed, and draws the main window.
 #[derive(Debug)]
@@ -15,6 +16,8 @@ pub(crate) struct OH3App {
     studios: Vec<Studio>,
     /// The technical text of the last failed store command; the error banner comes in a later package.
     last_error: Option<String>,
+    /// The open page and the expanded sidebar section.
+    navigation: Navigation,
 }
 
 /// Whether the database could be opened at startup.
@@ -48,11 +51,11 @@ impl OH3App {
             state,
             studios: Vec::new(),
             last_error: None,
+            navigation: Navigation::default(),
         }
     }
 
     /// All studios in the user's order, as last confirmed by the storage worker.
-    #[cfg_attr(not(test), expect(dead_code, reason = "the sidebar (next package) reads it"))]
     pub(crate) fn studios(&self) -> &[Studio] {
         &self.studios
     }
@@ -69,13 +72,23 @@ impl OH3App {
         }
     }
 
-    /// Draws the main window's content. Empty while there are no features; shows the startup error if any.
+    /// Draws the main window: the sidebar and the open page, or only the startup error.
     pub(crate) fn show(&mut self, ui: &mut egui::Ui) {
         self.apply_store_events();
-        egui::CentralPanel::default().show(ui, |ui| match &self.state {
-            State::Ready(_) => {}
-            State::Failed(err) => show_startup_error(ui, err),
-        });
+        match &self.state {
+            State::Ready(_) => {
+                egui::Panel::left("sidebar")
+                    .resizable(false)
+                    .exact_size(style::SIDEBAR_WIDTH)
+                    .frame(egui::Frame::side_top_panel(ui.style()).inner_margin(egui::Margin::symmetric(0, 8)))
+                    .show(ui, |ui| sidebar::show(ui, &mut self.navigation, &self.studios));
+                let page = self.navigation.page();
+                egui::CentralPanel::default().show(ui, |ui| pages::show(ui, page, self.studios()));
+            }
+            State::Failed(err) => {
+                egui::CentralPanel::default().show(ui, |ui| show_startup_error(ui, err));
+            }
+        }
     }
 
     /// Takes in what the storage worker reported since the last frame.
@@ -85,7 +98,10 @@ impl OH3App {
         };
         for event in store.try_events() {
             match event {
-                StoreEvent::Studios(studios) => self.studios = studios,
+                StoreEvent::Studios(studios) => {
+                    self.navigation.studios_changed(&studios);
+                    self.studios = studios;
+                }
                 StoreEvent::Failed(text) => {
                     tracing::warn!(%text, "storage failed");
                     self.last_error = Some(text);
@@ -99,6 +115,14 @@ impl eframe::App for OH3App {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         self.show(ui);
     }
+}
+
+/// A view-test harness on `app` (800 × 600 points), styled the way `main` styles the window.
+#[cfg(test)]
+pub(crate) fn test_harness(app: OH3App) -> egui_kittest::Harness<'static, OH3App> {
+    egui_kittest::Harness::builder()
+        .with_context_setup(style::apply)
+        .build_ui_state(|ui, app: &mut OH3App| app.show(ui), app)
 }
 
 fn show_startup_error(ui: &mut egui::Ui, err: &StorageError) {
@@ -136,7 +160,7 @@ mod tests {
     // nextest runs every test in its own process, so setting the global locale here cannot leak into other tests.
     fn harness(startup: Startup, locale: &str) -> Harness<'static, OH3App> {
         rust_i18n::set_locale(locale);
-        let mut harness = Harness::new_ui_state(|ui, app: &mut OH3App| app.show(ui), OH3App::new(startup, || {}));
+        let mut harness = test_harness(OH3App::new(startup, || {}));
         harness.run();
         harness
     }
@@ -152,10 +176,7 @@ mod tests {
     #[test]
     fn error_heading_sits_a_quarter_down_the_window() {
         rust_i18n::set_locale("de");
-        let mut harness = Harness::builder().with_size(egui::vec2(800.0, 600.0)).build_ui_state(
-            |ui, app: &mut OH3App| app.show(ui),
-            OH3App::new(Startup::Failed(too_new()), || {}),
-        );
+        let mut harness = test_harness(OH3App::new(Startup::Failed(too_new()), || {}));
         harness.run();
 
         let top = harness
@@ -187,6 +208,7 @@ mod tests {
 
         harness.get_by_label("Die Datenbank kann nicht geöffnet werden");
         harness.get_by_label_contains("Die Datenbank /data/db.sqlite3 stammt von einer neueren Version");
+        assert!(harness.query_by_label("Übersicht").is_none(), "no sidebar");
     }
 
     #[test]
@@ -218,7 +240,7 @@ mod tests {
     #[test]
     fn a_list_from_the_store_replaces_the_shown_studios() {
         let (store, worker) = Store::fake();
-        let mut harness = Harness::new_ui_state(|ui, app: &mut OH3App| app.show(ui), OH3App::with_store(store));
+        let mut harness = test_harness(OH3App::with_store(store));
         worker.emit(StoreEvent::Studios(vec![studio(1, "A"), studio(2, "B")]));
         harness.run();
 
@@ -231,7 +253,7 @@ mod tests {
     #[test]
     fn a_failure_from_the_store_is_kept_as_the_last_error() {
         let (store, worker) = Store::fake();
-        let mut harness = Harness::new_ui_state(|ui, app: &mut OH3App| app.show(ui), OH3App::with_store(store));
+        let mut harness = test_harness(OH3App::with_store(store));
 
         worker.emit(StoreEvent::Failed("disk full".to_owned()));
         harness.run();
@@ -256,7 +278,7 @@ mod tests {
         let stored = db.add_studio(&oh3_core::StudioName::parse("A").unwrap()).unwrap();
         let (repaint, repaints) = std::sync::mpsc::channel();
         let app = OH3App::new(Startup::Ready(db), move || repaint.send(()).unwrap());
-        let mut harness = Harness::new_ui_state(|ui, app: &mut OH3App| app.show(ui), app);
+        let mut harness = test_harness(app);
 
         assert_eq!(
             repaints.recv_timeout(Duration::from_secs(10)),

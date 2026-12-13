@@ -1,6 +1,8 @@
 //! OH3 Studio Manager: entry point.
 
 mod app;
+mod pages;
+mod sidebar;
 mod startup;
 mod store;
 mod style;

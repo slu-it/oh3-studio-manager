@@ -9,3 +9,12 @@ title = { de = "OH3 Studio Manager", en = "OH3 Studio Manager" }
 title = { de = "Die Datenbank kann nicht geöffnet werden", en = "The database cannot be opened" }
 too_new = { de = "Die Datenbank %{path} stammt von einer neueren Version von OH3 Studio Manager. Bitte installieren Sie die neueste Version. Die Datei wurde nicht verändert.", en = "The database %{path} was written by a newer version of OH3 Studio Manager. Please install the latest version. The file was not changed." }
 generic = { de = "Beim Öffnen der Datenbank ist ein Fehler aufgetreten. Die Daten wurden nicht verändert. Technische Details:", en = "An error occurred while opening the database. No data was changed. Technical details:" }
+
+[nav]
+overview = { de = "Übersicht", en = "Overview" }
+studios = { de = "Studios", en = "Studios" }
+configuration = { de = "Einstellungen", en = "Configuration" }
+display = { de = "Darstellung", en = "Display" }
+# Accessible names of the chevron buttons; %{name} is the section's label.
+expand = { de = "%{name} aufklappen", en = "Expand %{name}" }
+collapse = { de = "%{name} zuklappen", en = "Collapse %{name}" }
