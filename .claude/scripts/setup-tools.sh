@@ -45,4 +45,5 @@ if [ "$want_lld" -eq 1 ]; then
     echo "setup-tools: lld not installed (apt failed); mutant builds use the default linker"
   fi
 fi
-echo "setup-tools: installed ${missing[*]}"
+[ "${#missing[@]}" -gt 0 ] && echo "setup-tools: installed ${missing[*]}"
+exit 0

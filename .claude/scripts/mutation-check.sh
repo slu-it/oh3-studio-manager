@@ -67,7 +67,7 @@ while [ $# -gt 0 ]; do
     --display) shift; display="${1:-}" ;;
     --detach) detach=1 ;;
     --wait) waiting=1; if [ -n "${2:-}" ] && [ "${2#-}" = "$2" ]; then shift; wait_run="$1"; fi ;;
-    -h|--help) sed -n '2,32p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,/^$/p' "$0"; exit 0 ;;
     *) echo "mutation-check: unknown argument $1"; exit 3 ;;
   esac
   shift
@@ -211,7 +211,7 @@ fi
 
 link_env=()
 if [ "$(uname -s)-$(uname -m)" = "Linux-aarch64" ] && command -v ld.lld >/dev/null 2>&1 \
-    && [ -z "${CARGO_ENCODED_RUSTFLAGS:-}" ]; then
+    && [ -z "${CARGO_ENCODED_RUSTFLAGS+set}" ]; then
   link_env=(RUSTFLAGS="${RUSTFLAGS:+$RUSTFLAGS }-C link-arg=-fuse-ld=lld")
   echo lld > "$run/linker"
 else
