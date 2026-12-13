@@ -24,6 +24,7 @@ pub(crate) fn studio(n: u128, text: &str) -> Studio {
     Studio {
         id: id(n),
         name: name(text),
+        color: oh3_core::StudioColor::default(),
     }
 }
 

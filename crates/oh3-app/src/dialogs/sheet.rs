@@ -1,7 +1,7 @@
 //! The add/edit sheet: what Save does with the typed text.
 
 use egui::{Context, Id, Key, Modal, RichText, TextEdit, vec2};
-use oh3_core::{Studio, StudioName};
+use oh3_core::{Studio, StudioColor, StudioName};
 use rust_i18n::t;
 
 use super::Step;
@@ -143,9 +143,9 @@ pub(crate) fn save_outcome(mode: &Mode, text: &str) -> SaveOutcome {
         return SaveOutcome::Invalid;
     };
     match mode {
-        Mode::New => SaveOutcome::Send(StoreCommand::Add(name)),
+        Mode::New => SaveOutcome::Send(StoreCommand::Add(name, StudioColor::default())),
         Mode::Edit(studio) if studio.name == name => SaveOutcome::Unchanged,
-        Mode::Edit(studio) => SaveOutcome::Send(StoreCommand::Rename(studio.id, name)),
+        Mode::Edit(studio) => SaveOutcome::Send(StoreCommand::Update(studio.id, name, studio.color)),
     }
 }
 
@@ -155,9 +155,14 @@ mod tests {
     use crate::test_support::{id, name};
 
     fn editing(text: &str) -> Mode {
+        editing_in(text, StudioColor::Blue)
+    }
+
+    fn editing_in(text: &str, color: StudioColor) -> Mode {
         Mode::Edit(Studio {
             id: id(7),
             name: name(text),
+            color,
         })
     }
 
@@ -165,15 +170,15 @@ mod tests {
     fn a_new_studio_is_added_with_the_trimmed_name() {
         assert_eq!(
             save_outcome(&Mode::New, "  Studio C  "),
-            SaveOutcome::Send(StoreCommand::Add(name("Studio C")))
+            SaveOutcome::Send(StoreCommand::Add(name("Studio C"), StudioColor::Blue))
         );
     }
 
     #[test]
-    fn a_changed_name_renames_the_studio() {
+    fn a_changed_name_updates_the_studio_and_keeps_its_colour() {
         assert_eq!(
-            save_outcome(&editing("Studio A"), "Studio B"),
-            SaveOutcome::Send(StoreCommand::Rename(id(7), name("Studio B")))
+            save_outcome(&editing_in("Studio A", StudioColor::Red), "Studio B"),
+            SaveOutcome::Send(StoreCommand::Update(id(7), name("Studio B"), StudioColor::Red))
         );
     }
 

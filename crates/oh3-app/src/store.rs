@@ -5,14 +5,15 @@ use std::io;
 use std::sync::mpsc;
 use std::thread::JoinHandle;
 
-use oh3_core::{Studio, StudioId, StudioName};
+use oh3_core::{Studio, StudioColor, StudioId, StudioName};
 use oh3_storage::{Database, StorageError};
 
 /// A change the UI asks the worker to make.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum StoreCommand {
-    Add(StudioName),
-    Rename(StudioId, StudioName),
+    Add(StudioName, StudioColor),
+    /// Sets the name and the colour of a studio together.
+    Update(StudioId, StudioName, StudioColor),
     Delete(StudioId),
     Reorder(Vec<StudioId>),
 }
@@ -198,8 +199,8 @@ fn run(db: &Database, commands: &mpsc::Receiver<StoreCommand>, events: &mpsc::Se
 /// Runs one command on the database.
 fn execute(db: &Database, command: StoreCommand) -> Result<(), StorageError> {
     match command {
-        StoreCommand::Add(name) => db.add_studio(&name).map(drop),
-        StoreCommand::Rename(id, name) => db.rename_studio(id, &name),
+        StoreCommand::Add(name, color) => db.add_studio(&name, color).map(drop),
+        StoreCommand::Update(id, name, color) => db.update_studio(id, &name, color),
         StoreCommand::Delete(id) => db.delete_studio(id),
         StoreCommand::Reorder(order) => db.reorder_studios(&order),
     }
@@ -236,36 +237,31 @@ mod tests {
     fn start_sends_the_current_list() {
         let tmp = tempfile::tempdir().unwrap();
         let db = Database::open_in(tmp.path()).unwrap();
-        let a = db.add_studio(&name("A")).unwrap();
-        let b = db.add_studio(&name("B")).unwrap();
+        let a = db.add_studio(&name("A"), StudioColor::Blue).unwrap();
+        let b = db.add_studio(&name("B"), StudioColor::Blue).unwrap();
 
         let (store, signals) = start(db);
 
         assert_eq!(events(&store, &signals, 1), vec![StoreEvent::Studios(vec![a, b])]);
     }
 
-    /// The names of `studios`, in order; the fixtures use unique names, so they identify the studios.
-    fn names(studios: &[Studio]) -> Vec<&str> {
-        studios.iter().map(|s| s.name.as_str()).collect()
-    }
-
     #[rstest]
-    #[case::add(|_: &[Studio]| StoreCommand::Add(name("E")), &["A", "B", "C", "D", "E"])]
-    #[case::rename(|s: &[Studio]| StoreCommand::Rename(s[1].id, name("X")), &["A", "X", "C", "D"])]
-    #[case::delete(|s: &[Studio]| StoreCommand::Delete(s[1].id), &["A", "C", "D"])]
+    #[case::add(|_: &[Studio]| StoreCommand::Add(name("E"), StudioColor::Green), &[("A", StudioColor::Blue), ("B", StudioColor::Blue), ("C", StudioColor::Blue), ("D", StudioColor::Blue), ("E", StudioColor::Green)])]
+    #[case::update(|s: &[Studio]| StoreCommand::Update(s[1].id, name("X"), StudioColor::Red), &[("A", StudioColor::Blue), ("X", StudioColor::Red), ("C", StudioColor::Blue), ("D", StudioColor::Blue)])]
+    #[case::delete(|s: &[Studio]| StoreCommand::Delete(s[1].id), &[("A", StudioColor::Blue), ("C", StudioColor::Blue), ("D", StudioColor::Blue)])]
     #[case::reorder(
         |s: &[Studio]| StoreCommand::Reorder(vec![s[3].id, s[0].id, s[2].id, s[1].id]),
-        &["D", "A", "C", "B"],
+        &[("D", StudioColor::Blue), ("A", StudioColor::Blue), ("C", StudioColor::Blue), ("B", StudioColor::Blue)],
     )]
     fn each_command_is_executed_and_the_new_list_sent(
         #[case] command: fn(&[Studio]) -> StoreCommand,
-        #[case] expected: &[&str],
+        #[case] expected: &[(&str, StudioColor)],
     ) {
         let tmp = tempfile::tempdir().unwrap();
         let db = Database::open_in(tmp.path()).unwrap();
         let stored: Vec<Studio> = ["A", "B", "C", "D"]
             .iter()
-            .map(|n| db.add_studio(&name(n)).unwrap())
+            .map(|n| db.add_studio(&name(n), StudioColor::Blue).unwrap())
             .collect();
         let (store, signals) = start(db);
         events(&store, &signals, 1);
@@ -276,19 +272,20 @@ mod tests {
         let [StoreEvent::Studios(studios)] = events.as_slice() else {
             panic!("expected one list, got {events:?}");
         };
-        assert_eq!(names(studios), expected);
+        let listed: Vec<(&str, StudioColor)> = studios.iter().map(|s| (s.name.as_str(), s.color)).collect();
+        assert_eq!(listed, expected);
     }
 
     #[test]
     fn a_failing_command_sends_the_failure_then_the_unchanged_list() {
         let tmp = tempfile::tempdir().unwrap();
         let db = Database::open_in(tmp.path()).unwrap();
-        let a = db.add_studio(&name("A")).unwrap();
+        let a = db.add_studio(&name("A"), StudioColor::Blue).unwrap();
         let (store, signals) = start(db);
         events(&store, &signals, 1);
         let unknown = StudioId::new();
 
-        store.send(StoreCommand::Rename(unknown, name("X")));
+        store.send(StoreCommand::Update(unknown, name("X"), StudioColor::Blue));
 
         let failure = StorageError::StudioNotFound { id: unknown }.to_string();
         assert_eq!(
@@ -319,7 +316,7 @@ mod tests {
         )
         .unwrap();
 
-        store.send(StoreCommand::Add(name("A")));
+        store.send(StoreCommand::Add(name("A"), StudioColor::Blue));
 
         let failure = StorageError::InvalidStudioName {
             id: blank,
@@ -393,7 +390,7 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let (store, signals) = start(Database::open_in(tmp.path()).unwrap());
         // Keeps the worker busy while the store is dropped.
-        store.send(StoreCommand::Add(name("A")));
+        store.send(StoreCommand::Add(name("A"), StudioColor::Blue));
 
         drop(store);
 
@@ -436,7 +433,7 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let (store, _signals) = start(Database::open_in(tmp.path()).unwrap());
 
-        store.send(StoreCommand::Add(name("A")));
+        store.send(StoreCommand::Add(name("A"), StudioColor::Blue));
         drop(store);
 
         // A plain read: under WAL it does not wait for a writer (opening a `Database` would, via its migration lock).
@@ -483,11 +480,14 @@ mod tests {
         let (store, worker) = Store::fake();
 
         store.send(StoreCommand::Delete(id(1)));
-        store.send(StoreCommand::Add(name("A")));
+        store.send(StoreCommand::Add(name("A"), StudioColor::Blue));
 
         assert_eq!(
             worker.commands(),
-            vec![StoreCommand::Delete(id(1)), StoreCommand::Add(name("A"))]
+            vec![
+                StoreCommand::Delete(id(1)),
+                StoreCommand::Add(name("A"), StudioColor::Blue)
+            ]
         );
         assert_eq!(worker.commands(), vec![]);
     }

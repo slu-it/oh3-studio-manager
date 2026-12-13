@@ -1,6 +1,6 @@
 //! Tests of the `studios` table: its schema, ids and the `Database` studio methods.
 
-use oh3_core::{MAX_NAME_CHARS, Studio, StudioId, StudioName};
+use oh3_core::{MAX_NAME_CHARS, Studio, StudioColor, StudioId, StudioName};
 use rstest::rstest;
 use rusqlite::types::Value;
 
@@ -35,11 +35,16 @@ fn ids_of_consecutive_adds_increase() {
 fn a_deleted_studios_id_is_not_given_to_the_next_one() {
     let tmp = tempfile::tempdir().unwrap();
     let db = open(&tmp);
-    db.add_studio(&StudioName::parse("A").unwrap()).unwrap();
-    let b = db.add_studio(&StudioName::parse("B").unwrap()).unwrap();
+    db.add_studio(&StudioName::parse("A").unwrap(), StudioColor::Blue)
+        .unwrap();
+    let b = db
+        .add_studio(&StudioName::parse("B").unwrap(), StudioColor::Blue)
+        .unwrap();
     db.delete_studio(b.id).unwrap();
 
-    let c = db.add_studio(&StudioName::parse("C").unwrap()).unwrap();
+    let c = db
+        .add_studio(&StudioName::parse("C").unwrap(), StudioColor::Blue)
+        .unwrap();
 
     assert_ne!(c.id, b.id);
 }
@@ -63,9 +68,14 @@ fn opening_a_new_database_creates_the_studios_table() {
 
 /// Inserts a row with a new valid id, bypassing `add_studio`.
 fn insert_raw(db: &Database, name: &str) -> rusqlite::Result<usize> {
+    insert_raw_colored(db, name, "blue")
+}
+
+/// Like [`insert_raw`], with the colour key given.
+fn insert_raw_colored(db: &Database, name: &str, color: &str) -> rusqlite::Result<usize> {
     db.connection().execute(
-        "INSERT INTO studios (id, name, position) VALUES (?1, ?2, 0)",
-        (StudioId::new().0, name),
+        "INSERT INTO studios (id, name, color, position) VALUES (?1, ?2, ?3, 0)",
+        (StudioId::new().0, name, color),
     )
 }
 
@@ -138,9 +148,10 @@ fn the_table_refuses_ids_that_are_not_16_byte_blobs(#[case] id: Value, #[case] r
     let tmp = tempfile::tempdir().unwrap();
     let db = open(&tmp);
 
-    let result = db
-        .connection()
-        .execute("INSERT INTO studios (id, name, position) VALUES (?1, 'A', 0)", [id]);
+    let result = db.connection().execute(
+        "INSERT INTO studios (id, name, color, position) VALUES (?1, 'A', 'blue', 0)",
+        [id],
+    );
 
     assert!(
         matches!(&result, Err(err) if err.to_string().contains(&format!("{refused_by} constraint failed"))),
@@ -153,7 +164,7 @@ fn name(text: &str) -> StudioName {
 }
 
 fn add(db: &Database, text: &str) -> Studio {
-    db.add_studio(&name(text)).unwrap()
+    db.add_studio(&name(text), StudioColor::Blue).unwrap()
 }
 
 #[test]
@@ -214,7 +225,10 @@ fn an_unreadable_stored_id_is_an_error(#[case] id: Value) {
         .execute_batch("PRAGMA ignore_check_constraints = ON;")
         .unwrap();
     db.connection()
-        .execute("INSERT INTO studios (id, name, position) VALUES (?1, 'A', 0)", [id])
+        .execute(
+            "INSERT INTO studios (id, name, color, position) VALUES (?1, 'A', 'blue', 0)",
+            [id],
+        )
         .unwrap();
 
     let err = db.studios().unwrap_err();
@@ -232,7 +246,10 @@ fn studios_on_the_same_position_are_listed_by_id() {
     let mut ids = [StudioId::new(), StudioId::new(), StudioId::new()];
     for id in ids.iter().rev() {
         db.connection()
-            .execute("INSERT INTO studios (id, name, position) VALUES (?1, 'A', 0)", [id.0])
+            .execute(
+                "INSERT INTO studios (id, name, color, position) VALUES (?1, 'A', 'blue', 0)",
+                [id.0],
+            )
             .unwrap();
     }
     ids.sort();
@@ -248,40 +265,127 @@ fn a_name_typed_with_a_nul_can_be_added() {
     let tmp = tempfile::tempdir().unwrap();
     let db = open(&tmp);
 
-    let added = db.add_studio(&name("\0x")).unwrap();
+    let added = db.add_studio(&name("\0x"), StudioColor::Blue).unwrap();
 
     assert_eq!(db.studios().unwrap(), [added]);
 }
 
 #[test]
-fn rename_changes_only_that_studio() {
+fn update_changes_name_and_colour_of_only_that_studio() {
     let tmp = tempfile::tempdir().unwrap();
     let db = open(&tmp);
     let (a, b, c) = (add(&db, "A"), add(&db, "B"), add(&db, "C"));
 
-    db.rename_studio(b.id, &name("Studio B")).unwrap();
+    db.update_studio(b.id, &name("Studio B"), StudioColor::Red).unwrap();
 
-    let renamed = Studio {
+    let updated = Studio {
         id: b.id,
         name: name("Studio B"),
+        color: StudioColor::Red,
     };
-    assert_eq!(db.studios().unwrap(), [a, renamed, c]);
+    assert_eq!(db.studios().unwrap(), [a, updated, c]);
 }
 
 #[test]
-fn renaming_an_unknown_studio_fails_and_changes_nothing() {
+fn updating_an_unknown_studio_fails_and_changes_nothing() {
     let tmp = tempfile::tempdir().unwrap();
     let db = open(&tmp);
     let a = add(&db, "A");
     let unknown = StudioId::new();
 
-    let err = db.rename_studio(unknown, &name("X")).unwrap_err();
+    let err = db.update_studio(unknown, &name("X"), StudioColor::Pink).unwrap_err();
 
     assert!(
         matches!(err, StorageError::StudioNotFound { id } if id == unknown),
         "{err:?}"
     );
     assert_eq!(db.studios().unwrap(), [a]);
+}
+
+#[test]
+fn an_added_studio_keeps_its_colour() {
+    let tmp = tempfile::tempdir().unwrap();
+    let db = open(&tmp);
+
+    let added = db.add_studio(&name("A"), StudioColor::Green).unwrap();
+
+    assert_eq!(added.color, StudioColor::Green);
+    assert_eq!(db.studios().unwrap(), [added]);
+}
+
+#[rstest]
+#[case::unknown("grey")]
+#[case::capitalised("Blue")]
+#[case::empty("")]
+fn the_table_refuses_colours_that_are_no_key(#[case] color: &str) {
+    let tmp = tempfile::tempdir().unwrap();
+    let db = open(&tmp);
+
+    let err = insert_raw_colored(&db, "A", color).unwrap_err();
+
+    assert!(err.to_string().contains("CHECK constraint failed"), "{err}");
+}
+
+#[test]
+fn a_stored_unknown_colour_is_an_error_naming_the_studio_and_the_key() {
+    let tmp = tempfile::tempdir().unwrap();
+    let db = open(&tmp);
+    db.connection()
+        .execute_batch("PRAGMA ignore_check_constraints = ON;")
+        .unwrap();
+    let id = StudioId::new();
+    db.connection()
+        .execute(
+            "INSERT INTO studios (id, name, color, position) VALUES (?1, 'A', 'grey', 0)",
+            [id.0],
+        )
+        .unwrap();
+
+    let err = db.studios().unwrap_err();
+
+    assert!(
+        matches!(&err, StorageError::InvalidStudioColor { id: found, key } if *found == id && key == "grey"),
+        "{err:?}"
+    );
+    assert_eq!(
+        err.to_string(),
+        format!("studio {id} has an unknown colour in the database: \"grey\"")
+    );
+}
+
+#[test]
+fn studios_of_a_version_1_database_turn_blue_when_it_is_migrated() {
+    let tmp = tempfile::tempdir().unwrap();
+    let path = tmp.path().join(crate::DATABASE_FILE_NAME);
+    let (first, second) = (StudioId::new(), StudioId::new());
+    {
+        let mut conn = rusqlite::Connection::open(&path).unwrap();
+        crate::migrations::migrate(&mut conn, &path, &crate::migrations::MIGRATIONS[..1]).unwrap();
+        for (position, (id, text)) in (0_i64..).zip([(first, "Old A"), (second, "Old B")]) {
+            conn.execute(
+                "INSERT INTO studios (id, name, position) VALUES (?1, ?2, ?3)",
+                (id.0, text, position),
+            )
+            .unwrap();
+        }
+    }
+
+    let db = Database::open(&path).unwrap();
+
+    let studios = db.studios().unwrap();
+    let read: Vec<(StudioId, &str, StudioColor)> = studios.iter().map(|s| (s.id, s.name.as_str(), s.color)).collect();
+    assert_eq!(
+        read,
+        [
+            (first, "Old A", StudioColor::Blue),
+            (second, "Old B", StudioColor::Blue)
+        ]
+    );
+    let version: u32 = db
+        .connection()
+        .pragma_query_value(None, "user_version", |r| r.get(0))
+        .unwrap();
+    assert_eq!(version, crate::migrations::known_version(crate::migrations::MIGRATIONS));
 }
 
 fn positions(db: &Database) -> Vec<i64> {

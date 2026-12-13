@@ -1,6 +1,6 @@
 //! The `studios` table: the user's studios in the order the user arranged them.
 
-use oh3_core::{Studio, StudioId, StudioName};
+use oh3_core::{Studio, StudioColor, StudioId, StudioName};
 use rusqlite::{OptionalExtension, Transaction, TransactionBehavior};
 
 use crate::{Database, StorageError};
@@ -32,20 +32,28 @@ impl Database {
     /// All studios in the user's order.
     ///
     /// # Errors
-    /// [`StorageError::Query`]; [`StorageError::InvalidStudioName`] if a stored name breaks the name rule.
+    /// [`StorageError::Query`]; [`StorageError::InvalidStudioName`] if a stored name breaks the name rule,
+    /// [`StorageError::InvalidStudioColor`] if a stored colour is no known key.
     pub fn studios(&self) -> Result<Vec<Studio>, StorageError> {
         let mut stmt = self
             .conn
-            .prepare("SELECT id, name FROM studios ORDER BY position, id")
+            .prepare("SELECT id, name, color FROM studios ORDER BY position, id")
             .map_err(query)?;
         let rows = stmt
-            .query_map([], |row| Ok((StudioId(row.get(0)?), row.get::<_, String>(1)?)))
+            .query_map([], |row| {
+                Ok((
+                    StudioId(row.get(0)?),
+                    row.get::<_, String>(1)?,
+                    row.get::<_, String>(2)?,
+                ))
+            })
             .map_err(query)?;
         let mut studios = Vec::new();
         for row in rows {
-            let (id, stored) = row.map_err(query)?;
+            let (id, stored, key) = row.map_err(query)?;
             let name = StudioName::parse(&stored).map_err(|reason| StorageError::InvalidStudioName { id, reason })?;
-            studios.push(Studio { id, name });
+            let color = StudioColor::from_key(&key).ok_or(StorageError::InvalidStudioColor { id, key })?;
+            studios.push(Studio { id, name, color });
         }
         Ok(studios)
     }
@@ -54,26 +62,33 @@ impl Database {
     ///
     /// # Errors
     /// [`StorageError::Query`].
-    pub fn add_studio(&self, name: &StudioName) -> Result<Studio, StorageError> {
+    pub fn add_studio(&self, name: &StudioName, color: StudioColor) -> Result<Studio, StorageError> {
         let id = StudioId::new();
         self.conn
             .execute(
-                "INSERT INTO studios (id, name, position)
-                 VALUES (?1, ?2, (SELECT coalesce(max(position) + 1, 0) FROM studios))",
-                (id.0, name.as_str()),
+                "INSERT INTO studios (id, name, color, position)
+                 VALUES (?1, ?2, ?3, (SELECT coalesce(max(position) + 1, 0) FROM studios))",
+                (id.0, name.as_str(), color.key()),
             )
             .map_err(query)?;
-        Ok(Studio { id, name: name.clone() })
+        Ok(Studio {
+            id,
+            name: name.clone(),
+            color,
+        })
     }
 
-    /// Gives studio `id` a new name.
+    /// Gives studio `id` a new name and colour, in one statement.
     ///
     /// # Errors
     /// [`StorageError::StudioNotFound`] (nothing changed), [`StorageError::Query`].
-    pub fn rename_studio(&self, id: StudioId, name: &StudioName) -> Result<(), StorageError> {
+    pub fn update_studio(&self, id: StudioId, name: &StudioName, color: StudioColor) -> Result<(), StorageError> {
         let changed = self
             .conn
-            .execute("UPDATE studios SET name = ?1 WHERE id = ?2", (name.as_str(), id.0))
+            .execute(
+                "UPDATE studios SET name = ?1, color = ?2 WHERE id = ?3",
+                (name.as_str(), color.key(), id.0),
+            )
             .map_err(query)?;
         found(changed, id)
     }

@@ -57,4 +57,8 @@ pub enum StorageError {
     /// A stored studio name breaks the name rule (the file was changed outside the app).
     #[error("studio {id} has an invalid name in the database: {reason}")]
     InvalidStudioName { id: StudioId, reason: NameError },
+
+    /// A stored studio colour is no known key (the file was changed outside the app, or written by a newer app).
+    #[error("studio {id} has an unknown colour in the database: {key:?}")]
+    InvalidStudioColor { id: StudioId, key: String },
 }

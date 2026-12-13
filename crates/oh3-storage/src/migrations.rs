@@ -17,6 +17,11 @@ pub(crate) const MIGRATIONS: &[&str] = &[
         name TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 100 AND instr(name, char(0)) = 0),
         position INTEGER NOT NULL
     ) WITHOUT ROWID;",
+    // 2: studio colours (ADR 0012). The stored value is the colour's key, never RGB. The DEFAULT exists because
+    // ADD COLUMN with NOT NULL needs one; it gives the studios that exist now blue. Adding a colour later needs a
+    // table rebuild, because SQLite cannot alter a CHECK.
+    "ALTER TABLE studios ADD COLUMN color TEXT NOT NULL DEFAULT 'blue'
+        CHECK (color IN ('red','orange','yellow','green','teal','blue','purple','pink'));",
 ];
 
 /// The schema version this app knows: the number of migrations.

@@ -375,7 +375,9 @@ mod tests {
     fn a_ready_app_shows_the_studios_the_worker_loaded() {
         let tmp = tempfile::tempdir().unwrap();
         let db = Database::open_in(tmp.path()).unwrap();
-        let stored = db.add_studio(&oh3_core::StudioName::parse("A").unwrap()).unwrap();
+        let stored = db
+            .add_studio(&oh3_core::StudioName::parse("A").unwrap(), oh3_core::StudioColor::Blue)
+            .unwrap();
         let (repaint, repaints) = std::sync::mpsc::channel();
         let app = OH3App::new(Startup::Ready(db), Settings::default(), Language::German, move || {
             repaint.send(()).unwrap();

@@ -6,6 +6,7 @@ use crate::test_support::{click_button, id, name, press, shapes, studio, type_te
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable};
+use oh3_core::StudioColor;
 
 struct Fixture {
     dialogs: Dialogs,
@@ -87,7 +88,10 @@ fn saving_sends_the_trimmed_name_and_closes_the_sheet() {
 
     click_button(&mut harness, "Speichern");
 
-    assert_eq!(harness.state().sent, [StoreCommand::Add(name("Studio C"))]);
+    assert_eq!(
+        harness.state().sent,
+        [StoreCommand::Add(name("Studio C"), StudioColor::Blue)]
+    );
     assert!(!is_open(&harness, "Neues Studio"), "still open");
 }
 
@@ -98,7 +102,10 @@ fn enter_in_the_field_saves() {
 
     press(&mut harness, egui::Key::Enter);
 
-    assert_eq!(harness.state().sent, [StoreCommand::Add(name("Studio C"))]);
+    assert_eq!(
+        harness.state().sent,
+        [StoreCommand::Add(name("Studio C"), StudioColor::Blue)]
+    );
     assert!(!is_open(&harness, "Neues Studio"), "still open");
 }
 
@@ -157,7 +164,10 @@ fn a_click_outside_the_sheet_keeps_it_open_with_its_text() {
     assert_eq!(field_text(&harness), "Studio C");
     // The click took the field's focus; with nothing focused Enter still saves.
     press(&mut harness, egui::Key::Enter);
-    assert_eq!(harness.state().sent, [StoreCommand::Add(name("Studio C"))]);
+    assert_eq!(
+        harness.state().sent,
+        [StoreCommand::Add(name("Studio C"), StudioColor::Blue)]
+    );
 }
 
 #[test]
@@ -191,7 +201,10 @@ fn editing_starts_with_the_current_name_and_renames_when_changed() {
     type_text(&mut harness, " 2");
     click_button(&mut harness, "Speichern");
 
-    assert_eq!(harness.state().sent, [StoreCommand::Rename(id(7), name("Studio A 2"))]);
+    assert_eq!(
+        harness.state().sent,
+        [StoreCommand::Update(id(7), name("Studio A 2"), StudioColor::Blue)]
+    );
     assert!(!is_open(&harness, "Studio bearbeiten"), "still open");
 }
 
@@ -412,7 +425,10 @@ fn text_and_enter_in_one_frame_save_what_was_typed() {
     harness.step();
     harness.run();
 
-    assert_eq!(harness.state().sent, [StoreCommand::Rename(id(7), name("Studio A 2"))]);
+    assert_eq!(
+        harness.state().sent,
+        [StoreCommand::Update(id(7), name("Studio A 2"), StudioColor::Blue)]
+    );
 }
 
 #[test]

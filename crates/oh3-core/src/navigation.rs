@@ -102,6 +102,7 @@ mod tests {
         Studio {
             id: id(n),
             name: StudioName::parse("A").unwrap(),
+            color: crate::StudioColor::default(),
         }
     }
 

@@ -31,6 +31,54 @@ impl std::fmt::Display for StudioId {
 pub struct Studio {
     pub id: StudioId,
     pub name: StudioName,
+    pub color: StudioColor,
+}
+
+/// One of the eight fixed colours a studio can have (ADR 0012). No RGB values here: the app owns them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum StudioColor {
+    Red,
+    Orange,
+    Yellow,
+    Green,
+    Teal,
+    #[default]
+    Blue,
+    Purple,
+    Pink,
+}
+
+impl StudioColor {
+    /// Every colour in palette order.
+    pub const ALL: [StudioColor; 8] = [
+        StudioColor::Red,
+        StudioColor::Orange,
+        StudioColor::Yellow,
+        StudioColor::Green,
+        StudioColor::Teal,
+        StudioColor::Blue,
+        StudioColor::Purple,
+        StudioColor::Pink,
+    ];
+
+    /// The lowercase English key the database stores. It must never change for a released colour.
+    pub fn key(self) -> &'static str {
+        match self {
+            StudioColor::Red => "red",
+            StudioColor::Orange => "orange",
+            StudioColor::Yellow => "yellow",
+            StudioColor::Green => "green",
+            StudioColor::Teal => "teal",
+            StudioColor::Blue => "blue",
+            StudioColor::Purple => "purple",
+            StudioColor::Pink => "pink",
+        }
+    }
+
+    /// The colour with this exact key (case-sensitive); the inverse of [`StudioColor::key`].
+    pub fn from_key(key: &str) -> Option<StudioColor> {
+        StudioColor::ALL.into_iter().find(|c| c.key() == key)
+    }
 }
 
 /// A valid studio name: trimmed, 1 to [`MAX_NAME_CHARS`] characters, no control characters. Several studios may share
@@ -156,6 +204,37 @@ mod tests {
     #[case::trailing_nul(format!("{}\0", "a".repeat(MAX_NAME_CHARS)), "a".repeat(MAX_NAME_CHARS))]
     fn names_at_the_limit_are_accepted(#[case] input: String, #[case] stored: String) {
         assert_eq!(StudioName::parse(&input).map(|n| n.as_str().to_owned()), Ok(stored));
+    }
+
+    #[test]
+    fn every_colour_is_found_again_by_its_key() {
+        for c in StudioColor::ALL {
+            assert_eq!(StudioColor::from_key(c.key()), Some(c));
+        }
+    }
+
+    #[test]
+    fn the_keys_are_the_palette_in_order() {
+        let keys: Vec<&str> = StudioColor::ALL.iter().map(|c| c.key()).collect();
+
+        assert_eq!(
+            keys,
+            ["red", "orange", "yellow", "green", "teal", "blue", "purple", "pink"]
+        );
+    }
+
+    #[rstest]
+    #[case::capitalised("Blue")]
+    #[case::empty("")]
+    #[case::unknown("grey")]
+    #[case::leading_space(" blue")]
+    fn other_texts_are_no_colour_key(#[case] key: &str) {
+        assert_eq!(StudioColor::from_key(key), None);
+    }
+
+    #[test]
+    fn the_default_colour_is_blue() {
+        assert_eq!(StudioColor::default(), StudioColor::Blue);
     }
 
     #[test]

@@ -9,7 +9,7 @@ use crate::test_support::{
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable};
-use oh3_core::Page;
+use oh3_core::{Page, StudioColor};
 
 /// The German app with studios A (1) and B (2); the Studios submenu is open and studio A's page shown.
 fn on_studio_a() -> (Harness<'static, OH3App>, FakeWorker) {
@@ -160,7 +160,10 @@ fn saving_the_new_studio_sheet_sends_add() {
 
     click(&mut harness, "Speichern");
 
-    assert_eq!(worker.commands(), [StoreCommand::Add(name("Studio C"))]);
+    assert_eq!(
+        worker.commands(),
+        [StoreCommand::Add(name("Studio C"), StudioColor::Blue)]
+    );
     assert!(!has(&harness, "Neues Studio"), "sheet still open");
 }
 
@@ -187,7 +190,10 @@ fn edit_opens_the_sheet_with_the_name_and_saving_a_change_renames() {
     assert_eq!(harness.get_by_role(Role::TextInput).value().as_deref(), Some("A"));
     type_text(&mut harness, "x");
     click(&mut harness, "Speichern");
-    assert_eq!(worker.commands(), [StoreCommand::Rename(id(1), name("Ax"))]);
+    assert_eq!(
+        worker.commands(),
+        [StoreCommand::Update(id(1), name("Ax"), StudioColor::Blue)]
+    );
 }
 
 #[test]
