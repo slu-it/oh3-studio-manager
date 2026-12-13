@@ -14,43 +14,9 @@ pub(super) fn three() -> (Harness<'static, OH3App>, FakeWorker) {
     page_with("de", vec![studio(1, "A"), studio(2, "B"), studio(3, "C")])
 }
 
-pub(super) fn pointer_button(harness: &mut Harness<'static, OH3App>, pos: Pos2, pressed: bool) {
-    harness.event(egui::Event::PointerButton {
-        pos,
-        button: egui::PointerButton::Primary,
-        pressed,
-        modifiers: egui::Modifiers::NONE,
-    });
-    harness.run();
-}
+pub(super) use crate::test_support::{drag, move_to, pointer_button, press_and_move};
 
-/// Moves the pointer to `pos` in a few steps, as a real pointer would.
-pub(super) fn move_to(harness: &mut Harness<'static, OH3App>, pos: Pos2) {
-    let start = harness.ctx.input(|i| i.pointer.latest_pos()).unwrap_or(pos);
-    for step in 1..=4u8 {
-        harness.hover_at(start.lerp(pos, f32::from(step) / 4.0));
-        harness.run();
-    }
-}
-
-/// Presses the primary button at `from` and moves to `to` without releasing.
-pub(super) fn press_and_move(harness: &mut Harness<'static, OH3App>, from: Pos2, to: Pos2) {
-    harness.hover_at(from);
-    harness.run();
-    pointer_button(harness, from, true);
-    move_to(harness, to);
-}
-
-/// Drags from `from` to `to` and releases there.
-pub(super) fn drag(harness: &mut Harness<'static, OH3App>, from: Pos2, to: Pos2) {
-    press_and_move(harness, from, to);
-    pointer_button(harness, to, false);
-}
-
-/// The centre of the content button labelled `label`.
-pub(super) fn centre(harness: &Harness<'static, OH3App>, label: &str) -> Pos2 {
-    content_button(harness, label).rect().center()
-}
+pub(super) use crate::test_support::centre;
 
 /// Where a case drops: a point given by the rows' rects.
 #[derive(Debug, Clone, Copy)]

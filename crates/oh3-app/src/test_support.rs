@@ -4,6 +4,7 @@
 use crate::app::OH3App;
 use crate::store::{FakeWorker, Store, StoreEvent};
 use crate::style::SIDEBAR_WIDTH;
+use egui::Pos2;
 use egui::accesskit::Role;
 use egui_kittest::kittest::{NodeT as _, Queryable};
 use egui_kittest::{Harness, Node};
@@ -212,4 +213,42 @@ pub(crate) fn press<S>(harness: &mut Harness<'static, S>, key: egui::Key) {
 pub(crate) fn type_text<S>(harness: &mut Harness<'static, S>, text: &str) {
     harness.get_by_role(Role::TextInput).type_text(text);
     harness.run();
+}
+
+pub(crate) fn pointer_button(harness: &mut Harness<'static, OH3App>, pos: Pos2, pressed: bool) {
+    harness.event(egui::Event::PointerButton {
+        pos,
+        button: egui::PointerButton::Primary,
+        pressed,
+        modifiers: egui::Modifiers::NONE,
+    });
+    harness.run();
+}
+
+/// Moves the pointer to `pos` in a few steps, as a real pointer would.
+pub(crate) fn move_to(harness: &mut Harness<'static, OH3App>, pos: Pos2) {
+    let start = harness.ctx.input(|i| i.pointer.latest_pos()).unwrap_or(pos);
+    for step in 1..=4u8 {
+        harness.hover_at(start.lerp(pos, f32::from(step) / 4.0));
+        harness.run();
+    }
+}
+
+/// Presses the primary button at `from` and moves to `to` without releasing.
+pub(crate) fn press_and_move(harness: &mut Harness<'static, OH3App>, from: Pos2, to: Pos2) {
+    harness.hover_at(from);
+    harness.run();
+    pointer_button(harness, from, true);
+    move_to(harness, to);
+}
+
+/// Drags from `from` to `to` and releases there.
+pub(crate) fn drag(harness: &mut Harness<'static, OH3App>, from: Pos2, to: Pos2) {
+    press_and_move(harness, from, to);
+    pointer_button(harness, to, false);
+}
+
+/// The centre of the content button labelled `label`.
+pub(crate) fn centre(harness: &Harness<'static, OH3App>, label: &str) -> Pos2 {
+    content_button(harness, label).rect().center()
 }

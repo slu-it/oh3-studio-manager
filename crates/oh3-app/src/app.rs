@@ -234,7 +234,7 @@ impl OH3App {
         let mut commands = Vec::new();
         self.dialogs
             .show(ctx, self.booking_count, &self.booking_types, |command| {
-                commands.push(command)
+                commands.push(command);
             });
         for command in commands {
             self.send(command);
