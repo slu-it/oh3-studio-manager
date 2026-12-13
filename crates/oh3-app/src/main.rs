@@ -35,7 +35,8 @@ fn main() -> eframe::Result {
         options,
         Box::new(move |cc| {
             cc.egui_ctx.set_theme(theme);
-            Ok(Box::new(app::OH3App::new(startup)))
+            let ctx = cc.egui_ctx.clone();
+            Ok(Box::new(app::OH3App::new(startup, move || ctx.request_repaint())))
         }),
     )
 }

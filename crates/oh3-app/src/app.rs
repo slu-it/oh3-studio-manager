@@ -1,27 +1,97 @@
 //! The main window.
 
+use oh3_core::Studio;
 use oh3_storage::StorageError;
 use rust_i18n::t;
 
 use crate::startup::Startup;
+use crate::store::{Store, StoreCommand, StoreEvent};
 
-/// The application: owns the startup outcome and draws the main window.
+/// The application: holds the storage worker's handle and the last studio list it confirmed, and draws the main window.
 #[derive(Debug)]
 pub(crate) struct OH3App {
-    startup: Startup,
+    state: State,
+    /// All studios in the user's order, as the storage worker last reported them.
+    studios: Vec<Studio>,
+    /// The technical text of the last failed store command; the error banner comes in a later package.
+    last_error: Option<String>,
+}
+
+/// Whether the database could be opened at startup.
+#[derive(Debug)]
+enum State {
+    /// The storage worker owns the open database.
+    Ready(Store),
+    /// The database could not be opened; the window shows why.
+    Failed(StorageError),
 }
 
 impl OH3App {
-    pub(crate) fn new(startup: Startup) -> Self {
-        Self { startup }
+    /// With an open database, starts the storage worker; it calls `notify` after every event (the app passes
+    /// `request_repaint`).
+    pub(crate) fn new(startup: Startup, notify: impl Fn() + Send + 'static) -> Self {
+        let state = match startup {
+            Startup::Ready(db) => State::Ready(Store::start(db, notify)),
+            Startup::Failed(err) => State::Failed(err),
+        };
+        Self::with_state(state)
+    }
+
+    /// A ready app on `store`, without opening a database: view tests pass [`Store::fake`].
+    #[cfg(test)]
+    pub(crate) fn with_store(store: Store) -> Self {
+        Self::with_state(State::Ready(store))
+    }
+
+    fn with_state(state: State) -> Self {
+        Self {
+            state,
+            studios: Vec::new(),
+            last_error: None,
+        }
+    }
+
+    /// All studios in the user's order, as last confirmed by the storage worker.
+    #[cfg_attr(not(test), expect(dead_code, reason = "the sidebar (next package) reads it"))]
+    pub(crate) fn studios(&self) -> &[Studio] {
+        &self.studios
+    }
+
+    /// Hands `command` to the storage worker. Without a database there is none: the command is logged and dropped.
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "the studio views (next packages) send commands")
+    )]
+    pub(crate) fn send(&self, command: StoreCommand) {
+        match &self.state {
+            State::Ready(store) => store.send(command),
+            State::Failed(_) => tracing::warn!(?command, "no database; command dropped"),
+        }
     }
 
     /// Draws the main window's content. Empty while there are no features; shows the startup error if any.
     pub(crate) fn show(&mut self, ui: &mut egui::Ui) {
-        egui::CentralPanel::default().show(ui, |ui| match &self.startup {
-            Startup::Ready(_) => {}
-            Startup::Failed(err) => show_startup_error(ui, err),
+        self.apply_store_events();
+        egui::CentralPanel::default().show(ui, |ui| match &self.state {
+            State::Ready(_) => {}
+            State::Failed(err) => show_startup_error(ui, err),
         });
+    }
+
+    /// Takes in what the storage worker reported since the last frame.
+    fn apply_store_events(&mut self) {
+        let State::Ready(store) = &self.state else {
+            return;
+        };
+        for event in store.try_events() {
+            match event {
+                StoreEvent::Studios(studios) => self.studios = studios,
+                StoreEvent::Failed(text) => {
+                    tracing::warn!(%text, "storage failed");
+                    self.last_error = Some(text);
+                }
+            }
+        }
     }
 }
 
@@ -61,11 +131,12 @@ mod tests {
     use egui_kittest::kittest::Queryable;
     use oh3_storage::{Database, StorageError};
     use std::path::PathBuf;
+    use std::time::Duration;
 
     // nextest runs every test in its own process, so setting the global locale here cannot leak into other tests.
     fn harness(startup: Startup, locale: &str) -> Harness<'static, OH3App> {
         rust_i18n::set_locale(locale);
-        let mut harness = Harness::new_ui_state(|ui, app: &mut OH3App| app.show(ui), OH3App::new(startup));
+        let mut harness = Harness::new_ui_state(|ui, app: &mut OH3App| app.show(ui), OH3App::new(startup, || {}));
         harness.run();
         harness
     }
@@ -83,7 +154,7 @@ mod tests {
         rust_i18n::set_locale("de");
         let mut harness = Harness::builder().with_size(egui::vec2(800.0, 600.0)).build_ui_state(
             |ui, app: &mut OH3App| app.show(ui),
-            OH3App::new(Startup::Failed(too_new())),
+            OH3App::new(Startup::Failed(too_new()), || {}),
         );
         harness.run();
 
@@ -135,5 +206,65 @@ mod tests {
 
         harness.get_by_label_contains("Beim Öffnen der Datenbank ist ein Fehler aufgetreten");
         harness.get_by_label(&detail);
+    }
+
+    fn studio(id: i64, name: &str) -> Studio {
+        Studio {
+            id: oh3_core::StudioId(id),
+            name: oh3_core::StudioName::parse(name).unwrap(),
+        }
+    }
+
+    #[test]
+    fn a_list_from_the_store_replaces_the_shown_studios() {
+        let (store, worker) = Store::fake();
+        let mut harness = Harness::new_ui_state(|ui, app: &mut OH3App| app.show(ui), OH3App::with_store(store));
+        worker.emit(StoreEvent::Studios(vec![studio(1, "A"), studio(2, "B")]));
+        harness.run();
+
+        worker.emit(StoreEvent::Studios(vec![studio(2, "B")]));
+        harness.run();
+
+        assert_eq!(harness.state().studios(), [studio(2, "B")]);
+    }
+
+    #[test]
+    fn a_failure_from_the_store_is_kept_as_the_last_error() {
+        let (store, worker) = Store::fake();
+        let mut harness = Harness::new_ui_state(|ui, app: &mut OH3App| app.show(ui), OH3App::with_store(store));
+
+        worker.emit(StoreEvent::Failed("disk full".to_owned()));
+        harness.run();
+
+        assert_eq!(harness.state().last_error.as_deref(), Some("disk full"));
+    }
+
+    #[test]
+    fn send_hands_the_command_to_the_store() {
+        let (store, worker) = Store::fake();
+        let app = OH3App::with_store(store);
+
+        app.send(StoreCommand::Delete(oh3_core::StudioId(3)));
+
+        assert_eq!(worker.commands(), [StoreCommand::Delete(oh3_core::StudioId(3))]);
+    }
+
+    #[test]
+    fn a_ready_app_shows_the_studios_the_worker_loaded() {
+        let tmp = tempfile::tempdir().unwrap();
+        let db = Database::open_in(tmp.path()).unwrap();
+        let stored = db.add_studio(&oh3_core::StudioName::parse("A").unwrap()).unwrap();
+        let (repaint, repaints) = std::sync::mpsc::channel();
+        let app = OH3App::new(Startup::Ready(db), move || repaint.send(()).unwrap());
+        let mut harness = Harness::new_ui_state(|ui, app: &mut OH3App| app.show(ui), app);
+
+        assert_eq!(
+            repaints.recv_timeout(Duration::from_secs(10)),
+            Ok(()),
+            "repaint requested"
+        );
+        harness.run();
+
+        assert_eq!(harness.state().studios(), [stored]);
     }
 }

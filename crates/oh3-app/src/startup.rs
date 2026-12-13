@@ -9,7 +9,7 @@ pub(crate) const APP_ID: &str = "oh3-studio-manager";
 #[derive(Debug)]
 pub(crate) enum Startup {
     /// The database is open and migrated.
-    Ready(#[expect(dead_code, reason = "no feature uses the database yet")] Database),
+    Ready(Database),
     /// The database could not be opened; the window shows why.
     Failed(StorageError),
 }
