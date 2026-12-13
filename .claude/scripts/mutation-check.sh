@@ -21,13 +21,16 @@
 # why no test reaches the mutant (the reviewer agreed). Both still run, are reported separately and do not fail a run.
 #
 # Builds run in copies under $TARGET_DIR/mutants-tmp (host disk), with CARGO_TARGET_DIR unset so parallel jobs do
-# not share a target dir. Without --ui, window tests (#[ignore]) are not run. On Linux with ld.lld installed
-# (setup-tools.sh), only these builds link with lld: about 40% less wall time (measured 2026-12-13, 17 mutants: 89 s
-# with GNU ld, 53 s with lld). Normal builds, macOS and CI keep their linker; the digest's first lines say which.
+# not share a target dir. Without --ui, window tests (#[ignore]) are not run. On aarch64 Linux with ld.lld installed
+# (setup-tools.sh), only these builds link with lld instead of GNU ld: about 40% less wall time (measured 2026-12-13,
+# 17 mutants: 89 s → 53 s). x86_64 Linux links with rust-lld by default already; normal builds, macOS and CI keep
+# their linker. A CARGO_ENCODED_RUSTFLAGS in the environment would win over the flag, so the script then skips it.
+# The digest's linker= line says which linker the run used.
 #
 # Measured 2026-12-12 (12 cores, -j 4, --ui): 28 mutants across all three crates in about 2 minutes, most of it
-# building eframe in the copies. Measured 2026-12-13 (-j 3): 7-10 s per mutant building and linking, 1-2.5 s testing;
-# the 317 mutants of `--all -p oh3-app --ui` take about 17 minutes. The digest's minutes= line is the run's wall time.
+# building eframe in the copies. Measured 2026-12-13 (-j 3, GNU ld): 7-10 s per mutant building and linking, 1-2.5 s
+# testing; the 317 mutants of `--all -p oh3-app --ui` took about 17 minutes. With lld the build median fell from
+# 10.1 s to 4.4 s. The digest's minutes= line is the run's wall time.
 #
 # Last line: "mutation-check: OK (<n> caught, ...)" or "mutation-check: FAILED (<n> survivors)" or "... INCOMPLETE".
 # Exit codes: 0 no survivors outside accepted.tsv/gaps.tsv, 1 survivors, 2 incomplete (baseline failed, tool missing),
@@ -107,6 +110,7 @@ summarize() {
   echo "caught=${caught:-0} missed=${missed:-0} timeout=${timeout:-0} unviable=${unviable:-0}" \
     "accepted=${#accepted_hits[@]} gaps=${#gap_hits[@]}"
   [ -f "$run/seconds" ] && echo "minutes=$(( ($(cat "$run/seconds") + 30) / 60 ))"
+  [ -f "$run/linker" ] && echo "linker=$(cat "$run/linker")"
   if grep -qE 'baseline.*fail|FAILED in an unmutated tree' "$run/log"; then
     grep -E -A5 'FAILED in an unmutated tree|baseline' "$run/log" | head -20
     echo "mutation-check: INCOMPLETE (the unmutated tree fails its tests)"
@@ -206,12 +210,14 @@ if [ "$all" -eq 0 ]; then
 fi
 
 link_env=()
-if [ "$(uname -s)" = "Linux" ] && command -v ld.lld >/dev/null 2>&1; then
+if [ "$(uname -s)-$(uname -m)" = "Linux-aarch64" ] && command -v ld.lld >/dev/null 2>&1 \
+    && [ -z "${CARGO_ENCODED_RUSTFLAGS:-}" ]; then
   link_env=(RUSTFLAGS="${RUSTFLAGS:+$RUSTFLAGS }-C link-arg=-fuse-ld=lld")
-  echo "linker=lld"
+  echo lld > "$run/linker"
 else
-  echo "linker=default"
+  echo default > "$run/linker"
 fi
+echo "linker=$(cat "$run/linker")"
 
 ui_env=()
 if [ "$ui" -eq 1 ]; then
