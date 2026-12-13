@@ -13,7 +13,8 @@ Implementers: read this before planning tests, not only when a test file opens.
 - Guards, filters and wiring lines get their test last, one at a time, so the red proves only that guard decides.
 - A fix starts with a test that fails on the unfixed code.
 - Every mutant surviving `mutation-check.sh` is killed by a better test, removed as dead code, or accepted with the
-  input that cannot tell it apart. "No test reaches it" is a gap, not an equivalence.
+  input that cannot tell it apart. "No test reaches it" is a gap, not an equivalence: it goes to
+  `.claude/mutants/gaps.tsv` with the reason, only after the reviewer named no test that kills it.
 - Lowest level first: logic in `oh3-core` or plain functions; views are thin, with one egui_kittest test per
   view→logic call.
   Window tests (`crates/*/tests/window_*.rs`, `#[ignore]`) only for what needs a real window.

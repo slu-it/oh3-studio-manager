@@ -7,11 +7,12 @@ description: Run a round of work packages through implementer and reviewer subag
 
 ## Order per package
 brief → `implementer` in a worktree (`isolation: "worktree"`) → `reviewer` → fixes by the same implementer
-(SendMessage) → after "Merge: yes", the window-test mutation run if the brief asked for one → merge. Mutation runs are
-bounded (implementer.md step 6): one over the diff, one rerun of the survivors' files, fixes only over the fixes.
-Leftovers the reviewer cannot kill with a named test are listed as known gaps in the round report, never rerun. After each merged package that changes what the user sees: a real-app
-check (`run-app.sh`, screenshots in both themes, looked at). After the last package: a cross-package review,
-`full-build.sh`, a last real-app check, then remove the worktrees (never before the gate is green).
+(SendMessage) → after "Merge: yes", the window-test mutation run if the brief asked for one → merge. Mutation runs
+are bounded (implementer.md step 6): one over the diff, then reruns only with `-f` for the files concerned.
+Leftovers for which the reviewer names no killing test go to `.claude/mutants/gaps.tsv` and the round report.
+After each merged package that changes what the user sees: a real-app check (`run-app.sh`, screenshots in both
+themes, looked at). After the last package: a cross-package review, `full-build.sh`, a last real-app check, then
+remove the worktrees (never before the gate is green).
 
 One implementer at a time: worktrees still share the target dir and the mutation-run folder. Parallel packages need
 `worktree-check.sh`, `merge-package.sh` and an ADR on per-worktree `CARGO_TARGET_DIR` first.
@@ -62,6 +63,6 @@ If the autosquash conflicts: abort, soft-reset to `master` and regroup into logi
 HEAD` must stay empty.
 
 ## Housekeeping
-When an agent reports: list its leftover processes (`ps -eo pid,etime,comm | grep -E 'cargo|rustc|oh3|Xvfb'`) and stop
-them. In the round report: Sonnet/Opus counts, Nits dropped, what was not verified, timings per package with their
-mutation minutes (the `minutes=` lines).
+When an agent reports: list its leftover processes (`ps -eo pid,etime,args | grep -E 'cargo|rustc|oh3|Xvfb'`) and
+stop them; of the Xvfb displays only those the agent's brief named. In the round report: Sonnet/Opus counts, Nits
+dropped, what was not verified, timings per package with their mutation minutes (the `minutes=` lines).

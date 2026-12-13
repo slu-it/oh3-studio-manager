@@ -17,7 +17,8 @@ Checklist, most important first:
 1. Correctness: errors, empty and huge inputs, threading (no blocking work in `ui()`), contracts of every caller.
    Before calling a missing check a bug, check the declared errors, the callers and the call order.
 2. Architecture: crate direction per `docs/architecture.md`, public surface, dependency rows.
-3. Tests: for every surviving mutant, is there an input that tells it apart? Vacuous tests, assertions true by
+3. Tests: new entries in `.claude/mutants/accepted.tsv` and `gaps.tsv` first (a wrong one hides a gap until its
+   line changes); for every surviving mutant, is there an input that tells it apart? Vacuous tests, assertions true by
    construction, duplicates, UI tests where a unit test would do, fakes unlike the real tool, names that claim more
    than they assert, fixed sleeps.
 4. Portability (macOS: symlinked temp dirs, case-insensitive FS; slower CI).

@@ -25,13 +25,17 @@ Process:
    (`GIT_SEQUENCE_EDITOR=: git rebase -i --autosquash <base>`, then `git diff <your branch> <throwaway>` is empty).
 6. Mutation run, bounded: `.claude/scripts/mutation-check.sh --base <base commit> --detach` prints `run=<dir>`; then
    `--wait <dir>` until it is done (exit 5 means still running: call it again).
-   - Handle every survivor per `.claude/rules/testing.md` first, then rerun once with only the `-f` list the failed
-     run printed. Never rerun the whole diff for one survivor. What is left after that rerun goes into the report
-     with its line and why no test reaches it; the reviewer decides.
-   - Review fixes: mutate only the fixes, `--base <last commit the reviewer saw>`.
-   - Window tests (`--ui --display <brief's number>`) only when the brief names wiring that only they reach, and only
-     once, after the reviewer's "Merge: yes" when the main session asks, with the `-f` files of the leftovers. Never
-     run `verify.sh --ui` while your own `--ui` mutation run is going: both use your display.
+   - Handle every survivor per `.claude/rules/testing.md` first, then rerun once with `--base <base commit>` and `-f`
+     for the files the failed run printed plus every production file your fixes changed. Never rerun the whole diff
+     for one survivor. What is left after that rerun goes into the report with its line and why no test reaches it;
+     the reviewer decides between a named killing test and a known gap (`.claude/mutants/gaps.tsv`).
+   - Review fixes: rerun with `--base <base commit>` and `-f` for every production file the fixes changed or whose
+     tests they changed, plus the files of the survivors the reviewer named. Not `--base <last reviewed commit>`: a
+     test-only fix has no production lines, and that run mutates nothing.
+   - Window tests (`--ui --display <brief's number>`) only when the brief asks for them, once, after the reviewer's
+     "Merge: yes" when the main session asks: `--base <base commit> --ui` with `-f` for the files whose leftovers
+     the brief's wiring explains; no such leftovers, no run. A survivor it shows gets a red-first `fixup!` that the
+     main session reads. Never run `verify.sh --ui` while your own `--ui` mutation run is going: same display.
 
 Stop and report instead of guessing when: the brief leaves a design decision open, the code contradicts the brief,
 or a change outside the named files is needed.
