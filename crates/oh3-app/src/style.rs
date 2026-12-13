@@ -35,10 +35,37 @@ const MONOSPACE: f32 = 15.0;
 /// How far the sidebar's background moves from the panel colour toward the text colour.
 const SIDEBAR_TINT: f32 = 0.08;
 
+/// Width of the calendar's time axis, left of the columns.
+pub(crate) const TIME_AXIS_WIDTH: f32 = 56.0;
+/// Height of the calendar's header row above the columns: a touch target, for the later tap that opens a day.
+pub(crate) const CALENDAR_HEADER_HEIGHT: f32 = MIN_TOUCH;
+/// Narrowest a studio's column gets in the combined Day view; more studios than fit scroll sideways.
+pub(crate) const MIN_STUDIO_COLUMN: f32 = 120.0;
+/// Gap between a booking block and its lane's edges, on every side.
+pub(crate) const BLOCK_INSET: f32 = 1.0;
+/// Corner radius of a booking block.
+pub(crate) const BLOCK_CORNER: f32 = 4.0;
+/// Distance between two stripes of a striped block, measured across them.
+pub(crate) const STRIPE_SPACING: f32 = 8.0;
+/// Width of one stripe.
+pub(crate) const STRIPE_WIDTH: f32 = 3.0;
+/// Width of the line marking the current time.
+pub(crate) const NOW_LINE_WIDTH: f32 = 2.0;
+/// Diameter of the dot at the now line's left end.
+pub(crate) const NOW_DOT: f32 = 8.0;
+/// How far the calendar's hours outside the core hours move from the panel colour toward the text colour.
+const OFF_HOURS_TINT: f32 = 0.04;
+
 /// The sidebar's background: the panel colour moved a little toward the text colour, so it is a shade lighter than
 /// the content area in the dark theme and a shade darker in the light one.
 pub(crate) fn sidebar_fill(visuals: &egui::Visuals) -> egui::Color32 {
     visuals.panel_fill.lerp_to_gamma(visuals.text_color(), SIDEBAR_TINT)
+}
+
+/// The shade of the calendar's hours outside the core hours: the panel colour moved slightly toward the text colour,
+/// half as far as the sidebar's.
+pub(crate) fn off_hours_fill(visuals: &egui::Visuals) -> egui::Color32 {
+    visuals.panel_fill.lerp_to_gamma(visuals.text_color(), OFF_HOURS_TINT)
 }
 
 /// The colour of destructive actions and error accents (Delete, the error banner): iOS-like system red, one value per
@@ -157,6 +184,26 @@ mod tests {
 
         assert!(grey(sidebar_fill(&dark)) > grey(dark.panel_fill), "dark");
         assert!(grey(sidebar_fill(&light)) < grey(light.panel_fill), "light");
+    }
+
+    #[test]
+    fn the_off_hours_are_a_shade_toward_the_text_and_fainter_than_the_sidebar() {
+        for visuals in [egui::Visuals::dark(), egui::Visuals::light()] {
+            let distance = |color: egui::Color32| (i16::from(color.r()) - i16::from(visuals.panel_fill.r())).abs();
+            let toward_text = |color: egui::Color32| {
+                (i16::from(color.r()) - i16::from(visuals.panel_fill.r())).signum()
+                    == (i16::from(visuals.text_color().r()) - i16::from(visuals.panel_fill.r())).signum()
+            };
+            let shade = off_hours_fill(&visuals);
+
+            assert!(distance(shade) > 0, "dark: {}", visuals.dark_mode);
+            assert!(toward_text(shade), "dark: {}", visuals.dark_mode);
+            assert!(
+                distance(shade) < distance(sidebar_fill(&visuals)),
+                "dark: {}",
+                visuals.dark_mode
+            );
+        }
     }
 
     #[test]

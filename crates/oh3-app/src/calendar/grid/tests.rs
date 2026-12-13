@@ -1,0 +1,157 @@
+//! Tests of the grid's geometry.
+
+use super::*;
+use rstest::rstest;
+
+/// A viewport whose body is 700 pt tall and whose columns share 700 pt: with the default 14 hours, an hour is 50 pt.
+const VIEWPORT: Vec2 = vec2(TIME_AXIS_WIDTH + 700.0, CALENDAR_HEADER_HEIGHT + 700.0);
+
+fn geometry(columns: usize, min_column: f32) -> Geometry {
+    Geometry::new(VIEWPORT, columns, min_column, HourSpan::default())
+}
+
+#[test]
+fn columns_share_the_width_beside_the_time_axis_equally() {
+    let grid = geometry(7, 0.0);
+
+    assert_eq!(grid.column_width, 100.0);
+    assert_eq!(grid.columns, 7);
+    assert_eq!(grid.width, VIEWPORT.x);
+    assert_eq!(
+        grid.column_rect(2),
+        Rect::from_min_max(
+            pos2(TIME_AXIS_WIDTH + 200.0, CALENDAR_HEADER_HEIGHT),
+            pos2(TIME_AXIS_WIDTH + 300.0, CALENDAR_HEADER_HEIGHT + 1200.0)
+        )
+    );
+}
+
+#[rstest]
+#[case::fit_wider_than_the_minimum(3, 700.0 / 3.0, VIEWPORT.x)]
+#[case::too_many_keep_the_minimum_and_widen_the_content(10, 120.0, TIME_AXIS_WIDTH + 1200.0)]
+fn studio_columns_are_at_least_their_minimum_wide(
+    #[case] columns: usize,
+    #[case] column_width: f32,
+    #[case] width: f32,
+) {
+    let grid = geometry(columns, 120.0);
+
+    assert_eq!(grid.column_width, column_width);
+    assert_eq!(grid.width, width);
+}
+
+#[test]
+fn without_columns_the_content_is_as_wide_as_the_viewport() {
+    let grid = geometry(0, 120.0);
+
+    assert_eq!((grid.columns, grid.column_width, grid.width), (0, 0.0, VIEWPORT.x));
+}
+
+#[test]
+fn the_span_fills_the_body_and_the_content_is_a_whole_day_tall() {
+    let grid = geometry(7, 0.0);
+
+    assert_eq!(grid.hour_height, 50.0);
+    assert_eq!(
+        grid.content_size(),
+        vec2(VIEWPORT.x, CALENDAR_HEADER_HEIGHT + 24.0 * 50.0)
+    );
+}
+
+#[rstest]
+#[case::left_edge(TIME_AXIS_WIDTH, Some(0))]
+#[case::inside_the_first(TIME_AXIS_WIDTH + 99.9, Some(0))]
+#[case::second(TIME_AXIS_WIDTH + 100.0, Some(1))]
+#[case::last(TIME_AXIS_WIDTH + 699.9, Some(6))]
+#[case::on_the_time_axis(TIME_AXIS_WIDTH - 0.1, None)]
+#[case::past_the_last(TIME_AXIS_WIDTH + 700.0, None)]
+fn the_column_at_an_x(#[case] x: f32, #[case] expected: Option<usize>) {
+    assert_eq!(geometry(7, 0.0).column_at(x), expected);
+}
+
+#[rstest]
+#[case::midnight(0.0, CALENDAR_HEADER_HEIGHT)]
+#[case::ten(600.0, CALENDAR_HEADER_HEIGHT + 500.0)]
+#[case::quarter_past(615.0, CALENDAR_HEADER_HEIGHT + 512.5)]
+#[case::end_of_day(1440.0, CALENDAR_HEADER_HEIGHT + 1200.0)]
+fn minutes_go_down_by_the_hour_height_below_the_header(#[case] minutes: f32, #[case] y: f32) {
+    let grid = geometry(7, 0.0);
+
+    assert_eq!(grid.y_at(minutes), y);
+    assert_eq!(grid.minutes_at(y), minutes);
+}
+
+#[rstest]
+#[case::alone(0, 1, TIME_AXIS_WIDTH + 100.0, TIME_AXIS_WIDTH + 200.0)]
+#[case::left_of_two(0, 2, TIME_AXIS_WIDTH + 100.0, TIME_AXIS_WIDTH + 150.0)]
+#[case::right_of_two(1, 2, TIME_AXIS_WIDTH + 150.0, TIME_AXIS_WIDTH + 200.0)]
+fn a_block_takes_its_lanes_share_of_the_column_inset_on_every_side(
+    #[case] lane: usize,
+    #[case] lanes: usize,
+    #[case] left: f32,
+    #[case] right: f32,
+) {
+    let grid = geometry(7, 0.0);
+
+    let rect = grid.block_rect(grid.column_rect(1), 600, 720, lane, lanes);
+
+    let lane_rect = Rect::from_min_max(
+        pos2(left, CALENDAR_HEADER_HEIGHT + 500.0),
+        pos2(right, CALENDAR_HEADER_HEIGHT + 600.0),
+    );
+    assert_eq!(rect, lane_rect.shrink(BLOCK_INSET));
+}
+
+#[test]
+fn the_shade_covers_midnight_to_ten_and_ten_pm_to_midnight() {
+    let grid = geometry(7, 0.0);
+
+    assert_eq!(
+        grid.shade_bands(),
+        [
+            (CALENDAR_HEADER_HEIGHT, CALENDAR_HEADER_HEIGHT + 500.0),
+            (CALENDAR_HEADER_HEIGHT + 1100.0, CALENDAR_HEADER_HEIGHT + 1200.0),
+        ]
+    );
+}
+
+#[rstest]
+#[case::room(CALENDAR_HEADER_HEIGHT + 700.0, 700.0)]
+#[case::shorter_than_the_header(CALENDAR_HEADER_HEIGHT - 10.0, 0.0)]
+fn the_body_is_the_viewport_less_the_header(#[case] viewport: f32, #[case] expected: f32) {
+    assert_eq!(body_height(viewport), expected);
+}
+
+#[rstest]
+#[case::nine(9.0, 50.0, 450.0)]
+#[case::clamped_to_the_end(23.0, 50.0, 500.0)]
+#[case::clamped_to_the_start(-1.0, 50.0, 0.0)]
+// 24 hours fill the body: nothing to scroll.
+#[case::whole_day(9.0, 700.0 / 24.0, 0.0)]
+fn the_top_hour_offset_stays_in_the_scroll_range(#[case] hour: f32, #[case] hour_height: f32, #[case] expected: f32) {
+    assert!((offset_for_top(hour, hour_height, 700.0) - expected).abs() < 1e-3);
+}
+
+#[test]
+fn the_centre_hour_is_half_the_body_below_the_offset() {
+    assert_eq!(centre_hour(450.0, 50.0, 700.0), 16.0);
+}
+
+#[rstest]
+#[case::free(12.0, 130.0)]
+#[case::clamped_to_the_start(2.0, 0.0)]
+#[case::clamped_to_the_end(22.0, 24.0 * 40.0 - 700.0)]
+fn the_centre_hour_offset_stays_in_the_scroll_range(#[case] hour: f32, #[case] expected: f32) {
+    assert_eq!(offset_for_centre(hour, 40.0, 700.0), expected);
+}
+
+#[test]
+fn zooming_in_keeps_the_hour_in_the_middle_of_the_body() {
+    let (body, before) = (700.0, 50.0);
+    let after = HourSpan::default().zoom_in().hour_height(body);
+    let middle = centre_hour(450.0, before, body);
+
+    let offset = offset_for_centre(middle, after, body);
+
+    assert!((centre_hour(offset, after, body) - 16.0).abs() < 1e-3, "{offset}");
+}
