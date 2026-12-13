@@ -33,8 +33,13 @@
 # 10.1 s to 4.4 s. The digest's minutes= line is the run's wall time.
 #
 # Last line: "mutation-check: OK (<n> caught, ...)" or "mutation-check: FAILED (<n> survivors)" or "... INCOMPLETE".
+# One run at a time, across the main session and every agent: a run refuses to start while another cargo-mutants
+# process is alive (exit 4). Two runs at once (6 build jobs on the virtiofs target dir) hung ld.lld in D state and
+# wedged the sandbox until a restart (2026-12-13, 23:52 + 23:56). An interrupted run leaves no process, so there is
+# no lock to clear after a restart.
+#
 # Exit codes: 0 no survivors outside accepted.tsv/gaps.tsv, 1 survivors, 2 incomplete (baseline failed, tool missing),
-#             3 usage error, 5 still running (--wait).
+#             3 usage error, 4 another run is active, 5 still running (--wait).
 
 set -u
 # shellcheck source=lib/common.sh
@@ -175,6 +180,13 @@ for f in "${files[@]}"; do
     exit 3
   fi
 done
+
+active="$(pgrep -x cargo-mutants | head -1)"
+if [ -n "$active" ]; then
+  echo "mutation-check: another run is active (cargo-mutants pid $active, latest run=$(readlink "$RUNS/latest"))."
+  echo "mutation-check: one run at a time: let it finish (--wait <dir>), then start yours."
+  exit 4
+fi
 
 run="$RUNS/$(date +%Y%m%d-%H%M%S)"
 mkdir -p "$run" "$TARGET_DIR/mutants-tmp"

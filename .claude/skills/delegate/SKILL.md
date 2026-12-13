@@ -14,8 +14,10 @@ After each merged package that changes what the user sees: a real-app check (`ru
 themes, looked at). After the last package: a cross-package review, `full-build.sh`, a last real-app check, then
 remove the worktrees (never before the gate is green).
 
-One implementer at a time: worktrees still share the target dir and the mutation-run folder. Parallel packages need
-`worktree-check.sh`, `merge-package.sh` and an ADR on per-worktree `CARGO_TARGET_DIR` first.
+One implementer at a time: worktrees still share the target dir and the mutation-run folder. One mutation run at a time
+across the main session and every agent (`mutation-check.sh` refuses a second, exit 4): the main session's own run waits
+until the implementer's has finished, and vice versa. Parallel packages need `worktree-check.sh`, `merge-package.sh` and
+an ADR on per-worktree `CARGO_TARGET_DIR` first.
 
 Role files created or changed in this session may not be listed as agent types yet: until they are, use the
 `claude` agent type with "read and follow `.claude/agents/<role>.md`" and the role's model.
