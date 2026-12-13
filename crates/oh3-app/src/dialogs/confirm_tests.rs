@@ -4,7 +4,7 @@
 use super::tests::{Fixture, assert_button_row, assert_disjoint, harness, harness_sized, is_open};
 use super::*;
 use crate::style;
-use crate::test_support::{click_button, id, press, shapes, studio};
+use crate::test_support::{click_button, id, kind, press, shapes, studio, type_id};
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
@@ -62,6 +62,12 @@ fn the_dialog_says_how_many_bookings_go_with_the_studio(#[case] n: u64, #[case] 
         "Seine 12 Termine werden mit gelöscht.",
     ] {
         assert_eq!(harness.query_by_label(text).is_some(), line == Some(text), "{text}");
+    }
+    if line.is_none() {
+        assert!(
+            harness.query_by_label_contains("Termin").is_none(),
+            "a line for no bookings"
+        );
     }
 }
 
@@ -266,4 +272,104 @@ fn buttons_wider_than_the_row_overflow_to_the_right_not_the_left() {
     let cancel = harness.get_by_role_and_label(Role::Button, "Cancel").rect();
     // The row starts at the panel's margin (8 pt), as in the test above.
     assert!((cancel.left() - 8.0).abs() < 1.0, "Cancel {cancel:?} left of the row");
+}
+
+// The booking type dialog.
+
+const TYPE_TITLE: &str = "Terminart löschen?";
+
+fn asking_type() -> Harness<'static, Fixture> {
+    harness("de", |d| d.ask_delete_type(&kind(7, "Ärger", false)))
+}
+
+fn type_with_count(count: Option<(CountOf, u64)>) -> Harness<'static, Fixture> {
+    let mut harness = asking_type();
+    harness.state_mut().count = count;
+    harness.run();
+    harness
+}
+
+#[test]
+fn the_type_dialog_names_the_type_and_asks_for_its_count_once() {
+    let mut harness = asking_type();
+    harness.run();
+    harness.run();
+
+    assert!(is_open(&harness, TYPE_TITLE), "title");
+    harness.get_by_label("„Ärger“ wird endgültig gelöscht.");
+    assert_eq!(harness.state().counted, [CountOf::Type(type_id(7))]);
+}
+
+#[rstest::rstest]
+#[case::none(0, "Kein Termin nutzt diese Terminart.")]
+#[case::one(1, "1 Termin verliert seine Terminart.")]
+#[case::many(12, "12 Termine verlieren ihre Terminart.")]
+fn the_type_dialog_says_how_many_bookings_lose_the_type(#[case] n: u64, #[case] line: &str) {
+    let harness = type_with_count(Some((CountOf::Type(type_id(7)), n)));
+
+    harness.get_by_label(line);
+}
+
+#[rstest::rstest]
+#[case::not_arrived(None)]
+#[case::another_type(Some((CountOf::Type(type_id(8)), 5)))]
+#[case::a_studio_with_the_same_number(Some((CountOf::Studio(id(7)), 5)))]
+fn the_type_dialog_has_no_count_line_before_its_own_count_arrives(#[case] count: Option<(CountOf, u64)>) {
+    let harness = type_with_count(count);
+
+    for text in ["Kein Termin", "Termin verliert", "Termine verlieren"] {
+        assert!(harness.query_by_label_contains(text).is_none(), "{text}");
+    }
+}
+
+#[test]
+fn deleting_a_type_sends_delete_type_and_closes_the_dialog() {
+    let mut harness = asking_type();
+
+    click_button(&mut harness, "Löschen");
+
+    assert_eq!(harness.state().sent, [StoreCommand::DeleteType(type_id(7))]);
+    assert!(!is_open(&harness, TYPE_TITLE), "still open");
+}
+
+#[test]
+fn cancelling_the_type_dialog_with_a_button_or_escape_sends_nothing() {
+    let mut harness = asking_type();
+    click_button(&mut harness, "Abbrechen");
+    assert!(!is_open(&harness, TYPE_TITLE), "still open after Cancel");
+    let mut harness = asking_type();
+    press(&mut harness, egui::Key::Escape);
+
+    assert!(!is_open(&harness, TYPE_TITLE), "still open after Escape");
+    assert_eq!(harness.state().sent, Vec::new());
+}
+
+#[test]
+fn the_type_dialog_speaks_english() {
+    let mut harness = harness("en", |d| d.ask_delete_type(&kind(7, "Ärger", false)));
+    harness.state_mut().count = Some((CountOf::Type(type_id(7)), 1));
+    harness.run();
+
+    harness.get_by_label("Delete booking type?");
+    harness.get_by_label("\"Ärger\" will be deleted permanently.");
+    harness.get_by_label("1 booking will lose its booking type.");
+}
+
+#[rstest::rstest]
+#[case::studio_with_bookings(false, 3)]
+#[case::type_with_none(true, 0)]
+#[case::type_with_bookings(true, 3)]
+fn the_buttons_do_not_move_when_the_count_line_arrives(#[case] of_type: bool, #[case] n: u64) {
+    let (mut harness, of) = if of_type {
+        (asking_type(), CountOf::Type(type_id(7)))
+    } else {
+        (asking(), CountOf::Studio(id(7)))
+    };
+    let before = harness.get_by_role_and_label(Role::Button, "Abbrechen").rect();
+
+    harness.state_mut().count = Some((of, n));
+    harness.run();
+
+    let after = harness.get_by_role_and_label(Role::Button, "Abbrechen").rect();
+    assert_eq!(after, before, "the buttons moved when the count arrived");
 }

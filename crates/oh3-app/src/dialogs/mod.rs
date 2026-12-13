@@ -57,6 +57,12 @@ impl Dialogs {
         self.count_requests.push(CountOf::Studio(studio.id));
     }
 
+    /// Asks whether to delete the booking type `kind`; the dialog names it as it is now.
+    pub(crate) fn ask_delete_type(&mut self, kind: &BookingType) {
+        self.confirm = Some(confirm::ConfirmDelete::new(confirm::Target::Type(kind.clone())));
+        self.count_requests.push(CountOf::Type(kind.id));
+    }
+
     /// Whether a dialog opened since the last frame, so that `show` asks for a count: the app's last count is an older
     /// one, which the dialog must not show.
     pub(crate) fn counting(&self) -> bool {

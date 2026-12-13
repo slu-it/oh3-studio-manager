@@ -7,7 +7,7 @@ use crate::style::SIDEBAR_WIDTH;
 use egui::accesskit::Role;
 use egui_kittest::kittest::{NodeT as _, Queryable};
 use egui_kittest::{Harness, Node};
-use oh3_core::{Studio, StudioId, StudioName};
+use oh3_core::{BookingType, BookingTypeId, Studio, StudioId, StudioName, TypeName};
 
 /// A valid studio name.
 pub(crate) fn name(text: &str) -> StudioName {
@@ -25,6 +25,25 @@ pub(crate) fn studio(n: u128, text: &str) -> Studio {
         id: id(n),
         name: name(text),
         color: oh3_core::StudioColor::default(),
+    }
+}
+
+/// A fixed booking type id made from a small number.
+pub(crate) fn type_id(n: u128) -> BookingTypeId {
+    BookingTypeId(uuid::Uuid::from_u128(n))
+}
+
+/// A valid booking type name.
+pub(crate) fn type_name(text: &str) -> TypeName {
+    TypeName::parse(text).unwrap()
+}
+
+/// A booking type with the fixed id `n`, a valid `name`, striped or not.
+pub(crate) fn kind(n: u128, text: &str, striped: bool) -> BookingType {
+    BookingType {
+        id: type_id(n),
+        name: type_name(text),
+        striped,
     }
 }
 

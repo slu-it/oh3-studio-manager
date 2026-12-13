@@ -1,7 +1,7 @@
 //! The delete confirmation of a studio or a booking type: names what is lost and how many bookings it concerns, and
 //! Cancel is the default (`docs/safety.md`).
 
-use egui::{Id, Modal, RichText};
+use egui::{Id, Modal, RichText, vec2};
 use oh3_core::{BookingType, Studio};
 use rust_i18n::t;
 
@@ -91,8 +91,14 @@ impl ConfirmDelete {
             ui.set_width(WIDTH - 2.0 * PADDING);
             ui.label(RichText::new(self.target.title()).heading().strong());
             ui.label(self.target.text());
+            // The line's height is reserved until it arrives (or for good when there is none), so the buttons do not
+            // move.
             if let Some(line) = count.and_then(|count| self.target.count_line(count)) {
                 ui.label(line);
+            } else {
+                let blank =
+                    egui::WidgetText::from(" ").into_galley(ui, None, ui.available_width(), egui::TextStyle::Body);
+                ui.allocate_space(vec2(0.0, blank.size().y));
             }
             ui.add_space(ui.spacing().item_spacing.y);
             // The default answer is the harmless one, so it is the emphasised one.
