@@ -61,3 +61,37 @@ fn a_damaged_settings_file_still_gives_a_window_and_a_clean_exit() {
     assert!(settings.contains(r#""language": "system""#), "{settings}");
     assert!(!settings.contains("this is not"), "{settings}");
 }
+
+#[test]
+#[ignore = "needs an X display; run via .claude/scripts/verify.sh --ui"]
+fn stored_settings_are_loaded_at_start_and_kept_on_close() {
+    assert!(
+        std::env::var_os("DISPLAY").is_some(),
+        "DISPLAY is not set; use verify.sh --ui"
+    );
+    let home = tempfile::tempdir().unwrap();
+    let data = home.path().join("data");
+    std::fs::create_dir_all(&data).unwrap();
+    // The format eframe writes: a RON map of string entries (see the first test).
+    std::fs::write(
+        data.join("settings.ron"),
+        "{\n    \"language\": \"en\",\n    \"theme\": \"dark\",\n}",
+    )
+    .unwrap();
+    let mut app = start_app(home.path(), Some(&data));
+    let window = wait_for_window(&mut app).expect("the window comes up");
+
+    request_close(window);
+
+    assert_eq!(
+        wait_for_exit(&mut app),
+        Some(true),
+        "clean exit within {WINDOW_DEADLINE:?}"
+    );
+    // The app saves what it loaded; had it started from the defaults, the file would say `system`.
+    let settings = std::fs::read_to_string(data.join("settings.ron")).unwrap();
+    assert!(settings.contains(r#""language": "en""#), "{settings}");
+    assert!(settings.contains(r#""theme": "dark""#), "{settings}");
+    // The seeded file has no window geometry: its presence proves the app rewrote the file, not that it left it alone.
+    assert!(settings.contains(r#""window":"#), "{settings}");
+}
