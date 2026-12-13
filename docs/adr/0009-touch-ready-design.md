@@ -48,6 +48,13 @@ touch device.
   rows with 1-pt separators inset from the left; the row's name area is one button, trailing icon buttons are 44 x 44 pt
   (pencil, trash in the destructive red), the last row is an add row with a plus in the accent colour
   (`visuals.hyperlink_color`).
+- **Drag to reorder** (the Studios page, `pages/studios/drag.rs`): a row is moved only by its grip, six dots drawn
+  like the row's pencil in a 44-pt-wide area at the row's right end, as tall as the row. The grip senses only drags
+  (the drag starts on the press, no click delay; no Tab stop), so a press elsewhere in the row stays a tap and, on a
+  touch screen, a drag there scrolls the page. While dragging, the row is dimmed in place (the hover highlight, its
+  name weak) and a 2-pt line in the accent colour marks the drop place; Escape, a focus loss or a new press cancels.
+  A page with grips uses egui's solid scroll bar, as the sidebar does: the floating one lies over the grips (measured
+  with kittest, 40 studios).
 - **Destructive red:** Delete buttons, the dialog's Delete and the error banner (fill, stroke, icon) use
   `style::destructive`, a hard-coded iOS-like system red with a dark value (#FF453A) and a light one (#FF3B30), chosen by
   `visuals.dark_mode`. egui's own `error_fg_color` is pure red, harsh and low-contrast on the dark grey buttons.

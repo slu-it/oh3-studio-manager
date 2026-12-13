@@ -27,8 +27,11 @@ timeout (ADR 0003) one write that waits for another connection's lock would free
   logged, never re-raised in `Drop`.
 - If the worker thread cannot be spawned, the store sends `StoreEvent::Failed` with the OS error at once, so the UI
   reports it like a failed command instead of silently showing an empty list; commands are then logged and dropped.
-- The UI shows the last list the worker confirmed. Only reordering will be shown optimistically (by the view, in a
-  later package); every other change appears once the worker's list arrives.
+- The UI shows the last list the worker confirmed, with one exception: reordering is shown optimistically. After a
+  drop on the Studios page the app re-sorts its list into the new order at once and sends `Reorder`; the worker's next
+  list replaces it (after a failure, the old order with the error banner). A list answering an earlier command that
+  arrives between the drop and the reorder's answer briefly shows the old order again; accepted, the reorder's own
+  answer follows. Every other change appears once the worker's list arrives.
 - With a failed startup there is no worker; the window shows the startup error as before.
 
 ## Consequences

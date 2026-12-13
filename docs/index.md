@@ -38,13 +38,14 @@ Grep this file for your task's words; open only matching docs. Row format:
 | [Navigation](features/navigation.md) | Sidebar accordion (Overview, Studios, Configuration), chevrons, selection, pages with headers, deleted-studio rule | sidebar, navigation, accordion, chevron, pages, header, selection, studios, configuration, overview | ADR 0009, main-window |
 | [Configuration](features/configuration.md) | Configuration page, its tab control, the Display tab (language, theme), where the settings file lives per OS | configuration, settings, display, language, theme, tabs, segmented, persistence, settings.ron, window size | ADR 0010, ADR 0005, navigation |
 | [Data storage](features/data-storage.md) | Where the database lives per OS, what happens on start, refusing foreign or newer files, the tables (studios) | database, sqlite, tables, studios, data folder, application support, startup, error, OH3_DATA_DIR, local-dev, dev data | ADR 0003 |
-| [Studios](features/studios.md) | Studios page (list, row actions, add row); add, rename, delete: name rule, sheet, dialog, banner | studio, list, row, scroll, name, add, rename, edit, delete, sheet, dialog, banner | ADR 0008, ADR 0009, navigation, safety |
+| [Studios](features/studios.md) | Studios page (list, row actions, add row, drag reorder); add, rename, delete: name rule, sheet, dialog, banner | studio, list, row, scroll, reorder, drag, add, rename, delete, sheet, dialog, banner | ADR 0008, ADR 0009, navigation, safety |
 
 ## Ideas
 
 | Doc | Summary | Keywords | Related |
 |---|---|---|---|
 | [Studio details](ideas/studio-details.md) | More fields per studio: colour tag, size in m², hourly price, description, photo (not decided) | studio, fields, colour, size, price, description, photo | studios |
+| [Studio list extras](ideas/studio-list-extras.md) | Reorder studios by keyboard, autoscroll while dragging, reorder in the sidebar (not decided) | studio, reorder, drag, keyboard, autoscroll, sidebar, grip | studios |
 
 ## Todos
 
