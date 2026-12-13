@@ -1,0 +1,40 @@
+# 0008. Storage worker thread: one thread owns the database, the UI holds the last confirmed list
+
+- **Status:** Accepted
+- **Date:** 2026-12-13
+
+## Context
+
+The UI conventions forbid blocking I/O in `ui()`. Every SQLite statement is blocking I/O, and with the 5 s busy
+timeout (ADR 0003) one write that waits for another connection's lock would freeze the window for up to 5 s.
+`rusqlite::Connection`, and so `Database`, is `Send` but not `Sync`: one thread at a time may use it.
+
+## Decision
+
+- One worker thread, named `oh3-storage`, owns the `Database` once startup has opened it (`crates/oh3-app/src/store.rs`).
+  The UI thread holds a `Store`: it sends `StoreCommand`s (add, rename, delete, reorder studios) and drains
+  `StoreEvent`s once per frame, never blocking (`std::sync::mpsc`).
+- The worker sends the full studio list (`StoreEvent::Studios`) when it starts and after every command, read back
+  from the database. A failing command first sends `StoreEvent::Failed` (the `StorageError`'s technical text), then
+  the list as the database now holds it. If reading the list fails, that failure is sent instead of the list (so a
+  command and a read that both fail send two failures and no list).
+- After every event the worker calls a `notify` callback; the app passes `egui::Context::request_repaint`, so the UI
+  wakes up without polling.
+- The worker ends when the `Store` is dropped: dropping closes the command channel, the worker finishes the commands
+  already queued, and `Drop` joins it. A write that is running when the app exits is finished, never cut off. This
+  relies on eframe 0.38 dropping the `App` on the main thread in `save_and_destroy` (`WgpuWinitApp` takes and drops
+  its running state there, before `std::process::exit`); check it again on every eframe upgrade. A panicked worker is
+  logged, never re-raised in `Drop`.
+- If the worker thread cannot be spawned, the store sends `StoreEvent::Failed` with the OS error at once, so the UI
+  reports it like a failed command instead of silently showing an empty list; commands are then logged and dropped.
+- The UI shows the last list the worker confirmed. Only reordering will be shown optimistically (by the view, in a
+  later package); every other change appears once the worker's list arrives.
+- With a failed startup there is no worker; the window shows the startup error as before.
+
+## Consequences
+
+Every new table gets its commands in `StoreCommand` and its results in `StoreEvent`; views never call `Database`.
+View tests use `Store::fake()`, which returns the worker's channel ends (`FakeWorker::emit`, `FakeWorker::commands`)
+instead of starting a thread. Store tests use a real database in a temp dir and wait on the `notify` signal, never a
+fixed sleep. Sending the whole list after every command is cheap for a studio's handful of rows; a table with many
+rows will need a narrower event (an ADR amendment when it comes).

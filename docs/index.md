@@ -26,6 +26,7 @@ Grep this file for your task's words; open only matching docs. Row format:
 | [0005 i18n](adr/0005-i18n-rust-i18n.md) | rust-i18n v2 TOML file with de+en per key, language from OS locale, completeness test | i18n, rust-i18n, german, english, locale, translation, strings, build.rs, rebuild | ui-conventions |
 | [0006 Headless UI testing](adr/0006-headless-ui-testing.md) | egui_kittest for views, one Xvfb window smoke test, run-app.sh, display numbers | kittest, ui tests, xvfb, window test, screenshots, display numbers | testing |
 | [0007 CI, packaging, release](adr/0007-ci-packaging-release.md) | Reusable build workflow, pinned actions, scripted .app/dmg/tar.gz, ad-hoc signing, tag release with version check | ci, github actions, release, packaging, dmg, codesign, semver, tag | releasing |
+| [0008 Storage worker thread](adr/0008-storage-worker-thread.md) | One `oh3-storage` thread owns the Database; full studio list after each command, Failed then list, Drop joins | storage worker, thread, store, channel, mpsc, request_repaint, blocking, fake | ui-conventions |
 
 ## Features
 

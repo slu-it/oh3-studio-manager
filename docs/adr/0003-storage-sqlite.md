@@ -36,7 +36,8 @@ id>`. `rusqlite_migration` 2.9 (the usual migration crate) required rusqlite 0.4
   no test can tell the two apart),
   WAL journal, `foreign_keys = ON`.
 - The app opens the database on the main thread before the event loop starts; on failure the window shows the
-  error instead of crashing.
+  error instead of crashing. After opening, the `Database` moves to the storage worker thread, the only place that
+  uses it (ADR 0008).
 
 ## Consequences
 
