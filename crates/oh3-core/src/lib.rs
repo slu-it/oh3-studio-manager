@@ -4,5 +4,7 @@
 //! Rust.
 
 mod language;
+mod studio;
 
 pub use language::Language;
+pub use studio::{MAX_NAME_CHARS, NameError, Studio, StudioId, StudioName};
