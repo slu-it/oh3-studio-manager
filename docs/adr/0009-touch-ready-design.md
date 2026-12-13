@@ -40,10 +40,13 @@ touch device.
   icon-only button carries a translated accessible name (`Response::widget_info` label), e.g. "Studios aufklappen".
 - **Forms and confirmations:** forms open as sheets, destructive actions confirm in a dialog. Both are `egui::Modal`s
   (`crates/oh3-app/src/dialogs/`): centred, over a dimmed backdrop that blocks the rest of the window. A click outside
-  does not close them (it would lose typed text); Escape cancels. The sheet is about 480 pt wide with Cancel left, the
-  title centred and an emphasised Save right; the dialog names what is lost, has Cancel (emphasised, the default; no
-  button has focus, so Enter does nothing) and Delete in the destructive red. Errors of a failed change show in a
-  dismissible banner above the page header (`widgets/banner.rs`). See `features/studios.md`.
+  does not close them (it would lose typed text); Escape cancels. Sheet and dialog share one layout: the title, the
+  body, and a right-aligned button row at the bottom (Cancel, then the action), buttons at least 128 x 44 pt and
+  growing with their label. This replaces an iPad-style sheet header (Cancel, centred title, Save), because German
+  titles collided with its buttons. The sheet is about 480 pt wide with an emphasised Save; the dialog names what is
+  lost, has Cancel (emphasised, the default; no button has focus, so Enter does nothing) and Delete in the destructive
+  red. Errors of a failed change show in a dismissible banner above the page header (`widgets/banner.rs`). See
+  `features/studios.md`.
 - **Inset-grouped list** (the Studios page, `pages/studios.rs`): a rounded card in `style::sidebar_fill` holding 48-pt
   rows with 1-pt separators inset from the left; the row's name area is one button, trailing icon buttons are 44 x 44 pt
   (pencil, trash in the destructive red), the last row is an add row with a plus in the accent colour

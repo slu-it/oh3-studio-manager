@@ -45,6 +45,7 @@ Grep this file for your task's words; open only matching docs. Row format:
 
 | Doc | Summary | Keywords | Related |
 |---|---|---|---|
+| [Dialog accessibility](ideas/dialog-accessibility.md) | Dialog or AlertDialog role named by the title for the sheet and the delete dialog; egui Modal has none (not decided) | dialog, modal, sheet, accessibility, accesskit, screen reader, role | ADR 0009, studios |
 | [Studio details](ideas/studio-details.md) | More fields per studio: colour tag, size in m², hourly price, description, photo (not decided) | studio, fields, colour, size, price, description, photo | studios |
 | [Studio list extras](ideas/studio-list-extras.md) | Reorder studios by keyboard, autoscroll while dragging, reorder in the sidebar (not decided) | studio, reorder, drag, keyboard, autoscroll, sidebar, grip | studios |
 | [Sync readiness](ideas/sync-readiness.md) | What UUIDs leave open for syncing/merging: deletes, shared order, change tracking, conflict rules (not decided) | sync, merge, multi-client, tombstone, delete, order, position, conflict, timestamps, change log | ADR 0011 |

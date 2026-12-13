@@ -336,19 +336,27 @@ fn delete_is_in_the_destructive_colour(#[case] theme: egui::Theme) {
     );
 }
 
-#[test]
-fn the_dialog_buttons_are_touch_sized_and_right_aligned_delete_last() {
-    let harness = asking();
+#[rstest::rstest]
+fn the_dialog_buttons_are_touch_sized_and_right_aligned_delete_last(
+    #[values(("de", "Abbrechen", "Löschen", DELETE_TITLE, "„Studio A“ wird endgültig gelöscht. Das kann nicht rückgängig gemacht werden."), ("en", "Cancel", "Delete", "Delete studio?", "\"Studio A\" will be deleted permanently. This cannot be undone."))]
+    texts: (&str, &str, &str, &str, &str),
+    #[values(egui::vec2(800.0, 500.0), egui::vec2(1200.0, 800.0))] size: egui::Vec2,
+) {
+    let (locale, cancel, delete, title, text) = texts;
+    let harness = harness_sized(locale, size, |d| d.ask_delete(&studio(7, "Studio A")));
 
-    let cancel = harness.get_by_role_and_label(Role::Button, "Abbrechen").rect();
-    let delete = harness.get_by_role_and_label(Role::Button, "Löschen").rect();
-    assert!(cancel.height() >= style::MIN_TOUCH && delete.height() >= style::MIN_TOUCH);
-    assert!(cancel.right() < delete.left(), "Cancel {cancel:?}, Delete {delete:?}");
-    let title = harness.get_by_label(DELETE_TITLE).rect();
+    let title = harness.get_by_label(title).rect();
+    let text = harness.get_by_label(text).rect();
+    let cancel = harness.get_by_role_and_label(Role::Button, cancel).rect();
+    let delete = harness.get_by_role_and_label(Role::Button, delete).rect();
+    let centre = size.x / 2.0;
+    assert_button_row(cancel, delete, text, centre - 180.0, centre + 180.0);
+    assert_disjoint(&[("title", title), ("text", text), ("Cancel", cancel), ("Delete", delete)]);
     assert!(
-        delete.right() > title.center().x,
-        "buttons not right of the title's middle"
+        cancel.width() >= 128.0 && delete.width() >= 128.0,
+        "{cancel:?} {delete:?}"
     );
+    assert!(cancel.height() >= style::MIN_TOUCH && delete.height() >= style::MIN_TOUCH);
 }
 
 #[test]
@@ -366,15 +374,15 @@ fn the_dialog_speaks_english() {
 #[test]
 fn the_sheet_is_480_wide_or_narrower_in_a_narrow_window() {
     let wide = harness_sized("de", egui::vec2(800.0, 600.0), Dialogs::open_new);
-    let narrow = harness_sized("de", egui::vec2(300.0, 600.0), Dialogs::open_new);
+    let narrow = harness_sized("de", egui::vec2(400.0, 600.0), Dialogs::open_new);
 
     let field = |h: &Harness<'static, Fixture>| h.get_by_role(Role::TextInput).rect();
     let save = |h: &Harness<'static, Fixture>| h.get_by_role_and_label(Role::Button, "Speichern").rect();
     assert!((field(&wide).width() - 440.0).abs() < 1.0, "{:?}", field(&wide));
     assert!((save(&wide).right() - 620.0).abs() < 1.0, "{:?}", save(&wide));
-    // 300 less 16 on each side, less the padding.
-    assert!((field(&narrow).width() - 228.0).abs() < 1.0, "{:?}", field(&narrow));
-    assert!((save(&narrow).right() - 264.0).abs() < 1.0, "{:?}", save(&narrow));
+    // 400 less 16 on each side, less the padding (the two buttons need 264, so 300 would be too narrow for them).
+    assert!((field(&narrow).width() - 328.0).abs() < 1.0, "{:?}", field(&narrow));
+    assert!((save(&narrow).right() - 364.0).abs() < 1.0, "{:?}", save(&narrow));
 }
 
 #[test]
@@ -422,25 +430,148 @@ fn tab_then_enter_cancels_because_cancel_is_first_in_focus_order() {
     assert!(!is_open(&harness, DELETE_TITLE), "Enter on Cancel should close it");
 }
 
-#[test]
-fn the_header_has_cancel_left_the_title_centred_and_save_right() {
-    let harness = new_sheet();
+/// Asserts that no two of the named rects overlap.
+fn assert_disjoint(rects: &[(&str, egui::Rect)]) {
+    for (i, (a_name, a)) in rects.iter().enumerate() {
+        for (b_name, b) in &rects[i + 1..] {
+            assert!(!a.intersects(*b), "{a_name} {a:?} overlaps {b_name} {b:?}");
+        }
+    }
+}
 
-    let cancel = harness.get_by_role_and_label(Role::Button, "Abbrechen").rect();
-    let save = harness.get_by_role_and_label(Role::Button, "Speichern").rect();
-    let title = harness.get_by_label("Neues Studio").rect();
+/// Asserts that the buttons sit right-aligned in one row under `above`, inside `[left, right]`, Cancel left of the action.
+fn assert_button_row(cancel: egui::Rect, action: egui::Rect, above: egui::Rect, left: f32, right: f32) {
+    assert!(
+        above.bottom() <= cancel.top() && above.bottom() <= action.top(),
+        "row not below {above:?}"
+    );
+    assert!(cancel.right() < action.left(), "Cancel {cancel:?}, action {action:?}");
+    assert!((action.right() - right).abs() < 1.0, "action {action:?} not at {right}");
+    assert!(cancel.left() >= left, "Cancel {cancel:?} left of {left}");
+    assert!((cancel.center().y - action.center().y).abs() < 1.0, "not in one row");
+}
+
+#[rstest::rstest]
+fn the_sheet_has_the_title_on_top_and_the_buttons_right_at_the_end(
+    #[values(("de", "Neues Studio", "Studio bearbeiten", "Abbrechen", "Speichern", "Bitte einen Namen eingeben"), ("en", "New studio", "Edit studio", "Cancel", "Save", "Please enter a name"))]
+    texts: (&str, &str, &str, &str, &str, &str),
+    #[values(egui::vec2(800.0, 500.0), egui::vec2(1200.0, 800.0))] size: egui::Vec2,
+    #[values(false, true)] edit: bool,
+) {
+    let (locale, new_title, edit_title, cancel, save, hint) = texts;
+    let title = if edit { edit_title } else { new_title };
+    let harness = harness_sized(locale, size, |dialogs| {
+        if edit {
+            dialogs.open_edit(&studio(7, "Studio A"));
+        } else {
+            dialogs.open_new();
+        }
+    });
+
+    let title = harness.get_by_label(title).rect();
     let field = harness.get_by_role(Role::TextInput).rect();
+    // The hint shows only for a blank name (a new sheet); the row is then below it, else below the field.
+    let hint = harness.query_by_label(hint).map(|node| node.rect());
+    assert_eq!(hint.is_some(), !edit, "hint");
+    let cancel = harness.get_by_role_and_label(Role::Button, cancel).rect();
+    let save = harness.get_by_role_and_label(Role::Button, save).rect();
     assert!(
-        (cancel.left() - field.left()).abs() < 1.0,
-        "Cancel {cancel:?}, field {field:?}"
+        title.bottom() <= field.top(),
+        "title {title:?} not above field {field:?}"
     );
     assert!(
-        (save.right() - field.right()).abs() < 1.0,
-        "Save {save:?}, field {field:?}"
+        title.left() >= field.left() - 1.0 && title.right() <= field.right() + 1.0,
+        "title {title:?}"
     );
-    assert!((title.center().x - 400.0).abs() < 1.0, "title {title:?}");
-    assert!(cancel.right() < title.left(), "Cancel {cancel:?}, title {title:?}");
-    assert!(title.right() < save.left(), "title {title:?}, Save {save:?}");
+    assert!(
+        (title.left() - field.left()).abs() < 1.0,
+        "title not left-aligned: {title:?}"
+    );
+    assert_button_row(cancel, save, hint.unwrap_or(field), field.left(), field.right());
+    assert_disjoint(&[
+        ("title", title),
+        ("field", field),
+        ("hint", hint.unwrap_or(egui::Rect::NOTHING)),
+        ("Cancel", cancel),
+        ("Save", save),
+    ]);
+    let window = egui::Rect::from_min_size(egui::Pos2::ZERO, size);
+    for rect in [title, field, cancel, save] {
+        assert!(window.contains_rect(rect), "{rect:?} outside the window");
+    }
+}
+
+#[test]
+fn a_button_with_a_long_label_grows_instead_of_sticking_out() {
+    rust_i18n::set_locale("en");
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(800.0, 300.0))
+        .with_context_setup(style::apply)
+        .build_ui(|ui| {
+            ui.set_width(500.0);
+            let cancel = buttons::Choice::new("Cancel", buttons::Look::Plain);
+            let action = buttons::Choice::new("An action label of forty characters!!", buttons::Look::Emphasised);
+            buttons::button_row(ui, &cancel, &action);
+        });
+    harness.run();
+
+    let cancel = harness.get_by_role_and_label(Role::Button, "Cancel").rect();
+    let action = harness
+        .get_by_role_and_label(Role::Button, "An action label of forty characters!!")
+        .rect();
+    assert!(action.width() > 128.0, "{action:?}");
+    assert!(action.right() <= 500.0 + 8.0 + 1.0, "action {action:?} sticks out");
+    assert!(cancel.left() >= 8.0 - 1.0, "Cancel {cancel:?} sticks out left");
+    assert!(cancel.right() < action.left(), "{cancel:?} {action:?}");
+}
+
+#[test]
+fn buttons_wider_than_the_row_overflow_to_the_right_not_the_left() {
+    rust_i18n::set_locale("en");
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(800.0, 300.0))
+        .with_context_setup(style::apply)
+        .build_ui(|ui| {
+            ui.set_width(400.0);
+            let cancel = buttons::Choice::new("Cancel", buttons::Look::Plain);
+            let action = buttons::Choice::new("An action label of forty characters!!", buttons::Look::Plain);
+            buttons::button_row(ui, &cancel, &action);
+        });
+    harness.run();
+
+    let cancel = harness.get_by_role_and_label(Role::Button, "Cancel").rect();
+    // The row starts at the panel's margin (8 pt), as in the test above.
+    assert!((cancel.left() - 8.0).abs() < 1.0, "Cancel {cancel:?} left of the row");
+}
+
+#[test]
+fn the_sheet_keeps_its_height_when_the_hint_goes_away() {
+    let mut harness = new_sheet();
+    let blank = harness.get_by_role_and_label(Role::Button, "Abbrechen").rect();
+    harness.get_by_label("Bitte einen Namen eingeben");
+
+    type_text(&mut harness, "A");
+
+    assert!(harness.query_by_label("Bitte einen Namen eingeben").is_none(), "setup");
+    let valid = harness.get_by_role_and_label(Role::Button, "Abbrechen").rect();
+    assert_eq!(valid, blank, "the buttons moved when the hint went away");
+}
+
+#[test]
+fn tab_from_the_field_reaches_cancel_then_save() {
+    let mut harness = harness("de", |d| d.open_edit(&studio(7, "Studio A")));
+    assert!(harness.get_by_role(Role::TextInput).is_focused(), "setup");
+
+    press(&mut harness, egui::Key::Tab);
+    assert!(
+        harness.get_by_role_and_label(Role::Button, "Abbrechen").is_focused(),
+        "Cancel"
+    );
+    press(&mut harness, egui::Key::Tab);
+    assert!(
+        harness.get_by_role_and_label(Role::Button, "Speichern").is_focused(),
+        "Save"
+    );
 }
 
 #[test]

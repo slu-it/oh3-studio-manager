@@ -1,10 +1,11 @@
 //! The add/edit sheet: what Save does with the typed text.
 
-use egui::{Align, Button, Context, Id, Key, Layout, Modal, RichText, TextEdit, UiBuilder, vec2};
+use egui::{Context, Id, Key, Modal, RichText, TextEdit, vec2};
 use oh3_core::{Studio, StudioName};
 use rust_i18n::t;
 
 use super::Step;
+use super::buttons::{Choice, Look, button_row};
 use crate::store::StoreCommand;
 use crate::style::MIN_TOUCH;
 
@@ -73,20 +74,7 @@ impl Sheet {
         };
         let mut step = Step::Open;
 
-        // The header's room is reserved first, but its buttons are drawn after the field: what they enable and what
-        // Enter does must follow the text as this frame's events left it.
-        let (header, _) = ui.allocate_exact_size(vec2(ui.available_width(), MIN_TOUCH), egui::Sense::hover());
-        // Centred but not stretched, so the title's own rect is as wide as its text and clears the buttons.
-        let text = egui::WidgetText::from(RichText::new(title).heading().strong());
-        let galley = text.into_galley(
-            ui,
-            Some(egui::TextWrapMode::Truncate),
-            header.width(),
-            egui::TextStyle::Heading,
-        );
-        let rect = egui::Align2::CENTER_CENTER.align_size_within_rect(galley.size(), header);
-        ui.put(rect, egui::Label::new(egui::WidgetText::Galley(galley)));
-
+        ui.label(RichText::new(title).heading().strong());
         let label = ui.label(t!("studio.name"));
         let field = ui.add(
             TextEdit::singleline(&mut self.text)
@@ -107,25 +95,24 @@ impl Sheet {
         let enter = !opening && ui.input(|input| input.key_pressed(Key::Enter));
         let outcome = save_outcome(&self.mode, &self.text);
         let valid = outcome != SaveOutcome::Invalid;
-        if !valid {
-            ui.label(RichText::new(t!("studio.name_hint")).small().weak());
+        // The hint's line stays reserved while the name is valid, so the sheet does not change height (and the buttons do
+        // not jump) when it goes away.
+        let hint = egui::WidgetText::from(RichText::new(t!("studio.name_hint")).small().weak());
+        if valid {
+            let galley = hint.into_galley(ui, None, ui.available_width(), egui::TextStyle::Body);
+            ui.allocate_space(vec2(0.0, galley.size().y));
+        } else {
+            ui.label(hint);
         }
 
-        let mut side = |layout: Layout, add: &mut dyn FnMut(&mut egui::Ui)| {
-            let mut child = ui.new_child(UiBuilder::new().max_rect(header).layout(layout));
-            add(&mut child);
-        };
-        side(Layout::left_to_right(Align::Center), &mut |ui| {
-            if ui.add(Button::new(t!("action.cancel"))).clicked() {
-                step = Step::Close(None);
-            }
-        });
-        let mut save_clicked = false;
-        side(Layout::right_to_left(Align::Center), &mut |ui| {
-            let fill = ui.visuals().selection.bg_fill;
-            let save = Button::new(RichText::new(t!("action.save")).strong()).fill(fill);
-            save_clicked = ui.add_enabled(valid, save).clicked();
-        });
+        ui.add_space(ui.spacing().item_spacing.y);
+        let cancel = Choice::new(t!("action.cancel"), Look::Plain);
+        let save = Choice::new(t!("action.save"), Look::Emphasised).enabled(valid);
+        let (cancel, save) = button_row(ui, &cancel, &save);
+        if cancel.clicked() {
+            step = Step::Close(None);
+        }
+        let save_clicked = save.clicked();
 
         if (save_clicked || enter) && step == Step::Open {
             // Save is disabled while the name is invalid, so only Enter can get here with `Invalid`: it does nothing.

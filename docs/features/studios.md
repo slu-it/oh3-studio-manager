@@ -23,20 +23,23 @@ them by dragging (Reorder, below).
   red) in its header, both at least 44 pt tall. Edit opens the sheet "Studio bearbeiten"/"Edit studio" with the
   current name.
 - **The sheet:** a modal centred over a dimmed backdrop, about 480 pt wide (narrower in a narrow window); everything
-  behind it is blocked. Header: "Abbrechen"/"Cancel" left, the title centred, "Speichern"/"Save" right. Body: the
-  label "Name" and a full-width text field (at least 44 pt tall, at most 100 characters, focused on open).
-  While the text is no valid name Save is disabled and "Bitte einen Namen eingeben"/"Please enter a name" shows
-  below the field. Saving sends Add (new) or Rename (edit); an edit whose trimmed name equals the current one closes
-  without a command. The sheet closes at once; the result shows when the storage worker's list arrives.
+  behind it is blocked. Same layout as the delete confirmation: the title at the top, left-aligned and wrapping, then
+  the label "Name" and a full-width text field (at least 44 pt tall, at most 100 characters, focused on open). While
+  the text is no valid name "Bitte einen Namen eingeben"/"Please enter a name" shows below the field. The button row
+  is at the end, right-aligned: "Abbrechen"/"Cancel", then the emphasised "Speichern"/"Save" (disabled while the name
+  is invalid); each button at least 128 x 44 pt, wider if its label needs it (`dialogs/buttons.rs`, shared with the
+  confirmation). Focus order: field, Cancel, Save. The hint's line stays reserved while the name is valid, so the
+  sheet does not change height. Saving sends Add (new) or Rename (edit); an edit whose trimmed name equals the current
+  one closes without a command. The sheet closes at once; the result shows when the storage worker's list arrives.
 - **Keys:** Enter saves whenever the name is valid and no other widget had focus at the start of the frame (in the
   field, or after a click on the backdrop took the focus away); with Cancel or Save focused, Enter presses that
   button. The frame in which the sheet opens ignores Enter, because that Enter may be the one that pressed the button
   opening it. Escape cancels. A click outside the sheet does nothing, so typed text is not lost by a stray click.
 - **Delete confirmation:** a modal "Studio löschen?"/"Delete studio?" naming the studio (as it was when the dialog
-  opened) and saying it is deleted permanently and cannot be undone. Buttons right-aligned: "Abbrechen"/"Cancel"
-  (emphasised, the default) and "Löschen"/"Delete" in the destructive red. Escape cancels; Enter does nothing (no
-  button has focus); a click outside does nothing. Deleting sends Delete; when the worker's new list arrives the
-  Studios page opens (`navigation.md`, deleted-studio rule). Rule: `docs/safety.md`.
+  opened) and saying it is deleted permanently and cannot be undone. Buttons in the shared row, right-aligned:
+  "Abbrechen"/"Cancel" (emphasised, the default) and "Löschen"/"Delete" in the destructive red. Escape cancels; Enter
+  does nothing (no button has focus); a click outside does nothing. Deleting sends Delete; when the worker's new list
+  arrives the Studios page opens (`navigation.md`, deleted-studio rule). Rule: `docs/safety.md`.
 - **Error banner:** when the storage worker reports a failure, a banner sits above the page header: a warning
   icon, "Die Änderung konnte nicht gespeichert werden."/"The change could not be saved." for a failed command, or
   "Die Studios konnten nicht geladen werden."/"The studios could not be loaded." when the list could not be read
