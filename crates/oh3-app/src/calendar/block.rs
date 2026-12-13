@@ -140,12 +140,18 @@ pub(crate) fn stripes(rect: Rect, spacing: f32) -> Vec<[Pos2; 2]> {
         .collect()
 }
 
-/// How far a stripe's colour moves from the fill toward the mark.
-const STRIPE_TINT: f32 = 0.25;
+/// How far a stripe's colour moves from the fill, away from the mark.
+const STRIPE_TINT: f32 = 0.4;
 
-/// The stripes' colour: the fill a quarter of the way toward the mark that is readable on it.
+/// The stripes' colour: the fill moved away from `mark` (toward white under black text, toward black under white), so
+/// text crossing a stripe contrasts at least as much as on the fill.
 pub(crate) fn stripe_color(fill: Color32, mark: Color32) -> Color32 {
-    fill.lerp_to_gamma(mark, STRIPE_TINT)
+    let away = if mark == Color32::BLACK {
+        Color32::WHITE
+    } else {
+        Color32::BLACK
+    };
+    fill.lerp_to_gamma(away, STRIPE_TINT)
 }
 
 #[cfg(test)]

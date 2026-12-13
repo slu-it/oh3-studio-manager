@@ -68,6 +68,13 @@ fn relative_luminance(color: Color32) -> f32 {
     0.2126 * linear(color.r()) + 0.7152 * linear(color.g()) + 0.0722 * linear(color.b())
 }
 
+/// WCAG 2 contrast ratio of two colours, 1 to 21.
+#[cfg(test)]
+pub(crate) fn contrast_ratio(a: Color32, b: Color32) -> f32 {
+    let (a, b) = (relative_luminance(a), relative_luminance(b));
+    (a.max(b) + 0.05) / (a.min(b) + 0.05)
+}
+
 /// Paints a filled dot of `diameter` centred on `center`.
 pub(crate) fn dot(painter: &egui::Painter, center: Pos2, diameter: f32, fill: Color32) {
     painter.circle_filled(center, diameter / 2.0, fill);
@@ -124,12 +131,6 @@ mod tests {
         );
     }
 
-    /// WCAG 2 contrast ratio of two colours, 1 to 21.
-    fn contrast(a: Color32, b: Color32) -> f32 {
-        let (a, b) = (relative_luminance(a), relative_luminance(b));
-        (a.max(b) + 0.05) / (a.min(b) + 0.05)
-    }
-
     // Where black and white contrast equally with a fill: (L + 0.05) / 0.05 = 1.05 / (L + 0.05).
     const EQUAL_CONTRAST: f32 = 0.179_129;
 
@@ -146,7 +147,7 @@ mod tests {
         for dark in THEMES {
             for color in StudioColor::ALL {
                 let fill = fill(color, dark);
-                let ratio = contrast(contrast_mark(fill), fill);
+                let ratio = contrast_ratio(contrast_mark(fill), fill);
                 assert!(ratio >= 4.5, "{ratio:.2} on {color:?}, dark: {dark}");
             }
         }

@@ -98,12 +98,25 @@ fn stripes_rise_at_45_degrees_spacing_apart_and_cover_the_block() {
     assert!(last >= corner - step && last < corner + step, "{sums:?}");
 }
 
-#[test]
-fn the_stripe_colour_is_a_quarter_toward_the_mark() {
-    let fill = Color32::from_rgb(0, 100, 200);
+// 40 % of the way per channel, rounded, away from the mark: toward black under white text, toward white under black.
+#[rstest]
+#[case::under_white_text(Color32::WHITE, Color32::from_rgb(0, 60, 120))]
+#[case::under_black_text(Color32::BLACK, Color32::from_rgb(102, 162, 222))]
+fn the_stripe_colour_moves_away_from_the_mark(#[case] mark: Color32, #[case] expected: Color32) {
+    assert_eq!(stripe_color(Color32::from_rgb(0, 100, 200), mark), expected);
+}
 
-    // A quarter of the way per channel, rounded: 0 → 64 (63.75), 100 → 139 (138.75), 200 → 214 (213.75).
-    assert_eq!(stripe_color(fill, Color32::WHITE), Color32::from_rgb(64, 139, 214));
+// Text crosses the stripes, so it has to reach WCAG AA's 4.5:1 on them as on the fill.
+#[test]
+fn the_text_on_every_studio_colours_stripes_reaches_the_contrast_for_small_text() {
+    for dark in [false, true] {
+        for color in oh3_core::StudioColor::ALL {
+            let fill = crate::studio_colors::fill(color, dark);
+            let mark = contrast_mark(fill);
+            let ratio = crate::studio_colors::contrast_ratio(mark, stripe_color(fill, mark));
+            assert!(ratio >= 4.5, "{ratio:.2} on {color:?}'s stripes, dark: {dark}");
+        }
+    }
 }
 
 #[test]

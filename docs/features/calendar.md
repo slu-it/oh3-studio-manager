@@ -46,10 +46,11 @@ rules (Berlin wall clock, quarters, DST) are in ADR 0013; the bookings come from
   the column inset 1 pt, corners 4 pt, filled in the studio's colour; text in black or white, whichever contrasts more
   (ADR 0012): the type's name (small, only for a known type), the title, else the customer's name, else nothing, then
   "10:00–12:00" (small) if it fits whole; each line truncated, all clipped to the block. A striped type adds 45° stripes
-  8 pt apart and 3 pt wide in the fill moved 25 % toward the mark, clipped to the block shrunk by r·(1−1/√2) + 1.5 pt so
-  no stripe leaves the rounded corners. Bookings of unknown studios are not drawn. Each block is its own button:
-  "Shooting, 10:00–12:00, Studio A, Event" (main text, else "Termin"/"Booking"; the type only when typed); a click
-  reports `OpenBooking`; a focused block gets the selection stroke.
+  8 pt apart and 3 pt wide in the fill moved 40 % away from the text colour (toward white under black text, so text over
+  a stripe contrasts at least as much as over the fill), clipped to the block shrunk by r·(1−1/√2) + 1.5 pt so no stripe
+  leaves the rounded corners. Bookings of unknown studios are not drawn. Each block is its own button: "Shooting,
+  10:00–12:00, Studio A, Event" (main text, else "Termin"/"Booking"; the type only when typed); a click reports
+  `OpenBooking`; a focused block gets the selection stroke.
 - **No studios:** the grid without bookings and the hint "Lege zuerst ein Studio an"/"Add a studio first" centred in
   the body; New booking disabled.
 - **Watch:** every frame the shown page reports the range of its days; the app watches it (`OH3App::watch`, only a

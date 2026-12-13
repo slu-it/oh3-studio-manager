@@ -83,6 +83,8 @@ Read: SQLite cannot alter a CHECK constraint on an existing column; changing it 
 - Marks on a fill (the swatch's check, a calendar block's text since ADR 0013) are black or white, whichever has the
   higher WCAG contrast ratio with the fill (`studio_colors::contrast_mark`). On this palette that is black everywhere,
   from 5.1:1 (light purple) to 14.9:1 (dark yellow). Amended 2026-12-13: the first rule drew white on every fill but
-  yellow (white above relative luminance 0.5, near-black #1C1C1E above), which left block text in the calendar at
-  2.0–4.1:1, under WCAG AA's 4.5:1 for small text on every colour; near-black still missed it on light blue, purple
-  and pink.
+  yellow (white up to relative luminance 0.5, near-black #1C1C1E above), which left block text in the calendar at
+  2.0–4.1:1, under WCAG AA's 4.5:1 for small text, on every colour but yellow; near-black still missed it on light blue,
+  purple and pink. Stripes of a striped type move 40 % away from the mark (toward white under black text), so text
+  crossing them contrasts at least as much as on the fill; moved toward the mark, as first built, black text on them
+  fell to 3.2:1.

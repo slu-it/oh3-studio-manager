@@ -3,14 +3,19 @@
 Checks and decisions only the user can do (macOS, packaging, signing, real hardware). Newest section first.
 Tick a box when done, or write a note under the item; notes become bug reports for the next round.
 
+## 2026-12-14 — Calendar round (look)
+
+- [ ] On Retina, both themes: black block text and the black swatch check on all eight studio colours (5.1:1 at the
+      lowest, light purple and blue), and the striped type's light stripes, which are faint on yellow (1.1:1 against
+      the fill).
+
 ## 2026-12-13 — Studio colours round
 
 - [ ] An existing database from the studios round opens and every studio shows a blue dot (migration 2).
 - [ ] Colours on Retina in both themes: the eight swatches in the sheet, the dots in the sidebar, the Studios list
       and the detail title. Red vs pink and teal vs blue told apart at a glance. The yellow dot is faint on the light
       background (seen in the sandbox): acceptable, or should yellow be darker in the light theme?
-- [ ] The white check on dark-theme green, teal and orange is readable (only about 2:1 contrast); near-black on
-      yellow.
+- [ ] Superseded 2026-12-14: marks on studio colours are now black (see the calendar round's section).
 - [ ] A blue dot on the blue sidebar selection is still visible.
 - [ ] Tab through the sheet: the focused swatch's highlight is faint in the dark theme (seen in the sandbox): visible
       enough?
