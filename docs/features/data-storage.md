@@ -7,6 +7,8 @@ Where the studio's data lives and how the app opens it. Decision and reasons: AD
   - macOS: `~/Library/Application Support/de.oh3-studios.manager/`
   - Linux: `$XDG_DATA_HOME/oh3-studio-manager/` (default `~/.local/share/oh3-studio-manager/`)
   - `OH3_DATA_DIR` replaces the folder (development; `./local-dev.sh` uses `tmp/dev-data`).
+- The same folder holds `settings.ron`, the language and theme choices and the window geometry
+  ([configuration](configuration.md)).
 - The schema is migrated to the version the app knows (currently 1).
 - Tables:
   - `studios` (migration 1): `id` (rowid, the `StudioId`), `name`, `position`.

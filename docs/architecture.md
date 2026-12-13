@@ -4,7 +4,7 @@
 
 | Crate | Kind | Responsibility | May depend on |
 |---|---|---|---|
-| `oh3-core` | lib | Toolkit-free model and logic: commands in, state out (studios, language, navigation). No egui, no SQLite, no I/O. | – |
+| `oh3-core` | lib | Toolkit-free model and logic: commands in, state out (studios, language, settings choices, navigation). No egui, no SQLite, no I/O. | – |
 | `oh3-storage` | lib | Data directory resolution, SQLite connection, schema migrations, the tables (studios). | `oh3-core` (model types: used since the studios table) |
 | `oh3-app` | bin `oh3-studio-manager` | egui views (thin adapters), i18n strings, wiring of core and storage, startup. | `oh3-core`, `oh3-storage` |
 
@@ -25,10 +25,11 @@ Every external dependency has a row here (versions live in the workspace `Cargo.
 | `dirs` | `oh3-storage` | The OS per-user data directory (`~/Library/Application Support`, `$XDG_DATA_HOME`). |
 | `thiserror` | `oh3-storage` | Typed errors in library crates. |
 | `tempfile` | `oh3-storage`, `oh3-app` (dev) | Temp dirs in tests; never the user's real data dir. |
-| `eframe`, `egui` | `oh3-app` | GUI toolkit and native window/renderer (wgpu) (ADR 0004). |
+| `eframe`, `egui` | `oh3-app` | GUI toolkit and native window/renderer (wgpu) (ADR 0004). eframe's `persistence` feature (brings `serde`, `ron`) stores the settings and the window geometry (ADR 0010). |
 | `egui-phosphor` (Regular) | `oh3-app` | Icon font (Phosphor) installed at startup: icon-only buttons with an SF-Symbols-like look (ADR 0009). |
 | `rust-i18n` | `oh3-app` | German/English strings from `locales/app.toml` via `t!` (ADR 0005). |
 | `sys-locale` | `oh3-app` | The OS language at startup (ADR 0005). |
 | `tracing`, `tracing-subscriber` | `oh3-app` | Logging to stderr, filtered by `RUST_LOG`. |
 | `egui_kittest` | `oh3-app` (dev) | Headless view tests through the AccessKit tree (ADR 0006). |
+| `x11rb` | `oh3-app` (dev) | Window tests send `WM_DELETE_WINDOW` to close the real window gracefully (already in the lock file through winit). |
 | `toml` | `oh3-app` (dev) | Parses the locale file in the completeness test. |

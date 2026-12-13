@@ -28,6 +28,7 @@ Grep this file for your task's words; open only matching docs. Row format:
 | [0007 CI, packaging, release](adr/0007-ci-packaging-release.md) | Reusable build workflow, pinned actions, scripted .app/dmg/tar.gz, ad-hoc signing, tag release with version check | ci, github actions, release, packaging, dmg, codesign, semver, tag | releasing |
 | [0008 Storage worker thread](adr/0008-storage-worker-thread.md) | One `oh3-storage` thread owns the Database; full studio list after each command, Failed then list, Drop joins | storage worker, thread, store, channel, mpsc, request_repaint, blocking, fake | ui-conventions |
 | [0009 Touch-ready design](adr/0009-touch-ready-design.md) | 17/28-pt text, 44-pt targets, 280-pt sidebar accordion, page header with actions, Phosphor icons with labels | touch, ipad, hig, sizes, sidebar, accordion, header, icons, phosphor, style, accessibility | navigation, ui-conventions |
+| [0010 Settings via eframe persistence](adr/0010-settings-eframe-persistence.md) | settings.ron in the data dir via eframe persistence; keys language/theme; window geometry; OH3_THEME wins | settings, persistence, eframe, ron, language, theme, window size, settings.ron, OH3_DATA_DIR | configuration, ADR 0005 |
 
 ## Features
 
@@ -35,6 +36,7 @@ Grep this file for your task's words; open only matching docs. Row format:
 |---|---|---|---|
 | [Main window](features/main-window.md) | Window title/size, theme, language, sidebar + page content, startup database error display | window, theme, language, startup, error, title | ADR 0004, ADR 0005, navigation |
 | [Navigation](features/navigation.md) | Sidebar accordion (Overview, Studios, Configuration), chevrons, selection, pages with headers, deleted-studio rule | sidebar, navigation, accordion, chevron, pages, header, selection, studios, configuration, overview | ADR 0009, main-window |
+| [Configuration](features/configuration.md) | Configuration page, its tab control, the Display tab (language, theme), where the settings file lives per OS | configuration, settings, display, language, theme, tabs, segmented, persistence, settings.ron, window size | ADR 0010, ADR 0005, navigation |
 | [Data storage](features/data-storage.md) | Where the database lives per OS, what happens on start, refusing foreign or newer files, the tables (studios) | database, sqlite, tables, studios, data folder, application support, startup, error, OH3_DATA_DIR, local-dev, dev data | ADR 0003 |
 
 ## Ideas

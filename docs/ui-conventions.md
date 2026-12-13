@@ -3,11 +3,11 @@
 ## Strings
 - Every user-visible string comes from `crates/oh3-app/locales/app.toml` via `t!("key")`, with German and English.
 - Keys are dotted, grouped by view: `window.title`, `startup.db_error`.
-- The language follows the OS locale (`en*` → English, otherwise German).
+- The language follows the Display setting (System = the OS locale: `en*` → English, otherwise German; ADR 0010).
 
 ## Theme
-- egui follows the system theme. Prefer `ui.visuals()` semantic colours. Every hard-coded colour has a dark and a
-  light value. Colours are verified only in the real app, in both themes.
+- The theme follows the Display setting (System = the OS theme; ADR 0010). Prefer `ui.visuals()` semantic colours.
+  Every hard-coded colour has a dark and a light value. Colours are verified only in the real app, in both themes.
 
 ## Touch-ready
 - The app is built for touch as well as mouse (ADR 0009): sizes come from `crates/oh3-app/src/style.rs` (text sizes,
@@ -25,4 +25,5 @@
   last confirmed list; only the storage worker thread touches SQLite.
 
 ## Storing state
-- Domain data goes into the SQLite database (`oh3-storage`). Window geometry may use eframe persistence later (ADR).
+- Domain data goes into the SQLite database (`oh3-storage`). Preferences (language, theme) and window
+  geometry go through eframe persistence into `settings.ron` in the data folder (ADR 0010).
