@@ -524,3 +524,31 @@ fn the_dragged_row_is_filled_and_its_name_dimmed(#[case] which: egui::Theme) {
     press(&mut harness, to, false);
     assert_eq!(content_text(&harness, "C").color, normal, "after the drop");
 }
+
+fn cursor(harness: &Harness<'static, OH3App>) -> egui::CursorIcon {
+    harness.output().platform_output.cursor_icon
+}
+
+#[test]
+fn the_cursor_is_an_open_hand_over_the_grip_and_a_closed_one_while_dragging() {
+    let (mut harness, _worker) = three();
+    let grip = centre(&harness, "C verschieben");
+    harness.hover_at(centre(&harness, "C"));
+    harness.run();
+    assert_eq!(cursor(&harness), egui::CursorIcon::Default, "over the name");
+
+    harness.hover_at(grip);
+    harness.run();
+    assert_eq!(cursor(&harness), egui::CursorIcon::Grab, "over the grip");
+
+    let to = Target::UpperHalf("A").pos(&harness, grip.x);
+    press_and_move(&mut harness, grip, to);
+    assert_eq!(cursor(&harness), egui::CursorIcon::Grabbing, "while dragging");
+
+    press(&mut harness, to, false);
+    assert_eq!(
+        cursor(&harness),
+        egui::CursorIcon::Grab,
+        "after the drop, over the first row's grip, now C's"
+    );
+}
