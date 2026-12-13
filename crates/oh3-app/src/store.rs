@@ -61,6 +61,19 @@ impl Store {
     }
 }
 
+/// Closes the command channel, so the worker ends after the commands already queued, and waits for it: a running write
+/// finishes before the app exits.
+impl Drop for Store {
+    fn drop(&mut self) {
+        drop(self.commands.take());
+        if let Some(worker) = self.worker.take()
+            && worker.join().is_err()
+        {
+            tracing::error!("the storage worker panicked");
+        }
+    }
+}
+
 /// The worker's loop: sends the list, then executes commands until the [`Store`] closes the channel.
 fn run(db: &Database, commands: &mpsc::Receiver<StoreCommand>, events: &mpsc::Sender<StoreEvent>, notify: &dyn Fn()) {
     let emit = |event| {
@@ -249,5 +262,19 @@ mod tests {
             Err(mpsc::RecvTimeoutError::Disconnected),
             "no further event"
         );
+    }
+
+    #[test]
+    fn dropping_the_store_returns_only_after_the_worker_has_ended() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (store, signals) = start(Database::open_in(tmp.path()).unwrap());
+        // Keeps the worker busy while the store is dropped.
+        store.send(StoreCommand::Add(name("A")));
+
+        drop(store);
+
+        // The notify closure, and with it the signal sender, is dropped when the worker thread ends.
+        signals.try_iter().for_each(drop);
+        assert_eq!(signals.try_recv(), Err(mpsc::TryRecvError::Disconnected));
     }
 }
