@@ -93,3 +93,34 @@ pub(crate) fn wait_for_exit(app: &mut App) -> Option<bool> {
     }
     None
 }
+
+/// Reads the window's pixels once; `None` while the window is not mapped yet (the X server answers `Match`) or is
+/// still tiny. Returns the colour `(r, g, b)` at each of `points` (window coordinates, given as a function of the
+/// window size) assuming the 32-bit little-endian BGRX `ZPixmap` of Xvfb's default visual.
+pub(crate) fn try_pixels(window: u32, points: impl Fn(u16, u16) -> Vec<(u16, u16)>) -> Option<Vec<(u8, u8, u8)>> {
+    use x11rb::protocol::xproto::{ImageFormat, MapState};
+    let (conn, _) = RustConnection::connect(None).expect("connect to the X display");
+    let attributes = conn.get_window_attributes(window).ok()?.reply().ok()?;
+    if attributes.map_state != MapState::VIEWABLE {
+        return None;
+    }
+    let geometry = conn.get_geometry(window).ok()?.reply().ok()?;
+    if geometry.width < 800 || geometry.height < 500 {
+        return None;
+    }
+    let image = conn
+        .get_image(ImageFormat::Z_PIXMAP, window, 0, 0, geometry.width, geometry.height, !0)
+        .ok()?
+        .reply()
+        .ok()?;
+    let stride = image.data.len() / usize::from(geometry.height);
+    Some(
+        points(geometry.width, geometry.height)
+            .into_iter()
+            .map(|(x, y)| {
+                let at = usize::from(y) * stride + usize::from(x) * 4;
+                (image.data[at + 2], image.data[at + 1], image.data[at])
+            })
+            .collect(),
+    )
+}
