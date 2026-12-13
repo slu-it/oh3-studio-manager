@@ -1,7 +1,7 @@
 # Calendar
 
-The Overview shows a combined calendar of all studios; each studio's page shows that studio's calendar. Day and week
-views, read-only so far: a click on a block or on New booking is reported (`CalendarAction`) but not handled yet. Time
+The Overview shows a combined calendar of all studios; each studio's page shows that studio's calendar. Day, week and
+month views, read-only so far: a click on a block or on New booking is reported (`CalendarAction`) but not handled yet. Time
 rules (Berlin wall clock, quarters, DST) are in ADR 0013; the bookings come from the storage worker's watch (ADR 0008).
 
 ## Behaviour
@@ -10,17 +10,19 @@ rules (Berlin wall clock, quarters, DST) are in ADR 0013; the bookings come from
   only that studio's bookings. Both pages share one calendar state: switching pages keeps the date and the mode.
 - **Toolbar** (one row at the default window size, wrapping when narrower; every target at least 44 × 44 pt):
   "Heute"/"Today" · ‹ ("Zurück"/"Previous") · › ("Weiter"/"Next") · the range label · a segmented control "Tag"/"Day"
-  | "Woche"/"Week" · zoom − ("Verkleinern"/"Zoom out") and + ("Vergrößern"/"Zoom in") as icon buttons · right-aligned
+  | "Woche"/"Week" | "Monat"/"Month" · zoom − ("Verkleinern"/"Zoom out") and + ("Vergrößern"/"Zoom in") as icon buttons · right-aligned
   "Neuer Termin"/"New booking" (plus icon and text; disabled without studios). The icon buttons carry their names for
   screen readers. To fit one row at 1200 × 800 with the longest day label ("Donnerstag, 30. September 2027") the toolbar
-  is tighter than a page: 8 pt between controls, 10 pt button padding, 2 pt between ‹ and ›, a 150-pt mode control.
+  is tighter than a page: 8 pt between controls, 10 pt button padding, 2 pt between ‹ and ›, a 180-pt mode control (60 pt a segment).
 - **Range label** (24 hours, British English, written from `calendar.*` keys, no locale library): Day "Montag, 14.
   Dezember 2026" / "Monday 14 December 2026"; Week "KW 51 · 14.–20. Dez. 2026" / "Week 51 · 14–20 Dec 2026", across
   months "KW 49 · 30. Nov. – 6. Dez. 2026" / "Week 49 · 30 Nov – 6 Dec 2026", across years "KW 53 · 28. Dez. 2026 –
-  3. Jan. 2027" / "Week 53 · 28 Dec 2026 – 3 Jan 2027" (ISO week of the Monday). German short months: Jan., Feb.,
+  3. Jan. 2027" / "Week 53 · 28 Dec 2026 – 3 Jan 2027" (ISO week of the Monday); Month "Dezember 2026" / "December
+  2026" (`calendar.month_label`, the full month names). German short months: Jan., Feb.,
   März, Apr., Mai, Juni, Juli, Aug., Sept., Okt., Nov., Dez.
-- **Navigation:** ‹ and › move a day or a week, Today goes back to today, the mode control switches Day and Week
-  keeping the date. Every start shows today; a stored Month shows the Week until the month view exists.
+- **Navigation:** ‹ and › move a day, a week or a month (`CalendarView::prev/next`), Today goes back to today, the
+  mode control switches Day, Week and Month keeping the date. Every start shows today; a stored `calendar_mode =
+  "month"` opens the Month.
 - **Grid:** one scroll area (both directions); the header row stays at the top and the time axis ("00:00" to "23:00"
   at the hour lines, the first below its line) at the left while the body scrolls under them. The content is 24 hours
   tall; the hour height is the body's height divided by the zoom's hours.
@@ -39,7 +41,42 @@ rules (Berlin wall clock, quarters, DST) are in ADR 0013; the bookings come from
   the scroll range) on the first frame after opening the page, a change of date, mode or page; never on a plain
   repaint. Zoom −/+ show 25 % more or 20 % fewer hours (3 to 24) and keep the hour in the middle of the body where it
   was, as far as the scroll range allows; the new offset is set one frame after the zoom, because the scroll area
-  bounds an offset by the previous frame's content height and would spring back from a taller one.
+  bounds an offset by the previous frame's content height and would spring back from a taller one. The same holds when
+  the hour height changes for another reason (the filter row above the grid, another page, a resize): a pending target
+  (top hour, centre, anchor) waits one frame.
+- **Month view:** below the toolbar a weekday header row (Mo…So / Mon…Sun, labels for screen readers) and the 42 days
+  of `CalendarView::days()` (six weeks from the Monday on or before the 1st) in a vertically scrolling area, seven
+  columns of equal width. The rows share the body height by the month zoom: `MonthWeeks` weeks fill it (default 6 =
+  the whole grid; fewer = taller rows, the grid scrolls). A cell: a button of its own named "<long day label>, <n>
+  Termine" / "<…>, <n> bookings" (0: "keine Termine" / "no bookings"; 1: "1 Termin" / "1 booking"); the day
+  number top left in a 24-pt slot (days of other months in `weak_text_color`; today as the number in
+  `selection.stroke` colour on a circle filled `selection.bg_fill`); below it chips, one per booking touching the day
+  (`clip_to_day`), sorted by start on that day, then studio sidebar order, then id. A chip: 20 pt tall, 4-pt corners,
+  the studio colour, "10:00 Title" (title, else customer name, else just the time; the start is the day's part's) in
+  `contrast_mark`, small, truncated with "…", striped types striped as blocks are (the same stripe functions); a
+  button named "10:00–12:00, Titel/Kunde/Termin, Studio". When not all fit, as many as leave one line free are drawn
+  and the last line is "+N weitere" / "+N more" in the accent colour (`month::fit`; chips not drawn are not buttons).
+  In a cell too short for any chip line, "+N" is right-aligned in the number row instead.
+  A click on a chip reports `OpenBooking`; a click on the cell's free area or on "+N" opens the Day view of that date
+  (the day view then scrolls to 09:00 as for any change of date). A studio's page shows only its studio's chips. Pure
+  geometry and ordering in `calendar/month.rs`: `row_height`, `cell_rect`, `capacity`, `fit`, `sort_chips`,
+  `is_other_month`. Another month, mode or scope shows the month from its top again (the scroll target `note_shown`
+  sets tells the month's scroll area).
+- **Zoom gestures:** while the pointer is over the grid area (`rect_contains_pointer`, so not the toolbar, the filter
+  row, or a sheet or dialog laid over it), `zoom_delta()` ≠ 1 zooms: a trackpad pinch (`Event::Zoom`), Cmd/Ctrl + scroll
+  (egui turns it into zoom only; the grid does not scroll with it), two-finger touch. Day and week:
+  `HourSpan::scaled(delta)` around the hour under the pointer. In each frame of the gesture the offset that keeps the
+  hour is set at once, as far as the last frame's scroll range reaches, and again in the next frame for the rest (a zoom
+  out near the top or the bottom of the day cannot keep the hour where the scroll range ends). Month: the factors of a
+  run of frames are multiplied; each 1.25 steps a week fewer, each 0.8 a week more; a frame without zoom, or one with
+  the pointer outside the body, starts a new gesture. Zoom changes no range, so the watch is untouched.
+- **Studio filter (Overview only):** under the toolbar a row of chips that wraps, one per studio in sidebar order: a
+  colour dot and the name; selected = pill filled `widgets.inactive.weak_bg_fill` with a filled dot and normal text,
+  deselected = outline only, hollow dot, weak text. 44 pt tall. Each is a toggle (`Role::CheckBox`, named by the studio)
+  and a tap flips it. All are selected at every start; the hidden set is in the calendar `State`, not stored. A studio
+  added later is visible; ids of deleted studios are dropped. A hidden studio's column leaves the combined Day view,
+  its bookings leave the Week and the Month. With every studio hidden the grid says "Keine Studios ausgewählt" / "No
+  studios selected". A studio's page has no chips.
 - **Blocks:** per column and day, the bookings of the column's studio (combined Week: all studios) clipped to the day (a
   booking across midnight is a block up to 24:00 in one column and one from 00:00 in the next, each named with its day's
   part; a zero-length part is drawn a minute long), side by side where they overlap (`lanes`), each the lane's share of
@@ -52,27 +89,47 @@ rules (Berlin wall clock, quarters, DST) are in ADR 0013; the bookings come from
   10:00–12:00, Studio A, Event" (main text, else "Termin"/"Booking"; the type only when typed); a click reports
   `OpenBooking`; a focused block gets the selection stroke.
 - **No studios:** the grid without bookings and the hint "Lege zuerst ein Studio an"/"Add a studio first" centred in
-  the body; New booking disabled.
+  the body (the month too); New booking disabled; no chips.
 - **Watch:** every frame the shown page reports the range of its days; the app watches it (`OH3App::watch`, only a
   change is sent). Bookings for a new range arrive a frame or more later; the grid is empty meanwhile.
 
 ## Persistence
-`settings.ron` keys `calendar_mode` (`day|week|month`, `CalendarMode::key`) and `calendar_hours` (the hours as a
-decimal number, "14", "11.2"); missing or unknown values give Week and 14 (`configuration.md`). The date is not stored.
+`settings.ron` keys `calendar_mode` (`day|week|month`, `CalendarMode::key`), `calendar_hours` (the hours as a decimal
+number, "14", "11.2") and `calendar_weeks` (the month view's weeks, 2 to 6, "6"); missing or unknown values give
+Week, 14 and 6 (`configuration.md`). The date and the studio filter are not stored. The toolbar's −/+ buttons act
+on the current mode's zoom (hours, or weeks in the Month).
 
 ## Key bindings
-None of its own yet: Tab moves through the toolbar and the blocks, Space/Enter activates the focused one (egui's). A
-block that gains the focus scrolls into view below the header row and right of the time axis (which cover the viewport's
-edges, so `style::keep_focus_in_view` would leave it under them).
+Active while a calendar page is shown, no sheet or dialog is open (`Dialogs::is_open`; a sheet that comes later, such
+as the booking sheet, must add itself to it and to the test in `dialogs/tests.rs`) and no text field has the focus; each
+key is consumed (`consume_key`) so egui does not act on it too. The plain keys (arrows, T, D, W, M) do not fire with
+Shift or Alt held.
+
+| Key | Action |
+| --- | --- |
+| ← / → | previous / next (day, week or month); not while a widget has the focus (the arrows move it) |
+| T | today |
+| D / W / M | Day / Week / Month |
+| Cmd/Ctrl + `+` or `=` | zoom in (`+` on a German keyboard, `=` where `+` is Shift+`=`) |
+| Cmd/Ctrl + `-` | zoom out |
+| Cmd/Ctrl + N | new booking (`CalendarAction::NewBooking`; nothing without studios) |
+
+`style::apply` (once at startup) sets `zoom_with_keyboard = false`, so Cmd +/−/0 never scale the whole UI. Besides
+these, Tab moves through the toolbar, the chips, the blocks and cells, Space/Enter activates the focused one (egui's);
+arrow keys move the focus instead while a widget has it (egui consumes them first). A block that gains the focus scrolls
+into view below the header row and right of the time axis (which cover the viewport's edges, so
+`style::keep_focus_in_view` would leave it under them).
 
 ## Code
 `crates/oh3-app/src/calendar/`: `mod.rs` (`State`, `show`, `Scope`, `CalendarData`, `CalendarOutput`, `CalendarAction`,
-`until_next_minute`), `toolbar.rs`, `format.rs` (labels), `grid.rs` (geometry as pure functions: `Geometry`, `columns`,
+`until_next_minute`), `toolbar.rs`, `month.rs` (the month view), `zoom.rs` (pinch factor to weeks, the hour under a
+point), `keys.rs` (shortcuts), `filter.rs` (the chips), `format.rs` (labels), `grid.rs` (geometry as pure functions: `Geometry`, `columns`,
 `column_bookings`, offsets; painting with the sticky header row and axis; header cells out of view keep their
 screen-reader name and are not laid out; axis labels out of view are not painted), `block.rs` (text, name, stripes,
-painting); tests in `calendar/tests.rs`, `calendar/tests/` (grid, blocks, app wiring) and
-`calendar/{format,grid,block}/tests.rs`; window test `crates/oh3-app/tests/window_calendar.rs`. Wiring: `app.rs`
+painting); tests in `calendar/tests.rs`, `calendar/tests/` (grid, blocks, month, zoom, keys, filter, app wiring) and
+`calendar/{format,grid,block,month}/tests.rs`; window test `crates/oh3-app/tests/window_calendar.rs`. Wiring: `app.rs`
 (`clock`, the calendar state) and `app/calendar_wiring.rs` (the state from settings and clock, the watch, saving mode
-and zoom), `pages/{overview,mod}.rs` (`PageContext::{calendar, now, calendar_output}`), sizes in `style.rs`, strings
+and zoom), `pages/{overview,mod}.rs` (`PageContext::{calendar, now, calendar_output}`; the pages pass `!dialogs.is_open()` as the
+shortcuts flag), sizes in `style.rs`, strings
 `calendar.*` in `crates/oh3-app/locales/app.toml`. Core: `oh3_core::{CalendarView, HourSpan, lanes, clip_to_day, local,
 iso_week}`.

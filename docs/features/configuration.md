@@ -18,12 +18,13 @@
 ## Persistence
 - The choices are saved by eframe (on exit and every 30 s) as strings `language` (`system|de|en`) and `theme`
   (`system|light|dark`) in `settings.ron`, together with the calendar's `calendar_mode` (`day|week|month`) and
-  `calendar_hours` (the zoom's hours as a decimal number, "14"; [calendar](calendar.md)) and the window size and
+  `calendar_hours` (the zoom's hours as a decimal number, "14") and `calendar_weeks` (the month view's weeks, whole
+  number 2 to 6, "6"; [calendar](calendar.md)) and the window size and
   position (key `window`, eframe's). Nothing else is in the file: egui's memory is not persisted (ADR 0010).
 - The file is in the data folder, next to the database ([data storage](data-storage.md)): macOS
   `~/Library/Application Support/de.oh3-studios.manager/settings.ron`, Linux
   `~/.local/share/oh3-studio-manager/settings.ron`; `OH3_DATA_DIR` replaces the folder.
-- Unknown or missing values mean System (the calendar: Week and 14 hours; hours outside 3 to 24 are clamped). An
+- Unknown or missing values mean System (the calendar: Week, 14 hours and 6 weeks; hours outside 3 to 24 and weeks outside 2 to 6 are clamped). An
   unreadable file is ignored (defaults) and replaced on the next save.
 - `OH3_THEME=dark|light` wins over the stored theme at startup; the tab still shows the stored choice.
 

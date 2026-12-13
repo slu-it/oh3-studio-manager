@@ -9,6 +9,20 @@ Tick a box when done, or write a note under the item; notes become bug reports f
       lowest, light purple), and the striped type's light stripes, which are faint on yellow (1.2:1 against the fill
       in light, 1.1:1 in dark). If too faint: stripes may move toward the text where the text keeps 4.5:1 on them.
 
+## 2026-12-14 — Calendar: month view, zoom, shortcuts, filter (P6)
+
+- [ ] Trackpad pinch over the calendar zooms the hours (day and week) around the pointer, and steps the month view's
+      weeks; Cmd + two-finger scroll zooms and does not scroll the grid. Over the toolbar nothing happens.
+- [ ] Cmd + `+`, Cmd + `=`, Cmd + `-` zoom the calendar; Cmd + N asks for a new booking (once the sheet exists); Cmd + 0
+      no longer scales the whole UI. ←/→, T, D, W, M work and are silent while a sheet or a text field has the focus.
+- [ ] Look of the month view in both themes on Retina: the day numbers (today on the accent circle, other months
+      weak), the chips and their stripes, "+N weitere" in the accent colour, six rows filling the window, zoomed in
+      to two weeks.
+- [ ] The toolbar with the three-segment mode control still fits one row at 1200 × 800 (60 pt a segment is tight for
+      "Woche" and "Monat").
+- [ ] The filter chips on the Overview: filled vs outline reads clearly in both themes, 44 pt tall, wraps with many
+      studios; hiding every studio shows the hint.
+
 ## 2026-12-13 — Studio colours round
 
 - [ ] An existing database from the studios round opens and every studio shows a blue dot (migration 2).
