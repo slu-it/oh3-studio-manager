@@ -252,6 +252,8 @@ fn add_row(ui: &egui::Ui, row: Rect) -> bool {
 }
 
 #[cfg(test)]
+mod dot_tests;
+#[cfg(test)]
 mod drag_look_tests;
 #[cfg(test)]
 mod drag_support;
