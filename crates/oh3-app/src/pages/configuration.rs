@@ -7,7 +7,7 @@ use crate::settings::Settings;
 use crate::widgets::segmented;
 
 pub(crate) fn show(ui: &mut egui::Ui, tab: ConfigTab, nav: &mut Navigation, settings: &mut Settings) {
-    super::header(ui, &t!("nav.configuration"), |_| {});
+    super::header(ui, &t!("nav.configuration"), None, |_| {});
     let mut shown = tab;
     let tabs = [(ConfigTab::Display, t!("nav.display").into_owned())];
     if segmented::show(ui, "config-tabs", &tabs, &mut shown) {

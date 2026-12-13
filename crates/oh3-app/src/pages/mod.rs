@@ -43,15 +43,29 @@ pub(crate) fn show(ui: &mut egui::Ui, cx: &mut PageContext<'_>) {
     }
 }
 
-/// A page's header: its title (large, wrapping) on the left and the page's `actions` (buttons) right-aligned.
-pub(crate) fn header(ui: &mut egui::Ui, title: &str, actions: impl FnOnce(&mut egui::Ui)) {
+/// Diameter of the colour dot before a studio's title.
+const TITLE_DOT: f32 = 20.0;
+
+/// A page's header: its title (large, wrapping) on the left, after a dot in `dot`'s colour when given (a studio's
+/// colour), and the page's `actions` (buttons) right-aligned.
+pub(crate) fn header(ui: &mut egui::Ui, title: &str, dot: Option<egui::Color32>, actions: impl FnOnce(&mut egui::Ui)) {
     egui::Sides::new().shrink_left().wrap().show(
         ui,
         |ui| {
+            let dot_space = dot.map(|_| {
+                ui.allocate_exact_size(egui::Vec2::splat(TITLE_DOT), egui::Sense::hover())
+                    .0
+            });
             let text = egui::RichText::new(title).text_style(egui::TextStyle::Heading).strong();
             let response = ui.add(egui::Label::new(text).wrap());
             // A screen reader lists headings; the label's own node would read as plain text.
             response.widget_info(|| egui::WidgetInfo::labeled(Role::Heading, ui.is_enabled(), title));
+            if let (Some(fill), Some(space)) = (dot, dot_space) {
+                // Centred on the title's first line, also when the title wraps.
+                let first_line = ui.text_style_height(&egui::TextStyle::Heading);
+                let centre = egui::pos2(space.center().x, response.rect.top() + first_line / 2.0);
+                crate::studio_colors::dot(ui.painter(), centre, TITLE_DOT, fill);
+            }
         },
         actions,
     );
@@ -64,14 +78,23 @@ mod tests {
     use egui_kittest::Harness;
     use egui_kittest::kittest::Queryable;
 
-    #[test]
-    fn the_header_wraps_a_long_title_and_puts_the_actions_right() {
+    /// A header with a long title, an Edit action and, when given, a dot of `dot`.
+    fn long_header(dot: Option<egui::Color32>) -> (Harness<'static>, String) {
         let title = "Studio ".repeat(20);
+        let shown = title.clone();
         let mut harness = Harness::builder()
             .with_size(egui::vec2(600.0, 400.0))
             .with_context_setup(crate::style::apply)
-            .build_ui(|ui| header(ui, &title, |ui| drop(ui.button("Edit"))));
+            .build_ui(move |ui| header(ui, &shown, dot, |ui| drop(ui.button("Edit"))));
         harness.run();
+        (harness, title)
+    }
+
+    #[rstest::rstest]
+    #[case::without_a_dot(None)]
+    #[case::with_a_dot(Some(egui::Color32::from_rgb(1, 2, 3)))]
+    fn the_header_wraps_a_long_title_and_puts_the_actions_right(#[case] dot: Option<egui::Color32>) {
+        let (harness, title) = long_header(dot);
 
         let heading = harness.get_by_role_and_label(Role::Heading, &title).rect();
         let action = harness.get_by_role_and_label(Role::Button, "Edit").rect();
@@ -81,5 +104,37 @@ mod tests {
             (600.0 - action.right()) < 20.0,
             "action not at the right edge: {action:?}"
         );
+    }
+
+    #[test]
+    fn a_20_point_dot_sits_left_of_the_title_centred_on_its_first_line() {
+        let fill = egui::Color32::from_rgb(1, 2, 3);
+        let (harness, title) = long_header(Some(fill));
+
+        let heading = harness.get_by_role_and_label(Role::Heading, &title).rect();
+        let first_line = harness
+            .ctx
+            .fonts_mut(|fonts| fonts.row_height(&egui::FontId::proportional(crate::style::TITLE)));
+        let dots = crate::test_support::filled_circles(&harness, fill);
+        assert_eq!(dots.len(), 1, "{dots:?}");
+        let (centre, diameter) = dots[0];
+        assert_eq!(diameter, 20.0);
+        assert!(centre.x + 10.0 < heading.left(), "{centre:?} not left of {heading:?}");
+        let line_centre = heading.top() + first_line / 2.0;
+        assert!(
+            (centre.y - line_centre).abs() < 0.5,
+            "{centre:?}, first line's centre {line_centre}"
+        );
+    }
+
+    #[test]
+    fn without_a_dot_the_header_paints_no_circle() {
+        let (harness, _) = long_header(None);
+
+        let circles = crate::test_support::shapes(&harness)
+            .into_iter()
+            .filter(|shape| matches!(shape, egui::Shape::Circle(_)))
+            .count();
+        assert_eq!(circles, 0);
     }
 }

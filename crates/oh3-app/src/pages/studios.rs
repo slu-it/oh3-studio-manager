@@ -81,7 +81,7 @@ pub(crate) fn show(
         egui::ScrollArea::vertical()
             .auto_shrink([false, false])
             .show(ui, |ui| {
-                super::header(ui, &t!("nav.studios"), |_| {});
+                super::header(ui, &t!("nav.studios"), None, |_| {});
                 if studios.is_empty() {
                     ui.label(RichText::new(t!("studio.empty")).weak());
                     ui.add_space(ui.spacing().item_spacing.y);

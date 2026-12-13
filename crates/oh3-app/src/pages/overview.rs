@@ -3,5 +3,5 @@
 use rust_i18n::t;
 
 pub(crate) fn show(ui: &mut egui::Ui) {
-    super::header(ui, &t!("nav.overview"), |_| {});
+    super::header(ui, &t!("nav.overview"), None, |_| {});
 }
