@@ -96,9 +96,9 @@ pub(crate) fn wait_for_exit(app: &mut App) -> Option<bool> {
 
 /// Reads the window's pixels once and returns the colour `(r, g, b)` at each of `points` (window coordinates, given
 /// as a function of the window size); assumes the 32-bit little-endian BGRX `ZPixmap` of Xvfb's default visual.
-/// `None` while the window is not mapped yet or still tiny, or when another window lay over it during the read:
-/// without a compositor `GetImage` returns what is on the screen, so a window of another process (the tests and the
-/// mutation runs share one display) over ours would be read instead of ours. Callers poll until `Some`.
+/// `None` while the window is not mapped yet or still tiny, or when another window overlaps it: without a
+/// compositor `GetImage` returns what is on the screen, so a window of another process (the tests and the mutation
+/// runs share one display) would be read instead of ours, or show through where ours has painted nothing. Callers poll until `Some`.
 pub(crate) fn try_pixels(window: u32, points: impl Fn(u16, u16) -> Vec<(u16, u16)>) -> Option<Vec<(u8, u8, u8)>> {
     use x11rb::connection::Connection as _;
     use x11rb::protocol::xproto::{ImageFormat, MapState};
@@ -117,7 +117,8 @@ pub(crate) fn try_pixels(window: u32, points: impl Fn(u16, u16) -> Vec<(u16, u16
         .ok()?
         .reply()
         .ok()?;
-    // Our window's place on the screen, and the top-level windows stacked above ours (the ancestor below the root).
+    // Our window's place on the screen, and the other top-level windows (children of the root; ours is the ancestor
+    // below it). One below ours would show through wherever ours has painted nothing yet.
     let origin = conn.translate_coordinates(window, root, 0, 0).ok()?.reply().ok()?;
     let mut top = window;
     loop {
@@ -128,10 +129,9 @@ pub(crate) fn try_pixels(window: u32, points: impl Fn(u16, u16) -> Vec<(u16, u16
         top = parent;
     }
     let siblings = conn.query_tree(root).ok()?.reply().ok()?.children;
-    let own = siblings.iter().position(|&sibling| sibling == top)?;
-    for &above in &siblings[own + 1..] {
-        let viewable = conn.get_window_attributes(above).ok()?.reply().ok()?.map_state == MapState::VIEWABLE;
-        let rect = conn.get_geometry(above).ok()?.reply().ok()?;
+    for &other in siblings.iter().filter(|&&sibling| sibling != top) {
+        let viewable = conn.get_window_attributes(other).ok()?.reply().ok()?.map_state == MapState::VIEWABLE;
+        let rect = conn.get_geometry(other).ok()?.reply().ok()?;
         let overlaps = i32::from(rect.x) < i32::from(origin.dst_x) + i32::from(geometry.width)
             && i32::from(rect.x) + i32::from(rect.width) > i32::from(origin.dst_x)
             && i32::from(rect.y) < i32::from(origin.dst_y) + i32::from(geometry.height)
@@ -151,4 +151,11 @@ pub(crate) fn try_pixels(window: u32, points: impl Fn(u16, u16) -> Vec<(u16, u16
             })
             .collect(),
     )
+}
+
+/// The window's width and height in pixels.
+pub(crate) fn window_size(window: u32) -> (u16, u16) {
+    let (conn, _) = RustConnection::connect(None).expect("connect to the X display");
+    let geometry = conn.get_geometry(window).unwrap().reply().unwrap();
+    (geometry.width, geometry.height)
 }

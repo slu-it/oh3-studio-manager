@@ -8,7 +8,7 @@ mod common;
 
 use std::time::Instant;
 
-use common::{POLL, WINDOW_DEADLINE, start_app, try_pixels, wait_for_window};
+use common::{POLL, WINDOW_DEADLINE, start_app, try_pixels, wait_for_window, window_size};
 
 #[test]
 #[ignore = "needs an X display; run via .claude/scripts/verify.sh --ui"]
@@ -33,4 +33,25 @@ fn the_sidebar_and_the_content_area_are_painted_in_different_colours() {
         std::thread::sleep(POLL);
     }
     panic!("sidebar and content area never differed in colour: {colours:?}");
+}
+
+#[test]
+#[ignore = "needs an X display; run via .claude/scripts/verify.sh --ui"]
+fn the_window_opens_1200_by_800() {
+    assert!(
+        std::env::var_os("DISPLAY").is_some(),
+        "DISPLAY is not set; use verify.sh --ui"
+    );
+    let home = tempfile::tempdir().unwrap();
+    let data = home.path().join("data");
+    let mut app = start_app(home.path(), Some(&data));
+    let window = wait_for_window(&mut app).expect("the window comes up");
+
+    // The scale factor of the Xvfb display is 1, so points are pixels. The size is set at creation, but the window
+    // may be mapped a moment before the X server applies it: poll.
+    let start = Instant::now();
+    while window_size(window) != (1200, 800) && start.elapsed() < WINDOW_DEADLINE {
+        std::thread::sleep(POLL);
+    }
+    assert_eq!(window_size(window), (1200, 800));
 }
