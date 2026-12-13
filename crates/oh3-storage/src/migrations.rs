@@ -22,6 +22,21 @@ pub(crate) const MIGRATIONS: &[&str] = &[
     // table rebuild, because SQLite cannot alter a CHECK.
     "ALTER TABLE studios ADD COLUMN color TEXT NOT NULL DEFAULT 'blue'
         CHECK (color IN ('red','orange','yellow','green','teal','blue','purple','pink'));",
+    // 3: booking types and bookings (ADR 0013). `booking_types` is ordered like `studios` (id, contiguous
+    // `position`); its names are unique ignoring case, which the app checks (`TypeName::same_as`), not SQL. The five
+    // seeds have the fixed ids of `oh3_core::SEED_BOOKING_TYPES` (a test compares them).
+    "CREATE TABLE booking_types (
+        id BLOB PRIMARY KEY NOT NULL CHECK (typeof(id) = 'blob' AND length(id) = 16),
+        name TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 50 AND instr(name, char(0)) = 0),
+        striped INTEGER NOT NULL DEFAULT 0 CHECK (striped IN (0, 1)),
+        position INTEGER NOT NULL
+    ) WITHOUT ROWID;
+    INSERT INTO booking_types (id, name, striped, position) VALUES
+        (X'01a26cb3000070008000000000000001', 'Fotoshooting', 0, 0),
+        (X'01a26cb3000070008000000000000002', 'Mietstudio', 0, 1),
+        (X'01a26cb3000070008000000000000003', 'All-You-Can-Shoot', 0, 2),
+        (X'01a26cb3000070008000000000000004', 'Blockiert', 0, 3),
+        (X'01a26cb3000070008000000000000005', 'Event', 0, 4);",
 ];
 
 /// The schema version this app knows: the number of migrations.

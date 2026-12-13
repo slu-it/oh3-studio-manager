@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use oh3_core::{NameError, StudioId};
+use oh3_core::{BookingId, BookingTypeId, NameError, StudioId};
 
 /// Everything that can go wrong while locating or opening the database, or
 /// querying and changing its data.
@@ -61,4 +61,28 @@ pub enum StorageError {
     /// A stored studio colour is no known key (the file was changed outside the app, or written by a newer app).
     #[error("studio {id} has an unknown colour in the database: {key:?}")]
     InvalidStudioColor { id: StudioId, key: String },
+
+    /// Another booking type already has this name, ignoring case; nothing was written.
+    #[error("a booking type named {name:?} exists already (ignoring case)")]
+    DuplicateTypeName { name: String },
+
+    /// No booking type has this id (it may have been deleted); nothing was changed.
+    #[error("there is no booking type with id {id}")]
+    BookingTypeNotFound { id: BookingTypeId },
+
+    /// A new booking type order does not list every stored type exactly once; the order was left unchanged.
+    #[error("the new booking type order does not list every booking type exactly once")]
+    TypeReorderMismatch,
+
+    /// A stored booking type name breaks the name rule (the file was changed outside the app).
+    #[error("booking type {id} has an invalid name in the database: {reason}")]
+    InvalidTypeName { id: BookingTypeId, reason: NameError },
+
+    /// No booking has this id (it may have been deleted); nothing was changed.
+    #[error("there is no booking with id {id}")]
+    BookingNotFound { id: BookingId },
+
+    /// A stored booking breaks the booking rules (the file was changed outside the app).
+    #[error("booking {id} has invalid data in the database: {reason}")]
+    InvalidBooking { id: BookingId, reason: String },
 }
