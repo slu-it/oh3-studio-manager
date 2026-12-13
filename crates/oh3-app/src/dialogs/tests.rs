@@ -408,6 +408,22 @@ fn the_sheet_has_the_title_on_top_and_the_buttons_right_at_the_end(
 }
 
 #[test]
+fn the_frame_the_sheet_opens_in_ignores_enter() {
+    // The Enter that pressed the button opening the sheet is still in that frame; nothing has the focus yet.
+    let mut harness = harness("de", |_| {});
+    harness.key_press(egui::Key::Enter);
+    harness.state_mut().dialogs.open_edit(&studio(7, "Studio A"));
+
+    harness.run();
+
+    assert!(
+        is_open(&harness, "Studio bearbeiten"),
+        "closed by the Enter that opened it"
+    );
+    assert_eq!(harness.state().sent, Vec::new());
+}
+
+#[test]
 fn the_sheet_keeps_its_height_when_the_hint_goes_away() {
     let mut harness = new_sheet();
     let blank = harness.get_by_role_and_label(Role::Button, "Abbrechen").rect();

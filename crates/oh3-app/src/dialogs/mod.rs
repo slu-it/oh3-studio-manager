@@ -1,15 +1,19 @@
-//! The modal sheet that adds a studio or edits its name and colour, and the dialog that confirms deleting one
+//! The modal sheets that add a studio or booking type or edit one, and the dialog that confirms deleting one
 //! (ADR 0009).
 
 mod buttons;
 mod confirm;
 #[cfg(test)]
 mod confirm_tests;
+mod name_field;
 mod sheet;
 #[cfg(test)]
 mod sheet_color_tests;
 #[cfg(test)]
 mod tests;
+mod type_sheet;
+#[cfg(test)]
+mod type_sheet_tests;
 
 use oh3_core::{BookingType, Studio};
 
@@ -28,6 +32,7 @@ enum Step {
 #[derive(Debug, Default)]
 pub(crate) struct Dialogs {
     sheet: Option<sheet::Sheet>,
+    type_sheet: Option<type_sheet::TypeSheet>,
     confirm: Option<confirm::ConfirmDelete>,
     /// What the dialogs opened since the last frame want counted; `show` asks the worker.
     count_requests: Vec<CountOf>,
@@ -49,6 +54,21 @@ impl Dialogs {
     fn open(&mut self, mode: sheet::Mode) {
         self.openings += 1;
         self.sheet = Some(sheet::Sheet::new(mode, self.openings));
+    }
+
+    /// Opens the sheet for a new booking type.
+    pub(crate) fn open_new_type(&mut self) {
+        self.open_type(type_sheet::Mode::New);
+    }
+
+    /// Opens the sheet for editing the booking type `kind`.
+    pub(crate) fn open_edit_type(&mut self, kind: &BookingType) {
+        self.open_type(type_sheet::Mode::Edit(kind.clone()));
+    }
+
+    fn open_type(&mut self, mode: type_sheet::Mode) {
+        self.openings += 1;
+        self.type_sheet = Some(type_sheet::TypeSheet::new(mode, self.openings));
     }
 
     /// Asks whether to delete `studio`; the dialog names it as it is now.
@@ -81,11 +101,18 @@ impl Dialogs {
         for of in self.count_requests.drain(..) {
             send(StoreCommand::CountBookings(of));
         }
-        let _ = booking_types;
         if let Some(sheet) = &mut self.sheet
             && let Step::Close(command) = sheet.show(ctx)
         {
             self.sheet = None;
+            if let Some(command) = command {
+                send(command);
+            }
+        }
+        if let Some(sheet) = &mut self.type_sheet
+            && let Step::Close(command) = sheet.show(ctx, booking_types)
+        {
+            self.type_sheet = None;
             if let Some(command) = command {
                 send(command);
             }

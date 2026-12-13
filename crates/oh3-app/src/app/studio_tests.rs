@@ -381,7 +381,7 @@ fn the_startup_error_screen_has_no_banner() {
     assert!(!has(&harness, "Die Änderung konnte nicht gespeichert werden."));
 }
 
-// The Enter that activates a focused button is still in the frame in which the sheet it opens is first drawn.
+// The focused button blocks Enter here; the opening frame is covered by `the_frame_the_sheet_opens_in_ignores_enter`.
 #[rstest::rstest]
 #[case::edit_on_the_detail_page("Bearbeiten", "Studio bearbeiten")]
 #[case::add_row_in_the_sidebar("Studio hinzufügen", "Neues Studio")]

@@ -1,13 +1,13 @@
 //! The add/edit sheet: what Save does with the typed text.
 
-use egui::{Context, Id, Key, Modal, RichText, TextEdit, vec2};
+use egui::{Context, Id, Modal, RichText};
 use oh3_core::{Studio, StudioColor, StudioName};
 use rust_i18n::t;
 
 use super::Step;
 use super::buttons::{Choice, Look, button_row};
+use super::name_field::{hint_line, name_field};
 use crate::store::StoreCommand;
-use crate::style::MIN_TOUCH;
 use crate::widgets::swatches::swatches;
 
 /// The sheet's width on a wide window, in points.
@@ -78,40 +78,20 @@ impl Sheet {
         };
         let mut step = Step::Open;
 
-        // Read before any widget runs: Enter in the field ends its focus within this frame.
         let field_id = Id::unique(("studio_name", self.opening));
-        let focused = ui.memory(egui::Memory::focused);
         ui.label(RichText::new(title).heading().strong());
-        let label = ui.label(t!("studio.name"));
-        let field = ui.add(
-            TextEdit::singleline(&mut self.text)
-                .id(field_id)
-                .char_limit(oh3_core::MAX_NAME_CHARS)
-                .desired_width(f32::INFINITY)
-                .min_size(vec2(0.0, MIN_TOUCH))
-                .margin(egui::Margin::symmetric(12, 8)),
+        let enter = name_field(
+            ui,
+            field_id,
+            &t!("studio.name"),
+            &mut self.text,
+            Some(oh3_core::MAX_NAME_CHARS),
+            &mut self.focus_pending,
         );
-        let field = field.labelled_by(label.id);
-        // The frame the sheet opens in still holds the Enter that pressed the button opening it: it must not save.
-        let opening = std::mem::take(&mut self.focus_pending);
-        if opening {
-            field.request_focus();
-        }
-        // Enter saves only when the field or nothing (e.g. after a click on the backdrop) had the focus at the start of
-        // the frame. Enter on a focused swatch only picks it; on Cancel or Save it presses that button.
-        let enter =
-            !opening && focused.is_none_or(|id| id == field_id) && ui.input(|input| input.key_pressed(Key::Enter));
         let outcome = save_outcome(&self.mode, &self.text, self.color);
         let valid = outcome != SaveOutcome::Invalid;
-        // The hint's line stays reserved while the name is valid, so the sheet does not change height (and the buttons do
-        // not jump) when it goes away.
-        let hint = egui::WidgetText::from(RichText::new(t!("studio.name_hint")).small().weak());
-        if valid {
-            let galley = hint.into_galley(ui, None, ui.available_width(), egui::TextStyle::Body);
-            ui.allocate_space(vec2(0.0, galley.size().y));
-        } else {
-            ui.label(hint);
-        }
+        let hint = t!("studio.name_hint");
+        hint_line(ui, (!valid).then_some(&*hint), &hint);
 
         // Picking only changes the sheet's choice; it is stored with Save, and Cancel and Escape drop it.
         ui.label(t!("studio.color"));
