@@ -36,7 +36,44 @@ pub(super) struct Drag {
     pub(super) grip: Response,
 }
 
+/// Width of the insertion line.
+const LINE_WIDTH: f32 = 2.0;
+
 impl Drag {
+    /// Whether the drag lost the press that started it: the window lost the focus (Alt/Cmd-Tab; its release goes
+    /// elsewhere), or a new press came while dragging, so the release ending the drag never arrived (the button was
+    /// released outside the window). Such a drag is cancelled, never dropped. egui keeps the drag in both cases.
+    pub(super) fn interrupted(&self, ui: &egui::Ui) -> bool {
+        ui.input(|i| {
+            let focus_lost = i
+                .events
+                .iter()
+                .any(|event| matches!(event, egui::Event::WindowFocused(false)));
+            focus_lost || (!self.grip.drag_started() && i.pointer.any_pressed())
+        })
+    }
+
+    /// While the grip is dragged: a line in the accent colour across `card` at the gap the studio would be dropped at,
+    /// unless dropping there would not change the order.
+    pub(super) fn paint_line(&self, ui: &egui::Ui, card: Rect, len: usize) {
+        if !self.grip.dragged() {
+            return;
+        }
+        let Some(pointer) = ui.input(|i| i.pointer.interact_pos()) else {
+            return;
+        };
+        let gap = drop_gap(pointer.y, card, len);
+        if new_index(self.from, gap).is_none() {
+            return;
+        }
+        let y = row_rect(card, gap).top();
+        ui.painter().hline(
+            card.x_range(),
+            y,
+            egui::Stroke::new(LINE_WIDTH, ui.visuals().hyperlink_color),
+        );
+    }
+
     /// The new order of all studio ids if the grip was dropped this frame over `card` in a place that changes the
     /// order. A drag egui ended without a release (Escape) is no drop.
     pub(super) fn dropped(&self, ui: &egui::Ui, card: Rect, studios: &[Studio]) -> Option<Vec<StudioId>> {

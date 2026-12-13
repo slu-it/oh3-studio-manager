@@ -95,14 +95,20 @@ pub(crate) fn show(
                     None => {}
                 }
                 separator(ui, row);
-                if grip.drag_stopped() {
+                if grip.dragged() || grip.drag_stopped() {
                     drag = Some(Drag { from: index, grip });
                 }
             }
             if add_row(ui, row_rect(card, studios.len())) {
                 dialogs.open_new();
             }
-            drag.and_then(|drag| drag.dropped(ui, card, studios))
+            let drag = drag?;
+            if drag.interrupted(ui) {
+                ui.ctx().stop_dragging();
+                return None;
+            }
+            drag.paint_line(ui, card, studios.len());
+            drag.dropped(ui, card, studios)
         })
         .inner
 }

@@ -1,9 +1,9 @@
 //! View tests of reordering studios by dragging a row's grip, on the whole app.
 
-use super::tests::{content_texts, heading, page_with, studio, theme};
+use super::tests::{content_texts, heading, page_with, shapes, studio, theme};
 use crate::app::{OH3App, content_button, sidebar_button};
 use crate::store::{FakeWorker, StoreCommand, StoreEvent};
-use crate::style::MIN_TOUCH;
+use crate::style::{MIN_TOUCH, SIDEBAR_WIDTH};
 use egui::Pos2;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
@@ -209,8 +209,10 @@ fn escape_during_a_drag_cancels_it() {
     let to = Target::UpperHalf("A").pos(&harness, grip.x);
     press_and_move(&mut harness, grip, to);
 
+    assert_eq!(insertion_lines(&harness).len(), 1, "while dragging");
     harness.key_press(egui::Key::Escape);
     harness.run();
+    assert_eq!(insertion_lines(&harness), [], "after Escape");
     press(&mut harness, to, false);
 
     assert_eq!(worker.commands(), []);
@@ -245,6 +247,54 @@ fn pressing_and_releasing_a_grip_without_moving_does_nothing() {
     assert_eq!(worker.commands(), []);
     assert_eq!(shown_orders(&harness), unchanged());
     assert_eq!(heading(&harness), "Studios");
+}
+
+/// The studio ids in the app's order.
+fn app_order(harness: &Harness<'static, OH3App>) -> Vec<StudioId> {
+    harness.state().studios().iter().map(|studio| studio.id).collect()
+}
+
+// A release can get lost: egui keeps a drag when the window loses focus mid-drag (Alt/Cmd-Tab), or when the button is
+// released outside the window after the pointer left it. Only the release of the press that started the drag drops.
+#[rstest]
+#[case::after_a_focus_loss(true)]
+#[case::after_the_pointer_left(false)]
+fn a_drag_whose_release_was_lost_never_drops_on_a_later_click(#[case] focus_lost: bool) {
+    let (mut harness, worker) = three();
+    let grip = centre(&harness, "C verschieben");
+    let to = Target::UpperHalf("A").pos(&harness, grip.x);
+    press_and_move(&mut harness, grip, to);
+    if focus_lost {
+        harness.event(egui::Event::WindowFocused(false));
+    }
+    harness.event(egui::Event::PointerGone);
+    harness.run();
+
+    let b = centre(&harness, "B");
+    harness.hover_at(b);
+    harness.run();
+    press(&mut harness, b, true);
+    assert_eq!(insertion_lines(&harness), [], "line after the new press");
+    press(&mut harness, b, false);
+
+    assert_eq!(worker.commands(), []);
+    assert_eq!(app_order(&harness), ids(&[1, 2, 3]));
+}
+
+#[test]
+fn losing_the_window_focus_cancels_the_drag() {
+    let (mut harness, worker) = three();
+    let grip = centre(&harness, "C verschieben");
+    let to = Target::UpperHalf("A").pos(&harness, grip.x);
+    press_and_move(&mut harness, grip, to);
+
+    harness.event(egui::Event::WindowFocused(false));
+    harness.run();
+    assert_eq!(insertion_lines(&harness), [], "line after the focus loss");
+    press(&mut harness, to, false);
+
+    assert_eq!(worker.commands(), []);
+    assert_eq!(shown_orders(&harness), unchanged());
 }
 
 // Only the grip senses drags: a press that moves from the name area or the pencil to another row is no reorder, and no
@@ -341,4 +391,98 @@ fn the_confirmed_new_order_stays() {
             .query_by_label("Die Änderung konnte nicht gespeichert werden.")
             .is_none()
     );
+}
+
+// The insertion line.
+
+/// Every horizontal line painted in `colour` in the content area: its y, left and right end and width.
+fn lines_in(harness: &Harness<'static, OH3App>, colour: egui::Color32) -> Vec<(f32, f32, f32, f32)> {
+    let lines = shapes(harness).into_iter().filter_map(|shape| match shape {
+        egui::Shape::LineSegment { points, stroke }
+            if stroke.color == colour && (points[0].y - points[1].y).abs() < 0.01 =>
+        {
+            let (left, right) = (points[0].x.min(points[1].x), points[0].x.max(points[1].x));
+            Some((points[0].y, left, right, stroke.width))
+        }
+        _ => None,
+    });
+    lines.filter(|line| line.1 >= SIDEBAR_WIDTH).collect()
+}
+
+/// The insertion lines: horizontal, in the accent colour.
+fn insertion_lines(harness: &Harness<'static, OH3App>) -> Vec<(f32, f32, f32, f32)> {
+    lines_in(harness, harness.ctx.global_style().visuals.hyperlink_color)
+}
+
+#[rstest]
+#[case::dark(egui::Theme::Dark)]
+#[case::light(egui::Theme::Light)]
+fn while_dragging_a_2_point_accent_line_across_the_card_shows_the_drop_place(#[case] which: egui::Theme) {
+    let (mut harness, _worker) = three();
+    theme(&mut harness, which);
+    let grip = centre(&harness, "C verschieben");
+    let (a, b) = (
+        content_button(&harness, "A").rect(),
+        content_button(&harness, "B").rect(),
+    );
+    let (left, right) = (a.left(), content_button(&harness, "Studio hinzufügen").rect().right());
+    assert_eq!(insertion_lines(&harness), [], "before the drag");
+
+    let to = Target::UpperHalf("A").pos(&harness, grip.x);
+    press_and_move(&mut harness, grip, to);
+    assert_eq!(insertion_lines(&harness), [(a.top(), left, right, 2.0)], "above A");
+
+    let to = Target::LowerHalf("A").pos(&harness, grip.x);
+    move_to(&mut harness, to);
+    assert_eq!(
+        insertion_lines(&harness),
+        [(b.top(), left, right, 2.0)],
+        "between A and B"
+    );
+}
+
+#[rstest]
+#[case::own_upper_half(Target::UpperHalf("B"))]
+#[case::own_lower_half(Target::LowerHalf("B"))]
+fn there_is_no_line_over_the_dragged_rows_own_place(#[case] target: Target) {
+    let (mut harness, _worker) = three();
+    let grip = centre(&harness, "B verschieben");
+    let to = target.pos(&harness, grip.x);
+
+    press_and_move(&mut harness, grip, to);
+
+    assert_eq!(insertion_lines(&harness), []);
+}
+
+#[rstest]
+#[case::over_the_add_rows_lower_half(Target::LowerHalf("Studio hinzufügen"))]
+#[case::below_the_card(Target::BelowTheCard)]
+fn below_the_last_studio_the_line_is_at_the_add_rows_top(#[case] target: Target) {
+    let (mut harness, _worker) = three();
+    let grip = centre(&harness, "A verschieben");
+    let left = content_button(&harness, "A").rect().left();
+    let add = content_button(&harness, "Studio hinzufügen").rect();
+    let to = target.pos(&harness, grip.x);
+
+    press_and_move(&mut harness, grip, to);
+
+    assert_eq!(insertion_lines(&harness), [(add.top(), left, add.right(), 2.0)]);
+}
+
+#[test]
+fn the_line_is_gone_from_the_drop_frame_on() {
+    let (mut harness, _worker) = three();
+    let grip = centre(&harness, "C verschieben");
+    let to = Target::UpperHalf("A").pos(&harness, grip.x);
+    press_and_move(&mut harness, grip, to);
+
+    harness.event(egui::Event::PointerButton {
+        pos: to,
+        button: egui::PointerButton::Primary,
+        pressed: false,
+        modifiers: egui::Modifiers::NONE,
+    });
+    harness.step(); // only the frame with the release
+
+    assert_eq!(insertion_lines(&harness), []);
 }
