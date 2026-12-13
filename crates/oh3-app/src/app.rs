@@ -1,6 +1,6 @@
 //! The main window.
 
-use oh3_core::{Language, Navigation, Studio};
+use oh3_core::{Language, Navigation, Studio, StudioId};
 use oh3_storage::StorageError;
 use rust_i18n::t;
 
@@ -125,7 +125,7 @@ impl OH3App {
                         sidebar::show(ui, &mut self.navigation, &self.studios, &mut self.dialogs);
                     });
                 let before = self.settings;
-                egui::CentralPanel::default()
+                let reordered = egui::CentralPanel::default()
                     .frame(egui::Frame::central_panel(ui.style()).inner_margin(style::CONTENT_MARGIN))
                     .show(ui, |ui| {
                         if let Some(detail) = &self.last_error
@@ -138,9 +138,15 @@ impl OH3App {
                             navigation: &mut self.navigation,
                             settings: &mut self.settings,
                             dialogs: &mut self.dialogs,
+                            reordered: None,
                         };
                         pages::show(ui, &mut cx);
-                    });
+                        cx.reordered
+                    })
+                    .inner;
+                if let Some(order) = reordered {
+                    self.reorder(order);
+                }
                 self.apply_settings_change(ui.ctx(), before);
                 self.show_dialogs(ui.ctx());
             }
@@ -148,6 +154,16 @@ impl OH3App {
                 egui::CentralPanel::default().show(ui, |ui| show_startup_error(ui, err));
             }
         }
+    }
+
+    /// Shows the studios in `order` at once and asks the worker to store it; `order` is a permutation of the current
+    /// studio ids (the Studios page builds it from this list). The worker's next list replaces this optimistic one (the
+    /// old order, after a failure). The sidebar, drawn before the page, follows in the next frame: the release event of
+    /// the drop makes egui request one (`PointerState::wants_repaint`; the drop tests wait only for requested frames).
+    fn reorder(&mut self, order: Vec<StudioId>) {
+        self.studios
+            .sort_by_key(|studio| order.iter().position(|id| *id == studio.id));
+        self.send(StoreCommand::Reorder(order));
     }
 
     /// Draws the open sheet or dialog over the window and sends what the user confirmed.

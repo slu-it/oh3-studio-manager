@@ -1,13 +1,16 @@
 //! The Studios page: an inset-grouped list (ADR 0009) with one row per studio in the confirmed order and an add row
-//! last. A row opens the studio, a pencil edits it, a trash deletes it. The whole page, header included, scrolls.
+//! last. A row opens the studio, a pencil edits it, a trash deletes it, dragging its grip moves it. The whole page,
+//! header included, scrolls.
 
 use egui::accesskit::Role;
-use egui::{Id, Rect, RichText, Sense, Stroke, TextStyle, TextWrapMode, WidgetInfo, WidgetText, pos2, vec2};
+use egui::{Id, Rect, Response, RichText, Sense, Stroke, TextStyle, TextWrapMode, WidgetInfo, WidgetText, pos2, vec2};
 use egui_phosphor::regular::{PENCIL_SIMPLE, PLUS, TRASH};
-use oh3_core::{Navigation, Page, Studio};
+use oh3_core::{Navigation, Page, Studio, StudioId};
 use rust_i18n::t;
 
 mod drag;
+
+use drag::Drag;
 
 use crate::dialogs::Dialogs;
 use crate::style::{
@@ -60,32 +63,48 @@ impl Parts {
     }
 }
 
-pub(crate) fn show(ui: &mut egui::Ui, studios: &[Studio], navigation: &mut Navigation, dialogs: &mut Dialogs) {
-    egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
-        super::header(ui, &t!("nav.studios"), |_| {});
-        if studios.is_empty() {
-            ui.label(RichText::new(t!("studio.empty")).weak());
-            ui.add_space(ui.spacing().item_spacing.y);
-        }
-        let rows = studios.len() + 1;
-        let (card, _) = ui.allocate_exact_size(vec2(ui.available_width(), ROW_HEIGHT * as_f32(rows)), Sense::hover());
-        if ui.is_rect_visible(card) {
-            ui.painter().rect_filled(card, CARD_CORNER, sidebar_fill(ui.visuals()));
-        }
-        for (index, studio) in studios.iter().enumerate() {
-            let row = row_rect(card, index);
-            match studio_row(ui, studio, row) {
-                Some(RowAction::Open) => navigation.go(Page::Studio(studio.id)),
-                Some(RowAction::Edit) => dialogs.open_edit(studio),
-                Some(RowAction::Delete) => dialogs.ask_delete(studio),
-                None => {}
+/// Draws the page; returns the new order of all studio ids when the user dropped a studio in a new place.
+pub(crate) fn show(
+    ui: &mut egui::Ui,
+    studios: &[Studio],
+    navigation: &mut Navigation,
+    dialogs: &mut Dialogs,
+) -> Option<Vec<StudioId>> {
+    egui::ScrollArea::vertical()
+        .auto_shrink([false, false])
+        .show(ui, |ui| {
+            super::header(ui, &t!("nav.studios"), |_| {});
+            if studios.is_empty() {
+                ui.label(RichText::new(t!("studio.empty")).weak());
+                ui.add_space(ui.spacing().item_spacing.y);
             }
-            separator(ui, row);
-        }
-        if add_row(ui, row_rect(card, studios.len())) {
-            dialogs.open_new();
-        }
-    });
+            let rows = studios.len() + 1;
+            let (card, _) =
+                ui.allocate_exact_size(vec2(ui.available_width(), ROW_HEIGHT * as_f32(rows)), Sense::hover());
+            if ui.is_rect_visible(card) {
+                ui.painter().rect_filled(card, CARD_CORNER, sidebar_fill(ui.visuals()));
+            }
+            let mut drag = None;
+            for (index, studio) in studios.iter().enumerate() {
+                let row = row_rect(card, index);
+                let (action, grip) = studio_row(ui, studio, row);
+                match action {
+                    Some(RowAction::Open) => navigation.go(Page::Studio(studio.id)),
+                    Some(RowAction::Edit) => dialogs.open_edit(studio),
+                    Some(RowAction::Delete) => dialogs.ask_delete(studio),
+                    None => {}
+                }
+                separator(ui, row);
+                if grip.drag_stopped() {
+                    drag = Some(Drag { from: index, grip });
+                }
+            }
+            if add_row(ui, row_rect(card, studios.len())) {
+                dialogs.open_new();
+            }
+            drag.and_then(|drag| drag.dropped(ui, card, studios))
+        })
+        .inner
 }
 
 /// A row count or index as a coordinate factor; nobody has 65 535 studios.
@@ -110,8 +129,8 @@ fn separator(ui: &egui::Ui, row: Rect) {
     );
 }
 
-/// One studio's row; returns what the user did with it.
-fn studio_row(ui: &mut egui::Ui, studio: &Studio, row: Rect) -> Option<RowAction> {
+/// One studio's row; returns what the user did with it and its grip's response.
+fn studio_row(ui: &mut egui::Ui, studio: &Studio, row: Rect) -> (Option<RowAction>, Response) {
     let parts = Parts::of(row);
     let id = ui.scope_id().with(("studio row", studio.id));
     let name = studio.name.as_str();
@@ -128,8 +147,8 @@ fn studio_row(ui: &mut egui::Ui, studio: &Studio, row: Rect) -> Option<RowAction
     if icon_button(ui, id.with("delete"), parts.delete, TRASH, Some(red), &delete) {
         action = Some(RowAction::Delete);
     }
-    drag::grip(ui, id.with("grip"), parts.grip, name);
-    action
+    let grip = drag::grip(ui, id.with("grip"), parts.grip, name);
+    (action, grip)
 }
 
 /// The studio's name as a button over `rect`, truncated with "…"; returns whether it was activated.

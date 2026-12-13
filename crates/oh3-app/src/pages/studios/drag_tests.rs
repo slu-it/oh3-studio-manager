@@ -1,11 +1,14 @@
 //! View tests of reordering studios by dragging a row's grip, on the whole app.
 
-use super::tests::{content_texts, page_with, studio, theme};
-use crate::app::{OH3App, content_button};
-use crate::store::FakeWorker;
+use super::tests::{content_texts, heading, page_with, studio, theme};
+use crate::app::{OH3App, content_button, sidebar_button};
+use crate::store::{FakeWorker, StoreCommand, StoreEvent};
 use crate::style::MIN_TOUCH;
+use egui::Pos2;
 use egui_kittest::Harness;
+use egui_kittest::kittest::Queryable as _;
 use egui_phosphor::regular::DOTS_SIX_VERTICAL;
+use oh3_core::StudioId;
 use rstest::rstest;
 
 /// The German page with studios A (1), B (2) and C (3) in that order.
@@ -83,4 +86,259 @@ fn the_grip_is_named_in_english() {
     let (harness, _worker) = page_with("en", vec![studio(1, "A")]);
 
     content_button(&harness, "Move A");
+}
+
+// Dragging. A grip senses only drags, so egui starts the drag on the press itself (measured with kittest: `dragged` is
+// set in the press frame, `drag_stopped` in the release frame, also without any movement).
+
+fn press(harness: &mut Harness<'static, OH3App>, pos: Pos2, pressed: bool) {
+    harness.event(egui::Event::PointerButton {
+        pos,
+        button: egui::PointerButton::Primary,
+        pressed,
+        modifiers: egui::Modifiers::NONE,
+    });
+    harness.run();
+}
+
+/// Moves the pointer to `pos` in a few steps, as a real pointer would.
+fn move_to(harness: &mut Harness<'static, OH3App>, pos: Pos2) {
+    let start = harness.ctx.input(|i| i.pointer.latest_pos()).unwrap_or(pos);
+    for step in 1..=4u8 {
+        harness.hover_at(start.lerp(pos, f32::from(step) / 4.0));
+        harness.run();
+    }
+}
+
+/// Presses the primary button at `from` and moves to `to` without releasing.
+fn press_and_move(harness: &mut Harness<'static, OH3App>, from: Pos2, to: Pos2) {
+    harness.hover_at(from);
+    harness.run();
+    press(harness, from, true);
+    move_to(harness, to);
+}
+
+/// Drags from `from` to `to` and releases there.
+fn drag(harness: &mut Harness<'static, OH3App>, from: Pos2, to: Pos2) {
+    press_and_move(harness, from, to);
+    press(harness, to, false);
+}
+
+/// The centre of the content button labelled `label`.
+fn centre(harness: &Harness<'static, OH3App>, label: &str) -> Pos2 {
+    content_button(harness, label).rect().center()
+}
+
+/// The studio names in the order of their rows, in the content area and in the sidebar.
+fn shown_orders(harness: &Harness<'static, OH3App>) -> (Vec<String>, Vec<String>) {
+    let order = |buttons: Vec<(String, f32)>| {
+        let mut buttons = buttons;
+        buttons.sort_by(|a, b| a.1.total_cmp(&b.1));
+        buttons.into_iter().map(|(name, _)| name).collect::<Vec<_>>()
+    };
+    let names = ["A", "B", "C"];
+    let content = names.map(|name| (name.to_owned(), content_button(harness, name).rect().top()));
+    let sidebar = names.map(|name| (name.to_owned(), sidebar_button(harness, name).rect().top()));
+    (order(content.to_vec()), order(sidebar.to_vec()))
+}
+
+fn ids(ids: &[i64]) -> Vec<StudioId> {
+    ids.iter().copied().map(StudioId).collect()
+}
+
+/// Where a case drops: a point given by the rows' rects.
+#[derive(Debug, Clone, Copy)]
+enum Target {
+    /// The upper half of the row labelled so.
+    UpperHalf(&'static str),
+    /// The lower half of the row labelled so.
+    LowerHalf(&'static str),
+    /// Above the card, over the page title.
+    AboveTheCard,
+    /// Below the card, near the window's bottom.
+    BelowTheCard,
+}
+
+impl Target {
+    fn pos(self, harness: &Harness<'static, OH3App>, x: f32) -> Pos2 {
+        let y = match self {
+            Self::UpperHalf(label) => content_button(harness, label).rect().top() + 5.0,
+            Self::LowerHalf(label) => content_button(harness, label).rect().bottom() - 5.0,
+            Self::AboveTheCard => 30.0,
+            Self::BelowTheCard => harness.ctx.content_rect().bottom() - 10.0,
+        };
+        egui::pos2(x, y)
+    }
+}
+
+#[rstest]
+#[case::up(Target::UpperHalf("A"), "C", &[3, 1, 2], ["C", "A", "B"])]
+#[case::above_the_card_is_the_first_place(Target::AboveTheCard, "C", &[3, 1, 2], ["C", "A", "B"])]
+#[case::down(Target::LowerHalf("C"), "A", &[2, 3, 1], ["B", "C", "A"])]
+#[case::one_down(Target::LowerHalf("B"), "A", &[2, 1, 3], ["B", "A", "C"])]
+#[case::over_the_add_row_is_the_last_place(Target::UpperHalf("Studio hinzufügen"), "A", &[2, 3, 1], ["B", "C", "A"])]
+#[case::below_the_card_is_the_last_place(Target::BelowTheCard, "A", &[2, 3, 1], ["B", "C", "A"])]
+fn dropping_a_grip_sends_the_new_order_once_and_shows_it_at_once(
+    #[case] target: Target,
+    #[case] dragged: &str,
+    #[case] order: &[i64],
+    #[case] shown: [&str; 3],
+) {
+    let (mut harness, worker) = three();
+    let grip = centre(&harness, &format!("{dragged} verschieben"));
+
+    let to = target.pos(&harness, grip.x);
+    drag(&mut harness, grip, to);
+
+    assert_eq!(worker.commands(), [StoreCommand::Reorder(ids(order))]);
+    let shown = shown.map(str::to_owned).to_vec();
+    assert_eq!(shown_orders(&harness), (shown.clone(), shown), "content, sidebar");
+}
+
+/// The names in their shown order, the same in the content area and the sidebar.
+fn unchanged() -> (Vec<String>, Vec<String>) {
+    let abc = ["A", "B", "C"].map(str::to_owned).to_vec();
+    (abc.clone(), abc)
+}
+
+// egui itself ends the drag on Escape and reports `drag_stopped` in that frame, without a release.
+#[test]
+fn escape_during_a_drag_cancels_it() {
+    let (mut harness, worker) = three();
+    let grip = centre(&harness, "C verschieben");
+    let to = Target::UpperHalf("A").pos(&harness, grip.x);
+    press_and_move(&mut harness, grip, to);
+
+    harness.key_press(egui::Key::Escape);
+    harness.run();
+    press(&mut harness, to, false);
+
+    assert_eq!(worker.commands(), []);
+    assert_eq!(shown_orders(&harness), unchanged());
+}
+
+#[rstest]
+#[case::lower_half_of_the_row_above(Target::LowerHalf("A"))]
+#[case::own_upper_half(Target::UpperHalf("B"))]
+#[case::own_lower_half(Target::LowerHalf("B"))]
+#[case::upper_half_of_the_row_below(Target::UpperHalf("C"))]
+fn dropping_a_grip_on_its_own_place_sends_nothing(#[case] target: Target) {
+    let (mut harness, worker) = three();
+    let grip = centre(&harness, "B verschieben");
+    let to = target.pos(&harness, grip.x);
+
+    drag(&mut harness, grip, to);
+
+    assert_eq!(worker.commands(), []);
+    assert_eq!(shown_orders(&harness), unchanged());
+}
+
+#[test]
+fn pressing_and_releasing_a_grip_without_moving_does_nothing() {
+    let (mut harness, worker) = three();
+    let grip = centre(&harness, "B verschieben");
+
+    harness.hover_at(grip);
+    press(&mut harness, grip, true);
+    press(&mut harness, grip, false);
+
+    assert_eq!(worker.commands(), []);
+    assert_eq!(shown_orders(&harness), unchanged());
+    assert_eq!(heading(&harness), "Studios");
+}
+
+// Only the grip senses drags: a press that moves from the name area or the pencil to another row is no reorder, and no
+// click either (egui's click rules, below).
+#[rstest]
+#[case::name("C")]
+#[case::pencil("C bearbeiten")]
+fn pressing_and_moving_elsewhere_in_the_row_neither_reorders_nor_clicks(#[case] label: &str) {
+    let (mut harness, worker) = three();
+    let from = centre(&harness, label);
+    let to = Target::UpperHalf("A").pos(&harness, from.x);
+
+    drag(&mut harness, from, to);
+
+    assert_eq!(worker.commands(), []);
+    assert_eq!(shown_orders(&harness), unchanged());
+    assert_eq!(heading(&harness), "Studios");
+    assert!(
+        harness.query_by_label("Studio bearbeiten").is_none(),
+        "the edit sheet opened"
+    );
+}
+
+// egui's click rules (measured with kittest): a press released within 0.8 s that moved at most 6 points is a click.
+// Each queued event is one kittest step of 0.25 s, so press, move and release take 0.5 s.
+#[rstest]
+#[case::a_little(5.0, "C")]
+#[case::too_far(7.0, "Studios")]
+fn a_tap_on_the_name_opens_the_studio_unless_it_moved_too_far(#[case] distance: f32, #[case] shown: &str) {
+    let (mut harness, worker) = three();
+    let from = centre(&harness, "C");
+    let to = from + egui::vec2(0.0, distance);
+
+    harness.hover_at(from);
+    harness.run();
+    for (pos, pressed) in [(from, true), (to, false)] {
+        harness.hover_at(pos);
+        harness.event(egui::Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        });
+    }
+    harness.run();
+
+    assert_eq!(worker.commands(), []);
+    assert_eq!(heading(&harness), shown);
+}
+
+// The confirmation: the worker answers every command with its list (ADR 0008), which replaces the optimistic order.
+
+/// Drags C above A, so the page shows C, A, B before the worker answered.
+fn c_dropped_above_a() -> (Harness<'static, OH3App>, FakeWorker) {
+    let (mut harness, worker) = three();
+    let grip = centre(&harness, "C verschieben");
+    let to = Target::UpperHalf("A").pos(&harness, grip.x);
+    drag(&mut harness, grip, to);
+    assert_eq!(worker.commands(), [StoreCommand::Reorder(ids(&[3, 1, 2]))]);
+    (harness, worker)
+}
+
+#[test]
+fn after_a_failed_reorder_the_old_order_comes_back_with_the_banner() {
+    let (mut harness, worker) = c_dropped_above_a();
+
+    worker.emit(StoreEvent::Failed("ids differ".to_owned()));
+    worker.emit(StoreEvent::Studios(vec![
+        studio(1, "A"),
+        studio(2, "B"),
+        studio(3, "C"),
+    ]));
+    harness.run();
+
+    assert_eq!(shown_orders(&harness), unchanged());
+    harness.get_by_label("Die Änderung konnte nicht gespeichert werden.");
+}
+
+#[test]
+fn the_confirmed_new_order_stays() {
+    let (mut harness, worker) = c_dropped_above_a();
+
+    worker.emit(StoreEvent::Studios(vec![
+        studio(3, "C"),
+        studio(1, "A"),
+        studio(2, "B"),
+    ]));
+    harness.run();
+
+    let cab = ["C", "A", "B"].map(str::to_owned).to_vec();
+    assert_eq!(shown_orders(&harness), (cab.clone(), cab));
+    assert!(
+        harness
+            .query_by_label("Die Änderung konnte nicht gespeichert werden.")
+            .is_none()
+    );
 }

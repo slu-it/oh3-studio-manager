@@ -6,7 +6,7 @@ pub(crate) mod studio_detail;
 pub(crate) mod studios;
 
 use egui::accesskit::Role;
-use oh3_core::{Navigation, Page, Studio};
+use oh3_core::{Navigation, Page, Studio, StudioId};
 
 use crate::dialogs::Dialogs;
 use crate::settings::Settings;
@@ -22,6 +22,8 @@ pub(crate) struct PageContext<'a> {
     pub(crate) settings: &'a mut Settings,
     /// The sheet and confirmation dialog a page opens.
     pub(crate) dialogs: &'a mut Dialogs,
+    /// Set by the Studios page when the user dropped a studio in a new place: the new order of all studio ids.
+    pub(crate) reordered: Option<Vec<StudioId>>,
 }
 
 /// Draws the open page. A studio page whose studio is not in `studios` draws nothing; it cannot happen, because the
@@ -29,7 +31,7 @@ pub(crate) struct PageContext<'a> {
 pub(crate) fn show(ui: &mut egui::Ui, cx: &mut PageContext<'_>) {
     match cx.navigation.page() {
         Page::Overview => overview::show(ui),
-        Page::Studios => self::studios::show(ui, cx.studios, cx.navigation, cx.dialogs),
+        Page::Studios => cx.reordered = self::studios::show(ui, cx.studios, cx.navigation, cx.dialogs),
         Page::Studio(id) => {
             if let Some(studio) = cx.studios.iter().find(|studio| studio.id == id) {
                 studio_detail::show(ui, studio, cx.dialogs);
