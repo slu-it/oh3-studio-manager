@@ -238,6 +238,11 @@ fn the_toolbar_shows_its_buttons_as_touch_targets_in_one_row_and_the_range() {
         rects[2].right() < range.left() && range.right() < rects[3].left(),
         "{range:?}"
     );
+    // Back and forward sit closer together than the other controls, as a pair.
+    assert!(
+        (rects[2].left() - rects[1].right() - toolbar::ARROW_GAP).abs() < 0.5,
+        "{rects:?}"
+    );
     // New booking sits at the right end.
     assert!(SIZE.x - rects[7].right() < 20.0, "{:?}", rects[7]);
 }

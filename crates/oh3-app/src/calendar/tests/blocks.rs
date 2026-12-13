@@ -27,12 +27,9 @@ fn a_booking_is_a_button_in_its_days_column_from_its_start_to_its_end() {
 
     assert!((rect.left() - column.left() - 1.0).abs() < 0.5, "{rect:?} {column:?}");
     assert!((rect.right() - column.right() + 1.0).abs() < 0.5, "{rect:?} {column:?}");
+    assert!((rect.top() - y_of(column, state, 600.0) - 1.0).abs() < 0.5, "{rect:?}");
     assert!(
-        (rect.top() - y_of(&harness, column, state, 600.0) - 1.0).abs() < 0.5,
-        "{rect:?}"
-    );
-    assert!(
-        (rect.bottom() - y_of(&harness, column, state, 720.0) + 1.0).abs() < 0.5,
+        (rect.bottom() - y_of(column, state, 720.0) + 1.0).abs() < 0.5,
         "{rect:?}"
     );
 }

@@ -1,12 +1,41 @@
 //! The grid: header row, time axis, shading, now line, the scroll to 09:00 and the zoom.
 
 use super::*;
-use crate::style::{MIN_STUDIO_COLUMN, NOW_DOT, NOW_LINE_WIDTH, off_hours_fill};
-use crate::test_support::filled_circles;
+use crate::calendar::grid::TEXT_GAP;
+use crate::style::{CALENDAR_DOT, CALENDAR_HEADER_HEIGHT, MIN_STUDIO_COLUMN, NOW_DOT, NOW_LINE_WIDTH, off_hours_fill};
+use crate::test_support::{filled_circles, shapes};
+use egui::{Stroke, pos2};
+
+/// The straight lines painted in the last frame with `stroke`: horizontal ones as (y, left, right), vertical ones as
+/// (x, top, bottom).
+fn lines<S>(harness: &Harness<'static, S>, stroke: Stroke) -> (Vec<[f32; 3]>, Vec<[f32; 3]>) {
+    let (mut across, mut down) = (Vec::new(), Vec::new());
+    for shape in shapes(harness) {
+        if let egui::Shape::LineSegment {
+            points: [a, b],
+            stroke: drawn,
+        } = shape
+            && drawn == stroke
+        {
+            if (a.y - b.y).abs() < 0.01 {
+                across.push([a.y, a.x.min(b.x), a.x.max(b.x)]);
+            } else if (a.x - b.x).abs() < 0.01 {
+                down.push([a.x, a.y.min(b.y), a.y.max(b.y)]);
+            }
+        }
+    }
+    (across, down)
+}
+
+/// Whether `found` has a line at `at` (within half a point) spanning `from` to `to`.
+fn has_line(found: &[[f32; 3]], at: f32, from: f32, to: f32) -> bool {
+    found
+        .iter()
+        .any(|line| (line[0] - at).abs() < 0.5 && (line[1] - from).abs() < 0.5 && (line[2] - to).abs() < 0.5)
+}
 
 /// The screen y of `minutes` since midnight in the last frame: below the header row, less the scroll offset.
-pub(in crate::calendar) fn y_of<S>(harness: &Harness<'static, S>, header: Rect, state: &State, minutes: f32) -> f32 {
-    let _ = harness;
+pub(in crate::calendar) fn y_of(header: Rect, state: &State, minutes: f32) -> f32 {
     header.bottom() + minutes / 60.0 * state.hour_height() - state.offset()
 }
 
@@ -31,6 +60,9 @@ fn the_week_has_a_header_per_day_side_by_side_of_equal_width() {
         assert!((pair[0].width() - pair[1].width()).abs() < 0.5, "{cells:?}");
     }
     assert!(cells[0].left() > crate::style::TIME_AXIS_WIDTH, "{cells:?}");
+    // The header row is clipped right of the time axis: a cell scrolled sideways never paints over it.
+    let (_, _, clip) = painted_one(&harness, WEEK[0]);
+    assert!((clip.left() - cells[0].left()).abs() < 0.5, "{clip:?}, cells {cells:?}");
 }
 
 #[test]
@@ -148,7 +180,7 @@ fn the_now_line_crosses_todays_column_at_the_minute_with_a_dot_at_its_left() {
     let harness = Fixture::new().harness("de");
     let monday = rect_of(&harness, Role::Label, "Mo 14.12.");
     let red = crate::style::destructive(&harness.ctx.global_style().visuals);
-    let y = y_of(&harness, monday, &harness.state().state, 11.5 * 60.0);
+    let y = y_of(monday, &harness.state().state, 11.5 * 60.0);
 
     let lines: Vec<[Pos2; 2]> = crate::test_support::shapes(&harness)
         .into_iter()
@@ -195,7 +227,7 @@ fn the_hours_outside_the_core_hours_are_shaded() {
 
     let bands = crate::test_support::filled_rects(&harness, shade);
 
-    let y = |hour: f32| y_of(&harness, monday, state, hour * 60.0);
+    let y = |hour: f32| y_of(monday, state, hour * 60.0);
     assert_eq!(bands.len(), 2, "{bands:?}");
     for (band, (top, bottom)) in bands.iter().zip([(y(0.0), y(10.0)), (y(22.0), y(24.0))]) {
         assert!(
@@ -210,16 +242,92 @@ fn the_hours_outside_the_core_hours_are_shaded() {
 }
 
 #[test]
+fn the_body_has_a_line_every_hour_a_fainter_one_every_half_hour_and_one_between_columns() {
+    let harness = Fixture::new().harness("de");
+    let monday = rect_of(&harness, Role::Label, "Mo 14.12.");
+    let sunday = rect_of(&harness, Role::Label, "So 20.12.");
+    let state = &harness.state().state;
+    let stroke = harness.ctx.global_style().visuals.widgets.noninteractive.bg_stroke;
+    let faint = Stroke::new(stroke.width, stroke.color.gamma_multiply(0.5));
+    let (hours, columns) = lines(&harness, stroke);
+    let (half_hours, _) = lines(&harness, faint);
+    let y = |minutes: f32| y_of(monday, state, minutes);
+
+    for hour in 0..=24u16 {
+        let at = y(f32::from(hour) * 60.0);
+        assert!(
+            has_line(&hours, at, monday.left(), sunday.right()),
+            "{hour}:00 at {at}: {hours:?}"
+        );
+    }
+    assert_eq!(half_hours.len(), 24, "{half_hours:?}");
+    for hour in 0..24u16 {
+        let at = y(f32::from(hour) * 60.0 + 30.0);
+        assert!(
+            has_line(&half_hours, at, monday.left(), sunday.right()),
+            "{hour}:30 at {at}: {half_hours:?}"
+        );
+    }
+    for index in 0..=7u8 {
+        let at = monday.left() + f32::from(index) * monday.width();
+        assert!(
+            has_line(&columns, at, y(0.0), y(24.0 * 60.0)),
+            "column edge {index} at {at}: {columns:?}"
+        );
+    }
+}
+
+#[test]
+fn a_header_cell_is_the_row_high_with_its_dot_and_name_centred_in_it_and_the_name_cut_at_its_right() {
+    let long = "Studio mit einem sehr langen Namen, länger als jede Spalte";
+    let harness = Fixture::new()
+        .mode(CalendarMode::Day)
+        .studios(vec![
+            coloured(1, long, StudioColor::Blue),
+            coloured(2, "B", StudioColor::Orange),
+        ])
+        .harness("de");
+    let cell = rect_of(&harness, Role::Label, long);
+    let dark = harness.ctx.global_style().visuals.dark_mode;
+    let dot = filled_circles(&harness, crate::studio_colors::fill(StudioColor::Blue, dark));
+    let (name, _, _) = painted_one(&harness, long);
+
+    assert!((cell.height() - CALENDAR_HEADER_HEIGHT).abs() < 0.5, "{cell:?}");
+    assert_eq!(dot.len(), 1, "{dot:?}");
+    let centre = pos2(cell.left() + TEXT_GAP + CALENDAR_DOT / 2.0, cell.center().y);
+    assert!((dot[0].0 - centre).length() < 0.5, "{dot:?}, cell {cell:?}");
+    assert!(
+        (name.left() - (cell.left() + TEXT_GAP + CALENDAR_DOT + TEXT_GAP)).abs() < 0.5,
+        "{name:?}"
+    );
+    assert!(
+        (name.center().y - cell.center().y).abs() < 0.5,
+        "{name:?}, cell {cell:?}"
+    );
+    // Cut at the cell's right less the gap, filling the width up to the last glyph and the ellipsis.
+    assert!(name.right() <= cell.right() - TEXT_GAP + 0.5, "{name:?}, cell {cell:?}");
+    assert!(name.right() > cell.right() - TEXT_GAP - 12.0, "{name:?}, cell {cell:?}");
+}
+
+#[test]
 fn the_time_axis_labels_every_hour_at_its_line() {
     let harness = Fixture::new().harness("de");
     let monday = rect_of(&harness, Role::Label, "Mo 14.12.");
     let state = &harness.state().state;
 
     for hour in 0..24u8 {
-        let (rect, _, _) = painted_one(&harness, &format::hour_label(hour));
-        assert!(rect.right() <= monday.left(), "{hour}: {rect:?}");
+        let (rect, _, clip) = painted_one(&harness, &format::hour_label(hour));
+        assert!(
+            (rect.right() - (monday.left() - TEXT_GAP)).abs() < 0.5,
+            "{hour}: {rect:?}"
+        );
+        // Below the header row, left of the columns: a label scrolled up disappears under the header.
+        assert!(
+            (clip.top() - monday.bottom()).abs() < 0.5 && (clip.right() - monday.left()).abs() < 0.5,
+            "{clip:?}"
+        );
         if hour > 0 {
-            let y = y_of(&harness, monday, state, f32::from(hour) * 60.0);
+            let y = y_of(monday, state, f32::from(hour) * 60.0);
             assert!((rect.center().y - y).abs() < 0.5, "{hour}: {rect:?}, line at {y}");
         }
     }

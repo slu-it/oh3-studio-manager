@@ -215,7 +215,7 @@ pub(crate) struct GridOutput {
 }
 
 /// Space between a header cell's or the time axis's edge and its text.
-const TEXT_GAP: f32 = 6.0;
+pub(super) const TEXT_GAP: f32 = 6.0;
 /// How much fainter a half-hour line is than an hour line.
 const HALF_HOUR_OPACITY: f32 = 0.5;
 

@@ -29,7 +29,7 @@ const MODE_WIDTH: f32 = 150.0;
 /// reason. Back and forward sit closer still, as a pair.
 const SPACING: f32 = 8.0;
 const BUTTON_PADDING: f32 = 10.0;
-const ARROW_GAP: f32 = 2.0;
+pub(super) const ARROW_GAP: f32 = 2.0;
 
 /// Draws the toolbar for `view` in one row (wrapping when narrow); New booking is enabled when `can_add`. Returns what
 /// was clicked.
