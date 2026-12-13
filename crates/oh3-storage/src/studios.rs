@@ -9,6 +9,14 @@ fn query(source: rusqlite::Error) -> StorageError {
     StorageError::Query { source }
 }
 
+/// Turns the number of rows a statement on one studio changed into [`StorageError::StudioNotFound`] if it was none.
+fn found(changed: usize, id: StudioId) -> Result<(), StorageError> {
+    if changed == 0 {
+        return Err(StorageError::StudioNotFound { id: id.0 });
+    }
+    Ok(())
+}
+
 impl Database {
     /// All studios in the user's order.
     ///
@@ -48,11 +56,23 @@ impl Database {
             name: name.clone(),
         })
     }
+
+    /// Gives studio `id` a new name.
+    ///
+    /// # Errors
+    /// [`StorageError::StudioNotFound`] (nothing changed), [`StorageError::Query`].
+    pub fn rename_studio(&self, id: StudioId, name: &StudioName) -> Result<(), StorageError> {
+        let changed = self
+            .conn
+            .execute("UPDATE studios SET name = ?1 WHERE id = ?2", (name.as_str(), id.0))
+            .map_err(query)?;
+        found(changed, id)
+    }
 }
 
 #[cfg(test)]
 mod tests {
-    use oh3_core::{MAX_NAME_CHARS, Studio, StudioName};
+    use oh3_core::{MAX_NAME_CHARS, Studio, StudioId, StudioName};
     use rstest::rstest;
 
     use crate::{Database, StorageError};
@@ -169,5 +189,36 @@ mod tests {
         let added = db.add_studio(&name("\0x")).unwrap();
 
         assert_eq!(db.studios().unwrap(), [added]);
+    }
+
+    #[test]
+    fn rename_changes_only_that_studio() {
+        let tmp = tempfile::tempdir().unwrap();
+        let db = open(&tmp);
+        let (a, b, c) = (add(&db, "A"), add(&db, "B"), add(&db, "C"));
+
+        db.rename_studio(b.id, &name("Studio B")).unwrap();
+
+        let renamed = Studio {
+            id: b.id,
+            name: name("Studio B"),
+        };
+        assert_eq!(db.studios().unwrap(), [a, renamed, c]);
+    }
+
+    #[test]
+    fn renaming_an_unknown_studio_fails_and_changes_nothing() {
+        let tmp = tempfile::tempdir().unwrap();
+        let db = open(&tmp);
+        let a = add(&db, "A");
+        let unknown = StudioId(a.id.0 + 1);
+
+        let err = db.rename_studio(unknown, &name("X")).unwrap_err();
+
+        assert!(
+            matches!(err, StorageError::StudioNotFound { id } if id == unknown.0),
+            "{err:?}"
+        );
+        assert_eq!(db.studios().unwrap(), [a]);
     }
 }
