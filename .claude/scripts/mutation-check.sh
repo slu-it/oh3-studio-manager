@@ -21,7 +21,9 @@
 # why no test reaches the mutant (the reviewer agreed). Both still run, are reported separately and do not fail a run.
 #
 # Builds run in copies under $TARGET_DIR/mutants-tmp (host disk), with CARGO_TARGET_DIR unset so parallel jobs do
-# not share a target dir. Without --ui, window tests (#[ignore]) are not run.
+# not share a target dir. Without --ui, window tests (#[ignore]) are not run. On Linux with ld.lld installed
+# (setup-tools.sh), only these builds link with lld: about 40% less wall time (measured 2026-12-13, 17 mutants: 89 s
+# with GNU ld, 53 s with lld). Normal builds, macOS and CI keep their linker; the digest's first lines say which.
 #
 # Measured 2026-12-12 (12 cores, -j 4, --ui): 28 mutants across all three crates in about 2 minutes, most of it
 # building eframe in the copies. Measured 2026-12-13 (-j 3): 7-10 s per mutant building and linking, 1-2.5 s testing;
@@ -164,7 +166,10 @@ cargo nextest --version >/dev/null 2>&1 || { echo "mutation-check: INCOMPLETE (r
 
 for f in "${files[@]}"; do
   case "$f" in /*|'') f="" ;; esac
-  if [ -z "$f" ] || [ ! -f "$f" ]; then echo "mutation-check: every -f needs a file's path from the repo root"; exit 3; fi
+  if [ -z "$f" ] || [ ! -f "$f" ]; then
+    echo "mutation-check: every -f needs a file's path from the repo root"
+    exit 3
+  fi
 done
 
 run="$RUNS/$(date +%Y%m%d-%H%M%S)"
@@ -200,6 +205,14 @@ if [ "$all" -eq 0 ]; then
   echo "base=$base"
 fi
 
+link_env=()
+if [ "$(uname -s)" = "Linux" ] && command -v ld.lld >/dev/null 2>&1; then
+  link_env=(RUSTFLAGS="${RUSTFLAGS:+$RUSTFLAGS }-C link-arg=-fuse-ld=lld")
+  echo "linker=lld"
+else
+  echo "linker=default"
+fi
+
 ui_env=()
 if [ "$ui" -eq 1 ]; then
   "$ROOT/.claude/scripts/setup-display.sh" "$display" >/dev/null || { echo "mutation-check: INCOMPLETE (display)"; exit 2; }
@@ -211,7 +224,8 @@ fi
 runner() {
   local start status
   start=$(date +%s)
-  env -u CARGO_TARGET_DIR "${ui_env[@]}" TMPDIR="$TARGET_DIR/mutants-tmp" cargo "${args[@]}" >"$run/log" 2>&1
+  env -u CARGO_TARGET_DIR "${ui_env[@]}" "${link_env[@]}" TMPDIR="$TARGET_DIR/mutants-tmp" \
+    cargo "${args[@]}" >"$run/log" 2>&1
   status=$?
   echo $(( $(date +%s) - start )) > "$run/seconds"
   echo "$status" > "$run/exit.tmp" && mv "$run/exit.tmp" "$run/exit"

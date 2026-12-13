@@ -19,7 +19,8 @@ UI strings are German and English (rust-i18n); code, docs and commits are Englis
 - Full gate: `.claude/scripts/full-build.sh` (main session only, after the last review). Read its output in full.
 - Mutation run: `.claude/scripts/mutation-check.sh` (usage in its header; `--detach`/`--wait`).
 - Run the real app: `.claude/scripts/run-app.sh` (throwaway home, own Xvfb display, screenshots).
-- Missing cargo tools: `.claude/scripts/setup-tools.sh`; display tools: `.claude/scripts/setup-display.sh`.
+- Missing cargo tools (and lld on Linux): `.claude/scripts/setup-tools.sh`; display tools:
+  `.claude/scripts/setup-display.sh`.
 - Format/lint by hand: `cargo fmt`, `cargo clippy --all-targets -- -D warnings`.
 
 ## Rules for everyone
