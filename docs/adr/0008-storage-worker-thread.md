@@ -11,9 +11,9 @@ timeout (ADR 0003) one write that waits for another connection's lock would free
 
 ## Decision
 
-- One worker thread, named `oh3-storage`, owns the `Database` once startup has opened it (`crates/oh3-app/src/store.rs`).
-  The UI thread holds a `Store`: it sends `StoreCommand`s (add, rename, delete, reorder studios) and drains
-  `StoreEvent`s once per frame, never blocking (`std::sync::mpsc`).
+- One worker thread, named `oh3-storage`, owns the `Database` once startup has opened it
+  (`crates/oh3-app/src/store.rs`). The UI thread holds a `Store`: it sends `StoreCommand`s (add, update (name and
+  colour), delete, reorder studios) and drains `StoreEvent`s once per frame, never blocking (`std::sync::mpsc`).
 - The worker sends the full studio list (`StoreEvent::Studios`) when it starts and after every command, read back
   from the database. A failing command first sends `StoreEvent::Failed` of kind `Save` (the `StorageError`'s technical
   text), then the list as the database now holds it. If reading the list fails (at start or after a command), a
@@ -34,8 +34,8 @@ timeout (ADR 0003) one write that waits for another connection's lock would free
   list replaces it (after a failure, the old order with the error banner). A list answering an earlier command that
   arrives between the drop and the reorder's answer briefly shows the old order again; accepted, the reorder's own
   answer follows. The same gap exists in general: a sheet or dialog opened before a pending command's answer arrives
-  works on the previous list (an edit sheet opened before a rename's list arrives compares against the old name);
-  accepted. Every other change appears once the worker's list arrives.
+  works on the previous list (an edit sheet opened before an update's list arrives starts with, and compares against,
+  the old name and colour); accepted. Every other change appears once the worker's list arrives.
 - With a failed startup there is no worker; the window shows the startup error as before.
 
 ## Consequences
