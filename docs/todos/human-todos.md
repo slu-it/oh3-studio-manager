@@ -3,6 +3,47 @@
 Checks and decisions only the user can do (macOS, packaging, signing, real hardware). Newest section first.
 Tick a box when done, or write a note under the item; notes become bug reports for the next round.
 
+## 2026-12-13 — Studios round (app shell, Configuration, studios)
+
+### Look and feel on the Mac (both themes: switch in Einstellungen › Darstellung)
+- [ ] Sharp text and icons on Retina; sidebar, cards and rows read as iPad-like; chevrons, plus, pencil, trash and
+      grip icons render (Phosphor font), none shows as a box.
+- [ ] Colours in light and dark: sidebar fill against the content, the Studios card, the selection in the sidebar,
+      the red of Löschen/trash (iOS system red), the error banner, bold Abbrechen/Speichern on their fill.
+- [ ] Touch feel with trackpad (and a touchscreen if at hand): rows and buttons easy to hit; a tap on a studio name
+      opens it, a slightly moving tap still counts; dragging on the list (not the grip) scrolls only on touch.
+- [ ] The window title bar follows the chosen theme.
+- [ ] With Theme = System, switching the macOS appearance while the app runs switches the app and its title bar.
+- [ ] Scroll bars in the sidebar and on the Studios page with macOS "Show scroll bars: Always" and "When scrolling";
+      trackpad momentum scrolling feels right.
+- [ ] VoiceOver reads the studio rows, "Studios aufklappen/zuklappen", "A bearbeiten/löschen/verschieben", the
+      banner's close button and the page headings.
+- [ ] At the smallest window size (800 × 500): sidebar, a long studio name on the detail page (wraps) and the sheet
+      fit.
+
+### Studios
+- [ ] Add, rename and delete a studio; the sidebar follows; deleting the open studio returns to the Studios page.
+- [ ] Drag a studio by its grip with the trackpad: the open/closed hand cursor, the blue line, the dimmed row; the
+      order stays after a restart. Cmd-Tab away mid-drag, come back, click elsewhere: nothing moves.
+- [ ] In the sheet: Enter saves and Escape cancels, also with a dead key pending (e.g. `´` then Enter) and with an
+      input method (e.g. Japanese) composing; note anything odd.
+- [ ] Pasting a name longer than 100 characters into the sheet: note what the field keeps.
+- [ ] Cmd-Q with the sheet open and text typed quits without asking: acceptable, or note it.
+- [ ] Optional, to see the error banner: quit, `chmod 444` the database file, start, add a studio → banner; then
+      `chmod 644`.
+- [ ] Tab moves through sidebar and list and the page scrolls to follow; in the delete dialog Tab reaches Abbrechen
+      first.
+
+### Settings and window
+- [ ] After choosing a language and theme and quitting, `~/Library/Application Support/de.oh3-studios.manager/`
+      holds `settings.ron`; the next start uses the choices and the last window size and position (also with two
+      displays, and after unplugging one).
+- [ ] Moving the window between a Retina and a non-Retina display and restarting: it comes back at the same visual
+      size.
+- [ ] Language "System" follows the macOS language (English → English, otherwise German).
+- [ ] `./local-dev.sh` keeps its settings in `tmp/dev-data`, not in Application Support.
+- [ ] The close button and Cmd-Q quit at once; Console.app shows no "storage worker panicked".
+
 ## 2026-12-13 — local-dev.sh
 
 - [ ] On the Mac: `./local-dev.sh` opens the window; the data lands in `tmp/dev-data`, not in Application Support.
@@ -24,8 +65,8 @@ Tick a box when done, or write a note under the item; notes become bug reports f
 - [ ] Open the dmg, drag "OH3 Studio Manager" to Applications, start it. Expect a Gatekeeper warning (unsigned);
       open it via System Settings › Privacy & Security › "Open Anyway". Note what macOS shows (steps in
       `docs/releasing.md`).
-- [ ] The window opens with title "OH3 Studio Manager", empty, about 1200×800, in dark theme when macOS is dark and
-      light when it is light. Sharp text on Retina.
+- [ ] The window opens with title "OH3 Studio Manager" (since the studios round: sidebar and Overview, no longer
+      empty), about 1200×800, in dark theme when macOS is dark and light when it is light. Sharp text on Retina.
 - [ ] The database exists: `ls ~/Library/Application\ Support/de.oh3-studios.manager/` shows
       `oh3-studio-manager.sqlite3`.
 - [ ] Language: with macOS set to English the app's texts are English, with German they are German (only visible in
