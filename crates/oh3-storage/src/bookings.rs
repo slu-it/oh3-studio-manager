@@ -2,6 +2,7 @@
 
 use jiff::Timestamp;
 use oh3_core::{Booking, BookingDetails, BookingId, BookingTypeId, NewBooking, RawDetails, StudioId, TimeRange};
+use rusqlite::{Connection, ToSql};
 
 use crate::database::query;
 use crate::{Database, StorageError};
@@ -68,6 +69,38 @@ impl Stored {
     }
 }
 
+/// Turns the number of rows a statement on one booking changed into [`StorageError::BookingNotFound`] if it was none.
+fn found(changed: usize, id: BookingId) -> Result<(), StorageError> {
+    if changed == 0 {
+        return Err(StorageError::BookingNotFound { id });
+    }
+    Ok(())
+}
+
+/// Whether `table` has a row with `id`.
+fn exists(conn: &Connection, table: &'static str, id: impl ToSql) -> Result<bool, StorageError> {
+    conn.query_row(
+        &format!("SELECT EXISTS (SELECT 1 FROM {table} WHERE id = ?1)"),
+        [id],
+        |row| row.get(0),
+    )
+    .map_err(query)
+}
+
+/// Fails if the studio or the type of `booking` is not stored. A clearer error than the foreign key's, which does
+/// not say which reference failed.
+fn ensure_references(conn: &Connection, booking: &NewBooking) -> Result<(), StorageError> {
+    if !exists(conn, "studios", booking.studio.0)? {
+        return Err(StorageError::StudioNotFound { id: booking.studio });
+    }
+    if let Some(kind) = booking.kind
+        && !exists(conn, "booking_types", kind.0)?
+    {
+        return Err(StorageError::BookingTypeNotFound { id: kind });
+    }
+    Ok(())
+}
+
 impl Database {
     /// Every booking that shares time with `range` (bookings that only touch it are left out), earliest start first.
     /// The range is compared in whole seconds; a fraction is truncated.
@@ -99,13 +132,54 @@ impl Database {
     /// [`StorageError::StudioNotFound`], [`StorageError::BookingTypeNotFound`] if its studio or type is not stored
     /// (nothing written), [`StorageError::Query`].
     pub fn add_booking(&self, booking: &NewBooking) -> Result<Booking, StorageError> {
+        let tx = self.write_transaction()?;
+        ensure_references(&tx, booking)?;
         let id = BookingId::new();
         let details = &booking.details;
-        self.conn
-            .execute(
-                "INSERT INTO bookings (id, studio_id, type_id, starts_at, ends_at,
+        tx.execute(
+            "INSERT INTO bookings (id, studio_id, type_id, starts_at, ends_at,
                     title, note, customer_name, customer_phone, customer_email, people)
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+            rusqlite::params![
+                id.0,
+                booking.studio.0,
+                booking.kind.map(|kind| kind.0),
+                booking.time.start().as_second(),
+                booking.time.end().as_second(),
+                details.title(),
+                details.note(),
+                details.customer_name(),
+                details.customer_phone(),
+                details.customer_email(),
+                details.people(),
+            ],
+        )
+        .map_err(query)?;
+        tx.commit().map_err(query)?;
+        Ok(Booking {
+            id,
+            studio: booking.studio,
+            kind: booking.kind,
+            time: booking.time,
+            details: booking.details.clone(),
+        })
+    }
+
+    /// Gives booking `id` every value of `booking`: studio, type, time and details. Its times are stored in whole
+    /// seconds; a fraction is truncated.
+    ///
+    /// # Errors
+    /// [`StorageError::BookingNotFound`], [`StorageError::StudioNotFound`], [`StorageError::BookingTypeNotFound`]
+    /// (nothing changed), [`StorageError::Query`].
+    pub fn update_booking(&self, id: BookingId, booking: &NewBooking) -> Result<(), StorageError> {
+        let tx = self.write_transaction()?;
+        ensure_references(&tx, booking)?;
+        let details = &booking.details;
+        let changed = tx
+            .execute(
+                "UPDATE bookings SET studio_id = ?2, type_id = ?3, starts_at = ?4, ends_at = ?5,
+                title = ?6, note = ?7, customer_name = ?8, customer_phone = ?9, customer_email = ?10, people = ?11
+             WHERE id = ?1",
                 rusqlite::params![
                     id.0,
                     booking.studio.0,
@@ -121,13 +195,9 @@ impl Database {
                 ],
             )
             .map_err(query)?;
-        Ok(Booking {
-            id,
-            studio: booking.studio,
-            kind: booking.kind,
-            time: booking.time,
-            details: booking.details.clone(),
-        })
+        // Dropping the transaction rolls it back; it changed nothing anyway.
+        found(changed, id)?;
+        tx.commit().map_err(query)
     }
 }
 

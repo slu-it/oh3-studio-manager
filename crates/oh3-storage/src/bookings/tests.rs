@@ -371,3 +371,115 @@ fn a_stored_booking_breaking_the_rules_is_an_error_naming_it(
         "{message}"
     );
 }
+
+fn ten_to_eleven() -> TimeRange {
+    range("2026-03-30T10:00:00Z", "2026-03-30T11:00:00Z")
+}
+
+#[test]
+fn adding_a_booking_for_an_unknown_studio_fails_and_writes_nothing() {
+    let tmp = tempfile::tempdir().unwrap();
+    let db = open(&tmp);
+    add_studio(&db, "A");
+    let unknown = StudioId::new();
+
+    let result = db.add_booking(&new_booking(unknown, None, ten_to_eleven()));
+
+    assert!(
+        matches!(&result, Err(StorageError::StudioNotFound { id }) if *id == unknown),
+        "{result:?}"
+    );
+    assert_eq!(db.bookings_in(&everything()).unwrap(), []);
+}
+
+#[test]
+fn adding_a_booking_of_an_unknown_type_fails_and_writes_nothing() {
+    let tmp = tempfile::tempdir().unwrap();
+    let db = open(&tmp);
+    let studio = add_studio(&db, "A");
+    let unknown = BookingTypeId::new();
+
+    let result = db.add_booking(&new_booking(studio, Some(unknown), ten_to_eleven()));
+
+    assert!(
+        matches!(&result, Err(StorageError::BookingTypeNotFound { id }) if *id == unknown),
+        "{result:?}"
+    );
+    assert_eq!(db.bookings_in(&everything()).unwrap(), []);
+}
+
+#[test]
+fn update_changes_every_field_of_only_that_booking() {
+    let tmp = tempfile::tempdir().unwrap();
+    let db = open(&tmp);
+    let (a, b) = (add_studio(&db, "A"), add_studio(&db, "B"));
+    let first = db.add_booking(&new_booking(a, None, ten_to_eleven())).unwrap();
+    let second = db
+        .add_booking(&new_booking(a, Some(SEED_BOOKING_TYPES[0].0), ten_to_eleven()))
+        .unwrap();
+    let changed = NewBooking {
+        studio: b,
+        kind: Some(SEED_BOOKING_TYPES[4].0),
+        time: range("2026-03-30T07:00:00Z", "2026-03-30T07:15:00Z"),
+        details: BookingDetails::parse(&RawDetails {
+            title: "Neu".to_owned(),
+            people: "1".to_owned(),
+            ..RawDetails::default()
+        })
+        .unwrap(),
+    };
+
+    db.update_booking(second.id, &changed).unwrap();
+
+    let updated = Booking {
+        id: second.id,
+        studio: b,
+        kind: changed.kind,
+        time: changed.time,
+        details: changed.details.clone(),
+    };
+    assert_eq!(db.bookings_in(&everything()).unwrap(), [updated, first]);
+}
+
+#[test]
+fn updating_an_unknown_booking_fails_and_changes_nothing() {
+    let tmp = tempfile::tempdir().unwrap();
+    let db = open(&tmp);
+    let studio = add_studio(&db, "A");
+    let kept = db.add_booking(&new_booking(studio, None, ten_to_eleven())).unwrap();
+    let unknown = BookingId::new();
+
+    let result = db.update_booking(unknown, &new_booking(studio, None, ten_to_eleven()));
+
+    assert!(
+        matches!(&result, Err(StorageError::BookingNotFound { id }) if *id == unknown),
+        "{result:?}"
+    );
+    assert_eq!(db.bookings_in(&everything()).unwrap(), [kept]);
+}
+
+#[rstest]
+#[case::studio(true)]
+#[case::kind(false)]
+fn updating_a_booking_to_an_unknown_studio_or_type_fails_and_changes_nothing(#[case] unknown_studio: bool) {
+    let tmp = tempfile::tempdir().unwrap();
+    let db = open(&tmp);
+    let studio = add_studio(&db, "A");
+    let kept = db.add_booking(&new_booking(studio, None, ten_to_eleven())).unwrap();
+    let (other_studio, other_kind) = (StudioId::new(), BookingTypeId::new());
+    let changed = if unknown_studio {
+        new_booking(other_studio, None, ten_to_eleven())
+    } else {
+        new_booking(studio, Some(other_kind), ten_to_eleven())
+    };
+
+    let result = db.update_booking(kept.id, &changed);
+
+    let expected = match &result {
+        Err(StorageError::StudioNotFound { id }) => unknown_studio && *id == other_studio,
+        Err(StorageError::BookingTypeNotFound { id }) => !unknown_studio && *id == other_kind,
+        _ => false,
+    };
+    assert!(expected, "{result:?}");
+    assert_eq!(db.bookings_in(&everything()).unwrap(), [kept]);
+}
