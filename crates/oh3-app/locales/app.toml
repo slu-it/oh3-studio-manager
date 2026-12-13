@@ -97,3 +97,75 @@ pink = { de = "Pink", en = "Pink" }
 save_failed = { de = "Die Änderung konnte nicht gespeichert werden.", en = "The change could not be saved." }
 load_failed = { de = "Die Daten konnten nicht geladen werden.", en = "The data could not be loaded." }
 dismiss = { de = "Meldung schließen", en = "Dismiss message" }
+
+# The calendar on the Overview and on a studio's page: toolbar, labels, blocks. Dates are written out by hand from
+# these keys (no locale library); %{…} are numbers or the names below.
+[calendar]
+today = { de = "Heute", en = "Today" }
+previous = { de = "Zurück", en = "Previous" }
+next = { de = "Weiter", en = "Next" }
+day = { de = "Tag", en = "Day" }
+week = { de = "Woche", en = "Week" }
+zoom_out = { de = "Verkleinern", en = "Zoom out" }
+zoom_in = { de = "Vergrößern", en = "Zoom in" }
+new_booking = { de = "Neuer Termin", en = "New booking" }
+no_studios = { de = "Lege zuerst ein Studio an", en = "Add a studio first" }
+# A block's main text when the booking has neither a title nor a customer name (accessible name only).
+booking = { de = "Termin", en = "Booking" }
+# The toolbar's label in the Day view: "Montag, 14. Dezember 2026" / "Monday 14 December 2026".
+day_long = { de = "%{weekday}, %{day}. %{month} %{year}", en = "%{weekday} %{day} %{month} %{year}" }
+# The toolbar's label in the Week view (ISO week of the Monday), by whether the week stays in one month and year.
+week_one_month = { de = "KW %{week} · %{first}.–%{last}. %{month} %{year}", en = "Week %{week} · %{first}–%{last} %{month} %{year}" }
+week_two_months = { de = "KW %{week} · %{first}. %{first_month} – %{last}. %{last_month} %{year}", en = "Week %{week} · %{first} %{first_month} – %{last} %{last_month} %{year}" }
+week_two_years = { de = "KW %{week} · %{first}. %{first_month} %{first_year} – %{last}. %{last_month} %{last_year}", en = "Week %{week} · %{first} %{first_month} %{first_year} – %{last} %{last_month} %{last_year}" }
+# A day column's header: "Mo 14.12." / "Mon 14 Dec"; %{month} is the number, %{month_name} the short name.
+day_header = { de = "%{weekday} %{day}.%{month}.", en = "%{weekday} %{day} %{month_name}" }
+# A block's accessible name: main text, time, studio and, for a typed booking, the type.
+block = { de = "%{text}, %{time}, %{studio}", en = "%{text}, %{time}, %{studio}" }
+block_typed = { de = "%{text}, %{time}, %{studio}, %{type}", en = "%{text}, %{time}, %{studio}, %{type}" }
+
+[calendar.weekday]
+mon = { de = "Montag", en = "Monday" }
+tue = { de = "Dienstag", en = "Tuesday" }
+wed = { de = "Mittwoch", en = "Wednesday" }
+thu = { de = "Donnerstag", en = "Thursday" }
+fri = { de = "Freitag", en = "Friday" }
+sat = { de = "Samstag", en = "Saturday" }
+sun = { de = "Sonntag", en = "Sunday" }
+
+[calendar.weekday_short]
+mon = { de = "Mo", en = "Mon" }
+tue = { de = "Di", en = "Tue" }
+wed = { de = "Mi", en = "Wed" }
+thu = { de = "Do", en = "Thu" }
+fri = { de = "Fr", en = "Fri" }
+sat = { de = "Sa", en = "Sat" }
+sun = { de = "So", en = "Sun" }
+
+[calendar.month]
+jan = { de = "Januar", en = "January" }
+feb = { de = "Februar", en = "February" }
+mar = { de = "März", en = "March" }
+apr = { de = "April", en = "April" }
+may = { de = "Mai", en = "May" }
+jun = { de = "Juni", en = "June" }
+jul = { de = "Juli", en = "July" }
+aug = { de = "August", en = "August" }
+sep = { de = "September", en = "September" }
+oct = { de = "Oktober", en = "October" }
+nov = { de = "November", en = "November" }
+dec = { de = "Dezember", en = "December" }
+
+[calendar.month_short]
+jan = { de = "Jan.", en = "Jan" }
+feb = { de = "Feb.", en = "Feb" }
+mar = { de = "März", en = "Mar" }
+apr = { de = "Apr.", en = "Apr" }
+may = { de = "Mai", en = "May" }
+jun = { de = "Juni", en = "Jun" }
+jul = { de = "Juli", en = "Jul" }
+aug = { de = "Aug.", en = "Aug" }
+sep = { de = "Sept.", en = "Sep" }
+oct = { de = "Okt.", en = "Oct" }
+nov = { de = "Nov.", en = "Nov" }
+dec = { de = "Dez.", en = "Dec" }
