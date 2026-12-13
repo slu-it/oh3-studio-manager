@@ -2,6 +2,7 @@
 //! sizes from the constants here.
 
 use egui::{FontId, TextStyle, vec2};
+use egui_phosphor::regular::PLUS;
 
 /// Width of the sidebar, in points.
 pub(crate) const SIDEBAR_WIDTH: f32 = 280.0;
@@ -48,6 +49,32 @@ pub(crate) fn destructive(visuals: &egui::Visuals) -> egui::Color32 {
     } else {
         egui::Color32::from_rgb(255, 59, 48)
     }
+}
+
+/// Space between a list row's leading slot (a studio's dot or the add row's plus) and its text.
+pub(crate) const SLOT_GAP: f32 = 8.0;
+
+/// A list row's leading slot starting at `left`, shared by a studio's dot and the add row's plus: as wide as the plus in
+/// button text, so the dot and the plus centre on one x and the texts after them start on one x. Returns the slot's
+/// centre (at `center_y`) and where the text after it starts.
+pub(crate) fn leading_slot(ui: &egui::Ui, left: f32, center_y: f32) -> (egui::Pos2, f32) {
+    let width = leading_slot_width(ui);
+    (egui::pos2(left + width / 2.0, center_y), left + width + SLOT_GAP)
+}
+
+/// Width of a list row's leading slot: the plus in button text.
+fn leading_slot_width(ui: &egui::Ui) -> f32 {
+    egui::WidgetText::from(PLUS)
+        .into_galley(ui, None, f32::INFINITY, TextStyle::Button)
+        .size()
+        .x
+}
+
+/// Paints the add row's plus in `color`, centred on `center`, in button text.
+pub(crate) fn plus(ui: &egui::Ui, center: egui::Pos2, color: egui::Color32) {
+    let font = TextStyle::Button.resolve(ui.style());
+    ui.painter()
+        .text(center, egui::Align2::CENTER_CENTER, PLUS, font, color);
 }
 
 /// Scrolls the enclosing scroll area to `response`'s widget when it has just gained keyboard focus, so Tab never

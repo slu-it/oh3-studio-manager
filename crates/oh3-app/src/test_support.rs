@@ -28,6 +28,14 @@ pub(crate) fn studio(n: u128, text: &str) -> Studio {
     }
 }
 
+/// [`studio`] in `color`.
+pub(crate) fn coloured(n: u128, text: &str, color: oh3_core::StudioColor) -> Studio {
+    Studio {
+        color,
+        ..studio(n, text)
+    }
+}
+
 /// The buttons labelled `label` in the sidebar, the left `SIDEBAR_WIDTH` points of the window. The content area can
 /// hold buttons of the same names (the Studios page lists the studios and has an add row), so a query over the
 /// whole window cannot tell them apart.

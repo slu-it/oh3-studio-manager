@@ -4,7 +4,7 @@ use super::*;
 use crate::store::{FailureKind, FakeWorker, StoreEvent};
 use crate::style::{MIN_TOUCH, SIDEBAR_WIDTH, SUB_ROW_HEIGHT};
 use crate::test_support::{
-    click, harness_with, has, heading, id, name, press, sidebar_button, studio, test_harness, type_text,
+    click, filled_circles, harness_with, has, heading, id, name, press, sidebar_button, studio, test_harness, type_text,
 };
 use egui::accesskit::Role;
 use egui_kittest::Harness;
@@ -69,36 +69,45 @@ fn has_text(shape: &egui::Shape, color: egui::Color32) -> bool {
     }
 }
 
-/// The painted text containing `needle`: its galley and the rect it was painted in.
-fn painted(harness: &Harness<'static, OH3App>, needle: &str) -> egui::Rect {
-    fn find(shape: &egui::Shape, needle: &str) -> Option<egui::Rect> {
-        match shape {
-            egui::Shape::Vec(shapes) => shapes.iter().find_map(|shape| find(shape, needle)),
-            egui::Shape::Text(text) if text.galley.text().contains(needle) => {
-                Some(text.galley.rect.translate(text.pos.to_vec2()))
+/// The painted texts in the sidebar that equal `text`, with the rects they were painted in.
+fn sidebar_texts(harness: &Harness<'static, OH3App>, text: &str) -> Vec<egui::Rect> {
+    crate::test_support::shapes(harness)
+        .into_iter()
+        .filter_map(|shape| match shape {
+            egui::Shape::Text(painted) if painted.galley.text() == text && painted.pos.x < SIDEBAR_WIDTH => {
+                Some(painted.galley.rect.translate(painted.pos.to_vec2()))
             }
             _ => None,
-        }
-    }
-    let found = harness
-        .output()
-        .shapes
-        .iter()
-        .find_map(|clipped| find(&clipped.shape, needle));
-    found.expect("text painted")
+        })
+        .collect()
 }
 
 #[test]
-fn the_add_rows_text_is_indented_like_a_studio_and_centred_in_the_row() {
+fn the_add_rows_text_is_indented_like_a_studio_and_its_plus_centred_on_the_dot() {
     let (mut harness, _worker) = harness_with("de", vec![studio(1, "A")]);
     click(&mut harness, "Studios");
 
     let row = sidebar_button(&harness, "Studio hinzufügen").rect();
-    let text = painted(&harness, "Studio hinzufügen");
-    let studio_text = painted(&harness, "A");
+    let text = sidebar_texts(&harness, "Studio hinzufügen");
+    let name = sidebar_texts(&harness, "A");
+    let plus = sidebar_texts(&harness, egui_phosphor::regular::PLUS);
+    let dark = harness.ctx.global_style().visuals.dark_mode;
+    let dots = filled_circles(&harness, crate::studio_colors::fill(StudioColor::Blue, dark));
 
-    assert_eq!(text.left(), studio_text.left(), "indent");
-    assert!((text.center().y - row.center().y).abs() < 1.0, "{text:?} in {row:?}");
+    assert_eq!(
+        (text.len(), name.len(), plus.len(), dots.len()),
+        (1, 1, 1, 1),
+        "{text:?} {plus:?} {dots:?}"
+    );
+    assert_eq!(text[0].left(), name[0].left(), "indent");
+    assert!(
+        (plus[0].center().x - dots[0].0.x).abs() < 0.01,
+        "plus {:?}, dot {:?}",
+        plus[0],
+        dots[0]
+    );
+    assert!((text[0].center().y - row.center().y).abs() < 1.0, "{text:?} in {row:?}");
+    assert!((plus[0].center().y - row.center().y).abs() < 1.0, "{plus:?} in {row:?}");
 }
 
 #[test]

@@ -3,13 +3,17 @@
 use super::*;
 use crate::app::OH3App;
 use crate::store::{FakeWorker, StoreEvent};
+use crate::studio_colors;
 use crate::style::{CONTENT_MARGIN, ICON_HIGHLIGHT_GAP, ROW_HEIGHT, SIDEBAR_WIDTH, SUB_ROW_HEIGHT};
 use crate::test_support::{
-    click_sidebar, filled_rects as filled, harness_with, heading, id, shapes, sidebar_button, sidebar_buttons, studio,
+    click_sidebar, coloured, filled_circles, filled_rects as filled, harness_with, heading, id, shapes, sidebar_button,
+    sidebar_buttons, studio,
 };
 use egui::accesskit::{Role, Toggled};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable};
+use egui_phosphor::regular::PLUS;
+use oh3_core::StudioColor;
 use rstest::rstest;
 
 #[rstest]
@@ -237,7 +241,7 @@ fn rect(harness: &Harness<'static, OH3App>, label: &str) -> Rect {
 }
 
 #[test]
-fn row_text_is_inset_centred_and_truncated_before_the_rows_end() {
+fn row_text_is_inset_centred_and_truncated_before_the_rows_end_also_after_a_dot() {
     let (studios, long) = a_and_long();
     let harness = studios_open(studios);
 
@@ -251,7 +255,11 @@ fn row_text_is_inset_centred_and_truncated_before_the_rows_end() {
         (overview_text.center().y - overview.center().y).abs() < 0.5,
         "{overview_text:?}"
     );
-    assert_eq!(a_text.left(), a.left() + HIGHLIGHT_INSET.x + TEXT_PADDING + SUB_INDENT);
+    // A studio's name follows the leading slot holding its colour dot.
+    assert_eq!(
+        a_text.left(),
+        a.left() + HIGHLIGHT_INSET.x + TEXT_PADDING + SUB_INDENT + slot(&harness) + 8.0
+    );
     assert!(long_galley.elided);
     // As far from the highlight's right edge as the text is from its left edge.
     let end = long_row.right() - HIGHLIGHT_INSET.x - TEXT_PADDING;
@@ -261,6 +269,54 @@ fn row_text_is_inset_centred_and_truncated_before_the_rows_end() {
         (end - BODY..=end).contains(&long_text.right()),
         "{long_text:?} ends not just before {end}"
     );
+}
+
+/// The width of the sidebar's leading slot: the add row's plus as painted.
+fn slot(harness: &Harness<'static, OH3App>) -> f32 {
+    let plus = shapes(harness).into_iter().find_map(|shape| match shape {
+        egui::Shape::Text(text) if text.galley.text() == PLUS && text.pos.x < SIDEBAR_WIDTH => {
+            Some(text.galley.size().x)
+        }
+        _ => None,
+    });
+    plus.expect("the add row's plus painted")
+}
+
+/// A 10-point dot of each studio's colour sits centred in the leading slot left of its name, centred in the row; the
+/// name starts 8 points after the slot. No other row has a dot.
+#[rstest]
+#[case::dark(egui::Theme::Dark)]
+#[case::light(egui::Theme::Light)]
+fn studio_rows_show_a_dot_of_their_colour_before_the_name(#[case] theme: egui::Theme) {
+    let mut harness = studios_open(vec![
+        coloured(1, "A", StudioColor::Red),
+        coloured(2, "B", StudioColor::Teal),
+    ]);
+    harness.ctx.set_theme(theme);
+    harness.run();
+    let dark = theme == egui::Theme::Dark;
+
+    for (label, color) in [("A", StudioColor::Red), ("B", StudioColor::Teal)] {
+        let row = rect(&harness, label);
+        let (_, text) = painted_text(&harness, |text| text == label);
+        let dots = filled_circles(&harness, studio_colors::fill(color, dark));
+        assert_eq!(dots.len(), 1, "{label}: {dots:?}");
+        let (centre, diameter) = dots[0];
+        assert_eq!(diameter, 10.0, "{label}");
+        // Centred in the leading slot (as wide as the add row's plus) at the text inset; the name 8 points after it.
+        let slot_left = row.left() + HIGHLIGHT_INSET.x + TEXT_PADDING + SUB_INDENT;
+        assert_eq!(centre.x, slot_left + slot(&harness) / 2.0, "{label}");
+        assert!(
+            (centre.y - row.center().y).abs() < 0.5,
+            "{label}: {centre:?} in {row:?}"
+        );
+        assert_eq!(text.left(), slot_left + slot(&harness) + 8.0, "{label}");
+    }
+    let sidebar_circles = shapes(&harness)
+        .into_iter()
+        .filter(|shape| matches!(shape, egui::Shape::Circle(c) if c.center.x < SIDEBAR_WIDTH))
+        .count();
+    assert_eq!(sidebar_circles, 2, "circles on rows other than the studios'");
 }
 
 #[test]
