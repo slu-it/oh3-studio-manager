@@ -37,7 +37,10 @@ Tick a box when done, or write a note under the item; notes become bug reports f
 - [ ] Optional, to see the error banner: quit, `chmod 444` the database file, start, add a studio → banner; then
       `chmod 644`.
 - [ ] Tab moves through sidebar and list and the page scrolls to follow; in the delete dialog Tab reaches Abbrechen
-      first.
+      first; in the studio sheet the order is field, Abbrechen, Speichern.
+- [ ] In German at the smallest window size (800 × 500), "Studio bearbeiten": title at the top, the name field,
+      Abbrechen and Speichern at the bottom right, nothing overlapping; clearing the name shows the hint without the
+      buttons jumping.
 
 ### Settings and window
 - [ ] After choosing a language and theme and quitting, `~/Library/Application Support/de.oh3-studios.manager/`
