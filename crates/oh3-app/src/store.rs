@@ -373,10 +373,10 @@ mod tests {
         assert_eq!(kinds, [FailureKind::Save, FailureKind::Load]);
         let texts: Vec<&str> = failures.iter().map(|failure| failure.detail.as_str()).collect();
         assert_eq!(texts.len(), 2, "{events:?}");
-        assert!(
-            texts.iter().all(|text| text.contains("no such table: studios")),
-            "{texts:?}"
-        );
+        // With foreign keys on, `delete_studio` first deletes the studio's bookings, and SQLite then names the missing
+        // parent `main.studios`.
+        assert!(texts[0].contains("no such table: main.studios"), "{texts:?}");
+        assert!(texts[1].contains("no such table: studios"), "{texts:?}");
         drop(store);
         assert_eq!(
             signals.recv_timeout(DEADLINE),

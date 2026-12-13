@@ -1,6 +1,6 @@
 //! Tests of the `studios` table: its schema, ids and the `Database` studio methods.
 
-use oh3_core::{MAX_NAME_CHARS, Studio, StudioColor, StudioId, StudioName};
+use oh3_core::{BookingDetails, MAX_NAME_CHARS, NewBooking, Studio, StudioColor, StudioId, StudioName, TimeRange};
 use rstest::rstest;
 use rusqlite::types::Value;
 
@@ -431,11 +431,31 @@ fn a_studio_added_after_a_delete_comes_last() {
     assert_eq!(db.studios().unwrap(), [b, c, d]);
 }
 
+/// 2026-03-30 08:00 to 09:00 UTC.
+fn morning() -> TimeRange {
+    TimeRange::new(
+        "2026-03-30T08:00:00Z".parse().unwrap(),
+        "2026-03-30T09:00:00Z".parse().unwrap(),
+    )
+    .unwrap()
+}
+
+fn add_booking(db: &Database, studio: StudioId) -> oh3_core::Booking {
+    db.add_booking(&NewBooking {
+        studio,
+        kind: None,
+        time: morning(),
+        details: BookingDetails::default(),
+    })
+    .unwrap()
+}
+
 #[test]
 fn deleting_an_unknown_studio_fails_and_changes_nothing() {
     let tmp = tempfile::tempdir().unwrap();
     let db = open(&tmp);
     let a = add(&db, "A");
+    let booking = add_booking(&db, a.id);
     let unknown = StudioId::new();
 
     let err = db.delete_studio(unknown).unwrap_err();
@@ -445,6 +465,23 @@ fn deleting_an_unknown_studio_fails_and_changes_nothing() {
         "{err:?}"
     );
     assert_eq!(db.studios().unwrap(), [a]);
+    assert_eq!(db.bookings_in(&morning()).unwrap(), [booking]);
+}
+
+#[test]
+fn deleting_a_studio_deletes_its_bookings_and_keeps_the_others() {
+    let tmp = tempfile::tempdir().unwrap();
+    let db = open(&tmp);
+    let (a, b) = (add(&db, "A"), add(&db, "B"));
+    add_booking(&db, a.id);
+    let kept = add_booking(&db, b.id);
+    add_booking(&db, a.id);
+
+    let result = db.delete_studio(a.id);
+
+    assert!(result.is_ok(), "{result:?}");
+    assert_eq!(db.studios().unwrap(), [b]);
+    assert_eq!(db.bookings_in(&morning()).unwrap(), [kept]);
 }
 
 #[test]
