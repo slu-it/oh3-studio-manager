@@ -4,10 +4,12 @@ use oh3_core::{Language, Navigation, Studio};
 use oh3_storage::StorageError;
 use rust_i18n::t;
 
+use crate::dialogs::Dialogs;
 use crate::pages::PageContext;
 use crate::settings::{self, Settings};
 use crate::startup::Startup;
 use crate::store::{Store, StoreCommand, StoreEvent};
+use crate::widgets::banner;
 use crate::{pages, sidebar, style};
 
 /// The application: holds the storage worker's handle and the last studio list it confirmed, and draws the main window.
@@ -16,8 +18,10 @@ pub(crate) struct OH3App {
     state: State,
     /// All studios in the user's order, as the storage worker last reported them.
     studios: Vec<Studio>,
-    /// The technical text of the last failed store command; the error banner comes in a later package.
+    /// The technical text of the last failed store command, shown in the error banner until dismissed.
     last_error: Option<String>,
+    /// The open sheet and confirmation dialog.
+    dialogs: Dialogs,
     /// The open page and the expanded sidebar section.
     navigation: Navigation,
     /// The language and theme the user picked.
@@ -77,6 +81,7 @@ impl OH3App {
             state,
             studios: Vec::new(),
             last_error: None,
+            dialogs: Dialogs::default(),
             navigation: Navigation::default(),
             settings,
             os_language,
@@ -86,17 +91,13 @@ impl OH3App {
     /// All studios in the user's order, as last confirmed by the storage worker.
     #[cfg_attr(
         not(test),
-        expect(dead_code, reason = "the studio views (next packages) read the list")
+        expect(dead_code, reason = "the Studios page (next package) reads the list")
     )]
     pub(crate) fn studios(&self) -> &[Studio] {
         &self.studios
     }
 
     /// Hands `command` to the storage worker. Without a database there is none: the command is logged and dropped.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the studio views (next packages) send commands")
-    )]
     pub(crate) fn send(&self, command: StoreCommand) {
         match &self.state {
             State::Ready(store) => store.send(command),
@@ -117,23 +118,41 @@ impl OH3App {
                             .inner_margin(egui::Margin::symmetric(0, 8))
                             .fill(style::sidebar_fill(ui.visuals())),
                     )
-                    .show(ui, |ui| sidebar::show(ui, &mut self.navigation, &self.studios));
+                    .show(ui, |ui| {
+                        sidebar::show(ui, &mut self.navigation, &self.studios, &mut self.dialogs);
+                    });
                 let before = self.settings;
                 egui::CentralPanel::default()
                     .frame(egui::Frame::central_panel(ui.style()).inner_margin(style::CONTENT_MARGIN))
                     .show(ui, |ui| {
+                        if let Some(detail) = &self.last_error
+                            && banner::show(ui, detail)
+                        {
+                            self.last_error = None;
+                        }
                         let mut cx = PageContext {
                             studios: &self.studios,
                             navigation: &mut self.navigation,
                             settings: &mut self.settings,
+                            dialogs: &mut self.dialogs,
                         };
                         pages::show(ui, &mut cx);
                     });
                 self.apply_settings_change(ui.ctx(), before);
+                self.show_dialogs(ui.ctx());
             }
             State::Failed(err) => {
                 egui::CentralPanel::default().show(ui, |ui| show_startup_error(ui, err));
             }
+        }
+    }
+
+    /// Draws the open sheet or dialog over the window and sends what the user confirmed.
+    fn show_dialogs(&mut self, ctx: &egui::Context) {
+        let mut commands = Vec::new();
+        self.dialogs.show(ctx, |command| commands.push(command));
+        for command in commands {
+            self.send(command);
         }
     }
 
@@ -213,6 +232,9 @@ fn show_startup_error(ui: &mut egui::Ui, err: &StorageError) {
         });
     });
 }
+
+#[cfg(test)]
+mod studio_tests;
 
 #[cfg(test)]
 mod tests {

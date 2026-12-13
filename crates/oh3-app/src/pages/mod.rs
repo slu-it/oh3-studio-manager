@@ -8,6 +8,7 @@ pub(crate) mod studios;
 use egui::accesskit::Role;
 use oh3_core::{Navigation, Page, Studio};
 
+use crate::dialogs::Dialogs;
 use crate::settings::Settings;
 
 /// What the pages read and change; the app builds it every frame. Pages that need more get a field here.
@@ -19,6 +20,8 @@ pub(crate) struct PageContext<'a> {
     pub(crate) navigation: &'a mut Navigation,
     /// The display settings the Configuration page edits.
     pub(crate) settings: &'a mut Settings,
+    /// The sheet and confirmation dialog a page opens.
+    pub(crate) dialogs: &'a mut Dialogs,
 }
 
 /// Draws the open page. A studio page whose studio is not in `studios` draws nothing; it cannot happen, because the
@@ -29,7 +32,7 @@ pub(crate) fn show(ui: &mut egui::Ui, cx: &mut PageContext<'_>) {
         Page::Studios => self::studios::show(ui),
         Page::Studio(id) => {
             if let Some(studio) = cx.studios.iter().find(|studio| studio.id == id) {
-                studio_detail::show(ui, studio);
+                studio_detail::show(ui, studio, cx.dialogs);
             }
         }
         Page::Configuration(tab) => configuration::show(ui, tab, cx.navigation, cx.settings),

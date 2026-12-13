@@ -10,11 +10,11 @@ use oh3_storage::{Database, StorageError};
 
 /// A change the UI asks the worker to make.
 #[derive(Debug, Clone, PartialEq)]
-#[cfg_attr(not(test), expect(dead_code, reason = "the studio views (next packages) send them"))]
 pub(crate) enum StoreCommand {
     Add(StudioName),
     Rename(StudioId, StudioName),
     Delete(StudioId),
+    #[cfg_attr(not(test), expect(dead_code, reason = "the drag reorder (a later package) sends it"))]
     Reorder(Vec<StudioId>),
 }
 

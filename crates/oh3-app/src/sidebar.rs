@@ -3,10 +3,11 @@
 
 use egui::accesskit::Role;
 use egui::{Id, Rect, Response, Sense, TextStyle, TextWrapMode, Ui, Vec2, WidgetInfo, WidgetText, pos2, vec2};
-use egui_phosphor::regular::{CARET_DOWN, CARET_RIGHT};
+use egui_phosphor::regular::{CARET_DOWN, CARET_RIGHT, PLUS};
 use oh3_core::{ConfigTab, Navigation, Page, Section, Studio, StudioId};
 use rust_i18n::t;
 
+use crate::dialogs::Dialogs;
 use crate::style::{BODY, ROW_HEIGHT, SUB_ROW_HEIGHT};
 
 /// Gap between a row's highlight and the sidebar's edges (x) and the next row's highlight (y, each side).
@@ -49,10 +50,12 @@ fn highlighted(nav: &Navigation) -> Row {
 enum Action {
     Go(Page),
     Toggle(Section),
+    /// Open the sheet for a new studio; the page stays.
+    AddStudio,
 }
 
 /// Draws the sidebar (scrolling when taller than the window) and navigates on clicks.
-pub(crate) fn show(ui: &mut Ui, nav: &mut Navigation, studios: &[Studio]) {
+pub(crate) fn show(ui: &mut Ui, nav: &mut Navigation, studios: &[Studio], dialogs: &mut Dialogs) {
     // A solid scroll bar takes its own room right of the rows; egui's default floating one lies over the rows' right
     // end and takes the clicks meant for the chevrons.
     ui.spacing_mut().scroll = egui::style::ScrollStyle::solid();
@@ -64,6 +67,7 @@ pub(crate) fn show(ui: &mut Ui, nav: &mut Navigation, studios: &[Studio]) {
         match action {
             Action::Go(page) => nav.go(page),
             Action::Toggle(section) => nav.toggle(section),
+            Action::AddStudio => dialogs.open_new(),
         }
         // Every row of this frame was drawn with the old state.
         ui.ctx().request_repaint();
@@ -97,6 +101,10 @@ fn rows(ui: &mut Ui, nav: &Navigation, studios: &[Studio]) -> Option<Action> {
             if sub_row(ui, id, studio.name.as_str(), selected == Row::Studio(studio.id)) {
                 action = Some(Action::Go(Page::Studio(studio.id)));
             }
+        }
+        let id = ui.scope_id().with("add-studio");
+        if add_row(ui, id, &t!("studio.add")) {
+            action = Some(Action::AddStudio);
         }
     }
 
@@ -148,13 +156,13 @@ fn top_row(ui: &mut Ui, key: &str, text: &str, selected: bool, expanded: Option<
     let id = ui.scope_id().with(key);
     let Some(expanded) = expanded else {
         return Clicks {
-            row: row_button(ui, id, rect, rect.right(), text, 0.0, selected),
+            row: row_button(ui, id, rect, rect.right(), text, Look::plain(0.0, selected)),
             chevron: false,
         };
     };
     let chevron_rect = Rect::from_min_max(pos2(rect.right() - CHEVRON_WIDTH, rect.top()), rect.max);
     let label_rect = Rect::from_min_max(rect.min, pos2(chevron_rect.left(), rect.bottom()));
-    let row = row_button(ui, id, label_rect, rect.right(), text, 0.0, selected);
+    let row = row_button(ui, id, label_rect, rect.right(), text, Look::plain(0.0, selected));
     let (icon, name) = chevron(expanded, text);
     let chevron = ui.interact(chevron_rect, id.with("chevron"), Sense::click());
     chevron.widget_info(|| WidgetInfo::labeled(Role::Button, ui.is_enabled(), &name));
@@ -184,13 +192,50 @@ fn top_row(ui: &mut Ui, key: &str, text: &str, selected: bool, expanded: Option<
 /// An indented submenu row as wide as the sidebar; returns whether it was clicked.
 fn sub_row(ui: &mut Ui, id: Id, text: &str, selected: bool) -> bool {
     let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), SUB_ROW_HEIGHT), Sense::hover());
-    row_button(ui, id, rect, rect.right(), text, SUB_INDENT, selected)
+    row_button(ui, id, rect, rect.right(), text, Look::plain(SUB_INDENT, selected))
+}
+
+/// The submenu row after the studios: a plus and the text in the accent colour. It is an action, never the open page,
+/// so it is never highlighted as selected; returns whether it was clicked.
+fn add_row(ui: &mut Ui, id: Id, text: &str) -> bool {
+    let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), SUB_ROW_HEIGHT), Sense::hover());
+    let look = Look {
+        indent: SUB_INDENT,
+        selected: false,
+        accent: Some((ui.visuals().hyperlink_color, PLUS)),
+    };
+    row_button(ui, id, rect, rect.right(), text, look)
+}
+
+/// How a row looks besides its text.
+#[derive(Debug, Clone, Copy)]
+struct Look {
+    /// How much further in the text starts.
+    indent: f32,
+    selected: bool,
+    /// The text's colour and an icon before it, instead of the usual text colour and no icon.
+    accent: Option<(egui::Color32, &'static str)>,
+}
+
+impl Look {
+    fn plain(indent: f32, selected: bool) -> Self {
+        Self {
+            indent,
+            selected,
+            accent: None,
+        }
+    }
 }
 
 /// The clickable part of a row (`hit`): reports itself as a button that is selected or not, highlights the whole row up
 /// to `right` when selected or hovered, and shows `text` on one line, truncated with "…" `TEXT_PADDING` before the
 /// highlight's right edge or (with a chevron) before `hit`'s right end, whichever comes first.
-fn row_button(ui: &Ui, id: Id, hit: Rect, right: f32, text: &str, indent: f32, selected: bool) -> bool {
+fn row_button(ui: &Ui, id: Id, hit: Rect, right: f32, text: &str, look: Look) -> bool {
+    let Look {
+        indent,
+        selected,
+        accent,
+    } = look;
     let response: Response = ui.interact(hit, id, Sense::click());
     response.widget_info(|| WidgetInfo::selected(Role::Button, ui.is_enabled(), selected, text));
     if ui.is_rect_visible(hit) {
@@ -203,9 +248,11 @@ fn row_button(ui: &Ui, id: Id, hit: Rect, right: f32, text: &str, indent: f32, s
         let left = hit.left() + INSET.x + TEXT_PADDING + indent;
         let end = hit.right().min(right - INSET.x) - TEXT_PADDING;
         let width = (end - left).max(0.0);
-        let galley = WidgetText::from(text).into_galley(ui, Some(TextWrapMode::Truncate), width, TextStyle::Button);
+        let shown = accent.map_or_else(|| text.to_owned(), |(_, icon)| format!("{icon}  {text}"));
+        let galley = WidgetText::from(shown).into_galley(ui, Some(TextWrapMode::Truncate), width, TextStyle::Button);
         let top = hit.center().y - galley.size().y / 2.0;
-        ui.painter().galley(pos2(left, top), galley, visuals.text_color());
+        let color = accent.map_or_else(|| visuals.text_color(), |(color, _)| color);
+        ui.painter().galley(pos2(left, top), galley, color);
     }
     response.clicked()
 }
