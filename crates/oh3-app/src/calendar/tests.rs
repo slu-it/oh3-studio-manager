@@ -193,13 +193,18 @@ pub(super) fn click<S>(harness: &mut Harness<'static, S>, label: &str) {
 
 /// Scrolls the grid by `points` (down when positive) with the mouse wheel over `at`.
 pub(super) fn wheel<S>(harness: &mut Harness<'static, S>, at: Pos2, points: f32) {
+    wheel_with(harness, at, points, egui::Modifiers::NONE);
+}
+
+/// [`wheel`] with `modifiers` held (Shift: sideways).
+pub(super) fn wheel_with<S>(harness: &mut Harness<'static, S>, at: Pos2, points: f32, modifiers: egui::Modifiers) {
     harness.hover_at(at);
     harness.run();
     harness.event(egui::Event::MouseWheel {
         unit: egui::MouseWheelUnit::Point,
         delta: vec2(0.0, -points),
         phase: egui::TouchPhase::Move,
-        modifiers: egui::Modifiers::NONE,
+        modifiers,
         source: egui::MouseWheelSource::Wheel,
     });
     for _ in 0..10 {

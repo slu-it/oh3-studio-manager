@@ -115,6 +115,27 @@ fn many_studios_keep_their_minimum_width_and_scroll_sideways() {
 }
 
 #[test]
+fn the_time_axis_stays_at_the_left_while_the_columns_scroll_sideways() {
+    let studios = (1..=10)
+        .map(|n| coloured(n, &format!("S{n}"), StudioColor::Blue))
+        .collect();
+    let mut harness = Fixture::new().mode(CalendarMode::Day).studios(studios).harness("de");
+    let first = rect_of(&harness, Role::Label, "S1");
+    let (nine, _, _) = painted_one(&harness, "09:00");
+
+    wheel_with(
+        &mut harness,
+        first.center() + vec2(0.0, 200.0),
+        300.0,
+        egui::Modifiers::SHIFT,
+    );
+
+    let moved = rect_of(&harness, Role::Label, "S2");
+    assert!(moved.left() < first.right() - 100.0, "not scrolled sideways: {moved:?}");
+    assert!((painted_one(&harness, "09:00").0.left() - nine.left()).abs() < 0.5);
+}
+
+#[test]
 fn the_grid_opens_with_nine_at_the_top_of_the_body() {
     let harness = Fixture::new().harness("de");
     let state = &harness.state().state;
