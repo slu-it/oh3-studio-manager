@@ -2,6 +2,7 @@
 
 mod app;
 mod startup;
+mod store;
 mod theme;
 
 use rust_i18n::t;
