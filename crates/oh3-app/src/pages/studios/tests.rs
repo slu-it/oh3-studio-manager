@@ -3,7 +3,7 @@
 use super::Parts;
 use crate::app::{OH3App, content_button, sidebar_button, test_harness};
 use crate::store::{FakeWorker, Store, StoreEvent};
-use crate::style::{MIN_TOUCH, ROW_HEIGHT, SIDEBAR_WIDTH, destructive, sidebar_fill};
+use crate::style::{CONTENT_MARGIN, MIN_TOUCH, ROW_HEIGHT, SIDEBAR_WIDTH, destructive, sidebar_fill};
 use egui::accesskit::Role;
 use egui::{Color32, Rect};
 use egui_kittest::Harness;
@@ -72,13 +72,15 @@ fn clicking_a_rows_name_opens_the_studio() {
     assert_eq!(heading(&harness), "B");
 }
 
-#[test]
-fn enter_on_the_focused_row_opens_the_studio() {
+#[rstest]
+#[case::enter(egui::Key::Enter)]
+#[case::space(egui::Key::Space)]
+fn a_key_on_the_focused_row_opens_the_studio(#[case] key: egui::Key) {
     let (mut harness, _worker) = page();
     content_button(&harness, "B").focus();
     harness.run();
 
-    harness.key_press(egui::Key::Enter);
+    harness.key_press(key);
     harness.run();
 
     assert_eq!(heading(&harness), "B");
@@ -217,7 +219,7 @@ fn rows_are_48_tall_and_their_buttons_at_least_44_square() {
 }
 
 #[test]
-fn a_long_name_is_truncated_on_one_line_and_keeps_clear_of_the_icons() {
+fn a_long_name_is_truncated_on_one_line_up_to_16_before_the_icons() {
     let long = "W".repeat(oh3_core::MAX_NAME_CHARS);
     let (harness, _worker) = page_with("de", vec![studio(1, &long)]);
 
@@ -240,6 +242,9 @@ fn a_long_name_is_truncated_on_one_line_and_keeps_clear_of_the_icons() {
         text.rect
     );
     assert!(name.right() <= pencil.left(), "{name:?} overlaps {pencil:?}");
+    let limit = name.right() - 16.0;
+    assert!(text.rect.right() <= limit + 0.5, "{:?} past {limit}", text.rect);
+    assert!(text.rect.right() > limit - 20.0, "{:?} far short of {limit}", text.rect);
 }
 
 #[rstest]
@@ -294,7 +299,12 @@ fn the_rows_sit_in_a_rounded_card_that_stands_out_from_the_page(#[case] which: e
     assert_eq!(corner, egui::CornerRadius::from(crate::style::CARD_CORNER));
     assert_eq!((rect.top(), rect.bottom()), (a.top(), add.bottom()), "spans the rows");
     assert!(rect.left() <= a.left() && rect.right() >= add.right(), "{rect:?}");
-    assert_ne!(sidebar_fill(&visuals), visuals.panel_fill);
+    let window = harness.ctx.content_rect();
+    // The sidebar's rows start `sidebar_left` inside the window (kittest's margin), the content area at the sidebar's
+    // right edge; the right margin is the same.
+    let sidebar_left = sidebar_button(&harness, "Übersicht").rect().left();
+    assert_eq!(rect.left() - sidebar_left, SIDEBAR_WIDTH + CONTENT_MARGIN.leftf());
+    assert_eq!(rect.right(), window.right() - sidebar_left - CONTENT_MARGIN.rightf());
 }
 
 /// The y of every horizontal separator line painted in the content area, and the x it starts at.
@@ -411,11 +421,15 @@ fn many_studios_scroll_and_the_add_row_can_be_reached() {
     harness.run_steps(30); // the scroll animates
 
     let after = content_button(&harness, "Studio hinzufügen").rect();
-    assert!(
-        after.bottom() <= window.bottom() + 0.5,
-        "{after:?} still below {window:?}"
-    );
+    // Scrolled to the end, the last row ends one content margin above the window's bottom (kittest's own margin
+    // of the window's edge included).
+    let margin = sidebar_button(&harness, "Übersicht").rect().left();
+    let end = window.bottom() - margin - CONTENT_MARGIN.bottomf();
+    assert!((after.bottom() - end).abs() < 0.5, "{after:?} does not end at {end}");
     assert!(after.top() >= window.top());
+    content_button(&harness, "Studio hinzufügen").click();
+    harness.run();
+    assert!(has(&harness, "Neues Studio"), "the add row did not react");
 }
 
 #[test]
@@ -450,25 +464,9 @@ fn the_name_starts_16_in_and_is_centred_in_its_row() {
 }
 
 #[test]
-fn a_long_name_fills_its_area_up_to_16_before_the_icons() {
-    let long = "W".repeat(oh3_core::MAX_NAME_CHARS);
-    let (harness, _worker) = page_with("de", vec![studio(1, &long)]);
-
-    let area = content_button(&harness, &long).rect();
-    let text = content_texts(&harness)
-        .into_iter()
-        .find(|t| t.text.starts_with('W'))
-        .unwrap();
-
-    let limit = area.right() - 16.0;
-    assert!(text.rect.right() <= limit + 0.5, "{:?} past {limit}", text.rect);
-    assert!(text.rect.right() > limit - 20.0, "{:?} far short of {limit}", text.rect);
-}
-
-#[test]
 fn the_add_rows_text_starts_16_in_is_centred_and_truncated_16_before_the_end() {
     let (mut harness, _worker) = page();
-    harness.set_size(egui::vec2(SIDEBAR_WIDTH + 24.0 + 110.0, 600.0));
+    harness.set_size(egui::vec2(SIDEBAR_WIDTH + CONTENT_MARGIN.leftf() + 110.0, 600.0));
     harness.run();
 
     let row = content_button(&harness, "Studio hinzufügen").rect();
@@ -484,4 +482,55 @@ fn the_add_rows_text_starts_16_in_is_centred_and_truncated_16_before_the_end() {
     assert!(text.shown.ends_with('…'), "{}", text.shown);
     assert!(text.rect.right() <= limit + 0.5, "{:?} past {limit}", text.rect);
     assert!(text.rect.right() > limit - 20.0, "{:?} far short of {limit}", text.rect);
+}
+
+#[rstest]
+#[case::name("A")]
+#[case::pencil("A bearbeiten")]
+#[case::trash("A löschen")]
+#[case::add("Studio hinzufügen")]
+fn a_focused_button_is_highlighted(#[case] label: &str) {
+    let (mut harness, _worker) = page();
+    let fill = egui::Visuals::dark().widgets.active.weak_bg_fill;
+    harness.remove_cursor();
+    harness.run();
+    assert_eq!(filled(&harness, fill), Vec::new(), "highlighted unfocused");
+
+    content_button(&harness, label).focus();
+    harness.run();
+
+    let highlights = filled(&harness, fill);
+    let button = content_button(&harness, label).rect();
+    assert_eq!(highlights.len(), 1, "{highlights:?}");
+    assert!(
+        button.contains_rect(highlights[0].0),
+        "{:?} not inside {button:?}",
+        highlights[0].0
+    );
+}
+
+#[test]
+fn tabbing_down_the_list_scrolls_the_focused_button_into_view() {
+    let studios = (1..=40).map(|i| studio(i, &format!("Studio {i}"))).collect();
+    let (mut harness, _worker) = page_with("de", studios);
+    let window = harness.ctx.content_rect();
+    content_button(&harness, "Studio 1").focus();
+    harness.run();
+
+    // Three stops per row: well below the 600-point window.
+    for _ in 0..45 {
+        harness.key_press(egui::Key::Tab);
+        harness.run_steps(10); // the scroll animates
+    }
+
+    let focused = harness
+        .query_all_by_role(Role::Button)
+        .find(|node| node.accesskit_node().is_focused())
+        .expect("a focused button");
+    let rect = focused.rect();
+    assert!(
+        rect.top() >= window.top() && rect.bottom() <= window.bottom(),
+        "{rect:?} outside {window:?}"
+    );
+    assert!(rect.top() > 100.0, "{rect:?}: nothing scrolled?");
 }

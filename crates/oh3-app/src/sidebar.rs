@@ -8,7 +8,7 @@ use oh3_core::{ConfigTab, Navigation, Page, Section, Studio, StudioId};
 use rust_i18n::t;
 
 use crate::dialogs::Dialogs;
-use crate::style::{BODY, HIGHLIGHT_CORNER, HIGHLIGHT_INSET, ROW_HEIGHT, SUB_ROW_HEIGHT};
+use crate::style::{BODY, HIGHLIGHT_CORNER, HIGHLIGHT_INSET, ROW_HEIGHT, SUB_ROW_HEIGHT, keep_focus_in_view};
 
 /// Space between the highlight's left edge and the text, and between the text and the chevron.
 const TEXT_PADDING: f32 = 12.0;
@@ -162,6 +162,7 @@ fn top_row(ui: &mut Ui, key: &str, text: &str, selected: bool, expanded: Option<
     let (icon, name) = chevron(expanded, text);
     let chevron = ui.interact(chevron_rect, id.with("chevron"), Sense::click());
     chevron.widget_info(|| WidgetInfo::labeled(Role::Button, ui.is_enabled(), &name));
+    keep_focus_in_view(&chevron);
     if ui.is_rect_visible(chevron_rect) {
         let visuals = ui.style().interact_selectable(&chevron, selected);
         // Inside the row's highlight, which ends `HIGHLIGHT_INSET.x` before the sidebar's edge.
@@ -236,6 +237,7 @@ fn row_button(ui: &Ui, id: Id, hit: Rect, right: f32, text: &str, look: Look) ->
     } = look;
     let response: Response = ui.interact(hit, id, Sense::click());
     response.widget_info(|| WidgetInfo::selected(Role::Button, ui.is_enabled(), selected, text));
+    keep_focus_in_view(&response);
     if ui.is_rect_visible(hit) {
         let visuals = ui.style().interact_selectable(&response, selected);
         let row = Rect::from_min_max(hit.min, pos2(right, hit.bottom()));

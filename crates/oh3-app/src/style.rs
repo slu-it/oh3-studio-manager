@@ -47,6 +47,14 @@ pub(crate) fn destructive(visuals: &egui::Visuals) -> egui::Color32 {
     }
 }
 
+/// Scrolls the enclosing scroll area to `response`'s widget when it has just gained keyboard focus, so Tab never
+/// moves the focus out of view.
+pub(crate) fn keep_focus_in_view(response: &egui::Response) {
+    if response.gained_focus() {
+        response.scroll_to_me(None);
+    }
+}
+
 /// Applies the touch-ready style to both themes and installs the Phosphor icon font. Called once at startup; view
 /// tests call it the same way.
 pub(crate) fn apply(ctx: &egui::Context) {

@@ -365,6 +365,28 @@ fn the_sidebar_scrolls_when_its_rows_are_taller_than_the_window() {
     assert!(last.bottom() <= 600.0, "{last:?}");
 }
 
+#[test]
+fn tabbing_down_the_sidebar_scrolls_the_focused_row_into_view() {
+    let mut harness = studios_open((1..=30).map(|id| studio(id, &format!("S{id}"))).collect());
+    sidebar_button(&harness, "Übersicht").focus();
+    harness.run();
+
+    // Overview, Studios, its chevron, then the studio rows: the 30th is far below the 600-point window.
+    for _ in 0..33 {
+        harness.key_press(egui::Key::Tab);
+        harness.run_steps(10); // the scroll animates
+    }
+
+    let focused = harness
+        .query_all_by_role(Role::Button)
+        .find(|node| node.accesskit_node().is_focused())
+        .expect("a focused button");
+    let rect = focused.rect();
+    assert!(rect.top() >= 0.0 && rect.bottom() <= 600.0, "{rect:?}");
+    assert!(rect.center().x < SIDEBAR_WIDTH, "{rect:?} not in the sidebar");
+    assert!(rect.top() > 300.0, "{rect:?}: nothing scrolled?");
+}
+
 /// Clicks with the primary button at `pos`, the pointer having moved there first.
 fn click_at(harness: &mut Harness<'static, OH3App>, pos: egui::Pos2) {
     harness.event(egui::Event::PointerMoved(pos));

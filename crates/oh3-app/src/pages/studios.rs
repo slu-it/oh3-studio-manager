@@ -9,7 +9,8 @@ use rust_i18n::t;
 
 use crate::dialogs::Dialogs;
 use crate::style::{
-    BODY, CARD_CORNER, HIGHLIGHT_CORNER, HIGHLIGHT_INSET, MIN_TOUCH, ROW_HEIGHT, destructive, sidebar_fill,
+    BODY, CARD_CORNER, HIGHLIGHT_CORNER, HIGHLIGHT_INSET, MIN_TOUCH, ROW_HEIGHT, destructive, keep_focus_in_view,
+    sidebar_fill,
 };
 
 /// Space between the row's left edge and the text, and the separator's inset (as in iOS, it starts at the text).
@@ -129,6 +130,7 @@ fn studio_row(ui: &mut egui::Ui, studio: &Studio, row: Rect) -> Option<RowAction
 fn name_area(ui: &egui::Ui, id: Id, rect: Rect, name: &str) -> bool {
     let response = ui.interact(rect, id, Sense::click());
     response.widget_info(|| WidgetInfo::labeled(Role::Button, ui.is_enabled(), name));
+    keep_focus_in_view(&response);
     if ui.is_rect_visible(rect) {
         let visuals = ui.style().interact(&response);
         if response.hovered() || response.has_focus() {
@@ -149,6 +151,7 @@ fn name_area(ui: &egui::Ui, id: Id, rect: Rect, name: &str) -> bool {
 fn icon_button(ui: &egui::Ui, id: Id, rect: Rect, icon: &str, color: Option<egui::Color32>, label: &str) -> bool {
     let response = ui.interact(rect, id, Sense::click());
     response.widget_info(|| WidgetInfo::labeled(Role::Button, ui.is_enabled(), label));
+    keep_focus_in_view(&response);
     if ui.is_rect_visible(rect) {
         let visuals = ui.style().interact(&response);
         if response.hovered() || response.has_focus() {
@@ -171,6 +174,7 @@ fn add_row(ui: &egui::Ui, row: Rect) -> bool {
     let id = ui.scope_id().with("add studio");
     let response = ui.interact(row, id, Sense::click());
     response.widget_info(|| WidgetInfo::labeled(Role::Button, ui.is_enabled(), &*text));
+    keep_focus_in_view(&response);
     if ui.is_rect_visible(row) {
         if response.hovered() || response.has_focus() {
             let hover = ui.style().interact(&response).weak_bg_fill;
