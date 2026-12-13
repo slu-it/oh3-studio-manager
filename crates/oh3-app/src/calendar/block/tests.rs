@@ -1,0 +1,112 @@
+//! Tests of a block's text, name and stripes.
+
+use super::*;
+use oh3_core::RawDetails;
+use rstest::rstest;
+
+fn details(title: &str, customer: &str) -> BookingDetails {
+    BookingDetails::parse(&RawDetails {
+        title: title.to_owned(),
+        customer_name: customer.to_owned(),
+        ..RawDetails::default()
+    })
+    .unwrap()
+}
+
+#[rstest]
+#[case::title_first("Shooting", "Anna", Some("Shooting"))]
+#[case::else_the_customer("", "Anna", Some("Anna"))]
+#[case::else_nothing("", "", None)]
+fn the_main_text_is_the_title_else_the_customer(
+    #[case] title: &str,
+    #[case] customer: &str,
+    #[case] expected: Option<&str>,
+) {
+    assert_eq!(main_text(&details(title, customer)), expected);
+}
+
+#[rstest]
+#[case::typed("de", Some("Shooting"), Some("Event"), "Shooting, 10:00–12:00, Studio A, Event")]
+#[case::untyped("de", Some("Anna"), None, "Anna, 10:00–12:00, Studio A")]
+#[case::german_without_text("de", None, None, "Termin, 10:00–12:00, Studio A")]
+#[case::english_without_text("en", None, Some("Event"), "Booking, 10:00–12:00, Studio A, Event")]
+fn the_accessible_name_lists_text_time_studio_and_type(
+    #[case] locale: &str,
+    #[case] main: Option<&str>,
+    #[case] kind: Option<&str>,
+    #[case] expected: &str,
+) {
+    // nextest runs every test in its own process, so setting the global locale here cannot leak into other tests.
+    rust_i18n::set_locale(locale);
+
+    assert_eq!(accessible_label(main, "10:00–12:00", "Studio A", kind), expected);
+}
+
+/// Whether `point` lies in `rect` with corners rounded by `radius`: within `radius` of the rect shrunk by it.
+fn in_rounded(rect: Rect, radius: f32, point: Pos2) -> bool {
+    let core = rect.shrink(radius);
+    let nearest = point.clamp(core.min, core.max);
+    point.distance(nearest) <= radius
+}
+
+#[rstest]
+#[case::small_block(Rect::from_min_max(pos2(10.0, 20.0), pos2(110.0, 60.0)))]
+#[case::short_block(Rect::from_min_max(pos2(0.0, 0.0), pos2(30.0, 12.0)))]
+fn the_stripes_clip_keeps_its_corners_inside_the_rounded_block(#[case] rect: Rect) {
+    let (radius, width) = (4.0, 3.0);
+
+    let clip = stripe_clip(rect, radius, width);
+
+    for corner in [
+        clip.left_top(),
+        clip.right_top(),
+        clip.left_bottom(),
+        clip.right_bottom(),
+    ] {
+        assert!(
+            in_rounded(rect, radius, corner),
+            "{corner:?} of {clip:?} outside {rect:?}"
+        );
+    }
+    // As large as that allows: r·(1 − 1/√2) + width/2 in from every side.
+    let inset = radius * (1.0 - std::f32::consts::FRAC_1_SQRT_2) + width / 2.0;
+    assert!((clip.left() - rect.left() - inset).abs() < 1e-4, "{clip:?}");
+    assert!((rect.bottom() - clip.bottom() - inset).abs() < 1e-4, "{clip:?}");
+}
+
+#[test]
+fn stripes_rise_at_45_degrees_spacing_apart_and_cover_the_block() {
+    let rect = Rect::from_min_max(pos2(10.0, 20.0), pos2(110.0, 60.0));
+    let step = 8.0 * std::f32::consts::SQRT_2;
+
+    let lines = stripes(rect, 8.0);
+
+    assert!(!lines.is_empty());
+    // A line rising at 45° keeps x + y; consecutive lines differ in it by the spacing times √2.
+    let sums: Vec<f32> = lines.iter().map(|[start, _]| start.x + start.y).collect();
+    for [start, end] in &lines {
+        assert!((end.x - start.x - rect.height()).abs() < 1e-3, "{start:?} {end:?}");
+        assert!((start.y - end.y - rect.height()).abs() < 1e-3, "{start:?} {end:?}");
+    }
+    for pair in sums.windows(2) {
+        assert!((pair[1] - pair[0] - step).abs() < 1e-3, "{sums:?}");
+    }
+    assert!(
+        sums[0] <= rect.left() + rect.top(),
+        "starts after the top left corner: {sums:?}"
+    );
+    assert!(
+        sums[sums.len() - 1] + step > rect.right() + rect.bottom(),
+        "ends before the bottom right corner: {sums:?}"
+    );
+}
+
+#[test]
+fn the_stripe_colour_is_a_quarter_toward_the_mark() {
+    let fill = Color32::from_rgb(0, 100, 200);
+
+    assert_eq!(
+        stripe_color(fill, Color32::WHITE),
+        fill.lerp_to_gamma(Color32::WHITE, 0.25)
+    );
+}

@@ -122,7 +122,7 @@ week_two_years = { de = "KW %{week} Â· %{first}. %{first_month} %{first_year} â€
 day_header = { de = "%{weekday} %{day}.%{month}.", en = "%{weekday} %{day} %{month_name}" }
 # A block's accessible name: main text, time, studio and, for a typed booking, the type.
 block = { de = "%{text}, %{time}, %{studio}", en = "%{text}, %{time}, %{studio}" }
-block_typed = { de = "%{text}, %{time}, %{studio}, %{type}", en = "%{text}, %{time}, %{studio}, %{type}" }
+block_typed = { de = "%{text}, %{time}, %{studio}, %{kind}", en = "%{text}, %{time}, %{studio}, %{kind}" }
 
 [calendar.weekday]
 mon = { de = "Montag", en = "Monday" }
