@@ -3,6 +3,21 @@
 Checks and decisions only the user can do (macOS, packaging, signing, real hardware). Newest section first.
 Tick a box when done, or write a note under the item; notes become bug reports for the next round.
 
+## 2026-12-13 — Studio colours round
+
+- [ ] An existing database from the studios round opens and every studio shows a blue dot (migration 2).
+- [ ] Colours on Retina in both themes: the eight swatches in the sheet, the dots in the sidebar, the Studios list
+      and the detail title. Red vs pink and teal vs blue told apart at a glance. The yellow dot is faint on the light
+      background (seen in the sandbox): acceptable, or should yellow be darker in the light theme?
+- [ ] The white check on dark-theme green, teal and orange is readable (only about 2:1 contrast); near-black on
+      yellow.
+- [ ] A blue dot on the blue sidebar selection is still visible.
+- [ ] Tab through the sheet: the focused swatch's highlight is faint in the dark theme (seen in the sandbox): visible
+      enough?
+- [ ] The dot and the plus of "Studio hinzufügen" line up, and the texts after them start on one line, in the
+      sidebar and the list.
+- [ ] VoiceOver reads the swatches as radio buttons with the colour name ("Blau") and their selected state.
+
 ## 2026-12-13 — Studios round (app shell, Configuration, studios)
 
 ### First: remove studio data from before the UUID change
@@ -27,7 +42,8 @@ Tick a box when done, or write a note under the item; notes become bug reports f
       fit.
 
 ### Studios
-- [ ] Add, rename and delete a studio; the sidebar follows; deleting the open studio returns to the Studios page.
+- [ ] Add, rename (and recolour) and delete a studio; the sidebar follows; deleting the open studio returns to the
+      Studios page.
 - [ ] Drag a studio by its grip with the trackpad: the open/closed hand cursor, the blue line, the dimmed row; the
       order stays after a restart. Cmd-Tab away mid-drag, come back, click elsewhere: nothing moves.
 - [ ] In the sheet: Enter saves and Escape cancels, also with a dead key pending (e.g. `´` then Enter) and with an
@@ -37,10 +53,11 @@ Tick a box when done, or write a note under the item; notes become bug reports f
 - [ ] Optional, to see the error banner: quit, `chmod 444` the database file, start, add a studio → banner; then
       `chmod 644`.
 - [ ] Tab moves through sidebar and list and the page scrolls to follow; in the delete dialog Tab reaches Abbrechen
-      first; in the studio sheet the order is field, Abbrechen, Speichern.
+      first; in the studio sheet the order is field, the eight colour swatches, Abbrechen, Speichern (changed by
+      the colour round).
 - [ ] In German at the smallest window size (800 × 500), "Studio bearbeiten": title at the top, the name field,
-      Abbrechen and Speichern at the bottom right, nothing overlapping; clearing the name shows the hint without the
-      buttons jumping.
+      the "Farbe" swatch row (it may wrap), Abbrechen and Speichern at the bottom right, nothing overlapping;
+      clearing the name shows the hint without the buttons jumping.
 
 ### Settings and window
 - [ ] After choosing a language and theme and quitting, `~/Library/Application Support/de.oh3-studios.manager/`
