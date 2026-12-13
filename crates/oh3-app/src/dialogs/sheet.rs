@@ -8,6 +8,7 @@ use super::Step;
 use super::buttons::{Choice, Look, button_row};
 use crate::store::StoreCommand;
 use crate::style::MIN_TOUCH;
+use crate::widgets::swatches::swatches;
 
 /// The sheet's width on a wide window, in points.
 const WIDTH: f32 = 480.0;
@@ -77,11 +78,14 @@ impl Sheet {
         };
         let mut step = Step::Open;
 
+        // Read before any widget runs: Enter in the field ends its focus within this frame.
+        let field_id = Id::unique(("studio_name", self.opening));
+        let focused = ui.memory(egui::Memory::focused);
         ui.label(RichText::new(title).heading().strong());
         let label = ui.label(t!("studio.name"));
         let field = ui.add(
             TextEdit::singleline(&mut self.text)
-                .id(Id::unique(("studio_name", self.opening)))
+                .id(field_id)
                 .char_limit(oh3_core::MAX_NAME_CHARS)
                 .desired_width(f32::INFINITY)
                 .min_size(vec2(0.0, MIN_TOUCH))
@@ -93,9 +97,10 @@ impl Sheet {
         if opening {
             field.request_focus();
         }
-        // Enter saves whatever has focus (the field, which it unfocuses, or nothing, e.g. after a click on the backdrop).
-        // With a button focused the button's own click comes first below and closes the sheet its way.
-        let enter = !opening && ui.input(|input| input.key_pressed(Key::Enter));
+        // Enter saves only when the field or nothing (e.g. after a click on the backdrop) had the focus at the start of
+        // the frame. Enter on a focused swatch only picks it; on Cancel or Save it presses that button.
+        let enter =
+            !opening && focused.is_none_or(|id| id == field_id) && ui.input(|input| input.key_pressed(Key::Enter));
         let outcome = save_outcome(&self.mode, &self.text, self.color);
         let valid = outcome != SaveOutcome::Invalid;
         // The hint's line stays reserved while the name is valid, so the sheet does not change height (and the buttons do
@@ -106,6 +111,12 @@ impl Sheet {
             ui.allocate_space(vec2(0.0, galley.size().y));
         } else {
             ui.label(hint);
+        }
+
+        // Picking only changes the sheet's choice; it is stored with Save, and Cancel and Escape drop it.
+        ui.label(t!("studio.color"));
+        if let Some(color) = swatches(ui, Id::unique(("studio_color", self.opening)), self.color) {
+            self.color = color;
         }
 
         ui.add_space(ui.spacing().item_spacing.y);

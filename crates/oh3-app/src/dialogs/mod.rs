@@ -2,7 +2,11 @@
 
 mod buttons;
 mod confirm;
+#[cfg(test)]
+mod confirm_tests;
 mod sheet;
+#[cfg(test)]
+mod sheet_color_tests;
 #[cfg(test)]
 mod tests;
 

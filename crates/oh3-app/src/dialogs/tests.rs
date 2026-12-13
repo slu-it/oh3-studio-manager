@@ -2,23 +2,27 @@
 
 use super::*;
 use crate::style;
-use crate::test_support::{click_button, id, name, press, shapes, studio, type_text};
+use crate::test_support::{click_button, id, name, press, studio, type_text};
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable};
 use oh3_core::StudioColor;
 
-struct Fixture {
-    dialogs: Dialogs,
-    sent: Vec<StoreCommand>,
+pub(super) struct Fixture {
+    pub(super) dialogs: Dialogs,
+    pub(super) sent: Vec<StoreCommand>,
 }
 
 // nextest runs every test in its own process, so setting the global locale here cannot leak into other tests.
-fn harness(locale: &str, open: impl FnOnce(&mut Dialogs)) -> Harness<'static, Fixture> {
+pub(super) fn harness(locale: &str, open: impl FnOnce(&mut Dialogs)) -> Harness<'static, Fixture> {
     harness_sized(locale, egui::vec2(800.0, 600.0), open)
 }
 
-fn harness_sized(locale: &str, size: egui::Vec2, open: impl FnOnce(&mut Dialogs)) -> Harness<'static, Fixture> {
+pub(super) fn harness_sized(
+    locale: &str,
+    size: egui::Vec2,
+    open: impl FnOnce(&mut Dialogs),
+) -> Harness<'static, Fixture> {
     rust_i18n::set_locale(locale);
     let mut dialogs = Dialogs::default();
     open(&mut dialogs);
@@ -40,11 +44,11 @@ fn harness_sized(locale: &str, size: egui::Vec2, open: impl FnOnce(&mut Dialogs)
     harness
 }
 
-fn new_sheet() -> Harness<'static, Fixture> {
+pub(super) fn new_sheet() -> Harness<'static, Fixture> {
     harness("de", Dialogs::open_new)
 }
 
-fn is_open(harness: &Harness<'static, Fixture>, title: &str) -> bool {
+pub(super) fn is_open(harness: &Harness<'static, Fixture>, title: &str) -> bool {
     harness.query_by_label(title).is_some()
 }
 
@@ -209,7 +213,7 @@ fn editing_starts_with_the_current_name_and_renames_when_changed() {
 }
 
 /// Studio A (7) in `color`.
-fn studio_in(color: StudioColor) -> oh3_core::Studio {
+pub(super) fn studio_in(color: StudioColor) -> oh3_core::Studio {
     oh3_core::Studio {
         color,
         ..studio(7, "Studio A")
@@ -236,6 +240,28 @@ fn the_sheet_speaks_english() {
     harness.get_by_role_and_label(Role::Button, "Save");
     harness.get_by_role_and_label(Role::Button, "Cancel");
     harness.get_by_label("Please enter a name");
+    harness.get_by_label("Colour");
+    assert_eq!(
+        swatch_names(&harness),
+        ["Red", "Orange", "Yellow", "Green", "Teal", "Blue", "Purple", "Pink"]
+    );
+}
+
+/// The swatches' accessible names, in focus order.
+pub(super) fn swatch_names(harness: &Harness<'static, Fixture>) -> Vec<String> {
+    harness
+        .query_all_by_role(Role::RadioButton)
+        .map(|node| node.accesskit_node().label().unwrap_or_default())
+        .collect()
+}
+
+/// The accessible name of the widget with the keyboard focus.
+// The method path clippy suggests is not general enough over the node's lifetime and does not compile.
+#[allow(clippy::redundant_closure_for_method_calls)]
+pub(super) fn focused(harness: &Harness<'static, Fixture>) -> Option<String> {
+    harness
+        .query_by(|node| node.is_focused())
+        .map(|node| node.accesskit_node().label().unwrap_or_default())
 }
 
 #[test]
@@ -248,148 +274,6 @@ fn the_buttons_and_the_field_are_touch_sized() {
     }
     let field = harness.get_by_role(Role::TextInput).rect();
     assert!(field.height() >= style::MIN_TOUCH, "field: {field:?}");
-}
-
-fn asking() -> Harness<'static, Fixture> {
-    harness("de", |d| d.ask_delete(&studio(7, "Studio A")))
-}
-
-const DELETE_TITLE: &str = "Studio löschen?";
-
-/// The colour `text` was painted in.
-fn text_color(harness: &Harness<'static, Fixture>, text: &str) -> egui::Color32 {
-    let found = shapes(harness).into_iter().find_map(|shape| match shape {
-        egui::Shape::Text(t) if t.galley.text() == text => Some(t.galley.job.sections[0].format.color),
-        _ => None,
-    });
-    found.unwrap_or_else(|| panic!("{text} not painted"))
-}
-
-#[test]
-fn the_dialog_names_the_studio_and_warns_it_cannot_be_undone() {
-    let harness = asking();
-
-    assert!(is_open(&harness, DELETE_TITLE), "title");
-    harness.get_by_label("„Studio A“ wird endgültig gelöscht. Das kann nicht rückgängig gemacht werden.");
-}
-
-#[test]
-fn deleting_sends_the_delete_command_and_closes_the_dialog() {
-    let mut harness = asking();
-
-    click_button(&mut harness, "Löschen");
-
-    assert_eq!(harness.state().sent, [StoreCommand::Delete(id(7))]);
-    assert!(!is_open(&harness, DELETE_TITLE), "still open");
-}
-
-#[test]
-fn escape_closes_the_dialog_without_a_command() {
-    let mut harness = asking();
-
-    press(&mut harness, egui::Key::Escape);
-
-    assert!(!is_open(&harness, DELETE_TITLE), "still open");
-    assert_eq!(harness.state().sent, Vec::new());
-}
-
-#[test]
-fn the_cancel_button_closes_the_dialog_without_a_command() {
-    let mut harness = asking();
-
-    click_button(&mut harness, "Abbrechen");
-
-    assert!(!is_open(&harness, DELETE_TITLE), "still open");
-    assert_eq!(harness.state().sent, Vec::new());
-}
-
-#[test]
-fn enter_does_nothing_because_no_button_has_focus() {
-    let mut harness = asking();
-
-    press(&mut harness, egui::Key::Enter);
-
-    assert_eq!(harness.state().sent, Vec::new());
-    assert!(is_open(&harness, DELETE_TITLE), "closed");
-}
-
-#[test]
-fn a_click_outside_the_dialog_keeps_it_open() {
-    let mut harness = asking();
-    let corner = egui::pos2(5.0, 5.0);
-
-    harness.hover_at(corner);
-    for pressed in [true, false] {
-        harness.event(egui::Event::PointerButton {
-            pos: corner,
-            button: egui::PointerButton::Primary,
-            pressed,
-            modifiers: egui::Modifiers::NONE,
-        });
-    }
-    harness.run();
-
-    assert!(is_open(&harness, DELETE_TITLE), "closed");
-    assert_eq!(harness.state().sent, Vec::new());
-}
-
-#[test]
-fn cancel_is_emphasised() {
-    let harness = asking();
-    let visuals = egui::Visuals::dark();
-
-    let cancel = harness.get_by_role_and_label(Role::Button, "Abbrechen").rect();
-    let emphasised = shapes(&harness).into_iter().any(|shape| {
-        matches!(shape, egui::Shape::Rect(rect) if rect.fill == visuals.selection.bg_fill && rect.rect.contains_rect(cancel.shrink(2.0)))
-    });
-    assert!(emphasised, "no emphasised fill behind Cancel");
-}
-
-#[rstest::rstest]
-#[case::dark(egui::Theme::Dark)]
-#[case::light(egui::Theme::Light)]
-fn delete_is_in_the_destructive_colour(#[case] theme: egui::Theme) {
-    let mut harness = asking();
-    harness.ctx.set_theme(theme);
-    harness.run();
-
-    assert_eq!(
-        text_color(&harness, "Löschen"),
-        style::destructive(&harness.ctx.style_of(theme).visuals)
-    );
-}
-
-#[rstest::rstest]
-fn the_dialog_buttons_are_touch_sized_and_right_aligned_delete_last(
-    #[values(("de", "Abbrechen", "Löschen", DELETE_TITLE, "„Studio A“ wird endgültig gelöscht. Das kann nicht rückgängig gemacht werden."), ("en", "Cancel", "Delete", "Delete studio?", "\"Studio A\" will be deleted permanently. This cannot be undone."))]
-    texts: (&str, &str, &str, &str, &str),
-    #[values(egui::vec2(800.0, 500.0), egui::vec2(1200.0, 800.0))] size: egui::Vec2,
-) {
-    let (locale, cancel, delete, title, text) = texts;
-    let harness = harness_sized(locale, size, |d| d.ask_delete(&studio(7, "Studio A")));
-
-    let title = harness.get_by_label(title).rect();
-    let text = harness.get_by_label(text).rect();
-    let cancel = harness.get_by_role_and_label(Role::Button, cancel).rect();
-    let delete = harness.get_by_role_and_label(Role::Button, delete).rect();
-    let centre = size.x / 2.0;
-    assert_button_row(cancel, delete, text, centre - 180.0, centre + 180.0);
-    assert_disjoint(&[("title", title), ("text", text), ("Cancel", cancel), ("Delete", delete)]);
-    assert!(
-        cancel.width() >= 128.0 && delete.width() >= 128.0,
-        "{cancel:?} {delete:?}"
-    );
-    assert!(cancel.height() >= style::MIN_TOUCH && delete.height() >= style::MIN_TOUCH);
-}
-
-#[test]
-fn the_dialog_speaks_english() {
-    let harness = harness("en", |d| d.ask_delete(&studio(7, "Studio A")));
-
-    harness.get_by_label("Delete studio?");
-    harness.get_by_label("\"Studio A\" will be deleted permanently. This cannot be undone.");
-    harness.get_by_role_and_label(Role::Button, "Delete");
-    harness.get_by_role_and_label(Role::Button, "Cancel");
 }
 
 /// Where the sheet's and the dialog's content ends on the right: the window's middle plus half the modal's width, less
@@ -406,14 +290,6 @@ fn the_sheet_is_480_wide_or_narrower_in_a_narrow_window() {
     // 400 less 16 on each side, less the padding (the two buttons need 264, so 300 would be too narrow for them).
     assert!((field(&narrow).width() - 328.0).abs() < 1.0, "{:?}", field(&narrow));
     assert!((save(&narrow).right() - 364.0).abs() < 1.0, "{:?}", save(&narrow));
-}
-
-#[test]
-fn the_dialog_is_400_wide() {
-    let harness = asking();
-
-    let delete = harness.get_by_role_and_label(Role::Button, "Löschen").rect();
-    assert!((delete.right() - 580.0).abs() < 1.0, "{delete:?}");
 }
 
 #[test]
@@ -441,23 +317,8 @@ fn text_and_enter_in_one_frame_save_what_was_typed() {
     );
 }
 
-#[test]
-fn tab_then_enter_cancels_because_cancel_is_first_in_focus_order() {
-    let mut harness = asking();
-
-    press(&mut harness, egui::Key::Tab);
-    assert!(
-        harness.get_by_role_and_label(Role::Button, "Abbrechen").is_focused(),
-        "Cancel not focused"
-    );
-    press(&mut harness, egui::Key::Enter);
-
-    assert_eq!(harness.state().sent, Vec::new());
-    assert!(!is_open(&harness, DELETE_TITLE), "Enter on Cancel should close it");
-}
-
 /// Asserts that no two of the named rects overlap.
-fn assert_disjoint(rects: &[(&str, egui::Rect)]) {
+pub(super) fn assert_disjoint(rects: &[(&str, egui::Rect)]) {
     for (i, (a_name, a)) in rects.iter().enumerate() {
         for (b_name, b) in &rects[i + 1..] {
             assert!(!a.intersects(*b), "{a_name} {a:?} overlaps {b_name} {b:?}");
@@ -466,7 +327,7 @@ fn assert_disjoint(rects: &[(&str, egui::Rect)]) {
 }
 
 /// Asserts that the buttons sit right-aligned in one row under `above`, inside `[left, right]`, Cancel left of the action.
-fn assert_button_row(cancel: egui::Rect, action: egui::Rect, above: egui::Rect, left: f32, right: f32) {
+pub(super) fn assert_button_row(cancel: egui::Rect, action: egui::Rect, above: egui::Rect, left: f32, right: f32) {
     assert!(
         above.bottom() <= cancel.top() && above.bottom() <= action.top(),
         "row not below {above:?}"
@@ -528,49 +389,6 @@ fn the_sheet_has_the_title_on_top_and_the_buttons_right_at_the_end(
 }
 
 #[test]
-fn a_button_with_a_long_label_grows_instead_of_sticking_out() {
-    rust_i18n::set_locale("en");
-    let mut harness = Harness::builder()
-        .with_size(egui::vec2(800.0, 300.0))
-        .with_context_setup(style::apply)
-        .build_ui(|ui| {
-            ui.set_width(500.0);
-            let cancel = buttons::Choice::new("Cancel", buttons::Look::Plain);
-            let action = buttons::Choice::new("An action label of forty characters!!", buttons::Look::Emphasised);
-            buttons::button_row(ui, &cancel, &action);
-        });
-    harness.run();
-
-    let cancel = harness.get_by_role_and_label(Role::Button, "Cancel").rect();
-    let action = harness
-        .get_by_role_and_label(Role::Button, "An action label of forty characters!!")
-        .rect();
-    assert!(action.width() > 128.0, "{action:?}");
-    assert!(action.right() <= 500.0 + 8.0 + 1.0, "action {action:?} sticks out");
-    assert!(cancel.left() >= 8.0 - 1.0, "Cancel {cancel:?} sticks out left");
-    assert!(cancel.right() < action.left(), "{cancel:?} {action:?}");
-}
-
-#[test]
-fn buttons_wider_than_the_row_overflow_to_the_right_not_the_left() {
-    rust_i18n::set_locale("en");
-    let mut harness = Harness::builder()
-        .with_size(egui::vec2(800.0, 300.0))
-        .with_context_setup(style::apply)
-        .build_ui(|ui| {
-            ui.set_width(400.0);
-            let cancel = buttons::Choice::new("Cancel", buttons::Look::Plain);
-            let action = buttons::Choice::new("An action label of forty characters!!", buttons::Look::Plain);
-            buttons::button_row(ui, &cancel, &action);
-        });
-    harness.run();
-
-    let cancel = harness.get_by_role_and_label(Role::Button, "Cancel").rect();
-    // The row starts at the panel's margin (8 pt), as in the test above.
-    assert!((cancel.left() - 8.0).abs() < 1.0, "Cancel {cancel:?} left of the row");
-}
-
-#[test]
 fn the_sheet_keeps_its_height_when_the_hint_goes_away() {
     let mut harness = new_sheet();
     let blank = harness.get_by_role_and_label(Role::Button, "Abbrechen").rect();
@@ -584,10 +402,14 @@ fn the_sheet_keeps_its_height_when_the_hint_goes_away() {
 }
 
 #[test]
-fn tab_from_the_field_reaches_cancel_then_save() {
+fn tab_from_the_field_reaches_the_swatches_then_cancel_then_save() {
     let mut harness = harness("de", |d| d.open_edit(&studio(7, "Studio A")));
     assert!(harness.get_by_role(Role::TextInput).is_focused(), "setup");
 
+    for name in ["Rot", "Orange", "Gelb", "Grün", "Türkis", "Blau", "Lila", "Pink"] {
+        press(&mut harness, egui::Key::Tab);
+        assert_eq!(focused(&harness).as_deref(), Some(name));
+    }
     press(&mut harness, egui::Key::Tab);
     assert!(
         harness.get_by_role_and_label(Role::Button, "Abbrechen").is_focused(),

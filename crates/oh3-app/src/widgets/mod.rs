@@ -2,3 +2,4 @@
 
 pub(crate) mod banner;
 pub(crate) mod segmented;
+pub(crate) mod swatches;

@@ -116,6 +116,17 @@ pub(crate) fn filled<S>(harness: &Harness<'static, S>, fill: egui::Color32) -> V
         .collect()
 }
 
+/// The circles painted filled with `fill` in the last frame: their centres and diameters.
+pub(crate) fn filled_circles<S>(harness: &Harness<'static, S>, fill: egui::Color32) -> Vec<(egui::Pos2, f32)> {
+    shapes(harness)
+        .into_iter()
+        .filter_map(|shape| match shape {
+            egui::Shape::Circle(circle) if circle.fill == fill => Some((circle.center, 2.0 * circle.radius)),
+            _ => None,
+        })
+        .collect()
+}
+
 /// [`filled`] without the corner radii.
 pub(crate) fn filled_rects<S>(harness: &Harness<'static, S>, fill: egui::Color32) -> Vec<egui::Rect> {
     filled(harness, fill).into_iter().map(|(rect, _)| rect).collect()
