@@ -39,8 +39,9 @@ Grep this file for your task's words; open only matching docs. Row format:
 |---|---|---|---|
 | [Main window](features/main-window.md) | Window title/size, theme, language, sidebar + page content, startup database error display | window, theme, language, startup, error, title | ADR 0004, ADR 0005, navigation |
 | [Navigation](features/navigation.md) | Sidebar accordion (Overview, Studios, Configuration), chevrons, selection, pages with headers, deleted-studio rule | sidebar, navigation, accordion, chevron, pages, header, selection, studios, configuration, overview | ADR 0009, main-window |
-| [Configuration](features/configuration.md) | Configuration page, its tab control, the Display tab (language, theme), where the settings file lives per OS | configuration, settings, display, language, theme, tabs, segmented, persistence, settings.ron, window size | ADR 0010, ADR 0005, navigation |
+| [Configuration](features/configuration.md) | Configuration page, its two tabs, the Display tab (language, theme), where the settings file lives per OS | configuration, settings, display, language, theme, tabs, segmented, persistence, settings.ron, window size | ADR 0010, ADR 0005, navigation |
 | [Data storage](features/data-storage.md) | Database location per OS, start, refusing foreign/newer files, tables (studios, booking types, bookings), rebuild rule | database, sqlite, migration, data folder, startup, OH3_DATA_DIR, local-dev, booking, booking type, foreign key, rebuild, colour | ADR 0003, ADR 0012, ADR 0013 |
+| [Booking types](features/booking-types.md) | Booking types tab: list, striped label, sheet and name rules, delete dialog with booking count, reorder | booking type, terminart, striped, gestreift, tab, sheet, delete, count, reorder, duplicate name | studios, configuration, ADR 0008, safety |
 | [Studios](features/studios.md) | Studios page (list, rows, drag reorder); add, edit, delete: name rule, colour picker, dots, sheet, dialog, banner | studio, row, scroll, reorder, drag, add, edit, rename, delete, sheet, colour, swatch | ADR 0008, ADR 0009, ADR 0012, navigation, safety |
 
 ## Ideas

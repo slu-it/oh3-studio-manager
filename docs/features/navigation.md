@@ -20,22 +20,23 @@
   last studio (also with none) comes "Studio hinzufügen"/"Add studio": 44 pt, a plus icon (centred in the same slot) and
   the text (starting where the studio names do), both in the accent colour (`visuals.hyperlink_color`). It opens the
   new-studio sheet (`studios.md`); the page does not change and the row is never selected.
-- **Configuration submenu:** one row per tab, so far "Darstellung"/"Display"; it opens the Configuration page on that
-  tab.
+- **Configuration submenu:** one row per tab, in this order: "Darstellung"/"Display", "Terminarten"/"Booking types";
+  each opens the Configuration page on that tab (`ConfigTab::{Display, BookingTypes}`, both in the Configuration
+  section, so the submenu stays expanded).
 - **Selection:** the open page's row is highlighted (`visuals.selection`; a studio's row on its detail page, the tab's
   row on Configuration). A section row is highlighted instead only while the submenu holding that row is collapsed.
   Rows highlight on hover; AccessKit sees each row as a button with its selected state.
 - **Pages:** each starts with a header: the title (28 pt, wraps) on the left, page actions right-aligned (a studio's
   page: Edit and Delete). Overview: "Übersicht"/"Overview". Studios: "Studios" (the list of all studios with open, edit,
   delete and add, `studios.md`). Studio detail: the studio's name, after a dot in its colour. Configuration:
-  "Einstellungen"/"Configuration".
+  "Einstellungen"/"Configuration" (its tab control switches between the tabs, `configuration.md`).
 - **Deleted studio:** when the confirmed studio list no longer contains the open studio, the Studios page opens.
 - **Startup:** Overview, all submenus collapsed. Navigation is not persisted.
 
 ## Key bindings
 Rows and chevrons take keyboard focus like buttons; Space/Enter activates the focused one. In the studio sheet Enter
 saves (when the name is valid and no swatch or button has the focus) and Escape cancels; in the delete dialog Escape
-cancels and Enter does nothing (`studios.md`).
+cancels and Enter does nothing (`studios.md`; the booking type sheet and dialog behave the same, `booking-types.md`).
 
 ## Code
 `crates/oh3-core/src/navigation.rs` (model), `crates/oh3-app/src/{sidebar,style}.rs`, `crates/oh3-app/src/pages/`;

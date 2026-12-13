@@ -4,7 +4,8 @@ A studio is a room the photo studio rents out: an id, a name and a colour (Colou
 order the user arranged them by dragging (Reorder, below).
 
 ## Behaviour
-- **Studios page:** an inset-grouped list (ADR 0009): a rounded card (the sidebar's fill, so it stands out from the page
+- **Studios page:** an inset-grouped list (ADR 0009; the list itself is the shared `widgets/ordered_list.rs`, which the
+  booking types tab uses too, `booking-types.md`): a rounded card (the sidebar's fill, so it stands out from the page
   in both themes) with one 48-pt row per studio in the confirmed order and the add row last, 1-pt separators inset 16 pt
   from the left (also before the add row, none after it). A row starts with a leading slot at the 16-pt text inset, as
   wide as the add row's plus, with a 12-pt dot in the studio's colour centred in it; the name (one line, truncated with
@@ -42,7 +43,12 @@ order the user arranged them by dragging (Reorder, below).
   sheet opens ignores Enter, because that Enter may be the one that pressed the button opening it. Escape cancels. A
   click outside the sheet does nothing, so typed text is not lost by a stray click.
 - **Delete confirmation:** a modal "Studio löschen?"/"Delete studio?" naming the studio (as it was when the dialog
-  opened) and saying it is deleted permanently and cannot be undone. Buttons in the shared row, right-aligned:
+  opened) and saying it is deleted permanently and cannot be undone. Opening it asks the worker to count the studio's
+  bookings (`CountBookings`, once); when the count for this studio arrives a second line says "Sein 1 Termin wird mit
+  gelöscht."/"Its 1 booking will be deleted too." or "Seine n Termine werden mit gelöscht."/"Its n bookings will be
+  deleted too."; none for 0 bookings or while the count has not arrived (a count of another target is ignored, and
+  a count from before the opening never shows: the app forgets the last count when a dialog opens). The line's height
+  is reserved from the start, so the buttons do not move when it arrives. Buttons in the shared row, right-aligned:
   "Abbrechen"/"Cancel" (emphasised, the default) and "Löschen"/"Delete" in the destructive red. Escape cancels; Enter
   does nothing (no button has focus); a click outside does nothing. Deleting sends Delete; when the worker's new list
   arrives the Studios page opens (`navigation.md`, deleted-studio rule). Rule: `docs/safety.md`.
@@ -103,11 +109,14 @@ order the user arranged them by dragging (Reorder, below).
   (`ideas/studio-list-extras.md`). Nothing about a drag is stored; it lives in egui's drag state for the frame.
 
 ## Code
-`crates/oh3-app/src/dialogs/` (sheet, confirmation, `Dialogs` state), `widgets/banner.rs`, `widgets/swatches.rs` (the
-colour picker), `studio_colors.rs` (the colours' values, names, check colour and the dot), `style.rs` (the rows' leading
-slot shared by the dot and the add row's plus), `pages/studio_detail.rs`, `pages/studios.rs` (the page; its view tests
-are in `pages/studios/tests.rs`, `dot_tests.rs` and `scroll_tests.rs`), `pages/studios/drag.rs` (grip, insertion line,
-`drop_gap` and `new_index`: where a drop lands; view tests in `drag_tests.rs`), `oh3_core::moved` (the new order),
-`pages/mod.rs` (`PageContext::reordered` hands the order to the app), `sidebar.rs` (the add row), `app.rs` (draws banner
-and dialogs, applies a dropped order and sends the commands); strings `studio.*`, `color.*`, `action.*`, `banner.*` in
+`crates/oh3-app/src/dialogs/` (sheet, confirmation, `Dialogs` state; `name_field.rs`: the name field, Enter rules and
+hint line the studio and booking type sheets share), `widgets/banner.rs`, `widgets/swatches.rs` (the colour picker),
+`studio_colors.rs` (the colours' values, names, check colour and the dot), `style.rs` (the rows' leading slot shared by
+the dot and the add row's plus), `pages/studio_detail.rs`, `pages/studios.rs` (the page: builds the rows; its view
+tests are in `pages/studios/tests.rs`, `dot_tests.rs` and `scroll_tests.rs`), `widgets/ordered_list.rs` (the list:
+card, rows, icon buttons, add row, scroll) and `widgets/ordered_list/drag.rs` (grip, insertion line, `drop_gap` and
+`new_index`: where a drop lands; view tests of the list's look and drag stay in `pages/studios/*tests.rs`, which run
+through the page), `oh3_core::moved` (the new order), `pages/mod.rs` (`PageContext::reordered` hands the order to
+the app), `sidebar.rs` (the add row), `app.rs` (draws banner and dialogs, applies a dropped order and sends the
+commands); strings `studio.*`, `color.*`, `action.*`, `banner.*` in
 `locales/app.toml`.

@@ -47,11 +47,12 @@ touch device.
   lost, has Cancel (emphasised, the default; no button has focus, so Enter does nothing) and Delete in the destructive
   red. Errors of a failed change show in a dismissible banner above the page header (`widgets/banner.rs`). See
   `features/studios.md`.
-- **Inset-grouped list** (the Studios page, `pages/studios.rs`): a rounded card in `style::sidebar_fill` holding 48-pt
-  rows with 1-pt separators inset from the left; the row's name area is one button, trailing icon buttons are 44 x 44 pt
-  (pencil, trash in the destructive red), the last row is an add row with a plus in the accent colour
+- **Inset-grouped list** (shared `widgets/ordered_list.rs`; the Studios page and the booking types tab): a rounded card
+  in `style::sidebar_fill` holding 48-pt rows with 1-pt separators inset from the left; the row's name area is one
+  button, trailing icon buttons are 44 x 44 pt (pencil, trash in the destructive red; a row without a page of its own,
+  like a booking type, has a plain-text name, no button), the last row is an add row with a plus in the accent colour
   (`visuals.hyperlink_color`).
-- **Drag to reorder** (the Studios page, `pages/studios/drag.rs`): a row is moved only by its grip, six dots drawn
+- **Drag to reorder** (shared `widgets/ordered_list/drag.rs`): a row is moved only by its grip, six dots drawn
   like the row's pencil in a 44-pt-wide area at the row's right end, as tall as the row. The grip senses only drags
   (the drag starts on the press, no click delay; no Tab stop), so a press elsewhere in the row stays a tap and, on a
   touch screen, a drag there scrolls the page. While dragging, the row is dimmed in place (the hover highlight, its
