@@ -18,3 +18,4 @@ Add a row whenever a rule, hook or script is added because something went wrong.
 | 2026-12-13 | Fixups that appended to test files could not be autosquashed; the package was regrouped by hand. | implementer.md: fixups checked on a throwaway branch; delegate skill: regroup on conflict. |
 | 2026-12-13 | The settings load in the eframe creator closure was untested and invisible to cargo-mutants (closures are not mutated); found by the cross-package review. | testing.md: closure wiring needs a window test. |
 | 2026-12-13 | A pixel window test read the screen; parallel mutation jobs on the same display covered the window, so timeouts counted as kills. | testing.md: Composite capture (`WindowCapture`). |
+| 2026-12-13 | A window test ran a stale binary: worktrees share the target dir and a scratch checkout had built last. | Delegate skill brief item 8: `touch` the sources before verify. |

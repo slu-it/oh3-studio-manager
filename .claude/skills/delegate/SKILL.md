@@ -36,7 +36,8 @@ timing its tests pin down; a design gap a better brief cannot close; a package t
 5. Test targets beyond `verify.sh --changed`.
 6. Docs to update, 7. docs to read (with sections), so it skips the index.
 8. Base commit: paste the output of `git rev-parse master`, never type a hash. Its display number (ADR 0006) and its
-   scratch folder (`<session scratchpad>/<package>`), both named explicitly.
+   scratch folder (`<session scratchpad>/<package>`), both named explicitly. Worktrees share the target dir: after
+   building in a second checkout, `touch` the sources before the next verify, or a stale binary runs.
 9. The interactions the plan decided (which thread does what, who starts and stops background work, which package
    owns which migration), repeated in every brief that provides or uses them.
 
