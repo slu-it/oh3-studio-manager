@@ -2,6 +2,8 @@
 
 use oh3_core::{BookingType, BookingTypeId, NameError, SEED_BOOKING_TYPES, StudioColor, StudioId, TypeName};
 
+use rstest::rstest;
+
 use crate::migrations::{MIGRATIONS, known_version, migrate};
 use crate::{DATABASE_FILE_NAME, Database, StorageError};
 
@@ -82,4 +84,119 @@ fn an_invalid_stored_name_is_an_error_naming_the_type() {
         matches!(&result, Err(StorageError::InvalidTypeName { id: found, reason: NameError::Empty }) if *found == id),
         "{result:?}"
     );
+}
+
+fn name(text: &str) -> TypeName {
+    TypeName::parse(text).unwrap()
+}
+
+fn add(db: &Database, text: &str) -> BookingType {
+    db.add_booking_type(&name(text), false).unwrap()
+}
+
+#[test]
+fn added_types_come_after_the_seeds_with_new_version_7_ids() {
+    let tmp = tempfile::tempdir().unwrap();
+    let db = open(&tmp);
+
+    let added = [
+        db.add_booking_type(&name("Workshop"), true).unwrap(),
+        db.add_booking_type(&name("Kurs"), false).unwrap(),
+    ];
+
+    let expected = [(name("Workshop"), true, 7), (name("Kurs"), false, 7)];
+    let got: Vec<(TypeName, bool, usize)> = added
+        .iter()
+        .map(|t| (t.name.clone(), t.striped, t.id.0.get_version_num()))
+        .collect();
+    assert_eq!(got, expected);
+    assert_eq!(db.booking_types().unwrap(), [seeds(), added.to_vec()].concat());
+}
+
+#[rstest]
+#[case::seed_in_lower_case(None, "event")]
+#[case::seed_in_upper_case(None, "EVENT")]
+#[case::seed_as_it_is(None, "Event")]
+#[case::umlaut_in_upper_case(Some("Ärger"), "ÄRGER")]
+fn adding_a_name_that_exists_ignoring_case_fails_and_writes_nothing(#[case] first: Option<&str>, #[case] text: &str) {
+    let tmp = tempfile::tempdir().unwrap();
+    let db = open(&tmp);
+    if let Some(first) = first {
+        add(&db, first);
+    }
+    let before = db.booking_types().unwrap();
+
+    let result = db.add_booking_type(&name(text), true);
+
+    assert!(
+        matches!(&result, Err(StorageError::DuplicateTypeName { name }) if name == text),
+        "{result:?}"
+    );
+    assert_eq!(db.booking_types().unwrap(), before);
+}
+
+/// The seed type at `index` with another name and striping.
+fn seed_changed(index: usize, text: &str, striped: bool) -> BookingType {
+    BookingType {
+        id: SEED_BOOKING_TYPES[index].0,
+        name: name(text),
+        striped,
+    }
+}
+
+#[test]
+fn update_changes_name_and_striping_of_only_that_type() {
+    let tmp = tempfile::tempdir().unwrap();
+    let db = open(&tmp);
+
+    db.update_booking_type(SEED_BOOKING_TYPES[3].0, &name("Gesperrt"), true)
+        .unwrap();
+
+    let mut expected = seeds();
+    expected[3] = seed_changed(3, "Gesperrt", true);
+    assert_eq!(db.booking_types().unwrap(), expected);
+}
+
+#[test]
+fn updating_an_unknown_type_fails_and_changes_nothing() {
+    let tmp = tempfile::tempdir().unwrap();
+    let db = open(&tmp);
+    let unknown = BookingTypeId::new();
+
+    let result = db.update_booking_type(unknown, &name("X"), true);
+
+    assert!(
+        matches!(&result, Err(StorageError::BookingTypeNotFound { id }) if *id == unknown),
+        "{result:?}"
+    );
+    assert_eq!(db.booking_types().unwrap(), seeds());
+}
+
+#[rstest]
+#[case::same_case("Event")]
+#[case::other_case("EVENT")]
+fn updating_to_another_types_name_fails_and_changes_nothing(#[case] text: &str) {
+    let tmp = tempfile::tempdir().unwrap();
+    let db = open(&tmp);
+
+    let result = db.update_booking_type(SEED_BOOKING_TYPES[1].0, &name(text), true);
+
+    assert!(
+        matches!(&result, Err(StorageError::DuplicateTypeName { name }) if name == text),
+        "{result:?}"
+    );
+    assert_eq!(db.booking_types().unwrap(), seeds());
+}
+
+#[test]
+fn a_type_may_be_renamed_to_its_own_name_in_other_case() {
+    let tmp = tempfile::tempdir().unwrap();
+    let db = open(&tmp);
+
+    let result = db.update_booking_type(SEED_BOOKING_TYPES[4].0, &name("EVENT"), false);
+
+    assert!(result.is_ok(), "{result:?}");
+    let mut expected = seeds();
+    expected[4] = seed_changed(4, "EVENT", false);
+    assert_eq!(db.booking_types().unwrap(), expected);
 }
