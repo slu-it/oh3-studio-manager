@@ -2,18 +2,14 @@
 //! most one submenu open (`docs/features/navigation.md`).
 
 use egui::accesskit::Role;
-use egui::{Id, Rect, Response, Sense, TextStyle, TextWrapMode, Ui, Vec2, WidgetInfo, WidgetText, pos2, vec2};
+use egui::{Id, Rect, Response, Sense, TextStyle, TextWrapMode, Ui, WidgetInfo, WidgetText, pos2, vec2};
 use egui_phosphor::regular::{CARET_DOWN, CARET_RIGHT, PLUS};
 use oh3_core::{ConfigTab, Navigation, Page, Section, Studio, StudioId};
 use rust_i18n::t;
 
 use crate::dialogs::Dialogs;
-use crate::style::{BODY, ROW_HEIGHT, SUB_ROW_HEIGHT};
+use crate::style::{BODY, HIGHLIGHT_CORNER, HIGHLIGHT_INSET, ROW_HEIGHT, SUB_ROW_HEIGHT};
 
-/// Gap between a row's highlight and the sidebar's edges (x) and the next row's highlight (y, each side).
-const INSET: Vec2 = vec2(8.0, 2.0);
-/// Corner radius of a row's highlight.
-const CORNER: f32 = 8.0;
 /// Space between the highlight's left edge and the text, and between the text and the chevron.
 const TEXT_PADDING: f32 = 12.0;
 /// How much further in submenu rows start.
@@ -168,11 +164,13 @@ fn top_row(ui: &mut Ui, key: &str, text: &str, selected: bool, expanded: Option<
     chevron.widget_info(|| WidgetInfo::labeled(Role::Button, ui.is_enabled(), &name));
     if ui.is_rect_visible(chevron_rect) {
         let visuals = ui.style().interact_selectable(&chevron, selected);
-        // Inside the row's highlight, which ends `INSET.x` before the sidebar's edge.
-        let button = chevron_rect.with_max_x(rect.right() - INSET.x).shrink(CHEVRON_GAP);
+        // Inside the row's highlight, which ends `HIGHLIGHT_INSET.x` before the sidebar's edge.
+        let button = chevron_rect
+            .with_max_x(rect.right() - HIGHLIGHT_INSET.x)
+            .shrink(CHEVRON_GAP);
         if chevron.hovered() || chevron.has_focus() {
             let hover = ui.style().interact(&chevron).weak_bg_fill;
-            ui.painter().rect_filled(button, CORNER, hover);
+            ui.painter().rect_filled(button, HIGHLIGHT_CORNER, hover);
         }
         let font = egui::FontId::proportional(BODY);
         ui.painter().text(
@@ -243,10 +241,10 @@ fn row_button(ui: &Ui, id: Id, hit: Rect, right: f32, text: &str, look: Look) ->
         let row = Rect::from_min_max(hit.min, pos2(right, hit.bottom()));
         if selected || response.hovered() || response.has_focus() {
             ui.painter()
-                .rect_filled(row.shrink2(INSET), CORNER, visuals.weak_bg_fill);
+                .rect_filled(row.shrink2(HIGHLIGHT_INSET), HIGHLIGHT_CORNER, visuals.weak_bg_fill);
         }
-        let left = hit.left() + INSET.x + TEXT_PADDING + indent;
-        let end = hit.right().min(right - INSET.x) - TEXT_PADDING;
+        let left = hit.left() + HIGHLIGHT_INSET.x + TEXT_PADDING + indent;
+        let end = hit.right().min(right - HIGHLIGHT_INSET.x) - TEXT_PADDING;
         let width = (end - left).max(0.0);
         let shown = accent.map_or_else(|| text.to_owned(), |(_, icon)| format!("{icon}  {text}"));
         let galley = WidgetText::from(shown).into_galley(ui, Some(TextWrapMode::Truncate), width, TextStyle::Button);

@@ -317,15 +317,15 @@ fn row_text_is_inset_centred_and_truncated_before_the_rows_end() {
     let (_, a_text) = painted_text(&harness, |text| text == "A");
     let (long_galley, long_text) = painted_text(&harness, |text| text.starts_with("WWW"));
 
-    assert_eq!(overview_text.left(), overview.left() + INSET.x + TEXT_PADDING);
+    assert_eq!(overview_text.left(), overview.left() + HIGHLIGHT_INSET.x + TEXT_PADDING);
     assert!(
         (overview_text.center().y - overview.center().y).abs() < 0.5,
         "{overview_text:?}"
     );
-    assert_eq!(a_text.left(), a.left() + INSET.x + TEXT_PADDING + SUB_INDENT);
+    assert_eq!(a_text.left(), a.left() + HIGHLIGHT_INSET.x + TEXT_PADDING + SUB_INDENT);
     assert!(long_galley.elided);
     // As far from the highlight's right edge as the text is from its left edge.
-    let end = long_row.right() - INSET.x - TEXT_PADDING;
+    let end = long_row.right() - HIGHLIGHT_INSET.x - TEXT_PADDING;
     let wrap_end = long_text.left() + long_galley.job.wrap.max_width;
     assert!((wrap_end - end).abs() < 0.01, "truncated at {wrap_end}, not {end}");
     assert!(
@@ -346,11 +346,11 @@ fn the_selected_and_the_hovered_row_are_filled() {
     let visuals = harness.ctx.global_style().visuals.clone();
     assert_eq!(
         filled(&harness, visuals.selection.bg_fill),
-        [rect(&harness, "B").shrink2(INSET)]
+        [rect(&harness, "B").shrink2(HIGHLIGHT_INSET)]
     );
     assert_eq!(
         filled(&harness, visuals.widgets.hovered.weak_bg_fill),
-        [rect(&harness, "A").shrink2(INSET)]
+        [rect(&harness, "A").shrink2(HIGHLIGHT_INSET)]
     );
 }
 
@@ -364,7 +364,9 @@ fn a_hovered_chevron_is_filled_inside_the_rows_inset() {
     harness.run();
 
     let chevron = rect(&harness, "Studios aufklappen");
-    let button = chevron.with_max_x(chevron.right() - INSET.x).shrink(CHEVRON_GAP);
+    let button = chevron
+        .with_max_x(chevron.right() - HIGHLIGHT_INSET.x)
+        .shrink(CHEVRON_GAP);
     let hovered = harness.ctx.global_style().visuals.widgets.hovered.weak_bg_fill;
     assert_eq!(filled(&harness, hovered), [button]);
 }

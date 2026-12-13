@@ -10,8 +10,6 @@ use crate::style::MIN_TOUCH;
 
 /// Fraction of the error colour in the banner's fill; the rest is transparent, so the page shows through.
 const FILL_STRENGTH: f32 = 0.15;
-/// Corner radius of the banner.
-const CORNER: u8 = 10;
 /// Space between the banner's edge and its content.
 const PADDING: i8 = 12;
 
@@ -27,7 +25,7 @@ pub(crate) fn show(ui: &mut Ui, detail: &str) -> bool {
     Frame::new()
         .fill(fill(ui.visuals()))
         .stroke(egui::Stroke::new(1.0, error.gamma_multiply(0.5)))
-        .corner_radius(CORNER)
+        .corner_radius(crate::style::CARD_CORNER)
         .inner_margin(PADDING)
         .show(ui, |ui| {
             ui.set_width(ui.available_width());

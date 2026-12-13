@@ -11,6 +11,12 @@ pub(crate) const ROW_HEIGHT: f32 = 48.0;
 pub(crate) const SUB_ROW_HEIGHT: f32 = 44.0;
 /// Margin around a page in the content area: 24 pt left and right, 20 pt top and bottom.
 pub(crate) const CONTENT_MARGIN: egui::Margin = egui::Margin::symmetric(24, 20);
+/// Corner radius of a rounded container: the segmented control, the error banner, the studio list's card.
+pub(crate) const CARD_CORNER: f32 = 10.0;
+/// Corner radius of a row's or button's hover and selection highlight.
+pub(crate) const HIGHLIGHT_CORNER: f32 = 8.0;
+/// Gap between a row's highlight and its container's edges (x) and the next row's highlight (y, each side).
+pub(crate) const HIGHLIGHT_INSET: egui::Vec2 = vec2(8.0, 2.0);
 /// Smallest width and height of anything the user taps (Apple HIG).
 pub(crate) const MIN_TOUCH: f32 = 44.0;
 /// Body and button text.

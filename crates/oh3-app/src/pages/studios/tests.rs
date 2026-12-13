@@ -315,7 +315,7 @@ fn the_rows_sit_in_a_rounded_card_that_stands_out_from_the_page(#[case] which: e
         content_button(&harness, "A").rect(),
         content_button(&harness, "Studio hinzufügen").rect(),
     );
-    assert_eq!(corner, egui::CornerRadius::same(10));
+    assert_eq!(corner, egui::CornerRadius::from(crate::style::CARD_CORNER));
     assert_eq!((rect.top(), rect.bottom()), (a.top(), add.bottom()), "spans the rows");
     assert!(rect.left() <= a.left() && rect.right() >= add.right(), "{rect:?}");
     assert_ne!(sidebar_fill(&visuals), visuals.panel_fill);

@@ -8,14 +8,10 @@ use oh3_core::{Navigation, Page, Studio};
 use rust_i18n::t;
 
 use crate::dialogs::Dialogs;
-use crate::style::{BODY, MIN_TOUCH, ROW_HEIGHT, destructive, sidebar_fill};
+use crate::style::{
+    BODY, CARD_CORNER, HIGHLIGHT_CORNER, HIGHLIGHT_INSET, MIN_TOUCH, ROW_HEIGHT, destructive, sidebar_fill,
+};
 
-/// Corner radius of the list's container: the segmented control's.
-const CARD_CORNER: f32 = 10.0;
-/// Corner radius of a hover highlight.
-const HIGHLIGHT_CORNER: f32 = 8.0;
-/// Gap between the container's edge and a name's hover highlight.
-const HIGHLIGHT_INSET: egui::Vec2 = vec2(8.0, 2.0);
 /// Space between the row's left edge and the text, and the separator's inset (as in iOS, it starts at the text).
 const TEXT_INDENT: f32 = 16.0;
 /// Width of an icon button's hit area; its height too.

@@ -3,16 +3,14 @@
 use egui::accesskit::Role;
 use egui::{Id, Sense, TextStyle, TextWrapMode, Ui, WidgetInfo, WidgetText, pos2, vec2};
 
-use crate::style::MIN_TOUCH;
+use crate::style::{CARD_CORNER, MIN_TOUCH};
 
 /// Narrowest a segment gets, so short labels do not make a cramped control.
 const MIN_SEGMENT_WIDTH: f32 = 120.0;
-/// Corner radius of the container.
-const CORNER: f32 = 10.0;
 /// Gap between the container's edge and a segment's fill.
 const INSET: f32 = 3.0;
 /// Corner radius of a segment's fill: concentric with the container's.
-const FILL_CORNER: f32 = CORNER - INSET;
+const FILL_CORNER: f32 = CARD_CORNER - INSET;
 /// Space kept free left and right of a segment's text.
 const TEXT_PADDING: f32 = 10.0;
 
@@ -32,7 +30,7 @@ pub(crate) fn show<T: Copy + PartialEq>(
     let (container, _) = ui.allocate_exact_size(vec2(width, MIN_TOUCH), Sense::hover());
     if ui.is_rect_visible(container) {
         ui.painter()
-            .rect_filled(container, CORNER, ui.visuals().extreme_bg_color);
+            .rect_filled(container, CARD_CORNER, ui.visuals().extreme_bg_color);
     }
     let mut chosen = None;
     for (index, (value, label)) in options.iter().enumerate() {
