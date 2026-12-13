@@ -3,7 +3,7 @@
 use super::*;
 use crate::app::{OH3App, sidebar_button, sidebar_buttons, test_harness};
 use crate::store::{FakeWorker, Store, StoreEvent};
-use crate::style::{CONTENT_MARGIN, ROW_HEIGHT, SIDEBAR_WIDTH, SUB_ROW_HEIGHT};
+use crate::style::{CONTENT_MARGIN, ICON_HIGHLIGHT_GAP, ROW_HEIGHT, SIDEBAR_WIDTH, SUB_ROW_HEIGHT};
 use egui::accesskit::{Role, Toggled};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable};
@@ -349,7 +349,7 @@ fn a_hovered_chevron_is_filled_inside_the_rows_inset() {
     let chevron = rect(&harness, "Studios aufklappen");
     let button = chevron
         .with_max_x(chevron.right() - HIGHLIGHT_INSET.x)
-        .shrink(CHEVRON_GAP);
+        .shrink(ICON_HIGHLIGHT_GAP);
     let hovered = harness.ctx.global_style().visuals.widgets.hovered.weak_bg_fill;
     assert_eq!(filled(&harness, hovered), [button]);
 }

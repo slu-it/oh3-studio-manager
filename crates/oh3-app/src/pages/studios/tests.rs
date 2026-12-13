@@ -3,7 +3,9 @@
 use super::Parts;
 use crate::app::{OH3App, content_button, sidebar_button, test_harness};
 use crate::store::{FakeWorker, Store, StoreEvent};
-use crate::style::{CONTENT_MARGIN, MIN_TOUCH, ROW_HEIGHT, SIDEBAR_WIDTH, destructive, sidebar_fill};
+use crate::style::{
+    CONTENT_MARGIN, ICON_HIGHLIGHT_GAP, MIN_TOUCH, ROW_HEIGHT, SIDEBAR_WIDTH, destructive, sidebar_fill,
+};
 use egui::accesskit::Role;
 use egui::{Color32, Rect};
 use egui_kittest::Harness;
@@ -398,6 +400,20 @@ fn hovering_a_button_highlights_it_and_only_it(#[case] label: &str) {
         "{:?} not inside {button:?}",
         highlights[0].0
     );
+}
+
+#[rstest]
+#[case::pencil("A bearbeiten")]
+#[case::trash("A löschen")]
+fn an_icon_buttons_highlight_is_inset_from_its_hit_area(#[case] label: &str) {
+    let (mut harness, _worker) = page();
+    content_button(&harness, label).hover();
+    harness.run();
+
+    let fill = egui::Visuals::dark().widgets.hovered.weak_bg_fill;
+    let button = content_button(&harness, label).rect();
+    let highlights: Vec<Rect> = filled(&harness, fill).into_iter().map(|(rect, _)| rect).collect();
+    assert_eq!(highlights, [button.shrink(ICON_HIGHLIGHT_GAP)]);
 }
 
 #[test]

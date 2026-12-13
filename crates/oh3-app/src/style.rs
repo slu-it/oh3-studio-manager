@@ -17,6 +17,9 @@ pub(crate) const CARD_CORNER: f32 = 10.0;
 pub(crate) const HIGHLIGHT_CORNER: f32 = 8.0;
 /// Gap between a row's highlight and its container's edges (x) and the next row's highlight (y, each side).
 pub(crate) const HIGHLIGHT_INSET: egui::Vec2 = vec2(8.0, 2.0);
+/// Gap between an icon button's hover highlight and the edges of its hit area, so neighbouring highlights do not
+/// touch.
+pub(crate) const ICON_HIGHLIGHT_GAP: f32 = 4.0;
 /// Smallest width and height of anything the user taps (Apple HIG).
 pub(crate) const MIN_TOUCH: f32 = 44.0;
 /// Body and button text.

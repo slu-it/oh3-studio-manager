@@ -8,7 +8,9 @@ use oh3_core::{ConfigTab, Navigation, Page, Section, Studio, StudioId};
 use rust_i18n::t;
 
 use crate::dialogs::Dialogs;
-use crate::style::{BODY, HIGHLIGHT_CORNER, HIGHLIGHT_INSET, ROW_HEIGHT, SUB_ROW_HEIGHT, keep_focus_in_view};
+use crate::style::{
+    BODY, HIGHLIGHT_CORNER, HIGHLIGHT_INSET, ICON_HIGHLIGHT_GAP, ROW_HEIGHT, SUB_ROW_HEIGHT, keep_focus_in_view,
+};
 
 /// Space between the highlight's left edge and the text, and between the text and the chevron.
 const TEXT_PADDING: f32 = 12.0;
@@ -16,8 +18,6 @@ const TEXT_PADDING: f32 = 12.0;
 const SUB_INDENT: f32 = 16.0;
 /// Width of a chevron's hit area at the row's right end; as tall as the row, so square and above `MIN_TOUCH`.
 const CHEVRON_WIDTH: f32 = ROW_HEIGHT;
-/// Gap around a chevron's hover highlight, inside its hit area.
-const CHEVRON_GAP: f32 = 4.0;
 
 /// The row the sidebar highlights.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -168,7 +168,7 @@ fn top_row(ui: &mut Ui, key: &str, text: &str, selected: bool, expanded: Option<
         // Inside the row's highlight, which ends `HIGHLIGHT_INSET.x` before the sidebar's edge.
         let button = chevron_rect
             .with_max_x(rect.right() - HIGHLIGHT_INSET.x)
-            .shrink(CHEVRON_GAP);
+            .shrink(ICON_HIGHLIGHT_GAP);
         if chevron.hovered() || chevron.has_focus() {
             let hover = ui.style().interact(&chevron).weak_bg_fill;
             ui.painter().rect_filled(button, HIGHLIGHT_CORNER, hover);

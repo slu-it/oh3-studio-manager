@@ -14,8 +14,8 @@ use drag::Drag;
 
 use crate::dialogs::Dialogs;
 use crate::style::{
-    BODY, CARD_CORNER, HIGHLIGHT_CORNER, HIGHLIGHT_INSET, MIN_TOUCH, ROW_HEIGHT, destructive, keep_focus_in_view,
-    sidebar_fill,
+    BODY, CARD_CORNER, HIGHLIGHT_CORNER, HIGHLIGHT_INSET, ICON_HIGHLIGHT_GAP, MIN_TOUCH, ROW_HEIGHT, destructive,
+    keep_focus_in_view, sidebar_fill,
 };
 
 /// Space between the row's left edge and the text, and the separator's inset (as in iOS, it starts at the text).
@@ -204,7 +204,8 @@ fn icon_button(ui: &egui::Ui, id: Id, rect: Rect, icon: &str, color: Option<egui
     if ui.is_rect_visible(rect) {
         let visuals = ui.style().interact(&response);
         if response.hovered() || response.has_focus() {
-            ui.painter().rect_filled(rect, HIGHLIGHT_CORNER, visuals.weak_bg_fill);
+            ui.painter()
+                .rect_filled(rect.shrink(ICON_HIGHLIGHT_GAP), HIGHLIGHT_CORNER, visuals.weak_bg_fill);
         }
         ui.painter().text(
             rect.center(),
