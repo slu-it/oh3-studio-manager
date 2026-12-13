@@ -4,19 +4,21 @@
 # Usage:
 #   mutation-check.sh [--base <commit>] [--all] [-p <package>] [-f <file>]... [-j N]   run in the foreground
 #   mutation-check.sh ... --detach    start in the background; prints "run=<dir>" and returns at once
-#   mutation-check.sh --wait [<dir>]  waits up to 5 min for the latest (or given) run; exit 5 if it still runs —
-#                                     then call --wait again. Never write your own wait loop.
+#   mutation-check.sh --wait [<dir>]  waits up to 100 s (inside the Bash tool's 2-minute default) for the latest
+#                                     (or given) run; exit 5 if it still runs — then call --wait again. Never write
+#                                     your own wait loop.
 #
 # --base: diff base (default: merge-base of master and HEAD); uncommitted changes to tracked files count too.
 #   On master itself that default is HEAD: pass --base <commit before the change>, or the run is INCOMPLETE.
 # --all: every mutant of the selected packages (gap backfill), not only the diff.
-# -f <file>: only mutants in this file (repeatable; combines with the diff). A FAILED run prints the -f list of the
-#   files with survivors: rerun with it instead of mutating the whole diff again.
-# --ui [--display N]: also run the #[ignore]d window tests, on Xvfb :N (default 90). Needed whenever the diff touches
-#   startup wiring (main.rs, App::ui, data-dir resolution) that only the window test reaches.
+# -f <file>: only mutants in this file, path from the repo root (repeatable; combines with the diff). A FAILED run
+#   prints the -f list of the files with survivors. When to run what: implementer.md step 6.
+# --ui [--display N]: also run the #[ignore]d window tests, on Xvfb :N (default 90). For startup wiring (main.rs,
+#   App::ui, data-dir resolution) that only a window test reaches; once per package, after review (step 6).
 # Accepted survivors live in .claude/mutants/accepted.tsv: "<file>\t<mutation text>\t<reason>" — the mutation text is
 # the part of cargo-mutants' line after "file:line:col: ", so line shifts don't break entries. The reason names the
-# input that cannot tell the mutant apart. Accepted mutants still run but are reported separately.
+# input that cannot tell the mutant apart. Known gaps live in .claude/mutants/gaps.tsv, same format, the reason naming
+# why no test reaches the mutant (the reviewer agreed). Both still run, are reported separately and do not fail a run.
 #
 # Builds run in copies under $TARGET_DIR/mutants-tmp (host disk), with CARGO_TARGET_DIR unset so parallel jobs do
 # not share a target dir. Without --ui, window tests (#[ignore]) are not run.
@@ -35,6 +37,7 @@ source "$(dirname "$0")/lib/common.sh"
 cd "$ROOT" || exit 3
 
 ACCEPTED="$ROOT/.claude/mutants/accepted.tsv"
+GAPS="$ROOT/.claude/mutants/gaps.tsv"
 RUNS="$LOG_DIR/mutants"
 mkdir -p "$RUNS"
 
@@ -59,11 +62,16 @@ while [ $# -gt 0 ]; do
     --display) shift; display="${1:-}" ;;
     --detach) detach=1 ;;
     --wait) waiting=1; if [ -n "${2:-}" ] && [ "${2#-}" = "$2" ]; then shift; wait_run="$1"; fi ;;
-    -h|--help) sed -n '2,30p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,32p' "$0"; exit 0 ;;
     *) echo "mutation-check: unknown argument $1"; exit 3 ;;
   esac
   shift
 done
+
+# Succeeds when the list file has an entry for this file and mutation text.
+listed() {
+  [ -f "$1" ] && awk -F'\t' -v f="$2" -v t="$3" '$1 == f && $2 == t {found=1} END {exit !found}' "$1"
+}
 
 # Prints the digest of a finished run directory and exits with the run's verdict.
 summarize() {
@@ -79,20 +87,22 @@ summarize() {
   timeout=$(grep -c . "$out/timeout.txt" 2>/dev/null || true)
   unviable=$(grep -c . "$out/unviable.txt" 2>/dev/null || true)
   missed=$(grep -c . "$out/missed.txt" 2>/dev/null || true)
-  local survivors=() accepted_hits=()
+  local survivors=() accepted_hits=() gap_hits=()
   while IFS= read -r line; do
     [ -n "$line" ] || continue
     local file text
     file="${line%%:*}"
     text="$(printf '%s' "$line" | sed -E 's/^[^:]+:[0-9]+:[0-9]+: //')"
-    if [ -f "$ACCEPTED" ] && awk -F'\t' -v f="$file" -v t="$text" '$1 == f && $2 == t {found=1} END {exit !found}' "$ACCEPTED"; then
+    if listed "$ACCEPTED" "$file" "$text"; then
       accepted_hits+=("$line")
+    elif listed "$GAPS" "$file" "$text"; then
+      gap_hits+=("$line")
     else
       survivors+=("$line")
     fi
   done < <(cat "$out/missed.txt" "$out/timeout.txt" 2>/dev/null)
   echo "run=$run"
-  echo "caught=${caught:-0} missed=${missed:-0} timeout=${timeout:-0} unviable=${unviable:-0} accepted=${#accepted_hits[@]}"
+  echo "caught=${caught:-0} missed=${missed:-0} timeout=${timeout:-0} unviable=${unviable:-0} accepted=${#accepted_hits[@]} gaps=${#gap_hits[@]}"
   [ -f "$run/seconds" ] && echo "minutes=$(( ($(cat "$run/seconds") + 30) / 60 ))"
   if grep -qE 'baseline.*fail|FAILED in an unmutated tree' "$run/log"; then
     grep -E -A5 'FAILED in an unmutated tree|baseline' "$run/log" | head -20
@@ -105,21 +115,25 @@ summarize() {
     echo "mutation-check: INCOMPLETE (cargo-mutants exited $status)"
     exit 2
   fi
+  if [ "${#gap_hits[@]}" -gt 0 ]; then
+    echo "--- known gaps (gaps.tsv) ---"
+    printf '%s\n' "${gap_hits[@]}"
+  fi
   if [ "${#survivors[@]}" -gt 0 ]; then
-    echo "--- survivors (kill with a sharper test, remove dead code, or accept with a reason) ---"
+    echo "--- survivors (kill with a sharper test, remove dead code, accept with a reason, or after review list as a known gap) ---"
     printf '%s\n' "${survivors[@]}"
     echo "rerun only these files: $(printf '%s\n' "${survivors[@]}" | cut -d: -f1 | sort -u | sed 's/^/-f /' | tr '\n' ' ')"
     echo "mutation-check: FAILED (${#survivors[@]} survivors)"
     exit 1
   fi
-  echo "mutation-check: OK (${caught:-0} caught, ${unviable:-0} unviable, ${#accepted_hits[@]} accepted)"
+  echo "mutation-check: OK (${caught:-0} caught, ${unviable:-0} unviable, ${#accepted_hits[@]} accepted, ${#gap_hits[@]} known gaps)"
   exit 0
 }
 
 if [ "$waiting" -eq 1 ]; then
   [ -n "$wait_run" ] || wait_run="$(readlink "$RUNS/latest" 2>/dev/null || true)"
   [ -d "$wait_run" ] || { echo "mutation-check: no run to wait for"; exit 3; }
-  for _ in $(seq 1 150); do
+  for _ in $(seq 1 50); do
     [ -f "$wait_run/exit" ] && summarize "$wait_run"
     sleep 2
   done
@@ -141,7 +155,10 @@ ln -sfn "$run" "$RUNS/latest"
 # timeout.
 args=(mutants --test-tool nextest --test-workspace=true --minimum-test-timeout 60 --jobs "$jobs" --output "$run"
   --no-shuffle)
-for f in "${files[@]}"; do args+=(--file "$f"); done
+for f in "${files[@]}"; do
+  [ -f "$f" ] || { echo "mutation-check: -f $f is not a file (give its path from the repo root)"; exit 3; }
+  args+=(--file "$f")
+done
 if [ "${#packages[@]}" -gt 0 ]; then
   for p in "${packages[@]}"; do args+=(--package "$p"); done
 else
@@ -179,7 +196,7 @@ runner() {
   env -u CARGO_TARGET_DIR "${ui_env[@]}" TMPDIR="$TARGET_DIR/mutants-tmp" cargo "${args[@]}" >"$run/log" 2>&1
   status=$?
   echo $(( $(date +%s) - start )) > "$run/seconds"
-  echo "$status" > "$run/exit"
+  echo "$status" > "$run/exit.tmp" && mv "$run/exit.tmp" "$run/exit"
 }
 
 if [ "$detach" -eq 1 ]; then
