@@ -5,6 +5,11 @@ Tick a box when done, or write a note under the item; notes become bug reports f
 
 ## 2026-12-13 — Studios round (app shell, Configuration, studios)
 
+### First: remove studio data from before the UUID change
+- [ ] Quit the app and delete `oh3-studio-manager.sqlite3*` in `tmp/dev-data` and in
+      `~/Library/Application Support/de.oh3-studios.manager/` if present. Files made before ADR 0011 hold integer
+      studio ids and are not migrated (the list would fail to load and adding would fail).
+
 ### Look and feel on the Mac (both themes: switch in Einstellungen › Darstellung)
 - [ ] Sharp text and icons on Retina; sidebar, cards and rows read as iPad-like; chevrons, plus, pencil, trash and
       grip icons render (Phosphor font), none shows as a box.
