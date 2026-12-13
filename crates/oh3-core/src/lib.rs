@@ -12,8 +12,9 @@ mod settings;
 mod studio;
 
 pub use booking::{
-    BookingDetails, BookingId, BookingType, BookingTypeId, DetailErrors, FieldError, MAX_TYPE_NAME_CHARS, RawDetails,
-    SEED_BOOKING_TYPES, TypeName,
+    Booking, BookingDetails, BookingDraft, BookingId, BookingType, BookingTypeId, DetailErrors, DraftErrors,
+    FieldError, MAX_TYPE_NAME_CHARS, NewBooking, RawDetails, SEED_BOOKING_TYPES, StudioError, TimeError, TypeName,
+    overlapping,
 };
 pub use calendar::{
     CORE_HOURS, CalendarMode, CalendarView, DEFAULT_TOP_HOUR, HourSpan, MonthWeeks, Placement, Quarter, TimeRange, at,

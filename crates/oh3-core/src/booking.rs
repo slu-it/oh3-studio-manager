@@ -1,13 +1,15 @@
 //! Bookings: a studio taken for a time on one day, with a type and the customer's details (ADR 0013).
 
 mod details;
+mod draft;
 
 use uuid::Uuid;
 
-use crate::NameError;
-
 use crate::studio::parse_name;
+use crate::{NameError, StudioId, TimeRange};
+
 pub use details::{BookingDetails, DetailErrors, FieldError, RawDetails};
+pub use draft::{BookingDraft, DraftErrors, NewBooking, StudioError, TimeError};
 
 /// The most characters a booking type name may have, counted as Unicode scalar values after trimming.
 pub const MAX_TYPE_NAME_CHARS: usize = 50;
@@ -110,6 +112,32 @@ impl TypeName {
     pub fn same_as(&self, other: &TypeName) -> bool {
         self.0.to_lowercase() == other.0.to_lowercase()
     }
+}
+
+/// A stored booking: one studio, one span of time, an optional type, and the details.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Booking {
+    pub id: BookingId,
+    pub studio: StudioId,
+    pub kind: Option<BookingTypeId>,
+    pub time: TimeRange,
+    pub details: BookingDetails,
+}
+
+/// The bookings of `studio` that share time with `time`, earliest start first, leaving out `except` (the booking being
+/// edited). Bookings that only touch (one ends where the other starts) do not overlap.
+pub fn overlapping<'a>(
+    time: &TimeRange,
+    studio: StudioId,
+    except: Option<BookingId>,
+    bookings: &'a [Booking],
+) -> Vec<&'a Booking> {
+    let mut found: Vec<&Booking> = bookings
+        .iter()
+        .filter(|booking| booking.studio == studio && Some(booking.id) != except && booking.time.overlaps(time))
+        .collect();
+    found.sort_by_key(|booking| booking.time.start());
+    found
 }
 
 #[cfg(test)]

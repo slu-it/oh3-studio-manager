@@ -103,3 +103,73 @@ fn name(text: &str) -> TypeName {
 fn type_names_are_the_same_ignoring_case(#[case] a: &str, #[case] b: &str, #[case] same: bool) {
     assert_eq!((name(a).same_as(&name(b)), name(b).same_as(&name(a))), (same, same));
 }
+
+fn at_second(second: i64) -> jiff::Timestamp {
+    jiff::Timestamp::from_second(second).unwrap()
+}
+
+fn time(start: i64, end: i64) -> TimeRange {
+    TimeRange::new(at_second(start), at_second(end)).unwrap()
+}
+
+fn stored(id: u128, studio: u128, start: i64, end: i64) -> Booking {
+    Booking {
+        id: BookingId(Uuid::from_u128(id)),
+        studio: StudioId(Uuid::from_u128(studio)),
+        kind: None,
+        time: time(start, end),
+        details: BookingDetails::default(),
+    }
+}
+
+fn ids(found: &[&Booking]) -> Vec<u128> {
+    found.iter().map(|b| b.id.0.as_u128()).collect()
+}
+
+#[test]
+fn overlapping_finds_the_bookings_that_share_time() {
+    let bookings = [
+        stored(1, 7, 0, 100),
+        stored(2, 7, 50, 150),
+        stored(3, 7, 150, 200),
+        stored(4, 7, 120, 130),
+        stored(5, 7, 300, 400),
+    ];
+
+    let found = overlapping(&time(100, 150), StudioId(Uuid::from_u128(7)), None, &bookings);
+
+    // 1 ends where the time starts and 3 starts where it ends: touching is no overlap.
+    assert_eq!(ids(&found), [2, 4]);
+}
+
+#[test]
+fn overlapping_lists_the_earliest_start_first() {
+    let bookings = [stored(1, 7, 60, 90), stored(2, 7, 40, 70), stored(3, 7, 50, 200)];
+
+    let found = overlapping(&time(0, 100), StudioId(Uuid::from_u128(7)), None, &bookings);
+
+    assert_eq!(ids(&found), [2, 3, 1]);
+}
+
+#[test]
+fn overlapping_leaves_out_other_studios() {
+    let bookings = [stored(1, 7, 0, 100), stored(2, 8, 0, 100)];
+
+    let found = overlapping(&time(50, 60), StudioId(Uuid::from_u128(7)), None, &bookings);
+
+    assert_eq!(ids(&found), [1]);
+}
+
+#[test]
+fn overlapping_leaves_out_the_edited_booking() {
+    let bookings = [stored(1, 7, 0, 100), stored(2, 7, 0, 100)];
+
+    let found = overlapping(
+        &time(50, 60),
+        StudioId(Uuid::from_u128(7)),
+        Some(BookingId(Uuid::from_u128(1))),
+        &bookings,
+    );
+
+    assert_eq!(ids(&found), [2]);
+}
