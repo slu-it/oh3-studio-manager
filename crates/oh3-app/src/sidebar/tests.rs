@@ -85,20 +85,34 @@ fn a_and_long() -> (Vec<Studio>, String) {
     (vec![studio(1, "A"), studio(2, &long)], long)
 }
 
+/// The buttons labelled `label` inside the sidebar. The Configuration page's tab control has a button named like the
+/// sidebar's Display row, so a query over the whole window cannot tell them apart; the sidebar is the left
+/// `SIDEBAR_WIDTH` points.
+fn sidebar_buttons<'h>(harness: &'h Harness<'static, OH3App>, label: &'h str) -> Vec<egui_kittest::Node<'h>> {
+    harness
+        .query_all_by_role_and_label(Role::Button, label)
+        .filter(|node| node.rect().center().x < SIDEBAR_WIDTH)
+        .collect()
+}
+
+/// The one sidebar button labelled `label`.
+fn sidebar_button<'h>(harness: &'h Harness<'static, OH3App>, label: &'h str) -> egui_kittest::Node<'h> {
+    let mut found = sidebar_buttons(harness, label);
+    assert_eq!(found.len(), 1, "sidebar buttons labelled {label}");
+    found.remove(0)
+}
+
 fn click(harness: &mut Harness<'static, OH3App>, label: &str) {
-    harness.get_by_role_and_label(Role::Button, label).click();
+    sidebar_button(harness, label).click();
     harness.run();
 }
 
 fn has_button(harness: &Harness<'static, OH3App>, label: &str) -> bool {
-    harness.query_by_role_and_label(Role::Button, label).is_some()
+    !sidebar_buttons(harness, label).is_empty()
 }
 
 fn toggled(harness: &Harness<'static, OH3App>, label: &str) -> Option<Toggled> {
-    harness
-        .get_by_role_and_label(Role::Button, label)
-        .accesskit_node()
-        .toggled()
+    sidebar_button(harness, label).accesskit_node().toggled()
 }
 
 /// The page's title (the only heading in the window).
@@ -174,7 +188,7 @@ fn studio_rows_follow_the_confirmed_order() {
 
 /// Gives the button labelled `label` keyboard focus and presses `key`.
 fn press_on(harness: &mut Harness<'static, OH3App>, label: &str, key: egui::Key) {
-    harness.get_by_role_and_label(Role::Button, label).focus();
+    sidebar_button(harness, label).focus();
     harness.run();
     harness.key_press(key);
     harness.run();

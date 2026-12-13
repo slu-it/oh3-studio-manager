@@ -2,11 +2,13 @@
 
 mod app;
 mod pages;
+mod settings;
 mod sidebar;
 mod startup;
 mod store;
 mod style;
 mod theme;
+mod widgets;
 
 use rust_i18n::t;
 
@@ -18,12 +20,12 @@ fn main() -> eframe::Result {
         .with_writer(std::io::stderr)
         .init();
 
-    let language = oh3_core::Language::from_locale(sys_locale::get_locale().as_deref());
-    rust_i18n::set_locale(language.code());
-    tracing::info!(?language, "starting");
+    let os_language = oh3_core::Language::from_locale(sys_locale::get_locale().as_deref());
+    rust_i18n::set_locale(os_language.code());
+    tracing::info!(?os_language, "starting");
 
     let startup = startup::open_database();
-    let theme = theme::from_env(std::env::var("OH3_THEME").ok().as_deref());
+    let env_theme = theme::from_env(std::env::var("OH3_THEME").ok().as_deref());
 
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
@@ -31,16 +33,23 @@ fn main() -> eframe::Result {
             .with_app_id(startup::APP_ID)
             .with_inner_size([1200.0, 800.0])
             .with_min_inner_size([800.0, 500.0]),
+        // The settings and the window geometry live in the data folder (ADR 0010); `None` is eframe's default place.
+        persistence_path: oh3_storage::default_data_dir()
+            .ok()
+            .map(|dir| dir.join(settings::FILE_NAME)),
         ..Default::default()
     };
     eframe::run_native(
         startup::APP_ID,
         options,
         Box::new(move |cc| {
-            cc.egui_ctx.set_theme(theme);
+            let settings = settings::Settings::load(cc.storage);
+            settings::apply_startup(&cc.egui_ctx, settings, os_language, env_theme);
             style::apply(&cc.egui_ctx);
             let ctx = cc.egui_ctx.clone();
-            Ok(Box::new(app::OH3App::new(startup, move || ctx.request_repaint())))
+            Ok(Box::new(app::OH3App::new(startup, settings, os_language, move || {
+                ctx.request_repaint();
+            })))
         }),
     )
 }

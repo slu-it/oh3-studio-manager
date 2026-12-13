@@ -6,20 +6,33 @@ pub(crate) mod studio_detail;
 pub(crate) mod studios;
 
 use egui::accesskit::Role;
-use oh3_core::{Page, Studio};
+use oh3_core::{Navigation, Page, Studio};
 
-/// Draws `page`. A studio page whose studio is not in `studios` draws nothing; it cannot happen, because the app calls
-/// [`oh3_core::Navigation::studios_changed`] with every new list.
-pub(crate) fn show(ui: &mut egui::Ui, page: Page, studios: &[Studio]) {
-    match page {
+use crate::settings::Settings;
+
+/// What the pages read and change; the app builds it every frame. Pages that need more get a field here.
+#[derive(Debug)]
+pub(crate) struct PageContext<'a> {
+    /// All studios in the user's order.
+    pub(crate) studios: &'a [Studio],
+    /// Where the user is; a page changes it to open another.
+    pub(crate) navigation: &'a mut Navigation,
+    /// The display settings the Configuration page edits.
+    pub(crate) settings: &'a mut Settings,
+}
+
+/// Draws the open page. A studio page whose studio is not in `studios` draws nothing; it cannot happen, because the
+/// app calls [`oh3_core::Navigation::studios_changed`] with every new list.
+pub(crate) fn show(ui: &mut egui::Ui, cx: &mut PageContext<'_>) {
+    match cx.navigation.page() {
         Page::Overview => overview::show(ui),
         Page::Studios => self::studios::show(ui),
         Page::Studio(id) => {
-            if let Some(studio) = studios.iter().find(|studio| studio.id == id) {
+            if let Some(studio) = cx.studios.iter().find(|studio| studio.id == id) {
                 studio_detail::show(ui, studio);
             }
         }
-        Page::Configuration(tab) => configuration::show(ui, tab),
+        Page::Configuration(tab) => configuration::show(ui, tab, cx.navigation, cx.settings),
     }
 }
 

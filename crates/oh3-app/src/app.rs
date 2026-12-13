@@ -1,9 +1,11 @@
 //! The main window.
 
-use oh3_core::{Navigation, Studio};
+use oh3_core::{Language, Navigation, Studio};
 use oh3_storage::StorageError;
 use rust_i18n::t;
 
+use crate::pages::PageContext;
+use crate::settings::{self, Settings};
 use crate::startup::Startup;
 use crate::store::{Store, StoreCommand, StoreEvent};
 use crate::{pages, sidebar, style};
@@ -18,6 +20,10 @@ pub(crate) struct OH3App {
     last_error: Option<String>,
     /// The open page and the expanded sidebar section.
     navigation: Navigation,
+    /// The language and theme the user picked.
+    settings: Settings,
+    /// The OS language, resolved once at startup: what the language choice "System" means.
+    os_language: Language,
 }
 
 /// Whether the database could be opened at startup.
@@ -31,31 +37,57 @@ enum State {
 
 impl OH3App {
     /// With an open database, starts the storage worker; it calls `notify` after every event (the app passes
-    /// `request_repaint`).
-    pub(crate) fn new(startup: Startup, notify: impl Fn() + Send + 'static) -> Self {
+    /// `request_repaint`). `settings` are the stored display settings, already applied; `os_language` is what the
+    /// language choice "System" means.
+    pub(crate) fn new(
+        startup: Startup,
+        settings: Settings,
+        os_language: Language,
+        notify: impl Fn() + Send + 'static,
+    ) -> Self {
         let state = match startup {
             Startup::Ready(db) => State::Ready(Store::start(db, notify)),
             Startup::Failed(err) => State::Failed(err),
         };
-        Self::with_state(state)
+        Self::with_state(state, settings, os_language)
     }
 
     /// A ready app on `store`, without opening a database: view tests pass [`Store::fake`].
     #[cfg(test)]
     pub(crate) fn with_store(store: Store) -> Self {
-        Self::with_state(State::Ready(store))
+        Self::with_state(State::Ready(store), Settings::default(), Language::German)
     }
 
-    fn with_state(state: State) -> Self {
+    /// The display settings as the user last picked them.
+    #[cfg(test)]
+    pub(crate) fn settings(&self) -> Settings {
+        self.settings
+    }
+
+    /// This app with other settings and OS language (view tests).
+    #[cfg(test)]
+    pub(crate) fn with_settings(mut self, settings: Settings, os_language: Language) -> Self {
+        self.settings = settings;
+        self.os_language = os_language;
+        self
+    }
+
+    fn with_state(state: State, settings: Settings, os_language: Language) -> Self {
         Self {
             state,
             studios: Vec::new(),
             last_error: None,
             navigation: Navigation::default(),
+            settings,
+            os_language,
         }
     }
 
     /// All studios in the user's order, as last confirmed by the storage worker.
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "the studio views (next packages) read the list")
+    )]
     pub(crate) fn studios(&self) -> &[Studio] {
         &self.studios
     }
@@ -86,14 +118,33 @@ impl OH3App {
                             .fill(style::sidebar_fill(ui.visuals())),
                     )
                     .show(ui, |ui| sidebar::show(ui, &mut self.navigation, &self.studios));
-                let page = self.navigation.page();
+                let before = self.settings;
                 egui::CentralPanel::default()
                     .frame(egui::Frame::central_panel(ui.style()).inner_margin(style::CONTENT_MARGIN))
-                    .show(ui, |ui| pages::show(ui, page, self.studios()));
+                    .show(ui, |ui| {
+                        let mut cx = PageContext {
+                            studios: &self.studios,
+                            navigation: &mut self.navigation,
+                            settings: &mut self.settings,
+                        };
+                        pages::show(ui, &mut cx);
+                    });
+                self.apply_settings_change(ui.ctx(), before);
             }
             State::Failed(err) => {
                 egui::CentralPanel::default().show(ui, |ui| show_startup_error(ui, err));
             }
+        }
+    }
+
+    /// Applies what the page changed in the settings since `before`; the labels follow with the next frame.
+    fn apply_settings_change(&self, ctx: &egui::Context, before: Settings) {
+        if self.settings.language != before.language {
+            settings::apply_language(ctx, self.settings.language, self.os_language);
+            ctx.request_repaint();
+        }
+        if self.settings.theme != before.theme {
+            settings::apply_theme(ctx, self.settings.theme);
         }
     }
 
@@ -120,6 +171,10 @@ impl OH3App {
 impl eframe::App for OH3App {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         self.show(ui);
+    }
+
+    fn save(&mut self, storage: &mut dyn eframe::Storage) {
+        self.settings.save(storage);
     }
 }
 
@@ -166,7 +221,7 @@ mod tests {
     // nextest runs every test in its own process, so setting the global locale here cannot leak into other tests.
     fn harness(startup: Startup, locale: &str) -> Harness<'static, OH3App> {
         rust_i18n::set_locale(locale);
-        let mut harness = test_harness(OH3App::new(startup, || {}));
+        let mut harness = test_harness(OH3App::new(startup, Settings::default(), Language::German, || {}));
         harness.run();
         harness
     }
@@ -182,7 +237,12 @@ mod tests {
     #[test]
     fn error_heading_sits_a_quarter_down_the_window() {
         rust_i18n::set_locale("de");
-        let mut harness = test_harness(OH3App::new(Startup::Failed(too_new()), || {}));
+        let mut harness = test_harness(OH3App::new(
+            Startup::Failed(too_new()),
+            Settings::default(),
+            Language::German,
+            || {},
+        ));
         harness.run();
 
         let top = harness
@@ -283,7 +343,9 @@ mod tests {
         let db = Database::open_in(tmp.path()).unwrap();
         let stored = db.add_studio(&oh3_core::StudioName::parse("A").unwrap()).unwrap();
         let (repaint, repaints) = std::sync::mpsc::channel();
-        let app = OH3App::new(Startup::Ready(db), move || repaint.send(()).unwrap());
+        let app = OH3App::new(Startup::Ready(db), Settings::default(), Language::German, move || {
+            repaint.send(()).unwrap();
+        });
         let mut harness = test_harness(app);
 
         assert_eq!(

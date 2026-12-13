@@ -1,11 +1,215 @@
-//! The Configuration page, on one of its tabs (the tab control and the tabs' content come in a later package).
+//! The Configuration page: a tab control and the open tab.
 
-use oh3_core::ConfigTab;
+use oh3_core::{ConfigTab, LanguageChoice, Navigation, Page, ThemeChoice};
 use rust_i18n::t;
 
-pub(crate) fn show(ui: &mut egui::Ui, tab: ConfigTab) {
+use crate::settings::Settings;
+use crate::widgets::segmented;
+
+pub(crate) fn show(ui: &mut egui::Ui, tab: ConfigTab, nav: &mut Navigation, settings: &mut Settings) {
     super::header(ui, &t!("nav.configuration"), |_| {});
+    let mut shown = tab;
+    let tabs = [(ConfigTab::Display, t!("nav.display").into_owned())];
+    if segmented::show(ui, "config-tabs", &tabs, &mut shown) {
+        // With one tab the selected segment is the only one, so this cannot fire yet; the tab -> navigation wiring gets
+        // its test with the second tab.
+        nav.go(Page::Configuration(shown));
+        ui.ctx().request_repaint();
+    }
+    ui.add_space(ui.spacing().item_spacing.y);
     match tab {
-        ConfigTab::Display => {}
+        ConfigTab::Display => display(ui, settings),
+    }
+}
+
+/// The Display tab: language and theme, each a labelled segmented control.
+fn display(ui: &mut egui::Ui, settings: &mut Settings) {
+    let languages = [
+        (LanguageChoice::System, t!("display.system").into_owned()),
+        // Language names are always in their own language.
+        (LanguageChoice::German, "Deutsch".to_owned()),
+        (LanguageChoice::English, "English".to_owned()),
+    ];
+    row(ui, &t!("display.language"), |ui| {
+        segmented::show(ui, "language", &languages, &mut settings.language)
+    });
+    let themes = [
+        (ThemeChoice::System, t!("display.system").into_owned()),
+        (ThemeChoice::Light, t!("display.light").into_owned()),
+        (ThemeChoice::Dark, t!("display.dark").into_owned()),
+    ];
+    row(ui, &t!("display.theme"), |ui| {
+        segmented::show(ui, "theme", &themes, &mut settings.theme)
+    });
+}
+
+/// A settings row: the label above its control.
+fn row(ui: &mut egui::Ui, label: &str, control: impl FnOnce(&mut egui::Ui) -> bool) {
+    ui.add_space(ui.spacing().item_spacing.y);
+    ui.label(label);
+    control(ui);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::app::{OH3App, test_harness};
+    use crate::store::Store;
+    use crate::style::SIDEBAR_WIDTH;
+    use egui::accesskit::{Role, Toggled};
+    use egui_kittest::Harness;
+    use egui_kittest::kittest::{NodeT as _, Queryable};
+    use oh3_core::Language;
+    use rstest::rstest;
+
+    type AppHarness = Harness<'static, OH3App>;
+
+    // nextest runs every test in its own process, so the global locale cannot leak into other tests.
+    /// The app in German with the Configuration page open; `os` is what "System" means for the language.
+    fn on_configuration(settings: Settings, os: Language) -> AppHarness {
+        rust_i18n::set_locale(settings.language.resolve(os).code());
+        let (store, _worker) = Store::fake();
+        let mut harness = test_harness(OH3App::with_store(store).with_settings(settings, os));
+        harness.run();
+        harness
+            .get_by_role_and_label(Role::Button, &t!("nav.configuration"))
+            .click();
+        harness.run();
+        harness
+    }
+
+    /// The `index`th button labelled `label` in the content area (right of the sidebar): "System" is on both controls.
+    fn nth<'h>(harness: &'h AppHarness, label: &'h str, index: usize) -> egui_kittest::Node<'h> {
+        harness
+            .query_all_by_role_and_label(Role::Button, label)
+            .filter(|node| node.rect().left() >= SIDEBAR_WIDTH)
+            .nth(index)
+            .unwrap_or_else(|| panic!("no button {label} #{index} in the content area"))
+    }
+
+    fn is_selected(node: &egui_kittest::Node<'_>) -> bool {
+        node.accesskit_node().toggled() == Some(Toggled::True)
+    }
+
+    fn title(harness: &AppHarness) -> String {
+        harness
+            .get_by_role(Role::Heading)
+            .accesskit_node()
+            .label()
+            .unwrap_or_default()
+    }
+
+    #[test]
+    fn the_display_tab_is_shown_and_selected() {
+        let harness = on_configuration(Settings::default(), Language::German);
+
+        // The sidebar's sub row and the tab segment have the same name.
+        let named = harness.query_all_by_role_and_label(Role::Button, "Darstellung").count();
+        assert_eq!(named, 2, "Darstellung buttons: sidebar row and tab");
+        assert!(is_selected(&nth(&harness, "Darstellung", 0)));
+        harness.get_by_label("Sprache");
+        harness.get_by_label("Erscheinungsbild");
+    }
+
+    #[test]
+    fn both_controls_start_on_system() {
+        let harness = on_configuration(Settings::default(), Language::German);
+
+        assert!(is_selected(&nth(&harness, "System", 0)), "language");
+        assert!(is_selected(&nth(&harness, "System", 1)), "theme");
+        assert!(!is_selected(&nth(&harness, "Deutsch", 0)));
+        assert!(!is_selected(&nth(&harness, "Dunkel", 0)));
+    }
+
+    #[test]
+    fn picking_english_switches_the_labels_with_the_next_frame() {
+        let mut harness = on_configuration(Settings::default(), Language::German);
+
+        harness.get_by_role_and_label(Role::Button, "English").click();
+        harness.run();
+
+        assert_eq!(title(&harness), "Configuration");
+        for label in ["Overview", "Studios", "Configuration"] {
+            assert!(
+                harness.query_by_role_and_label(Role::Button, label).is_some(),
+                "{label}"
+            );
+        }
+        harness.get_by_label("Language");
+        assert_eq!(harness.state().settings().language, LanguageChoice::English);
+    }
+
+    #[test]
+    fn picking_a_language_sends_the_window_title() {
+        let mut harness = on_configuration(Settings::default(), Language::German);
+
+        harness.get_by_role_and_label(Role::Button, "English").click();
+        harness.step();
+
+        let commands = &harness.output().viewport_output[&egui::ViewportId::ROOT].commands;
+        assert!(
+            commands.contains(&egui::ViewportCommand::Title("OH3 Studio Manager".to_owned())),
+            "{commands:?}"
+        );
+    }
+
+    #[test]
+    fn picking_system_resolves_to_the_os_language() {
+        let settings = Settings {
+            language: LanguageChoice::German,
+            theme: ThemeChoice::System,
+        };
+        let mut harness = on_configuration(settings, Language::English);
+        assert_eq!(title(&harness), "Einstellungen");
+
+        nth(&harness, "System", 0).click();
+        harness.run();
+
+        assert_eq!(title(&harness), "Configuration");
+        assert_eq!(&*rust_i18n::locale(), "en");
+    }
+
+    #[rstest]
+    #[case("Dunkel", egui::ThemePreference::Dark, ThemeChoice::Dark)]
+    #[case("Hell", egui::ThemePreference::Light, ThemeChoice::Light)]
+    fn picking_a_theme_sets_the_preference(
+        #[case] label: &str,
+        #[case] preference: egui::ThemePreference,
+        #[case] choice: ThemeChoice,
+    ) {
+        let mut harness = on_configuration(Settings::default(), Language::German);
+
+        harness.get_by_role_and_label(Role::Button, label).click();
+        harness.run();
+
+        assert_eq!(harness.ctx.options(|options| options.theme_preference), preference);
+        assert_eq!(harness.state().settings().theme, choice);
+        assert!(is_selected(&nth(&harness, label, 0)));
+    }
+
+    #[test]
+    fn picking_a_theme_leaves_the_language_alone() {
+        let mut harness = on_configuration(Settings::default(), Language::English);
+        // Settings::default is System, so the page is in English now.
+        harness.get_by_role_and_label(Role::Button, "Dark").click();
+        harness.run();
+
+        assert_eq!(title(&harness), "Configuration");
+        assert_eq!(harness.state().settings().language, LanguageChoice::System);
+    }
+
+    #[test]
+    fn save_writes_both_keys_after_a_change_in_the_ui() {
+        let mut harness = on_configuration(Settings::default(), Language::German);
+        harness.get_by_role_and_label(Role::Button, "English").click();
+        harness.run();
+        harness.get_by_role_and_label(Role::Button, "Dark").click();
+        harness.run();
+        let mut storage = crate::settings::tests::MemoryStorage::default();
+
+        eframe::App::save(harness.state_mut(), &mut storage);
+
+        assert_eq!(storage.0.get("language").map(String::as_str), Some("en"));
+        assert_eq!(storage.0.get("theme").map(String::as_str), Some("dark"));
     }
 }
