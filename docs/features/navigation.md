@@ -24,8 +24,8 @@
   row on Configuration). A section row is highlighted instead only while the submenu holding that row is collapsed.
   Rows highlight on hover; AccessKit sees each row as a button with its selected state.
 - **Pages:** each starts with a header: the title (28 pt, wraps) on the left, page actions right-aligned (a studio's
-  page: Edit and Delete). Overview: "Übersicht"/"Overview". Studios: "Studios" (the list of all studios with open, edit, delete and add, `studios.md`). Studio detail: the studio's name.
-  Configuration: "Einstellungen"/"Configuration".
+  page: Edit and Delete). Overview: "Übersicht"/"Overview". Studios: "Studios" (the list of all studios with open,
+  edit, delete and add, `studios.md`). Studio detail: the studio's name. Configuration: "Einstellungen"/"Configuration".
 - **Deleted studio:** when the confirmed studio list no longer contains the open studio, the Studios page opens.
 - **Startup:** Overview, all submenus collapsed. Navigation is not persisted.
 

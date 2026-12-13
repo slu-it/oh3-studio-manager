@@ -12,7 +12,8 @@ them (drag-to-reorder follows in a later package).
   to delete, each 44 x 44 pt; 44 pt are kept free at the right end for the drag grip. The add row ("Studio
   hinzufügen"/"Add studio", plus and text in the accent colour) opens the new-studio sheet; the page stays. Without
   studios the weak hint "Noch keine Studios"/"No studios yet" shows above the card, which then holds only the add row.
-  The whole page, header included, scrolls vertically. The list shows the last confirmed state (below).
+  The whole page, header included, scrolls vertically; a row or button that gains keyboard focus scrolls into view.
+  The list shows the last confirmed state (below).
 - **Name rule:** 1 to 100 characters after trimming; control characters become spaces; several studios may share a
   name (`oh3_core::StudioName`).
 - **Add:** with the Studios submenu open, the row "Studio hinzufügen"/"Add studio" at its end opens the sheet "Neues
@@ -43,5 +44,5 @@ them (drag-to-reorder follows in a later package).
 
 ## Code
 `crates/oh3-app/src/dialogs/` (sheet, confirmation, `Dialogs` state), `widgets/banner.rs`, `pages/studio_detail.rs`,
-`sidebar.rs` (the add row), `app.rs` (draws banner and dialogs, sends the commands); strings `studio.*`, `action.*`,
-`banner.*` in `locales/app.toml`.
+`pages/studios.rs` (the page; its view tests are in `pages/studios/tests.rs`), `sidebar.rs` (the add row), `app.rs`
+(draws banner and dialogs, sends the commands); strings `studio.*`, `action.*`, `banner.*` in `locales/app.toml`.
