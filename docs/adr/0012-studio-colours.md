@@ -35,9 +35,15 @@ Read: SQLite cannot alter a CHECK constraint on an existing column; changing it 
     (de and en) in the `[color]` table of `locales/app.toml`.
   - The check mark: decide whether the new fill is light (relative luminance above 0.5, near-black mark) and update
     `the_mark_is_dark_on_yellow_and_white_on_the_other_colours`, which names yellow as the only light fill.
-  - `oh3-storage`: a table-rebuild migration with the longer CHECK (create a new table, copy, drop the old one,
-    rename). The schema version rises, so an older app refuses the newer file (ADR 0003's newer-schema rule) instead
-    of failing on a key it does not know.
+  - `oh3-storage`: a table-rebuild migration with the longer CHECK, following the rebuild rule in the `MIGRATIONS`
+    doc comment (bookings reference `studios` since migration 3): `PRAGMA defer_foreign_keys = ON;` as the first
+    statement; `CREATE TABLE studios_copy AS SELECT … FROM studios;`; `DROP TABLE studios;`; `CREATE TABLE studios
+    (…)` again under its own name with the longer CHECK; `INSERT INTO studios … SELECT … FROM studios_copy;`; `DROP
+    TABLE studios_copy;`. Not "create `studios_new`, copy, drop, rename": the rename does not satisfy the deferred
+    check, and the commit fails (measured with SQLite 3.55.0, test
+    `renaming_a_new_table_onto_a_referenced_name_fails_even_with_deferred_foreign_keys`). The schema version rises,
+    so an older app refuses the newer file (ADR 0003's newer-schema rule) instead of failing on a key it does not
+    know.
   - The docs: the table of values below, the palette in `features/studios.md`, the keys in `features/data-storage.md`.
   - The layout: nine swatches need 9 x 44 + 8 x 12 = 492 pt, more than the sheet's 440-pt content, so the row would
     wrap in the wide sheet too and the `case::wide` case of `the_swatches_fit_in_the_sheet_and_wrap_when_it_is_narrow`
@@ -48,8 +54,15 @@ Read: SQLite cannot alter a CHECK constraint on an existing column; changing it 
 ## Consequences
 
 - Migration from version 1 needs no data work: existing studios become blue.
-- The rebuild migration for a future colour is safe today: no table references `studios` with `ON DELETE CASCADE`
-  (ADR 0003 forbids dropping such a parent in a migration). The first table that references studios must revisit this.
+- The rebuild migration for a future colour keeps the bookings: `bookings.studio_id` references `studios` without an
+  `ON DELETE` action (a `CASCADE` would delete every booking when the drop deletes the studios' rows; ADR 0003's
+  rule keeps references free of actions), and the rebuild defers the foreign keys and recreates `studios` under its
+  own name, so the rows inserted back satisfy the references by the commit. A rebuild that loses a studio a booking
+  uses fails at the commit and the whole run rolls back. Tests
+  (`crates/oh3-storage/src/bookings/rebuild_tests.rs`):
+  `rebuilding_a_referenced_table_with_deferred_foreign_keys_keeps_the_bookings`,
+  `rebuilding_a_referenced_table_without_deferred_foreign_keys_fails_and_keeps_everything`,
+  `a_deferred_rebuild_that_loses_a_referenced_row_fails_and_keeps_everything`.
 - The palette cannot be extended without a release that bumps the schema version; older apps then refuse the file.
 - The colours show as a swatch picker in the add/edit sheet and as dots before the studio's name in the sidebar, the
   Studios page and the detail page's header (`features/studios.md`). The RGB values live in

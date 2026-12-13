@@ -28,6 +28,15 @@ to 03:00 is ever missing or repeated.
 
 - A booking's time is a half-open `TimeRange [start, end)` of `jiff::Timestamp`s, end after start. Storage keeps both
   as UTC Unix seconds (`as_second()`); nothing stores a local time or an offset.
+- Storage (migration 3, `features/data-storage.md`): `bookings.starts_at` and `ends_at` are `INTEGER` UTC Unix
+  seconds (whole seconds; a fraction is truncated) with `CHECK (typeof(…) = 'integer')`, `ends_at > starts_at` and
+  `ends_at - starts_at <= 90000`: a booking lies within one Berlin day, at most 25 hours on the fall-back day. A read
+  for a range [start, end) takes every booking with `starts_at < end AND ends_at > start`, so bookings that only
+  touch it are left out, ordered by `starts_at, id`. Because no booking lasts longer than 25 hours, the read adds
+  `starts_at > start - 90000` (`MAX_BOOKING_SECONDS`): the index `bookings_by_start (starts_at)` is searched between
+  both bounds instead of walking the whole history before the range's end (a test checks the query plan). Reading
+  turns the seconds back with `Timestamp::from_second` and checks the details again; a row that fails is
+  `StorageError::InvalidBooking`.
 - The calendar's zone is Europe/Berlin, fixed, never the OS zone: `oh3_core::berlin()` from jiff's tzdb compiled into
   the binary (features above), the same rules on every OS and in tests. Updating the rules means updating jiff.
 - The calendar is drawn on the Berlin wall clock with a 15-minute grid: `Quarter` 0..=96 (96 = 24:00, only as an end),

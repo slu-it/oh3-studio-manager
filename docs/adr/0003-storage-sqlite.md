@@ -1,6 +1,6 @@
 # 0003. Storage: one SQLite file in the OS data directory, own migration runner
 
-- **Status:** Accepted
+- **Status:** Accepted; amended 2026-12-13 (bookings, migration 3: references without actions and the rebuild rule)
 - **Date:** 2026-12-12
 
 ## Context
@@ -25,10 +25,18 @@ id>`. `rusqlite_migration` 2.9 (the usual migration crate) required rusqlite 0.4
   transaction that reads the version only after taking the write lock, so a failed run changes nothing and two
   instances starting together cannot apply a migration twice (tested with a busy handler as the signal).
   Consequence for authors: a migration runs inside that transaction, so it cannot switch `PRAGMA foreign_keys`
-  (SQLite ignores it there), and `foreign_keys` is ON while migrations run. So a table-rebuild migration must never
-  `DROP` a table that other tables reference with `ON DELETE CASCADE`: the drop deletes every row first and silently
-  deletes the child rows with them. Such a migration needs its own design (and an ADR amendment). Our own ~20-line
-  runner instead of `rusqlite_migration`, to stay free of its rusqlite version lock-step.
+  (SQLite ignores it there), and `foreign_keys` is ON while migrations run; dropping a table deletes its rows first.
+  So references between tables carry no `ON DELETE` or `ON UPDATE` action (a `CASCADE` would delete, a `SET NULL`
+  untype every child row in such a drop), and a migration that rebuilds a referenced table follows the rebuild rule
+  in the `MIGRATIONS` doc comment: `PRAGMA defer_foreign_keys = ON` first, copy the rows out to a plain copy table,
+  drop the table, create it again under the same name, copy the rows back, drop the copy; never rename a new table
+  onto the name (that fails at the commit, measured with SQLite 3.55.0). Details: `features/data-storage.md`; tests
+  in `crates/oh3-storage/src/bookings/rebuild_tests.rs`
+  (`rebuilding_a_referenced_table_with_deferred_foreign_keys_keeps_the_bookings`,
+  `rebuilding_a_referenced_table_without_deferred_foreign_keys_fails_and_keeps_everything`,
+  `a_deferred_rebuild_that_loses_a_referenced_row_fails_and_keeps_everything`,
+  `renaming_a_new_table_onto_a_referenced_name_fails_even_with_deferred_foreign_keys`). Our own ~20-line runner
+  instead of `rusqlite_migration`, to stay free of its rusqlite version lock-step.
 - Opening reads `user_version` before writing anything. A file that is no database, or whose version is above the
   known one, is refused before anything is written to it (`StorageError::Open` / `SchemaTooNew`). Closing the connection may
   fold a `-wal` file a newer version left behind into the main file; the contents stay the same.
