@@ -252,8 +252,8 @@ fn rows_and_chevrons_have_touch_sizes_and_the_sidebar_its_width() {
     let harness = studios_open(studios);
 
     let overview = harness.get_by_role_and_label(Role::Button, "Übersicht").rect();
-    let studio_row = harness.get_by_role_and_label(Role::Button, "A").rect();
-    let long_row = harness.get_by_role_and_label(Role::Button, &long).rect();
+    let studio_row = sidebar_button(&harness, "A").rect();
+    let long_row = sidebar_button(&harness, &long).rect();
     let chevron = harness.get_by_role_and_label(Role::Button, "Studios zuklappen").rect();
 
     assert!((overview.height() - ROW_HEIGHT).abs() < 0.5, "{overview:?}");
@@ -304,7 +304,7 @@ fn painted_text(
 }
 
 fn rect(harness: &Harness<'static, OH3App>, label: &str) -> Rect {
-    harness.get_by_role_and_label(Role::Button, label).rect()
+    sidebar_button(harness, label).rect()
 }
 
 #[test]
@@ -373,10 +373,10 @@ fn a_hovered_chevron_is_filled_inside_the_rows_inset() {
 fn the_sidebar_scrolls_when_its_rows_are_taller_than_the_window() {
     let mut harness = studios_open((1..=30).map(|id| studio(id, &format!("S{id}"))).collect());
 
-    harness.get_by_role_and_label(Role::Button, "S30").scroll_to_me();
+    sidebar_button(&harness, "S30").scroll_to_me();
     harness.run();
 
-    let last = harness.get_by_role_and_label(Role::Button, "S30").rect();
+    let last = sidebar_button(&harness, "S30").rect();
     assert!(last.bottom() <= 600.0, "{last:?}");
 }
 

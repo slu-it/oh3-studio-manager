@@ -91,7 +91,10 @@ impl OH3App {
     /// All studios in the user's order, as last confirmed by the storage worker.
     #[cfg_attr(
         not(test),
-        expect(dead_code, reason = "the Studios page (next package) reads the list")
+        expect(
+            dead_code,
+            reason = "the pages read the list through PageContext; only tests use this"
+        )
     )]
     pub(crate) fn studios(&self) -> &[Studio] {
         &self.studios

@@ -40,6 +40,10 @@ add = { de = "Studio hinzufügen", en = "Add studio" }
 new_title = { de = "Neues Studio", en = "New studio" }
 edit_title = { de = "Studio bearbeiten", en = "Edit studio" }
 name = { de = "Name", en = "Name" }
+empty = { de = "Noch keine Studios", en = "No studios yet" }
+# Accessible names of a studio row's icon buttons.
+edit_label = { de = "%{name} bearbeiten", en = "Edit %{name}" }
+delete_label = { de = "%{name} löschen", en = "Delete %{name}" }
 name_hint = { de = "Bitte einen Namen eingeben", en = "Please enter a name" }
 delete_title = { de = "Studio löschen?", en = "Delete studio?" }
 delete_text = { de = "„%{name}“ wird endgültig gelöscht. Das kann nicht rückgängig gemacht werden.", en = "\"%{name}\" will be deleted permanently. This cannot be undone." }

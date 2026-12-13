@@ -29,7 +29,7 @@ pub(crate) struct PageContext<'a> {
 pub(crate) fn show(ui: &mut egui::Ui, cx: &mut PageContext<'_>) {
     match cx.navigation.page() {
         Page::Overview => overview::show(ui),
-        Page::Studios => self::studios::show(ui),
+        Page::Studios => self::studios::show(ui, cx.studios, cx.navigation, cx.dialogs),
         Page::Studio(id) => {
             if let Some(studio) = cx.studios.iter().find(|studio| studio.id == id) {
                 studio_detail::show(ui, studio, cx.dialogs);

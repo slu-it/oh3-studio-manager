@@ -38,8 +38,27 @@ fn on_studio_a() -> (Harness<'static, OH3App>, FakeWorker) {
     (harness, worker)
 }
 
+/// The button labelled `label` in the sidebar (the left `SIDEBAR_WIDTH` points); the Studios page lists the studios and
+/// has an add row of its own, so the window holds two buttons of those names.
+fn sidebar_button<'h>(harness: &'h Harness<'static, OH3App>, label: &'h str) -> egui_kittest::Node<'h> {
+    let mut found = harness
+        .query_all_by_role_and_label(Role::Button, label)
+        .filter(|node| node.rect().center().x < SIDEBAR_WIDTH);
+    let first = found.next().unwrap_or_else(|| panic!("no sidebar button {label}"));
+    assert!(found.next().is_none(), "several sidebar buttons {label}");
+    first
+}
+
+/// Clicks the button labelled `label`: the sidebar's when there is one, else the only one.
 fn click(harness: &mut Harness<'static, OH3App>, label: &str) {
-    harness.get_by_role_and_label(Role::Button, label).click();
+    let in_sidebar = harness
+        .query_all_by_role_and_label(Role::Button, label)
+        .any(|node| node.rect().center().x < SIDEBAR_WIDTH);
+    if in_sidebar {
+        sidebar_button(harness, label).click();
+    } else {
+        harness.get_by_role_and_label(Role::Button, label).click();
+    }
     harness.run();
 }
 
@@ -74,8 +93,8 @@ fn the_add_row_follows_the_last_studio_in_the_open_submenu() {
 
     click(&mut harness, "Studios");
 
-    let b = harness.get_by_role_and_label(Role::Button, "B").rect();
-    let add = harness.get_by_role_and_label(Role::Button, "Studio hinzufügen").rect();
+    let b = sidebar_button(&harness, "B").rect();
+    let add = sidebar_button(&harness, "Studio hinzufügen").rect();
     assert!(add.top() >= b.bottom() - 0.5, "{add:?} not below {b:?}");
     assert!(add.center().x < SIDEBAR_WIDTH, "in the sidebar");
     assert_eq!(add.height(), SUB_ROW_HEIGHT);
@@ -87,7 +106,7 @@ fn the_add_row_is_there_without_studios_too() {
 
     click(&mut harness, "Studios");
 
-    harness.get_by_role_and_label(Role::Button, "Studio hinzufügen");
+    sidebar_button(&harness, "Studio hinzufügen");
 }
 
 #[test]
@@ -139,7 +158,7 @@ fn the_add_rows_text_is_indented_like_a_studio_and_centred_in_the_row() {
     let (mut harness, _worker) = harness_with("de", vec![studio(1, "A")]);
     click(&mut harness, "Studios");
 
-    let row = harness.get_by_role_and_label(Role::Button, "Studio hinzufügen").rect();
+    let row = sidebar_button(&harness, "Studio hinzufügen").rect();
     let text = painted(&harness, "Studio hinzufügen");
     let studio_text = painted(&harness, "A");
 
@@ -163,7 +182,7 @@ fn the_add_row_highlights_on_hover() {
     harness.run();
     assert!(!highlighted(&harness), "highlighted unhovered");
 
-    harness.get_by_role_and_label(Role::Button, "Studio hinzufügen").hover();
+    sidebar_button(&harness, "Studio hinzufügen").hover();
     harness.run();
 
     assert!(highlighted(&harness), "not highlighted");
@@ -193,7 +212,7 @@ fn the_add_row_is_never_selected() {
 
     click(&mut harness, "Studios");
 
-    let add = harness.get_by_role_and_label(Role::Button, "Studio hinzufügen");
+    let add = sidebar_button(&harness, "Studio hinzufügen");
     assert_eq!(add.accesskit_node().toggled(), Some(egui::accesskit::Toggled::False));
 }
 
