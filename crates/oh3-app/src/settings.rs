@@ -2,7 +2,7 @@
 //! to the window (ADR 0010).
 
 use egui::ThemePreference;
-use oh3_core::{CalendarMode, HourSpan, Language, LanguageChoice, ThemeChoice};
+use oh3_core::{CalendarMode, HourSpan, Language, LanguageChoice, MonthWeeks, ThemeChoice};
 use rust_i18n::t;
 
 use crate::theme;
@@ -18,6 +18,8 @@ const THEME_KEY: &str = "theme";
 const CALENDAR_MODE_KEY: &str = "calendar_mode";
 /// Storage key of the hours the calendar's day and week views show in their height, as a decimal number.
 const CALENDAR_HOURS_KEY: &str = "calendar_hours";
+/// Storage key of the weeks the calendar's month view shows in its height, as a whole number.
+const CALENDAR_WEEKS_KEY: &str = "calendar_weeks";
 
 /// What the user picked on the Display tab, and how the calendar was left: its mode and zoom.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
@@ -26,11 +28,12 @@ pub(crate) struct Settings {
     pub(crate) theme: ThemeChoice,
     pub(crate) calendar_mode: CalendarMode,
     pub(crate) calendar_span: HourSpan,
+    pub(crate) calendar_weeks: MonthWeeks,
 }
 
 impl Settings {
     /// Reads the stored choices; missing storage, missing keys and unknown values give System, the Week view and 14
-    /// hours.
+    /// hours (6 weeks in the month view).
     pub(crate) fn load(storage: Option<&dyn eframe::Storage>) -> Self {
         let read = |key| storage.and_then(|storage| storage.get_string(key));
         Self {
@@ -42,6 +45,9 @@ impl Settings {
             calendar_span: read(CALENDAR_HOURS_KEY)
                 .and_then(|hours| hours.parse().ok())
                 .map_or_else(HourSpan::default, HourSpan::from_stored),
+            calendar_weeks: read(CALENDAR_WEEKS_KEY)
+                .and_then(|weeks| weeks.parse().ok())
+                .map_or_else(MonthWeeks::default, MonthWeeks::from_stored),
         }
     }
 
@@ -51,6 +57,7 @@ impl Settings {
         storage.set_string(THEME_KEY, self.theme.code().to_owned());
         storage.set_string(CALENDAR_MODE_KEY, self.calendar_mode.key().to_owned());
         storage.set_string(CALENDAR_HOURS_KEY, self.calendar_span.hours().to_string());
+        storage.set_string(CALENDAR_WEEKS_KEY, self.calendar_weeks.weeks().to_string());
     }
 }
 
@@ -114,6 +121,37 @@ pub(crate) mod tests {
         storage.set_string(CALENDAR_MODE_KEY, mode.to_owned());
         storage.set_string(CALENDAR_HOURS_KEY, hours.to_owned());
         storage
+    }
+
+    #[rstest]
+    #[case::stored("4", 4)]
+    #[case::clamped_to_six("9", 6)]
+    #[case::clamped_to_two("1", 2)]
+    #[case::garbage("many", 6)]
+    #[case::negative("-3", 6)]
+    #[case::empty("", 6)]
+    fn the_stored_month_weeks_are_loaded_and_clamped(#[case] weeks: &str, #[case] expected: u8) {
+        let mut storage = MemoryStorage::default();
+        storage.set_string(CALENDAR_WEEKS_KEY, weeks.to_owned());
+
+        let settings = Settings::load(Some(&storage));
+
+        assert_eq!(settings.calendar_weeks.weeks(), expected);
+    }
+
+    #[test]
+    fn the_month_weeks_are_saved_as_a_number_and_default_to_six() {
+        let settings = Settings {
+            calendar_weeks: MonthWeeks::default().zoom_in().zoom_in(),
+            ..Settings::default()
+        };
+        let mut storage = MemoryStorage::default();
+
+        settings.save(&mut storage);
+
+        assert_eq!(storage.get_string("calendar_weeks").as_deref(), Some("4"));
+        assert_eq!(Settings::load(Some(&storage)), settings);
+        assert_eq!(Settings::default().calendar_weeks.weeks(), 6);
     }
 
     #[test]
