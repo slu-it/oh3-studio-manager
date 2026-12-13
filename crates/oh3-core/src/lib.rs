@@ -5,8 +5,10 @@
 
 mod language;
 mod navigation;
+mod settings;
 mod studio;
 
 pub use language::Language;
 pub use navigation::{ConfigTab, Navigation, Page, Section};
+pub use settings::{LanguageChoice, ThemeChoice};
 pub use studio::{MAX_NAME_CHARS, NameError, Studio, StudioId, StudioName};
