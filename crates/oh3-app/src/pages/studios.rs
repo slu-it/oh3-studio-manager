@@ -139,7 +139,7 @@ fn name_area(ui: &egui::Ui, id: Id, rect: Rect, name: &str) -> bool {
             ui.painter()
                 .rect_filled(rect.shrink2(HIGHLIGHT_INSET), HIGHLIGHT_CORNER, visuals.weak_bg_fill);
         }
-        let width = (rect.width() - TEXT_INDENT).max(0.0);
+        let width = (rect.width() - 2.0 * TEXT_INDENT).max(0.0);
         let galley = WidgetText::from(name).into_galley(ui, Some(TextWrapMode::Truncate), width, TextStyle::Button);
         let top = rect.center().y - galley.size().y / 2.0;
         ui.painter()

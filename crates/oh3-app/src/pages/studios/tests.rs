@@ -1,5 +1,6 @@
 //! View tests of the Studios page, on the whole app.
 
+use super::Parts;
 use crate::app::{OH3App, test_harness};
 use crate::store::{FakeWorker, Store, StoreEvent};
 use crate::style::{MIN_TOUCH, ROW_HEIGHT, SIDEBAR_WIDTH, destructive, sidebar_fill};
@@ -345,7 +346,10 @@ fn a_separator_follows_every_studio_and_none_the_add_row() {
 
     assert_eq!(lines.len(), 2, "{lines:?}");
     for (line, row) in lines.iter().zip([a, b]) {
-        assert!((line.0 - row.bottom()).abs() <= 1.0, "{line:?} not under {row:?}");
+        assert!(
+            (line.0 - (row.bottom() - 0.5)).abs() < 0.01,
+            "{line:?} not under {row:?}"
+        );
         assert_eq!(line.1, row.left() + 16.0, "inset from the left");
     }
 }
@@ -436,4 +440,72 @@ fn many_studios_scroll_and_the_add_row_can_be_reached() {
         "{after:?} still below {window:?}"
     );
     assert!(after.top() >= window.top());
+}
+
+#[test]
+fn a_rows_parts_are_the_name_two_icon_buttons_and_the_grip_space() {
+    let row = Rect::from_min_size(egui::pos2(10.0, 20.0), egui::vec2(400.0, 48.0));
+
+    let parts = Parts::of(row);
+
+    let button = |center_x: f32| Rect::from_center_size(egui::pos2(center_x, 44.0), egui::vec2(44.0, 44.0));
+    // 400 wide: 44 of grip space, the trash, the pencil, then the name.
+    assert_eq!(parts.delete, button(344.0));
+    assert_eq!(parts.edit, button(300.0));
+    assert_eq!(
+        parts.name,
+        Rect::from_min_max(egui::pos2(10.0, 20.0), egui::pos2(278.0, 68.0))
+    );
+}
+
+#[test]
+fn the_name_starts_16_in_and_is_centred_in_its_row() {
+    let (harness, _worker) = page();
+
+    let row = content_button(&harness, "A").rect();
+    let text = content_text(&harness, "A");
+
+    assert_eq!(text.rect.left(), row.left() + 16.0);
+    assert!(
+        (text.rect.center().y - row.center().y).abs() < 0.5,
+        "{:?} in {row:?}",
+        text.rect
+    );
+}
+
+#[test]
+fn a_long_name_fills_its_area_up_to_16_before_the_icons() {
+    let long = "W".repeat(oh3_core::MAX_NAME_CHARS);
+    let (harness, _worker) = page_with("de", vec![studio(1, &long)]);
+
+    let area = content_button(&harness, &long).rect();
+    let text = content_texts(&harness)
+        .into_iter()
+        .find(|t| t.text.starts_with('W'))
+        .unwrap();
+
+    let limit = area.right() - 16.0;
+    assert!(text.rect.right() <= limit + 0.5, "{:?} past {limit}", text.rect);
+    assert!(text.rect.right() > limit - 20.0, "{:?} far short of {limit}", text.rect);
+}
+
+#[test]
+fn the_add_rows_text_starts_16_in_is_centred_and_truncated_16_before_the_end() {
+    let (mut harness, _worker) = page();
+    harness.set_size(egui::vec2(SIDEBAR_WIDTH + 24.0 + 110.0, 600.0));
+    harness.run();
+
+    let row = content_button(&harness, "Studio hinzufügen").rect();
+    let text = content_text(&harness, "Studio hinzufügen");
+
+    assert_eq!(text.rect.left(), row.left() + 16.0);
+    assert!(
+        (text.rect.center().y - row.center().y).abs() < 0.5,
+        "{:?} in {row:?}",
+        text.rect
+    );
+    let limit = row.right() - 16.0;
+    assert!(text.shown.ends_with('…'), "{}", text.shown);
+    assert!(text.rect.right() <= limit + 0.5, "{:?} past {limit}", text.rect);
+    assert!(text.rect.right() > limit - 20.0, "{:?} far short of {limit}", text.rect);
 }
