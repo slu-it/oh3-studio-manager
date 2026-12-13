@@ -63,6 +63,18 @@ impl StudioName {
     }
 }
 
+/// `order` with the studio at index `from` moved so that it is at index `to` of the result; the others keep their
+/// relative order. A `to` past the end moves the studio to the end; a `from` past the end returns `order` unchanged.
+pub fn moved(order: &[StudioId], from: usize, to: usize) -> Vec<StudioId> {
+    let mut result = order.to_vec();
+    if from >= result.len() {
+        return result;
+    }
+    let studio = result.remove(from);
+    result.insert(to.min(result.len()), studio);
+    result
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -125,6 +137,31 @@ mod tests {
     #[case::trailing_nul(format!("{}\0", "a".repeat(MAX_NAME_CHARS)), "a".repeat(MAX_NAME_CHARS))]
     fn names_at_the_limit_are_accepted(#[case] input: String, #[case] stored: String) {
         assert_eq!(StudioName::parse(&input).map(|n| n.as_str().to_owned()), Ok(stored));
+    }
+
+    fn ids(ids: &[i64]) -> Vec<StudioId> {
+        ids.iter().copied().map(StudioId).collect()
+    }
+
+    #[rstest]
+    #[case::up(&[1, 2, 3, 4], 2, 0, &[3, 1, 2, 4])]
+    #[case::down(&[1, 2, 3, 4], 1, 3, &[1, 3, 4, 2])]
+    #[case::one_down(&[1, 2, 3, 4], 1, 2, &[1, 3, 2, 4])]
+    #[case::same_place(&[1, 2, 3], 1, 1, &[1, 2, 3])]
+    #[case::first_to_last(&[1, 2, 3], 0, 2, &[2, 3, 1])]
+    #[case::last_to_first(&[1, 2, 3], 2, 0, &[3, 1, 2])]
+    #[case::one_element(&[7], 0, 0, &[7])]
+    #[case::to_beyond_the_end_is_the_end(&[1, 2, 3], 0, 9, &[2, 3, 1])]
+    #[case::to_just_past_the_end_is_the_end(&[1, 2, 3], 1, 3, &[1, 3, 2])]
+    #[case::from_beyond_the_end_changes_nothing(&[1, 2, 3], 3, 0, &[1, 2, 3])]
+    #[case::empty(&[], 0, 0, &[])]
+    fn moved_puts_the_studio_at_its_new_index(
+        #[case] order: &[i64],
+        #[case] from: usize,
+        #[case] to: usize,
+        #[case] expected: &[i64],
+    ) {
+        assert_eq!(moved(&ids(order), from, to), ids(expected));
     }
 
     #[rstest]
