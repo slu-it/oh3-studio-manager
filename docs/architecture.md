@@ -22,6 +22,7 @@ Every external dependency has a row here (versions live in the workspace `Cargo.
 |---|---|---|
 | `rstest` | all (dev) | Parameterized tests instead of copied tests. |
 | `rusqlite` (bundled, uuid) | `oh3-storage`, `oh3-app` (dev) | SQLite access; bundled SQLite gives every platform the same version (ADR 0003). The `uuid` feature stores a `Uuid` as a 16-byte BLOB (ADR 0011). In app tests: a second connection that breaks the file in ways the app never would. |
+| `jiff` (std, tzdb-bundle-always; no default features) | `oh3-core` | Dates and instants for the calendar; Europe/Berlin from the tzdb compiled into the binary, so every OS uses the same rules and never reads its own zoneinfo (ADR 0013). `oh3-core` exposes `jiff::Timestamp`, `jiff::civil::Date` and, via `berlin()`, `&jiff::tz::TimeZone` in its API. |
 | `uuid` (v7) | `oh3-core`, `oh3-app` (dev) | Entity ids: `StudioId` wraps a UUIDv7 the app makes (ADR 0011). In app tests: fixed ids from small numbers. |
 | `dirs` | `oh3-storage` | The OS per-user data directory (`~/Library/Application Support`, `$XDG_DATA_HOME`). |
 | `thiserror` | `oh3-storage` | Typed errors in library crates. |

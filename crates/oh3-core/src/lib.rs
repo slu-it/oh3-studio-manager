@@ -3,11 +3,13 @@
 //! No GUI, database or I/O types belong here: commands go in, state comes out, and everything is testable as plain
 //! Rust.
 
+mod calendar;
 mod language;
 mod navigation;
 mod settings;
 mod studio;
 
+pub use calendar::{Quarter, TimeRange, at, berlin, day_range, floor_quarter, local, snap};
 pub use language::Language;
 pub use navigation::{ConfigTab, Navigation, Page, Section};
 pub use settings::{LanguageChoice, ThemeChoice};
