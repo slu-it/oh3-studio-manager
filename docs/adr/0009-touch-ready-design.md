@@ -35,7 +35,7 @@ touch device.
   `toggled`, as egui's own selectable widgets do (`WidgetInfo::selected`); egui 0.38 has no hook for AccessKit's
   `selected` or `expanded`, so the chevron's state is in its name ("… aufklappen" / "… zuklappen").
 - **Page header:** every page starts with its title (28 pt, wrapping, AccessKit role Heading) on the left and its
-  actions (Edit, Delete, Add) right-aligned: `pages::header`.
+  actions (Edit and Delete on a studio's page) right-aligned: `pages::header`.
 - **Icons:** egui-phosphor (Regular), installed into the fonts at startup, for an SF-Symbols-like look. Every
   icon-only button carries a translated accessible name (`Response::widget_info` label), e.g. "Studios aufklappen".
 - **Forms and confirmations:** forms open as sheets, destructive actions confirm in a dialog. Both are `egui::Modal`s
@@ -54,7 +54,8 @@ touch device.
   touch screen, a drag there scrolls the page. While dragging, the row is dimmed in place (the hover highlight, its
   name weak) and a 2-pt line in the accent colour marks the drop place; Escape, a focus loss or a new press cancels.
   A page with grips uses egui's solid scroll bar, as the sidebar does: the floating one lies over the grips (measured
-  with kittest, 40 studios).
+  with kittest, 40 studios). The solid bar is thinner than 44 pt (egui's default width, shown on hover), so it is no
+  touch target; on a touch screen the page scrolls by dragging. Known limit.
 - **Destructive red:** Delete buttons, the dialog's Delete and the error banner (fill, stroke, icon) use
   `style::destructive`, a hard-coded iOS-like system red with a dark value (#FF453A) and a light one (#FF3B30), chosen by
   `visuals.dark_mode`. egui's own `error_fg_color` is pure red, harsh and low-contrast on the dark grey buttons.

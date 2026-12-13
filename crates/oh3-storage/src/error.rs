@@ -2,7 +2,8 @@ use std::path::PathBuf;
 
 use oh3_core::NameError;
 
-/// Everything that can go wrong while locating or opening the database.
+/// Everything that can go wrong while locating or opening the database, or
+/// querying and changing its data.
 #[derive(Debug, thiserror::Error)]
 pub enum StorageError {
     /// The OS reports no per-user data directory (no home directory).

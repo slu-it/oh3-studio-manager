@@ -22,6 +22,8 @@ pub(crate) struct PageContext<'a> {
     pub(crate) settings: &'a mut Settings,
     /// The sheet and confirmation dialog a page opens.
     pub(crate) dialogs: &'a mut Dialogs,
+    // Pages request side effects two ways: `&mut Dialogs` is handed over directly, but a reorder is an output field
+    // here because `studios` is borrowed immutably by the page while it draws.
     /// Set by the Studios page when the user dropped a studio in a new place: the new order of all studio ids.
     pub(crate) reordered: Option<Vec<StudioId>>,
 }

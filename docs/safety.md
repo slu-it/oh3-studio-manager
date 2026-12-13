@@ -25,4 +25,5 @@ The studio's data lives only on the user's Mac. Losing it costs bookings and mon
 - Never logged, shown masked.
 
 ## Known deviations
-None.
+- `settings.ron` is written in place by eframe (no temp file plus rename), and a damaged one is replaced by the
+  defaults without asking: ADR 0010 accepts both, because the file holds only display choices and window geometry.
