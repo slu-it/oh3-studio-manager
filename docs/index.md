@@ -30,7 +30,7 @@ Grep this file for your task's words; open only matching docs. Row format:
 | [0009 Touch-ready design](adr/0009-touch-ready-design.md) | 17/28-pt text, 44-pt targets, 280-pt sidebar accordion, page header with actions, Phosphor icons with labels | touch, ipad, hig, sizes, sidebar, accordion, header, icons, phosphor, style, accessibility | navigation, ui-conventions |
 | [0010 Settings via eframe persistence](adr/0010-settings-eframe-persistence.md) | settings.ron in the data dir via eframe persistence; keys language/theme; window geometry; OH3_THEME wins | settings, persistence, eframe, ron, language, theme, window size, settings.ron, OH3_DATA_DIR | configuration, ADR 0005 |
 | [0011 UUIDv7 ids](adr/0011-uuid-v7-ids.md) | Entity ids are UUIDv7 made by the app, stored as 16-byte BLOBs in WITHOUT ROWID tables; StudioId wraps Uuid | id, uuid, uuidv7, blob, primary key, without rowid, StudioId, sync, merge | ADR 0003, data-storage, sync-readiness |
-| [0012 Studio colours](adr/0012-studio-colours.md) | Eight fixed named colours, stored by key with a CHECK; RGB lives in the app; a new colour needs a table rebuild | colour, color, palette, studio, swatch, key, check, migration | ADR 0003, ADR 0011, data-storage |
+| [0012 Studio colours](adr/0012-studio-colours.md) | Eight fixed named colours stored by key with a CHECK; RGB table in studio_colors.rs; new colour = table rebuild | colour, color, palette, studio, swatch, key, check, migration, rgb, dot | ADR 0003, ADR 0011, data-storage, studios |
 
 ## Features
 
@@ -40,7 +40,7 @@ Grep this file for your task's words; open only matching docs. Row format:
 | [Navigation](features/navigation.md) | Sidebar accordion (Overview, Studios, Configuration), chevrons, selection, pages with headers, deleted-studio rule | sidebar, navigation, accordion, chevron, pages, header, selection, studios, configuration, overview | ADR 0009, main-window |
 | [Configuration](features/configuration.md) | Configuration page, its tab control, the Display tab (language, theme), where the settings file lives per OS | configuration, settings, display, language, theme, tabs, segmented, persistence, settings.ron, window size | ADR 0010, ADR 0005, navigation |
 | [Data storage](features/data-storage.md) | Where the database lives per OS, what happens on start, refusing foreign or newer files, the tables (studios) | database, sqlite, tables, studios, data folder, application support, startup, error, OH3_DATA_DIR, local-dev, dev data | ADR 0003 |
-| [Studios](features/studios.md) | Studios page (list, row actions, add row, drag reorder); add, rename, delete: name rule, sheet, dialog, banner | studio, list, row, scroll, reorder, drag, add, rename, delete, sheet, dialog, banner | ADR 0008, ADR 0009, navigation, safety |
+| [Studios](features/studios.md) | Studios page (list, rows, drag reorder); add, edit, delete: name rule, colour picker, dots, sheet, dialog, banner | studio, row, scroll, reorder, drag, add, edit, rename, delete, sheet, colour, swatch | ADR 0008, ADR 0009, ADR 0012, navigation, safety |
 
 ## Ideas
 

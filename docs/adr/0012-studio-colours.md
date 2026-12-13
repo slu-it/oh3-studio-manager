@@ -24,8 +24,9 @@ Read: SQLite cannot alter a CHECK constraint on an existing column; changing it 
 - The database stores the colour's lowercase English key as TEXT: `color TEXT NOT NULL DEFAULT 'blue' CHECK (color
   IN ('red', ..., 'pink'))` (migration 2). The key of a released colour never changes. The DEFAULT exists because
   `ADD COLUMN ... NOT NULL` needs one; it gives existing studios blue. `add_studio` still writes the key explicitly.
-- `oh3-core` has `StudioColor` with `key()` and `from_key()` (case-sensitive) and no RGB values. The RGB values live
-  in the app (a later step), one light and one dark value per colour, never in the database or `oh3-core`.
+- `oh3-core` has `StudioColor` with `key()` and `from_key()` (case-sensitive) and no RGB values. The RGB values live in
+  the app (`crates/oh3-app/src/studio_colors.rs`), one light and one dark value per colour, never in the database or
+  `oh3-core`.
 - Reading maps the key back; an unknown key is `StorageError::InvalidStudioColor { id, key }`, not a silent fallback.
 - Adding a colour later = a new enum variant, its key, and a table-rebuild migration (create a new table with the
   longer CHECK, copy, drop the old one, rename). The schema version rises, so an older app refuses the newer file
@@ -39,5 +40,18 @@ Read: SQLite cannot alter a CHECK constraint on an existing column; changing it 
 - The rebuild migration for a future colour is safe today: no table references `studios` with `ON DELETE CASCADE`
   (ADR 0003 forbids dropping such a parent in a migration). The first table that references studios must revisit this.
 - The palette cannot be extended without a release that bumps the schema version; older apps then refuse the file.
-- Until the app shows colours, the sheet sends blue for a new studio and keeps the studio's colour on edit; no UI
-  shows the colour yet.
+- The colours show as a swatch picker in the add/edit sheet and as dots before the studio's name in the sidebar, the
+  Studios page and the detail page's header (`features/studios.md`). The RGB values live in
+  `crates/oh3-app/src/studio_colors.rs`, one light and one dark value each; red equals `style::destructive` (a test
+  pins them equal):
+
+  | key | de / en | light | dark |
+  |---|---|---|---|
+  | red | Rot / Red | #FF3B30 | #FF453A |
+  | orange | Orange / Orange | #FF9500 | #FF9F0A |
+  | yellow | Gelb / Yellow | #FFCC00 | #FFD60A |
+  | green | Grün / Green | #34C759 | #30D158 |
+  | teal | Türkis / Teal | #30B0C7 | #40C8E0 |
+  | blue | Blau / Blue | #007AFF | #0A84FF |
+  | purple | Lila / Purple | #AF52DE | #BF5AF2 |
+  | pink | Pink / Pink | #E5399E | #F25AB4 |

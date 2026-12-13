@@ -66,7 +66,7 @@ touch device.
 ## Consequences
 
 - Less fits on a screen; the minimum window size (800 × 500) still holds the 280-pt sidebar and a page.
-- Custom widgets (the sidebar rows) must report role, label and selected state to AccessKit themselves, or kittest
-  and screen readers cannot see them.
+- Custom widgets (the sidebar rows, the colour swatches with their 44-pt hit areas) must report role, label and
+  selected state to AccessKit themselves, or kittest and screen readers cannot see them.
 - Colours, spacing and the look of the chevrons are verified only in the real app, in both themes; the feel on a
   touchscreen and the look on a Retina display only by a human.
