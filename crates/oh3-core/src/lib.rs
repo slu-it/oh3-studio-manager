@@ -4,7 +4,9 @@
 //! Rust.
 
 mod language;
+mod navigation;
 mod studio;
 
 pub use language::Language;
+pub use navigation::{ConfigTab, Navigation, Page, Section};
 pub use studio::{MAX_NAME_CHARS, NameError, Studio, StudioId, StudioName};

@@ -1,0 +1,174 @@
+//! Where the user is in the app: the open page and which sidebar section is expanded.
+
+use crate::{Studio, StudioId};
+
+/// A tab of the Configuration page.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ConfigTab {
+    /// Language and theme.
+    Display,
+}
+
+/// A page of the content area.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum Page {
+    /// The start page.
+    #[default]
+    Overview,
+    /// The list of all studios.
+    Studios,
+    /// One studio's detail page.
+    Studio(StudioId),
+    /// The Configuration page on one of its tabs.
+    Configuration(ConfigTab),
+}
+
+/// A sidebar entry with a submenu.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Section {
+    Studios,
+    Configuration,
+}
+
+impl Page {
+    /// The sidebar section the page belongs to; the Overview belongs to none.
+    fn section(self) -> Option<Section> {
+        match self {
+            Page::Overview => None,
+            Page::Studios | Page::Studio(_) => Some(Section::Studios),
+            Page::Configuration(_) => Some(Section::Configuration),
+        }
+    }
+}
+
+/// The open page and the expanded sidebar section (at most one: the sidebar is an accordion). Starts on the Overview
+/// with every section collapsed; not persisted.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Navigation {
+    page: Page,
+    expanded: Option<Section>,
+}
+
+impl Navigation {
+    /// The open page.
+    pub fn page(&self) -> Page {
+        self.page
+    }
+
+    /// The expanded sidebar section, if any.
+    pub fn expanded(&self) -> Option<Section> {
+        self.expanded
+    }
+
+    /// Opens `page` and expands the section it belongs to (Studios and Studio(_) → Studios; Configuration(_) →
+    /// Configuration; Overview → none, collapsing any).
+    pub fn go(&mut self, page: Page) {
+        self.page = page;
+        self.expanded = page.section();
+    }
+
+    /// Chevron: opens `section` (collapsing the other) or closes it if open. Never changes the page.
+    pub fn toggle(&mut self, section: Section) {
+        self.expanded = if self.expanded == Some(section) {
+            None
+        } else {
+            Some(section)
+        };
+    }
+
+    /// After a new confirmed list: if the open page is a studio that is no longer in `studios`, opens
+    /// [`Page::Studios`].
+    pub fn studios_changed(&mut self, studios: &[Studio]) {
+        if let Page::Studio(id) = self.page
+            && !studios.iter().any(|studio| studio.id == id)
+        {
+            self.page = Page::Studios;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::StudioName;
+    use rstest::rstest;
+
+    fn studio(id: i64) -> Studio {
+        Studio {
+            id: StudioId(id),
+            name: StudioName::parse("A").unwrap(),
+        }
+    }
+
+    /// A navigation on `page` with `expanded` open, built directly (not through `go`/`toggle`).
+    fn at(page: Page, expanded: Option<Section>) -> Navigation {
+        Navigation { page, expanded }
+    }
+
+    #[test]
+    fn starts_on_the_overview_with_every_section_collapsed() {
+        let nav = Navigation::default();
+
+        assert_eq!((nav.page(), nav.expanded()), (Page::Overview, None));
+    }
+
+    #[rstest]
+    #[case::overview_collapses_studios(Some(Section::Studios), Page::Overview, None)]
+    #[case::overview_collapses_configuration(Some(Section::Configuration), Page::Overview, None)]
+    #[case::studios(None, Page::Studios, Some(Section::Studios))]
+    #[case::studios_from_configuration(Some(Section::Configuration), Page::Studios, Some(Section::Studios))]
+    #[case::studio(None, Page::Studio(StudioId(4)), Some(Section::Studios))]
+    #[case::studio_from_configuration(Some(Section::Configuration), Page::Studio(StudioId(4)), Some(Section::Studios))]
+    #[case::configuration(None, Page::Configuration(ConfigTab::Display), Some(Section::Configuration))]
+    #[case::configuration_from_studios(
+        Some(Section::Studios),
+        Page::Configuration(ConfigTab::Display),
+        Some(Section::Configuration)
+    )]
+    fn go_opens_the_page_and_expands_its_section(
+        #[case] before: Option<Section>,
+        #[case] page: Page,
+        #[case] expanded: Option<Section>,
+    ) {
+        let mut nav = at(Page::Studio(StudioId(9)), before);
+
+        nav.go(page);
+
+        assert_eq!((nav.page(), nav.expanded()), (page, expanded));
+    }
+
+    #[rstest]
+    #[case::opens_studios(None, Section::Studios, Some(Section::Studios))]
+    #[case::opens_configuration(None, Section::Configuration, Some(Section::Configuration))]
+    #[case::closes_studios(Some(Section::Studios), Section::Studios, None)]
+    #[case::closes_configuration(Some(Section::Configuration), Section::Configuration, None)]
+    #[case::switches_to_studios(Some(Section::Configuration), Section::Studios, Some(Section::Studios))]
+    #[case::switches_to_configuration(Some(Section::Studios), Section::Configuration, Some(Section::Configuration))]
+    fn toggle_opens_closes_or_switches_without_changing_the_page(
+        #[case] before: Option<Section>,
+        #[case] section: Section,
+        #[case] expanded: Option<Section>,
+    ) {
+        let page = Page::Configuration(ConfigTab::Display);
+        let mut nav = at(page, before);
+
+        nav.toggle(section);
+
+        assert_eq!((nav.page(), nav.expanded()), (page, expanded));
+    }
+
+    #[rstest]
+    #[case::open_studio_missing(Page::Studio(StudioId(2)), &[1, 3], Page::Studios)]
+    #[case::open_studio_present(Page::Studio(StudioId(3)), &[1, 3], Page::Studio(StudioId(3)))]
+    #[case::empty_list_on_a_studio(Page::Studio(StudioId(3)), &[], Page::Studios)]
+    #[case::overview(Page::Overview, &[], Page::Overview)]
+    #[case::configuration(Page::Configuration(ConfigTab::Display), &[], Page::Configuration(ConfigTab::Display))]
+    fn a_deleted_open_studio_opens_the_studios_page(#[case] page: Page, #[case] ids: &[i64], #[case] expected: Page) {
+        let studios: Vec<Studio> = ids.iter().map(|&id| studio(id)).collect();
+        let mut nav = at(page, Some(Section::Studios));
+
+        nav.studios_changed(&studios);
+
+        assert_eq!(nav.page(), expected);
+    }
+}
