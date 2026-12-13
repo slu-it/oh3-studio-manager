@@ -35,7 +35,8 @@ Process:
    - Window tests (`--ui --display <brief's number>`) only when the brief asks for them, once, after the reviewer's
      "Merge: yes" when the main session asks: `--base <base commit> --ui` with `-f` for the files whose leftovers
      the brief's wiring explains; no such leftovers, no run. A survivor it shows gets a red-first `fixup!` that the
-     main session reads. Never run `verify.sh --ui` while your own `--ui` mutation run is going: same display.
+     main session reads. Remove the `accepted.tsv`/`gaps.tsv` entries a run lists as caught now.
+     Never run `verify.sh --ui` while your own `--ui` mutation run is going: same display.
 
 Stop and report instead of guessing when: the brief leaves a design decision open, the code contradicts the brief,
 or a change outside the named files is needed.

@@ -28,7 +28,7 @@
 # the 317 mutants of `--all -p oh3-app --ui` take about 17 minutes. The digest's minutes= line is the run's wall time.
 #
 # Last line: "mutation-check: OK (<n> caught, ...)" or "mutation-check: FAILED (<n> survivors)" or "... INCOMPLETE".
-# Exit codes: 0 no unaccepted survivors, 1 survivors, 2 incomplete (baseline failed, tool missing),
+# Exit codes: 0 no survivors outside accepted.tsv/gaps.tsv, 1 survivors, 2 incomplete (baseline failed, tool missing),
 #             3 usage error, 5 still running (--wait).
 
 set -u
@@ -102,7 +102,8 @@ summarize() {
     fi
   done < <(cat "$out/missed.txt" "$out/timeout.txt" 2>/dev/null)
   echo "run=$run"
-  echo "caught=${caught:-0} missed=${missed:-0} timeout=${timeout:-0} unviable=${unviable:-0} accepted=${#accepted_hits[@]} gaps=${#gap_hits[@]}"
+  echo "caught=${caught:-0} missed=${missed:-0} timeout=${timeout:-0} unviable=${unviable:-0}" \
+    "accepted=${#accepted_hits[@]} gaps=${#gap_hits[@]}"
   [ -f "$run/seconds" ] && echo "minutes=$(( ($(cat "$run/seconds") + 30) / 60 ))"
   if grep -qE 'baseline.*fail|FAILED in an unmutated tree' "$run/log"; then
     grep -E -A5 'FAILED in an unmutated tree|baseline' "$run/log" | head -20
@@ -119,14 +120,29 @@ summarize() {
     echo "--- known gaps (gaps.tsv) ---"
     printf '%s\n' "${gap_hits[@]}"
   fi
+  local stale=() line file text
+  while IFS= read -r line; do
+    [ -n "$line" ] || continue
+    file="${line%%:*}"
+    text="$(printf '%s' "$line" | sed -E 's/^[^:]+:[0-9]+:[0-9]+: //')"
+    if listed "$ACCEPTED" "$file" "$text" || listed "$GAPS" "$file" "$text"; then stale+=("$line"); fi
+  done < <(cat "$out/caught.txt" 2>/dev/null)
+  if [ "${#stale[@]}" -gt 0 ]; then
+    echo "--- caught now, so remove their accepted.tsv/gaps.tsv entries ---"
+    printf '%s\n' "${stale[@]}"
+  fi
   if [ "${#survivors[@]}" -gt 0 ]; then
-    echo "--- survivors (kill with a sharper test, remove dead code, accept with a reason, or after review list as a known gap) ---"
+    echo "--- survivors (kill with a sharper test, remove dead code, accept with a reason," \
+      "or after review list as a known gap) ---"
     printf '%s\n' "${survivors[@]}"
-    echo "rerun only these files: $(printf '%s\n' "${survivors[@]}" | cut -d: -f1 | sort -u | sed 's/^/-f /' | tr '\n' ' ')"
+    local rerun
+    rerun="$(printf '%s\n' "${survivors[@]}" | cut -d: -f1 | sort -u | sed 's/^/-f /' | tr '\n' ' ')"
+    echo "rerun only these files: $rerun"
     echo "mutation-check: FAILED (${#survivors[@]} survivors)"
     exit 1
   fi
-  echo "mutation-check: OK (${caught:-0} caught, ${unviable:-0} unviable, ${#accepted_hits[@]} accepted, ${#gap_hits[@]} known gaps)"
+  echo "mutation-check: OK (${caught:-0} caught, ${unviable:-0} unviable, ${#accepted_hits[@]} accepted," \
+    "${#gap_hits[@]} known gaps)"
   exit 0
 }
 
@@ -146,6 +162,11 @@ fi
 cargo mutants --version >/dev/null 2>&1 || { echo "mutation-check: INCOMPLETE (run setup-tools.sh)"; exit 2; }
 cargo nextest --version >/dev/null 2>&1 || { echo "mutation-check: INCOMPLETE (run setup-tools.sh)"; exit 2; }
 
+for f in "${files[@]}"; do
+  case "$f" in /*|'') f="" ;; esac
+  if [ -z "$f" ] || [ ! -f "$f" ]; then echo "mutation-check: every -f needs a file's path from the repo root"; exit 3; fi
+done
+
 run="$RUNS/$(date +%Y%m%d-%H%M%S)"
 mkdir -p "$run" "$TARGET_DIR/mutants-tmp"
 ln -sfn "$run" "$RUNS/latest"
@@ -155,10 +176,7 @@ ln -sfn "$run" "$RUNS/latest"
 # timeout.
 args=(mutants --test-tool nextest --test-workspace=true --minimum-test-timeout 60 --jobs "$jobs" --output "$run"
   --no-shuffle)
-for f in "${files[@]}"; do
-  [ -f "$f" ] || { echo "mutation-check: -f $f is not a file (give its path from the repo root)"; exit 3; }
-  args+=(--file "$f")
-done
+for f in "${files[@]}"; do args+=(--file "$f"); done
 if [ "${#packages[@]}" -gt 0 ]; then
   for p in "${packages[@]}"; do args+=(--package "$p"); done
 else
