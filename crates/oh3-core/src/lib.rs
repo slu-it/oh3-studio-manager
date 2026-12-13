@@ -11,7 +11,10 @@ mod navigation;
 mod settings;
 mod studio;
 
-pub use booking::{BookingId, BookingType, BookingTypeId, MAX_TYPE_NAME_CHARS, SEED_BOOKING_TYPES, TypeName};
+pub use booking::{
+    BookingDetails, BookingId, BookingType, BookingTypeId, DetailErrors, FieldError, MAX_TYPE_NAME_CHARS, RawDetails,
+    SEED_BOOKING_TYPES, TypeName,
+};
 pub use calendar::{
     CORE_HOURS, CalendarMode, CalendarView, DEFAULT_TOP_HOUR, HourSpan, MonthWeeks, Placement, Quarter, TimeRange, at,
     berlin, clip_to_day, day_range, floor_quarter, iso_week, lanes, local, snap,

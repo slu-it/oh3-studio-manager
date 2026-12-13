@@ -1,9 +1,13 @@
 //! Bookings: a studio taken for a time on one day, with a type and the customer's details (ADR 0013).
 
+mod details;
+
 use uuid::Uuid;
 
 use crate::NameError;
+
 use crate::studio::parse_name;
+pub use details::{BookingDetails, DetailErrors, FieldError, RawDetails};
 
 /// The most characters a booking type name may have, counted as Unicode scalar values after trimming.
 pub const MAX_TYPE_NAME_CHARS: usize = 50;
