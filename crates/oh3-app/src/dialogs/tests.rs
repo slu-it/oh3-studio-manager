@@ -82,6 +82,28 @@ fn save_is_disabled(harness: &Harness<'static, Fixture>) -> bool {
         .is_disabled()
 }
 
+/// Opens one sheet or dialog on the dialogs, given a studio and a booking type to open it for.
+type Opener = fn(&mut Dialogs, &Studio, &BookingType);
+
+#[test]
+fn dialogs_are_open_from_the_moment_any_sheet_or_dialog_is_asked_for() {
+    let kind = crate::test_support::kind(1, "Event", false);
+    let openers: [(&str, Opener); 5] = [
+        ("new studio sheet", |d, _, _| d.open_new()),
+        ("edit studio sheet", |d, studio, _| d.open_edit(studio)),
+        ("new type sheet", |d, _, _| d.open_new_type()),
+        ("delete studio dialog", |d, studio, _| d.ask_delete(studio)),
+        ("delete type dialog", |d, _, kind| d.ask_delete_type(kind)),
+    ];
+    assert!(!Dialogs::default().is_open(), "nothing asked for");
+
+    for (name, open) in openers {
+        let mut dialogs = Dialogs::default();
+        open(&mut dialogs, &studio(1, "A"), &kind);
+        assert!(dialogs.is_open(), "{name}");
+    }
+}
+
 #[test]
 fn a_new_sheet_has_a_focused_empty_field_a_disabled_save_and_a_hint() {
     let harness = new_sheet();

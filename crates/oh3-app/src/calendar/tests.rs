@@ -4,6 +4,7 @@
 mod app;
 mod blocks;
 mod grid;
+mod keys;
 mod month;
 mod zoom;
 
@@ -35,6 +36,10 @@ pub(super) struct Fixture {
     pub(super) types: Vec<BookingType>,
     pub(super) bookings: Vec<Booking>,
     pub(super) now: Timestamp,
+    /// Whether the shortcuts are enabled: no dialog is open.
+    pub(super) shortcuts: bool,
+    /// A text field above the calendar, when set.
+    pub(super) field: Option<String>,
     pub(super) output: Option<CalendarOutput>,
     pub(super) actions: Vec<CalendarAction>,
 }
@@ -52,6 +57,8 @@ impl Fixture {
             types: vec![kind(1, "Event", false), kind(2, "Blockiert", true)],
             bookings: Vec::new(),
             now: now(),
+            shortcuts: true,
+            field: None,
             output: None,
             actions: Vec::new(),
         }
@@ -84,6 +91,18 @@ impl Fixture {
         self
     }
 
+    /// The shortcuts disabled, as while a sheet is open.
+    pub(super) fn without_shortcuts(mut self) -> Fixture {
+        self.shortcuts = false;
+        self
+    }
+
+    /// A text field above the calendar.
+    pub(super) fn with_field(mut self) -> Fixture {
+        self.field = Some(String::new());
+        self
+    }
+
     pub(super) fn scope(mut self, scope: Scope) -> Fixture {
         self.scope = scope;
         self
@@ -113,7 +132,17 @@ impl Fixture {
                         booking_types: &fixture.types,
                         bookings: &fixture.bookings,
                     };
-                    let output = show(ui, &mut fixture.state, fixture.scope, &data, fixture.now);
+                    if let Some(text) = &mut fixture.field {
+                        ui.add(egui::TextEdit::singleline(text).hint_text("Notiz"));
+                    }
+                    let output = show(
+                        ui,
+                        &mut fixture.state,
+                        fixture.scope,
+                        &data,
+                        fixture.now,
+                        fixture.shortcuts,
+                    );
                     fixture.actions.extend(output.action);
                     fixture.output = Some(output);
                 },
@@ -313,7 +342,7 @@ fn the_toolbar_fits_one_row_in_the_default_window_with_the_longest_day(
                     booking_types: &fixture.types,
                     bookings: &fixture.bookings,
                 };
-                show(ui, &mut fixture.state, fixture.scope, &data, fixture.now);
+                show(ui, &mut fixture.state, fixture.scope, &data, fixture.now, true);
             },
             fixture,
         );
@@ -348,7 +377,7 @@ fn the_toolbar_wraps_when_narrow_and_keeps_every_button() {
                     booking_types: &fixture.types,
                     bookings: &fixture.bookings,
                 };
-                show(ui, &mut fixture.state, fixture.scope, &data, fixture.now);
+                show(ui, &mut fixture.state, fixture.scope, &data, fixture.now, true);
             },
             Fixture::new(),
         );

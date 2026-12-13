@@ -125,9 +125,10 @@ pub(crate) fn keep_focus_in_view(response: &egui::Response) {
     }
 }
 
-/// Applies the touch-ready style to both themes and installs the Phosphor icon font. Called once at startup; view
-/// tests call it the same way.
+/// Applies the touch-ready style to both themes, installs the Phosphor icon font and switches off egui's zoom of the
+/// whole UI by Cmd +/-/0 (the calendar zooms with those keys). Called once at startup; view tests call it the same way.
 pub(crate) fn apply(ctx: &egui::Context) {
+    ctx.options_mut(|options| options.zoom_with_keyboard = false);
     ctx.all_styles_mut(|style| {
         style.text_styles = [
             (TextStyle::Body, FontId::proportional(BODY)),
@@ -176,6 +177,16 @@ mod tests {
             );
             assert_eq!(style.spacing.interact_size, vec2(MIN_TOUCH, MIN_TOUCH), "{theme:?}");
         }
+    }
+
+    #[test]
+    fn apply_turns_off_egui_s_zoom_by_keyboard() {
+        let ctx = egui::Context::default();
+        assert!(ctx.options(|options| options.zoom_with_keyboard), "egui's default");
+
+        apply(&ctx);
+
+        assert!(!ctx.options(|options| options.zoom_with_keyboard));
     }
 
     #[test]

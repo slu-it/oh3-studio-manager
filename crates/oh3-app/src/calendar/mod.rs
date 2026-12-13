@@ -4,6 +4,7 @@
 pub(crate) mod block;
 pub(crate) mod format;
 pub(crate) mod grid;
+mod keys;
 pub(crate) mod month;
 mod toolbar;
 mod zoom;
@@ -200,17 +201,24 @@ impl State {
 }
 
 /// Draws the toolbar and the grid of `scope` filling the rest of `ui`, as of `now`, and reports the shown range and
-/// what the user asked for.
+/// what the user asked for. The keyboard shortcuts act while `shortcuts` is set (no sheet or dialog is open) and no text
+/// field has the focus.
 pub(crate) fn show(
     ui: &mut egui::Ui,
     state: &mut State,
     scope: Scope,
     data: &CalendarData<'_>,
     now: Timestamp,
+    shortcuts: bool,
 ) -> CalendarOutput {
     let (today, now_minutes) = oh3_core::local(now);
-    let mut action =
-        toolbar::show(ui, state.view, !data.studios.is_empty()).and_then(|clicked| state.apply(clicked, today));
+    let can_add = !data.studios.is_empty();
+    let mut action = toolbar::show(ui, state.view, can_add).and_then(|clicked| state.apply(clicked, today));
+    if shortcuts && !ui.ctx().text_edit_focused() {
+        let focused = ui.ctx().memory(|memory| memory.focused().is_some());
+        let pressed = ui.input_mut(|input| keys::pressed(input, can_add, focused));
+        action = action.or_else(|| pressed.and_then(|pressed| state.apply(pressed, today)));
+    }
     state.note_shown(scope);
     let screen = ui.available_rect_before_wrap();
     if let Some(pointer) = ui

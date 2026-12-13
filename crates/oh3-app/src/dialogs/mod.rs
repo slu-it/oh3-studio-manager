@@ -83,6 +83,11 @@ impl Dialogs {
         self.count_requests.push(CountOf::Type(kind.id));
     }
 
+    /// Whether any sheet or dialog is open: the keyboard belongs to it.
+    pub(crate) fn is_open(&self) -> bool {
+        self.sheet.is_some() || self.type_sheet.is_some() || self.confirm.is_some()
+    }
+
     /// Whether a dialog opened since the last frame, so that `show` asks for a count: the app's last count is an older
     /// one, which the dialog must not show.
     pub(crate) fn counting(&self) -> bool {

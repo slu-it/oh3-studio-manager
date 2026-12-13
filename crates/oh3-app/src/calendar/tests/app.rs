@@ -158,6 +158,46 @@ fn the_mode_and_zoom_are_saved() {
 }
 
 #[test]
+fn the_shortcuts_work_on_the_overview_and_stop_while_a_dialog_is_open() {
+    let (mut harness, _worker) = app();
+    crate::test_support::press(&mut harness, egui::Key::ArrowRight);
+    harness.get_by_label("KW 52 · 21.–27. Dez. 2026");
+    let studio = coloured(1, "A", StudioColor::Blue);
+    harness.state_mut().dialogs_mut().ask_delete(&studio);
+    harness.run();
+
+    crate::test_support::press(&mut harness, egui::Key::ArrowRight);
+    crate::test_support::press(&mut harness, egui::Key::D);
+
+    // The open dialog hides the page from screen readers: ask the state.
+    let calendar = harness.state().calendar();
+    assert_eq!(
+        (calendar.mode(), calendar.view.anchor),
+        (CalendarMode::Week, date(2026, 12, 21))
+    );
+}
+
+#[test]
+fn the_shortcuts_work_on_a_studio_page_and_stop_while_the_delete_dialog_is_open() {
+    let (mut harness, _worker) = app();
+    click_sidebar(&mut harness, "Studios");
+    click_sidebar(&mut harness, "B");
+    crate::test_support::press(&mut harness, egui::Key::ArrowRight);
+    harness.get_by_label("KW 52 · 21.–27. Dez. 2026");
+    click(&mut harness, "Löschen");
+
+    crate::test_support::press(&mut harness, egui::Key::ArrowRight);
+    crate::test_support::press(&mut harness, egui::Key::D);
+
+    // The open dialog hides the page from screen readers: ask the state.
+    let calendar = harness.state().calendar();
+    assert_eq!(
+        (calendar.mode(), calendar.view.anchor),
+        (CalendarMode::Week, date(2026, 12, 21))
+    );
+}
+
+#[test]
 fn the_month_weeks_are_saved_and_a_stored_month_and_weeks_open_the_month() {
     let (mut harness, _worker) = app();
     click(&mut harness, "Monat");

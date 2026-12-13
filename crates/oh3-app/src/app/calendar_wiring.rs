@@ -23,6 +23,12 @@ impl OH3App {
         &self.calendar
     }
 
+    /// The open sheet and dialog (view tests open one).
+    #[cfg(test)]
+    pub(crate) fn dialogs_mut(&mut self) -> &mut crate::dialogs::Dialogs {
+        &mut self.dialogs
+    }
+
     /// Watches the range the calendar showed, if the page showed one; else tells the calendar it was hidden. Its
     /// actions (New booking, a block's click) are for the booking sheet of a later package.
     pub(super) fn calendar_shown(&mut self, shown: Option<CalendarOutput>) {

@@ -71,6 +71,7 @@ pub(crate) fn show(ui: &mut egui::Ui, cx: &mut PageContext<'_>) {
                     calendar::Scope::Studio(id),
                     &data,
                     cx.now,
+                    !cx.dialogs.is_open(),
                 ));
             }
         }
