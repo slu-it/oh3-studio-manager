@@ -38,7 +38,7 @@ types and the worker's commands are in `data-storage.md` and ADR 0008.
 
 ## Key bindings
 In the sheet Enter saves when the name is valid and the field (or nothing) had the focus at the start of the frame (the
-frame the sheet opens in ignores Enter); with the checkbox focused Enter toggles it and does not save; Escape cancels; a click outside
+frame the sheet opens in ignores Enter; the rule is `dialogs/enter.rs::enter_saves`, shared with the studio and booking sheets); with the checkbox focused Enter toggles it and does not save; Escape cancels; a click outside
 does nothing. In the delete dialog Escape cancels and Enter does nothing. Row buttons are Tab stops, the grip is not.
 
 ## Code

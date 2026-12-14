@@ -1,7 +1,7 @@
 # Calendar
 
 The Overview shows a combined calendar of all studios; each studio's page shows that studio's calendar. Day, week and
-month views, read-only so far: a click on a block or on New booking is reported (`CalendarAction`) but not handled yet. Time
+month views. Bookings are created, edited and deleted in the booking sheet (below). Time
 rules (Berlin wall clock, quarters, DST) are in ADR 0013; the bookings come from the storage worker's watch (ADR 0008).
 
 ## Behaviour
@@ -101,6 +101,40 @@ rules (Berlin wall clock, quarters, DST) are in ADR 0013; the bookings come from
 - **Watch:** every frame the shown page reports the range of its days; the app watches it (`OH3App::watch`, only a
   change is sent). Bookings for a new range arrive a frame or more later; the grid is empty meanwhile.
 
+## Creating, editing and deleting bookings
+The calendar reports what the user asked for (`CalendarAction`) and the app (`app/calendar_wiring.rs`) opens the booking
+sheet (`dialogs/booking_sheet.rs`, a modal like the studio sheet):
+- **New booking** (toolbar button, Cmd/Ctrl+N): today at the next full hour for one hour, but at the latest 23:00-24:00
+  (`next_full_hour`). The studio is the studio page's, else the first studio the Overview's filter shows, else (all
+  hidden) the first studio.
+- **A click on an empty quarter hour** of the grid (`NewAt`): that day and quarter (the minute is clamped to the day
+  before it is floored, so the 8 pt day edges give 00:00 and 23:45), one hour long, in the clicked column's studio
+  (the page's studio on a studio page). A block is on top of the slot, so a click on a block edits it.
+- **A click on a block or a month chip** (`OpenBooking`): the edit sheet of that booking.
+
+The sheet has: Studio and Type dropdowns (type "none" allowed; studio with its colour dot), the date (a button naming the
+day that opens the month picker, `widgets/month_picker.rs`, the same widget the toolbar's range label opens to go to a
+date), Start and End dropdowns (every quarter hour; End up to 24:00; moving Start moves End along, keeping the
+duration, capped at 24:00), Title, the customer group (Name, Phone, E-mail, People) and a Note of four to eight rows.
+Errors (too long, invalid phone, e-mail or people, no studio, end not after start) show under a field once it was
+edited or a save was tried (a time that is wrong when the sheet opens shows its error at once); Save is disabled while a draft is invalid. Saving an edit without a change closes the sheet
+and sends nothing. A booking the sheet cannot show exactly (off the 15-minute grid, across midnight) keeps its stored
+time, and is checked for overlaps with it, while the date, the start and the end stay as they opened; changing one of
+them sends the times of the sheet (ADR 0013). When the draft overlaps another booking of the same studio (touching is no overlap; the edited
+booking never overlaps itself), a warning box lists them ("10:00-12:00 Title", else the customer, else "Booking"); it
+only warns, Save still works. The box shows three lines of one row each (long titles are cut) and "+N weitere" for
+the rest; the footer's height is measured from the last frame, so the fields scroll and the buttons stay in the window. For this the app watches the sheet's day as well (`Watch.sheet_day`, set while the sheet is open
+and cleared on close; a change of only the sheet's day keeps the calendar's bookings on screen until the answer comes).
+Edit has Delete on the left, which opens the booking delete confirm (title, customer or time, and the day; no count
+line, `docs/safety.md`); confirming sends `DeleteBooking` and closes both.
+
+Keys in the sheet: Enter saves when the focus was in a text field or nowhere at the start of the frame (`enter_saves`,
+shared with the studio and booking type sheets; only a first press counts, not the repeat of a held key, so holding
+Enter on "New booking" saves nothing; the frame the sheet opens in ignores Enter; not in the note, with a dropdown, the
+date button or a button focused; not while a dropdown or the month picker is open, nor while the delete confirm is
+open); Tab scrolls the fields so the focused control is in view (`style::keep_focus_in_view`); Escape cancels (it closes an open
+dropdown or month picker first, and the confirm before the sheet); a click on the backdrop does nothing.
+
 ## Persistence
 `settings.ron` keys `calendar_mode` (`day|week|month`, `CalendarMode::key`), `calendar_hours` (the hours as a decimal
 number, "14", "11.2") and `calendar_weeks` (the month view's weeks, 2 to 6, "6"); missing or unknown values give
@@ -108,8 +142,8 @@ Week, 14 and 6 (`configuration.md`). The date and the studio filter are not stor
 on the current mode's zoom (hours, or weeks in the Month).
 
 ## Key bindings
-Active while a calendar page is shown, no sheet or dialog is open (`Dialogs::is_open`; a sheet that comes later, such
-as the booking sheet, must add itself to it and to the test in `dialogs/tests.rs`) and no text field has the focus; each
+Active while a calendar page is shown, no sheet or dialog is open (`Dialogs::is_open`, which includes the booking sheet and its delete confirm; a new modal must add itself to it and to the
+test in `dialogs/tests.rs`), no popup is open (`egui::Popup::is_any_open`, the month picker) and no text field has the focus; each
 key is consumed (`consume_key`) so egui does not act on it too. The plain keys (arrows, T, D, W, M) do not fire with
 Shift or Alt held.
 
@@ -120,7 +154,7 @@ Shift or Alt held.
 | D / W / M | Day / Week / Month |
 | Cmd/Ctrl + `+` or `=` | zoom in (`+` on a German keyboard, `=` where `+` is Shift+`=`) |
 | Cmd/Ctrl + `-` | zoom out |
-| Cmd/Ctrl + N | new booking (`CalendarAction::NewBooking`; nothing without studios) |
+| Cmd/Ctrl + N | new booking (opens the sheet; nothing without studios) |
 
 `style::apply` (once at startup) sets `zoom_with_keyboard = false`, so Cmd +/−/0 never scale the whole UI. Besides
 these, Tab moves through the toolbar, the chips, the blocks and cells, Space/Enter activates the focused one (egui's);
@@ -129,6 +163,13 @@ into view below the header row and right of the time axis (which cover the viewp
 `style::keep_focus_in_view` would leave it under them).
 
 ## Code
+Booking sheet: `crates/oh3-app/src/dialogs/booking_sheet.rs` (`BookingSheet`, its layout, and the footer height measured
+from the last frame), `booking_sheet/logic.rs` (`Outcome`, `outcome`, `end_after_moving_start`, overlaps),
+`booking_sheet/ids.rs` (`Field`, `Ids`), `booking_sheet/fields.rs` (dropdowns, overlap box); tests in
+`booking_sheet/{tests,flow_tests,enter_tests,error_tests,stored_time_tests,layout_tests,warning_tests,focus_tests,dropdown_tests}.rs`;
+`dialogs/confirm.rs` (`Target::Booking`), `dialogs/enter.rs` (`enter_saves`, `enter_pressed`), `widgets/month_picker.rs`;
+app tests in `calendar/tests/{booking_sheet,go_to,slots}.rs`. A click outside the open month picker only closes it: the frame's
+grid and month clicks are dropped (`calendar::show` reads `Popup::is_any_open` before the toolbar).
 `crates/oh3-app/src/calendar/`: `mod.rs` (`State`, `show`, `Scope`, `CalendarData`, `CalendarOutput`, `CalendarAction`,
 `until_next_minute`), `toolbar.rs`, `month.rs` (the month view), `zoom.rs` (pinch factor to weeks, the hour under a
 point), `keys.rs` (shortcuts), `filter.rs` (the chips), `format.rs` (labels), `grid.rs` (geometry as pure functions: `Geometry`, `columns`,

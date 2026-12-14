@@ -9,11 +9,24 @@ Tick a box when done, or write a note under the item; notes become bug reports f
       lowest, light purple), and the striped type's light stripes, which are faint on yellow (1.2:1 against the fill
       in light, 1.1:1 in dark). If too faint: stripes may move toward the text where the text keeps 4.5:1 on them.
 
+## 2026-12-16 — Calendar: booking sheet and month picker (P7)
+
+- [ ] The booking sheet in both themes on Retina, German and English: layout at 1200 × 800 and in a short window (the
+      fields scroll, the warning and the buttons stay in view), the studio dots in the Studio dropdown, the fields'
+      error lines, the overlap warning box (accent tint, icon, three lines and "+N weitere"), Delete on the left and
+      the delete confirm.
+- [ ] The month picker (the sheet's date and the toolbar's range label) in both themes: today's ring, the selected
+      day's fill and its text colour, weak days of other months, 44 pt touch targets; a click outside closes it and
+      clicks nothing in the calendar grid (the toolbar, the chips and the sidebar still react).
+- [ ] Keys in the sheet on a real keyboard: Tab through every field (a field scrolled out of view scrolls in), Enter
+      saves from a text field but not from a dropdown, the date button or the note, holding Enter on "New booking"
+      does not save, Escape closes a dropdown or the picker before the sheet.
+
 ## 2026-12-14 — Calendar: month view, zoom, shortcuts, filter (P6)
 
 - [ ] Trackpad pinch over the calendar zooms the hours (day and week) around the pointer, and steps the month view's
       weeks; Cmd + two-finger scroll zooms and does not scroll the grid. Over the toolbar nothing happens.
-- [ ] Cmd + `+`, Cmd + `=`, Cmd + `-` zoom the calendar; Cmd + N asks for a new booking (once the sheet exists); Cmd + 0
+- [ ] Cmd + `+`, Cmd + `=`, Cmd + `-` zoom the calendar; Cmd + N opens the booking sheet; Cmd + 0
       no longer scales the whole UI. ←/→, T, D, W, M work and are silent while a sheet or a text field has the focus.
 - [ ] Look of the month view in both themes on Retina: the day numbers (today on the accent circle, other months
       weak), the chips and their stripes, "+N weitere" in the accent colour, six rows filling the window, zoomed in

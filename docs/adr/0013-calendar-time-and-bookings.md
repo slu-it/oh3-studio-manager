@@ -43,9 +43,12 @@ to 03:00 is ever missing or repeated.
   `at(date, quarter)` and `local(ts)`. A wall-clock time in the spring-forward gap is read one hour later, one in the
   repeated autumn hour as the earlier instant (jiff's "compatible"). The studio's hours never touch 02:00–03:00, so
   this is about correctness at the edges, not daily use. On the fall-back day a booking in the repeated hour is drawn
-  once, at its wall-clock position (`clip_to_day`). Saving such a booking unchanged (`BookingDraft::from_booking`,
-  then `validate`) reads its times as the first hour, so it moves one hour earlier; pinned by a test, accepted as the
-  rare edge case it is.
+  once, at its wall-clock position (`clip_to_day`). Reading such a booking back through a draft
+  (`BookingDraft::from_booking`, then `validate`) takes its times as the first hour, so it would move one hour
+  earlier; pinned by a test in `oh3-core`. The booking sheet does not take that path for an untouched time: an edit
+  that leaves date, start and end as they opened sends the stored `TimeRange` as it is, which also keeps times off
+  the 15-minute grid and bookings across midnight (the sheet shows them floored and cut at 24:00); a save of an
+  edit that changed nothing sends no command at all.
 - A booking lies within one Berlin day: the draft (`BookingDraft`) holds one date and two quarters, and `validate()`
   refuses an end that is not after the start (also when DST makes both the same instant, e.g. 02:00–03:00 on
   2026-03-29) and a start at 24:00. This rule lives in `oh3-core`, not in the views.
