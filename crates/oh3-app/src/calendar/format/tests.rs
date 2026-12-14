@@ -20,8 +20,8 @@ fn the_day_is_written_out(#[case] locale: &str, #[case] day: Date, #[case] expec
 #[case::english_one_month("en", date(2026, 12, 14), date(2026, 12, 20), "Week 51 · 14–20 Dec 2026")]
 #[case::german_two_months("de", date(2026, 11, 30), date(2026, 12, 6), "KW 49 · 30. Nov. – 6. Dez. 2026")]
 #[case::english_two_months("en", date(2026, 11, 30), date(2026, 12, 6), "Week 49 · 30 Nov – 6 Dec 2026")]
-#[case::german_two_years("de", date(2026, 12, 28), date(2027, 1, 3), "KW 53 · 28. Dez. 2026 – 3. Jan. 2027")]
-#[case::english_two_years("en", date(2026, 12, 28), date(2027, 1, 3), "Week 53 · 28 Dec 2026 – 3 Jan 2027")]
+#[case::german_two_years("de", date(2026, 12, 28), date(2027, 1, 3), "KW 53 · 28. Dez. – 3. Jan. 2027")]
+#[case::english_two_years("en", date(2026, 12, 28), date(2027, 1, 3), "Week 53 · 28 Dec – 3 Jan 2027")]
 fn the_week_has_its_iso_number_and_its_days(
     #[case] locale: &str,
     #[case] first: Date,

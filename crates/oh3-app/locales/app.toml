@@ -120,7 +120,6 @@ day_long = { de = "%{weekday}, %{day}. %{month} %{year}", en = "%{weekday} %{day
 # The toolbar's label in the Week view (ISO week of the Monday), by whether the week stays in one month and year.
 week_one_month = { de = "KW %{week} · %{first}.–%{last}. %{month} %{year}", en = "Week %{week} · %{first}–%{last} %{month} %{year}" }
 week_two_months = { de = "KW %{week} · %{first}. %{first_month} – %{last}. %{last_month} %{year}", en = "Week %{week} · %{first} %{first_month} – %{last} %{last_month} %{year}" }
-week_two_years = { de = "KW %{week} · %{first}. %{first_month} %{first_year} – %{last}. %{last_month} %{last_year}", en = "Week %{week} · %{first} %{first_month} %{first_year} – %{last} %{last_month} %{last_year}" }
 # A day column's header: "Mo 14.12." / "Mon 14 Dec"; %{month} is the number, %{month_name} the short name.
 day_header = { de = "%{weekday} %{day}.%{month}.", en = "%{weekday} %{day} %{month_name}" }
 # The toolbar's label in the Month view: "Dezember 2026" / "December 2026".

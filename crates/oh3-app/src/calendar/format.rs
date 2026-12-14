@@ -37,21 +37,19 @@ pub(crate) fn day_label(date: Date) -> String {
 }
 
 /// The week from `first` to `last` with the ISO week of `first`: "KW 51 · 14.–20. Dez. 2026" / "Week 51 · 14–20 Dec
-/// 2026"; the month or the year is written at both ends when they differ.
+/// 2026"; the month is written at both ends when they differ, the year once at the end (also across the year end).
 pub(crate) fn week_label(first: Date, last: Date) -> String {
     let week = iso_week(first).1;
-    let label = if first.year() != last.year() {
+    let label = if first.month() == last.month() {
         t!(
-            "calendar.week_two_years",
+            "calendar.week_one_month",
             week = week,
             first = first.day(),
-            first_month = month_short(first.month()),
-            first_year = first.year(),
             last = last.day(),
-            last_month = month_short(last.month()),
-            last_year = last.year()
+            month = month_short(last.month()),
+            year = last.year()
         )
-    } else if first.month() != last.month() {
+    } else {
         t!(
             "calendar.week_two_months",
             week = week,
@@ -59,15 +57,6 @@ pub(crate) fn week_label(first: Date, last: Date) -> String {
             first_month = month_short(first.month()),
             last = last.day(),
             last_month = month_short(last.month()),
-            year = last.year()
-        )
-    } else {
-        t!(
-            "calendar.week_one_month",
-            week = week,
-            first = first.day(),
-            last = last.day(),
-            month = month_short(last.month()),
             year = last.year()
         )
     };

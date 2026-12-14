@@ -9,7 +9,10 @@ mod keys;
 mod mode;
 mod month;
 mod month_use;
+mod toolbar_row;
 mod zoom;
+
+use toolbar_row::TOOLBAR;
 
 use super::*;
 use crate::test_support::{coloured, id, kind};
@@ -241,6 +244,20 @@ pub(super) fn painted_one<S>(harness: &Harness<'static, S>, text: &str) -> (Rect
     found[0]
 }
 
+/// Whether the text painted as exactly `text` in the last frame was cut short (elided) rather than laid out whole;
+/// every text painted so, or none.
+pub(super) fn elided<S>(harness: &Harness<'static, S>, text: &str) -> Vec<bool> {
+    harness
+        .output()
+        .shapes
+        .iter()
+        .filter_map(|clipped| match &clipped.shape {
+            egui::Shape::Text(shape) if shape.galley.text() == text => Some(shape.galley.elided),
+            _ => None,
+        })
+        .collect()
+}
+
 /// The bottom of the filter chips (0 without chips): what lies below it is the grid.
 pub(super) fn chips_bottom<S>(harness: &Harness<'static, S>) -> f32 {
     harness
@@ -291,147 +308,9 @@ pub(super) fn wheel_with<S>(harness: &mut Harness<'static, S>, at: Pos2, points:
     harness.run();
 }
 
-/// The toolbar's buttons in German, in their order.
-const TOOLBAR: [&str; 9] = [
-    "Heute",
-    "Zurück",
-    "Weiter",
-    "Tag",
-    "Woche",
-    "Monat",
-    "Verkleinern",
-    "Vergrößern",
-    "Neuer Termin",
-];
-
-/// The toolbar's buttons in English, in their order.
-const TOOLBAR_EN: [&str; 9] = [
-    "Today",
-    "Previous",
-    "Next",
-    "Day",
-    "Week",
-    "Month",
-    "Zoom out",
-    "Zoom in",
-    "New booking",
-];
-
-#[test]
-fn the_toolbar_shows_its_buttons_as_touch_targets_in_one_row_and_the_range() {
-    let harness = Fixture::new().harness("de");
-
-    let rects: Vec<Rect> = TOOLBAR.map(|label| rect_of(&harness, Role::Button, label)).into();
-    let range = harness.get_by_label("KW 51 · 14.–20. Dez. 2026").rect();
-
-    for (label, rect) in TOOLBAR.iter().zip(&rects) {
-        assert!(rect.width() >= 44.0 && rect.height() >= 44.0, "{label}: {rect:?}");
-        assert!(
-            (rect.center().y - rects[0].center().y).abs() < 1.0,
-            "{label} not in the row: {rect:?}"
-        );
-    }
-    for pair in rects.windows(2) {
-        assert!(pair[0].right() <= pair[1].left(), "{rects:?}");
-    }
-    assert!(
-        rects[2].right() < range.left() && range.right() < rects[3].left(),
-        "{range:?}"
-    );
-    // Back and forward sit closer together than the other controls, as a pair.
-    assert!(
-        (rects[2].left() - rects[1].right() - toolbar::ARROW_GAP).abs() < 0.5,
-        "{rects:?}"
-    );
-    // New booking sits at the right end.
-    assert!(SIZE.x - rects[8].right() < 20.0, "{:?}", rects[8]);
-}
-
-/// Width of the content area in the window's default size: 1200 less the sidebar and the page's margins, plus the 8-pt
-/// margin of the test harness on each side.
-const DEFAULT_CONTENT: f32 = 1200.0 - crate::style::SIDEBAR_WIDTH - 48.0 + 16.0;
-
-// The longest day labels: the longest weekday in the longest month on a two-digit day.
-#[rstest::rstest]
-#[case::german("de", date(2027, 9, 30), "Donnerstag, 30. September 2027")]
-#[case::english("en", date(2027, 9, 29), "Wednesday 29 September 2027")]
-fn the_toolbar_fits_one_row_in_the_default_window_with_the_longest_day(
-    #[case] locale: &str,
-    #[case] day: Date,
-    #[case] label: &str,
-) {
-    rust_i18n::set_locale(locale);
-    let mut fixture = Fixture::new();
-    fixture.state = State::new(CalendarMode::Day, HourSpan::default(), MonthWeeks::default(), day);
-    let mut harness = Harness::builder()
-        .with_size(vec2(DEFAULT_CONTENT, 700.0))
-        .with_context_setup(crate::style::apply)
-        .build_ui_state(
-            |ui, fixture: &mut Fixture| {
-                let data = CalendarData {
-                    studios: &fixture.studios,
-                    booking_types: &fixture.types,
-                    bookings: &fixture.bookings,
-                    hidden: None,
-                };
-                show(ui, &mut fixture.state, fixture.scope, &data, fixture.now, true);
-            },
-            fixture,
-        );
-    harness.run();
-    harness.get_by_label(label);
-
-    let buttons = if locale == "de" { TOOLBAR } else { TOOLBAR_EN };
-    eprintln!(
-        "MEASURE {locale} {:?} {:?}",
-        buttons.map(|b| rect_of(&harness, Role::Button, b)),
-        harness.get_by_label(label).rect()
-    );
-    let rows: Vec<f32> = buttons
-        .map(|button| rect_of(&harness, Role::Button, button).center().y)
-        .into();
-
-    assert!(rows.iter().all(|y| (y - rows[0]).abs() < 1.0), "{rows:?}");
-    for label in if locale == "de" {
-        ["Tag", "Woche", "Monat"]
-    } else {
-        ["Day", "Week", "Month"]
-    } {
-        assert_eq!(painted(&harness, label).len(), 1, "the mode's label {label} is cut");
-    }
-}
-
-#[test]
-fn the_toolbar_wraps_when_narrow_and_keeps_every_button() {
-    rust_i18n::set_locale("de");
-    let mut harness = Harness::builder()
-        .with_size(vec2(500.0, 700.0))
-        .with_context_setup(crate::style::apply)
-        .build_ui_state(
-            |ui, fixture: &mut Fixture| {
-                let data = CalendarData {
-                    studios: &fixture.studios,
-                    booking_types: &fixture.types,
-                    bookings: &fixture.bookings,
-                    hidden: None,
-                };
-                show(ui, &mut fixture.state, fixture.scope, &data, fixture.now, true);
-            },
-            Fixture::new(),
-        );
-    harness.run();
-
-    let rects: Vec<Rect> = TOOLBAR.map(|label| rect_of(&harness, Role::Button, label)).into();
-
-    for rect in &rects {
-        assert!(rect.right() <= 500.0, "{rect:?}");
-    }
-    assert!(rects[6].top() > rects[0].bottom(), "no second row: {rects:?}");
-}
-
 #[rstest::rstest]
 #[case::previous(&["Zurück"], "KW 50 · 7.–13. Dez. 2026", date(2026, 12, 7))]
-#[case::next_twice(&["Weiter", "Weiter"], "KW 53 · 28. Dez. 2026 – 3. Jan. 2027", date(2026, 12, 28))]
+#[case::next_twice(&["Weiter", "Weiter"], "KW 53 · 28. Dez. – 3. Jan. 2027", date(2026, 12, 28))]
 #[case::back_to_today(&["Weiter", "Heute"], "KW 51 · 14.–20. Dez. 2026", TODAY)]
 fn the_arrows_and_today_move_the_week_and_its_range(
     #[case] clicks: &[&str],
