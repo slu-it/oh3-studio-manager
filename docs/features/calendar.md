@@ -13,19 +13,25 @@ rules (Berlin wall clock, quarters, DST) are in ADR 0013; the bookings come from
   | "Woche"/"Week" | "Monat"/"Month" · zoom − ("Verkleinern"/"Zoom out") and + ("Vergrößern"/"Zoom in") as icon buttons · right-aligned
   "Neuer Termin"/"New booking" (plus icon and text; disabled without studios). The icon buttons carry their names for
   screen readers. To fit one row at 1200 × 800 with the longest day label ("Donnerstag, 30. September 2027") the toolbar
-  is tighter than a page: 8 pt between controls, 10 pt button padding, 2 pt between ‹ and ›, a 180-pt mode control (60 pt a segment).
+  is tighter than a page: 6 pt between controls, 8 pt button padding, 2 pt between ‹ and ›. The mode control is sized from
+  its measured labels (`segmented::show_fitted`: equal segments, each the widest label plus 6 pt either side), so no
+  label is ever cut ("Woche"/"Monat" and "Week"/"Month" were at a fixed 60 pt a segment).
 - **Range label** (24 hours, British English, written from `calendar.*` keys, no locale library): Day "Montag, 14.
   Dezember 2026" / "Monday 14 December 2026"; Week "KW 51 · 14.–20. Dez. 2026" / "Week 51 · 14–20 Dec 2026", across
-  months "KW 49 · 30. Nov. – 6. Dez. 2026" / "Week 49 · 30 Nov – 6 Dec 2026", across years "KW 53 · 28. Dez. 2026 –
-  3. Jan. 2027" / "Week 53 · 28 Dec 2026 – 3 Jan 2027" (ISO week of the Monday); Month "Dezember 2026" / "December
+  months "KW 49 · 30. Nov. – 6. Dez. 2026" / "Week 49 · 30 Nov – 6 Dec 2026", across years "KW 53 · 28. Dez. –
+  3. Jan. 2027" / "Week 53 · 28 Dec – 3 Jan 2027" (the year once, at the end, so the longest week label still fits
+  the toolbar's one row; ISO week of the Monday); Month "Dezember 2026" / "December
   2026" (`calendar.month_label`, the full month names). German short months: Jan., Feb.,
   März, Apr., Mai, Juni, Juli, Aug., Sept., Okt., Nov., Dez.
 - **Navigation:** ‹ and › move a day, a week or a month (`CalendarView::prev/next`), Today goes back to today, the
   mode control switches Day, Week and Month keeping the date. Every start shows today; a stored `calendar_mode =
   "month"` opens the Month.
 - **Grid:** one scroll area (both directions); the header row stays at the top and the time axis ("00:00" to "23:00"
-  at the hour lines, the first below its line) at the left while the body scrolls under them. The content is 24 hours
-  tall; the hour height is the body's height divided by the zoom's hours.
+  centred on the hour lines) at the left while the body scrolls under them. The content is 24 hours tall plus an edge
+  (`style::DAY_EDGE`, 8 pt: half a Small text row rounded up) above 00:00 and below 24:00, so the axis label at the
+  body's edge shows whole (at the default zoom 09:00 and 23:00 lie one edge inside the body); the hour height is the
+  body's height less the two edges divided by the zoom's hours. The edges are plain panel, shaded like the hour next to
+  them, with no lines.
   - Columns: a studio's Day: one; Week: seven (Monday to Sunday), sharing the width equally. The combined Day: one
     column per studio in sidebar order, each at least 120 pt wide; when they do not fit, the content scrolls sideways
     under the time axis. The combined Week: seven day columns, each with all studios' bookings.
@@ -33,11 +39,13 @@ rules (Berlin wall clock, quarters, DST) are in ADR 0013; the bookings come from
     toolbar); in the combined Day the studio's colour dot (10 pt) and name, truncated with "…". Today's day cell is in
     the accent colour (`visuals.hyperlink_color`). Each cell is a label for screen readers.
   - Hour lines (`widgets.noninteractive.bg_stroke`), half-hour lines at half opacity, a line between columns.
-  - Core hours 10:00–22:00 (`CORE_HOURS`) unshaded; before and after, the panel colour moved 4 % toward the text colour
-    (`style::off_hours_fill`).
+  - Core hours 10:00–22:00 (`CORE_HOURS`) unshaded; before and after, a shade per theme (`style::off_hours_fill`): dark, the
+    panel colour a third of the way toward black (27 becomes 18, nine grey levels: night reads as night, darker than the
+    panel and unlike the lighter sidebar); light, the panel colour 4 % toward the text colour.
   - Now line: in today's column(s), a 2-pt line in the destructive red at the current Berlin minute with an 8-pt dot at
     the column's left end. While a calendar is shown the app repaints at the next full minute.
-- **Scroll and zoom:** the default zoom shows 14 hours, 09:00 to 23:00. The grid scrolls to 09:00 at the top (within
+- **Scroll and zoom:** the default zoom shows 14 hours, 09:00 to 23:00, with 09:00's line one edge (8 pt) below the top of the
+  body and 23:00's one edge above its bottom. The grid scrolls to 09:00 at the top (within
   the scroll range) on the first frame after opening the page, a change of date, mode or page; never on a plain
   repaint. Zoom −/+ show 25 % more or 20 % fewer hours (3 to 24) and keep the hour in the middle of the body where it
   was, as far as the scroll range allows; the new offset is set one frame after the zoom, because the scroll area

@@ -18,8 +18,10 @@ Tick a box when done, or write a note under the item; notes become bug reports f
 - [ ] Look of the month view in both themes on Retina: the day numbers (today on the accent circle, other months
       weak), the chips and their stripes, "+N weitere" in the accent colour, six rows filling the window, zoomed in
       to two weeks.
-- [ ] The toolbar with the three-segment mode control still fits one row at 1200 × 800 (60 pt a segment is tight for
-      "Woche" and "Monat").
+- [ ] On Retina in both themes: the mode control, sized from its labels, shows "Tag/Woche/Monat" and "Day/Week/Month"
+      whole and the toolbar still fits one row at 1200 × 800 (also in Week and Month, German and English); the dark
+      off-hours shade (18 grey) reads as night next to the lighter sidebar; the "09:00" and "23:00" axis labels show
+      whole at the default zoom, and "00:00" scrolled to the top.
 - [ ] The filter chips on the Overview: filled vs outline reads clearly in both themes, 44 pt tall, wraps with many
       studios; hiding every studio shows the hint.
 
