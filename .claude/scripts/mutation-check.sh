@@ -20,8 +20,14 @@
 # input that cannot tell the mutant apart. Known gaps live in .claude/mutants/gaps.tsv, same format, the reason naming
 # why no test reaches the mutant (the reviewer agreed). Both still run, are reported separately and do not fail a run.
 #
-# Builds run in copies under $TARGET_DIR/mutants-tmp (host disk), with CARGO_TARGET_DIR unset so parallel jobs do
-# not share a target dir. Without --ui, window tests (#[ignore]) are not run. On aarch64 Linux with ld.lld installed
+# Builds run in copies, one folder per run, with CARGO_TARGET_DIR unset so parallel jobs do not share a target dir,
+# and without debug info (CARGO_PROFILE_DEV_DEBUG=0: smaller copies, faster links; no test reads it). The copies live
+# on the machine's own disk: /var/tmp/oh3-mutants/<run> when the repo is on another filesystem (the sandbox mounts it
+# over virtiofs), else $TARGET_DIR/mutants-tmp/<run>; OH3_MUTANTS_TMP overrides. On the virtiofs mount, ld.lld hung
+# in D state (__fuse_dax_fault) three times (2026-12-13/14) and wedged the sandbox until a restart. A run's copies
+# are removed by cargo-mutants when it ends; a run killed before that leaves them, and the next run removes them.
+# A run needs about 1 GB per job free on that disk (measured below) and refuses to start without it (exit 4).
+# Without --ui, window tests (#[ignore]) are not run. On aarch64 Linux with ld.lld installed
 # (setup-tools.sh), only these builds link with lld instead of GNU ld: about 40% less wall time (measured 2026-12-13,
 # 17 mutants: 89 s → 53 s). x86_64 Linux links with rust-lld by default already; normal builds, macOS and CI keep
 # their linker. A CARGO_ENCODED_RUSTFLAGS in the environment would win over the flag, so the script then skips it.
@@ -33,14 +39,13 @@
 # 10.1 s to 4.4 s. The digest's minutes= line is the run's wall time.
 #
 # Last line: "mutation-check: OK (<n> caught, ...)" or "mutation-check: FAILED (<n> survivors)" or "... INCOMPLETE".
-# One run at a time, across the main session and every agent: a run refuses to start (exit 4) while a cargo-mutants
-# process is alive, or a cargo, rustc, linker or test process still works in the mutant copies (a hard-killed run
-# can leave those behind). Two runs at once (6 build jobs on the virtiofs target dir) hung ld.lld in D state and
-# wedged the sandbox until a restart (2026-12-13, 23:52 + 23:56). There is no lock file to clear; a run killed before
+# At most MAX_RUNS runs at a time, across the main session and every agent: a run refuses to start (exit 4) while
+# that many cargo-mutants processes are alive, or while a cargo, rustc, linker or test process of a dead run still
+# works in the copies (a hard-killed run can leave those behind). There is no lock file to clear; a run killed before
 # it finished never writes its exit file, so --wait on it reports "still running": start a new run instead.
 #
 # Exit codes: 0 no survivors outside accepted.tsv/gaps.tsv, 1 survivors, 2 incomplete (baseline failed, tool missing),
-#             3 usage error, 4 another run is active, 5 still running (--wait).
+#             3 usage error, 4 too many runs active or too little room for the copies, 5 still running (--wait).
 
 set -u
 # shellcheck source=lib/common.sh
@@ -51,6 +56,10 @@ ACCEPTED="$ROOT/.claude/mutants/accepted.tsv"
 GAPS="$ROOT/.claude/mutants/gaps.tsv"
 RUNS="$LOG_DIR/mutants"
 mkdir -p "$RUNS"
+# Runs allowed at once; see the header.
+MAX_RUNS="${OH3_MAX_MUTATION_RUNS:-1}"
+# Free space a run needs per job for its copy (a copy measured about 1 GB without debug info; 2 GB with it).
+GB_PER_JOB=1
 
 base=""
 all=0
@@ -182,18 +191,55 @@ for f in "${files[@]}"; do
   fi
 done
 
-# By process name, never by a pattern on the command line: that would also match shells and editors naming the tool.
-active="$(pgrep -x cargo-mutants | head -1)"
-[ -n "$active" ] || active="$(ps -eo pid=,comm=,args= | awk -v copies="$TARGET_DIR/mutants-tmp/" \
-  '$2 ~ /^(cargo|rustc|ld|ld.lld|cc|cargo-nextest)$/ && index($0, copies) { print $1; exit }')"
-if [ -n "$active" ]; then
-  echo "mutation-check: another run is active (pid $active, latest run=$(readlink "$RUNS/latest"))."
-  echo "mutation-check: one run at a time: let it finish (--wait <dir>), then start yours."
+# Where the copies go: the machine's own disk, never the sandbox's virtiofs mount (see the header).
+if [ -n "${OH3_MUTANTS_TMP:-}" ]; then
+  copies_root="$OH3_MUTANTS_TMP"
+elif [ "$(stat -f -c %T "$ROOT" 2>/dev/null)" != "$(stat -f -c %T /var/tmp 2>/dev/null)" ]; then
+  copies_root=/var/tmp/oh3-mutants
+else
+  copies_root="$TARGET_DIR/mutants-tmp"
+fi
+mkdir -p "$copies_root"
+
+# The live runs' folders, by the --output in cargo-mutants' arguments. Processes by name, never by a pattern on the
+# whole command line: that would also match shells and editors naming the tool.
+live_runs=()
+for pid in $(pgrep -x cargo-mutants); do
+  out="$(tr '\0' '\n' < "/proc/$pid/cmdline" 2>/dev/null | grep -A1 -x -- --output | tail -1)"
+  [ -n "$out" ] && live_runs+=("$(basename "$out")")
+done
+
+# Copies of runs that are no longer alive: left by a killed run. Its stray builds first, then its folder.
+for dir in "$copies_root"/*/; do
+  [ -d "$dir" ] || continue
+  id="$(basename "$dir")"
+  case " ${live_runs[*]} " in *" $id "*) continue ;; esac
+  # A run that has made its folder but not yet started cargo-mutants is not left over: only folders idle 5 minutes.
+  [ -n "$(find "$dir" -maxdepth 0 -mmin +5)" ] || continue
+  stray="$(ps -eo pid=,comm=,args= | awk -v copies="$dir" \
+    '$2 ~ /^(cargo|rustc|ld|ld.lld|cc|cargo-nextest)$/ && index($0, copies) { print $1; exit }')"
+  if [ -n "$stray" ]; then
+    echo "mutation-check: a killed run's build still works in $dir (pid $stray): wait for it to end, then start."
+    exit 4
+  fi
+  rm -rf "$dir"
+done
+
+if [ "${#live_runs[@]}" -ge "$MAX_RUNS" ]; then
+  echo "mutation-check: ${#live_runs[@]} run(s) active (${live_runs[*]}), at most $MAX_RUNS at a time:" \
+    "let one finish (--wait <dir>), then start yours."
+  exit 4
+fi
+free_gb=$(( $(df -Pk "$copies_root" | awk 'NR == 2 { print $4 }') / 1024 / 1024 ))
+if [ "$free_gb" -lt $(( jobs * GB_PER_JOB + 1 )) ]; then
+  echo "mutation-check: only ${free_gb} GB free in $copies_root; a run with -j $jobs needs" \
+    "$(( jobs * GB_PER_JOB + 1 )) GB. Free some room or use fewer jobs."
   exit 4
 fi
 
 run="$RUNS/$(date +%Y%m%d-%H%M%S)"
-mkdir -p "$run" "$TARGET_DIR/mutants-tmp"
+copies="$copies_root/$(basename "$run")"
+mkdir -p "$run"
 ln -sfn "$run" "$RUNS/latest"
 
 # --test-workspace: a mutant in one crate is also tested by the crates depending on it.
@@ -234,6 +280,7 @@ else
   echo default > "$run/linker"
 fi
 echo "linker=$(cat "$run/linker")"
+echo "copies=$copies"
 
 ui_env=()
 if [ "$ui" -eq 1 ]; then
@@ -246,8 +293,9 @@ fi
 runner() {
   local start status
   start=$(date +%s)
-  env -u CARGO_TARGET_DIR "${ui_env[@]}" "${link_env[@]}" TMPDIR="$TARGET_DIR/mutants-tmp" \
-    cargo "${args[@]}" >"$run/log" 2>&1
+  mkdir -p "$copies"
+  env -u CARGO_TARGET_DIR "${ui_env[@]}" "${link_env[@]}" CARGO_PROFILE_DEV_DEBUG=0 \
+    TMPDIR="$copies" cargo "${args[@]}" >"$run/log" 2>&1
   status=$?
   echo $(( $(date +%s) - start )) > "$run/seconds"
   echo "$status" > "$run/exit.tmp" && mv "$run/exit.tmp" "$run/exit"
