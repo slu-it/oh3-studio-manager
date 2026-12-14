@@ -21,12 +21,13 @@
 # why no test reaches the mutant (the reviewer agreed). Both still run, are reported separately and do not fail a run.
 #
 # Builds run in copies, one folder per run, with CARGO_TARGET_DIR unset so parallel jobs do not share a target dir,
-# and without debug info (CARGO_PROFILE_DEV_DEBUG=0: smaller copies, faster links; no test reads it). The copies live
+# and without debug info (CARGO_PROFILE_DEV_DEBUG=0; the dev profile's line tables only, no test reads them). The copies live
 # on the machine's own disk: /var/tmp/oh3-mutants/<run> when the repo is on another filesystem (the sandbox mounts it
 # over virtiofs), else $TARGET_DIR/mutants-tmp/<run>; OH3_MUTANTS_TMP overrides. On the virtiofs mount, ld.lld hung
 # in D state (__fuse_dax_fault) three times (2026-12-13/14) and wedged the sandbox until a restart. A run's copies
 # are removed by cargo-mutants when it ends; a run killed before that leaves them, and the next run removes them.
-# A run needs about 1 GB per job free on that disk (measured below) and refuses to start without it (exit 4).
+# A copy measured 1.9 GB (2026-12-14, -j 3: 5.7 GB per run), so a run refuses to start (exit 4) without 2 GB per job
+# free on that disk. The sandbox's own disk has 20 GB with about 9 GB free: room for one run, not two.
 # Without --ui, window tests (#[ignore]) are not run. On aarch64 Linux with ld.lld installed
 # (setup-tools.sh), only these builds link with lld instead of GNU ld: about 40% less wall time (measured 2026-12-13,
 # 17 mutants: 89 s → 53 s). x86_64 Linux links with rust-lld by default already; normal builds, macOS and CI keep
@@ -58,8 +59,8 @@ RUNS="$LOG_DIR/mutants"
 mkdir -p "$RUNS"
 # Runs allowed at once; see the header.
 MAX_RUNS="${OH3_MAX_MUTATION_RUNS:-1}"
-# Free space a run needs per job for its copy (a copy measured about 1 GB without debug info; 2 GB with it).
-GB_PER_JOB=1
+# Free space a run needs per job for its copy (1.9 GB measured).
+GB_PER_JOB=2
 
 base=""
 all=0
