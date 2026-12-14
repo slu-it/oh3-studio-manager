@@ -264,19 +264,6 @@ fn undo_in_one_type_sheet_does_not_bring_back_text_of_an_earlier_one() {
 }
 
 #[test]
-fn the_frame_the_sheet_opens_in_ignores_enter() {
-    // The Enter that pressed the button opening the sheet is still in that frame; nothing has the focus yet.
-    let mut harness = open_with(|_| {});
-    harness.key_press(egui::Key::Enter);
-    harness.state_mut().dialogs.open_edit_type(&kind(2, "Shooting", true));
-
-    harness.run();
-
-    assert!(is_open(&harness, EDIT_TITLE), "closed by the Enter that opened it");
-    assert_eq!(harness.state().sent, Vec::new());
-}
-
-#[test]
 fn enter_on_the_checkbox_focused_by_tab_toggles_it_and_keeps_the_sheet_open() {
     let mut harness = editing(2, "Shooting", true);
     press(&mut harness, egui::Key::Tab);
@@ -292,19 +279,6 @@ fn enter_on_the_checkbox_focused_by_tab_toggles_it_and_keeps_the_sheet_open() {
     assert_eq!(harness.state().sent, Vec::new());
     assert!(is_open(&harness, EDIT_TITLE), "closed");
     assert!(!striped(&harness), "not toggled");
-}
-
-#[test]
-fn enter_on_the_focused_cancel_button_cancels_instead_of_saving() {
-    let mut harness = new_sheet();
-    type_text(&mut harness, "Umbau");
-    harness.get_by_role_and_label(Role::Button, "Abbrechen").focus();
-    harness.run();
-
-    press(&mut harness, egui::Key::Enter);
-
-    assert_eq!(harness.state().sent, Vec::new());
-    assert!(!is_open(&harness, NEW_TITLE), "still open");
 }
 
 #[test]

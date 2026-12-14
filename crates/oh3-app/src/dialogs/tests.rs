@@ -154,6 +154,35 @@ fn enter_in_the_field_saves() {
     assert!(!is_open(&harness, "Neues Studio"), "still open");
 }
 
+/// An event of the Enter key going down. egui itself marks a press of a key that is already down as a repeat.
+fn enter_down() -> egui::Event {
+    egui::Event::Key {
+        key: egui::Key::Enter,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: egui::Modifiers::NONE,
+    }
+}
+
+#[test]
+fn a_held_enter_does_not_save_the_studio_sheet() {
+    let mut harness = new_sheet();
+    // The first press finds no name and saves nothing; the key stays down.
+    harness.event(enter_down());
+    harness.run();
+    // Enter took the focus from the field.
+    harness.get_by_role(Role::TextInput).focus();
+    harness.run();
+    type_text(&mut harness, "Studio C");
+
+    harness.event(enter_down());
+    harness.run();
+
+    assert_eq!(harness.state().sent, []);
+    assert!(is_open(&harness, "Neues Studio"), "closed");
+}
+
 #[test]
 fn enter_with_no_valid_name_does_nothing() {
     let mut harness = new_sheet();

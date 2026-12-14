@@ -1,17 +1,16 @@
 //! The name field every sheet starts with, and the hint line under it: the Enter and focus rules the sheets share.
 
-use egui::{Id, Key, RichText, TextEdit, Ui, WidgetText, vec2};
+use egui::{Id, RichText, TextEdit, Ui, WidgetText, vec2};
 
+use super::enter::{enter_pressed, enter_saves};
 use crate::style::MIN_TOUCH;
 
 /// Draws the label `label` and a full-width text field for `text` (at most `char_limit` characters if given) with the
 /// id `field_id`. `focus_pending` is set while the sheet has not yet asked for the keyboard focus: the first call
 /// takes the focus into the field and clears it.
 ///
-/// Returns whether Enter saves in this frame: only when the frame is not the one the sheet opened in (it still holds
-/// the Enter that pressed the button opening it) and the field or nothing (e.g. after a click on the backdrop) had the
-/// focus at the start of the frame. Enter on another focused widget (a swatch, a checkbox) only acts on that widget;
-/// on Cancel or Save it presses that button. The caller still checks that the name is valid.
+/// Returns whether Enter saves in this frame (`enter_saves`, with this field the only Enter field). The caller still
+/// checks that the name is valid.
 pub(super) fn name_field(
     ui: &mut Ui,
     field_id: Id,
@@ -36,7 +35,8 @@ pub(super) fn name_field(
     if opening {
         field.request_focus();
     }
-    !opening && focused.is_none_or(|id| id == field_id) && ui.input(|input| input.key_pressed(Key::Enter))
+    let enter = ui.input(enter_pressed);
+    enter_saves(focused, &[field_id], opening, enter)
 }
 
 /// The hint line under the name field: `hint` while there is one. The line's height stays reserved without one (as

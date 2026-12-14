@@ -5,6 +5,7 @@ mod buttons;
 mod confirm;
 #[cfg(test)]
 mod confirm_tests;
+mod enter;
 mod name_field;
 mod sheet;
 #[cfg(test)]
