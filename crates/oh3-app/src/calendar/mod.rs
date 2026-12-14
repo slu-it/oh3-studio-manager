@@ -356,8 +356,9 @@ fn show_month(
     hint: Option<&str>,
     action: Option<CalendarAction>,
 ) -> CalendarOutput {
-    // The month scrolls by itself; the day and week views' scroll target is of no use to it.
-    state.scroll = None;
+    // The month scrolls by itself; the day and week views' scroll target is of no use to it, but that one is set by a
+    // change of the month, the mode or the scope, which show the month from its top.
+    let to_top = state.scroll.take().is_some();
     let studio = match scope {
         Scope::Combined => None,
         Scope::Studio(id) => Some(id),
@@ -371,6 +372,7 @@ fn show_month(
             studio,
             today,
             hint,
+            to_top,
         },
     );
     if let Some(day) = shown.day {

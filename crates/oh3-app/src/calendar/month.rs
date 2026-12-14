@@ -103,6 +103,8 @@ pub(crate) struct MonthGrid<'a> {
     pub(crate) today: Date,
     /// What the body says instead of the chips: there is no studio, or none is selected.
     pub(crate) hint: Option<&'a str>,
+    /// Scroll to the top in this frame (another month, mode or scope).
+    pub(crate) to_top: bool,
 }
 
 /// What the month view reports after a frame.
@@ -119,22 +121,24 @@ pub(crate) struct MonthOutput {
 pub(crate) fn show(ui: &mut egui::Ui, grid: &MonthGrid<'_>) -> MonthOutput {
     weekday_header(ui);
     let mut output = MonthOutput::default();
-    egui::ScrollArea::vertical()
+    let mut area = egui::ScrollArea::vertical()
         .id_salt("calendar month")
-        .auto_shrink(false)
-        .show(ui, |ui| {
-            let height = row_height(ui.available_height(), grid.weeks);
-            let (content, _) =
-                ui.allocate_exact_size(vec2(ui.available_width(), content_height(height)), Sense::hover());
-            for (index, date) in grid.view.days().into_iter().enumerate() {
-                let cell = cell_rect(index, content.width(), height).translate(content.min.to_vec2());
-                cell_at(ui, grid, date, cell, &mut output);
-            }
-            if let Some(hint) = grid.hint {
-                let text = egui::RichText::new(hint).color(ui.visuals().widgets.inactive.text_color());
-                ui.put(ui.clip_rect(), egui::Label::new(text));
-            }
-        });
+        .auto_shrink(false);
+    if grid.to_top {
+        area = area.vertical_scroll_offset(0.0);
+    }
+    area.show(ui, |ui| {
+        let height = row_height(ui.available_height(), grid.weeks);
+        let (content, _) = ui.allocate_exact_size(vec2(ui.available_width(), content_height(height)), Sense::hover());
+        for (index, date) in grid.view.days().into_iter().enumerate() {
+            let cell = cell_rect(index, content.width(), height).translate(content.min.to_vec2());
+            cell_at(ui, grid, date, cell, &mut output);
+        }
+        if let Some(hint) = grid.hint {
+            let text = egui::RichText::new(hint).color(ui.visuals().widgets.inactive.text_color());
+            ui.put(ui.clip_rect(), egui::Label::new(text));
+        }
+    });
     output
 }
 

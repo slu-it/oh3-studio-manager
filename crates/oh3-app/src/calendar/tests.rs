@@ -7,6 +7,7 @@ mod filter;
 mod grid;
 mod keys;
 mod month;
+mod month_use;
 mod zoom;
 
 use super::*;
