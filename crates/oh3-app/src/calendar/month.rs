@@ -177,12 +177,15 @@ fn cell_at(ui: &egui::Ui, grid: &MonthGrid<'_>, date: Date, cell: Rect, output: 
     );
     sort_chips(&mut chips, grid.data.studios);
     let day = format::day_label(date);
-    let label = match chips.len() {
-        0 => t!("calendar.cell_empty", day = day),
-        count => t!("calendar.cell", day = day, count = count),
-    };
     let response = ui.interact(cell, ui.scope_id().with(("month cell", date)), Sense::click());
-    response.widget_info(|| WidgetInfo::labeled(Role::Button, ui.is_enabled(), &label));
+    response.widget_info(|| {
+        let label = match chips.len() {
+            0 => t!("calendar.cell_empty", day = day),
+            1 => t!("calendar.cell_one", day = day),
+            count => t!("calendar.cell", day = day, count = count),
+        };
+        WidgetInfo::labeled(Role::Button, ui.is_enabled(), &label)
+    });
     keep_focus_in_view(&response);
     if response.clicked() {
         output.day = Some(date);
@@ -217,14 +220,19 @@ fn cell_at(ui: &egui::Ui, grid: &MonthGrid<'_>, date: Date, cell: Rect, output: 
         }
     }
     if more > 0 {
-        let rect = line_rect(cell, shown);
+        let (rect, align) = more_line(cell, shown);
         let text = t!("calendar.more", count = more);
         let response = ui.interact(rect, ui.scope_id().with(("month more", date)), Sense::click());
         response.widget_info(|| WidgetInfo::labeled(Role::Button, ui.is_enabled(), &text));
         keep_focus_in_view(&response);
+        let x = if align == Align2::RIGHT_CENTER {
+            rect.right()
+        } else {
+            rect.left() + MONTH_CELL_PADDING
+        };
         painter.text(
-            pos2(rect.left() + MONTH_CELL_PADDING, rect.center().y),
-            Align2::LEFT_CENTER,
+            pos2(x, rect.center().y),
+            align,
             &text,
             TextStyle::Small.resolve(ui.style()),
             visuals.hyperlink_color,
@@ -232,6 +240,24 @@ fn cell_at(ui: &egui::Ui, grid: &MonthGrid<'_>, date: Date, cell: Rect, output: 
         if response.clicked() {
             output.day = Some(date);
         }
+    }
+}
+
+/// Where the "+N more" line goes in `cell` after `shown` chips, and how its text aligns in it: on the line after the
+/// last chip, or, when the cell is too short for any chip line, right of the day number so it stays in the cell.
+fn more_line(cell: Rect, shown: usize) -> (Rect, Align2) {
+    if shown == 0 && capacity(cell.height()) == 0 {
+        let top = cell.top();
+        let rect = Rect::from_min_max(
+            pos2(cell.left() + MONTH_CELL_PADDING + MONTH_NUMBER_CIRCLE, top),
+            pos2(
+                cell.right() - MONTH_CELL_PADDING,
+                (top + MONTH_NUMBER_ROW).min(cell.bottom()),
+            ),
+        );
+        (rect, Align2::RIGHT_CENTER)
+    } else {
+        (line_rect(cell, shown), Align2::LEFT_CENTER)
     }
 }
 
@@ -284,18 +310,20 @@ fn chip(
         .kind
         .and_then(|kind| grid.data.booking_types.iter().find(|known| known.id == kind));
     let main = block::main_text(&booking.details);
-    let label = t!(
-        "calendar.month_chip",
-        time = format::time_span(start, end),
-        text = main.map_or_else(|| t!("calendar.booking").into_owned(), str::to_owned),
-        studio = studio.name.as_str()
-    );
     let response = ui.interact(
         rect,
         ui.scope_id().with(("month chip", booking.id, date)),
         Sense::click(),
     );
-    response.widget_info(|| WidgetInfo::labeled(Role::Button, ui.is_enabled(), &label));
+    response.widget_info(|| {
+        let label = t!(
+            "calendar.month_chip",
+            time = format::time_span(start, end),
+            text = main.map_or_else(|| t!("calendar.booking").into_owned(), str::to_owned),
+            studio = studio.name.as_str()
+        );
+        WidgetInfo::labeled(Role::Button, ui.is_enabled(), &label)
+    });
     keep_focus_in_view(&response);
     let fill = studio_colors::fill(studio.color, ui.visuals().dark_mode);
     let mark = contrast_mark(fill);

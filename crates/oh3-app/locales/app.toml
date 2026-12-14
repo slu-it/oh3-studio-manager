@@ -128,6 +128,7 @@ month_label = { de = "%{month} %{year}", en = "%{month} %{year}" }
 # A month chip's accessible name: time, main text (or "Termin"), studio.
 month_chip = { de = "%{time}, %{text}, %{studio}", en = "%{time}, %{text}, %{studio}" }
 # A month cell's accessible name: the long day label and how many bookings touch it.
+cell_one = { de = "%{day}, 1 Termin", en = "%{day}, 1 booking" }
 cell = { de = "%{day}, %{count} Termine", en = "%{day}, %{count} bookings" }
 cell_empty = { de = "%{day}, keine Termine", en = "%{day}, no bookings" }
 # The last line of a crowded month cell.

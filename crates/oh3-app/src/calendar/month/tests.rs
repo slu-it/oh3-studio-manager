@@ -102,3 +102,44 @@ fn chips_are_ordered_by_start_then_sidebar_place_then_id() {
         [early_c.id, studio_b.id, same_studio_b.id, studio_a.id, late.id]
     );
 }
+
+fn cell(height: f32) -> Rect {
+    Rect::from_min_size(pos2(40.0, 70.0), vec2(120.0, height))
+}
+
+#[rstest]
+#[case::shorter_than_the_number_row(22.0, 22.0)]
+#[case::as_tall_as_the_number_row_and_a_bit(30.0, MONTH_NUMBER_ROW)]
+fn the_plus_n_line_of_a_cell_without_a_chip_line_is_right_of_the_number_in_its_row(
+    #[case] height: f32,
+    #[case] row: f32,
+) {
+    let cell = cell(height);
+    assert_eq!(capacity(height), 0);
+
+    let (rect, align) = more_line(cell, 0);
+
+    assert_eq!(align, Align2::RIGHT_CENTER);
+    let left = cell.left() + MONTH_CELL_PADDING + MONTH_NUMBER_CIRCLE;
+    assert_eq!(
+        (rect.left(), rect.top(), rect.right(), rect.height()),
+        (left, cell.top(), cell.right() - MONTH_CELL_PADDING, row)
+    );
+}
+
+#[rstest]
+#[case::one_line_with_no_chip_shown(55.0, 0)]
+#[case::after_one_chip(80.0, 1)]
+#[case::after_three_chips(height_for(4), 3)]
+fn the_plus_n_line_of_a_cell_with_chip_lines_follows_the_last_chip_left_aligned(
+    #[case] height: f32,
+    #[case] shown: usize,
+) {
+    let cell = cell(height);
+    assert!(capacity(height) > 0);
+
+    let (rect, align) = more_line(cell, shown);
+
+    assert_eq!(align, Align2::LEFT_CENTER);
+    assert_eq!(rect, line_rect(cell, shown));
+}

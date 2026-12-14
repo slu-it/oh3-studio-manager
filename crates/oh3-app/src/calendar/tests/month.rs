@@ -191,7 +191,16 @@ fn a_booking_over_midnight_has_a_chip_on_each_day_it_touches() {
     harness.get_by_role_and_label(Role::Button, "00:00–10:00, Gala, A");
     painted_one(&harness, "22:00 Gala");
     assert_eq!(painted(&harness, "00:00 Gala").len(), 2);
-    harness.get_by_role_and_label(Role::Button, "Dienstag, 15. Dezember 2026, 1 Termine");
+    harness.get_by_role_and_label(Role::Button, "Dienstag, 15. Dezember 2026, 1 Termin");
+}
+
+#[test]
+fn a_cell_with_one_booking_says_booking_in_the_singular() {
+    let harness = month()
+        .bookings(vec![booking(1, 1, TODAY, "10:00", "11:00", "One", None)])
+        .harness("en");
+
+    harness.get_by_role_and_label(Role::Button, "Monday 14 December 2026, 1 booking");
 }
 
 #[test]
@@ -352,7 +361,7 @@ fn clicking_the_free_area_of_a_cell_with_chips_opens_the_day_and_no_booking() {
     let mut harness = month()
         .bookings(vec![booking(1, 1, date(2026, 12, 16), "10:00", "11:00", "One", None)])
         .harness("de");
-    let cell = rect_of(&harness, Role::Button, "Mittwoch, 16. Dezember 2026, 1 Termine");
+    let cell = rect_of(&harness, Role::Button, "Mittwoch, 16. Dezember 2026, 1 Termin");
 
     click_at(&mut harness, cell.left_bottom() + vec2(10.0, -6.0));
 
@@ -405,7 +414,7 @@ fn a_studio_page_shows_only_its_studios_chips() {
     harness.get_by_role_and_label(Role::Button, "10:00–11:00, Of B, B");
     assert!(harness.query_by_label_contains("Of A").is_none());
     assert!(harness.query_by_label_contains("Gone").is_none());
-    harness.get_by_role_and_label(Role::Button, "Montag, 14. Dezember 2026, 1 Termine");
+    harness.get_by_role_and_label(Role::Button, "Montag, 14. Dezember 2026, 1 Termin");
 }
 
 #[test]
@@ -528,6 +537,25 @@ fn the_plus_n_line_sits_on_the_line_after_the_last_chip_inset_by_the_padding() {
         "{text:?} {line:?}"
     );
     assert!((text.center().y - line.center().y).abs() < 2.0, "{text:?} {line:?}");
+}
+
+#[test]
+fn a_cell_too_short_for_any_chip_shows_the_plus_n_line_right_aligned_in_the_number_row() {
+    let harness = crowded().weeks(6).harness_sized("de", vec2(SIZE.x, 300.0));
+    let cell = rect_of(&harness, Role::Button, "Montag, 14. Dezember 2026, 5 Termine");
+    assert_eq!(month::capacity(cell.height()), 0, "{cell:?}");
+
+    let line = rect_of(&harness, Role::Button, "+5 weitere");
+
+    assert!(cell.contains_rect(line), "{line:?} in {cell:?}");
+    assert!(line.bottom() <= cell.top() + MONTH_NUMBER_ROW + 0.01, "{line:?}");
+    assert!(
+        (line.right() - (cell.right() - MONTH_CELL_PADDING)).abs() < 0.01,
+        "{line:?}"
+    );
+    let (text, _, _) = painted_one(&harness, "+5 weitere");
+    assert!(cell.contains_rect(text), "{text:?} in {cell:?}");
+    assert!(text.right() <= line.right() + 0.01 && text.right() > line.right() - MONTH_CELL_PADDING - 2.0);
 }
 
 #[test]
