@@ -6,7 +6,7 @@ use oh3_storage::StorageError;
 use rust_i18n::t;
 
 use crate::calendar;
-use crate::dialogs::Dialogs;
+use crate::dialogs::{Dialogs, Known};
 use crate::pages::PageContext;
 use crate::settings::{self, Settings};
 use crate::startup::Startup;
@@ -141,12 +141,16 @@ impl OH3App {
         self.booking_count
     }
 
-    /// Asks for the bookings in `watch`. A different watch than the current one is sent to the worker and clears the
-    /// bookings (none is confirmed for the new ranges yet); the same watch does nothing, so views call this every frame.
+    /// Asks for the bookings in `watch`. A different watch than the current one is sent to the worker; a new calendar
+    /// range clears the bookings (none is confirmed for it yet), while another sheet day alone keeps them until the
+    /// answer arrives (the calendar behind the sheet stays as it was). The same watch does nothing, so views call
+    /// this every frame.
     pub(crate) fn watch(&mut self, watch: Watch) {
         if watch != self.watch {
+            if watch.calendar != self.watch.calendar {
+                self.bookings.clear();
+            }
             self.watch = watch;
-            self.bookings.clear();
             self.send(StoreCommand::Watch(watch));
         }
     }
@@ -243,13 +247,19 @@ impl OH3App {
             self.booking_count = None;
         }
         let mut commands = Vec::new();
-        self.dialogs
-            .show(ctx, self.booking_count, &self.booking_types, |command| {
-                commands.push(command);
-            });
+        let known = Known {
+            studios: &self.studios,
+            booking_types: &self.booking_types,
+            bookings: &self.bookings,
+            today: oh3_core::local((self.clock)()).0,
+        };
+        self.dialogs.show(ctx, self.booking_count, &known, |command| {
+            commands.push(command);
+        });
         for command in commands {
             self.send(command);
         }
+        self.watch_sheet_day();
     }
 
     /// Applies what the page changed in the settings since `before`; the labels follow with the next frame.

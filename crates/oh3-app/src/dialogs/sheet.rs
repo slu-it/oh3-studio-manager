@@ -11,11 +11,11 @@ use crate::store::StoreCommand;
 use crate::widgets::swatches::swatches;
 
 /// The sheet's width on a wide window, in points.
-const WIDTH: f32 = 480.0;
+pub(super) const WIDTH: f32 = 480.0;
 /// Space between the sheet's edge and its content.
-const PADDING: f32 = 20.0;
+pub(super) const PADDING: f32 = 20.0;
 /// Space between the sheet and the window's edge at the narrowest.
-const WINDOW_GAP: f32 = 16.0;
+pub(super) const WINDOW_GAP: f32 = 16.0;
 
 /// What the sheet edits.
 #[derive(Debug, Clone, PartialEq)]

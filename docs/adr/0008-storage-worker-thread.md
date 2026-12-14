@@ -63,8 +63,10 @@ Booking types and bookings (ADR 0013) add commands and events; the rules above s
   (the bookings meeting either range, each once, ordered by start then id; an empty watch answers an empty list
   without a query) and sends the list again after every changing command. The answer carries the watch it belongs to;
   the app replaces its bookings only if that is its current watch and drops the answer of an earlier navigation. The
-  app clears its bookings when it sends a different watch, and sends nothing for the same watch again, so views can
-  ask every frame.
+  app sends a different watch once and nothing for the same watch again, so views can ask every frame. It clears its
+  bookings only when the `calendar` range changed (none is confirmed for the new range); a change of only `sheet_day`
+  (the sheet opens, closes or moves to another date) keeps them until the answer arrives, so the calendar behind the
+  sheet does not go blank.
 - Counts: `CountBookings(CountOf::Studio | Type)` is answered with `BookingCount(of, n)` (the delete dialogs show it);
   a read error is a `Failed(Load)`. It changes nothing, so it is not followed by the lists.
 - Moving a booking by drag (a later package) will be shown optimistically like the reorder above: the app moves it at

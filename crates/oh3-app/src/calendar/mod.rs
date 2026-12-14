@@ -159,6 +159,11 @@ impl State {
         self.last_shown = None;
     }
 
+    /// Whether the Overview's filter hides `studio`.
+    pub(crate) fn hides(&self, studio: StudioId) -> bool {
+        self.hidden.contains(&studio)
+    }
+
     /// Zooms to `span`, keeping the hour in the middle of the body where it is.
     fn zoom(&mut self, span: HourSpan) {
         let middle = grid::centre_hour(self.last_offset, self.last_hour_height, self.last_body_height);

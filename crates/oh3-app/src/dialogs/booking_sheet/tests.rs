@@ -1,0 +1,418 @@
+//! View tests of the booking sheet: what it shows, its fields and their errors. What Save, Delete, Escape and Enter
+//! do, and the overlap warning, are in `flow_tests.rs`.
+
+use rstest::rstest;
+
+use super::super::Dialogs;
+use super::super::tests::{Fixture, harness_with};
+use super::*;
+use crate::test_support::{coloured, id, kind, type_id};
+use egui::accesskit::Role;
+use egui_kittest::Harness;
+use egui_kittest::kittest::{NodeT as _, Queryable};
+use jiff::civil::date;
+use oh3_core::{Booking, BookingDetails, RawDetails, StudioColor, at};
+
+pub(super) const DAY: Date = date(2026, 12, 14);
+
+pub(super) fn quarter(hour: u8, minute: u8) -> Quarter {
+    Quarter::from_hm(hour, minute).unwrap()
+}
+
+/// A new booking's draft at 12:00 to 13:00 on [`DAY`] in studio 1 (A).
+pub(super) fn new_draft() -> BookingDraft {
+    BookingDraft::new_at(Some(id(1)), DAY, quarter(12, 0))
+}
+
+/// Booking `n` of studio `studio` from `start` to `end` ("HH:MM") on [`DAY`], titled `title`.
+pub(in crate::dialogs) fn booking(n: u128, studio: u128, start: &str, end: &str, title: &str) -> Booking {
+    let time = |text: &str| {
+        let (hour, minute) = text.split_once(':').unwrap();
+        at(DAY, quarter(hour.parse().unwrap(), minute.parse().unwrap()))
+    };
+    Booking {
+        id: BookingId(uuid::Uuid::from_u128(n)),
+        studio: id(studio),
+        kind: None,
+        time: TimeRange::new(time(start), time(end)).unwrap(),
+        details: BookingDetails::parse(&RawDetails {
+            title: title.to_owned(),
+            ..RawDetails::default()
+        })
+        .unwrap(),
+    }
+}
+
+/// The app's confirmed lists in the sheet's tests: studios A (blue) and B (orange), the types Event and Blockiert.
+pub(super) fn confirm(fixture: &mut Fixture, bookings: Vec<Booking>) {
+    fixture.studios = vec![
+        coloured(1, "A", StudioColor::Blue),
+        coloured(2, "B", StudioColor::Orange),
+    ];
+    fixture.types = vec![kind(1, "Event", false), kind(2, "Blockiert", true)];
+    fixture.bookings = bookings;
+}
+
+/// The sheet for a new booking from `draft` in `locale`, in a window tall enough to show every field.
+pub(super) fn new_sheet(locale: &str, draft: BookingDraft) -> Harness<'static, Fixture> {
+    sheet_in(
+        locale,
+        egui::vec2(800.0, 1400.0),
+        |dialogs| dialogs.open_new_booking(draft),
+        Vec::new(),
+    )
+}
+
+/// The sheet opened by `open` in a window of `size`, the app having confirmed `bookings`.
+pub(super) fn sheet_in(
+    locale: &str,
+    size: egui::Vec2,
+    open: impl FnOnce(&mut Dialogs),
+    bookings: Vec<Booking>,
+) -> Harness<'static, Fixture> {
+    harness_with(locale, size, open, |fixture| confirm(fixture, bookings))
+}
+
+pub(super) fn text_field<'h>(harness: &'h Harness<'static, Fixture>, label: &'h str) -> egui_kittest::Node<'h> {
+    harness.get_by_role_and_label(Role::TextInput, label)
+}
+
+/// Types `text` into the field labelled `label` and runs the frames that follow.
+pub(super) fn type_into(harness: &mut Harness<'static, Fixture>, label: &str, text: &str) {
+    let field = text_field(harness, label);
+    field.focus();
+    field.type_text(text);
+    harness.run();
+}
+
+pub(super) fn save_is_disabled(harness: &Harness<'static, Fixture>) -> bool {
+    harness
+        .get_by_role_and_label(Role::Button, "Speichern")
+        .accesskit_node()
+        .is_disabled()
+}
+
+/// The value shown by the dropdown labelled `label`.
+pub(super) fn combo_value(harness: &Harness<'static, Fixture>, label: &str) -> String {
+    harness
+        .get_by_role_and_label(Role::ComboBox, label)
+        .value()
+        .unwrap_or_default()
+}
+
+/// Presses and releases the primary button at the centre of the node `role` named `label`: the way a pointer clicks
+/// a dropdown (an accessibility click does not open one) or an entry of its list.
+pub(super) fn point_at(harness: &mut Harness<'static, Fixture>, role: Role, label: &str) {
+    let pos = harness.get_by_role_and_label(role, label).rect().center();
+    harness.hover_at(pos);
+    harness.run();
+    for pressed in [true, false] {
+        harness.event(egui::Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        });
+        harness.step();
+    }
+    harness.run();
+}
+
+/// Picks `entry` in the dropdown labelled `dropdown`.
+pub(super) fn pick(harness: &mut Harness<'static, Fixture>, dropdown: &str, entry: &str) {
+    point_at(harness, Role::ComboBox, dropdown);
+    point_at(harness, Role::Button, entry);
+}
+
+pub(super) fn has_text(harness: &Harness<'static, Fixture>, text: &str) -> bool {
+    harness.query_by_label(text).is_some()
+}
+
+const LABELS_DE: [&str; 11] = [
+    "Studio",
+    "Terminart",
+    "Datum",
+    "Beginn",
+    "Ende",
+    "Titel",
+    "Kunde",
+    "Name",
+    "Telefon",
+    "E-Mail",
+    "Personen",
+];
+const LABELS_EN: [&str; 11] = [
+    "Studio",
+    "Booking type",
+    "Date",
+    "Start",
+    "End",
+    "Title",
+    "Customer",
+    "Name",
+    "Phone",
+    "Email",
+    "People",
+];
+
+#[rstest]
+#[case::german("de", "Neuer Termin", LABELS_DE, "Notiz", "Ohne Terminart")]
+#[case::english("en", "New booking", LABELS_EN, "Note", "No booking type")]
+fn a_new_sheet_shows_its_title_and_its_fields_top_to_bottom_with_labels_above(
+    #[case] locale: &str,
+    #[case] title: &str,
+    #[case] labels: [&str; 11],
+    #[case] note: &str,
+    #[case] no_kind: &str,
+) {
+    let harness = new_sheet(locale, new_draft());
+
+    harness.get_by_role_and_label(Role::Label, title);
+    let tops = |names: &[&str]| -> Vec<f32> {
+        names
+            .iter()
+            .map(|name| harness.get_by_role_and_label(Role::Label, name).rect().top())
+            .collect()
+    };
+    let mut names = labels.to_vec();
+    names.push(note);
+    let tops = tops(&names);
+    // Start and End share a row; every other label is below the one before it.
+    let (start, end) = (tops[3], tops[4]);
+    assert!((start - end).abs() < 1.0, "Start and End in one row: {start} {end}");
+    let column: Vec<f32> = tops
+        .iter()
+        .copied()
+        .enumerate()
+        .filter(|(i, _)| *i != 4)
+        .map(|(_, y)| y)
+        .collect();
+    assert!(column.windows(2).all(|pair| pair[0] < pair[1]), "{names:?} {tops:?}");
+    assert_eq!(combo_value(&harness, labels[1]), no_kind);
+}
+
+#[test]
+fn a_new_sheet_starts_with_the_given_values_the_focus_in_the_title_and_save_enabled() {
+    let harness = new_sheet("de", new_draft());
+
+    assert!(text_field(&harness, "Titel").is_focused(), "focus");
+    assert_eq!(combo_value(&harness, "Studio"), "A");
+    assert_eq!(combo_value(&harness, "Beginn"), "12:00");
+    assert_eq!(combo_value(&harness, "Ende"), "13:00");
+    harness.get_by_role_and_label(Role::Button, "Montag, 14. Dezember 2026");
+    assert!(!save_is_disabled(&harness));
+    assert!(
+        harness.query_by_role_and_label(Role::Button, "Löschen").is_none(),
+        "Delete on a new booking"
+    );
+}
+
+fn full_booking() -> Booking {
+    Booking {
+        kind: Some(type_id(2)),
+        details: BookingDetails::parse(&RawDetails {
+            title: "Shooting".to_owned(),
+            note: "Erste Zeile\nZweite".to_owned(),
+            customer_name: "Anna".to_owned(),
+            customer_phone: "+49 30 123".to_owned(),
+            customer_email: "anna@beispiel.de".to_owned(),
+            people: "4".to_owned(),
+        })
+        .unwrap(),
+        ..booking(7, 2, "09:15", "11:45", "")
+    }
+}
+
+#[test]
+fn editing_shows_every_field_of_the_booking_and_a_delete_button() {
+    let stored = full_booking();
+    let harness = sheet_in(
+        "de",
+        egui::vec2(800.0, 1400.0),
+        |dialogs| dialogs.open_edit_booking(&stored),
+        Vec::new(),
+    );
+
+    harness.get_by_role_and_label(Role::Label, "Termin bearbeiten");
+    assert_eq!(combo_value(&harness, "Studio"), "B");
+    assert_eq!(combo_value(&harness, "Terminart"), "Blockiert");
+    harness.get_by_role_and_label(Role::Button, "Montag, 14. Dezember 2026");
+    assert_eq!(combo_value(&harness, "Beginn"), "09:15");
+    assert_eq!(combo_value(&harness, "Ende"), "11:45");
+    for (label, value) in [
+        ("Titel", "Shooting"),
+        ("Name", "Anna"),
+        ("Telefon", "+49 30 123"),
+        ("E-Mail", "anna@beispiel.de"),
+        ("Personen", "4"),
+    ] {
+        assert_eq!(text_field(&harness, label).value().as_deref(), Some(value), "{label}");
+    }
+    let note = harness.get_by_role_and_label(Role::MultilineTextInput, "Notiz");
+    assert_eq!(note.value().as_deref(), Some("Erste Zeile\nZweite"));
+    harness.get_by_role_and_label(Role::Button, "Löschen");
+}
+
+#[test]
+fn the_studio_dropdown_lists_every_studio_in_order_each_with_its_colour_dot() {
+    let mut harness = new_sheet("de", new_draft());
+    let dark = harness.ctx.global_style().visuals.dark_mode;
+    let blue = crate::studio_colors::fill(StudioColor::Blue, dark);
+    let orange = crate::studio_colors::fill(StudioColor::Orange, dark);
+
+    point_at(&mut harness, Role::ComboBox, "Studio");
+
+    let (a, b) = (
+        harness.get_by_role_and_label(Role::Button, "A").rect(),
+        harness.get_by_role_and_label(Role::Button, "B").rect(),
+    );
+    assert!(a.bottom() <= b.top(), "A above B: {a:?} {b:?}");
+    let dots = |fill| crate::test_support::filled_circles(&harness, fill);
+    // A is also the shown value, so it has a dot there too.
+    assert_eq!(dots(blue).len(), 2, "{:?}", dots(blue));
+    let [(centre, diameter)] = dots(orange)[..] else {
+        panic!("{:?}", dots(orange))
+    };
+    assert!(b.contains(centre) && diameter > 0.0, "{centre:?} in {b:?}");
+}
+
+#[test]
+fn picking_a_studio_and_a_type_changes_the_dropdowns_values() {
+    let mut harness = new_sheet("de", new_draft());
+
+    pick(&mut harness, "Studio", "B");
+    pick(&mut harness, "Terminart", "Event");
+
+    assert_eq!(combo_value(&harness, "Studio"), "B");
+    assert_eq!(combo_value(&harness, "Terminart"), "Event");
+    pick(&mut harness, "Terminart", "Ohne Terminart");
+    assert_eq!(combo_value(&harness, "Terminart"), "Ohne Terminart");
+}
+
+#[test]
+fn the_type_dropdown_lists_no_type_then_the_types_in_order() {
+    let mut harness = new_sheet("de", new_draft());
+
+    point_at(&mut harness, Role::ComboBox, "Terminart");
+
+    let tops: Vec<f32> = ["Ohne Terminart", "Event", "Blockiert"]
+        .map(|name| harness.get_by_role_and_label(Role::Button, name).rect().top())
+        .into();
+    assert!(tops.windows(2).all(|pair| pair[0] < pair[1]), "{tops:?}");
+}
+
+#[test]
+fn a_dropdown_of_times_opens_scrolled_to_the_current_value() {
+    let draft = BookingDraft::new_at(Some(id(1)), DAY, quarter(18, 0));
+    let mut harness = new_sheet("de", draft);
+    let combo = harness.get_by_role_and_label(Role::ComboBox, "Beginn").rect();
+
+    point_at(&mut harness, Role::ComboBox, "Beginn");
+
+    let (current, first) = (
+        harness.get_by_role_and_label(Role::Button, "18:00").rect(),
+        harness.get_by_role_and_label(Role::Button, "00:00").rect(),
+    );
+    assert!(
+        current.top() > combo.bottom() && current.bottom() < combo.bottom() + 280.0,
+        "{current:?} {combo:?}"
+    );
+    assert!(
+        first.bottom() < combo.bottom(),
+        "00:00 is scrolled out above: {first:?}"
+    );
+}
+
+#[test]
+fn the_end_list_runs_from_quarter_past_midnight_to_24_00_and_the_start_list_up_to_23_45() {
+    let mut harness = new_sheet("de", new_draft());
+
+    point_at(&mut harness, Role::ComboBox, "Ende");
+    let ends = ["00:15", "24:00"].map(|name| harness.query_by_role_and_label(Role::Button, name).is_some());
+    let no_end_at_midnight_start = harness.query_by_role_and_label(Role::Button, "00:00").is_none();
+    harness.key_press(egui::Key::Escape);
+    harness.run();
+    point_at(&mut harness, Role::ComboBox, "Beginn");
+    let starts = ["00:00", "23:45"].map(|name| harness.query_by_role_and_label(Role::Button, name).is_some());
+    let no_start_at_24 = harness.query_by_role_and_label(Role::Button, "24:00").is_none();
+
+    assert_eq!((ends, no_end_at_midnight_start), ([true, true], true));
+    assert_eq!((starts, no_start_at_24), ([true, true], true));
+}
+
+#[rstest]
+#[case::within_the_day(quarter(12, 0), quarter(13, 0), quarter(14, 0), quarter(15, 0))]
+#[case::earlier(quarter(12, 0), quarter(13, 30), quarter(8, 0), quarter(9, 30))]
+#[case::capped_at_midnight(quarter(12, 0), quarter(14, 0), quarter(23, 30), Quarter::END_OF_DAY)]
+#[case::to_the_last_start(quarter(12, 0), quarter(12, 15), quarter(23, 45), Quarter::END_OF_DAY)]
+#[case::an_end_that_was_not_after_stays(quarter(15, 0), quarter(14, 0), quarter(9, 0), quarter(14, 0))]
+#[case::an_equal_end_stays(quarter(15, 0), quarter(15, 0), quarter(9, 0), quarter(15, 0))]
+fn moving_the_start_keeps_the_duration_capped_at_24_00(
+    #[case] start: Quarter,
+    #[case] end: Quarter,
+    #[case] moved: Quarter,
+    #[case] new_end: Quarter,
+) {
+    assert_eq!(end_after_moving_start(start, end, moved), new_end);
+}
+
+#[test]
+fn picking_another_start_in_the_dropdown_moves_the_end_with_it() {
+    let mut harness = new_sheet("de", new_draft());
+
+    // The list opens with 12:00 in the middle, so only the entries around it are in view to click.
+    pick(&mut harness, "Beginn", "12:30");
+
+    assert_eq!(combo_value(&harness, "Beginn"), "12:30");
+    assert_eq!(combo_value(&harness, "Ende"), "13:30");
+}
+
+#[test]
+fn picking_another_end_leaves_the_start() {
+    let mut harness = new_sheet("de", new_draft());
+
+    pick(&mut harness, "Ende", "13:30");
+
+    assert_eq!(combo_value(&harness, "Beginn"), "12:00");
+    assert_eq!(combo_value(&harness, "Ende"), "13:30");
+}
+
+#[test]
+fn the_date_button_opens_the_month_picker_and_a_pick_changes_the_date() {
+    let mut harness = new_sheet("de", new_draft());
+
+    point_at(&mut harness, Role::Button, "Montag, 14. Dezember 2026");
+    harness.get_by_role_and_label(Role::Button, "Nächster Monat");
+    point_at(&mut harness, Role::Button, "Dienstag, 15. Dezember 2026");
+
+    harness.get_by_role_and_label(Role::Button, "Dienstag, 15. Dezember 2026");
+    assert!(
+        harness
+            .query_by_role_and_label(Role::Button, "Nächster Monat")
+            .is_none(),
+        "picker still open"
+    );
+    let day = harness.state().dialogs.sheet_day();
+    assert_eq!(day, Some(oh3_core::day_range(date(2026, 12, 15))));
+}
+
+#[test]
+fn a_draft_without_a_studio_shows_a_dash_in_the_studio_dropdown_and_picking_one_enables_save() {
+    let mut harness = new_sheet("de", draft_with(None, quarter(12, 0), quarter(13, 0)));
+    assert_eq!(combo_value(&harness, "Studio"), "–");
+
+    pick(&mut harness, "Studio", "B");
+
+    assert_eq!(combo_value(&harness, "Studio"), "B");
+    assert!(!save_is_disabled(&harness));
+}
+
+/// A draft with `studio` and the times `start` to `end`, on [`DAY`].
+pub(super) fn draft_with(studio: Option<u128>, start: Quarter, end: Quarter) -> BookingDraft {
+    BookingDraft {
+        studio: studio.map(id),
+        start,
+        end,
+        ..new_draft()
+    }
+}

@@ -18,6 +18,10 @@ pub(super) struct Fixture {
     pub(super) count: Option<(CountOf, u64)>,
     /// The booking types the app confirmed.
     pub(super) types: Vec<BookingType>,
+    /// The studios the app confirmed.
+    pub(super) studios: Vec<Studio>,
+    /// The bookings of the app's watch.
+    pub(super) bookings: Vec<Booking>,
 }
 
 // nextest runs every test in its own process, so setting the global locale here cannot leak into other tests.
@@ -30,16 +34,29 @@ pub(super) fn harness_sized(
     size: egui::Vec2,
     open: impl FnOnce(&mut Dialogs),
 ) -> Harness<'static, Fixture> {
+    harness_with(locale, size, open, |_| {})
+}
+
+/// [`harness_sized`] after `setup` changed what the app confirmed (the fixture's lists), before the first frame.
+pub(super) fn harness_with(
+    locale: &str,
+    size: egui::Vec2,
+    open: impl FnOnce(&mut Dialogs),
+    setup: impl FnOnce(&mut Fixture),
+) -> Harness<'static, Fixture> {
     rust_i18n::set_locale(locale);
     let mut dialogs = Dialogs::default();
     open(&mut dialogs);
-    let fixture = Fixture {
+    let mut fixture = Fixture {
         dialogs,
         sent: Vec::new(),
         counted: Vec::new(),
         count: None,
         types: Vec::new(),
+        studios: Vec::new(),
+        bookings: Vec::new(),
     };
+    setup(&mut fixture);
     let mut harness = Harness::builder()
         .with_size(size)
         .with_context_setup(style::apply)
@@ -51,8 +68,16 @@ pub(super) fn harness_sized(
                     counted,
                     count,
                     types,
+                    studios,
+                    bookings,
                 } = fixture;
-                dialogs.show(ui.ctx(), *count, types, |command| match command {
+                let known = Known {
+                    studios,
+                    booking_types: types,
+                    bookings,
+                    today: jiff::civil::date(2026, 12, 14),
+                };
+                dialogs.show(ui.ctx(), *count, &known, |command| match command {
                     StoreCommand::CountBookings(of) => counted.push(of),
                     other => sent.push(other),
                 });
@@ -88,12 +113,29 @@ type Opener = fn(&mut Dialogs, &Studio, &BookingType);
 #[test]
 fn dialogs_are_open_from_the_moment_any_sheet_or_dialog_is_asked_for() {
     let kind = crate::test_support::kind(1, "Event", false);
-    let openers: [(&str, Opener); 5] = [
+    let openers: [(&str, Opener); 8] = [
         ("new studio sheet", |d, _, _| d.open_new()),
         ("edit studio sheet", |d, studio, _| d.open_edit(studio)),
         ("new type sheet", |d, _, _| d.open_new_type()),
         ("delete studio dialog", |d, studio, _| d.ask_delete(studio)),
         ("delete type dialog", |d, _, kind| d.ask_delete_type(kind)),
+        ("new booking sheet", |d, _, _| {
+            d.open_new_booking(BookingDraft::new_at(
+                None,
+                jiff::civil::date(2026, 12, 14),
+                oh3_core::Quarter::END_OF_DAY,
+            ));
+        }),
+        ("edit booking sheet", |d, _, _| {
+            d.open_edit_booking(&booking_sheet::tests::booking(1, 1, "10:00", "11:00", "Shooting"));
+        }),
+        ("delete booking dialog", |d, _, _| {
+            d.ask_delete_booking(booking_sheet::DeleteRequest {
+                id: booking_sheet::tests::booking(1, 1, "10:00", "11:00", "").id,
+                label: "Shooting".to_owned(),
+                date: jiff::civil::date(2026, 12, 14),
+            });
+        }),
     ];
     assert!(!Dialogs::default().is_open(), "nothing asked for");
 

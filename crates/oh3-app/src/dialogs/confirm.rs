@@ -1,8 +1,8 @@
-//! The delete confirmation of a studio or a booking type: names what is lost and how many bookings it concerns, and
-//! Cancel is the default (`docs/safety.md`).
+//! The delete confirmation of a studio, a booking type or a booking: names what is lost and how many bookings it
+//! concerns, and Cancel is the default (`docs/safety.md`).
 
 use egui::{Id, Modal, RichText, vec2};
-use oh3_core::{BookingType, Studio};
+use oh3_core::{BookingId, BookingType, Studio};
 use rust_i18n::t;
 
 use super::Step;
@@ -19,14 +19,21 @@ const PADDING: f32 = 20.0;
 pub(super) enum Target {
     Studio(Studio),
     Type(BookingType),
+    /// A booking, named by `label` (its title, else its customer, else its time) and `date` (the long day label).
+    Booking {
+        id: BookingId,
+        label: String,
+        date: String,
+    },
 }
 
 impl Target {
-    /// What to count the bookings of.
-    pub(super) fn of(&self) -> CountOf {
+    /// What to count the bookings of; a booking has nothing to count.
+    pub(super) fn of(&self) -> Option<CountOf> {
         match self {
-            Self::Studio(studio) => CountOf::Studio(studio.id),
-            Self::Type(kind) => CountOf::Type(kind.id),
+            Self::Studio(studio) => Some(CountOf::Studio(studio.id)),
+            Self::Type(kind) => Some(CountOf::Type(kind.id)),
+            Self::Booking { .. } => None,
         }
     }
 
@@ -34,6 +41,7 @@ impl Target {
         match self {
             Self::Studio(_) => t!("studio.delete_title"),
             Self::Type(_) => t!("type.delete_title"),
+            Self::Booking { .. } => t!("booking.delete_title"),
         }
         .into_owned()
     }
@@ -42,6 +50,7 @@ impl Target {
         match self {
             Self::Studio(studio) => t!("studio.delete_text", name = studio.name.as_str()),
             Self::Type(kind) => t!("type.delete_text", name = kind.name.as_str()),
+            Self::Booking { label, date, .. } => t!("booking.delete_text", label = label, date = date),
         }
         .into_owned()
     }
@@ -50,7 +59,7 @@ impl Target {
     /// the type.
     fn count_line(&self, count: u64) -> Option<String> {
         let line = match (self, count) {
-            (Self::Studio(_), 0) => return None,
+            (Self::Studio(_), 0) | (Self::Booking { .. }, _) => return None,
             (Self::Studio(_), 1) => t!("studio.delete_count_one"),
             (Self::Studio(_), n) => t!("studio.delete_count_many", count = n),
             (Self::Type(_), 0) => t!("type.delete_count_none"),
@@ -64,6 +73,7 @@ impl Target {
         match self {
             Self::Studio(studio) => StoreCommand::Delete(studio.id),
             Self::Type(kind) => StoreCommand::DeleteType(kind.id),
+            Self::Booking { id, .. } => StoreCommand::DeleteBooking(*id),
         }
     }
 }
@@ -79,7 +89,7 @@ impl ConfirmDelete {
         Self { target }
     }
 
-    pub(super) fn of(&self) -> CountOf {
+    pub(super) fn of(&self) -> Option<CountOf> {
         self.target.of()
     }
 
@@ -92,10 +102,10 @@ impl ConfirmDelete {
             ui.label(RichText::new(self.target.title()).heading().strong());
             ui.label(self.target.text());
             // The line's height is reserved until it arrives (or for good when there is none), so the buttons do not
-            // move.
+            // move; a booking has no such line.
             if let Some(line) = count.and_then(|count| self.target.count_line(count)) {
                 ui.label(line);
-            } else {
+            } else if self.target.of().is_some() {
                 let blank =
                     egui::WidgetText::from(" ").into_galley(ui, None, ui.available_width(), egui::TextStyle::Body);
                 ui.allocate_space(vec2(0.0, blank.size().y));

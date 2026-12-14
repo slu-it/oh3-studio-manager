@@ -10,7 +10,7 @@ use eframe::{App as _, Storage as _};
 use oh3_core::Language;
 
 /// The app at the acceptance size (1200 × 800) on the fixed clock with `settings`, studios A and B confirmed.
-fn app_with(settings: Settings) -> (Harness<'static, OH3App>, FakeWorker) {
+pub(super) fn app_with(settings: Settings) -> (Harness<'static, OH3App>, FakeWorker) {
     rust_i18n::set_locale("de");
     let (store, worker) = Store::fake();
     let app = OH3App::with_store(store)
@@ -28,12 +28,12 @@ fn app_with(settings: Settings) -> (Harness<'static, OH3App>, FakeWorker) {
     (harness, worker)
 }
 
-fn app() -> (Harness<'static, OH3App>, FakeWorker) {
+pub(super) fn app() -> (Harness<'static, OH3App>, FakeWorker) {
     app_with(Settings::default())
 }
 
 /// The calendar ranges the app asked the worker to watch, in order.
-fn watched(worker: &FakeWorker) -> Vec<Option<TimeRange>> {
+pub(super) fn watched(worker: &FakeWorker) -> Vec<Option<TimeRange>> {
     worker
         .commands()
         .into_iter()
@@ -44,7 +44,7 @@ fn watched(worker: &FakeWorker) -> Vec<Option<TimeRange>> {
         .collect()
 }
 
-fn week_of(monday: Date) -> TimeRange {
+pub(super) fn week_of(monday: Date) -> TimeRange {
     CalendarView::new(CalendarMode::Week, monday).range()
 }
 

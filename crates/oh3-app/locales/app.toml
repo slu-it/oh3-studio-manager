@@ -81,6 +81,38 @@ delete_count_none = { de = "Kein Termin nutzt diese Terminart.", en = "No bookin
 delete_count_one = { de = "1 Termin verliert seine Terminart.", en = "1 booking will lose its booking type." }
 delete_count_many = { de = "%{count} Termine verlieren ihre Terminart.", en = "%{count} bookings will lose their booking type." }
 
+# Adding, editing and deleting bookings: the sheet (ADR 0013) and its delete dialog.
+[booking]
+new_title = { de = "Neuer Termin", en = "New booking" }
+edit_title = { de = "Termin bearbeiten", en = "Edit booking" }
+studio = { de = "Studio", en = "Studio" }
+# The studio dropdown while no studio is picked.
+studio_none = { de = "–", en = "–" }
+kind = { de = "Terminart", en = "Booking type" }
+kind_none = { de = "Ohne Terminart", en = "No booking type" }
+date = { de = "Datum", en = "Date" }
+start = { de = "Beginn", en = "Start" }
+end = { de = "Ende", en = "End" }
+title = { de = "Titel", en = "Title" }
+customer = { de = "Kunde", en = "Customer" }
+customer_name = { de = "Name", en = "Name" }
+phone = { de = "Telefon", en = "Phone" }
+email = { de = "E-Mail", en = "Email" }
+people = { de = "Personen", en = "People" }
+note = { de = "Notiz", en = "Note" }
+# The inline errors under a field.
+error_no_studio = { de = "Bitte ein Studio wählen", en = "Please choose a studio" }
+error_end = { de = "Das Ende muss nach dem Beginn liegen", en = "The end must be after the start" }
+error_start_midnight = { de = "Beginn 24:00 ist nicht möglich", en = "A start of 24:00 is not possible" }
+error_too_long = { de = "Höchstens %{max} Zeichen", en = "At most %{max} characters" }
+error_phone = { de = "Nur Ziffern, Leerzeichen und + - / ( )", en = "Only digits, spaces and + - / ( )" }
+error_email = { de = "Bitte eine E-Mail-Adresse wie name@beispiel.de eingeben", en = "Please enter an email address like name@example.com" }
+error_people = { de = "Eine ganze Zahl von 1 bis 999", en = "A whole number from 1 to 999" }
+# The warning above the buttons while another booking of the studio shares time with this one.
+overlap = { de = "Überschneidet sich mit:", en = "Overlaps with:" }
+delete_title = { de = "Termin löschen?", en = "Delete booking?" }
+delete_text = { de = "„%{label}“ am %{date} wird endgültig gelöscht.", en = "\"%{label}\" on %{date} will be deleted permanently." }
+
 # The names of the studio colours (ADR 0012): the swatches' accessible names.
 [color]
 red = { de = "Rot", en = "Red" }

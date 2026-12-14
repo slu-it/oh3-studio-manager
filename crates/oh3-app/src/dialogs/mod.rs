@@ -1,6 +1,7 @@
-//! The modal sheets that add a studio or booking type or edit one, and the dialog that confirms deleting one
-//! (ADR 0009).
+//! The modal sheets that add a studio, a booking type or a booking or edit one, and the dialog that confirms deleting
+//! one (ADR 0009, ADR 0013).
 
+mod booking_sheet;
 mod buttons;
 mod confirm;
 #[cfg(test)]
@@ -16,7 +17,8 @@ mod type_sheet;
 #[cfg(test)]
 mod type_sheet_tests;
 
-use oh3_core::{BookingType, Studio};
+use jiff::civil::Date;
+use oh3_core::{Booking, BookingDraft, BookingType, Studio, TimeRange};
 
 use crate::store::{CountOf, StoreCommand};
 
@@ -29,11 +31,22 @@ enum Step {
     Close(Option<StoreCommand>),
 }
 
+/// What the app last confirmed, for the sheets to draw from: the studios and booking types in the user's order and the
+/// bookings of the current watch (the booking sheet's overlap warning looks for the draft's day in them), and today.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Known<'a> {
+    pub(crate) studios: &'a [Studio],
+    pub(crate) booking_types: &'a [BookingType],
+    pub(crate) bookings: &'a [Booking],
+    pub(crate) today: Date,
+}
+
 /// Which modals are open. At most one of each; the window draws them above everything else.
 #[derive(Debug, Default)]
 pub(crate) struct Dialogs {
     sheet: Option<sheet::Sheet>,
     type_sheet: Option<type_sheet::TypeSheet>,
+    booking_sheet: Option<booking_sheet::BookingSheet>,
     confirm: Option<confirm::ConfirmDelete>,
     /// What the dialogs opened since the last frame want counted; `show` asks the worker.
     count_requests: Vec<CountOf>,
@@ -72,6 +85,44 @@ impl Dialogs {
         self.type_sheet = Some(type_sheet::TypeSheet::new(mode, self.openings));
     }
 
+    /// Opens the sheet for a new booking, filled in as `draft`.
+    pub(crate) fn open_new_booking(&mut self, draft: BookingDraft) {
+        self.open_booking(None, None, draft);
+    }
+
+    /// Opens the sheet to edit `booking`.
+    pub(crate) fn open_edit_booking(&mut self, booking: &Booking) {
+        self.open_booking(
+            Some(booking.id),
+            Some(booking.time),
+            BookingDraft::from_booking(booking),
+        );
+    }
+
+    fn open_booking(
+        &mut self,
+        editing: Option<oh3_core::BookingId>,
+        stored: Option<oh3_core::TimeRange>,
+        draft: BookingDraft,
+    ) {
+        self.openings += 1;
+        self.booking_sheet = Some(booking_sheet::BookingSheet::new(editing, stored, draft, self.openings));
+    }
+
+    /// The day the open booking sheet is on: the app watches its bookings for the overlap warning.
+    pub(crate) fn sheet_day(&self) -> Option<TimeRange> {
+        self.booking_sheet.as_ref().map(booking_sheet::BookingSheet::day)
+    }
+
+    /// Asks whether to delete the booking the open sheet is editing; the dialog names it as the sheet opened with it.
+    fn ask_delete_booking(&mut self, request: booking_sheet::DeleteRequest) {
+        self.confirm = Some(confirm::ConfirmDelete::new(confirm::Target::Booking {
+            id: request.id,
+            label: request.label,
+            date: crate::calendar::format::day_label(request.date),
+        }));
+    }
+
     /// Asks whether to delete `studio`; the dialog names it as it is now.
     pub(crate) fn ask_delete(&mut self, studio: &Studio) {
         self.confirm = Some(confirm::ConfirmDelete::new(confirm::Target::Studio(studio.clone())));
@@ -86,7 +137,7 @@ impl Dialogs {
 
     /// Whether any sheet or dialog is open: the keyboard belongs to it.
     pub(crate) fn is_open(&self) -> bool {
-        self.sheet.is_some() || self.type_sheet.is_some() || self.confirm.is_some()
+        self.sheet.is_some() || self.type_sheet.is_some() || self.booking_sheet.is_some() || self.confirm.is_some()
     }
 
     /// Whether a dialog opened since the last frame, so that `show` asks for a count: the app's last count is an older
@@ -96,12 +147,12 @@ impl Dialogs {
     }
 
     /// Draws whatever is open and hands the commands the user confirmed to `send`. `booking_count` is the app's last
-    /// booking count, `booking_types` its confirmed booking types.
+    /// booking count, `known` what it last confirmed.
     pub(crate) fn show(
         &mut self,
         ctx: &egui::Context,
         booking_count: Option<(CountOf, u64)>,
-        booking_types: &[BookingType],
+        known: &Known<'_>,
         mut send: impl FnMut(StoreCommand),
     ) {
         for of in self.count_requests.drain(..) {
@@ -116,11 +167,24 @@ impl Dialogs {
             }
         }
         if let Some(sheet) = &mut self.type_sheet
-            && let Step::Close(command) = sheet.show(ctx, booking_types)
+            && let Step::Close(command) = sheet.show(ctx, known.booking_types)
         {
             self.type_sheet = None;
             if let Some(command) = command {
                 send(command);
+            }
+        }
+        if let Some(sheet) = &mut self.booking_sheet {
+            let step = sheet.show(ctx, known, self.confirm.is_some());
+            let request = sheet.take_delete();
+            if let Step::Close(command) = step {
+                self.booking_sheet = None;
+                if let Some(command) = command {
+                    send(command);
+                }
+            }
+            if let Some(request) = request {
+                self.ask_delete_booking(request);
             }
         }
         if let Some(confirm) = &mut self.confirm
@@ -128,6 +192,10 @@ impl Dialogs {
         {
             self.confirm = None;
             if let Some(command) = command {
+                // Deleting the booking closes the sheet it was asked from.
+                if matches!(command, StoreCommand::DeleteBooking(_)) {
+                    self.booking_sheet = None;
+                }
                 send(command);
             }
         }
@@ -135,7 +203,8 @@ impl Dialogs {
 }
 
 /// The number of bookings in `count` if it counted `of`; a count of something else is an older one.
-fn counted(count: Option<(CountOf, u64)>, of: CountOf) -> Option<u64> {
+fn counted(count: Option<(CountOf, u64)>, of: Option<CountOf>) -> Option<u64> {
+    let of = of?;
     count.filter(|(counted, _)| *counted == of).map(|(_, n)| n)
 }
 

@@ -12,13 +12,6 @@ use oh3_core::{
 use oh3_storage::{Database, StorageError};
 
 /// A change the UI asks the worker to make.
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "the type, booking and count commands are sent by the views of later packages"
-    )
-)]
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum StoreCommand {
     Add(StudioName, StudioColor),

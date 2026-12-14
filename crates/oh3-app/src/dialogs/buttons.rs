@@ -46,12 +46,28 @@ impl Choice {
 /// responses (cancel, action). If the pair is wider than the row it starts at the row's left edge and overflows to the
 /// right.
 pub(super) fn button_row(ui: &mut Ui, cancel: &Choice, action: &Choice) -> (Response, Response) {
+    let (_, cancel, action) = button_row_with(ui, None, cancel, action);
+    (cancel, action)
+}
+
+/// [`button_row`] with a button `leading` at the row's left edge (first in the Tab order): returns its response too.
+pub(super) fn button_row_with(
+    ui: &mut Ui,
+    leading: Option<&Choice>,
+    cancel: &Choice,
+    action: &Choice,
+) -> (Option<Response>, Response, Response) {
     // Left to right keeps the focus order; the leading space that pushes the pair right needs the widths first.
     let (cancel_width, action_width) = (width(ui, cancel), width(ui, action));
-    ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-        let spare = ui.available_width() - cancel_width - action_width - ui.spacing().item_spacing.x;
+    let leading_width = leading.map(|choice| width(ui, choice));
+    // One touch target tall: a row that took the rest of the height would centre its buttons in it.
+    let row = vec2(ui.available_width(), MIN_TOUCH);
+    ui.allocate_ui_with_layout(row, Layout::left_to_right(Align::Center), |ui| {
+        let spacing = ui.spacing().item_spacing.x;
+        let leading = leading.zip(leading_width).map(|(choice, width)| add(ui, choice, width));
+        let spare = ui.available_width() - cancel_width - action_width - spacing;
         ui.add_space(spare.max(0.0));
-        (add(ui, cancel, cancel_width), add(ui, action, action_width))
+        (leading, add(ui, cancel, cancel_width), add(ui, action, action_width))
     })
     .inner
 }

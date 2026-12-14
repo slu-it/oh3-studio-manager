@@ -1,0 +1,71 @@
+//! Keyboard focus in a window too short for the fields: it never lands on a control scrolled out of view.
+
+#![allow(
+    clippy::redundant_closure_for_method_calls,
+    reason = "the method path does not infer the node's lifetime"
+)]
+
+use super::tests::*;
+use egui::accesskit::Role;
+use egui_kittest::Harness;
+use egui_kittest::kittest::{NodeT as _, Queryable};
+
+use super::super::tests::Fixture;
+
+const WINDOW: egui::Vec2 = egui::vec2(800.0, 500.0);
+
+fn short_sheet() -> Harness<'static, Fixture> {
+    let mut harness = sheet_in("de", WINDOW, |d| d.open_new_booking(new_draft()), Vec::new());
+    harness.run_steps(5);
+    harness
+}
+
+/// The rows the fields show: between the heading and the buttons.
+fn visible_band(harness: &Harness<'static, Fixture>) -> (f32, f32) {
+    let heading = harness.get_by_role_and_label(Role::Label, "Neuer Termin").rect();
+    let save = harness.get_by_role_and_label(Role::Button, "Speichern").rect();
+    (heading.bottom(), save.top())
+}
+
+fn focused_rect(harness: &Harness<'static, Fixture>) -> Option<egui::Rect> {
+    harness.query_by(|node| node.is_focused()).map(|node| node.rect())
+}
+
+#[test]
+fn the_focused_title_is_in_view_when_the_sheet_opens_in_a_short_window() {
+    let harness = short_sheet();
+
+    let (top, bottom) = visible_band(&harness);
+    let title = focused_rect(&harness).expect("nothing focused");
+    assert_eq!(harness.get_by_role_and_label(Role::TextInput, "Titel").rect(), title);
+    assert!(
+        title.top() >= top && title.bottom() <= bottom,
+        "{title:?} outside {top}..{bottom}"
+    );
+}
+
+#[test]
+fn tab_never_lands_on_a_control_outside_the_visible_fields() {
+    let mut harness = short_sheet();
+    let mut roles = std::collections::HashSet::new();
+
+    for step in 1..=16 {
+        harness.key_press(egui::Key::Tab);
+        harness.run_steps(4);
+        let (top, bottom) = visible_band(&harness);
+        let rect = focused_rect(&harness).unwrap_or_else(|| panic!("nothing focused after {step} Tabs"));
+        roles.extend(
+            harness
+                .query_by(|node| node.is_focused())
+                .map(|node| node.accesskit_node().role()),
+        );
+        let footer = rect.top() >= bottom;
+        assert!(
+            footer || (rect.top() >= top && rect.bottom() <= bottom),
+            "Tab {step}: {rect:?} outside {top}..{bottom}"
+        );
+    }
+    for role in [Role::TextInput, Role::MultilineTextInput, Role::ComboBox, Role::Button] {
+        assert!(roles.contains(&role), "Tab never reached a {role:?}");
+    }
+}

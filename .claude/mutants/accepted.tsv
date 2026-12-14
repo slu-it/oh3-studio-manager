@@ -1,1 +1,3 @@
 # Accepted surviving mutants: <file>\t<mutation text>\t<reason naming the input that cannot tell it apart>
+crates/oh3-app/src/dialogs/booking_sheet.rs	replace > with >= in BookingSheet::content	The change of the fields height is compared with a half point tolerance; a difference of exactly 0.5 does not occur between two frames of laid-out text.
+crates/oh3-app/src/dialogs/booking_sheet.rs	replace > with >= in BookingSheet::buttons	The change of the footer height is compared with a half point tolerance; a difference of exactly 0.5 does not occur between two frames of laid-out buttons.

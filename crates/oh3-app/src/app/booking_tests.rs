@@ -115,6 +115,29 @@ fn a_changed_watch_is_sent_once_and_clears_the_bookings() {
 }
 
 #[test]
+fn a_change_of_only_the_sheets_day_keeps_the_bookings_until_the_answer_replaces_them() {
+    let (mut harness, worker) = app();
+    harness.state_mut().watch(watch_of(24));
+    worker.emit(StoreEvent::Bookings(watch_of(24), vec![booking(1)]));
+    harness.run();
+    let with_sheet = Watch {
+        sheet_day: watch_of(24).calendar,
+        ..watch_of(24)
+    };
+
+    harness.state_mut().watch(with_sheet);
+
+    assert_eq!(harness.state().bookings(), [booking(1)], "the calendar went blank");
+    assert_eq!(
+        worker.commands(),
+        [StoreCommand::Watch(watch_of(24)), StoreCommand::Watch(with_sheet)]
+    );
+    worker.emit(StoreEvent::Bookings(with_sheet, vec![booking(1), booking(2)]));
+    harness.run();
+    assert_eq!(harness.state().bookings(), [booking(1), booking(2)]);
+}
+
+#[test]
 fn a_booking_count_from_the_store_is_kept() {
     let (mut harness, worker) = app();
     assert_eq!(harness.state().booking_count(), None);
