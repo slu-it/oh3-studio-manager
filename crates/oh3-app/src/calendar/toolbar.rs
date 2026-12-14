@@ -22,13 +22,12 @@ pub(super) enum ToolbarAction {
     NewBooking,
 }
 
-/// Width of the Day | Week | Month control: three segments, narrower than the segmented control's default, so the toolbar fits
-/// one row in the window's default size (1200 × 800).
-const MODE_WIDTH: f32 = 180.0;
 /// Space between the toolbar's controls and the text buttons' side padding: tighter than the page's, for the same
 /// reason. Back and forward sit closer still, as a pair.
-const SPACING: f32 = 8.0;
-const BUTTON_PADDING: f32 = 10.0;
+const SPACING: f32 = 6.0;
+const BUTTON_PADDING: f32 = 8.0;
+/// Space kept free left and right of a label in the mode control's segments.
+const MODE_PADDING: f32 = 6.0;
 pub(super) const ARROW_GAP: f32 = 2.0;
 
 /// Draws the toolbar for `view` in one row (wrapping when narrow); New booking is enabled when `can_add`. Returns what
@@ -83,11 +82,7 @@ fn navigation(ui: &mut egui::Ui, view: CalendarView) -> Option<ToolbarAction> {
         (CalendarMode::Week, t!("calendar.week").into_owned()),
         (CalendarMode::Month, t!("calendar.month_mode").into_owned()),
     ];
-    let changed = ui
-        .allocate_ui(vec2(MODE_WIDTH, MIN_TOUCH), |ui| {
-            segmented::show(ui, "calendar mode", &options, &mut mode)
-        })
-        .inner;
+    let changed = segmented::show_fitted(ui, "calendar mode", &options, &mut mode, MODE_PADDING);
     if changed {
         action = Some(ToolbarAction::Mode(mode));
     }

@@ -24,9 +24,45 @@ pub(crate) fn show<T: Copy + PartialEq>(
     options: &[(T, String)],
     selected: &mut T,
 ) -> bool {
-    let id = ui.scope_id().with(id_salt);
     let count = as_f32(options.len().max(1));
     let width = control_width(ui.available_width(), count, widest_label(ui, options));
+    show_with_width(
+        ui,
+        id_salt,
+        options,
+        selected,
+        width,
+        TEXT_PADDING,
+        TextWrapMode::Truncate,
+    )
+}
+
+/// [`show`], as wide as its labels need and not wider (no minimum segment width), whatever room `ui` has: each segment
+/// keeps `padding` free left and right of the widest label, so no label is ever cut.
+pub(crate) fn show_fitted<T: Copy + PartialEq>(
+    ui: &mut Ui,
+    id_salt: &'static str,
+    options: &[(T, String)],
+    selected: &mut T,
+    padding: f32,
+) -> bool {
+    let count = as_f32(options.len().max(1));
+    let width = fitted_width(count, widest_label(ui, options), padding);
+    show_with_width(ui, id_salt, options, selected, width, padding, TextWrapMode::Extend)
+}
+
+/// [`show`] for a control `width` wide whose segments keep `padding` free left and right of their text, laid out in
+/// `wrap` (`Extend`: never elided, whatever rounding leaves of the room).
+fn show_with_width<T: Copy + PartialEq>(
+    ui: &mut Ui,
+    id_salt: &'static str,
+    options: &[(T, String)],
+    selected: &mut T,
+    width: f32,
+    padding: f32,
+    wrap: TextWrapMode,
+) -> bool {
+    let id = ui.scope_id().with(id_salt);
     let (container, _) = ui.allocate_exact_size(vec2(width, MIN_TOUCH), Sense::hover());
     if ui.is_rect_visible(container) {
         ui.painter()
@@ -46,8 +82,8 @@ pub(crate) fn show<T: Copy + PartialEq>(
             }
             let galley = WidgetText::from(label.as_str()).into_galley(
                 ui,
-                Some(TextWrapMode::Truncate),
-                text_width(rect.width()),
+                Some(wrap),
+                text_width(rect.width(), padding),
                 TextStyle::Button,
             );
             ui.painter()
@@ -72,6 +108,12 @@ fn control_width(available: f32, count: f32, widest: f32) -> f32 {
     available.min(count * MIN_SEGMENT_WIDTH.max(widest + 2.0 * TEXT_PADDING))
 }
 
+/// Width of a control with `count` segments for a widest label of `widest`: each segment just fits the label with its
+/// `padding` on both sides.
+fn fitted_width(count: f32, widest: f32, padding: f32) -> f32 {
+    count * (widest + 2.0 * padding)
+}
+
 /// The `index`th of `count` equally wide segments of `container`.
 fn segment_rect(container: egui::Rect, index: usize, count: usize) -> egui::Rect {
     let width = container.width() / as_f32(count.max(1));
@@ -79,9 +121,9 @@ fn segment_rect(container: egui::Rect, index: usize, count: usize) -> egui::Rect
     egui::Rect::from_min_max(pos2(left, container.top()), pos2(left + width, container.bottom()))
 }
 
-/// Widest a label may be inside a segment of `segment_width`.
-fn text_width(segment_width: f32) -> f32 {
-    (segment_width - 2.0 * TEXT_PADDING).max(0.0)
+/// Widest a label may be inside a segment of `segment_width` that keeps `padding` free on each side.
+fn text_width(segment_width: f32, padding: f32) -> f32 {
+    (segment_width - 2.0 * padding).max(0.0)
 }
 
 /// Top left corner that centres something of `size` in `rect`.
@@ -264,6 +306,109 @@ mod tests {
     }
 
     #[test]
+    fn a_fitted_control_is_as_wide_as_its_widest_label_and_the_padding_need_in_every_segment() {
+        assert_eq!(fitted_width(3.0, 50.0, 6.0), 186.0);
+    }
+
+    /// The texts painted in the last frame with whether each was elided (cut short with "…").
+    fn painted_elided(harness: &Harness<'static, u8>) -> Vec<(String, bool)> {
+        harness
+            .output()
+            .shapes
+            .iter()
+            .filter_map(|clipped| match &clipped.shape {
+                egui::Shape::Text(shape) => Some((shape.galley.text().to_owned(), shape.galley.elided)),
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_fitted_control_is_not_widened_to_the_minimum_and_has_equal_segments() {
+        let mut harness = Harness::builder()
+            .with_size(vec2(100.0, 200.0))
+            .with_context_setup(crate::style::apply)
+            .build_ui_state(
+                |ui, value: &mut u8| {
+                    let options = [(0, "Tag".to_owned()), (1, "Woche".to_owned())];
+                    show_fitted(ui, "fit", &options, value, 6.0);
+                },
+                0,
+            );
+        harness.run();
+
+        let tag = harness.get_by_role_and_label(Role::Button, "Tag").rect();
+        let week = harness.get_by_role_and_label(Role::Button, "Woche").rect();
+
+        // Equal segments, each the widest label ("Woche", about 50 pt) and 6 pt on both sides.
+        assert!((tag.width() - week.width()).abs() < 0.5, "{tag:?} {week:?}");
+        assert!(tag.width() < MIN_SEGMENT_WIDTH, "{tag:?}");
+        assert!(week.width() > 55.0, "{week:?}");
+    }
+
+    /// A control of `width` for the labels "Tag" and "Woche" with segments' text laid out in `wrap`.
+    fn narrow_control(width: f32, wrap: TextWrapMode) -> Harness<'static, u8> {
+        let mut harness = Harness::builder()
+            .with_size(vec2(400.0, 200.0))
+            .with_context_setup(crate::style::apply)
+            .build_ui_state(
+                move |ui, value: &mut u8| {
+                    let options = [(0, "Tag".to_owned()), (1, "Woche".to_owned())];
+                    show_with_width(ui, "narrow", &options, value, width, 0.0, wrap);
+                },
+                0,
+            );
+        harness.run();
+        harness
+    }
+
+    #[rstest]
+    #[case::truncated(TextWrapMode::Truncate, true)]
+    #[case::extended(TextWrapMode::Extend, false)]
+    fn a_segment_too_narrow_for_its_label_cuts_it_only_when_truncating(#[case] wrap: TextWrapMode, #[case] cut: bool) {
+        let harness = narrow_control(60.0, wrap);
+
+        let woche = painted_elided(&harness).into_iter().find(|(text, _)| text == "Woche");
+
+        assert_eq!(woche, Some(("Woche".to_owned(), cut)));
+    }
+
+    #[rstest]
+    #[case::one(1.0)]
+    #[case::retina(2.0)]
+    #[case::odd(1.5)]
+    fn a_fitted_control_cuts_no_label_at_any_pixel_density(#[case] pixels_per_point: f32) {
+        let mut harness = Harness::builder()
+            .with_size(vec2(1200.0, 200.0))
+            .with_pixels_per_point(pixels_per_point)
+            .with_context_setup(crate::style::apply)
+            .build_ui_state(
+                |ui, value: &mut u8| {
+                    let options = [
+                        (0, "Tag".to_owned()),
+                        (1, "Woche".to_owned()),
+                        (2, "Monat".to_owned()),
+                        (3, "Week".to_owned()),
+                        (4, "Month".to_owned()),
+                        (5, "Verkleinern".to_owned()),
+                    ];
+                    show_fitted(ui, "fit", &options, value, 0.0);
+                },
+                0,
+            );
+        harness.run();
+
+        let painted = painted_elided(&harness);
+
+        for label in ["Tag", "Woche", "Monat", "Week", "Month", "Verkleinern"] {
+            assert!(
+                painted.contains(&(label.to_owned(), false)),
+                "{label} is cut: {painted:?}"
+            );
+        }
+    }
+
+    #[test]
     fn segments_split_the_container_evenly() {
         let container = egui::Rect::from_min_size(pos2(10.0, 20.0), vec2(300.0, 44.0));
 
@@ -280,10 +425,15 @@ mod tests {
     }
 
     #[rstest]
-    #[case(100.0, 80.0)]
-    #[case(10.0, 0.0)]
-    fn the_text_keeps_its_padding_but_never_goes_negative(#[case] segment: f32, #[case] expected: f32) {
-        assert!((text_width(segment) - expected).abs() < 0.01);
+    #[case(100.0, 10.0, 80.0)]
+    #[case(10.0, 10.0, 0.0)]
+    #[case::tighter_padding(100.0, 6.0, 88.0)]
+    fn the_text_keeps_its_padding_but_never_goes_negative(
+        #[case] segment: f32,
+        #[case] padding: f32,
+        #[case] expected: f32,
+    ) {
+        assert!((text_width(segment, padding) - expected).abs() < 0.01);
     }
 
     #[test]

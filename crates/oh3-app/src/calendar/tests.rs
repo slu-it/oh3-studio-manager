@@ -6,6 +6,7 @@ mod blocks;
 mod filter;
 mod grid;
 mod keys;
+mod mode;
 mod month;
 mod month_use;
 mod zoom;
@@ -381,6 +382,11 @@ fn the_toolbar_fits_one_row_in_the_default_window_with_the_longest_day(
     harness.get_by_label(label);
 
     let buttons = if locale == "de" { TOOLBAR } else { TOOLBAR_EN };
+    eprintln!(
+        "MEASURE {locale} {:?} {:?}",
+        buttons.map(|b| rect_of(&harness, Role::Button, b)),
+        harness.get_by_label(label).rect()
+    );
     let rows: Vec<f32> = buttons
         .map(|button| rect_of(&harness, Role::Button, button).center().y)
         .into();
