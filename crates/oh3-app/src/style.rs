@@ -77,8 +77,10 @@ pub(crate) const FILTER_CHIP_GAP: f32 = 8.0;
 pub(crate) const FILTER_CHIP_PADDING: f32 = 14.0;
 /// Widest a filter chip's name gets before it is truncated.
 pub(crate) const FILTER_CHIP_MAX_TEXT: f32 = 240.0;
-/// How far the calendar's hours outside the core hours move from the panel colour toward the text colour.
+/// How far the calendar's hours outside the core hours move from the light panel colour toward the text colour.
 const OFF_HOURS_TINT: f32 = 0.04;
+/// How far they move from the dark panel colour toward black.
+const OFF_HOURS_DARKENING: f32 = 1.0 / 3.0;
 
 /// The sidebar's background: the panel colour moved a little toward the text colour, so it is a shade lighter than
 /// the content area in the dark theme and a shade darker in the light one.
@@ -86,10 +88,18 @@ pub(crate) fn sidebar_fill(visuals: &egui::Visuals) -> egui::Color32 {
     visuals.panel_fill.lerp_to_gamma(visuals.text_color(), SIDEBAR_TINT)
 }
 
-/// The shade of the calendar's hours outside the core hours: the panel colour moved slightly toward the text colour,
+/// The shade of the calendar's hours outside the core hours, one value per theme: in the dark theme the panel colour
+/// moved a third of the way toward black (egui's 27 becomes 18, nine grey levels), so the night hours read as night and
+/// stay distinct from the lighter sidebar; in the light theme the panel colour moved slightly toward the text colour,
 /// half as far as the sidebar's.
 pub(crate) fn off_hours_fill(visuals: &egui::Visuals) -> egui::Color32 {
-    visuals.panel_fill.lerp_to_gamma(visuals.text_color(), OFF_HOURS_TINT)
+    if visuals.dark_mode {
+        visuals
+            .panel_fill
+            .lerp_to_gamma(egui::Color32::BLACK, OFF_HOURS_DARKENING)
+    } else {
+        visuals.panel_fill.lerp_to_gamma(visuals.text_color(), OFF_HOURS_TINT)
+    }
 }
 
 /// The colour of destructive actions and error accents (Delete, the error banner): iOS-like system red, one value per
@@ -222,23 +232,19 @@ mod tests {
     }
 
     #[test]
-    fn the_off_hours_are_a_shade_toward_the_text_and_fainter_than_the_sidebar() {
-        for visuals in [egui::Visuals::dark(), egui::Visuals::light()] {
-            let distance = |color: egui::Color32| (i16::from(color.r()) - i16::from(visuals.panel_fill.r())).abs();
-            let toward_text = |color: egui::Color32| {
-                (i16::from(color.r()) - i16::from(visuals.panel_fill.r())).signum()
-                    == (i16::from(visuals.text_color().r()) - i16::from(visuals.panel_fill.r())).signum()
-            };
-            let shade = off_hours_fill(&visuals);
+    fn the_off_hours_are_darker_than_the_panel_in_dark_and_a_faint_shade_toward_the_text_in_light() {
+        let (dark, light) = (egui::Visuals::dark(), egui::Visuals::light());
+        let distance =
+            |visuals: &egui::Visuals, color: egui::Color32| i16::from(color.r()) - i16::from(visuals.panel_fill.r());
 
-            assert!(distance(shade) > 0, "dark: {}", visuals.dark_mode);
-            assert!(toward_text(shade), "dark: {}", visuals.dark_mode);
-            assert!(
-                distance(shade) < distance(sidebar_fill(&visuals)),
-                "dark: {}",
-                visuals.dark_mode
-            );
-        }
+        let night = distance(&dark, off_hours_fill(&dark));
+        let day = distance(&light, off_hours_fill(&light));
+
+        // Darker, and clearly so, but calmer than a black band.
+        assert!((-12..=-8).contains(&night), "dark: {night}");
+        // Toward the text (darker), nearer than the sidebar.
+        assert!(day < 0, "light: {day}");
+        assert!(day.abs() < distance(&light, sidebar_fill(&light)).abs(), "light: {day}");
     }
 
     #[test]
