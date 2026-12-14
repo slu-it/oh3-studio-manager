@@ -13,7 +13,8 @@ use super::block::{self, Block};
 use super::{CalendarData, Scope, format};
 use crate::studio_colors;
 use crate::style::{
-    BLOCK_INSET, CALENDAR_DOT, CALENDAR_HEADER_HEIGHT, NOW_DOT, NOW_LINE_WIDTH, TIME_AXIS_WIDTH, off_hours_fill,
+    BLOCK_INSET, CALENDAR_DOT, CALENDAR_HEADER_HEIGHT, DAY_EDGE, NOW_DOT, NOW_LINE_WIDTH, TIME_AXIS_WIDTH,
+    off_hours_fill,
 };
 
 /// Minutes in an hour, as a coordinate factor.
@@ -37,7 +38,8 @@ pub(crate) struct Geometry {
 
 impl Geometry {
     /// The grid in a viewport of `viewport` size with `columns` columns sharing its width equally, each at least
-    /// `min_column` wide (wider content scrolls sideways), and `span` hours in the body's height.
+    /// `min_column` wide (wider content scrolls sideways), and `span` hours in the body's height less the day's two
+    /// edges.
     pub(crate) fn new(viewport: Vec2, columns: usize, min_column: f32, span: HourSpan) -> Geometry {
         let column_width = if columns == 0 {
             0.0
@@ -45,19 +47,19 @@ impl Geometry {
             ((viewport.x - TIME_AXIS_WIDTH) / as_f32(columns)).max(min_column)
         };
         Geometry {
-            hour_height: span.hour_height(body_height(viewport.y)),
+            hour_height: span.hour_height((body_height(viewport.y) - 2.0 * DAY_EDGE).max(0.0)),
             column_width,
             columns,
             width: viewport.x.max(TIME_AXIS_WIDTH + column_width * as_f32(columns)),
         }
     }
 
-    /// The content's size: as wide as [`Geometry::width`], the header row and 24 hours tall.
+    /// The content's size: as wide as [`Geometry::width`], the header row, the two edges and 24 hours tall.
     pub(crate) fn content_size(&self) -> Vec2 {
-        vec2(self.width, self.y_at(DAY_HOURS * MINUTES_PER_HOUR))
+        vec2(self.width, self.y_at(DAY_HOURS * MINUTES_PER_HOUR) + DAY_EDGE)
     }
 
-    /// Column `index` from 00:00 to 24:00, below the header row.
+    /// Column `index` from the edge above 00:00 to the one below 24:00, below the header row.
     pub(crate) fn column_rect(&self, index: usize) -> Rect {
         let left = TIME_AXIS_WIDTH + self.column_width * as_f32(index);
         Rect::from_min_max(
@@ -78,18 +80,19 @@ impl Geometry {
         })
     }
 
-    /// The y of `minutes` since midnight.
+    /// The y of `minutes` since midnight: below the header row and the edge above 00:00.
     pub(crate) fn y_at(&self, minutes: f32) -> f32 {
-        CALENDAR_HEADER_HEIGHT + minutes / MINUTES_PER_HOUR * self.hour_height
+        CALENDAR_HEADER_HEIGHT + DAY_EDGE + minutes / MINUTES_PER_HOUR * self.hour_height
     }
 
-    /// The minutes since midnight at `y`; the inverse of [`Geometry::y_at`].
+    /// The minutes since midnight at `y`; the inverse of [`Geometry::y_at`]. A `y` inside the edge above 00:00 maps
+    /// below 0, one inside the edge below 24:00 above 1440: callers that need a time of the day clamp.
     #[cfg_attr(
         not(test),
         expect(dead_code, reason = "the slot click of a later package maps the pointer with it")
     )]
     pub(crate) fn minutes_at(&self, y: f32) -> f32 {
-        (y - CALENDAR_HEADER_HEIGHT) / self.hour_height * MINUTES_PER_HOUR
+        (y - CALENDAR_HEADER_HEIGHT - DAY_EDGE) / self.hour_height * MINUTES_PER_HOUR
     }
 
     /// A block from `start` to `end` minutes in lane `lane` of `lanes` of `column`: the lane's share of the column's
@@ -105,11 +108,15 @@ impl Geometry {
         .shrink(BLOCK_INSET)
     }
 
-    /// The y ranges outside the core hours: midnight to their start, their end to midnight.
+    /// The y ranges outside the core hours: the content's top to their start, their end to the content's bottom (the
+    /// edges are shaded like the hour next to them).
     pub(crate) fn shade_bands(&self) -> [(f32, f32); 2] {
         let (first, end) = CORE_HOURS;
         let hour_y = |hour: u8| self.y_at(f32::from(hour) * MINUTES_PER_HOUR);
-        [(hour_y(0), hour_y(first)), (hour_y(end), hour_y(24))]
+        [
+            (CALENDAR_HEADER_HEIGHT, hour_y(first)),
+            (hour_y(end), self.content_size().y),
+        ]
     }
 }
 
@@ -118,7 +125,8 @@ pub(crate) fn body_height(viewport_height: f32) -> f32 {
     (viewport_height - CALENDAR_HEADER_HEIGHT).max(0.0)
 }
 
-/// The vertical scroll offset that puts `hour` at the top of the body, within the scroll range.
+/// The vertical scroll offset that puts `hour`'s line `DAY_EDGE` below the top of the body (as 00:00's is at offset 0),
+/// within the scroll range.
 pub(crate) fn offset_for_top(hour: f32, hour_height: f32, body_height: f32) -> f32 {
     clamp_offset(hour * hour_height, hour_height, body_height)
 }
@@ -129,17 +137,21 @@ pub(crate) fn centre_hour(offset: f32, hour_height: f32, body_height: f32) -> f3
     if hour_height <= 0.0 {
         return f32::from(DEFAULT_TOP_HOUR);
     }
-    (offset + body_height / 2.0) / hour_height
+    (offset + body_height / 2.0 - DAY_EDGE) / hour_height
 }
 
 /// The vertical scroll offset that puts `hour` at the middle of the body, within the scroll range.
 pub(crate) fn offset_for_centre(hour: f32, hour_height: f32, body_height: f32) -> f32 {
-    clamp_offset(hour * hour_height - body_height / 2.0, hour_height, body_height)
+    clamp_offset(
+        hour * hour_height + DAY_EDGE - body_height / 2.0,
+        hour_height,
+        body_height,
+    )
 }
 
 /// The vertical scroll offset that puts `hour` `from_top` points below the top of the body, within the scroll range.
 pub(crate) fn offset_for_anchor(hour: f32, from_top: f32, hour_height: f32, body_height: f32) -> f32 {
-    clamp_offset(hour * hour_height - from_top, hour_height, body_height)
+    clamp_offset(hour * hour_height + DAY_EDGE - from_top, hour_height, body_height)
 }
 
 /// Whether the hour height `now` differs from the `last` frame's by more than rounding; a first frame (no last height
@@ -155,7 +167,7 @@ fn clamp_offset(offset: f32, hour_height: f32, body_height: f32) -> f32 {
 
 /// The largest vertical scroll offset of a day of `hour_height` hours in a body `body_height` tall.
 pub(crate) fn max_offset(hour_height: f32, body_height: f32) -> f32 {
-    (DAY_HOURS * hour_height - body_height).max(0.0)
+    (DAY_HOURS * hour_height + 2.0 * DAY_EDGE - body_height).max(0.0)
 }
 
 /// A column count or index as a coordinate factor; a calendar never has anywhere near 65 535 columns.
@@ -441,7 +453,8 @@ fn header_row(ui: &mut egui::Ui, grid: &Grid<'_>, screen: Rect, to_screen: &impl
     }
 }
 
-/// The time axis at the viewport's left edge: "00:00" to "23:00" at the hour lines, the first below its line.
+/// The time axis at the viewport's left edge: "00:00" to "23:00" centred on the hour lines (the edge above 00:00 leaves
+/// room for the first).
 fn time_axis(ui: &mut egui::Ui, grid: &Grid<'_>, screen: Rect, origin: egui::Pos2) {
     let visuals = ui.visuals().clone();
     let strip = Rect::from_min_max(
@@ -455,11 +468,6 @@ fn time_axis(ui: &mut egui::Ui, grid: &Grid<'_>, screen: Rect, origin: egui::Pos
     let row = ui.text_style_height(&TextStyle::Small);
     for hour in 0..24u8 {
         let y = origin.y + grid.geometry.y_at(f32::from(hour) * 60.0);
-        let anchor = if hour == 0 {
-            Align2::RIGHT_TOP
-        } else {
-            Align2::RIGHT_CENTER
-        };
         // A label reaches at most a row above or below its line; out of view it is not laid out.
         let reach = Rect::from_x_y_ranges(strip.x_range(), y - row..=y + row);
         if !painter.clip_rect().intersects(reach) {
@@ -467,7 +475,7 @@ fn time_axis(ui: &mut egui::Ui, grid: &Grid<'_>, screen: Rect, origin: egui::Pos
         }
         painter.text(
             pos2(strip.right() - TEXT_GAP, y),
-            anchor,
+            Align2::RIGHT_CENTER,
             format::hour_label(hour),
             font.clone(),
             visuals.weak_text_color(),

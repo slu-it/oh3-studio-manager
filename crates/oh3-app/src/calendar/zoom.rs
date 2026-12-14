@@ -3,6 +3,8 @@
 
 use oh3_core::{DEFAULT_TOP_HOUR, MonthWeeks};
 
+use crate::style::DAY_EDGE;
+
 /// The accumulated factor at which the month view zooms in by a week.
 const STEP_IN: f32 = 1.25;
 /// The accumulated factor at which it zooms out by a week.
@@ -36,7 +38,7 @@ pub(super) fn hour_at(offset: f32, hour_height: f32, from_top: f32) -> f32 {
     if hour_height <= 0.0 {
         return f32::from(DEFAULT_TOP_HOUR);
     }
-    (offset + from_top) / hour_height
+    (offset + from_top - DAY_EDGE) / hour_height
 }
 
 #[cfg(test)]
@@ -83,8 +85,8 @@ mod tests {
     }
 
     #[rstest]
-    #[case::at_the_top(0.0, 50.0, 0.0, 0.0)]
-    #[case::below_the_top(450.0, 50.0, 100.0, 11.0)]
+    #[case::at_the_top(DAY_EDGE, 50.0, 0.0, 0.0)]
+    #[case::below_the_top(450.0 + DAY_EDGE, 50.0, 100.0, 11.0)]
     #[case::no_height_yet(450.0, 0.0, 100.0, 9.0)]
     fn the_hour_under_a_point_of_the_body(
         #[case] offset: f32,

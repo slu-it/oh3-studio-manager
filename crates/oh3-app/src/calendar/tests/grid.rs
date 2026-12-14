@@ -2,7 +2,9 @@
 
 use super::*;
 use crate::calendar::grid::TEXT_GAP;
-use crate::style::{CALENDAR_DOT, CALENDAR_HEADER_HEIGHT, MIN_STUDIO_COLUMN, NOW_DOT, NOW_LINE_WIDTH, off_hours_fill};
+use crate::style::{
+    CALENDAR_DOT, CALENDAR_HEADER_HEIGHT, DAY_EDGE, MIN_STUDIO_COLUMN, NOW_DOT, NOW_LINE_WIDTH, off_hours_fill,
+};
 use crate::test_support::{filled_circles, shapes};
 use egui::{Stroke, pos2};
 
@@ -36,7 +38,7 @@ fn has_line(found: &[[f32; 3]], at: f32, from: f32, to: f32) -> bool {
 
 /// The screen y of `minutes` since midnight in the last frame: below the header row, less the scroll offset.
 pub(in crate::calendar) fn y_of(header: Rect, state: &State, minutes: f32) -> f32 {
-    header.bottom() + minutes / 60.0 * state.hour_height() - state.offset()
+    header.bottom() + DAY_EDGE + minutes / 60.0 * state.hour_height() - state.offset()
 }
 
 const WEEK: [&str; 7] = [
@@ -255,7 +257,10 @@ fn the_hours_outside_the_core_hours_are_shaded() {
 
     let y = |hour: f32| y_of(monday, state, hour * 60.0);
     assert_eq!(bands.len(), 2, "{bands:?}");
-    for (band, (top, bottom)) in bands.iter().zip([(y(0.0), y(10.0)), (y(22.0), y(24.0))]) {
+    for (band, (top, bottom)) in bands
+        .iter()
+        .zip([(y(0.0) - DAY_EDGE, y(10.0)), (y(22.0), y(24.0) + DAY_EDGE)])
+    {
         assert!(
             (band.top() - top).abs() < 0.5 && (band.bottom() - bottom).abs() < 0.5,
             "{band:?}"
@@ -297,7 +302,7 @@ fn the_body_has_a_line_every_hour_a_fainter_one_every_half_hour_and_one_between_
     for index in 0..=7u8 {
         let at = monday.left() + f32::from(index) * monday.width();
         assert!(
-            has_line(&columns, at, y(0.0), y(24.0 * 60.0)),
+            has_line(&columns, at, y(0.0) - DAY_EDGE, y(24.0 * 60.0) + DAY_EDGE),
             "column edge {index} at {at}: {columns:?}"
         );
     }
@@ -358,11 +363,7 @@ fn the_time_axis_labels_every_hour_at_its_line() {
             "{clip:?}"
         );
         let y = y_of(monday, state, f32::from(hour) * 60.0);
-        if hour > 0 {
-            assert!((rect.center().y - y).abs() < 0.5, "{hour}: {rect:?}, line at {y}");
-        } else {
-            assert!((rect.top() - y).abs() < 0.5, "{hour}: {rect:?}, line at {y}");
-        }
+        assert!((rect.center().y - y).abs() < 0.5, "{hour}: {rect:?}, line at {y}");
     }
 }
 
@@ -414,4 +415,38 @@ fn the_first_frame_already_scrolls_to_nine() {
         "{}",
         state.offset()
     );
+}
+
+/// The axis label "HH:00" of `hour` and the clip rect it is painted under.
+fn axis_label(harness: &Harness<'static, Fixture>, hour: u8) -> (Rect, Rect) {
+    let (rect, _, clip) = painted_one(harness, &format!("{hour:02}:00"));
+    (rect, clip)
+}
+
+// The scrolled-to-the-bottom case was green before the edge existed (the last label, 23:00, is an hour above the end
+// of the day); only the default zoom proves the edge, and the top case proves 00:00 is centred on its line.
+#[rstest::rstest]
+#[case::at_the_default_zoom(0.0, &[9, 23])]
+#[case::scrolled_to_the_top(-5000.0, &[0, 1])]
+#[case::scrolled_to_the_bottom(5000.0, &[22, 23])]
+fn the_axis_labels_at_the_edges_of_the_body_show_whole(#[case] scroll: f32, #[case] hours: &[u8]) {
+    let mut harness = Fixture::new().harness("de");
+    if scroll != 0.0 {
+        let monday = rect_of(&harness, Role::Label, "Mo 14.12.");
+        wheel(&mut harness, monday.center() + vec2(0.0, 200.0), scroll);
+    }
+
+    let header = rect_of(&harness, Role::Label, "Mo 14.12.");
+    for &hour in hours {
+        let (label, clip) = axis_label(&harness, hour);
+        let line = y_of(header, &harness.state().state, f32::from(hour) * 60.0);
+        assert!(
+            (label.center().y - line).abs() < 0.5,
+            "{hour}:00 not on its line {line}: {label:?}"
+        );
+        assert!(
+            clip.contains_rect(label.shrink(0.01)),
+            "{hour}:00 is cut: label {label:?}, clip {clip:?}"
+        );
+    }
 }

@@ -39,6 +39,9 @@ const SIDEBAR_TINT: f32 = 0.08;
 pub(crate) const TIME_AXIS_WIDTH: f32 = 56.0;
 /// Height of the calendar's header row above the columns: a touch target, for the later tap that opens a day.
 pub(crate) const CALENDAR_HEADER_HEIGHT: f32 = MIN_TOUCH;
+/// Space above 00:00 and below 24:00 in the day and week grid: half a Small text row (13 pt text, a row of 15 to 16 pt)
+/// rounded up, so an axis label centred on the first or last hour line shows whole at the body's edge.
+pub(crate) const DAY_EDGE: f32 = 8.0;
 /// Narrowest a studio's column gets in the combined Day view; more studios than fit scroll sideways.
 pub(crate) const MIN_STUDIO_COLUMN: f32 = 120.0;
 /// Gap between a booking block and its lane's edges, on every side.
