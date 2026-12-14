@@ -2,11 +2,11 @@
 //! corner), and painting the grid with its sticky header row and time axis.
 
 use egui::accesskit::Role;
-use egui::{Align2, Rect, Sense, Stroke, TextStyle, TextWrapMode, Vec2, WidgetInfo, WidgetText, pos2, vec2};
+use egui::{Align2, Pos2, Rect, Sense, Stroke, TextStyle, TextWrapMode, Vec2, WidgetInfo, WidgetText, pos2, vec2};
 use jiff::civil::Date;
 use oh3_core::{
-    Booking, BookingId, CORE_HOURS, CalendarMode, CalendarView, DEFAULT_TOP_HOUR, HourSpan, StudioId, clip_to_day,
-    lanes,
+    Booking, BookingId, CORE_HOURS, CalendarMode, CalendarView, DEFAULT_TOP_HOUR, HourSpan, Quarter, StudioId,
+    clip_to_day, floor_quarter, lanes,
 };
 
 use super::block::{self, Block};
@@ -19,6 +19,8 @@ use crate::style::{
 
 /// Minutes in an hour, as a coordinate factor.
 const MINUTES_PER_HOUR: f32 = 60.0;
+/// The minute of the last start the grid offers, 23:59: its quarter is 23:45.
+const LAST_START_MINUTES: f32 = 1439.0;
 /// Hours from midnight to midnight on the wall clock (the grid's height in hours).
 const DAY_HOURS: f32 = 24.0;
 
@@ -69,10 +71,6 @@ impl Geometry {
     }
 
     /// The column at `x`, if any.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the slot click of a later package maps the pointer with it")
-    )]
     pub(crate) fn column_at(&self, x: f32) -> Option<usize> {
         (0..self.columns).find(|&index| {
             let rect = self.column_rect(index);
@@ -87,12 +85,22 @@ impl Geometry {
 
     /// The minutes since midnight at `y`; the inverse of [`Geometry::y_at`]. A `y` inside the edge above 00:00 maps
     /// below 0, one inside the edge below 24:00 above 1440: callers that need a time of the day clamp.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the slot click of a later package maps the pointer with it")
-    )]
     pub(crate) fn minutes_at(&self, y: f32) -> f32 {
         (y - CALENDAR_HEADER_HEIGHT - DAY_EDGE) / self.hour_height * MINUTES_PER_HOUR
+    }
+
+    /// The column and the quarter-hour slot at `pos` (from the content's top left corner): the quarter at or before
+    /// the pointer, 00:00 to 23:45, so a click in an edge takes the first or the last. `None` on the time axis, right of
+    /// the columns and in the header row.
+    pub(crate) fn slot_at(&self, pos: Pos2) -> Option<(usize, Quarter)> {
+        let column = self.column_at(pos.x)?;
+        if pos.y < CALENDAR_HEADER_HEIGHT {
+            return None;
+        }
+        Some((
+            column,
+            floor_quarter(self.minutes_at(pos.y).clamp(0.0, LAST_START_MINUTES)),
+        ))
     }
 
     /// A block from `start` to `end` minutes in lane `lane` of `lanes` of `column`: the lane's share of the column's
@@ -242,6 +250,8 @@ pub(crate) struct Grid<'a> {
 pub(crate) struct GridOutput {
     /// The booking whose block was clicked.
     pub(crate) clicked: Option<BookingId>,
+    /// The column and the quarter of a click on the body where no block is.
+    pub(crate) slot: Option<(Column, Quarter)>,
     /// The vertical scroll offset the grid was drawn at.
     pub(crate) offset: f32,
 }
@@ -272,6 +282,8 @@ pub(crate) fn show(ui: &mut egui::Ui, grid: &Grid<'_>, scroll_to: Option<f32>) -
         let mut body_ui = ui.new_child(egui::UiBuilder::new().max_rect(screen));
         body_ui.set_clip_rect(body.intersect(ui.clip_rect()));
         paint_body(&body_ui, grid, origin);
+        // Before the blocks, so a block above a slot takes the click.
+        let slot = slot_click(&body_ui, grid, body, origin);
         let clicked = blocks(&body_ui, grid, &to_screen);
         paint_now_line(&body_ui, grid, &to_screen);
         header_row(ui, grid, screen, &to_screen);
@@ -282,10 +294,20 @@ pub(crate) fn show(ui: &mut egui::Ui, grid: &Grid<'_>, scroll_to: Option<f32>) -
         }
         GridOutput {
             clicked,
+            slot,
             offset: viewport.min.y,
         }
     })
     .inner
+}
+
+/// The slot of a click on `body` (the visible part of the columns on the screen) of the content at `origin`: the
+/// column's date and studio and the quarter clicked. Not focusable: the keyboard has New booking.
+fn slot_click(ui: &egui::Ui, grid: &Grid<'_>, body: Rect, origin: Pos2) -> Option<(Column, Quarter)> {
+    let response = ui.interact(body, ui.scope_id().with("calendar slots"), Sense::CLICK);
+    let pos = response.clicked().then(|| response.interact_pointer_pos()).flatten()?;
+    let (index, start) = grid.geometry.slot_at(pos - origin.to_vec2())?;
+    Some((*grid.columns.get(index)?, start))
 }
 
 /// The shade outside the core hours, the hour and half-hour lines and the column separators.

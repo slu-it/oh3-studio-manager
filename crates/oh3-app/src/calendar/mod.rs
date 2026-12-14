@@ -1,5 +1,6 @@
 //! The calendar of the Overview (all studios) and of a studio's page: toolbar, day and week grid, booking blocks.
-//! Read-only for now: a click on a block or on New booking is reported, not handled.
+//! Reports what the user asked for (`CalendarAction`: New booking, a click on an empty slot, a block or a chip); the
+//! app opens the booking sheet.
 
 pub(crate) mod block;
 mod filter;
@@ -17,8 +18,8 @@ use std::time::Duration;
 use jiff::Timestamp;
 use jiff::civil::Date;
 use oh3_core::{
-    Booking, BookingId, BookingType, CalendarMode, CalendarView, DEFAULT_TOP_HOUR, HourSpan, MonthWeeks, Studio,
-    StudioId, TimeRange,
+    Booking, BookingId, BookingType, CalendarMode, CalendarView, DEFAULT_TOP_HOUR, HourSpan, MonthWeeks, Quarter,
+    Studio, StudioId, TimeRange,
 };
 
 use grid::{Geometry, Grid};
@@ -61,7 +62,14 @@ impl CalendarData<'_> {
 pub(crate) enum CalendarAction {
     /// The toolbar's New booking.
     NewBooking,
-    /// A click on a booking's block.
+    /// A click on an empty quarter hour of the Day or Week grid: `studio` is the column's (`None` in the combined
+    /// Week).
+    NewAt {
+        studio: Option<StudioId>,
+        date: Date,
+        start: Quarter,
+    },
+    /// A click on a booking's block or chip.
     OpenBooking(BookingId),
 }
 
@@ -230,8 +238,10 @@ pub(crate) fn show(
 ) -> CalendarOutput {
     let (today, now_minutes) = oh3_core::local(now);
     let can_add = !data.studios.is_empty();
+    // A click outside the month picker closes it; it is no click on what lies under it. Read before the toolbar closes it.
+    let picker_open = egui::Popup::is_any_open(ui.ctx());
     let mut action = toolbar::show(ui, state.view, today, can_add).and_then(|clicked| state.apply(clicked, today));
-    if shortcuts && !ui.ctx().text_edit_focused() && !egui::Popup::is_any_open(ui.ctx()) {
+    if shortcuts && !ui.ctx().text_edit_focused() && !picker_open {
         let focused = ui.ctx().memory(|memory| memory.focused().is_some());
         let pressed = ui.input_mut(|input| keys::pressed(input, can_add, focused));
         action = action.or_else(|| pressed.and_then(|pressed| state.apply(pressed, today)));
@@ -267,7 +277,7 @@ pub(crate) fn show(
         state.month_zoom = 1.0;
     }
     if state.view.mode == CalendarMode::Month {
-        return show_month(ui, state, scope, data, today, hint.as_deref(), action);
+        return show_month(ui, state, scope, data, (today, picker_open), hint.as_deref(), action);
     }
     let columns = grid::columns(scope, state.view, data);
     let studio_headers = scope == Scope::Combined && state.view.mode == CalendarMode::Day;
@@ -320,14 +330,26 @@ pub(crate) fn show(
     state.last_offset = shown.offset;
     state.last_hour_height = geometry.hour_height;
     state.last_body_height = body;
-    if let Some(id) = shown.clicked {
-        action = Some(CalendarAction::OpenBooking(id));
+    if !picker_open {
+        action = grid_action(&shown).or(action);
     }
     ui.ctx().request_repaint_after(until_next_minute(now));
     CalendarOutput {
         range: state.view.range(),
         action,
     }
+}
+
+/// What a click in the grid asks for: a block opens its booking, an empty slot starts a new one.
+fn grid_action(shown: &grid::GridOutput) -> Option<CalendarAction> {
+    if let Some(id) = shown.clicked {
+        return Some(CalendarAction::OpenBooking(id));
+    }
+    shown.slot.map(|(column, start)| CalendarAction::NewAt {
+        studio: column.studio,
+        date: column.date,
+        start,
+    })
 }
 
 /// On the Overview, the filter's row of chips under the toolbar, after dropping studios that are gone from what it
@@ -353,7 +375,7 @@ fn show_month(
     state: &mut State,
     scope: Scope,
     data: &CalendarData<'_>,
-    today: Date,
+    (today, picker_open): (Date, bool),
     hint: Option<&str>,
     action: Option<CalendarAction>,
 ) -> CalendarOutput {
@@ -376,6 +398,11 @@ fn show_month(
             to_top,
         },
     );
+    let shown = if picker_open {
+        month::MonthOutput::default()
+    } else {
+        shown
+    };
     if let Some(day) = shown.day {
         state.view.go_to(day);
         state.view.set_mode(CalendarMode::Day);

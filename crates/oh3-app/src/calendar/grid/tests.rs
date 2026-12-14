@@ -244,3 +244,41 @@ fn a_y_in_an_edge_is_before_midnight_or_after_the_end_of_the_day() {
     assert!(grid.minutes_at(CALENDAR_HEADER_HEIGHT + 1.0) < 0.0);
     assert!(grid.minutes_at(grid.content_size().y - 1.0) > 1440.0);
 }
+
+#[rstest]
+#[case::quarter_past_ten(0, 615.0, 0, 41)]
+#[case::just_before_it(0, 614.9, 0, 40)]
+#[case::second_column(1, 600.0, 1, 40)]
+#[case::edge_above_midnight(0, -3.0, 0, 0)]
+#[case::last_quarter(0, 1439.0, 0, 95)]
+#[case::edge_below_the_end_of_the_day(0, 1445.0, 0, 95)]
+fn a_click_on_the_body_is_the_quarter_at_or_before_it_in_its_column(
+    #[case] column: usize,
+    #[case] minutes: f32,
+    #[case] expected_column: usize,
+    #[case] quarter: u8,
+) {
+    let grid = geometry(7, 0.0);
+    let pos = pos2(grid.column_rect(column).center().x, grid.y_at(minutes));
+
+    assert_eq!(
+        grid.slot_at(pos),
+        Some((expected_column, Quarter::new(quarter).unwrap()))
+    );
+}
+
+#[rstest]
+#[case::header_row(pos2(TIME_AXIS_WIDTH + 10.0, CALENDAR_HEADER_HEIGHT - 1.0))]
+#[case::time_axis(pos2(TIME_AXIS_WIDTH - 1.0, MIDNIGHT + 100.0))]
+#[case::right_of_the_columns(pos2(TIME_AXIS_WIDTH + 700.0, MIDNIGHT + 100.0))]
+fn a_click_outside_the_columns_or_in_the_header_is_no_slot(#[case] pos: Pos2) {
+    assert_eq!(geometry(7, 0.0).slot_at(pos), None);
+}
+
+#[test]
+fn the_first_pixel_below_the_header_row_is_the_first_slot_of_the_day() {
+    let grid = geometry(7, 0.0);
+    let pos = pos2(grid.column_rect(0).center().x, CALENDAR_HEADER_HEIGHT);
+
+    assert_eq!(grid.slot_at(pos), Some((0, Quarter::new(0).unwrap())));
+}

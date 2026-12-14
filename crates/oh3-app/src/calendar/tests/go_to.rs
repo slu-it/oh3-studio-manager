@@ -67,18 +67,59 @@ fn escape_closes_the_picker_and_navigates_nowhere() {
 
     assert!(!picker_shows(&harness, "Montag, 14. Dezember 2026"), "still open");
     assert_eq!(harness.state().state.view.anchor, TODAY);
+    assert_eq!(harness.state().actions, []);
 }
 
-#[test]
-fn a_click_outside_closes_the_picker_and_navigates_nowhere() {
-    let mut harness = Fixture::new().harness("de");
-    click(&mut harness, RANGE_WEEK);
+/// Where a click outside the picker lands.
+#[derive(Debug, Clone, Copy)]
+enum Under {
+    EmptySlot,
+    Block,
+    Chip,
+    MonthDay,
+}
 
-    click_at(&mut harness, pos2(900.0, 650.0));
+#[rstest::rstest]
+#[case::empty_slot(CalendarMode::Week, RANGE_WEEK, Under::EmptySlot)]
+#[case::block(CalendarMode::Week, RANGE_WEEK, Under::Block)]
+#[case::chip(CalendarMode::Month, "Dezember 2026", Under::Chip)]
+#[case::month_day(CalendarMode::Month, "Dezember 2026", Under::MonthDay)]
+fn a_click_outside_the_picker_only_closes_it_whatever_is_under_the_pointer(
+    #[case] mode: CalendarMode,
+    #[case] range: &str,
+    #[case] under: Under,
+) {
+    let mut fixture = Fixture::new().mode(mode);
+    // On Wednesday of the last week: below the picker in the Month view.
+    fixture.bookings = vec![
+        booking(1, 1, date(2026, 12, 20), "17:00", "18:00", "Shooting", None),
+        booking(2, 1, date(2026, 12, 30), "14:00", "16:00", "Later", None),
+    ];
+    let mut harness = fixture.harness("de");
+    click(&mut harness, range);
+    let pos = match under {
+        Under::EmptySlot => {
+            let column = rect_of(&harness, Role::Label, "Do 17.12.");
+            pos2(
+                column.center().x,
+                super::grid::y_of(column, &harness.state().state, 15.0 * 60.0),
+            )
+        }
+        Under::Block => rect_of(&harness, Role::Button, "Shooting, 17:00–18:00, A").center(),
+        Under::Chip => rect_of(&harness, Role::Button, "14:00–16:00, Later, A").center(),
+        Under::MonthDay => {
+            let cell = rect_of(&harness, Role::Button, "Mittwoch, 30. Dezember 2026, 1 Termin");
+            cell.left_bottom() + vec2(10.0, -6.0)
+        }
+    };
+
+    click_at(&mut harness, pos);
     harness.run();
 
     assert!(!picker_shows(&harness, "Montag, 14. Dezember 2026"), "still open");
-    assert_eq!(harness.state().state.view.anchor, TODAY);
+    let view = harness.state().state.view;
+    assert_eq!((view.mode, view.anchor), (mode, TODAY));
+    assert_eq!(harness.state().actions, []);
 }
 
 #[test]
