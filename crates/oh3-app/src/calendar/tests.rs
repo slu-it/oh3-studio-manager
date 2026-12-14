@@ -4,6 +4,7 @@
 mod app;
 mod blocks;
 mod filter;
+mod go_to;
 mod grid;
 mod keys;
 mod mode;
@@ -283,6 +284,22 @@ pub(super) fn rect_of<S>(harness: &Harness<'static, S>, role: Role, label: &str)
 /// Clicks the button labelled `label` and runs the frames that follow.
 pub(super) fn click<S>(harness: &mut Harness<'static, S>, label: &str) {
     harness.get_by_role_and_label(Role::Button, label).click();
+    harness.run();
+}
+
+/// Presses and releases the primary button at `pos`.
+pub(super) fn click_at(harness: &mut Harness<'static, Fixture>, pos: Pos2) {
+    harness.event(egui::Event::PointerMoved(pos));
+    harness.run();
+    for pressed in [true, false] {
+        harness.event(egui::Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        });
+        harness.step();
+    }
     harness.run();
 }
 

@@ -142,22 +142,6 @@ fn zoomed_in_the_month_scrolls_vertically() {
     assert!(last.bottom() <= SIZE.y + 1.0, "{last:?}");
 }
 
-/// Presses and releases the primary button at `pos`.
-fn click_at(harness: &mut Harness<'static, Fixture>, pos: Pos2) {
-    harness.event(egui::Event::PointerMoved(pos));
-    harness.run();
-    for pressed in [true, false] {
-        harness.event(egui::Event::PointerButton {
-            pos,
-            button: egui::PointerButton::Primary,
-            pressed,
-            modifiers: egui::Modifiers::NONE,
-        });
-        harness.step();
-    }
-    harness.run();
-}
-
 #[test]
 fn another_month_shows_from_its_top_again() {
     let mut harness = Fixture::new().mode(CalendarMode::Month).weeks(2).harness("de");

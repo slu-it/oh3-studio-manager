@@ -3,12 +3,13 @@
 use egui::accesskit::Role;
 use egui::{Button, RichText, WidgetInfo, vec2};
 use egui_phosphor::regular::{CARET_LEFT, CARET_RIGHT, MAGNIFYING_GLASS_MINUS, MAGNIFYING_GLASS_PLUS, PLUS};
+use jiff::civil::Date;
 use oh3_core::{CalendarMode, CalendarView};
 use rust_i18n::t;
 
 use super::format;
 use crate::style::MIN_TOUCH;
-use crate::widgets::segmented;
+use crate::widgets::{month_picker, segmented};
 
 /// What a click in the toolbar asks for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -20,6 +21,8 @@ pub(super) enum ToolbarAction {
     ZoomOut,
     ZoomIn,
     NewBooking,
+    /// A day picked in the month picker the range label opens.
+    GoTo(Date),
 }
 
 /// Space between the toolbar's controls and the text buttons' side padding: tighter than the page's, for the same
@@ -30,21 +33,21 @@ const BUTTON_PADDING: f32 = 8.0;
 const MODE_PADDING: f32 = 6.0;
 pub(super) const ARROW_GAP: f32 = 2.0;
 
-/// Draws the toolbar for `view` in one row (wrapping when narrow); New booking is enabled when `can_add`. Returns what
-/// was clicked.
-pub(super) fn show(ui: &mut egui::Ui, view: CalendarView, can_add: bool) -> Option<ToolbarAction> {
+/// Draws the toolbar for `view` on `today` in one row (wrapping when narrow); New booking is enabled when `can_add`.
+/// Returns what was clicked.
+pub(super) fn show(ui: &mut egui::Ui, view: CalendarView, today: Date, can_add: bool) -> Option<ToolbarAction> {
     ui.scope(|ui| {
         ui.spacing_mut().button_padding.x = BUTTON_PADDING;
-        toolbar(ui, view, can_add)
+        toolbar(ui, view, today, can_add)
     })
     .inner
 }
 
 /// [`show`] with the toolbar's spacing applied.
-fn toolbar(ui: &mut egui::Ui, view: CalendarView, can_add: bool) -> Option<ToolbarAction> {
+fn toolbar(ui: &mut egui::Ui, view: CalendarView, today: Date, can_add: bool) -> Option<ToolbarAction> {
     let (action, new_booking) = egui::Sides::new().spacing(SPACING).shrink_left().show(
         ui,
-        |ui| ui.horizontal_wrapped(|ui| navigation(ui, view)).inner,
+        |ui| ui.horizontal_wrapped(|ui| navigation(ui, view, today)).inner,
         |ui| {
             let text = t!("calendar.new_booking");
             let response = ui.add_enabled(can_add, text_button(&format!("{PLUS} {text}")));
@@ -61,7 +64,7 @@ fn toolbar(ui: &mut egui::Ui, view: CalendarView, can_add: bool) -> Option<Toolb
 }
 
 /// The toolbar's left part: Today, back, forward, the range label, the mode and the zoom.
-fn navigation(ui: &mut egui::Ui, view: CalendarView) -> Option<ToolbarAction> {
+fn navigation(ui: &mut egui::Ui, view: CalendarView, today: Date) -> Option<ToolbarAction> {
     let mut action = None;
     ui.spacing_mut().item_spacing.x = SPACING;
     if ui.add(text_button(&t!("calendar.today"))).clicked() {
@@ -74,8 +77,16 @@ fn navigation(ui: &mut egui::Ui, view: CalendarView) -> Option<ToolbarAction> {
     if icon_button(ui, CARET_RIGHT, &t!("calendar.next")) {
         action = Some(ToolbarAction::Next);
     }
-    // Whole, never broken over two rows.
-    ui.add(egui::Label::new(RichText::new(format::range_label(view)).strong()).extend());
+    // The label opens the month picker below it: whole, never broken over two rows.
+    let range = ui.add(
+        Button::new(RichText::new(format::range_label(view)).strong())
+            .frame(false)
+            .wrap_mode(egui::TextWrapMode::Extend)
+            .min_size(vec2(0.0, MIN_TOUCH)),
+    );
+    if let Some(day) = month_picker::popup(ui, &range, view.anchor, today) {
+        action = Some(ToolbarAction::GoTo(day));
+    }
     let mut mode = view.mode;
     let options = [
         (CalendarMode::Day, t!("calendar.day").into_owned()),

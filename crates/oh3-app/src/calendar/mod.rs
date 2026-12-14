@@ -189,6 +189,7 @@ impl State {
             ToolbarAction::ZoomIn if self.view.mode == CalendarMode::Month => self.weeks = self.weeks.zoom_in(),
             ToolbarAction::ZoomOut => self.zoom(self.span.zoom_out()),
             ToolbarAction::ZoomIn => self.zoom(self.span.zoom_in()),
+            ToolbarAction::GoTo(date) => self.view.go_to(date),
             ToolbarAction::NewBooking => return Some(CalendarAction::NewBooking),
         }
         None
@@ -229,8 +230,8 @@ pub(crate) fn show(
 ) -> CalendarOutput {
     let (today, now_minutes) = oh3_core::local(now);
     let can_add = !data.studios.is_empty();
-    let mut action = toolbar::show(ui, state.view, can_add).and_then(|clicked| state.apply(clicked, today));
-    if shortcuts && !ui.ctx().text_edit_focused() {
+    let mut action = toolbar::show(ui, state.view, today, can_add).and_then(|clicked| state.apply(clicked, today));
+    if shortcuts && !ui.ctx().text_edit_focused() && !egui::Popup::is_any_open(ui.ctx()) {
         let focused = ui.ctx().memory(|memory| memory.focused().is_some());
         let pressed = ui.input_mut(|input| keys::pressed(input, can_add, focused));
         action = action.or_else(|| pressed.and_then(|pressed| state.apply(pressed, today)));
