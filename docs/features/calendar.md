@@ -78,9 +78,9 @@ which leaves out those of cancelled and archived bookings (ADR 0014).
   number top left in a 24-pt slot (days of other months in `weak_text_color`; today as the number in
   `selection.stroke` colour on a circle filled `selection.bg_fill`); below it chips, one per entry touching the day
   (`clip_to_day`), sorted by start on that day, then studio sidebar order, then id. A chip: 20 pt tall, 4-pt corners,
-  the studio colour, "10:00 Title" (just the time without a title; the start is the day's part's) in
+  the studio colour, "10:00 Title" (a block's main text; just the time without one; the start is the day's part's) in
   `contrast_mark`, small, truncated with "…", striped types striped as blocks are (the same stripe functions); a
-  button named like a block ("Titel/Termin, 10:00–12:00, Studio, Terminart"). When not all fit, as many as leave one line free are drawn
+  button named like a block ("Titel/Kunde/Termin, 10:00–12:00, Studio, Terminart"). When not all fit, as many as leave one line free are drawn
   and the last line is "+N weitere" / "+N more" in the accent colour (`month::fit`; chips not drawn are not buttons).
   In a cell too short for any chip line, "+N weitere" is right-aligned in the number row instead. Where the words do not
   fit the line, "+N" alone is drawn (screen readers still get the whole text).
@@ -108,12 +108,13 @@ which leaves out those of cancelled and archived bookings (ADR 0014).
   entry across midnight is a block up to 24:00 in one column and one from 00:00 in the next, each named with its day's
   part; a zero-length part is drawn a minute long), side by side where they overlap (`lanes`), each the lane's share of
   the column inset 1 pt, corners 4 pt, filled in the studio's colour; text in black or white, whichever contrasts more
-  (ADR 0012): the type's name (small, only for a known type), the title, else nothing, then
-  "10:00–12:00" (small) if it fits whole; each line truncated, all clipped to the block. A striped type adds 45° stripes
+  (ADR 0012): the type's name (small, only for a known type), the main text, then "10:00–12:00" (small) if it fits whole.
+  The main text (`block::main_text`) is the title, else the name of the customer the entry is for (its own, or its
+  booking's; a deleted customer's plain name too), else nothing; each line truncated, all clipped to the block. A striped type adds 45° stripes
   8 pt apart and 3 pt wide in the fill moved 40 % away from the text colour (toward white under black text, so text over
   a stripe contrasts at least as much as over the fill), clipped to the block shrunk by r·(1−1/√2) + 1.5 pt so no stripe
   leaves the rounded corners. Entries of unknown studios are not drawn. Each block is its own button: "Shooting,
-  10:00–12:00, Studio A, Event" (title, else "Termin"/"Entry"; the type only when typed); a click reports
+  10:00–12:00, Studio A, Event" (main text, else "Termin"/"Entry"; the type only when typed); a click reports
   `OpenEntry`; a focused block gets the selection stroke.
 - **No studios:** the grid without entries and the hint "Lege zuerst ein Studio an"/"Add a studio first" centred in
   the body (the month too); New entry disabled; no chips.
@@ -135,8 +136,13 @@ sheet (`dialogs/entry_sheet.rs`, a modal like the studio sheet):
 The sheet has: Studio and Type dropdowns (type "none" allowed; studio with its colour dot), the date (a button showing the
 day, named "Datum, Montag, 14. Dezember 2026" for screen readers, that opens the month picker, `widgets/month_picker.rs`, the same widget the toolbar's range label opens to go to a
 date), Start and End dropdowns (every quarter hour; End up to 24:00; moving Start moves End along, keeping the
-duration, capped at 24:00), Title and a Note of four to eight rows. It has no field for the customer or booking of an entry yet: a new entry has
-neither, and an edit keeps what the entry has (ADR 0014).
+duration, capped at 24:00), the Customer, Title and a Note of four to eight rows. The customer is chosen with the customer
+picker (`customers.md`), "Kein Kunde"/"No customer" allowed; another customer is a change like any other. A deleted customer
+stays with the entry, marked "(gelöscht)"/"(deleted)", until another one is picked. An entry that is part of a booking shows
+the booking's customer as plain text and keeps its booking (ADR 0014; "–" while the app does not know the booking).
+"New customer …" in the picker opens the customer sheet above the entry sheet, which keeps everything typed and takes no keys
+meanwhile. Saved, the new customer is selected, by the name given until the list of customers has them; cancelled, the
+selection stays as it was.
 Errors (too long, no studio, end not after start) show under a field once it was
 edited or a save was tried (a time that is wrong when the sheet opens shows its error at once); Save is disabled while a draft is invalid. Saving an edit without a change closes the sheet
 and sends nothing. Any other Save sends one `SaveEntry` and keeps the sheet open and locked (fields, dropdowns, the date
@@ -148,21 +154,22 @@ Cancel or Escape close the sheet as usual (ADR 0008). An entry the sheet cannot 
 across midnight) keeps its stored time, and is checked for overlaps with it, while the date, the start and the end stay
 as they opened; changing one of them sends the times of the sheet (ADR 0013). When the draft overlaps another entry of
 the same studio (touching is no overlap; the edited entry never overlaps itself), a warning box lists them
-("10:00–12:00 Title", else "Entry"); it only warns, Save still works. The box shows three lines of
+("10:00–12:00 Title", else the customer's name, else "Entry"); it only warns, Save still works. The box shows three lines of
 one row each (long titles are cut) and "+N weitere" for the rest; the footer's height is measured from the last frame,
 so the fields scroll and the buttons stay in the window. For this the app watches the sheet's day as well
 (`Watch.sheet_day`, set while the sheet is open and cleared on close; a change of only the sheet's day keeps the
 calendar's entries on screen until the answer comes). Edit has Delete on the left, which opens the entry delete
-confirm (title, else the time, and the day; no count line, `docs/safety.md`); confirming sends `DeleteEntry` and
+confirm (title, else the customer's name, else the time, and the day, all as the sheet opened; no count line, `docs/safety.md`); confirming sends `DeleteEntry` and
 closes both.
 
 Keys in the sheet: Enter saves when the focus was in a text field or nowhere at the start of the frame (`enter_saves`,
 shared with the studio and entry type sheets; only a first press counts, not the repeat of a held key, so holding
 Enter on "New entry" saves nothing; the frame the sheet opens in ignores Enter; not in the note, with a dropdown, the
-date button or a button focused; not while a dropdown or the month picker is open, nor while the delete confirm is
-open); Tab scrolls the fields so the focused control is in view (`style::keep_focus_in_view`; of a long note the part
-its own area shows); Escape cancels (it closes an open dropdown or month picker first, and the confirm before the
-sheet); a click on the backdrop does nothing.
+date button, the customer picker or another button focused; not while a dropdown, the month picker or the customer list is
+open, nor while the delete confirm or the customer sheet is above it, nor in the frames until the focus is back after that
+closed, `ui-conventions.md`); Tab scrolls the fields so the focused control is in view (`style::keep_focus_in_view`; of a long note the part
+its own area shows); Escape cancels (it closes an open dropdown, month picker or customer list first, and the confirm or the customer sheet before
+the sheet); a click on the backdrop does nothing.
 
 ## Dragging in the day and week grid
 A press that moves more than egui's click distance (6 pt) is a drag; one that does not is a click, however long it lasts
@@ -234,8 +241,9 @@ the layout with the footer height measured from the last frame, the Enter and Es
 sheet whose fields scroll), `entry_sheet/logic.rs` (`Outcome`, `outcome`, `end_after_moving_start`, overlaps),
 `entry_sheet/ids.rs` (`Field`, `Ids`), `entry_sheet/fields.rs` (dropdowns), `dialogs/fields.rs` (text fields, error line,
 warning box), `dialogs/saving.rs` (`SaveState`: the wait for the worker's answer and its status lines); tests in
-`entry_sheet/{tests,flow_tests,enter_tests,error_tests,stored_time_tests,layout_tests,warning_tests,focus_tests,dropdown_tests,saving_tests}.rs`;
-`dialogs/confirm.rs` (`Target::Entry`), `dialogs/enter.rs` (`enter_saves`, `enter_pressed`), `widgets/month_picker.rs`;
+`entry_sheet/{tests,flow_tests,customer_tests,enter_tests,error_tests,stored_time_tests,layout_tests,warning_tests,focus_tests,dropdown_tests,saving_tests}.rs`,
+`dialogs/{layer_tests,stacked_tests}.rs` (the delete confirm and the customer sheet above it);
+`dialogs/confirm.rs` (`Target::Entry`), `dialogs/enter.rs` (`enter_saves`, `enter_pressed`), `widgets/{month_picker,customer_picker}.rs`;
 app tests in `calendar/tests/{entry_sheet,go_to,slots}.rs`. A click outside the open month picker only closes it: the frame's
 grid and month clicks are dropped (`calendar::show` reads `Popup::is_any_open` before the toolbar).
 `crates/oh3-app/src/calendar/`: `mod.rs` (`State`, `show`, `Scope`, `CalendarData`, `CalendarOutput`, `CalendarAction`,

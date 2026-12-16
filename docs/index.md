@@ -10,7 +10,7 @@ Grep this file for your task's words; open only matching docs. Row format:
 | [Architecture](architecture.md) | Crates, dependency direction, public surface, external dependencies with reasons | crates, workspace, dependencies, layering, pub | ADR 0002 |
 | [Testing](testing.md) | Test kinds, running subsets, choosing the level, fakes, portability, running the real app | tests, nextest, kittest, xvfb, portability, fakes, ui tests | ADR 0006 |
 | [Safety](safety.md) | Rules protecting the studio's data: files, DB, destructive actions, commands, network, secrets | data loss, database, schema, network, secrets, delete | ADR 0003 |
-| [UI conventions](ui-conventions.md) | Strings and i18n keys, theme colours, touch-ready sizes and icons, tables, long-running work, where state is stored | ui, egui, i18n, strings, theme, dark, threads, touch, icons, sizes, table, sort | ADR 0005, ADR 0009 |
+| [UI conventions](ui-conventions.md) | Strings and i18n keys, theme colours, touch sizes, icons, tables, long-running work, stacked sheets, stored state | ui, egui, i18n, strings, theme, dark, threads, touch, icons, table, sheet, focus | ADR 0005, ADR 0009 |
 | [Process lessons](process-lessons.md) | Incidents behind the agent-workflow rules, for humans | process, incidents, lessons, hooks, rules | ADR 0001 |
 | [Releasing](releasing.md) | Master builds, making a tagged release, first start of the unsigned macOS build, data folders | release, tag, version, dmg, gatekeeper, unsigned, packaging, ci artifacts | ADR 0007 |
 
@@ -44,7 +44,7 @@ Grep this file for your task's words; open only matching docs. Row format:
 | [Data storage](features/data-storage.md) | Database location per OS, start, refusing foreign/newer files, all tables with their rules, rebuild rule | database, sqlite, migration, data folder, startup, OH3_DATA_DIR, customer, booking, entry type, foreign key, rebuild, colour | ADR 0003, ADR 0012, ADR 0013, ADR 0014 |
 | [Entry types](features/entry-types.md) | Entry types tab: list, striped label, sheet and name rules, delete dialog with entry count, reorder | entry type, booking type, terminart, striped, gestreift, tab, sheet, delete, count, reorder, duplicate name | studios, configuration, ADR 0008, safety |
 | [Calendar](features/calendar.md) | Calendar views, toolbar, zoom, shortcuts, studio filter, watch, entry sheet, month picker, drag, touch | calendar, day, week, month, pinch, shortcut, filter, booking sheet, go to date, overlap, drag, resize | ADR 0013, ADR 0008, navigation, configuration |
-| [Customers](features/customers.md) | Customers page: search, sortable table, customer sheet (taken email, similar), delete = archive after an upcoming check | customer, kunde, search, table, sort, sheet, email, similar, archive, delete, cmd+n, cmd+f | ADR 0014, navigation, ui-conventions, calendar |
+| [Customers](features/customers.md) | Customers page: search, table, customer sheet (taken email, similar), delete = archive after a check; customer picker | customer, kunde, picker, search, table, sort, sheet, email, similar, archive, delete, cmd+n | ADR 0014, navigation, ui-conventions, calendar |
 | [Studios](features/studios.md) | Studios page (list, rows, drag reorder); add, edit, delete: name rule, colour picker, dots, sheet, dialog, banner | studio, row, scroll, reorder, drag, add, edit, rename, delete, sheet, colour, swatch | ADR 0008, ADR 0009, ADR 0012, navigation, safety |
 
 ## Ideas

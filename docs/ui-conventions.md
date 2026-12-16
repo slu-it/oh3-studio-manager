@@ -61,6 +61,22 @@
   (title, fields, warning, which fields Enter saves from, whether it is valid) on the part that holds its draft, and
   acts on the `Answer` of `SheetFrame::show`. The frame owns the modal, the scrolling fields, the Delete, Cancel and Save
   buttons, the `SaveState`, and when Enter and Escape count. Fields come from `dialogs/fields.rs`.
+- **One sheet above another** (a new customer from the entry sheet): `Dialogs` opens it and remembers which sheet asked
+  (`Asking`), which gets the saved record by the id in `Saved`. A new pair needs: a `take_…` on the asking sheet that says what
+  to open and calls `SheetFrame::opens_another` with the control that asked, a variant of `Asking`, and its place in
+  `Dialogs::show`, where a sheet is drawn after the one that opens it and every layer that can be above a sheet counts in its
+  `blocked`.
+- **Focus after the layer above closed** (a stacked sheet or the delete dialog, however it closed): the frame gives it back to
+  the control that opened it (`Above` in `sheet_frame.rs`), so the next Enter presses that and does not save the sheet. egui lets only
+  the top modal of the last frame have the focus, so this happens in the second frame without the layer; up to that
+  frame Enter and Escape, which were meant for the layer, do nothing.
+- **Enter and Escape:** only a first press counts, not the repeats of a held key (`enter_pressed`, `escape_pressed`; a popup
+  closes by egui's rule). A modal with another layer above it checks `blocked` before Escape: egui still calls it the top one
+  in the frame after the layer opened. The shared frame also drops the repeats of the Enter that was down when the sheet opened or
+  got its focus back, which would take the focus out of a text field or press a button; the studio and entry type sheets do not
+  use the frame and lose the focus of their name field then. egui ends the focus at every Escape, repeats included: while the
+  one that closed a layer or a list is held, the frame gives the focus back to what had it in the sheet, so the next Enter does
+  not save.
 - A single-line field as tall as a touch target sets `align(Align2::LEFT_CENTER)`: the theme puts its text at the top.
 
 ## Storing state

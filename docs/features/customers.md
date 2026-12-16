@@ -1,7 +1,7 @@
 # Customers
 
 The Customers page lists everyone who books: a search field over a sortable table, a sheet to add and edit a customer, and
-deleting, which archives (ADR 0014). The customer's own page follows later (a click on a row opens the edit sheet until
+deleting, which archives (ADR 0014). A sheet picks a customer with the customer picker. The customer's own page follows later (a click on a row opens the edit sheet until
 then). Customers are never erased: past bookings and entries keep the name.
 
 ## Behaviour
@@ -23,7 +23,7 @@ then). Customers are never erased: past bookings and entries keep the name.
   the row open the edit sheet. Empty: "Noch keine Kunden"/"No customers yet", with a search text "Keine Treffer"/"No
   matches". The row key is the `CustomerId`, so a press and the keyboard focus stay with their customer when rows move;
   the table's listing value is the search text, so a new search starts at the top.
-- **Rows are computed once per change:** `pages/customers/rows.rs` has the pure function `visible_rows` (filter and order)
+- **Rows are computed once per change:** `customer_rows.rs` has the pure function `visible_rows` (filter and order)
   and `RowCache`, which works the rows out again only when the customer list (`Directory::customers_generation`), the
   search text or the sort changed, not every frame.
 - **State:** search text, sort and (by the table's id) scroll position survive switching pages, not a restart
@@ -70,8 +70,33 @@ then). Customers are never erased: past bookings and entries keep the name.
     is gone (the command cannot be queued, or it ended before it answered) is a failed check too, without the banner.
   - A refusal by the worker all the same (a second instance changed the data) shows in the banner (`Failed(Save)`).
 
+## Customer picker
+`widgets/customer_picker.rs`, used by the entry sheet (`calendar.md`); it knows nothing of entries.
+- **Button:** as wide as the row, 44 pt, the arrow of egui's dropdowns at its right end (painted here, egui does not offer it). It shows the customer's name, "%{name}
+  (gelöscht)"/"%{name} (deleted)" for a deleted one, without one "Kein Kunde"/"No customer" or, where a customer is required,
+  "Kunde wählen"/"Choose customer", and "–" for an id the app cannot name. Accessible name "Kunde, …"/"Customer, …".
+- **List:** a popup as wide as the button. The search field has the focus; below it "Kein Kunde"/"No customer" (only where
+  allowed, whatever is searched for), then the customers found, searched and ordered as in the table by name (`customer_rows.rs`,
+  deleted ones never): the name and below it, small and weak, the phone, else the email. At most six rows of 44 pt, the rest
+  scrolls; only the rows in view are drawn. Last, below the scrolling part, "Neuer Kunde …"/"New customer …", with a search
+  text "„%{query}“ als neuen Kunden anlegen …"/"Add "%{query}" as a new customer …". No customer found: "Keine Treffer"/"No
+  matches", without a search text "Noch keine Kunden"/"No customers yet". The list keeps the height it opened with while the
+  user types, so nothing moves under the fingers.
+- **Keys:** ↓ and ↑ move the highlight over all rows, the one that adds a customer last (they stop at the ends; from nowhere
+  ↓ takes the first row), Enter takes the highlighted row and does nothing without one. Once something is typed the first
+  customer found is highlighted, and without a match the row that adds one. The highlight stays with its customer when the
+  list changes meanwhile, and is gone when that customer was deleted. Tab goes from
+  the search field to its ✕, the list (one stop, framed; the arrows and Enter work there too), the last row, and then out,
+  which closes the list. Escape closes the list, also with a search text. A click outside closes it.
+- **Focus:** back on the button once the list closed, unless another control has it by then.
+- **Use:** the sheet keeps a `CustomerPicker` and calls `show(ui, id, selected, required, directory)` each frame. It answers
+  `Choice::Picked(Option<CustomerId>)` or `Choice::New(name)` and changes nothing itself. After the customer was added, the sheet
+  calls `added(id, name)`: the button shows that name until the list of customers has them (the list comes after the answer,
+  and not at all when reading it fails).
+
 ## Code
-`crates/oh3-app/src/pages/customers/{mod,rows}.rs` (page, filter and order), `widgets/search_field.rs`,
+`crates/oh3-app/src/pages/customers/mod.rs` (page), `customer_rows.rs` (filter and order, for the page and the picker), `widgets/search_field.rs`,
+`widgets/customer_picker.rs` (button, popup, keys) and `customer_picker/list.rs` (rows, highlight, drawing),
 `dialogs/{customer_sheet,sheet_frame,confirm,fields}.rs`, `app/store_events.rs` (the failed check); the store commands
 `SaveCustomer`, `ArchiveCustomer`, `CheckCustomer` and their events are in `store.rs`. Strings `customer.*` in
 `crates/oh3-app/locales/app.toml`. Model: `crates/oh3-core/src/{customer,text}.rs`.

@@ -3,6 +3,27 @@
 Checks and decisions only the user can do (macOS, packaging, signing, real hardware). Newest section first.
 Tick a box when done, or write a note under the item; notes become bug reports for the next round.
 
+## 2026-12-16 — Customer picker, customer names in the calendar (customers and bookings round, P6)
+
+- [ ] The entry sheet on the Mac at 1200 × 800, German and English, both themes: the field "Kunde" between the times and the
+      title looks like the dropdowns around it (text left, the same arrow right); with the new field the sheet is about 6 pt taller than
+      fits a window 800 pt high, so its fields scroll by that little at the default size: fine, or should it be tighter?
+- [ ] The open list in both themes on Retina: its width, the two-line rows (name, below it phone or email small and weak), the
+      highlighted row in the accent colour, the frame around the list after Tab, the scroll bar, the last row with the plus, a
+      long name and a long search text; at 800 × 500 the list is whole inside the window.
+- [ ] Keys: open with Space, type, ↓ ↑ (down to the last row with the plus), Enter, Escape, Tab through and out; a name nobody has
+      and Enter opens the customer sheet; after picking, Enter opens the list again and does not
+      save the sheet. With some hundred customers the list follows the typing without lag.
+- [ ] "Neuer Kunde …" with and without a search text: the customer sheet above the entry sheet (two backdrops: dark enough, not
+      too dark?), save and cancel; the new customer is selected, the typed title and note are still there.
+- [ ] Decide: Enter twice on a name nobody has saves the customer at once, with nothing but the name (the first Enter opens the sheet
+      with the name, the second saves). Welcome as the fast way, or should the second Enter not count?
+- [ ] VoiceOver: the picker's button ("Kunde, …"), the rows (name and phone or email), the last row. Moving the highlight with the
+      arrows is not announced while the search field has the focus: is that a problem?
+- [ ] In the delete dialog of an entry or a customer press Escape, then, after a moment, Enter: the dialog opens again and nothing
+      is saved. Hold Escape there: only the dialog closes. Hold Enter on "Neuer Kunde …": the cursor stays in the name.
+- [ ] Entries without a title show the customer's name in the day, week and month views and in the overlap warning.
+
 ## 2026-12-16 — Customers page, customer sheet, delete (customers and bookings round, P5)
 
 - [ ] The Customers page on the Mac at 1200 × 800 and at about 800 pt wide, German and English, both themes: the sidebar row
