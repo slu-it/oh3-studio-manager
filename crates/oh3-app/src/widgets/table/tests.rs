@@ -7,7 +7,7 @@ use crate::style::{CARD_CORNER, HIGHLIGHT_CORNER, HIGHLIGHT_INSET, sidebar_fill}
 use crate::test_support::{click_button, filled, filled_rects, has, pointer_button, press, shapes};
 use Direction::{Ascending, Descending};
 use egui::accesskit::Role;
-use egui::{Color32, Rect, pos2, vec2};
+use egui::{Color32, Rangef, Rect, pos2, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use egui_phosphor::regular::{CARET_DOWN, CARET_UP, CHECK};
@@ -39,6 +39,8 @@ const NARROW: f32 = 472.0;
 const HEIGHT: f32 = 400.0;
 
 /// What the test page shows and what the user did with its table.
+// Independent switches of one test page, not the states of a machine.
+#[allow(clippy::struct_excessive_bools)]
 struct State {
     rows: usize,
     /// The records shown, when they are not the numbers from 0 to `rows`.
@@ -48,6 +50,8 @@ struct State {
     row_actions: bool,
     /// Replaces the name in row 0.
     name: Option<String>,
+    /// Makes the state column one of icons alone, its title in the middle.
+    icon_only: bool,
     weak: bool,
     /// Replaces the title of the phone column.
     title: Option<&'static str>,
@@ -78,6 +82,7 @@ impl Default for State {
             listing: 0,
             row_actions: true,
             name: None,
+            icon_only: false,
             weak: false,
             title: None,
             id: "people",
@@ -98,6 +103,7 @@ fn columns() -> [Column<char>; 4] {
         width,
         rank,
         sortable: key != 's',
+        centered: false,
     };
     let share = |min| Width::Share { weight: 1.0, min };
     [
@@ -126,6 +132,11 @@ fn cell(state: &State, row: usize, column: char) -> Cell {
         'p' => format!("0{row}"),
         _ => "since May".to_owned(),
     };
+    let text = if column == 's' && state.icon_only {
+        String::new()
+    } else {
+        text
+    };
     Cell {
         text,
         icon: (column == 's').then(|| Icon {
@@ -146,6 +157,7 @@ fn page(ui: &mut egui::Ui, state: &mut State) {
     }
     state.area = ui.available_rect_before_wrap();
     let mut columns = columns();
+    columns[3].centered = state.icon_only;
     if let Some(title) = state.title {
         columns[2].title = title.to_owned();
     }

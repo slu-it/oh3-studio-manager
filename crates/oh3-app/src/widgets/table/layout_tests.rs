@@ -10,6 +10,7 @@ fn column(key: char, width: Width, rank: u8) -> Column<char> {
         width,
         rank,
         sortable: true,
+        centered: false,
     }
 }
 

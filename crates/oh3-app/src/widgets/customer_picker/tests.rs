@@ -147,7 +147,7 @@ pub(super) fn opened(locale: &str, fixture: Fixture) -> Harness<'static, Fixture
 
 /// The names of the rows in the popup from top to bottom, the one that adds a customer last.
 pub(super) fn rows(harness: &Harness<'static, Fixture>) -> Vec<String> {
-    let clear = [t!("customer.search_clear")];
+    let clear = [t!("table.search_clear")];
     let mut names: Vec<String> = buttons(harness).into_iter().map(|(name, _)| name).collect();
     names.remove(0);
     names.retain(|name| !clear.contains(&name.as_str().into()));

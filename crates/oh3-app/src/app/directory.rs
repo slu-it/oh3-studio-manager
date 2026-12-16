@@ -13,6 +13,8 @@ pub(crate) struct Directory {
     customers_generation: u64,
     customer_at: HashMap<CustomerId, usize>,
     bookings: Vec<BookingSummary>,
+    /// How many booking lists arrived, as `customers_generation` counts.
+    bookings_generation: u64,
     booking_at: HashMap<BookingId, usize>,
 }
 
@@ -28,6 +30,7 @@ impl Directory {
     pub(super) fn set_bookings(&mut self, bookings: Vec<BookingSummary>) {
         self.booking_at = places(bookings.iter().map(|summary| summary.booking.id));
         self.bookings = bookings;
+        self.bookings_generation += 1;
     }
 }
 
@@ -44,6 +47,12 @@ impl Directory {
     #[cfg(test)]
     pub(crate) fn replace_customers(&mut self, customers: Vec<Customer>) {
         self.set_customers(customers);
+    }
+
+    /// Replaces all bookings, as the next list from the worker does (view tests).
+    #[cfg(test)]
+    pub(crate) fn replace_bookings(&mut self, bookings: Vec<BookingSummary>) {
+        self.set_bookings(bookings);
     }
 
     /// A directory of `customers` and `bookings` (view tests).
@@ -81,12 +90,13 @@ impl Directory {
     }
 
     /// All bookings as the worker sent them, cancelled ones included, archived ones not.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the bookings page, which lists them, follows")
-    )]
     pub(crate) fn bookings(&self) -> &[BookingSummary] {
         &self.bookings
+    }
+
+    /// Which booking list this is: it differs after every list the worker sent, equal lists included.
+    pub(crate) fn bookings_generation(&self) -> u64 {
+        self.bookings_generation
     }
 
     /// The booking `id` with the summary of its entries; `None` for an archived one.

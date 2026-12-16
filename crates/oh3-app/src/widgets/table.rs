@@ -41,6 +41,8 @@ pub(crate) struct Column<C> {
     pub(crate) rank: u8,
     /// Whether a click on the title asks to sort by the column.
     pub(crate) sortable: bool,
+    /// Whether the title (with its caret) stands in the middle of the column, over a cell that is an icon alone.
+    pub(crate) centered: bool,
 }
 
 /// How wide a column is, in points, the padding of its cells included.
@@ -336,9 +338,19 @@ fn title<C: Hash + Debug>(ui: &egui::Ui, column: &Column<C>, direction: Option<D
         };
         WidgetText::from(caret).into_galley(ui, None, f32::INFINITY, TextStyle::Small)
     });
-    if let Some(caret) = &caret {
-        rect.max.x -= TABLE_CARET_GAP + caret.size().x;
+    let caret_width = caret.as_ref().map_or(0.0, |caret| TABLE_CARET_GAP + caret.size().x);
+    if column.centered {
+        // The title and its caret as a group in the middle of the cell, as far as they fit.
+        let natural = WidgetText::from(&column.title).into_galley(
+            ui,
+            Some(TextWrapMode::Extend),
+            f32::INFINITY,
+            TextStyle::Button,
+        );
+        let spare = rect.width() - natural.size().x - caret_width;
+        rect.min.x += (spare / 2.0).max(0.0);
     }
+    rect.max.x -= caret_width;
     let end = text_line(ui, id.with("text"), &column.title, color, rect);
     if let Some(caret) = caret {
         let top = rect.center().y - caret.size().y / 2.0;

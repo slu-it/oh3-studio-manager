@@ -66,6 +66,14 @@ fn name(cells: &[Cell]) -> String {
 /// `cell` over `rect`, in `color`: its icon, if it has one, and its text.
 fn paint_cell(ui: &egui::Ui, id: Id, cell: &Cell, color: Color32, rect: Rect) {
     let mut rect = rect.shrink2(vec2(TABLE_CELL_PADDING, 0.0));
+    if let Some(icon) = cell.icon.as_ref().filter(|_| cell.text.is_empty()) {
+        // An icon alone stands in the middle of its cell and says its name on hover.
+        let font = TextStyle::Button.resolve(ui.style());
+        ui.painter()
+            .text(rect.center(), Align2::CENTER_CENTER, icon.glyph, font, color);
+        ui.interact(rect, id, Sense::hover()).on_hover_text(&icon.name);
+        return;
+    }
     if let Some(icon) = &cell.icon {
         let (center, text_left) = leading_slot(ui, rect.left(), rect.center().y);
         let font = TextStyle::Button.resolve(ui.style());

@@ -75,6 +75,19 @@ pub(crate) fn day_header(date: Date) -> String {
     .into_owned()
 }
 
+/// A day in a table's column: "Mi., 16.12.2026" / "Wed 16 Dec 2026".
+pub(crate) fn table_day(date: Date) -> String {
+    t!(
+        "calendar.day_table",
+        weekday = weekday_short(date.weekday()),
+        day = date.day(),
+        month = date.month(),
+        month_name = month_short(date.month()),
+        year = date.year()
+    )
+    .into_owned()
+}
+
 /// The hour on the time axis: "09:00".
 pub(crate) fn hour_label(hour: u8) -> String {
     format!("{hour:02}:00")

@@ -7,5 +7,6 @@ pub(crate) mod month_picker;
 pub(crate) mod ordered_list;
 pub(crate) mod search_field;
 pub(crate) mod segmented;
+pub(crate) mod status_dropdown;
 pub(crate) mod swatches;
 pub(crate) mod table;

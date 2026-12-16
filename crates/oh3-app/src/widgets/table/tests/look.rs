@@ -379,3 +379,73 @@ fn eight_rows_that_fit_leave_no_room_for_a_scroll_bar(#[case] body_height: f32) 
     assert_eq!(cards(&harness)[0].0.right(), area.right());
     assert_eq!(scroll_bars(&harness), []);
 }
+
+/// The wide table with one row whose state column is an icon alone, and where that column is.
+fn icon_only() -> (Harness<'static, State>, Rangef) {
+    let harness = table(
+        WIDE,
+        State {
+            rows: 1,
+            icon_only: true,
+            ..State::default()
+        },
+    );
+    let (_, x) = layout(WIDE, &columns(), true)
+        .into_iter()
+        .find(|(key, _)| *key == 's')
+        .expect("the state column");
+    (harness, x)
+}
+
+#[test]
+fn an_icon_alone_stands_in_the_middle_of_its_cell_under_the_title_in_the_middle_of_the_column() {
+    let (harness, x) = icon_only();
+
+    let middle = harness.state().area.left() + x.center();
+    let icon = the_painted(&harness, CHECK);
+    let title = the_painted(&harness, "State");
+    assert!((icon.rect.center().x - middle).abs() < 1.0, "{icon:?} in {x:?}");
+    assert!((title.rect.center().x - middle).abs() < 1.0, "{title:?} in {x:?}");
+}
+
+#[test]
+fn the_name_of_an_icon_alone_is_in_the_rows_accessible_name_and_shows_on_hover() {
+    let (mut harness, x) = icon_only();
+
+    harness.get_by_role_and_label(Role::Button, "Name 0, mail0@example.com, 00, active");
+    let area = harness.state().area;
+    harness.hover_at(pos2(area.left() + x.center(), area.top() + 44.0 + 24.0));
+    harness.run_steps(8); // a tooltip waits until the pointer rests
+
+    assert_eq!(painted(&harness, "active").len(), 1, "the hover text");
+}
+
+#[test]
+fn the_caret_of_a_title_in_the_middle_stays_inside_its_column_with_the_title() {
+    let mut harness = table(
+        WIDE,
+        State {
+            rows: 1,
+            icon_only: true,
+            sort: Sort {
+                column: 's',
+                direction: Ascending,
+            },
+            ..State::default()
+        },
+    );
+    harness.run();
+
+    let (_, x) = layout(WIDE, &columns(), true)
+        .into_iter()
+        .find(|(key, _)| *key == 's')
+        .unwrap();
+    let area = harness.state().area;
+    let title = the_painted(&harness, "State");
+    let caret = the_painted(&harness, CARET_UP);
+    let middle = area.left() + x.center();
+    assert!(
+        (f32::midpoint(title.rect.left(), caret.rect.right()) - middle).abs() < 1.0,
+        "{title:?} {caret:?}"
+    );
+}

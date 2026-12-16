@@ -6,7 +6,6 @@ use oh3_core::BookingStatus;
 use rust_i18n::t;
 
 /// The icon font's glyph for `status`.
-#[cfg_attr(not(test), expect(dead_code, reason = "the bookings page uses it next"))]
 pub(crate) fn glyph(status: BookingStatus) -> &'static str {
     match status {
         BookingStatus::Requested => QUESTION,
@@ -18,7 +17,6 @@ pub(crate) fn glyph(status: BookingStatus) -> &'static str {
 }
 
 /// The name of `status` in the current language, which a screen reader says for the icon.
-#[cfg_attr(not(test), expect(dead_code, reason = "the bookings page uses it next"))]
 pub(crate) fn name(status: BookingStatus) -> String {
     match status {
         BookingStatus::Requested => t!("booking.status.requested"),

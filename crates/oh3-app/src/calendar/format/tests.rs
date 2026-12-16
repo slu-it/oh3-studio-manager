@@ -56,6 +56,18 @@ fn the_column_header_is_the_short_day(#[case] locale: &str, #[case] day: Date, #
 }
 
 #[rstest]
+#[case::german("de", date(2026, 12, 16), "Mi., 16.12.2026")]
+#[case::english("en", date(2026, 12, 16), "Wed 16 Dec 2026")]
+#[case::german_first_of_june("de", date(2027, 6, 1), "Di., 1.6.2027")]
+#[case::english_first_of_june("en", date(2027, 6, 1), "Tue 1 Jun 2027")]
+#[case::german_sunday("de", date(2027, 3, 7), "So., 7.3.2027")]
+fn a_table_shows_the_day_short(#[case] locale: &str, #[case] day: Date, #[case] expected: &str) {
+    rust_i18n::set_locale(locale);
+
+    assert_eq!(table_day(day), expected);
+}
+
+#[rstest]
 #[case::german("de")]
 #[case::english("en")]
 fn every_weekday_has_its_long_and_short_name(#[case] locale: &str) {

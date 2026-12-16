@@ -1,8 +1,263 @@
 //! The Bookings page: the bookings in a sortable table, by period, status and search.
 
+use egui::Id;
+use jiff::Timestamp;
+use oh3_core::{BookingSummary, Studio};
 use rust_i18n::t;
 
-/// Draws the page.
-pub(crate) fn show(ui: &mut egui::Ui) {
-    super::header(ui, &t!("nav.bookings"), None, |_| {});
+use super::table_page;
+use crate::app::directory::Directory;
+use crate::booking_status;
+use crate::calendar::{format, until_next_minute};
+use crate::dialogs::Dialogs;
+use crate::widgets::list_row::hashed;
+use crate::widgets::status_dropdown::{self, Choice};
+use crate::widgets::table::{self, Cell, Icon, RowLabels, Sort, Table, Width};
+use crate::widgets::{search_field, segmented};
+use rows::{Column, Listing, Period, RowCache};
+
+/// Space left and right of the text of a period's segment.
+const SEGMENT_PADDING: f32 = 16.0;
+/// Width of the status filter: "Abgeschlossen" with its icon and the arrow.
+const STATUS_FILTER_WIDTH: f32 = 220.0;
+
+mod rows;
+mod widths;
+
+/// What the page keeps while another page is shown: the period, the status filter and the search text, the order and
+/// the rows worked out for them. The table keeps its scroll position by its own id.
+#[derive(Debug)]
+pub(crate) struct BookingsState {
+    listing: Listing,
+    sort: Sort<Column>,
+    cache: RowCache,
 }
+
+impl Default for BookingsState {
+    fn default() -> Self {
+        let listing = Listing::default();
+        Self {
+            sort: listing.period.sort(),
+            listing,
+            cache: RowCache::default(),
+        }
+    }
+}
+
+impl BookingsState {
+    /// How many times the rows were worked out.
+    #[cfg(test)]
+    pub(crate) fn computed(&self) -> u32 {
+        self.cache.computed()
+    }
+}
+
+/// The search field's id, which Cmd/Ctrl+F focuses.
+fn search_id() -> Id {
+    Id::unique("bookings_search")
+}
+
+/// The columns, in the order they show: the status as an icon alone and the date as wide as its widest text, the people
+/// as wide as their title, and the rest of the room shared by the customer, the title and the entries.
+fn columns(ctx: &egui::Context) -> [table::Column<Column>; 6] {
+    let column = |key, title: String, width, rank, centered| table::Column {
+        key,
+        title,
+        width,
+        rank,
+        sortable: true,
+        centered,
+    };
+    let title_width = |title: &str| Width::Fixed(widths::title_width(ctx, title));
+    let status = t!("booking.status_title").into_owned();
+    let people = t!("booking.people").into_owned();
+    [
+        column(Column::Status, status.clone(), title_width(&status), 0, true),
+        column(
+            Column::Date,
+            t!("booking.date").into_owned(),
+            Width::Fixed(widths::date_width(ctx)),
+            0,
+            false,
+        ),
+        column(
+            Column::Customer,
+            t!("customer.field").into_owned(),
+            Width::Share {
+                weight: 2.2,
+                min: 100.0,
+            },
+            0,
+            false,
+        ),
+        column(
+            Column::Title,
+            t!("booking.title").into_owned(),
+            Width::Share { weight: 1.6, min: 90.0 },
+            3,
+            false,
+        ),
+        column(Column::People, people.clone(), title_width(&people), 4, false),
+        column(
+            Column::Entries,
+            t!("booking.entries").into_owned(),
+            Width::Share {
+                weight: 3.2,
+                min: 150.0,
+            },
+            1,
+            false,
+        ),
+    ]
+}
+
+/// The text of a column's cell for `summary`; a cancelled booking's whole row is weak.
+fn cell(summary: &BookingSummary, column: Column, directory: &Directory, studios: &[Studio]) -> Cell {
+    let booking = &summary.booking;
+    let weak = !booking.status.occupies();
+    match column {
+        // The icon alone: its name is the row's accessible name and the hover text.
+        Column::Status => Cell {
+            text: String::new(),
+            icon: Some(Icon {
+                glyph: booking_status::glyph(booking.status),
+                name: booking_status::name(booking.status),
+            }),
+            weak,
+        },
+        Column::Date => Cell {
+            text: format::table_day(booking.day),
+            weak,
+            ..Cell::default()
+        },
+        Column::Customer => Cell {
+            text: rows::customer_text(directory, summary),
+            weak,
+            ..Cell::default()
+        },
+        Column::Title => Cell {
+            text: booking.details.title().to_owned(),
+            weak,
+            ..Cell::default()
+        },
+        Column::People => Cell {
+            text: booking.details.people().map_or_default(|people| people.to_string()),
+            weak,
+            ..Cell::default()
+        },
+        Column::Entries => match rows::entries_text(&summary.entries, booking.day, studios) {
+            Some(text) => Cell {
+                text,
+                weak,
+                ..Cell::default()
+            },
+            None => Cell {
+                text: t!("booking.no_entries").into_owned(),
+                weak: true,
+                ..Cell::default()
+            },
+        },
+    }
+}
+
+/// What the table says when it has no rows: nothing found for a search or a status, else what the period lacks.
+fn empty_text(listing: &Listing) -> String {
+    if listing.status.is_some() || !listing.query.trim().is_empty() {
+        return t!("table.no_match").into_owned();
+    }
+    match listing.period {
+        Period::Upcoming => t!("booking.empty_upcoming"),
+        Period::Past => t!("booking.empty_past"),
+        Period::All => t!("booking.empty"),
+    }
+    .into_owned()
+}
+
+/// The accessible names of a row's pencil and trash: the booking by its customer and day.
+fn labels(summary: &BookingSummary, directory: &Directory) -> RowLabels {
+    let customer = rows::customer_text(directory, summary);
+    let date = format::day_label(summary.booking.day);
+    RowLabels {
+        edit: t!("booking.edit_label", customer = customer, date = date).into_owned(),
+        delete: t!("booking.delete_label", customer = customer, date = date).into_owned(),
+    }
+}
+
+/// The period control and the status filter, side by side; in a narrow window the filter wraps below the control.
+fn controls(ui: &mut egui::Ui, listing: &mut Listing, sort: &mut Sort<Column>) {
+    ui.horizontal_wrapped(|ui| {
+        let options = [
+            (Period::Upcoming, t!("booking.upcoming").into_owned()),
+            (Period::Past, t!("booking.past").into_owned()),
+            (Period::All, t!("booking.all").into_owned()),
+        ];
+        let mut period = listing.period;
+        if segmented::show_fitted(ui, "period", &options, &mut period, SEGMENT_PADDING) {
+            listing.period = period;
+            *sort = period.sort();
+        }
+        let filter = (Id::unique("bookings_status"), STATUS_FILTER_WIDTH);
+        if let Some(status) = status_dropdown::show(ui, filter, None, listing.status, Some(&t!("booking.all_statuses")))
+        {
+            listing.status = match status {
+                Choice::Any => None,
+                Choice::Status(status) => Some(status),
+            };
+        }
+    });
+}
+
+/// Draws the page.
+pub(crate) fn show(
+    ui: &mut egui::Ui,
+    state: &mut BookingsState,
+    directory: &Directory,
+    studios: &[Studio],
+    dialogs: &mut Dialogs,
+    now: Timestamp,
+) {
+    table_page::keys(ui, dialogs, search_id());
+    super::header(ui, &t!("nav.bookings"), None, |ui| {
+        table_page::new_button(ui, &t!("booking.new"));
+    });
+    let BookingsState { listing, sort, cache } = state;
+    controls(ui, listing, sort);
+    ui.add_space(ui.spacing().item_spacing.y);
+    search_field::show(
+        ui,
+        search_id(),
+        &t!("booking.search_hint"),
+        &t!("table.search_clear"),
+        &mut listing.query,
+    );
+    ui.add_space(ui.spacing().item_spacing.y);
+    // Today follows the clock: a frame a minute at the latest, so that the lists move on at midnight.
+    ui.ctx().request_repaint_after(until_next_minute(now));
+    let today = oh3_core::local(now).0;
+    let bookings = directory.bookings();
+    let rows = cache.rows(directory, today, listing, *sort);
+    let booking = |row: usize| -> &BookingSummary { &bookings[rows[row]] };
+    let empty = empty_text(listing);
+    let columns = columns(ui.ctx());
+    let outcome = table::show(
+        ui,
+        &Table {
+            id: "bookings",
+            columns: &columns,
+            sort: *sort,
+            listing: hashed(&*listing),
+            rows: rows.len(),
+            empty: &empty,
+            row_actions: true,
+        },
+        |row| booking(row).booking.id,
+        |row, column| cell(booking(row), column, directory, studios),
+        |row| labels(booking(row), directory),
+    );
+    if let Some(next) = outcome.sort {
+        *sort = next;
+    }
+}
+
+#[cfg(test)]
+mod tests;

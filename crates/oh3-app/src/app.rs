@@ -8,6 +8,7 @@ use rust_i18n::t;
 use self::directory::Directory;
 use crate::dialogs::{Dialogs, Known};
 use crate::pages::PageContext;
+use crate::pages::bookings::BookingsState;
 use crate::pages::customers::CustomersState;
 use crate::settings::{self, Settings};
 use crate::startup::Startup;
@@ -55,6 +56,8 @@ pub(crate) struct OH3App {
     settings: Settings,
     /// The OS language, resolved once at startup: what the language choice "System" means.
     os_language: Language,
+    /// The Bookings page's period, filter, search text, order and rows, kept while another page is shown.
+    bookings_state: BookingsState,
     /// The Customers page's search text, order and rows, kept while another page is shown.
     customers_state: CustomersState,
     /// The Overview's calendar and the studio pages' (one for all), sharing only the date.
@@ -126,6 +129,7 @@ impl OH3App {
             last_error: None,
             dialogs: Dialogs::default(),
             navigation: Navigation::default(),
+            bookings_state: BookingsState::default(),
             customers_state: CustomersState::default(),
             settings,
             os_language,
@@ -156,6 +160,12 @@ impl OH3App {
     #[cfg(test)]
     pub(crate) fn entries(&self) -> &[CalendarEntry] {
         &self.entries
+    }
+
+    /// The Bookings page's state.
+    #[cfg(test)]
+    pub(crate) fn bookings_state(&self) -> &BookingsState {
+        &self.bookings_state
     }
 
     /// The Customers page's state.
@@ -235,6 +245,7 @@ impl OH3App {
                             dialogs: &mut self.dialogs,
                             reordered: None,
                             reordered_types: None,
+                            bookings: &mut self.bookings_state,
                             customers: &mut self.customers_state,
                             calendars: &mut self.calendars,
                             now,

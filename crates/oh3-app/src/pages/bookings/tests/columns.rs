@@ -1,0 +1,137 @@
+//! The widths of the columns: an icon alone for the status, a date that is never cut, and the room that is left for the
+//! customer, the title and the entries.
+
+use super::super::widths;
+use super::*;
+use crate::booking_status;
+use crate::test_support::shapes;
+
+/// The painted texts equal to `text`, each with whether it was cut.
+fn painted(harness: &Harness<'static, OH3App>, text: &str) -> Vec<(egui::Rect, bool)> {
+    shapes(harness)
+        .into_iter()
+        .filter_map(|shape| match shape {
+            egui::Shape::Text(t) if t.galley.text() == text => {
+                Some((t.galley.rect.translate(t.pos.to_vec2()), t.galley.elided))
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+const DESKTOP: egui::Vec2 = vec2(1200.0, 800.0);
+
+#[test]
+fn the_status_cell_is_the_icon_alone_and_its_name_is_in_the_rows_name_and_on_hover() {
+    let (mut harness, _worker) = page_at("de", DESKTOP, bookings());
+
+    assert_eq!(painted(&harness, booking_status::glyph(Confirmed)).len(), 1, "the icon");
+    assert_eq!(painted(&harness, "Bestätigt"), [], "the name as a text of the cell");
+    harness.get_by_role_and_label(Role::Button, HOCHZEIT);
+    let icon = painted(&harness, booking_status::glyph(Confirmed))[0].0;
+    harness.hover_at(icon.center());
+    harness.run_steps(8); // a tooltip waits until the pointer rests
+
+    assert_eq!(painted(&harness, "Bestätigt").len(), 1, "the hover text");
+}
+
+#[test]
+fn the_status_column_is_as_wide_as_its_title_with_the_padding_and_its_icon_is_under_the_titles_middle() {
+    let (harness, _worker) = page_at("de", DESKTOP, bookings());
+
+    let title = harness.get_by_role_and_label(Role::Button, "Status").rect();
+    assert_eq!(title.width(), widths::title_width(&harness.ctx, "Status"));
+    let icon = painted(&harness, booking_status::glyph(Confirmed))[0].0;
+    let text = painted(&harness, "Status")[0].0;
+    assert!(
+        (icon.center().x - title.center().x).abs() < 1.0,
+        "{icon:?} in {title:?}"
+    );
+    assert!(
+        (text.center().x - title.center().x).abs() < 1.0,
+        "{text:?} in {title:?}"
+    );
+}
+
+#[rstest::rstest]
+#[case::desktop(DESKTOP)]
+#[case::small(vec2(800.0, 500.0))]
+fn the_status_column_stays_in_every_window(#[case] size: egui::Vec2) {
+    let (harness, _worker) = page_at("de", size, bookings());
+
+    harness.get_by_role_and_label(Role::Button, "Status");
+    assert_ne!(painted(&harness, booking_status::glyph(Confirmed)), []);
+}
+
+#[rstest::rstest]
+#[case::german("de", "Mi., 16.12.2026")]
+#[case::english("en", "Wed 16 Dec 2026")]
+fn the_date_of_today_is_not_cut(#[case] locale: &str, #[case] text: &str) {
+    let (harness, _worker) = page_at(locale, DESKTOP, bookings());
+
+    let found = painted(&harness, text);
+    assert_eq!(found.len(), 1, "{text}");
+    assert!(!found[0].1, "{text} is cut");
+}
+
+#[rstest::rstest]
+#[case::german("de")]
+#[case::english("en")]
+fn the_date_column_fits_the_widest_date_of_the_language_and_is_no_wider_than_that(#[case] locale: &str) {
+    rust_i18n::set_locale(locale);
+    let (harness, _worker) = page_at(locale, DESKTOP, bookings());
+    let font = egui::TextStyle::Button.resolve(&harness.ctx.global_style());
+    let width = |text: &str| {
+        harness.ctx.fonts_mut(|fonts| {
+            fonts
+                .layout_no_wrap(text.to_owned(), font.clone(), egui::Color32::WHITE)
+                .size()
+                .x
+        })
+    };
+    let mut widest = 0.0f32;
+    let mut day = date(2026, 1, 1);
+    while day.year() < 2031 {
+        widest = widest.max(width(&crate::calendar::format::table_day(day)));
+        day = day.tomorrow().unwrap();
+    }
+
+    let column = widths::date_width(&harness.ctx);
+
+    assert!(column >= widest + 16.0, "{column} for {widest}");
+    assert!(column <= widest + 16.0 + 1.0, "{column} for {widest}");
+}
+
+fn long_row_customers() -> Vec<oh3_core::Customer> {
+    vec![customer(1, "Änne Özdemir", "", "")]
+}
+
+#[test]
+fn at_1200_a_name_and_an_entry_of_that_length_show_uncut() {
+    let list = vec![with_entry(
+        booked(1, 1, date(2026, 12, 16), Confirmed, "", ""),
+        1,
+        14,
+        16,
+    )];
+    let (mut harness, worker) = page_of("de", DESKTOP, list, long_row_customers());
+    worker.emit(StoreEvent::Studios(vec![studio(1, "STUDIO 1")]));
+    harness.run();
+
+    for text in ["Änne Özdemir", "STUDIO 1 14:00–16:00"] {
+        let found = painted(&harness, text);
+        assert_eq!(found.len(), 1, "{text}");
+        assert!(!found[0].1, "{text} is cut");
+    }
+}
+
+#[rstest::rstest]
+#[case::german("de", "Personen")]
+#[case::english("en", "People")]
+fn the_people_column_is_as_wide_as_its_title_needs(#[case] locale: &str, #[case] title: &str) {
+    let (harness, _worker) = page_at(locale, DESKTOP, bookings());
+
+    let button = harness.get_by_role_and_label(Role::Button, title).rect();
+    assert_eq!(button.width(), widths::title_width(&harness.ctx, title));
+    assert!(!painted(&harness, title)[0].1, "the title is cut");
+}

@@ -63,6 +63,45 @@ pub(crate) fn booking(n: u128, customer: u128, day: jiff::civil::Date) -> oh3_co
     }
 }
 
+/// The booking `n` of customer `customer` on `day` with `status`, `title` and `people` (empty: unknown), without
+/// entries. Panics on invalid data.
+pub(crate) fn booked(
+    n: u128,
+    customer: u128,
+    day: jiff::civil::Date,
+    status: oh3_core::BookingStatus,
+    title: &str,
+    people: &str,
+) -> oh3_core::BookingSummary {
+    let mut summary = booking(n, customer, day);
+    summary.booking.status = status;
+    summary.booking.details = oh3_core::BookingInfo::parse(&oh3_core::RawBooking {
+        title: title.to_owned(),
+        note: String::new(),
+        people: people.to_owned(),
+    })
+    .unwrap();
+    summary
+}
+
+/// `summary` with one more entry in the studio `studio` from `from` to `to` o'clock on its day.
+pub(crate) fn with_entry(
+    mut summary: oh3_core::BookingSummary,
+    studio: u128,
+    from: u8,
+    to: u8,
+) -> oh3_core::BookingSummary {
+    let day = summary.booking.day;
+    let time = |hour| oh3_core::at(day, oh3_core::Quarter::from_hm(hour, 0).unwrap());
+    let n = u128::try_from(summary.entries.len()).unwrap() + 1;
+    summary.entries.push(oh3_core::BookedEntry {
+        id: oh3_core::EntryId(uuid::Uuid::from_u128(n)),
+        studio: id(studio),
+        time: oh3_core::TimeRange::new(time(from), time(to)).unwrap(),
+    });
+    summary
+}
+
 /// What the worker answers a successful save of some entry with; the sheet closes whichever entry it was.
 pub(crate) fn saved_entry() -> SavedId {
     SavedId::Entry(oh3_core::EntryId(uuid::Uuid::from_u128(1)))

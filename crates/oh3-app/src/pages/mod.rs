@@ -7,6 +7,7 @@ pub(crate) mod entry_types;
 pub(crate) mod overview;
 pub(crate) mod studio_detail;
 pub(crate) mod studios;
+mod table_page;
 
 use egui::accesskit::Role;
 use jiff::Timestamp;
@@ -42,6 +43,8 @@ pub(crate) struct PageContext<'a> {
     /// Set by the Configuration page's entry types tab when the user dropped a type in a new place: the new order of
     /// all entry type ids.
     pub(crate) reordered_types: Option<Vec<EntryTypeId>>,
+    /// What the Bookings page keeps while another page is shown.
+    pub(crate) bookings: &'a mut bookings::BookingsState,
     /// What the Customers page keeps while another page is shown.
     pub(crate) customers: &'a mut customers::CustomersState,
     /// The calendars of the Overview and of the studio pages; each page draws its own.
@@ -70,7 +73,7 @@ impl<'a> PageContext<'a> {
 pub(crate) fn show(ui: &mut egui::Ui, cx: &mut PageContext<'_>) {
     match cx.navigation.page() {
         Page::Overview => overview::show(ui, cx),
-        Page::Bookings => bookings::show(ui),
+        Page::Bookings => bookings::show(ui, cx.bookings, cx.directory, cx.studios, cx.dialogs, cx.now),
         Page::Customers => customers::show(ui, cx.customers, cx.directory, cx.dialogs),
         Page::Studios => cx.reordered = self::studios::show(ui, cx.studios, cx.navigation, cx.dialogs),
         Page::Studio(id) => {

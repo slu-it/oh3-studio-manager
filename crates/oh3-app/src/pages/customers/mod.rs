@@ -1,15 +1,13 @@
 //! The Customers page: a search field over a sortable table of the customers.
 
 use egui::Id;
-use egui::accesskit::Role;
-use egui_phosphor::regular::PLUS;
 use oh3_core::Customer;
 use rust_i18n::t;
 
+use super::table_page;
 use crate::app::directory::Directory;
 use crate::customer_rows::{BY_NAME, Column, RowCache, column_text};
 use crate::dialogs::Dialogs;
-use crate::style::MIN_TOUCH;
 use crate::widgets::list_row::{RowAction, hashed};
 use crate::widgets::search_field;
 use crate::widgets::table::{self, Cell, RowLabels, Sort, Table, Width};
@@ -54,6 +52,7 @@ fn columns() -> [table::Column<Column>; 3] {
         width,
         rank,
         sortable: true,
+        centered: false,
     };
     [
         column(
@@ -78,27 +77,11 @@ fn columns() -> [table::Column<Column>; 3] {
     ]
 }
 
-/// The "New customer" button; returns whether it was clicked. Its accessible name is the text alone.
-fn new_button(ui: &mut egui::Ui) -> bool {
-    let text = t!("customer.new");
-    let button = egui::Button::new(format!("{PLUS} {text}"))
-        .wrap_mode(egui::TextWrapMode::Extend)
-        .min_size(egui::vec2(MIN_TOUCH, MIN_TOUCH));
-    let response = ui.add(button);
-    response.widget_info(|| egui::WidgetInfo::labeled(Role::Button, response.enabled(), &*text));
-    response.clicked()
-}
-
 /// Draws the page.
 pub(crate) fn show(ui: &mut egui::Ui, state: &mut CustomersState, directory: &Directory, dialogs: &mut Dialogs) {
-    // The keys belong to the sheet or dialog or popup that is open.
-    let keys = !dialogs.is_open() && !egui::Popup::is_any_open(ui.ctx());
-    let mut new_customer = keys && ui.input_mut(|input| input.consume_key(egui::Modifiers::COMMAND, egui::Key::N));
-    if keys && ui.input_mut(|input| input.consume_key(egui::Modifiers::COMMAND, egui::Key::F)) {
-        ui.memory_mut(|memory| memory.request_focus(search_id()));
-    }
+    let mut new_customer = table_page::keys(ui, dialogs, search_id());
     super::header(ui, &t!("nav.customers"), None, |ui| {
-        new_customer |= new_button(ui);
+        new_customer |= table_page::new_button(ui, &t!("customer.new"));
     });
     if new_customer {
         dialogs.open_new_customer();
@@ -108,7 +91,7 @@ pub(crate) fn show(ui: &mut egui::Ui, state: &mut CustomersState, directory: &Di
         ui,
         search_id(),
         &t!("customer.search_hint"),
-        &t!("customer.search_clear"),
+        &t!("table.search_clear"),
         query,
     );
     ui.add_space(ui.spacing().item_spacing.y);
@@ -118,7 +101,7 @@ pub(crate) fn show(ui: &mut egui::Ui, state: &mut CustomersState, directory: &Di
     let empty = if query.trim().is_empty() {
         t!("customer.empty")
     } else {
-        t!("customer.no_match")
+        t!("table.no_match")
     };
     let columns = columns();
     let outcome = table::show(

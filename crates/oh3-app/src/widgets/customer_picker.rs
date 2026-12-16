@@ -191,7 +191,7 @@ impl CustomerPicker {
             ui,
             ids.search,
             &t!("customer.search_hint"),
-            &t!("customer.search_clear"),
+            &t!("table.search_clear"),
             &mut self.query,
         );
         let customers = directory.customers();
@@ -220,7 +220,7 @@ impl CustomerPicker {
             highlighted: place,
             reveal: keys.down + keys.up > 0,
             nobody_found: if searching {
-                t!("customer.no_match")
+                t!("table.no_match")
             } else {
                 t!("customer.empty")
             },
@@ -293,6 +293,13 @@ pub(crate) fn shown_name(customer: &Customer) -> String {
     } else {
         name.to_owned()
     }
+}
+
+/// The name of `customer` as a sheet or a table shows it; "unknown" when there is none or the app does not know them.
+pub(crate) fn name_of(directory: &Directory, customer: Option<CustomerId>) -> String {
+    customer
+        .and_then(|id| directory.customer(id))
+        .map_or_else(|| t!("customer.unknown").into_owned(), shown_name)
 }
 
 #[cfg(test)]
