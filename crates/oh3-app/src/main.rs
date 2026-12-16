@@ -2,6 +2,7 @@
 
 mod app;
 mod booking_status;
+mod booking_text;
 mod calendar;
 mod customer_rows;
 mod dialogs;

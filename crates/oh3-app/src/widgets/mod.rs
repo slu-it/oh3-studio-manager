@@ -2,6 +2,7 @@
 
 pub(crate) mod banner;
 pub(crate) mod customer_picker;
+pub(crate) mod link;
 pub(crate) mod list_row;
 pub(crate) mod month_picker;
 pub(crate) mod ordered_list;

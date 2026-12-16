@@ -1,6 +1,8 @@
 //! A booking's page: its data, its entries, and the day view of all studios around them. The whole page scrolls where the
 //! window is too low for it.
 
+mod facts;
+
 use egui::{Rect, ScrollArea, Ui, UiBuilder, vec2};
 use oh3_core::{Booking, BookingId, Page};
 use rust_i18n::t;
@@ -31,6 +33,7 @@ pub(crate) fn show(ui: &mut Ui, cx: &mut PageContext<'_>, id: BookingId) {
             cx.navigation.go(Page::Bookings);
         }
         super::header(ui, &title(booking, directory), None, |_| {});
+        facts::show(ui, booking, directory, cx.dialogs);
         let left = room - (ui.cursor().top() - top);
         day_view(ui, cx, booking, left);
     });

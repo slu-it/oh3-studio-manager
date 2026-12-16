@@ -14,6 +14,7 @@ use super::Form;
 use super::ids::Ids;
 use crate::app::directory::Directory;
 use crate::booking_status;
+use crate::booking_text::people;
 use crate::dialogs::Known;
 use crate::dialogs::booking_sheet::Preset;
 use crate::style::{MIN_TOUCH, keep_focus_in_view};
@@ -81,15 +82,6 @@ fn listed<'a>(
     all.filter(|booking| booking.day == day)
         .filter(|booking| booking.status.occupies() || keep.contains(&Some(booking.id)))
         .collect()
-}
-
-/// "4 Personen" / "4 people".
-pub(super) fn people(count: u16) -> String {
-    if count == 1 {
-        t!("entry.people_one").into_owned()
-    } else {
-        t!("entry.people_many", count = count).into_owned()
-    }
 }
 
 /// A booking as the list shows it: its title if it has one, `customer`, the name of its customer, and how many people come,

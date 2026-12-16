@@ -7,15 +7,16 @@ use crate::test_support::{
     booked, booking_id, click_sidebar, coloured, customer, heading, kind, sidebar_button, with_entry,
 };
 use egui::accesskit::{Role, Toggled};
-use egui::vec2;
+use egui::{Pos2, Rect, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable};
 use jiff::Timestamp;
 use jiff::civil::{Date, date};
 use oh3_core::BookingStatus::{Confirmed, Requested};
-use oh3_core::{BookingSummary, Customer, Language, Page, StudioColor};
+use oh3_core::{BookingInfo, BookingSummary, Customer, Language, Page, RawBooking, StudioColor};
 use rstest::rstest;
 
+mod facts;
 mod navigation;
 
 /// The default window.
@@ -74,6 +75,38 @@ fn page_at(locale: &str, size: egui::Vec2, booking: BookingSummary) -> (Harness<
     harness.state_mut().go(Page::Booking(booking_id(1)));
     harness.run();
     (harness, worker)
+}
+
+/// `booking` with the note `note`.
+fn with_note(mut booking: BookingSummary, note: &str) -> BookingSummary {
+    let mut raw = RawBooking::from(&booking.booking.details);
+    note.clone_into(&mut raw.note);
+    booking.booking.details = BookingInfo::parse(&raw).unwrap();
+    booking
+}
+
+/// The rect of the node labelled `label`.
+fn rect(harness: &Harness<'static, OH3App>, label: &str) -> Rect {
+    harness.get_by_label(label).rect()
+}
+
+fn has_text(harness: &Harness<'static, OH3App>, text: &str) -> bool {
+    harness.query_by_label(text).is_some()
+}
+
+/// Scrolls by `points` (down when positive) with the mouse wheel over `at`.
+fn wheel(harness: &mut Harness<'static, OH3App>, at: Pos2, points: f32) {
+    harness.hover_at(at);
+    harness.run();
+    harness.event(egui::Event::MouseWheel {
+        unit: egui::MouseWheelUnit::Point,
+        delta: vec2(0.0, -points),
+        phase: egui::TouchPhase::Move,
+        modifiers: egui::Modifiers::NONE,
+        source: egui::MouseWheelSource::Wheel,
+    });
+    harness.run_steps(10);
+    harness.run();
 }
 
 /// Clicks the button `label` (in the window once) and runs the frames that follow.

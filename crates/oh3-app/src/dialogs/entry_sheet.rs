@@ -52,6 +52,7 @@ use super::saving::{SaveState, WaitingSheet};
 use super::sheet::PADDING;
 use super::sheet_frame::{Answer, Contents, SheetFrame, Warning};
 use super::{Known, Step};
+use crate::booking_text::people;
 use crate::widgets::customer_picker::{Choice, CustomerPicker};
 
 /// The narrowest sheet, in points, with the studio and the type side by side.
@@ -420,7 +421,7 @@ impl Form {
                 let text = self.known_booking(id, known.directory).map(|booking| {
                     let name = self.customer.name(booking.customer, known.directory);
                     match booking.details.people() {
-                        Some(count) => format!("{name} · {}", booking::people(count)),
+                        Some(count) => format!("{name} · {}", people(count)),
                         None => name,
                     }
                 });
