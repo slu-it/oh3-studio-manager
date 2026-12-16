@@ -22,6 +22,8 @@ mod sheet_frame;
 #[cfg(test)]
 mod sheet_layout_tests;
 #[cfg(test)]
+mod stacked_tests;
+#[cfg(test)]
 mod studio_sheet_tests;
 #[cfg(test)]
 mod tests;
@@ -64,13 +66,22 @@ pub(crate) struct Known<'a> {
     pub(crate) now: Timestamp,
 }
 
-/// Which modals are open. At most one of each; the window draws them above everything else.
+/// A sheet that can ask for another one above it, to add a record it then uses.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Asking {
+    Entry,
+}
+
+/// Which modals are open. At most one of each; the window draws them above everything else, in the order of `show`: a
+/// sheet opened from another one is above it.
 #[derive(Debug, Default)]
 pub(crate) struct Dialogs {
     sheet: Option<sheet::Sheet>,
     type_sheet: Option<type_sheet::TypeSheet>,
     entry_sheet: Option<entry_sheet::EntrySheet>,
     customer_sheet: Option<customer_sheet::CustomerSheet>,
+    /// The sheet below that asked for the customer sheet and gets the customer saved; `None` for a page.
+    customer_for: Option<Asking>,
     confirm: Option<confirm::ConfirmDelete>,
     /// How many sheets were opened so far.
     openings: u64,
@@ -134,9 +145,25 @@ impl Dialogs {
     /// (an earlier one, or of a sheet that is gone) changes nothing.
     pub(crate) fn saved(&mut self, save: SaveId, result: Result<SavedId, Failure>) {
         if pending(self.customer_sheet.as_ref()) == Some(save) {
+            let name = self.customer_sheet.as_ref().map(|sheet| sheet.saved_name().to_owned());
+            if let (Ok(SavedId::Customer(id)), Some(name)) = (&result, name) {
+                self.customer_added(*id, name);
+            }
             answer(&mut self.customer_sheet, result);
         } else if pending(self.entry_sheet.as_ref()) == Some(save) {
             answer(&mut self.entry_sheet, result);
+        }
+    }
+
+    /// Hands the customer just saved as `id` with the name `name` to the sheet that asked for the customer sheet, if one did.
+    fn customer_added(&mut self, id: CustomerId, name: String) {
+        match self.customer_for {
+            Some(Asking::Entry) => {
+                if let Some(sheet) = &mut self.entry_sheet {
+                    sheet.customer_added(id, name);
+                }
+            }
+            None => {}
         }
     }
 
@@ -152,17 +179,21 @@ impl Dialogs {
 
     /// Opens the sheet for a new customer.
     pub(crate) fn open_new_customer(&mut self) {
-        self.open_customer(None);
+        self.add_customer(String::new(), None);
     }
 
     /// Opens the sheet to edit `customer`.
     pub(crate) fn open_edit_customer(&mut self, customer: &Customer) {
-        self.open_customer(Some(customer.clone()));
+        self.openings += 1;
+        self.customer_for = None;
+        self.customer_sheet = Some(customer_sheet::CustomerSheet::edit(customer.clone(), self.openings));
     }
 
-    fn open_customer(&mut self, editing: Option<Customer>) {
+    /// Opens the sheet for a new customer named `name`, above the sheet `asking` if one asks.
+    fn add_customer(&mut self, name: String, asking: Option<Asking>) {
         self.openings += 1;
-        self.customer_sheet = Some(customer_sheet::CustomerSheet::new(editing, self.openings));
+        self.customer_for = asking;
+        self.customer_sheet = Some(customer_sheet::CustomerSheet::add(name, self.openings));
     }
 
     /// Opens a customer sheet whose save, sent at `now`, waits for its answer, and returns the attempt: a second sheet
@@ -274,9 +305,12 @@ impl Dialogs {
             }
         }
         if let Some(sheet) = &mut self.entry_sheet {
-            let step = sheet.show(ctx, known, self.confirm.is_some());
+            // Every layer that can be above it counts.
+            let blocked = self.customer_sheet.is_some() || self.confirm.is_some();
+            let step = sheet.show(ctx, known, blocked);
             let request = sheet.take_delete();
             let save = sheet.take_save();
+            let new_customer = sheet.take_new_customer();
             if let Step::Close(command) = step {
                 self.entry_sheet = None;
                 if let Some(command) = command {
@@ -292,6 +326,9 @@ impl Dialogs {
             }
             if let Some(request) = request {
                 self.ask_delete_entry(request);
+            }
+            if let Some(name) = new_customer {
+                self.add_customer(name, Some(Asking::Entry));
             }
         }
         if let Some(sheet) = &mut self.customer_sheet {
@@ -341,12 +378,17 @@ fn next_save(saves: &mut u64) -> SaveId {
 }
 
 /// Whether the user pressed Escape for this modal, which is the only way a modal closes besides its buttons: a click
-/// on the backdrop (`ModalResponse::backdrop_response`) is ignored, so text typed is not lost by a stray click.
+/// on the backdrop (`ModalResponse::backdrop_response`) is ignored, so text typed is not lost by a stray click. Only a
+/// first press counts: the repeats of a held key would close the sheet below next.
+///
+/// A modal that can have another layer above it must ask for that first: in the frame after the layer opened, egui still
+/// calls the lower modal the top one.
 ///
 /// Measured in a kittest: a focused single-line `TextEdit` does not consume Escape (so the modal sees it), and Enter in it
 /// ends its focus (`lost_focus`) with the key still readable as pressed, so the same frame can act on both.
 fn escape_pressed<T>(ctx: &egui::Context, modal: &egui::ModalResponse<T>) -> bool {
     modal.is_top_modal
         && !modal.any_popup_open
+        && ctx.input(|input| enter::first_press(input, egui::Key::Escape))
         && ctx.input_mut(|input| input.consume_key(egui::Modifiers::NONE, egui::Key::Escape))
 }

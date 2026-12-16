@@ -30,7 +30,7 @@ pub(crate) fn studio(n: u128, text: &str) -> Studio {
 }
 
 /// A fixed customer id made from a small number.
-pub(crate) fn customer_id(n: u128) -> oh3_core::CustomerId {
+pub(crate) const fn customer_id(n: u128) -> oh3_core::CustomerId {
     oh3_core::CustomerId(uuid::Uuid::from_u128(n))
 }
 
@@ -46,6 +46,20 @@ pub(crate) fn customer(n: u128, name: &str, email: &str, phone: &str) -> oh3_cor
         id: customer_id(n),
         details: oh3_core::CustomerDetails::parse(&raw).unwrap(),
         archived: false,
+    }
+}
+
+/// The confirmed booking with the fixed id `n` of the customer with the fixed id `customer` on `day`, without entries.
+pub(crate) fn booking(n: u128, customer: u128, day: jiff::civil::Date) -> oh3_core::BookingSummary {
+    oh3_core::BookingSummary {
+        booking: oh3_core::Booking {
+            id: oh3_core::BookingId(uuid::Uuid::from_u128(n)),
+            customer: customer_id(customer),
+            day,
+            status: oh3_core::BookingStatus::Confirmed,
+            details: oh3_core::BookingInfo::default(),
+        },
+        entries: Vec::new(),
     }
 }
 

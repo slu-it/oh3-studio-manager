@@ -125,8 +125,8 @@ pub(in crate::dialogs) fn has_text(harness: &Harness<'static, Fixture>, text: &s
     harness.query_by_label(text).is_some()
 }
 
-const LABELS_DE: [&str; 6] = ["Studio", "Terminart", "Datum", "Beginn", "Ende", "Titel"];
-const LABELS_EN: [&str; 6] = ["Studio", "Entry type", "Date", "Start", "End", "Title"];
+const LABELS_DE: [&str; 7] = ["Studio", "Terminart", "Datum", "Beginn", "Ende", "Kunde", "Titel"];
+const LABELS_EN: [&str; 7] = ["Studio", "Entry type", "Date", "Start", "End", "Customer", "Title"];
 
 #[rstest]
 #[case::german("de", "Neuer Termin", LABELS_DE, "Notiz", "Ohne Terminart")]
@@ -134,7 +134,7 @@ const LABELS_EN: [&str; 6] = ["Studio", "Entry type", "Date", "Start", "End", "T
 fn a_new_sheet_shows_its_title_and_its_fields_top_to_bottom_with_labels_above(
     #[case] locale: &str,
     #[case] title: &str,
-    #[case] labels: [&str; 6],
+    #[case] labels: [&str; 7],
     #[case] note: &str,
     #[case] no_kind: &str,
 ) {

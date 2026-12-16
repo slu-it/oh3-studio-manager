@@ -65,6 +65,7 @@ fn saving_sends_the_command_once_and_keeps_the_sheet_open_with_what_was_typed() 
 #[case::a_field(Role::TextInput, "Titel")]
 #[case::a_dropdown(Role::ComboBox, "Studio")]
 #[case::the_date_button(Role::Button, DAY_BUTTON)]
+#[case::the_customer(Role::Button, "Kunde, Kein Kunde")]
 #[case::cancel(Role::Button, "Abbrechen")]
 #[case::save(Role::Button, "Speichern")]
 fn everything_is_locked_while_saving(#[case] role: Role, #[case] label: &str) {

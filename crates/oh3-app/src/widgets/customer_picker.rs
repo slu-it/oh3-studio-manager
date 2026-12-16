@@ -3,11 +3,13 @@
 
 mod list;
 
+use std::cell::Cell;
+
 use egui::accesskit::Role;
 use egui::{
-    Button, Frame, Id, Key, Modifiers, Popup, PopupCloseBehavior, Response, Sense, Ui, UiBuilder, WidgetInfo, vec2,
+    Atom, Button, Frame, Id, Key, Modifiers, Popup, PopupCloseBehavior, Rect, Response, Sense, Shape, Ui, UiBuilder,
+    Vec2, WidgetInfo, vec2,
 };
-use egui_phosphor::regular::CARET_DOWN;
 use oh3_core::{Customer, CustomerId};
 use rust_i18n::t;
 
@@ -39,8 +41,12 @@ pub(crate) struct CustomerPicker {
     found: RowCache,
     /// The row the arrow keys moved to, which Enter picks.
     highlighted: Option<Row>,
+    /// Whether the last frame found no customer.
+    unmatched: bool,
     /// The customer added last from here, and the name given: the list of customers may come later or not at all.
     added: Option<(CustomerId, String)>,
+    /// The id of the button as it was last drawn.
+    button: Option<Id>,
 }
 
 /// The keys pressed for the list in one frame.
@@ -93,6 +99,11 @@ impl CustomerPicker {
         self.added = Some((id, name));
     }
 
+    /// The id of the button, once it was drawn: what opens a sheet for [`Choice::New`], so it gets the focus back.
+    pub(crate) fn button(&self) -> Option<Id> {
+        self.button
+    }
+
     /// Draws the picker with the id `id`: a button as wide as the row, showing the customer `selected`. Without one it
     /// says that there is none, or, if a customer is `required`, that one is to be chosen. Returns what the user chose.
     pub(crate) fn show(
@@ -105,6 +116,7 @@ impl CustomerPicker {
     ) -> Option<Choice> {
         let ids = Ids::of(id);
         let button = button(ui, id, &self.text(selected, required, directory));
+        self.button = Some(button.id);
         if button.clicked() {
             self.query.clear();
             self.highlighted = None;
@@ -117,7 +129,12 @@ impl CustomerPicker {
             .close_behavior(PopupCloseBehavior::CloseOnClickOutside)
             .show(|ui| {
                 ui.set_width(width);
-                choice = self.contents(ui, ids, required, directory, !was_open);
+                // An area of its own, though the list fits: it keeps the scrolling to a control that gets the focus from the
+                // area around the button, where the list is not.
+                choice = egui::ScrollArea::vertical()
+                    .id_salt("popup")
+                    .show(ui, |ui| self.contents(ui, ids, required, directory, !was_open))
+                    .inner;
                 let focused = ui.memory(egui::Memory::focused);
                 // Chosen, or Tab went on to another control, which the list may cover.
                 if choice.is_some() || was_open && !ids.keep(focused) {
@@ -185,7 +202,10 @@ impl CustomerPicker {
             found: self.found.rows(generation, customers, &self.query, BY_NAME),
         };
         let searching = !self.query.trim().is_empty();
-        if search.changed() {
+        // The row that adds a customer is highlighted for want of a match: not any more once the list brings one.
+        let matched = self.unmatched && !rows.found.is_empty() && self.highlighted == Some(Row::Add);
+        self.unmatched = rows.found.is_empty();
+        if search.changed() || matched {
             self.highlighted = rows.first_found().filter(|_| searching);
         }
         let place = self.highlighted.and_then(|row| rows.place(row));
@@ -206,21 +226,21 @@ impl CustomerPicker {
             },
         };
         let clicked = list.show(ui);
-        let picked = clicked.or(self.highlighted.filter(|_| keys.enter));
         let (row, _) = ui.allocate_exact_size(vec2(ui.available_width(), MIN_TOUCH), Sense::hover());
         let query = self.query.trim();
-        let label = if query.is_empty() {
-            t!("customer.add")
-        } else {
+        let label = if searching {
             t!("customer.add_named", query = query)
+        } else {
+            t!("customer.add")
         };
-        let add = add_row(ui, ids.add, row, &label);
-        if add.clicked() {
-            return Some(Choice::New(query.to_owned()));
-        }
-        picked.map(|row| match row {
+        let chosen = self.highlighted == Some(Row::Add);
+        let add = add_row(ui, ids.add, row, &label, chosen);
+        add.widget_info(|| WidgetInfo::selected(Role::Button, ui.is_enabled(), chosen, &label));
+        let picked = add.clicked().then_some(Row::Add).or(clicked);
+        picked.or(self.highlighted.filter(|_| keys.enter)).map(|row| match row {
             Row::Nobody => Choice::Picked(None),
             Row::Customer(id) => Choice::Picked(Some(id)),
+            Row::Add => Choice::New(query.to_owned()),
         })
     }
 }
@@ -232,12 +252,37 @@ fn button(ui: &mut Ui, id: Id, text: &str) -> Response {
     let button = ui
         .scope_builder(UiBuilder::new().scope_id(id), |ui| {
             let size = vec2(ui.available_width(), MIN_TOUCH);
-            ui.add(Button::new(text).right_text(CARET_DOWN).truncate().min_size(size))
+            // Painted below, when the button's state is known.
+            let room = Cell::new(Rect::NOTHING);
+            let arrow = Atom::paint(Vec2::splat(ui.spacing().icon_width), |_, args| room.set(args.rect));
+            let button = ui.add(Button::new(text).right_text(arrow).truncate().min_size(size));
+            paint_arrow(ui, &button, room.get());
+            button
         })
         .inner;
     button.widget_info(|| WidgetInfo::labeled(Role::Button, button.enabled(), t!("customer.picker", name = text)));
     keep_focus_in_view(&button);
     button
+}
+
+/// The arrow of egui's dropdowns, which stand next to the picker, in the `room` the button has for it. egui keeps its own
+/// to itself (`paint_default_icon` in egui 0.38).
+fn paint_arrow(ui: &Ui, button: &Response, room: Rect) {
+    // The button does not lay out what it shows while it is scrolled out of view.
+    if !room.is_finite() {
+        return;
+    }
+    let open = Popup::is_id_open(ui.ctx(), Popup::default_response_id(button));
+    let visuals = if open {
+        &ui.visuals().widgets.open
+    } else {
+        ui.style().interact(button)
+    };
+    let room = room.expand(visuals.expansion);
+    let size = vec2(room.width() * 0.7, room.height() * 0.45);
+    let rect = Rect::from_center_size(room.center(), size);
+    ui.painter()
+        .add(Shape::rotated_triangle(rect, 0.0, visuals.fg_stroke.color));
 }
 
 /// The customer's name as a sheet shows it: marked if the customer was deleted.

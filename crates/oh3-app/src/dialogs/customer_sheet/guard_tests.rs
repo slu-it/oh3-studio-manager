@@ -78,6 +78,22 @@ fn undo_in_one_customer_sheet_does_not_bring_back_text_of_an_earlier_one() {
 }
 
 #[test]
+fn undo_in_a_new_customers_sheet_does_not_bring_back_text_of_an_earlier_new_one() {
+    let mut harness = new_sheet("de", Vec::new());
+    type_into(&mut harness, "Name", "Bert");
+    click_button(&mut harness, "Abbrechen");
+    harness.state_mut().dialogs.open_new_customer();
+    harness.run();
+    field(&harness, "Name").focus();
+    harness.run();
+
+    harness.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::Z);
+    harness.run();
+
+    assert_eq!(field(&harness, "Name").value().as_deref(), Some(""));
+}
+
+#[test]
 fn a_fast_save_does_not_dim_the_sheet_and_a_slow_one_does() {
     let mut harness = sheet_of("de", TALL, Vec::new(), Dialogs::open_new_customer);
     type_into(&mut harness, "Name", "Anna");

@@ -34,6 +34,22 @@ fn the_highlighted_row_is_filled_and_the_list_is_framed_while_it_has_the_focus()
     assert_eq!(frames(&harness), 1);
 }
 
+#[test]
+fn the_row_that_adds_a_customer_is_filled_only_while_it_is_the_highlighted_one() {
+    let mut harness = opened("de", Fixture::of(some()));
+    let selection = harness.ctx.global_style().visuals.selection;
+    let filled = |harness: &Harness<'static, Fixture>| crate::test_support::filled_rects(harness, selection.bg_fill);
+    assert_eq!(filled(&harness), [], "nothing typed");
+
+    type_text(&mut harness, "zzz");
+
+    let name = "„zzz“ als neuen Kunden anlegen …";
+    let row = harness.get_by_role_and_label(Role::Button, name).rect();
+    let filled = filled(&harness);
+    assert!(filled.len() == 1 && row.contains_rect(filled[0]), "{filled:?} {row:?}");
+    assert!(filled[0].contains_rect(painted(&harness, name)));
+}
+
 /// Where the text `text` was painted in the last frame.
 fn painted(harness: &Harness<'static, Fixture>, text: &str) -> egui::Rect {
     let found: Vec<_> = crate::test_support::shapes(harness)
@@ -100,4 +116,66 @@ fn a_scroll_bar_takes_room_beside_the_rows_once_they_do_not_all_fit(#[case] cust
         0.0
     };
     assert_eq!(list.width() - row.width(), room);
+}
+
+/// The filled triangles painted in the last frame, left to right: their rects and colours.
+fn triangles<S>(harness: &Harness<'static, S>) -> Vec<(egui::Rect, egui::Color32)> {
+    let mut found: Vec<_> = crate::test_support::shapes(harness)
+        .into_iter()
+        .filter_map(|shape| match shape {
+            egui::Shape::Path(path) if path.closed && path.points.len() == 3 => {
+                Some((egui::Rect::from_points(&path.points), path.fill))
+            }
+            _ => None,
+        })
+        .collect();
+    found.sort_by(|(a, _), (b, _)| a.left().total_cmp(&b.left()));
+    found
+}
+
+#[rstest::rstest]
+#[case::at_rest(None)]
+#[case::hovered(Some(false))]
+#[case::open(Some(true))]
+fn the_button_has_the_arrow_of_the_dropdowns(#[case] click: Option<bool>) {
+    // A dropdown as wide and as tall, drawn and used alone in the same place.
+    let dropdown = Harness::builder()
+        .with_size(vec2(440.0, 700.0))
+        .with_context_setup(crate::style::apply)
+        .build_ui_state(
+            |ui, (): &mut ()| {
+                egui::ComboBox::from_id_salt("dropdown")
+                    .width(ui.available_width())
+                    .selected_text("Kein Kunde")
+                    .show_ui(ui, |_| {})
+                    .response
+                    .widget_info(|| WidgetInfo::labeled(Role::ComboBox, true, "Dropdown"));
+            },
+            (),
+        );
+    let picker = Fixture::of(some()).harness("de");
+
+    let arrow = |found: Vec<(egui::Rect, egui::Color32)>| {
+        assert_eq!(found.len(), 1, "{found:?}");
+        found[0]
+    };
+    assert_eq!(
+        arrow(triangles(&used(picker, click))),
+        arrow(triangles(&used(dropdown, click)))
+    );
+}
+
+/// `harness` with the pointer over its first control and, if `click` says so, after a click on it.
+fn used<S>(mut harness: Harness<'static, S>, click: Option<bool>) -> Harness<'static, S> {
+    let place = egui::pos2(100.0, 30.0);
+    if click.is_some() {
+        harness.hover_at(place);
+        harness.run();
+    }
+    if click == Some(true) {
+        for pressed in [true, false] {
+            crate::test_support::pointer_button(&mut harness, place, pressed);
+        }
+    }
+    harness
 }

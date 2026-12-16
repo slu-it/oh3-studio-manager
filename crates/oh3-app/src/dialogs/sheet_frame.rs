@@ -2,12 +2,12 @@
 //! the warning and the save's status below it and the row of buttons; the wait for the worker's answer, and when Enter
 //! and Escape act. A sheet gives it its parts ([`Contents`]) and does what its [`Answer`] says.
 
-use egui::{Context, Id, LayerId, Modal, Response, RichText, Ui};
+use egui::{Context, Id, Key, LayerId, Modal, Response, RichText, Ui};
 use rust_i18n::t;
 
 use super::Known;
 use super::buttons::{Choice, Look, button_row_with};
-use super::enter::{enter_pressed, enter_saves};
+use super::enter::{drop_enter, enter_pressed, enter_saves, repeated};
 use super::fields::warning_box;
 use super::saving::SaveState;
 use super::sheet::{PADDING, WIDTH, WINDOW_GAP};
@@ -79,11 +79,7 @@ pub(super) struct SheetFrame {
     footer_height: Option<f32>,
     /// The save the sheet waits for, its failure and the focus around them.
     pub(super) saving: SaveState,
-    /// The control of this sheet that opened the layer above it (another sheet, the delete dialog), which gets the
-    /// keyboard focus back.
-    opener: Option<Id>,
-    /// Set while another layer is above the sheet, and from then on until the sheet has its focus back.
-    covered: bool,
+    above: Above,
 }
 
 impl SheetFrame {
@@ -95,13 +91,17 @@ impl SheetFrame {
             fields_height: None,
             footer_height: None,
             saving: SaveState::default(),
-            opener: None,
-            covered: false,
+            above: Above::default(),
         }
     }
 
+    /// The sheet asks for another one above it with its control `opener`, which gets the focus back when that closes.
+    pub(super) fn opens_another(&mut self, opener: Option<Id>) {
+        self.above.opener = opener;
+    }
+
     /// Draws the sheet as a modal over everything and reports what the user did. `blocked`: another sheet or dialog is
-    /// open above it, so Enter is not for this one.
+    /// open above it, so no key is for this one.
     pub(super) fn show<C: Contents>(
         &mut self,
         ctx: &Context,
@@ -112,7 +112,7 @@ impl SheetFrame {
         let width = WIDTH.min(ctx.content_rect().width() - 2.0 * WINDOW_GAP);
         let frame = egui::Frame::popup(&ctx.global_style()).inner_margin(PADDING);
         let modal = Modal::new(Id::unique((C::NAME, "sheet"))).frame(frame);
-        let uncovering = self.uncover(ctx, modal.area.layer(), blocked);
+        let uncovering = self.above.follow(ctx, modal.area.layer(), blocked);
         // Enter and Escape are not for the sheet in the frame that first shows a failure (they were meant for the wait)
         // and in those after the layer above closed (they were meant for that).
         let quiet = self.saving.take_fresh() || uncovering;
@@ -121,35 +121,14 @@ impl SheetFrame {
             ui.set_width(width - 2.0 * PADDING);
             answer = self.content(ui, known, (blocked, quiet), contents);
         });
-        // Nor is Escape while the save waits: the sheet cannot be left with the answer still to come.
-        if answer != Answer::Cancel && !self.saving.locked() && !quiet && super::escape_pressed(ctx, &response) {
+        self.above.drawn(ctx);
+        // Nor is Escape while the save waits (the sheet cannot be left with the answer still to come), while another layer
+        // is above or in the frame that asks for one.
+        let mine = !blocked && !quiet && !self.saving.locked() && matches!(answer, Answer::Open | Answer::Save);
+        if mine && super::escape_pressed(ctx, &response) {
             answer = Answer::Cancel;
         }
         answer
-    }
-
-    /// Follows the layers above the sheet, whose own is `layer`: once none is left (`blocked` is over), gives the keyboard
-    /// focus back to the control that opened the first. Returns whether this frame is one of those in between, up to the
-    /// one with the focus back.
-    fn uncover(&mut self, ctx: &Context, layer: LayerId, blocked: bool) -> bool {
-        if blocked {
-            self.covered = true;
-            return false;
-        }
-        if !self.covered {
-            return false;
-        }
-        // egui lets only the top modal of the last frame have the focus, so in the first frame without the layer above
-        // a request would be lost.
-        if ctx.memory(egui::Memory::top_modal_layer) == Some(layer) {
-            self.covered = false;
-            if let Some(opener) = self.opener.take() {
-                ctx.memory_mut(|memory| memory.request_focus(opener));
-            }
-        } else {
-            ctx.request_repaint();
-        }
-        true
     }
 
     /// `blocked`: a sheet or dialog is open above this one; `quiet`: Enter in this frame was not meant for the sheet.
@@ -165,7 +144,10 @@ impl SheetFrame {
         if self.saving.locked() && !self.saving.slow(now) {
             ui.visuals_mut().disabled_alpha = 1.0;
         }
-        if let Some(id) = self.saving.take_refocus() {
+        // Not while covered: the request would take the focus from the layer above and be lost here.
+        if !self.above.covered
+            && let Some(id) = self.saving.take_refocus()
+        {
             ui.memory_mut(|memory| memory.request_focus(id));
         }
         // Read before any widget runs: Enter in a field ends its focus within this frame.
@@ -271,12 +253,90 @@ impl SheetFrame {
         if cancel.clicked() {
             Answer::Cancel
         } else if let Some(delete) = delete.filter(Response::clicked) {
-            self.opener = Some(delete.id);
+            self.above.opener = Some(delete.id);
             Answer::Delete
         } else if save.clicked() || enter {
             Answer::Save
         } else {
             Answer::Open
+        }
+    }
+}
+
+/// What a sheet knows about the layers above it (another sheet, the delete dialog) and about the keys meant for them.
+#[derive(Debug)]
+struct Above {
+    /// The control of the sheet that opened the first layer, which gets the keyboard focus back.
+    opener: Option<Id>,
+    /// Set while a layer is above the sheet, and from then on until the sheet has its focus back.
+    covered: bool,
+    /// Set while the Enter that was down when the sheet opened, or when it was covered last, may still be held.
+    held_enter: bool,
+    /// What had the keyboard focus when the sheet was last drawn.
+    focus: Option<Id>,
+}
+
+impl Default for Above {
+    fn default() -> Self {
+        Self {
+            opener: None,
+            covered: false,
+            held_enter: true,
+            focus: None,
+        }
+    }
+}
+
+impl Above {
+    /// Called once a frame before the sheet, whose layer is `layer`, is drawn: once no other one is above it (`blocked`
+    /// is over), gives the keyboard focus back to the control that opened the first, and takes out of the input what was
+    /// meant for another layer. Returns whether this frame is one of those in between, up to the one with the focus back.
+    fn follow(&mut self, ctx: &Context, layer: LayerId, blocked: bool) -> bool {
+        let uncovering = self.covered && !blocked;
+        self.covered |= blocked;
+        self.held_enter |= self.covered;
+        self.held_enter &= ctx.input(|input| input.key_down(Key::Enter));
+        if uncovering {
+            // A quick second Enter was for the layer that closed, not for the control that gets the focus back.
+            ctx.input_mut(|input| drop_enter(input, false));
+            self.uncover(ctx, layer);
+        } else if !blocked {
+            if self.held_enter {
+                // A repeat would end the focus of a text field, or press the button that has it.
+                ctx.input_mut(|input| drop_enter(input, true));
+            }
+            self.keep_focus(ctx);
+        }
+        uncovering
+    }
+
+    /// Called once a frame after the sheet was drawn.
+    fn drawn(&mut self, ctx: &Context) {
+        self.focus = ctx.memory(egui::Memory::focused);
+    }
+
+    /// egui ends the focus at every Escape, the repeats of a held key included. One held since it closed a layer or a list
+    /// above would so leave nothing focused, and the next Enter would save the sheet: what had the focus keeps it.
+    fn keep_focus(&self, ctx: &Context) {
+        if let Some(focus) = self.focus
+            && ctx.input(|input| repeated(input, Key::Escape))
+            && ctx.memory(egui::Memory::focused).is_none()
+        {
+            ctx.memory_mut(|memory| memory.request_focus(focus));
+        }
+    }
+
+    /// Gives the focus back as soon as egui allows it.
+    fn uncover(&mut self, ctx: &Context, layer: LayerId) {
+        // Only the top modal of the last frame can have the focus, so in the first frame without the layer above a
+        // request would be lost.
+        if ctx.memory(egui::Memory::top_modal_layer) == Some(layer) {
+            self.covered = false;
+            if let Some(opener) = self.opener.take() {
+                ctx.memory_mut(|memory| memory.request_focus(opener));
+            }
+        } else {
+            ctx.request_repaint();
         }
     }
 }

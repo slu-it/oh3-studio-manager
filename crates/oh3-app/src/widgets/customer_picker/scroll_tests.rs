@@ -96,3 +96,16 @@ fn the_wheel_moves_the_list_away_from_the_highlighted_row() {
     let names = rows(&harness);
     assert_eq!(names[names.len() - 2], "Kunde 00020", "{names:?}");
 }
+
+#[test]
+fn an_arrow_on_the_row_that_adds_a_customer_leaves_the_list_where_it_was_scrolled() {
+    let mut harness = opened("de", Fixture::of(crowd(20)));
+    press(&mut harness, &[egui::Key::ArrowDown; 22]);
+    assert_eq!(highlighted(&harness), ["Neuer Kunde …"], "setup");
+    wheel(&mut harness, -100_000.0);
+    assert_eq!(rows(&harness)[0], "Kein Kunde", "setup");
+
+    press(&mut harness, &[egui::Key::ArrowDown]);
+
+    assert_eq!(rows(&harness)[0], "Kein Kunde");
+}

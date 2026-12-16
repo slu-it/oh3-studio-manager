@@ -1,21 +1,49 @@
-//! When Enter saves a sheet: the one rule every sheet with text fields shares.
+//! Which presses of Enter and Escape count for a sheet, and when Enter saves it: the rules every sheet shares.
 
 use egui::{Event, Id, InputState, Key};
 
 /// Whether Enter went down in this frame: a first press, not the repeat of a held key (holding Enter on the button that
 /// opens a sheet must not save the sheet).
 pub(super) fn enter_pressed(input: &InputState) -> bool {
-    input.events.iter().any(|event| {
-        matches!(
+    first_press(input, Key::Enter)
+}
+
+/// Whether `key` went down in this frame: a first press, not the repeat of a held key.
+pub(super) fn first_press(input: &InputState, key: Key) -> bool {
+    presses(input, key).any(|repeat| !repeat)
+}
+
+/// Whether this frame has a repeat of the held `key`.
+pub(super) fn repeated(input: &InputState, key: Key) -> bool {
+    presses(input, key).any(|repeat| repeat)
+}
+
+/// The presses of `key` in this frame: whether each is the repeat of a held key.
+fn presses(input: &InputState, key: Key) -> impl Iterator<Item = bool> {
+    input.events.iter().filter_map(move |event| match event {
+        Event::Key {
+            key: pressed,
+            pressed: true,
+            repeat,
+            ..
+        } if *pressed == key => Some(*repeat),
+        _ => None,
+    })
+}
+
+/// Takes the presses of Enter out of `input`, so that no widget gets them: all of them, or only the repeats of a held key.
+pub(super) fn drop_enter(input: &mut InputState, only_repeats: bool) {
+    input.events.retain(|event| {
+        !matches!(
             event,
             Event::Key {
                 key: Key::Enter,
                 pressed: true,
-                repeat: false,
+                repeat,
                 ..
-            }
+            } if *repeat || !only_repeats
         )
-    })
+    });
 }
 
 /// Whether Enter saves in this frame. `focused_at_start` is the widget that had the keyboard focus before the sheet's

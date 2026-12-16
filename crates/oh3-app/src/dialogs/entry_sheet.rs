@@ -1,7 +1,9 @@
-//! The entry sheet: add an entry or edit one (ADR 0013). A modal with the studio, type, date, times, title and
-//! a note; inline errors from [`EntryDraft::validate`], a warning (not an error) while another
+//! The entry sheet: add an entry or edit one (ADR 0013). A modal with the studio, type, date, times, customer,
+//! title and a note; inline errors from [`EntryDraft::validate`], a warning (not an error) while another
 //! entry of the studio shares time with this one, and Delete when editing.
 
+#[cfg(test)]
+mod customer_tests;
 #[cfg(test)]
 mod dropdown_tests;
 #[cfg(test)]
@@ -30,7 +32,9 @@ use egui::accesskit::Role;
 use egui::{Context, Id, Ui, WidgetInfo, vec2};
 use std::collections::HashSet;
 
-use oh3_core::{DetailErrors, DraftErrors, EntryDraft, EntryId, NewEntry, Quarter, TimeRange, day_range};
+use oh3_core::{
+    CustomerId, DetailErrors, DraftErrors, EntryDraft, EntryId, EntryLink, NewEntry, Quarter, TimeRange, day_range,
+};
 use rust_i18n::t;
 
 use self::ids::{Field, Ids};
@@ -42,6 +46,7 @@ use super::sheet_frame::{Answer, Contents, SheetFrame, Warning};
 use super::{Known, Step};
 use crate::calendar::format;
 use crate::style::{MIN_TOUCH, keep_focus_in_view};
+use crate::widgets::customer_picker::{Choice, CustomerPicker, shown_name};
 use crate::widgets::month_picker;
 
 /// The entry Save asks the dialogs to send: the one being edited, if any, and its checked values.
@@ -87,10 +92,25 @@ impl EntrySheet {
         self.save.take()
     }
 
-    /// Draws the sheet as a modal over everything and reports whether the user closed it. `blocked`: a dialog is
-    /// open above it, so Enter is not for the sheet.
+    /// The name of the customer the user asked to add since the last call, if they did: it may be empty.
+    pub(super) fn take_new_customer(&mut self) -> Option<String> {
+        self.form.new_customer.take()
+    }
+
+    /// The customer the user asked to add was saved as `id` with the name `name`: the entry is for them.
+    pub(super) fn customer_added(&mut self, id: CustomerId, name: String) {
+        self.form.draft.link = EntryLink::Standalone(Some(id));
+        self.form.customer.added(id, name);
+    }
+
+    /// Draws the sheet as a modal over everything and reports whether the user closed it. `blocked`: another sheet or
+    /// a dialog is open above it, so no key is for this one.
     pub(super) fn show(&mut self, ctx: &Context, known: &Known<'_>, blocked: bool) -> Step {
-        match self.frame.show(ctx, known, blocked, &mut self.form) {
+        let answer = self.frame.show(ctx, known, blocked, &mut self.form);
+        if self.form.new_customer.is_some() {
+            self.frame.opens_another(self.form.customer.button());
+        }
+        match answer {
             Answer::Open => Step::Open,
             Answer::Cancel => Step::Close(None),
             Answer::Delete => {
@@ -125,6 +145,9 @@ struct Form {
     /// it is kept (and checked for overlaps) while the date, the start and the end stay as they opened.
     stored: Option<TimeRange>,
     draft: EntryDraft,
+    customer: CustomerPicker,
+    /// The name of a customer to add, asked for since the last call to [`EntrySheet::take_new_customer`].
+    new_customer: Option<String>,
     /// The draft as the sheet opened with: an edit equal to it closes without a command.
     initial: EntryDraft,
     /// The fields the user changed since the sheet opened: their errors show once they did (or after a save attempt).
@@ -162,6 +185,7 @@ impl Contents for Form {
         let errors = self.check().err().unwrap_or_default();
         self.studio_and_kind(ui, known, &ids, &errors);
         self.when(ui, known, &ids, &errors);
+        self.customer(ui, known, &ids);
         self.title_field(ui, &ids, &errors.details, focus);
         self.note(ui, &ids, &errors.details);
     }
@@ -196,6 +220,8 @@ impl Form {
             stored,
             initial: draft.clone(),
             draft,
+            customer: CustomerPicker::default(),
+            new_customer: None,
             touched,
             attempted: false,
         }
@@ -300,6 +326,21 @@ impl Form {
         });
         let shown = self.shows(Field::Time);
         common::error_line(ui, errors.time.filter(|_| shown).map(fields::time_error));
+    }
+
+    /// Who the entry is for: picked here, or, of an entry that is part of a booking, the booking's customer to read.
+    fn customer(&mut self, ui: &mut Ui, known: &Known<'_>, ids: &Ids) {
+        ui.label(t!("customer.field"));
+        let EntryLink::Standalone(customer) = self.draft.link else {
+            let customer = known.directory.customer_of(self.draft.link);
+            ui.label(customer.map_or_else(|| t!("customer.unknown").into_owned(), shown_name));
+            return;
+        };
+        match self.customer.show(ui, ids.customer, customer, false, known.directory) {
+            Some(Choice::Picked(customer)) => self.draft.link = EntryLink::Standalone(customer),
+            Some(Choice::New(name)) => self.new_customer = Some(name),
+            None => {}
+        }
     }
 
     /// The title with its error line; `focus` is (take the keyboard focus, scroll into view).

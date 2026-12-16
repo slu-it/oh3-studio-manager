@@ -128,7 +128,7 @@ pub(crate) fn show<Id: Copy + Eq + std::hash::Hash>(
                     }
                 }
                 let id = ui.scope_id().with("add row");
-                outcome.add = add_row(ui, id, row_rect(card, rows.len()), add_label).clicked();
+                outcome.add = add_row(ui, id, row_rect(card, rows.len()), add_label, false).clicked();
                 let Some(drag) = drag else {
                     return outcome;
                 };

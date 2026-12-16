@@ -128,6 +128,12 @@ fn the_workers_list_replaces_the_moved_entry() {
     assert!(block_in(&harness, "Shooting, 10:00–12:00, B, Event", "Mo 14.12."));
 }
 
+/// Clicks Save in the open sheet. Its fields scroll in this window, and their scroll bar takes some frames to fade.
+fn save(harness: &mut Harness<'static, OH3App>) {
+    harness.get_by_role_and_label(Role::Button, "Speichern").click();
+    harness.run_steps(8);
+}
+
 #[test]
 fn a_drop_before_the_worker_sent_the_lists_after_a_save_keeps_what_the_sheet_changed() {
     let (mut harness, worker) = app_showing(vec![shooting()]);
@@ -137,7 +143,7 @@ fn a_drop_before_the_worker_sent_the_lists_after_a_save_keeps_what_the_sheet_cha
     title.focus();
     title.type_text(" im Freien");
     harness.run();
-    click(&mut harness, "Speichern");
+    save(&mut harness);
     let saved = worker.commands();
     let edited = saved.iter().find_map(|command| match command {
         StoreCommand::SaveEntry { entry, .. } => Some(entry.details.clone()),
@@ -428,7 +434,7 @@ fn saving_an_edit() -> (Harness<'static, OH3App>, FakeWorker) {
     title.focus();
     title.type_text(" im Freien");
     harness.run();
-    click(&mut harness, "Speichern");
+    save(&mut harness);
     worker.commands();
     assert_eq!(
         harness.state().entries()[0].details.title(),

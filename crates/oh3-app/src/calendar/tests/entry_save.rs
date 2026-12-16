@@ -167,3 +167,80 @@ fn a_pending_save_asks_for_a_repaint_every_second_and_nothing_else_does() {
         "the minute repaint is left"
     );
 }
+
+/// Types `text` into the field with the keyboard focus.
+fn type_text(harness: &mut Harness<'static, OH3App>, text: &str) {
+    harness.event(egui::Event::Text(text.to_owned()));
+    harness.run_steps(8);
+}
+
+/// The app with a new entry's sheet and above it the sheet of the new customer "Clara Neu", whose save is sent.
+fn adding_a_customer() -> (Harness<'static, OH3App>, FakeWorker) {
+    let (mut harness, worker) = app();
+    for label in ["Neuer Termin", "Kunde, Kein Kunde"] {
+        harness.get_by_role_and_label(Role::Button, label).click();
+        harness.run_steps(8);
+    }
+    type_text(&mut harness, "Clara Neu");
+    let add = "„Clara Neu“ als neuen Kunden anlegen …";
+    harness.get_by_role_and_label(Role::Button, add).click();
+    harness.run_steps(8);
+    worker.commands();
+    harness.key_press(egui::Key::Enter);
+    harness.run_steps(8);
+    let commands = worker.commands();
+    assert!(
+        matches!(&commands[..], [StoreCommand::SaveCustomer { save: SaveId(1), customer, .. }] if customer.name() == "Clara Neu"),
+        "setup: {commands:?}"
+    );
+    (harness, worker)
+}
+
+#[rstest::rstest]
+#[case::in_one_frame(true)]
+#[case::the_list_never(false)]
+fn a_customer_added_from_the_entry_sheet_is_saved_with_the_entry(#[case] list: bool) {
+    let (mut harness, worker) = adding_a_customer();
+    let clara = crate::test_support::customer_id(2);
+
+    worker.emit(StoreEvent::Saved(SaveId(1), Ok(crate::store::SavedId::Customer(clara))));
+    if list {
+        worker.emit(StoreEvent::Customers(vec![crate::test_support::customer(
+            2,
+            "Clara Neu",
+            "",
+            "",
+        )]));
+    }
+    harness.run_steps(8);
+    harness.get_by_role_and_label(Role::Button, "Kunde, Clara Neu");
+    harness.get_by_role_and_label(Role::Button, "Speichern").click();
+    harness.run_steps(8);
+
+    let commands = worker.commands();
+    let links: Vec<_> = commands
+        .iter()
+        .filter_map(|command| match command {
+            StoreCommand::SaveEntry { entry, .. } => Some(entry.link),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(links, [oh3_core::EntryLink::Standalone(Some(clara))]);
+}
+
+#[test]
+fn a_worker_that_ends_while_a_customer_is_added_leaves_both_sheets_usable() {
+    let (mut harness, worker) = adding_a_customer();
+
+    drop(worker);
+    harness.run_steps(8);
+
+    harness.get_by_label("Der Kunde konnte nicht gespeichert werden.");
+    harness.key_press(egui::Key::Escape);
+    harness.run_steps(8);
+    harness.get_by_role_and_label(Role::Label, "Neuer Termin");
+    assert!(
+        harness.query_by_label(FAILED).is_none(),
+        "the entry was not being saved"
+    );
+}

@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use oh3_core::{BookingId, BookingSummary, Customer, CustomerId};
+use oh3_core::{BookingId, BookingSummary, Customer, CustomerId, EntryLink};
 
 /// The customers and bookings, each list with the place of every id in it. The places are worked out once per list that
 /// arrives, not per frame, because these lists grow over the years.
@@ -40,6 +40,20 @@ impl Directory {
         directory
     }
 
+    /// Replaces all customers, as the next list from the worker does (view tests).
+    #[cfg(test)]
+    pub(crate) fn replace_customers(&mut self, customers: Vec<Customer>) {
+        self.set_customers(customers);
+    }
+
+    /// A directory of `customers` and `bookings` (view tests).
+    #[cfg(test)]
+    pub(crate) fn of(customers: Vec<Customer>, bookings: Vec<BookingSummary>) -> Self {
+        let mut directory = Self::of_customers(customers);
+        directory.set_bookings(bookings);
+        directory
+    }
+
     /// All customers as the worker sent them, the archived ones included and flagged.
     pub(crate) fn customers(&self) -> &[Customer] {
         &self.customers
@@ -51,20 +65,26 @@ impl Directory {
     }
 }
 
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "the pickers and pages of bookings and of one customer, which read them, follow"
-    )
-)]
 impl Directory {
     /// The customer `id`, also an archived one: past bookings and entries name them.
     pub(crate) fn customer(&self, id: CustomerId) -> Option<&Customer> {
         self.customer_at.get(&id).and_then(|at| self.customers.get(*at))
     }
 
+    /// The customer an entry with `link` is for: its own or its booking's.
+    pub(crate) fn customer_of(&self, link: EntryLink) -> Option<&Customer> {
+        let id = match link {
+            EntryLink::Standalone(customer) => customer?,
+            EntryLink::Booking(booking) => self.booking(booking)?.booking.customer,
+        };
+        self.customer(id)
+    }
+
     /// All bookings as the worker sent them, cancelled ones included, archived ones not.
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "the bookings page, which lists them, follows")
+    )]
     pub(crate) fn bookings(&self) -> &[BookingSummary] {
         &self.bookings
     }

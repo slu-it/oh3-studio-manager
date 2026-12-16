@@ -127,20 +127,33 @@ fn icon_button(ui: &egui::Ui, id: Id, rect: Rect, icon: &str, color: Option<Colo
     response.clicked()
 }
 
-/// The last row of a list, over `row`, that adds something: a button with a plus and `text` in the accent colour.
-pub(crate) fn add_row(ui: &egui::Ui, id: Id, row: Rect, text: &str) -> Response {
+/// Fills `rect` as the row of an open list that Enter takes; returns the colour of the text on it.
+pub(crate) fn chosen_fill(ui: &egui::Ui, rect: Rect) -> Color32 {
+    let selection = ui.visuals().selection;
+    ui.painter().rect_filled(rect, HIGHLIGHT_CORNER, selection.bg_fill);
+    selection.stroke.color
+}
+
+/// The last row of a list, over `row`, that adds something: a button with a plus and `text` in the accent colour, or
+/// filled when it is the one Enter takes (`chosen`).
+pub(crate) fn add_row(ui: &egui::Ui, id: Id, row: Rect, text: &str, chosen: bool) -> Response {
     let response = ui.interact(row, id, Sense::click());
     response.widget_info(|| WidgetInfo::labeled(Role::Button, ui.is_enabled(), text));
     keep_focus_in_view(&response);
     if ui.is_rect_visible(row) {
-        highlight(ui, &response, row.shrink2(HIGHLIGHT_INSET));
-        let accent = ui.visuals().hyperlink_color;
+        let area = row.shrink2(HIGHLIGHT_INSET);
+        let color = if chosen {
+            chosen_fill(ui, area)
+        } else {
+            highlight(ui, &response, area);
+            ui.visuals().hyperlink_color
+        };
         let (center, left) = leading_slot(ui, row.left() + TEXT_INDENT, row.center().y);
-        plus(ui, center, accent);
+        plus(ui, center, color);
         let width = (row.right() - TEXT_INDENT - left).max(0.0);
         let galley = WidgetText::from(text).into_galley(ui, Some(TextWrapMode::Truncate), width, TextStyle::Button);
         let top = row.center().y - galley.size().y / 2.0;
-        ui.painter().galley(pos2(left, top), galley, accent);
+        ui.painter().galley(pos2(left, top), galley, color);
     }
     response
 }

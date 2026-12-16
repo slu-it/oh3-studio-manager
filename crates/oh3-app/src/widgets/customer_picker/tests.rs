@@ -355,7 +355,7 @@ fn without_a_customer_to_show_the_list_says_so_above_the_row_that_adds_one(
 #[case::only_spaces("  ", None)]
 #[case::a_text("a", Some(ANNA))]
 #[case::another_text("berta", Some(BERTA))]
-#[case::no_match("zzz", None)]
+#[case::no_match("zzz", Some("„zzz“ als neuen Kunden anlegen …"))]
 fn the_first_customer_found_is_highlighted_once_something_is_typed(
     #[case] typed: &str,
     #[case] expected: Option<&str>,
@@ -387,7 +387,8 @@ fn another_search_text_highlights_its_first_customer_and_none_highlights_nobody(
 #[case::up_to_nobody("a", &[egui::Key::ArrowUp], None)]
 #[case::down_and_up("a", &[egui::Key::ArrowDown, egui::Key::ArrowDown, egui::Key::ArrowUp], Some(2))]
 #[case::untyped_the_second_row("", &[egui::Key::ArrowDown, egui::Key::ArrowDown], Some(1))]
-#[case::the_last_row("", &[egui::Key::ArrowDown; 9], Some(3))]
+#[case::the_last_customer("", &[egui::Key::ArrowDown; 4], Some(3))]
+#[case::back_from_the_row_that_adds_one("", &[egui::Key::ArrowDown, egui::Key::ArrowDown, egui::Key::ArrowDown, egui::Key::ArrowDown, egui::Key::ArrowDown, egui::Key::ArrowUp], Some(3))]
 fn enter_picks_the_highlighted_row_and_puts_the_focus_on_the_button(
     #[case] typed: &str,
     #[case] arrows: &[egui::Key],
@@ -408,14 +409,80 @@ fn enter_picks_the_highlighted_row_and_puts_the_focus_on_the_button(
 fn enter_without_a_highlighted_row_picks_nothing_and_stays_in_the_search_field() {
     let mut harness = opened("de", Fixture::of(some()));
 
-    for typed in ["", "zzz"] {
-        type_text(&mut harness, typed);
-        press(&mut harness, &[egui::Key::Enter]);
+    press(&mut harness, &[egui::Key::Enter]);
 
-        assert_eq!(harness.state().choices, [], "{typed:?}");
-        assert!(is_open(&harness), "{typed:?}");
-        assert!(search(&harness).is_some_and(|field| field.is_focused()), "{typed:?}");
-    }
+    assert_eq!(harness.state().choices, []);
+    assert!(is_open(&harness));
+    assert!(search(&harness).is_some_and(|field| field.is_focused()));
+}
+
+#[rstest]
+#[case::without_a_match(some(), " zzz ", &[], "zzz")]
+#[case::below_the_customers_found(some(), "a", &[egui::Key::ArrowDown; 3], "a")]
+#[case::and_no_further(some(), "", &[egui::Key::ArrowDown; 9], "")]
+#[case::without_any_customer(Vec::new(), "", &[egui::Key::ArrowDown; 2], "")]
+fn enter_takes_the_row_that_adds_a_customer_when_it_is_highlighted(
+    #[case] customers: Vec<Customer>,
+    #[case] typed: &str,
+    #[case] arrows: &[egui::Key],
+    #[case] name: &str,
+) {
+    let mut harness = opened("de", Fixture::of(customers));
+    type_text(&mut harness, typed);
+    press(&mut harness, arrows);
+    let add = rows(&harness).pop();
+    assert_eq!(highlighted(&harness), Vec::from_iter(add));
+
+    press(&mut harness, &[egui::Key::Enter]);
+
+    assert_eq!(harness.state().choices, [Choice::New(name.to_owned())]);
+    assert!(!is_open(&harness), "still open");
+}
+
+/// Replaces the customers while the list is open.
+fn customers_changed(harness: &mut Harness<'static, Fixture>, customers: Vec<Customer>) {
+    let directory = &mut harness.state_mut().directory;
+    directory.replace_customers(customers);
+    harness.run();
+}
+
+#[test]
+fn the_highlight_stays_with_its_customer_when_another_comes_before_them() {
+    let mut harness = opened("de", Fixture::of(some()));
+    type_text(&mut harness, "a");
+    assert_eq!(highlighted(&harness), [ANNA], "setup");
+
+    let mut more = some();
+    more.push(customer(9, "Aaron", "", ""));
+    customers_changed(&mut harness, more);
+    assert_eq!(rows(&harness)[..3], ["Kein Kunde", "Aaron", ANNA], "setup");
+    press(&mut harness, &[egui::Key::Enter]);
+
+    assert_eq!(harness.state().choices, [Choice::Picked(Some(customer_id(1)))]);
+}
+
+#[test]
+fn enter_picks_nothing_when_the_highlighted_customer_was_deleted_meanwhile() {
+    let mut harness = opened("de", Fixture::of(some()));
+    type_text(&mut harness, "a");
+    assert_eq!(highlighted(&harness), [ANNA], "setup");
+
+    customers_changed(&mut harness, vec![archived(anna()), berta()]);
+    press(&mut harness, &[egui::Key::Enter]);
+
+    assert_eq!(harness.state().choices, []);
+    assert!(is_open(&harness), "closed");
+}
+
+#[test]
+fn a_customer_who_comes_to_match_takes_the_highlight_from_the_row_that_adds_one() {
+    let mut harness = opened("de", Fixture::of(Vec::new()));
+    type_text(&mut harness, "anna");
+    assert_eq!(highlighted(&harness), ["„anna“ als neuen Kunden anlegen …"], "setup");
+
+    customers_changed(&mut harness, some());
+
+    assert_eq!(highlighted(&harness), [ANNA]);
 }
 
 #[test]

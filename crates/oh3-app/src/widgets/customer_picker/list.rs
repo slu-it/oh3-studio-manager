@@ -15,7 +15,7 @@ use oh3_core::{Customer, CustomerId};
 use rust_i18n::t;
 
 use crate::style::{HIGHLIGHT_CORNER, HIGHLIGHT_INSET, MIN_TOUCH};
-use crate::widgets::list_row::{TEXT_INDENT, as_f32, highlight};
+use crate::widgets::list_row::{TEXT_INDENT, as_f32, chosen_fill, highlight};
 
 /// The most rows in view; the others are scrolled to.
 const MAX_ROWS: usize = 6;
@@ -26,9 +26,11 @@ pub(super) enum Row {
     /// "No customer".
     Nobody,
     Customer(CustomerId),
+    /// The last row, below the scrolling ones, which adds a customer.
+    Add,
 }
 
-/// The rows from top to bottom: nobody, where that is allowed, then the customers found.
+/// The rows from top to bottom: nobody, where that is allowed, the customers found, and the one that adds a customer.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Rows<'a> {
     pub(super) nobody: bool,
@@ -38,11 +40,17 @@ pub(super) struct Rows<'a> {
 }
 
 impl<'a> Rows<'a> {
-    pub(super) fn len(&self) -> usize {
+    /// How many rows scroll: all but the one that adds a customer.
+    pub(super) fn scrolling(&self) -> usize {
         usize::from(self.nobody) + self.found.len()
     }
 
-    /// The customer in the row `index`; `None` for nobody and past the end.
+    /// How many rows there are.
+    pub(super) fn len(&self) -> usize {
+        self.scrolling() + 1
+    }
+
+    /// The customer in the row `index`; `None` for the other rows and past the end.
     pub(super) fn customer(&self, index: usize) -> Option<&'a Customer> {
         let found = self.found.get(index.checked_sub(usize::from(self.nobody))?)?;
         self.customers.get(*found)
@@ -53,6 +61,9 @@ impl<'a> Rows<'a> {
         if self.nobody && index == 0 {
             return Some(Row::Nobody);
         }
+        if index == self.scrolling() {
+            return Some(Row::Add);
+        }
         self.customer(index).map(|customer| Row::Customer(customer.id))
     }
 
@@ -61,7 +72,7 @@ impl<'a> Rows<'a> {
         (0..self.len()).find(|index| self.at(*index) == Some(row))
     }
 
-    /// The first customer found.
+    /// The row for what was typed: the first customer found, else the one that adds them.
     pub(super) fn first_found(&self) -> Option<Row> {
         self.at(usize::from(self.nobody))
     }
@@ -98,7 +109,7 @@ impl List<'_> {
     pub(super) fn show(&self, ui: &mut Ui) -> Option<Row> {
         // A solid scroll bar takes its own room right of the rows, as in the table.
         ui.spacing_mut().scroll = ScrollStyle::solid();
-        let lines = self.rows.len() + usize::from(self.rows.found.is_empty());
+        let lines = self.rows.scrolling() + usize::from(self.rows.found.is_empty());
         let height = MIN_TOUCH * as_f32(self.most.min(MAX_ROWS));
         let (area, _) = ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::hover());
         let list = ui.interact(area, self.id, Sense::focusable_noninteractive());
@@ -132,18 +143,21 @@ impl List<'_> {
                 .show_viewport(ui, |ui, viewport| {
                     let size = vec2(area.width() - room, MIN_TOUCH * as_f32(lines));
                     let (card, _) = ui.allocate_exact_size(size, Sense::hover());
-                    if let Some(index) = self.highlighted.filter(|_| self.reveal) {
+                    if let Some(index) = self
+                        .highlighted
+                        .filter(|index| self.reveal && *index < self.rows.scrolling())
+                    {
                         ui.scroll_to_rect(line_rect(card, index), None);
                     }
                     if self.rows.found.is_empty() {
-                        let rect = line_rect(card, self.rows.len()).shrink2(vec2(TEXT_INDENT, 0.0));
+                        let rect = line_rect(card, self.rows.scrolling()).shrink2(vec2(TEXT_INDENT, 0.0));
                         let left = UiBuilder::new()
                             .max_rect(rect)
                             .layout(Layout::left_to_right(Align::Center));
                         ui.scope_builder(left, |ui| ui.label(RichText::new(&*self.nobody_found).weak()));
                     }
                     let mut clicked = None;
-                    for index in visible(viewport.y_range(), self.rows.len()) {
+                    for index in visible(viewport.y_range(), self.rows.scrolling()) {
                         if self.row(ui, index, line_rect(card, index)) {
                             clicked = self.rows.at(index);
                         }
@@ -183,9 +197,8 @@ impl List<'_> {
         if ui.is_rect_visible(rect) {
             let area = rect.shrink2(HIGHLIGHT_INSET);
             let (color, weak) = if highlighted {
-                let selection = ui.visuals().selection;
-                ui.painter().rect_filled(area, HIGHLIGHT_CORNER, selection.bg_fill);
-                (selection.stroke.color, selection.stroke.color)
+                let color = chosen_fill(ui, area);
+                (color, color)
             } else {
                 highlight(ui, &response, area);
                 let color = ui.style().interact(&response).text_color();
@@ -277,7 +290,7 @@ mod tests {
     #[case::digits_of_a_phone("0170333", true, &[NOBODY, who(3)])]
     #[case::only_a_deleted_one("alt", true, &[NOBODY])]
     #[case::no_one("zzz", false, &[])]
-    fn the_rows_are_nobody_where_allowed_and_the_customers_found_by_name(
+    fn the_rows_are_nobody_where_allowed_the_customers_found_by_name_and_the_one_that_adds_one(
         #[case] query: &str,
         #[case] nobody: bool,
         #[case] expected: &[Row],
@@ -291,8 +304,10 @@ mod tests {
         };
 
         let all: Vec<Row> = (0..rows.len()).filter_map(|index| rows.at(index)).collect();
+        let expected = [expected, &[Row::Add]].concat();
         assert_eq!(all, expected);
         assert_eq!((rows.len(), rows.at(rows.len())), (expected.len(), None));
+        assert_eq!(rows.scrolling(), expected.len() - 1);
         let first = expected.iter().find(|row| **row != NOBODY).copied();
         assert_eq!(rows.first_found(), first, "first found");
         for (index, row) in expected.iter().enumerate() {

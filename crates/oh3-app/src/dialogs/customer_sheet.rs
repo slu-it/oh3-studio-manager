@@ -44,14 +44,31 @@ pub(super) struct CustomerSheet {
     delete: Option<DeleteRequest>,
     /// What Save asked for since the last call to [`CustomerSheet::take_save`].
     save: Option<SaveRequest>,
+    /// The name of the customer in the last save, as it is stored.
+    saved_name: String,
 }
 
 impl CustomerSheet {
-    /// The sheet for a new customer, or for editing `editing`.
-    pub(super) fn new(editing: Option<Customer>, opening: u64) -> Self {
-        let draft = editing
-            .as_ref()
-            .map_or_else(RawCustomer::default, |customer| RawCustomer::from(&customer.details));
+    /// The sheet for a new customer with the name `name`, which may be empty.
+    pub(super) fn add(name: String, opening: u64) -> Self {
+        let draft = RawCustomer {
+            name,
+            ..RawCustomer::default()
+        };
+        let mut sheet = Self::new(None, draft, opening);
+        // A name that came with the sheet counts as typed: what is wrong with it shows at once.
+        let given = !sheet.form.draft.name.is_empty();
+        sheet.form.touch(Field::Name, given);
+        sheet
+    }
+
+    /// The sheet for editing `customer`.
+    pub(super) fn edit(customer: Customer, opening: u64) -> Self {
+        let draft = RawCustomer::from(&customer.details);
+        Self::new(Some(customer), draft, opening)
+    }
+
+    fn new(editing: Option<Customer>, draft: RawCustomer, opening: u64) -> Self {
         Self {
             frame: SheetFrame::new(opening),
             form: Form {
@@ -62,7 +79,13 @@ impl CustomerSheet {
             },
             delete: None,
             save: None,
+            saved_name: String::new(),
         }
+    }
+
+    /// The name of the customer in the last save, as it is stored: the list of customers may come later than the answer.
+    pub(super) fn saved_name(&self) -> &str {
+        &self.saved_name
     }
 
     /// The delete request Delete made since the last call, if any.
@@ -75,8 +98,8 @@ impl CustomerSheet {
         self.save.take()
     }
 
-    /// Draws the sheet as a modal over everything and reports whether the user closed it. `blocked`: a dialog is
-    /// open above it, so Enter is not for the sheet.
+    /// Draws the sheet as a modal over everything and reports whether the user closed it. `blocked`: another sheet or
+    /// a dialog is open above it, so no key is for this one.
     pub(super) fn show(&mut self, ctx: &Context, known: &Known<'_>, blocked: bool) -> Step {
         match self.frame.show(ctx, known, blocked, &mut self.form) {
             Answer::Open => Step::Open,
@@ -96,6 +119,7 @@ impl CustomerSheet {
                 }
                 Outcome::Unchanged => Step::Close(None),
                 Outcome::Send(customer) => {
+                    customer.name().clone_into(&mut self.saved_name);
                     self.save = Some(SaveRequest {
                         editing: self.form.editing.as_ref().map(|stored| stored.id),
                         customer,
