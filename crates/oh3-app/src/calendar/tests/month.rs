@@ -459,3 +459,16 @@ fn the_day_number_is_centred_in_its_slot_at_the_top_left_of_the_cell() {
     assert!((circles[0].0 - expected).length() < 0.01, "{circles:?} {expected:?}");
     assert!((circles[0].1 - MONTH_NUMBER_CIRCLE).abs() < 0.01);
 }
+
+#[test]
+fn a_chip_without_a_title_shows_and_is_named_by_its_customer() {
+    let harness = super::blocks::for_customers(month()).harness("de");
+
+    for (name, text) in [
+        ("Anna, 10:00–13:00, A", "10:00 Anna"),
+        ("Berta, 14:00–17:00, A", "14:00 Berta"),
+    ] {
+        let chip = rect_of(&harness, Role::Button, name);
+        assert!(chip.contains_rect(painted_one(&harness, text).0), "{name}");
+    }
+}

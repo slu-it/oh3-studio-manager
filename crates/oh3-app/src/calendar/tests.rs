@@ -53,6 +53,7 @@ pub(super) struct Fixture {
     pub(super) studios: Vec<Studio>,
     pub(super) types: Vec<EntryType>,
     pub(super) entries: Vec<CalendarEntry>,
+    pub(super) directory: Directory,
     pub(super) now: Timestamp,
     /// Whether the shortcuts are enabled: no dialog is open.
     pub(super) shortcuts: bool,
@@ -74,6 +75,7 @@ impl Fixture {
             ],
             types: vec![kind(1, "Event", false), kind(2, "Blockiert", true)],
             entries: Vec::new(),
+            directory: Directory::default(),
             now: now(),
             shortcuts: true,
             field: None,
@@ -161,7 +163,7 @@ impl Fixture {
                         studios: &fixture.studios,
                         entry_types: &fixture.types,
                         entries: &fixture.entries,
-                        directory: &crate::app::directory::Directory::default(),
+                        directory: &fixture.directory,
                         hidden: None,
                     };
                     if let Some(text) = &mut fixture.field {

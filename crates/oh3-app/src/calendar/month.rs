@@ -315,7 +315,7 @@ fn chip(
     (start, end): (u16, u16),
 ) -> Option<EntryId> {
     let (studio, kind) = studio_and_kind(grid.data, entry)?;
-    let main = block::main_text(&entry.details);
+    let main = block::main_text(entry.details.title(), entry.link, grid.data.directory);
     let response = ui.interact(rect, ui.scope_id().with(("month chip", entry.id, date)), Sense::click());
     response.widget_info(|| {
         let label = block::accessible_label(
@@ -354,7 +354,7 @@ fn chip(
     response.clicked().then_some(entry.id)
 }
 
-/// A chip's text: the start and the title, or the start alone without one.
+/// A chip's text: the start and the entry's main text, or the start alone without one.
 fn chip_text(start: u16, main: Option<&str>) -> String {
     let time = format::clock(start);
     main.map_or(time.clone(), |main| format!("{time} {main}"))

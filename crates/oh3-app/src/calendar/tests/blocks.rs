@@ -113,6 +113,41 @@ fn an_untyped_block_shows_its_title_or_nothing() {
     assert_eq!(painted(&harness, "14:00–17:00").len(), 1);
 }
 
+/// Two entries of studio A without a title, at 10:00 for Anna and at 14:00 in a booking of Berta's, and who they are.
+pub(super) fn for_customers(fixture: Fixture) -> Fixture {
+    use crate::test_support::{booking, customer, customer_id};
+    use oh3_core::{BookingId, EntryLink};
+    let own = EntryLink::Standalone(Some(customer_id(1)));
+    let booked = EntryLink::Booking(BookingId(uuid::Uuid::from_u128(5)));
+    let untitled = |n, start, end, link| CalendarEntry {
+        link,
+        ..entry(n, 1, TODAY, start, end, "", None)
+    };
+    Fixture {
+        entries: vec![
+            untitled(1, "10:00", "13:00", own),
+            untitled(2, "14:00", "17:00", booked),
+        ],
+        directory: Directory::of(
+            vec![customer(1, "Anna", "", ""), customer(2, "Berta", "", "")],
+            vec![booking(5, 2, TODAY)],
+        ),
+        ..fixture
+    }
+}
+
+#[test]
+fn a_block_without_a_title_shows_and_is_named_by_its_customer() {
+    let harness = for_customers(Fixture::new()).harness("de");
+
+    for (name, text) in [("Anna, 10:00–13:00, A", "Anna"), ("Berta, 14:00–17:00, A", "Berta")] {
+        assert!(
+            block(&harness, name).contains_rect(painted_one(&harness, text).0),
+            "{name}"
+        );
+    }
+}
+
 #[test]
 fn a_short_block_shows_only_what_fits_inside_it() {
     let harness = Fixture::new()

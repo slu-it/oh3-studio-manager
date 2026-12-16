@@ -51,7 +51,7 @@ pub(super) fn blocks(
                 fill: studio_colors::fill(studio.color, ui.visuals().dark_mode),
                 striped: kind.is_some_and(|kind| kind.striped),
                 kind: kind.map(|kind| kind.name.as_str()),
-                main: block::main_text(&entry.details),
+                main: block::main_text(entry.details.title(), entry.link, grid.data.directory),
                 time: format::time_span(start, end),
                 studio: studio.name.as_str(),
                 faded: drag.is_some_and(|drag| drag.entry() == Some(entry.id)),

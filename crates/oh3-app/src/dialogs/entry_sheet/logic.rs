@@ -6,6 +6,7 @@ use oh3_core::{CalendarEntry, DraftErrors, EntryDraft, EntryId, NewEntry, Quarte
 use rust_i18n::t;
 
 use super::Form;
+use crate::app::directory::Directory;
 use crate::calendar::{block, format};
 
 /// What pressing Save (or Enter) does.
@@ -57,10 +58,11 @@ pub(super) fn overlaps<'a>(
     overlapping(&time, studio, editing, entries)
 }
 
-/// "10:00–12:00 Title" for the warning: the entry's part of `day`; the title, else "Entry".
-pub(super) fn overlap_line(entry: &CalendarEntry, day: Date) -> String {
+/// "10:00–12:00 Title" for the warning: the entry's part of `day`; the title, else the customer's name, else "Entry".
+pub(super) fn overlap_line(entry: &CalendarEntry, day: Date, directory: &Directory) -> String {
     let (start, end) = oh3_core::clip_to_day(&entry.time, day).unwrap_or((0, 0));
-    let text = block::main_text(&entry.details).map_or_else(|| t!("calendar.entry").into_owned(), str::to_owned);
+    let text = block::main_text(entry.details.title(), entry.link, directory)
+        .map_or_else(|| t!("calendar.entry").into_owned(), str::to_owned);
     format!("{} {text}", format::time_span(start, end))
 }
 
@@ -68,19 +70,18 @@ pub(super) fn overlap_line(entry: &CalendarEntry, day: Date) -> String {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(in crate::dialogs) struct DeleteRequest {
     pub(in crate::dialogs) id: EntryId,
-    /// The title, else the time range.
+    /// The title, else the customer's name, else the time range.
     pub(in crate::dialogs) label: String,
     pub(in crate::dialogs) date: Date,
 }
 
 impl Form {
-    pub(super) fn delete_request(&self, id: EntryId) -> DeleteRequest {
-        let title = &self.initial.details.title;
-        let label = if title.is_empty() {
-            format::time_span(self.initial.start.minutes(), self.initial.end.minutes())
-        } else {
-            title.clone()
-        };
+    pub(super) fn delete_request(&self, id: EntryId, directory: &Directory) -> DeleteRequest {
+        let initial = &self.initial;
+        let label = block::main_text(&initial.details.title, initial.link, directory).map_or_else(
+            || format::time_span(initial.start.minutes(), initial.end.minutes()),
+            str::to_owned,
+        );
         DeleteRequest {
             id,
             label,

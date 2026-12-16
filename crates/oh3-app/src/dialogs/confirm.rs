@@ -23,7 +23,7 @@ const PADDING: f32 = 20.0;
 pub(super) enum Target {
     Studio(Studio),
     Type(EntryType),
-    /// An entry, named by `label` (its title, else its time) and `date` (the long day label).
+    /// An entry, named by `label` (its title, else its customer, else its time) and `date` (the long day label).
     Entry {
         id: EntryId,
         label: String,

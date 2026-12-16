@@ -114,7 +114,10 @@ impl EntrySheet {
             Answer::Open => Step::Open,
             Answer::Cancel => Step::Close(None),
             Answer::Delete => {
-                self.delete = self.form.editing.map(|id| self.form.delete_request(id));
+                self.delete = self
+                    .form
+                    .editing
+                    .map(|id| self.form.delete_request(id, known.directory));
                 Step::Open
             }
             Answer::Save => match self.form.outcome() {
@@ -172,7 +175,7 @@ impl Contents for Form {
     fn warning(&self, known: &Known<'_>) -> Option<Warning> {
         let lines: Vec<String> = overlaps(self.editing, &self.draft, self.kept_time(), known.entries)
             .into_iter()
-            .map(|entry| overlap_line(entry, self.draft.date))
+            .map(|entry| overlap_line(entry, self.draft.date, known.directory))
             .collect();
         (!lines.is_empty()).then(|| Warning {
             title: t!("entry.overlap").into_owned(),

@@ -260,3 +260,36 @@ fn in_a_short_window_the_open_customer_list_is_whole_and_moving_in_it_does_not_s
     }
     assert!(has_text(&harness, "Neuer Kunde …"), "the list closed");
 }
+
+#[rstest]
+#[case::her_own(ANNA)]
+#[case::of_her_booking(EntryLink::Booking(booking_id(5)))]
+fn an_overlapping_entry_without_a_title_is_listed_by_its_customer(#[case] link: EntryLink) {
+    let other = CalendarEntry {
+        link,
+        ..entry(8, 1, "12:00", "12:30", "")
+    };
+    let mut harness = sheet("de", |dialogs| dialogs.open_new_entry(new_draft()));
+    harness.state_mut().entries = vec![other];
+    harness.run();
+
+    harness.get_by_label("12:00–12:30 Anna Weber");
+}
+
+#[rstest]
+#[case::her_own(ANNA)]
+#[case::of_her_booking(EntryLink::Booking(booking_id(5)))]
+fn the_delete_dialog_names_an_entry_without_a_title_by_the_customer_it_was_opened_with(#[case] link: EntryLink) {
+    let stored = CalendarEntry {
+        link,
+        ..titled(7, 1, "")
+    };
+    let mut harness = sheet("de", |dialogs| dialogs.open_edit_entry(&stored));
+    if link == ANNA {
+        pick_customer(&mut harness, "Kunde, Anna Weber", "Berta Klein, berta@example.com");
+    }
+
+    click_button(&mut harness, "Löschen");
+
+    harness.get_by_label("„Anna Weber“ am Montag, 14. Dezember 2026 wird endgültig gelöscht.");
+}

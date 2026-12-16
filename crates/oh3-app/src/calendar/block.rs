@@ -2,9 +2,10 @@
 
 use egui::accesskit::Role;
 use egui::{Color32, Id, Pos2, Rect, Sense, Stroke, StrokeKind, TextStyle, TextWrapMode, WidgetInfo, WidgetText, pos2};
-use oh3_core::EntryDetails;
+use oh3_core::EntryLink;
 use rust_i18n::t;
 
+use crate::app::directory::Directory;
 use crate::studio_colors::contrast_mark;
 use crate::style::{BLOCK_CORNER, FADED_OPACITY, STRIPE_SPACING, STRIPE_WIDTH};
 
@@ -22,7 +23,7 @@ pub(crate) struct Block<'a> {
     pub(crate) striped: bool,
     /// Its type's name, if it has a known type.
     pub(crate) kind: Option<&'a str>,
-    /// The title, if it has one.
+    /// Its [`main_text`].
     pub(crate) main: Option<&'a str>,
     /// "10:00–12:00".
     pub(crate) time: String,
@@ -103,9 +104,13 @@ pub(crate) fn paint_fill(painter: &egui::Painter, rect: Rect, fill: Color32, str
     }
 }
 
-/// The text a block shows below its type: the title, or nothing without one.
-pub(crate) fn main_text(details: &EntryDetails) -> Option<&str> {
-    Some(details.title()).filter(|title| !title.is_empty())
+/// The text that tells an entry with the title `title` and the link `link` from others: the title, else the name of the
+/// customer it is for (its own or its booking's, a deleted one's too), else nothing.
+pub(crate) fn main_text<'a>(title: &'a str, link: EntryLink, directory: &'a Directory) -> Option<&'a str> {
+    if !title.is_empty() {
+        return Some(title);
+    }
+    directory.customer_of(link).map(|customer| customer.details.name())
 }
 
 /// The block's accessible name: `<main text>, 10:00–12:00, <studio>`, and `, <type>` when typed; without a main text,

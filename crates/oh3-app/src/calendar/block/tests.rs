@@ -1,22 +1,49 @@
 //! Tests of a block's text, name and stripes.
 
 use super::*;
-use oh3_core::RawDetails;
+use crate::test_support::{booking, customer, customer_id};
+use oh3_core::{BookingId, Customer, CustomerId};
 use rstest::rstest;
 
-fn details(title: &str) -> EntryDetails {
-    EntryDetails::parse(&RawDetails {
-        title: title.to_owned(),
-        ..RawDetails::default()
-    })
-    .unwrap()
+/// Anna (1) and Carla (3), who was deleted, with the bookings 5, Anna's, and 6, Carla's.
+fn directory() -> Directory {
+    let gone = Customer {
+        archived: true,
+        ..customer(3, "Carla Alt", "", "")
+    };
+    let day = jiff::civil::date(2026, 12, 14);
+    Directory::of(
+        vec![customer(1, "Anna Weber", "", ""), gone],
+        vec![booking(5, 1, day), booking(6, 3, day)],
+    )
 }
 
+const fn own(n: u128) -> EntryLink {
+    EntryLink::Standalone(Some(customer_id(n)))
+}
+
+const fn booked(n: u128) -> EntryLink {
+    EntryLink::Booking(BookingId(uuid::Uuid::from_u128(n)))
+}
+
+const NOBODY: EntryLink = EntryLink::Standalone(None::<CustomerId>);
+
 #[rstest]
-#[case::with_a_title("Shooting", Some("Shooting"))]
-#[case::without_one("", None)]
-fn the_main_text_is_the_title(#[case] title: &str, #[case] expected: Option<&str>) {
-    assert_eq!(main_text(&details(title)), expected);
+#[case::a_title("Shooting", NOBODY, Some("Shooting"))]
+#[case::a_title_before_the_customer("Shooting", own(1), Some("Shooting"))]
+#[case::the_customer("", own(1), Some("Anna Weber"))]
+#[case::the_bookings_customer("", booked(5), Some("Anna Weber"))]
+#[case::a_deleted_customer("", own(3), Some("Carla Alt"))]
+#[case::a_booking_of_a_deleted_customer("", booked(6), Some("Carla Alt"))]
+#[case::nobody("", NOBODY, None)]
+#[case::a_customer_not_in_the_list("", own(9), None)]
+#[case::a_booking_not_in_the_list("", booked(9), None)]
+fn the_main_text_is_the_title_else_the_name_of_the_customer(
+    #[case] title: &str,
+    #[case] link: EntryLink,
+    #[case] expected: Option<&str>,
+) {
+    assert_eq!(main_text(title, link, &directory()), expected);
 }
 
 #[rstest]
