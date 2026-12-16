@@ -3,6 +3,7 @@
 //! app opens the booking sheet.
 
 pub(crate) mod block;
+mod day_blocks;
 mod filter;
 pub(crate) mod format;
 pub(crate) mod grid;
