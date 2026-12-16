@@ -164,6 +164,14 @@ add_named = { de = "„%{query}“ als neuen Kunden anlegen …", en = "Add \"%{
 # The delete dialog when the worker could not say whether the customer still has bookings.
 check_failed = { de = "Es konnte nicht geprüft werden, ob der Kunde noch Buchungen hat.", en = "Could not check whether the customer still has bookings." }
 
+# The Bookings page and the booking sheet.
+[booking.status]
+requested = { de = "Angefragt", en = "Requested" }
+confirmed = { de = "Bestätigt", en = "Confirmed" }
+paid = { de = "Bezahlt", en = "Paid" }
+done = { de = "Abgeschlossen", en = "Done" }
+cancelled = { de = "Storniert", en = "Cancelled" }
+
 # The names of the studio colours (ADR 0012): the swatches' accessible names.
 [color]
 red = { de = "Rot", en = "Red" }

@@ -1,6 +1,7 @@
 //! OH3 Studio Manager: entry point.
 
 mod app;
+mod booking_status;
 mod calendar;
 mod customer_rows;
 mod dialogs;
