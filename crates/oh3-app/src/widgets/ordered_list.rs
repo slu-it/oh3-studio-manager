@@ -10,11 +10,12 @@ mod drag;
 use drag::Drag;
 
 use super::list_row::{
-    ICONS_WIDTH, IconRects, RowAction, TEXT_INDENT, as_f32, edit_and_delete, hashed, highlight, row_rect, separator,
+    ICONS_WIDTH, IconRects, RowAction, TEXT_INDENT, add_row, as_f32, edit_and_delete, hashed, highlight, row_rect,
+    separator,
 };
 use crate::studio_colors;
 use crate::style::{
-    CARD_CORNER, HIGHLIGHT_CORNER, HIGHLIGHT_INSET, MIN_TOUCH, ROW_HEIGHT, keep_focus_in_view, leading_slot, plus,
+    CARD_CORNER, HIGHLIGHT_CORNER, HIGHLIGHT_INSET, MIN_TOUCH, ROW_HEIGHT, keep_focus_in_view, leading_slot,
     sidebar_fill,
 };
 
@@ -126,7 +127,8 @@ pub(crate) fn show<Id: Copy + Eq + std::hash::Hash>(
                         drag = Some(Drag { from: index, grip });
                     }
                 }
-                outcome.add = add_row(ui, row_rect(card, rows.len()), add_label);
+                let id = ui.scope_id().with("add row");
+                outcome.add = add_row(ui, id, row_rect(card, rows.len()), add_label).clicked();
                 let Some(drag) = drag else {
                     return outcome;
                 };
@@ -241,25 +243,6 @@ fn name_area<Item>(ui: &egui::Ui, id: Id, rect: Rect, item: &Row<'_, Item>, dimm
             ui.painter()
                 .galley(pos2(after, top), galley, ui.visuals().weak_text_color());
         }
-    }
-    response.clicked()
-}
-
-/// The last row: a plus and `text` in the accent colour; returns whether it was clicked.
-fn add_row(ui: &egui::Ui, row: Rect, text: &str) -> bool {
-    let id = ui.scope_id().with("add row");
-    let response = ui.interact(row, id, Sense::click());
-    response.widget_info(|| WidgetInfo::labeled(Role::Button, ui.is_enabled(), text));
-    keep_focus_in_view(&response);
-    if ui.is_rect_visible(row) {
-        highlight(ui, &response, row.shrink2(HIGHLIGHT_INSET));
-        let accent = ui.visuals().hyperlink_color;
-        let (center, left) = leading_slot(ui, row.left() + TEXT_INDENT, row.center().y);
-        plus(ui, center, accent);
-        let width = (row.right() - TEXT_INDENT - left).max(0.0);
-        let galley = WidgetText::from(text).into_galley(ui, Some(TextWrapMode::Truncate), width, TextStyle::Button);
-        let top = row.center().y - galley.size().y / 2.0;
-        ui.painter().galley(pos2(left, top), galley, accent);
     }
     response.clicked()
 }

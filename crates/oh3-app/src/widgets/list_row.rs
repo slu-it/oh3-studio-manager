@@ -1,12 +1,14 @@
-//! What the rows of the ordered list and of the table share (ADR 0009): their place on the card, the separator under
-//! them, the look of their highlight, and the pencil and the trash at their right end.
+//! What the rows of the lists and of the table share (ADR 0009): their place on the card, the separator under them, the
+//! look of their highlight, the pencil and the trash at their right end, and the row that adds something.
 
 use egui::accesskit::Role;
-use egui::{Color32, FontId, Id, Rect, Response, Sense, Stroke, WidgetInfo, pos2, vec2};
+use egui::{Color32, FontId, Id, Rect, Response, Sense, Stroke, TextStyle, TextWrapMode, WidgetInfo, WidgetText};
+use egui::{pos2, vec2};
 use egui_phosphor::regular::{PENCIL_SIMPLE, TRASH};
 
 use crate::style::{
-    BODY, HIGHLIGHT_CORNER, ICON_HIGHLIGHT_GAP, MIN_TOUCH, ROW_HEIGHT, destructive, keep_focus_in_view,
+    BODY, HIGHLIGHT_CORNER, HIGHLIGHT_INSET, ICON_HIGHLIGHT_GAP, MIN_TOUCH, ROW_HEIGHT, destructive,
+    keep_focus_in_view, leading_slot, plus,
 };
 
 /// Space between the row's left edge and the text, and the separator's inset (as in iOS, it starts at the text).
@@ -123,4 +125,22 @@ fn icon_button(ui: &egui::Ui, id: Id, rect: Rect, icon: &str, color: Option<Colo
         );
     }
     response.clicked()
+}
+
+/// The last row of a list, over `row`, that adds something: a button with a plus and `text` in the accent colour.
+pub(crate) fn add_row(ui: &egui::Ui, id: Id, row: Rect, text: &str) -> Response {
+    let response = ui.interact(row, id, Sense::click());
+    response.widget_info(|| WidgetInfo::labeled(Role::Button, ui.is_enabled(), text));
+    keep_focus_in_view(&response);
+    if ui.is_rect_visible(row) {
+        highlight(ui, &response, row.shrink2(HIGHLIGHT_INSET));
+        let accent = ui.visuals().hyperlink_color;
+        let (center, left) = leading_slot(ui, row.left() + TEXT_INDENT, row.center().y);
+        plus(ui, center, accent);
+        let width = (row.right() - TEXT_INDENT - left).max(0.0);
+        let galley = WidgetText::from(text).into_galley(ui, Some(TextWrapMode::Truncate), width, TextStyle::Button);
+        let top = row.center().y - galley.size().y / 2.0;
+        ui.painter().galley(pos2(left, top), galley, accent);
+    }
+    response
 }
