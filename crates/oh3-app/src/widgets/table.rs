@@ -327,7 +327,7 @@ fn title<C: Hash + Debug>(ui: &egui::Ui, column: &Column<C>, direction: Option<D
     if column.sortable {
         highlight(ui, &response, rect.shrink2(vec2(0.0, HIGHLIGHT_INSET.y)));
     }
-    let color = ui.visuals().weak_text_color();
+    let color = ui.visuals().text_color();
     let mut rect = rect.shrink2(vec2(TABLE_CELL_PADDING, 0.0));
     let caret = direction.map(|direction| {
         let caret = match direction {

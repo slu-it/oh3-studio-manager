@@ -3,7 +3,7 @@
 use super::*;
 
 #[test]
-fn a_title_is_painted_weak_in_its_cell_16_points_from_the_edge_of_the_row() {
+fn a_title_is_painted_in_the_colour_of_labels_in_its_cell_16_points_from_the_edge_of_the_row() {
     let harness = table(
         WIDE,
         State {
@@ -13,13 +13,31 @@ fn a_title_is_painted_weak_in_its_cell_16_points_from_the_edge_of_the_row() {
     );
 
     let area = harness.state().area;
-    let weak = harness.ctx.global_style().visuals.weak_text_color();
+    let normal = harness.ctx.global_style().visuals.text_color();
     for (title, left) in [("Name", 16.0), ("Phone", 514.0), ("State", 664.0)] {
         let text = the_painted(&harness, title);
-        assert_eq!(text.color, weak, "{title}");
+        assert_eq!(text.color, normal, "{title}");
         assert_eq!(text.rect.left(), area.left() + left, "{title}");
         let center = area.top() + crate::style::MIN_TOUCH / 2.0;
         assert!((text.rect.center().y - center).abs() < 1.0, "{title}: {:?}", text.rect);
+    }
+}
+
+// WCAG AA asks 4.5:1 for normal text; the titles are read in daylight in the studio.
+#[rstest]
+#[case::dark(egui::Theme::Dark)]
+#[case::light(egui::Theme::Light)]
+fn a_title_and_its_caret_reach_the_contrast_for_small_text_against_the_panel(#[case] theme: egui::Theme) {
+    let mut harness = table(WIDE, State::default());
+    harness.ctx.set_theme(theme);
+    harness.run();
+
+    let panel = harness.ctx.style_of(theme).visuals.panel_fill;
+    for text in ["Name", CARET_UP] {
+        // As seen: a translucent colour mixes with the panel.
+        let color = panel.blend(painted(&harness, text).remove(0).color);
+        let ratio = crate::studio_colors::contrast_ratio(color, panel);
+        assert!(ratio >= 4.5, "{text}: {ratio:.2}:1, {color:?} on {panel:?}");
     }
 }
 
