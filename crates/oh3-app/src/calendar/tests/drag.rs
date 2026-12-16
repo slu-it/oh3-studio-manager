@@ -276,9 +276,10 @@ fn a_range_dragged_on_a_studio_page_opens_the_sheet_in_that_studio() {
     let (mut harness, _worker) = app();
     click_sidebar(&mut harness, "Studios");
     click_sidebar(&mut harness, "B");
+    // A point just inside each quarter: the hour height here puts a quarter's edge where rounding could tip it over.
     let (from, to) = (
-        point(&harness, "Mi 16.12.", "15:00"),
-        point(&harness, "Mi 16.12.", "14:00"),
+        point(&harness, "Mi 16.12.", "15:00") + vec2(0.0, 1.0),
+        point(&harness, "Mi 16.12.", "14:00") + vec2(0.0, 1.0),
     );
 
     drag(&mut harness, from, to);

@@ -99,7 +99,8 @@ fn a_click_outside_the_picker_only_closes_it_whatever_is_under_the_pointer(
     click(&mut harness, range);
     let pos = match under {
         Under::EmptySlot => {
-            let column = rect_of(&harness, Role::Label, "Do 17.12.");
+            // A column right of the picker, which hangs below the label in the middle of the toolbar.
+            let column = rect_of(&harness, Role::Label, "Sa 19.12.");
             pos2(
                 column.center().x,
                 super::grid::y_of(column, &harness.state().state, 15.0 * 60.0),
