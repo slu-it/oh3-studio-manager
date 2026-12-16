@@ -57,6 +57,10 @@ use crate::widgets::customer_picker::{Choice, CustomerPicker};
 /// The narrowest sheet, in points, with the studio and the type side by side.
 const SIDE_BY_SIDE: f32 = 360.0;
 
+/// Space between the fields, and between a label and its field, in points: a little less than in the other sheets, so that
+/// the sheet of a new entry does not scroll in the default window (800 points high), also while it says that it is saving.
+const FIELD_GAP: f32 = 7.0;
+
 /// The entry Save asks the dialogs to send: the one being edited, if any, and its checked values.
 #[derive(Debug)]
 pub(super) struct SaveRequest {
@@ -242,6 +246,7 @@ impl Contents for Form {
     fn fields(&mut self, ui: &mut Ui, known: &Known<'_>, opening: u64, focus: (bool, bool)) {
         let ids = Ids::new(opening);
         let errors = self.check().err().unwrap_or_default();
+        ui.spacing_mut().item_spacing.y = FIELD_GAP;
         self.studio_and_kind(ui, known, &ids, &errors);
         self.when(ui, known, &ids, &errors);
         self.booking(ui, known, &ids);

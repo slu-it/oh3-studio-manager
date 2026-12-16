@@ -82,16 +82,38 @@ fn long_names_of_the_studio_and_the_type_are_cut_to_one_row_in_their_columns() {
     }
 }
 
-#[test]
-fn the_sheet_of_a_new_entry_does_not_scroll_in_the_default_window() {
-    let harness = sheet_of(egui::vec2(1200.0, 800.0));
+/// Asserts that the mouse wheel over the fields moves nothing in the sheet, up or down.
+fn assert_wheel_moves_nothing(harness: &mut Harness<'static, Fixture>) {
+    let places = |harness: &Harness<'static, Fixture>| {
+        let labels = ["Studio", "Buchung", "Notiz"].map(|label| rect(harness, Role::Label, label));
+        (labels, rect(harness, Role::Button, "Speichern"))
+    };
+    let before = places(harness);
+    for delta in [-200.0, 200.0] {
+        harness.hover_at(before.0[1].center());
+        harness.event(egui::Event::MouseWheel {
+            unit: egui::MouseWheelUnit::Point,
+            source: egui::MouseWheelSource::Wheel,
+            delta: egui::vec2(0.0, delta),
+            phase: egui::TouchPhase::Move,
+            modifiers: egui::Modifiers::NONE,
+        });
+        harness.run_steps(10);
+        assert_eq!(places(harness), before, "scrolled by {delta}");
+    }
+}
 
-    let heading = rect(&harness, Role::Label, "Neuer Termin");
-    let studio = rect(&harness, Role::Label, "Studio");
-    let note = rect(&harness, Role::MultilineTextInput, "Notiz");
+#[test]
+fn the_sheet_of_a_new_entry_does_not_scroll_in_the_default_window_nor_while_it_says_that_it_is_saving() {
+    let mut harness = sheet_of(egui::vec2(1200.0, 800.0));
+    assert_wheel_moves_nothing(&mut harness);
+
+    harness.get_by_role_and_label(Role::Button, "Speichern").click();
+    harness.run_steps(10);
+
+    assert!(has_text(&harness, "Wird gespeichert …"), "setup");
+    assert_wheel_moves_nothing(&mut harness);
     let save = rect(&harness, Role::Button, "Speichern");
-    assert!(heading.bottom() <= studio.top(), "{heading:?} {studio:?}");
-    assert!(note.bottom() <= save.top(), "{note:?} {save:?}");
     assert!(save.bottom() <= 800.0 - WINDOW_GAP - PADDING, "{save:?}");
 }
 
