@@ -33,6 +33,7 @@ fn new_entry(studio: StudioId, kind: Option<EntryTypeId>, title: &str, of_march:
             &format!("2026-03-{of_march:02}T{hour:02}:00:00Z"),
             &format!("2026-03-{of_march:02}T{:02}:00:00Z", hour + 1),
         ),
+        link: oh3_core::EntryLink::Standalone(None),
         details: EntryDetails::parse(&RawDetails {
             title: title.to_owned(),
             ..RawDetails::default()
@@ -338,6 +339,7 @@ fn an_entry_read_through_both_ranges_arrives_once_whatever_the_read_order() {
             studio: y.studio,
             kind: y.kind,
             time: y.time,
+            link: oh3_core::EntryLink::Standalone(None),
             details: y.details.clone(),
         },
     )
@@ -364,7 +366,7 @@ fn an_empty_watch_is_answered_with_no_entries_without_a_query() {
     let fixture = Fixture::new();
     let (store, signals) = fixture.start();
     // A query would fail without the table.
-    raw(&fixture.tmp).execute("DROP TABLE bookings", []).unwrap();
+    raw(&fixture.tmp).execute("DROP TABLE calendar_entries", []).unwrap();
 
     store.send(StoreCommand::Watch(Watch::default()));
 
@@ -378,7 +380,7 @@ fn an_empty_watch_is_answered_with_no_entries_without_a_query() {
 fn entries_that_cannot_be_read_are_a_load_failure_instead_of_the_entries() {
     let fixture = Fixture::new();
     let (store, signals) = fixture.start();
-    raw(&fixture.tmp).execute("DROP TABLE bookings", []).unwrap();
+    raw(&fixture.tmp).execute("DROP TABLE calendar_entries", []).unwrap();
 
     store.send(StoreCommand::Watch(calendar(everything())));
 
@@ -387,7 +389,10 @@ fn entries_that_cannot_be_read_are_a_load_failure_instead_of_the_entries() {
         panic!("expected one failure, got {events:?}");
     };
     assert_eq!(failure.kind, FailureKind::Load);
-    assert!(failure.detail.contains("no such table: bookings"), "{failure:?}");
+    assert!(
+        failure.detail.contains("no such table: calendar_entries"),
+        "{failure:?}"
+    );
 }
 
 #[test]
@@ -442,7 +447,7 @@ fn counting_entries_answers_with_the_count(#[case] of: fn(&Fixture) -> CountOf, 
 fn a_count_that_cannot_be_read_is_a_load_failure() {
     let fixture = Fixture::new();
     let (store, signals) = fixture.start();
-    raw(&fixture.tmp).execute("DROP TABLE bookings", []).unwrap();
+    raw(&fixture.tmp).execute("DROP TABLE calendar_entries", []).unwrap();
 
     store.send(StoreCommand::CountEntries(CountOf::Studio(fixture.studio.id)));
 
@@ -451,5 +456,8 @@ fn a_count_that_cannot_be_read_is_a_load_failure() {
         panic!("expected one failure, got {events:?}");
     };
     assert_eq!(failure.kind, FailureKind::Load);
-    assert!(failure.detail.contains("no such table: bookings"), "{failure:?}");
+    assert!(
+        failure.detail.contains("no such table: calendar_entries"),
+        "{failure:?}"
+    );
 }

@@ -33,6 +33,7 @@ fn entry(n: u128) -> CalendarEntry {
         studio: id(1),
         kind: None,
         time: TimeRange::new(start, start + jiff::SignedDuration::from_hours(1)).unwrap(),
+        link: oh3_core::EntryLink::Standalone(None),
         details: EntryDetails::default(),
     }
 }

@@ -22,7 +22,7 @@ pub(crate) struct Block<'a> {
     pub(crate) striped: bool,
     /// Its type's name, if it has a known type.
     pub(crate) kind: Option<&'a str>,
-    /// The title, else the customer's name.
+    /// The title, if it has one.
     pub(crate) main: Option<&'a str>,
     /// "10:00–12:00".
     pub(crate) time: String,
@@ -103,11 +103,9 @@ pub(crate) fn paint_fill(painter: &egui::Painter, rect: Rect, fill: Color32, str
     }
 }
 
-/// The text a block shows below its type: the title, else the customer's name, else nothing.
+/// The text a block shows below its type: the title, or nothing without one.
 pub(crate) fn main_text(details: &EntryDetails) -> Option<&str> {
-    [details.title(), details.customer_name()]
-        .into_iter()
-        .find(|text| !text.is_empty())
+    Some(details.title()).filter(|title| !title.is_empty())
 }
 
 /// The block's accessible name: `<main text>, 10:00–12:00, <studio>`, and `, <type>` when typed; without a main text,

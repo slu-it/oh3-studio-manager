@@ -4,25 +4,19 @@ use super::*;
 use oh3_core::RawDetails;
 use rstest::rstest;
 
-fn details(title: &str, customer: &str) -> EntryDetails {
+fn details(title: &str) -> EntryDetails {
     EntryDetails::parse(&RawDetails {
         title: title.to_owned(),
-        customer_name: customer.to_owned(),
         ..RawDetails::default()
     })
     .unwrap()
 }
 
 #[rstest]
-#[case::title_first("Shooting", "Anna", Some("Shooting"))]
-#[case::else_the_customer("", "Anna", Some("Anna"))]
-#[case::else_nothing("", "", None)]
-fn the_main_text_is_the_title_else_the_customer(
-    #[case] title: &str,
-    #[case] customer: &str,
-    #[case] expected: Option<&str>,
-) {
-    assert_eq!(main_text(&details(title, customer)), expected);
+#[case::with_a_title("Shooting", Some("Shooting"))]
+#[case::without_one("", None)]
+fn the_main_text_is_the_title(#[case] title: &str, #[case] expected: Option<&str>) {
+    assert_eq!(main_text(&details(title)), expected);
 }
 
 #[rstest]

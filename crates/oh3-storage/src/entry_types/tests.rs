@@ -1,4 +1,4 @@
-//! Tests of the `booking_types` table: its seeds, schema and the `Database` entry type methods.
+//! Tests of the `entry_types` table: its seeds, schema and the `Database` entry type methods.
 
 use oh3_core::{
     EntryDetails, EntryType, EntryTypeId, NameError, NewEntry, SEED_ENTRY_TYPES, StudioColor, StudioId, StudioName,
@@ -76,7 +76,7 @@ fn an_invalid_stored_name_is_an_error_naming_the_type() {
     let id = EntryTypeId::new();
     db.connection()
         .execute(
-            "INSERT INTO booking_types (id, name, position) VALUES (?1, '', 5)",
+            "INSERT INTO entry_types (id, name, position) VALUES (?1, '', 5)",
             [id.0],
         )
         .unwrap();
@@ -207,7 +207,7 @@ fn a_type_may_be_renamed_to_its_own_name_in_other_case() {
 fn positions(db: &Database) -> Vec<i64> {
     let mut stmt = db
         .connection()
-        .prepare("SELECT position FROM booking_types ORDER BY position")
+        .prepare("SELECT position FROM entry_types ORDER BY position")
         .unwrap();
     stmt.query_map([], |r| r.get(0))
         .unwrap()
@@ -308,6 +308,7 @@ fn deleting_a_type_untypes_only_its_entries() {
                 studio,
                 kind,
                 time: morning,
+                link: oh3_core::EntryLink::Standalone(None),
                 details: EntryDetails::default(),
             })
             .unwrap()

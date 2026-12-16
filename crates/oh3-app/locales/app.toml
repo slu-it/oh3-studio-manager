@@ -96,11 +96,6 @@ date_button = { de = "Datum, %{day}", en = "Date, %{day}" }
 start = { de = "Beginn", en = "Start" }
 end = { de = "Ende", en = "End" }
 title = { de = "Titel", en = "Title" }
-customer = { de = "Kunde", en = "Customer" }
-customer_name = { de = "Name", en = "Name" }
-phone = { de = "Telefon", en = "Phone" }
-email = { de = "E-Mail", en = "Email" }
-people = { de = "Personen", en = "People" }
 note = { de = "Notiz", en = "Note" }
 # The inline errors under a field.
 error_no_studio = { de = "Bitte ein Studio wählen", en = "Please choose a studio" }
@@ -154,7 +149,7 @@ next_month = { de = "Nächster Monat", en = "Next month" }
 no_studios = { de = "Lege zuerst ein Studio an", en = "Add a studio first" }
 # The grid's text when the filter has hidden every studio.
 none_selected = { de = "Keine Studios ausgewählt", en = "No studios selected" }
-# A block's main text when the entry has neither a title nor a customer name (accessible name only).
+# A block's main text when the entry has no title (accessible name only).
 entry = { de = "Termin", en = "Entry" }
 # The toolbar's label in the Day view: "Montag, 14. Dezember 2026" / "Monday 14 December 2026".
 day_long = { de = "%{weekday}, %{day}. %{month} %{year}", en = "%{weekday} %{day} %{month} %{year}" }

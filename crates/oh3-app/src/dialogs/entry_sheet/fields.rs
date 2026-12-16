@@ -15,20 +15,19 @@ const DOT: f32 = 12.0;
 /// Rows the note shows before it scrolls.
 pub(super) const NOTE_MAX_ROWS: f32 = 8.0;
 
-/// A label above a single-line text field `text` with the id `id`, `width` wide (the row's, if `None`). Returns the
-/// field's response; `focus` takes the keyboard focus into it, `reveal` scrolls it into view.
+/// A label above a single-line text field `text` with the id `id`, as wide as the row. Returns the field's response;
+/// `focus` takes the keyboard focus into it, `reveal` scrolls it into view.
 pub(super) fn text_line(
     ui: &mut Ui,
     id: Id,
     label: &str,
     text: &mut String,
-    width: Option<f32>,
     (focus, reveal): (bool, bool),
 ) -> Response {
     let label = ui.label(label);
     let edit = TextEdit::singleline(text)
         .id(id)
-        .desired_width(width.unwrap_or(f32::INFINITY))
+        .desired_width(f32::INFINITY)
         .min_size(vec2(0.0, MIN_TOUCH))
         .margin(egui::Margin::symmetric(12, 8));
     let field = ui.add(edit).labelled_by(label.id);

@@ -2,7 +2,7 @@
 
 use jiff::civil::Date;
 
-use super::{CalendarEntry, DetailErrors, EntryDetails, EntryTypeId, RawDetails};
+use super::{CalendarEntry, DetailErrors, EntryDetails, EntryLink, EntryTypeId, RawDetails};
 use crate::{Quarter, StudioId, TimeRange, at, floor_quarter, local};
 
 /// An entry as the sheet edits it: one day, a start and an end on the quarter-hour grid, text as typed.
@@ -13,6 +13,7 @@ pub struct EntryDraft {
     pub date: Date,
     pub start: Quarter,
     pub end: Quarter,
+    pub link: EntryLink,
     pub details: RawDetails,
 }
 
@@ -22,6 +23,7 @@ pub struct NewEntry {
     pub studio: StudioId,
     pub kind: Option<EntryTypeId>,
     pub time: TimeRange,
+    pub link: EntryLink,
     pub details: EntryDetails,
 }
 
@@ -50,7 +52,8 @@ pub struct DraftErrors {
 }
 
 impl EntryDraft {
-    /// A draft for a new entry on `date` from `start`, one hour long or up to 24:00.
+    /// A draft for a new entry on `date` from `start`, one hour long or up to 24:00, on its own and for no
+    /// customer.
     pub fn new_at(studio: Option<StudioId>, date: Date, start: Quarter) -> EntryDraft {
         let end = Quarter::new(start.index() + 4).unwrap_or(Quarter::END_OF_DAY);
         EntryDraft {
@@ -59,6 +62,7 @@ impl EntryDraft {
             date,
             start,
             end,
+            link: EntryLink::Standalone(None),
             details: RawDetails::default(),
         }
     }
@@ -79,6 +83,7 @@ impl EntryDraft {
             date,
             start: floor_quarter(f32::from(start)),
             end,
+            link: entry.link,
             details: RawDetails::from(&entry.details),
         }
     }
@@ -97,6 +102,7 @@ impl EntryDraft {
                 studio,
                 kind: self.kind,
                 time,
+                link: self.link,
                 details,
             }),
             (studio, time, details) => Err(DraftErrors {

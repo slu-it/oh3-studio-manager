@@ -8,7 +8,7 @@ use crate::test_support::{click_button, id, press, save_is_disabled};
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable};
-use oh3_core::{CalendarEntry, EntryDetails, RawDetails};
+use oh3_core::{BookingId, CalendarEntry, EntryDetails, EntryLink, RawDetails};
 use rstest::rstest;
 
 use super::super::tests::Fixture;
@@ -48,17 +48,16 @@ pub(super) fn save_of(attempt: u64, editing: Option<EntryId>, entry: Box<oh3_cor
     }
 }
 
-pub(super) fn raw(title: &str, name: &str) -> RawDetails {
+pub(super) fn raw(title: &str) -> RawDetails {
     RawDetails {
         title: title.to_owned(),
-        customer_name: name.to_owned(),
         ..RawDetails::default()
     }
 }
 
-pub(super) fn titled(n: u128, studio: u128, title: &str, name: &str) -> CalendarEntry {
+pub(super) fn titled(n: u128, studio: u128, title: &str) -> CalendarEntry {
     CalendarEntry {
-        details: EntryDetails::parse(&raw(title, name)).unwrap(),
+        details: EntryDetails::parse(&raw(title)).unwrap(),
         ..entry(n, studio, "10:00", "12:00", "")
     }
 }
@@ -67,23 +66,22 @@ pub(super) fn titled(n: u128, studio: u128, title: &str, name: &str) -> Calendar
 fn saving_a_new_entry_sends_the_checked_values_and_waits_for_the_answer() {
     let mut harness = new_sheet("de", new_draft());
     type_into(&mut harness, "Titel", "  Shooting  ");
-    type_into(&mut harness, "Name", "Anna");
-    type_into(&mut harness, "Personen", "4");
 
     click_button(&mut harness, "Speichern");
 
     let mut expected = new_draft();
-    expected.details = RawDetails {
-        people: "4".to_owned(),
-        ..raw("Shooting", "Anna")
-    };
+    expected.details = raw("Shooting");
     assert_eq!(sent(&harness), [save_of(1, None, checked(&expected))]);
     assert!(is_open(&harness), "closed before the answer");
 }
 
 #[test]
 fn saving_a_changed_edit_sends_the_new_values_for_that_entry_and_waits_for_the_answer() {
-    let stored = titled(7, 1, "Shooting", "");
+    let link = EntryLink::Booking(BookingId(uuid::Uuid::from_u128(5)));
+    let stored = CalendarEntry {
+        link,
+        ..titled(7, 1, "Shooting")
+    };
     let mut harness = edit_sheet(&stored, Vec::new());
     pick(&mut harness, "Studio", "B");
     type_into(&mut harness, "Titel", " neu");
@@ -92,6 +90,7 @@ fn saving_a_changed_edit_sends_the_new_values_for_that_entry_and_waits_for_the_a
 
     let mut expected = EntryDraft::from_entry(&stored);
     expected.studio = Some(id(2));
+    expected.link = link;
     expected.details.title = "Shooting neu".to_owned();
     assert_eq!(sent(&harness), [save_of(1, Some(stored.id), checked(&expected))]);
     assert!(is_open(&harness), "closed before the answer");
@@ -99,7 +98,7 @@ fn saving_a_changed_edit_sends_the_new_values_for_that_entry_and_waits_for_the_a
 
 #[test]
 fn saving_an_edit_without_a_change_closes_the_sheet_and_sends_nothing() {
-    let stored = titled(7, 1, "Shooting", "Anna");
+    let stored = titled(7, 1, "Shooting");
     let mut harness = edit_sheet(&stored, Vec::new());
 
     click_button(&mut harness, "Speichern");
@@ -180,9 +179,8 @@ fn escape_closes_the_month_picker_and_leaves_the_sheet() {
 }
 
 #[rstest]
-#[case::title(titled(7, 1, "Shooting", "Anna"), "„Shooting“")]
-#[case::customer_when_untitled(titled(7, 1, "", "Anna"), "„Anna“")]
-#[case::time_when_neither(titled(7, 1, "", ""), "„10:00–12:00“")]
+#[case::title(titled(7, 1, "Shooting"), "„Shooting“")]
+#[case::time_when_untitled(titled(7, 1, ""), "„10:00–12:00“")]
 fn deleting_asks_first_naming_the_entry_and_its_day(#[case] stored: CalendarEntry, #[case] label: &str) {
     let mut harness = edit_sheet(&stored, Vec::new());
 
@@ -198,7 +196,7 @@ fn deleting_asks_first_naming_the_entry_and_its_day(#[case] stored: CalendarEntr
 
 #[test]
 fn the_delete_dialog_is_english_in_english() {
-    let stored = titled(7, 1, "Shooting", "");
+    let stored = titled(7, 1, "Shooting");
     let mut harness = sheet_in(
         "en",
         egui::vec2(800.0, 1400.0),
@@ -214,7 +212,7 @@ fn the_delete_dialog_is_english_in_english() {
 
 #[test]
 fn confirming_the_delete_sends_it_and_closes_the_dialog_and_the_sheet() {
-    let stored = titled(7, 1, "Shooting", "");
+    let stored = titled(7, 1, "Shooting");
     let mut harness = edit_sheet(&stored, Vec::new());
     click_button(&mut harness, "Löschen");
 
@@ -232,7 +230,7 @@ fn confirming_the_delete_sends_it_and_closes_the_dialog_and_the_sheet() {
 
 #[test]
 fn cancelling_the_delete_keeps_the_sheet_open_with_its_text_and_sends_nothing() {
-    let stored = titled(7, 1, "Shooting", "");
+    let stored = titled(7, 1, "Shooting");
     let mut harness = edit_sheet(&stored, Vec::new());
     type_into(&mut harness, "Titel", " neu");
     click_button(&mut harness, "Löschen");
@@ -251,7 +249,7 @@ fn cancelling_the_delete_keeps_the_sheet_open_with_its_text_and_sends_nothing() 
 
 #[test]
 fn escape_closes_only_the_delete_dialog_and_leaves_the_sheet() {
-    let stored = titled(7, 1, "Shooting", "");
+    let stored = titled(7, 1, "Shooting");
     let mut harness = edit_sheet(&stored, Vec::new());
     click_button(&mut harness, "Löschen");
     harness.get_by_label("Termin löschen?");
@@ -283,7 +281,7 @@ fn warning(harness: &Harness<'static, Fixture>) -> Vec<String> {
 fn the_warning_lists_the_overlapping_entries_of_the_same_studio_earliest_first() {
     let late = CalendarEntry {
         time: entry(9, 1, "11:30", "12:30", "").time,
-        ..titled(9, 1, "", "Anna")
+        ..titled(9, 1, "Anna")
     };
     let early = entry(8, 1, "11:00", "12:15", "Shooting");
     let harness = sheet_in(
@@ -315,7 +313,7 @@ fn no_warning_for_an_entry_of_another_studio_or_one_that_only_touches(#[case] ot
 }
 
 #[test]
-fn an_entry_without_a_title_or_customer_is_listed_as_entry() {
+fn an_entry_without_a_title_is_listed_as_entry() {
     let harness = sheet_in(
         "en",
         egui::vec2(800.0, 1400.0),
@@ -329,7 +327,7 @@ fn an_entry_without_a_title_or_customer_is_listed_as_entry() {
 
 #[test]
 fn the_edited_entry_is_not_its_own_overlap() {
-    let stored = titled(7, 1, "Shooting", "");
+    let stored = titled(7, 1, "Shooting");
     let harness = edit_sheet(&stored, Vec::new());
 
     assert!(harness.query_by_label("Überschneidet sich mit:").is_none());
@@ -367,8 +365,8 @@ fn the_sheets_day_is_watched_while_it_is_open_and_not_after() {
 
 #[test]
 fn undo_in_one_entry_sheet_does_not_bring_back_text_of_an_earlier_one() {
-    let first = titled(7, 1, "Ärger", "");
-    let second = titled(8, 1, "Shooting", "");
+    let first = titled(7, 1, "Ärger");
+    let second = titled(8, 1, "Shooting");
     let mut harness = edit_sheet(&first, Vec::new());
     type_into(&mut harness, "Titel", " typed");
     click_button(&mut harness, "Abbrechen");

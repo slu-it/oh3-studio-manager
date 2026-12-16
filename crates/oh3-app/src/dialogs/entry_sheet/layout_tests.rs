@@ -33,11 +33,10 @@ fn the_sheet_is_480_wide_or_narrower_in_a_narrow_window() {
 }
 
 #[test]
-fn the_title_fills_the_sheet_and_the_people_field_is_120_wide() {
+fn the_title_fills_the_sheet() {
     let harness = sheet_of(egui::vec2(800.0, 1400.0));
 
     assert_eq!(rect(&harness, Role::TextInput, "Titel").width(), 440.0);
-    assert_eq!(rect(&harness, Role::TextInput, "Personen").width(), 120.0);
 }
 
 #[test]
@@ -67,23 +66,18 @@ fn in_a_short_window_the_buttons_end_at_the_windows_edge_less_the_gap_and_the_pa
 }
 
 #[test]
-fn errors_that_appear_make_the_fields_area_grow_with_them() {
+fn an_error_that_appears_makes_the_fields_area_grow_with_it() {
     let mut harness = sheet_of(egui::vec2(800.0, 1400.0));
     let height = |h: &Harness<'static, Fixture>| {
         rect(h, Role::Button, "Speichern").top() - rect(h, Role::Label, "Neuer Termin").bottom()
     };
     let before = height(&harness);
 
-    type_into(&mut harness, "Telefon", "abc");
-    type_into(&mut harness, "E-Mail", "anna");
+    type_into(&mut harness, "Titel", &"x".repeat(101));
     harness.run_steps(5);
 
-    // Two error lines of the small text and their spacing.
-    assert!(
-        height(&harness) > before + 2.0 * 15.0,
-        "{before} -> {}",
-        height(&harness)
-    );
+    // One error line of the small text and its spacing.
+    assert!(height(&harness) > before + 15.0, "{before} -> {}", height(&harness));
 }
 
 /// The note typed `lines` lines of text, in a tall window.
@@ -136,7 +130,7 @@ fn a_short_window_scrolls_the_fields_and_keeps_the_buttons_in_view() {
     let save = harness.get_by_role_and_label(Role::Button, "Speichern").rect();
     let cancel = harness.get_by_role_and_label(Role::Button, "Abbrechen").rect();
     let heading = harness.get_by_role_and_label(Role::Label, "Neuer Termin").rect();
-    let note = harness.get_by_role_and_label(Role::Label, "Notiz").rect();
+    let studio = harness.get_by_role_and_label(Role::Label, "Studio").rect();
 
     let window = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 420.0));
     assert!(
@@ -144,9 +138,10 @@ fn a_short_window_scrolls_the_fields_and_keeps_the_buttons_in_view() {
         "{save:?} {cancel:?}"
     );
     assert!(window.contains_rect(heading), "{heading:?}");
+    // The title has the focus, so the fields are scrolled down to it.
     assert!(
-        note.top() > save.bottom(),
-        "the note is below the buttons, scrolled out: {note:?}"
+        studio.bottom() < heading.bottom(),
+        "the first field is not scrolled out above the heading's end: {studio:?} {heading:?}"
     );
 }
 

@@ -354,7 +354,7 @@ fn chip(
     response.clicked().then_some(entry.id)
 }
 
-/// A chip's text: the start and the title, else the customer's name, else the start alone.
+/// A chip's text: the start and the title, or the start alone without one.
 fn chip_text(start: u16, main: Option<&str>) -> String {
     let time = format::clock(start);
     main.map_or(time.clone(), |main| format!("{time} {main}"))

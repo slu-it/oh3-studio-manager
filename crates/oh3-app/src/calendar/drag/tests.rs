@@ -78,6 +78,7 @@ fn entry(start: (i8, &str), end: (i8, &str), seconds: i64) -> CalendarEntry {
         studio: StudioId(uuid::Uuid::from_u128(1)),
         kind: None,
         time: TimeRange::new(instant(start), instant(end)).unwrap(),
+        link: oh3_core::EntryLink::Standalone(None),
         details: EntryDetails::default(),
     }
 }

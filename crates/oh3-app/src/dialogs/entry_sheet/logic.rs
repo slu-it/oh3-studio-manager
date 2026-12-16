@@ -57,7 +57,7 @@ pub(super) fn overlaps<'a>(
     overlapping(&time, studio, editing, entries)
 }
 
-/// "10:00–12:00 Title" for the warning: the entry's part of `day`; the title, else the customer, else "Entry".
+/// "10:00–12:00 Title" for the warning: the entry's part of `day`; the title, else "Entry".
 pub(super) fn overlap_line(entry: &CalendarEntry, day: Date) -> String {
     let (start, end) = oh3_core::clip_to_day(&entry.time, day).unwrap_or((0, 0));
     let text = block::main_text(&entry.details).map_or_else(|| t!("calendar.entry").into_owned(), str::to_owned);
@@ -68,19 +68,19 @@ pub(super) fn overlap_line(entry: &CalendarEntry, day: Date) -> String {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(in crate::dialogs) struct DeleteRequest {
     pub(in crate::dialogs) id: EntryId,
-    /// The title, else the customer's name, else the time range.
+    /// The title, else the time range.
     pub(in crate::dialogs) label: String,
     pub(in crate::dialogs) date: Date,
 }
 
 impl EntrySheet {
     pub(super) fn delete_request(&self, id: EntryId) -> DeleteRequest {
-        let details = &self.initial.details;
-        let label = [&details.title, &details.customer_name]
-            .into_iter()
-            .find(|text| !text.is_empty())
-            .cloned()
-            .unwrap_or_else(|| format::time_span(self.initial.start.minutes(), self.initial.end.minutes()));
+        let title = &self.initial.details.title;
+        let label = if title.is_empty() {
+            format::time_span(self.initial.start.minutes(), self.initial.end.minutes())
+        } else {
+            title.clone()
+        };
         DeleteRequest {
             id,
             label,

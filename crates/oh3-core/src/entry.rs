@@ -1,4 +1,4 @@
-//! Entries: a studio taken for a time on one day, with a type and the customer's details (ADR 0013).
+//! Entries: a studio taken for a time on one day, with a type, on its own or as part of a booking (ADR 0013, 0014).
 
 mod details;
 mod draft;
@@ -6,7 +6,7 @@ mod draft;
 use uuid::Uuid;
 
 use crate::studio::parse_name;
-use crate::{NameError, StudioId, TimeRange};
+use crate::{BookingId, CustomerId, NameError, StudioId, TimeRange};
 
 pub use details::{DetailErrors, EntryDetails, RawDetails};
 pub use draft::{DraftErrors, EntryDraft, NewEntry, StudioError, TimeError};
@@ -114,13 +114,24 @@ impl TypeName {
     }
 }
 
-/// A stored entry: one studio, one span of time, an optional type, and the details.
+/// Who an entry is for: either it stands alone, or it is part of a booking and for that booking's customer. Never both
+/// (ADR 0014).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EntryLink {
+    /// On its own, for a customer if one is known.
+    Standalone(Option<CustomerId>),
+    /// Part of a booking, on the booking's day.
+    Booking(BookingId),
+}
+
+/// A stored entry: one studio, one span of time, an optional type, who it is for, and the details.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CalendarEntry {
     pub id: EntryId,
     pub studio: StudioId,
     pub kind: Option<EntryTypeId>,
     pub time: TimeRange,
+    pub link: EntryLink,
     pub details: EntryDetails,
 }
 

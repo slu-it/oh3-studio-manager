@@ -101,13 +101,8 @@ fn a_blocks_lines_are_its_type_its_text_and_its_time_in_the_mark_colour() {
 }
 
 #[test]
-fn an_untyped_untitled_block_shows_the_customer_or_nothing() {
-    let mut anna = entry(1, 1, TODAY, "10:00", "13:00", "", None);
-    anna.details = EntryDetails::parse(&RawDetails {
-        customer_name: "Anna".to_owned(),
-        ..RawDetails::default()
-    })
-    .unwrap();
+fn an_untyped_block_shows_its_title_or_nothing() {
+    let anna = entry(1, 1, TODAY, "10:00", "13:00", "Anna", None);
     let harness = Fixture::new()
         .entries(vec![anna, entry(2, 2, TODAY, "14:00", "17:00", "", Some(99))])
         .harness("en");

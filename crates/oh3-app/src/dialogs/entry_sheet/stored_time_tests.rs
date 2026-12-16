@@ -19,7 +19,7 @@ fn timed(n: u128, start: i64, end: i64) -> CalendarEntry {
             midnight + jiff::SignedDuration::from_mins(end),
         )
         .unwrap(),
-        ..titled(n, 1, "Shooting", "")
+        ..titled(n, 1, "Shooting")
     }
 }
 
@@ -38,7 +38,8 @@ fn a_title_only_edit_keeps_the_stored_time_the_sheet_cannot_show(#[case] start: 
         studio: stored.studio,
         kind: None,
         time: stored.time,
-        details: EntryDetails::parse(&raw("Shooting neu", "")).unwrap(),
+        link: stored.link,
+        details: EntryDetails::parse(&raw("Shooting neu")).unwrap(),
     };
     assert_eq!(sent(&harness), [save_of(1, Some(stored.id), Box::new(expected))]);
 }
@@ -65,7 +66,7 @@ fn the_overlap_warning_of_an_untouched_time_uses_the_stored_time() {
             stored.time.end() + jiff::SignedDuration::from_mins(40),
         )
         .unwrap(),
-        ..titled(8, 1, "Spaeter", "")
+        ..titled(8, 1, "Spaeter")
     };
     let harness = edit_sheet(&stored, vec![other]);
 

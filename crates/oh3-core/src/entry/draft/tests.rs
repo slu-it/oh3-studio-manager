@@ -6,7 +6,7 @@ use rstest::rstest;
 use uuid::Uuid;
 
 use super::*;
-use crate::{EntryId, FieldError};
+use crate::{BookingId, CustomerId, EntryId, FieldError};
 
 fn q(n: u8) -> Quarter {
     Quarter::new(n).unwrap()
@@ -18,6 +18,10 @@ fn studio() -> StudioId {
 
 fn kind() -> EntryTypeId {
     EntryTypeId(Uuid::from_u128(2))
+}
+
+fn booking() -> EntryLink {
+    EntryLink::Booking(BookingId(Uuid::from_u128(4)))
 }
 
 #[rstest]
@@ -37,6 +41,7 @@ fn new_drafts_last_an_hour_up_to_midnight(#[case] start: u8, #[case] end: u8) {
             date: date(2026, 12, 13),
             start: q(start),
             end: q(end),
+            link: EntryLink::Standalone(None),
             details: RawDetails::default(),
         }
     );
@@ -53,14 +58,14 @@ const JUNE_2: i64 = 1_780_351_200; // 2026-06-02 00:00+02:00
 fn entry(start: i64, end: i64) -> CalendarEntry {
     let raw = RawDetails {
         title: "Portrait".to_owned(),
-        people: "4".to_owned(),
-        ..RawDetails::default()
+        note: "Backdrop".to_owned(),
     };
     CalendarEntry {
         id: EntryId(Uuid::from_u128(3)),
         studio: studio(),
         kind: Some(kind()),
         time: TimeRange::new(ts(start), ts(end)).unwrap(),
+        link: booking(),
         details: EntryDetails::parse(&raw).unwrap(),
     }
 }
@@ -86,13 +91,28 @@ fn drafts_of_entries_take_their_berlin_day_and_quarters(
             date: date(2026, 6, 1),
             start: q(start_q),
             end: q(end_q),
+            link: booking(),
             details: RawDetails {
                 title: "Portrait".to_owned(),
-                people: "4".to_owned(),
-                ..RawDetails::default()
+                note: "Backdrop".to_owned(),
             },
         }
     );
+}
+
+#[rstest]
+#[case::no_customer(EntryLink::Standalone(None))]
+#[case::a_customer(EntryLink::Standalone(Some(CustomerId(Uuid::from_u128(5)))))]
+#[case::a_booking(booking())]
+fn an_edited_entry_keeps_its_link(#[case] link: EntryLink) {
+    let stored = CalendarEntry {
+        link,
+        ..entry(JUNE_1 + 10 * 3600, JUNE_1 + 12 * 3600)
+    };
+
+    let saved = EntryDraft::from_entry(&stored).validate().unwrap();
+
+    assert_eq!(saved.link, link);
 }
 
 fn draft(day: Date, start: u8, end: u8) -> EntryDraft {
@@ -102,6 +122,7 @@ fn draft(day: Date, start: u8, end: u8) -> EntryDraft {
         date: day,
         start: q(start),
         end: q(end),
+        link: booking(),
         details: RawDetails {
             title: " Portrait ".to_owned(),
             ..RawDetails::default()
@@ -129,6 +150,7 @@ fn valid_drafts_become_entries_at_their_berlin_times(
             studio: studio(),
             kind: Some(kind()),
             time: TimeRange::new(ts(start_second), ts(end_second)).unwrap(),
+            link: booking(),
             details: EntryDetails::parse(&RawDetails {
                 title: "Portrait".to_owned(),
                 ..RawDetails::default()
@@ -141,7 +163,7 @@ fn valid_drafts_become_entries_at_their_berlin_times(
 #[test]
 fn the_time_of_a_draft_is_known_while_its_details_are_not_valid() {
     let mut bad = draft(date(2026, 6, 1), 40, 48);
-    bad.details.customer_email = "no-at-sign".to_owned();
+    bad.details.title = "a".repeat(101);
 
     assert!(bad.validate().is_err());
     assert_eq!(
@@ -203,7 +225,7 @@ fn drafts_report_every_problem_at_once() {
         studio: None,
         ..draft(date(2026, 6, 1), 48, 40)
     };
-    bad.details.people = "0".to_owned();
+    bad.details.title = "a".repeat(101);
 
     assert_eq!(
         bad.validate(),
@@ -211,7 +233,7 @@ fn drafts_report_every_problem_at_once() {
             studio: Some(StudioError::NoStudio),
             time: Some(TimeError::EndNotAfterStart),
             details: DetailErrors {
-                people: Some(FieldError::InvalidPeople),
+                title: Some(FieldError::TooLong { max: 100 }),
                 ..DetailErrors::default()
             },
         })

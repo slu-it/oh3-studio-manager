@@ -220,13 +220,7 @@ pub(super) fn week_watch() -> Watch {
 #[test]
 fn a_click_on_a_block_opens_the_edit_sheet_of_that_entry() {
     let (mut harness, worker) = app();
-    let mut stored = entry(7, 2, TODAY, "10:00", "12:00", "Shooting", Some(1));
-    stored.details = EntryDetails::parse(&RawDetails {
-        title: "Shooting".to_owned(),
-        customer_name: "Anna".to_owned(),
-        ..RawDetails::default()
-    })
-    .unwrap();
+    let stored = entry(7, 2, TODAY, "10:00", "12:00", "Shooting", Some(1));
     worker.emit(StoreEvent::EntryTypes(vec![kind(1, "Event", false)]));
     answer(&mut harness, &worker, week_watch(), vec![stored]);
 
@@ -238,10 +232,10 @@ fn a_click_on_a_block_opens_the_edit_sheet_of_that_entry() {
     assert_eq!(combo(&harness, "Beginn"), "10:00");
     assert_eq!(
         harness
-            .get_by_role_and_label(Role::TextInput, "Name")
+            .get_by_role_and_label(Role::TextInput, "Titel")
             .value()
             .as_deref(),
-        Some("Anna")
+        Some("Shooting")
     );
 }
 

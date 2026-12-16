@@ -1,7 +1,10 @@
-//! The `bookings` table (the code says entry): every entry of every studio, with its time, type and details.
+//! The `calendar_entries` table: every entry of every studio, with its time, type, details, and who it is for.
 
 use jiff::Timestamp;
-use oh3_core::{CalendarEntry, EntryDetails, EntryId, EntryTypeId, NewEntry, RawDetails, StudioId, TimeRange};
+use oh3_core::{
+    BookingId, CalendarEntry, CustomerId, EntryDetails, EntryId, EntryLink, EntryTypeId, NewEntry, RawDetails,
+    StudioId, TimeRange,
+};
 use rusqlite::{Connection, ToSql};
 
 use crate::database::query;
@@ -14,9 +17,8 @@ const MAX_ENTRY_SECONDS: i64 = 90_000;
 /// The entries that share time with the range [?2, ?1): starting before its end and ending after its start. ?3 is
 /// the range's start minus [`MAX_ENTRY_SECONDS`]: an entry that ends after the start began after ?3, and this
 /// lower bound lets the start index skip the history before it instead of walking it.
-const ENTRIES_IN: &str = "SELECT id, studio_id, type_id, starts_at, ends_at,
-        title, note, customer_name, customer_phone, customer_email, people
-    FROM bookings
+const ENTRIES_IN: &str = "SELECT id, studio_id, type_id, starts_at, ends_at, title, note, customer_id, booking_id
+    FROM calendar_entries
     WHERE starts_at < ?1 AND ends_at > ?2 AND starts_at > ?3
     ORDER BY starts_at, id";
 
@@ -27,12 +29,13 @@ struct Stored {
     kind: Option<EntryTypeId>,
     starts_at: i64,
     ends_at: i64,
+    customer: Option<CustomerId>,
+    booking: Option<BookingId>,
     details: RawDetails,
 }
 
 impl Stored {
     fn read(row: &rusqlite::Row<'_>) -> rusqlite::Result<Stored> {
-        let people: Option<i64> = row.get(10)?;
         Ok(Stored {
             id: EntryId(row.get(0)?),
             studio: StudioId(row.get(1)?),
@@ -42,11 +45,9 @@ impl Stored {
             details: RawDetails {
                 title: row.get(5)?,
                 note: row.get(6)?,
-                customer_name: row.get(7)?,
-                customer_phone: row.get(8)?,
-                customer_email: row.get(9)?,
-                people: people.map_or_default(|n| n.to_string()),
             },
+            customer: row.get::<_, Option<_>>(7)?.map(CustomerId),
+            booking: row.get::<_, Option<_>>(8)?.map(BookingId),
         })
     }
 
@@ -59,13 +60,27 @@ impl Stored {
         let time = TimeRange::new(start, end).ok_or_else(|| invalid("the end is not after the start".to_owned()))?;
         // DetailErrors has no Display; its Debug names every field and what is wrong with it.
         let details = EntryDetails::parse(&self.details).map_err(|errors| invalid(format!("{errors:?}")))?;
+        let link = match (self.customer, self.booking) {
+            (customer, None) => EntryLink::Standalone(customer),
+            (None, Some(booking)) => EntryLink::Booking(booking),
+            (Some(_), Some(_)) => return Err(invalid("it has both a customer and a booking".to_owned())),
+        };
         Ok(CalendarEntry {
             id,
             studio: self.studio,
             kind: self.kind,
             time,
+            link,
             details,
         })
+    }
+}
+
+/// The values of the columns `customer_id` and `booking_id` for `link`.
+fn link_columns(link: EntryLink) -> (Option<CustomerId>, Option<BookingId>) {
+    match link {
+        EntryLink::Standalone(customer) => (customer, None),
+        EntryLink::Booking(booking) => (None, Some(booking)),
     }
 }
 
@@ -94,7 +109,7 @@ fn ensure_references(conn: &Connection, entry: &NewEntry) -> Result<(), StorageE
         return Err(StorageError::StudioNotFound { id: entry.studio });
     }
     if let Some(kind) = entry.kind
-        && !exists(conn, "booking_types", kind.0)?
+        && !exists(conn, "entry_types", kind.0)?
     {
         return Err(StorageError::EntryTypeNotFound { id: kind });
     }
@@ -136,10 +151,11 @@ impl Database {
         ensure_references(&tx, entry)?;
         let id = EntryId::new();
         let details = &entry.details;
+        let (customer, booking) = link_columns(entry.link);
         tx.execute(
-            "INSERT INTO bookings (id, studio_id, type_id, starts_at, ends_at,
-                    title, note, customer_name, customer_phone, customer_email, people)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+            "INSERT INTO calendar_entries (id, studio_id, type_id, starts_at, ends_at, title, note,
+                    customer_id, booking_id)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
             rusqlite::params![
                 id.0,
                 entry.studio.0,
@@ -148,10 +164,8 @@ impl Database {
                 entry.time.end().as_second(),
                 details.title(),
                 details.note(),
-                details.customer_name(),
-                details.customer_phone(),
-                details.customer_email(),
-                details.people(),
+                customer.map(|id| id.0),
+                booking.map(|id| id.0),
             ],
         )
         .map_err(query)?;
@@ -161,11 +175,12 @@ impl Database {
             studio: entry.studio,
             kind: entry.kind,
             time: entry.time,
+            link: entry.link,
             details: entry.details.clone(),
         })
     }
 
-    /// Gives entry `id` every value of `entry`: studio, type, time and details. Its times are stored in whole
+    /// Gives entry `id` every value of `entry`: studio, type, time, link and details. Its times are stored in whole
     /// seconds; a fraction is truncated.
     ///
     /// # Errors
@@ -175,11 +190,12 @@ impl Database {
         let tx = self.write_transaction()?;
         ensure_references(&tx, entry)?;
         let details = &entry.details;
+        let (customer, booking) = link_columns(entry.link);
         let changed = tx
             .execute(
-                "UPDATE bookings SET studio_id = ?2, type_id = ?3, starts_at = ?4, ends_at = ?5,
-                title = ?6, note = ?7, customer_name = ?8, customer_phone = ?9, customer_email = ?10, people = ?11
-             WHERE id = ?1",
+                "UPDATE calendar_entries SET studio_id = ?2, type_id = ?3, starts_at = ?4, ends_at = ?5,
+                    title = ?6, note = ?7, customer_id = ?8, booking_id = ?9
+                 WHERE id = ?1",
                 rusqlite::params![
                     id.0,
                     entry.studio.0,
@@ -188,10 +204,8 @@ impl Database {
                     entry.time.end().as_second(),
                     details.title(),
                     details.note(),
-                    details.customer_name(),
-                    details.customer_phone(),
-                    details.customer_email(),
-                    details.people(),
+                    customer.map(|id| id.0),
+                    booking.map(|id| id.0),
                 ],
             )
             .map_err(query)?;
@@ -207,7 +221,7 @@ impl Database {
     pub fn delete_entry(&self, id: EntryId) -> Result<(), StorageError> {
         let changed = self
             .conn
-            .execute("DELETE FROM bookings WHERE id = ?1", [id.0])
+            .execute("DELETE FROM calendar_entries WHERE id = ?1", [id.0])
             .map_err(query)?;
         found(changed, id)
     }
@@ -217,7 +231,7 @@ impl Database {
     /// # Errors
     /// [`StorageError::Query`].
     pub fn entry_count_for_studio(&self, id: StudioId) -> Result<u64, StorageError> {
-        self.count("SELECT count(*) FROM bookings WHERE studio_id = ?1", id.0)
+        self.count("SELECT count(*) FROM calendar_entries WHERE studio_id = ?1", id.0)
     }
 
     /// How many entries have type `id`; 0 for an unknown type.
@@ -225,7 +239,7 @@ impl Database {
     /// # Errors
     /// [`StorageError::Query`].
     pub fn entry_count_for_type(&self, id: EntryTypeId) -> Result<u64, StorageError> {
-        self.count("SELECT count(*) FROM bookings WHERE type_id = ?1", id.0)
+        self.count("SELECT count(*) FROM calendar_entries WHERE type_id = ?1", id.0)
     }
 
     /// The count a `SELECT count(*)` statement with one parameter returns.
@@ -236,6 +250,8 @@ impl Database {
     }
 }
 
+#[cfg(test)]
+mod link_tests;
 #[cfg(test)]
 mod rebuild_tests;
 #[cfg(test)]

@@ -148,7 +148,6 @@ fn an_answer_to_another_attempt_changes_nothing(#[case] attempt: u64) {
 fn a_failure_keeps_every_field_unlocks_the_sheet_and_shows_both_texts() {
     let mut harness = new_sheet("de", new_draft());
     type_into(&mut harness, "Titel", "Shooting");
-    type_into(&mut harness, "Name", "Anna");
     let note = harness.get_by_role_and_label(Role::MultilineTextInput, "Notiz");
     note.focus();
     note.type_text("Bitte früh");
@@ -159,7 +158,6 @@ fn a_failure_keeps_every_field_unlocks_the_sheet_and_shows_both_texts() {
 
     assert!(is_open(&harness));
     assert_eq!(text_field(&harness, "Titel").value().as_deref(), Some("Shooting"));
-    assert_eq!(text_field(&harness, "Name").value().as_deref(), Some("Anna"));
     assert_eq!(
         harness
             .get_by_role_and_label(Role::MultilineTextInput, "Notiz")

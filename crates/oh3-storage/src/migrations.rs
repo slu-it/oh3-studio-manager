@@ -10,15 +10,17 @@ use crate::StorageError;
 ///
 /// The rebuild rule. A migration runs inside the migration transaction with `foreign_keys` ON, which it cannot switch
 /// off there. So references to other tables never have an `ON DELETE` (or `ON UPDATE`) action: dropping a table deletes
-/// its rows first, which would delete (`CASCADE`) or untype (`SET NULL`) every calendar entry. A migration that
-/// rebuilds a referenced table (`studios`, `booking_types`), e.g. to change a CHECK, takes exactly these steps:
+/// its rows first, which would delete (`CASCADE`) or unlink (`SET NULL`) every row that names them, such as every
+/// calendar entry. A migration that rebuilds a referenced table (`studios`, `entry_types`, `customers`, `bookings`),
+/// e.g. to change a CHECK, takes exactly these steps:
 /// 1. `PRAGMA defer_foreign_keys = ON;` as its first statement: the drop's violations are counted, and checked only
 ///    at the commit (the pragma ends with the transaction);
 /// 2. `CREATE TABLE t_copy AS SELECT … FROM t;` a plain copy of the rows;
 /// 3. `DROP TABLE t;`
 /// 4. `CREATE TABLE t (…)` again under its own name, with the new definition;
 /// 5. `INSERT INTO t (…) SELECT … FROM t_copy;` which counts the violations down again;
-/// 6. `DROP TABLE t_copy;`
+/// 6. `CREATE INDEX …` again for each index the table had: the drop took them with it;
+/// 7. `DROP TABLE t_copy;`
 ///
 /// Never create `t_new` and rename it onto `t`: a rename does not count the violations down, so the commit fails
 /// (measured with SQLite 3.55.0). A rebuild that loses a referenced row fails at the commit too, and the whole run
@@ -39,7 +41,8 @@ pub(crate) const MIGRATIONS: &[&str] = &[
     // table rebuild, because SQLite cannot alter a CHECK.
     "ALTER TABLE studios ADD COLUMN color TEXT NOT NULL DEFAULT 'blue'
         CHECK (color IN ('red','orange','yellow','green','teal','blue','purple','pink'));",
-    // 3: entry types and entries (ADR 0013; the tables keep their first names `booking_types` and `bookings`).
+    // 3: entry types and entries (ADR 0013), under their first names `booking_types` and `bookings`; migration 4
+    // renames the tables.
     // `booking_types` is ordered like `studios` (id, contiguous `position`); its names are unique ignoring case,
     // which the app checks (`TypeName::same_as`), not SQL. The five seeds have the fixed ids of
     // `oh3_core::SEED_ENTRY_TYPES` (a test compares them).
@@ -79,6 +82,69 @@ pub(crate) const MIGRATIONS: &[&str] = &[
     CREATE INDEX bookings_by_start ON bookings (starts_at);
     CREATE INDEX bookings_by_studio ON bookings (studio_id, starts_at);
     CREATE INDEX bookings_by_type ON bookings (type_id);",
+    // 4: customers, bookings (one customer, one day, any number of entries; ADR 0014), and entries that are part of a
+    // booking or stand alone. The tables of version 3 get the names the code uses: `booking_types` becomes
+    // `entry_types`, its `bookings` become `calendar_entries` and lose the customer texts and the number of people.
+    // The old `bookings` (the child) goes before `booking_types` (its parent), so the drops break no reference and the
+    // foreign keys need no deferring. Its rows wait in a plain copy, because the new `bookings` takes the name and
+    // must exist before an entry is inserted.
+    // `customers` and `bookings` rows are never deleted: `archived_at` (UTC Unix seconds) is set instead. An entry has
+    // no such column: it counts as archived when its booking is. At most one of an entry's `customer_id` and
+    // `booking_id` is set. `day` is a Berlin date as ISO text; date() gives NULL or another text for everything that is
+    // not a day of the years 0000 to 9999 written YYYY-MM-DD. `status` is the status' key; adding one later needs a
+    // table rebuild. Emails are unique among the customers not archived, which the app checks, not SQL.
+    "CREATE TABLE entry_types (
+        id BLOB PRIMARY KEY NOT NULL CHECK (typeof(id) = 'blob' AND length(id) = 16),
+        name TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 50 AND instr(name, char(0)) = 0),
+        striped INTEGER NOT NULL DEFAULT 0 CHECK (striped IN (0, 1)),
+        position INTEGER NOT NULL
+    ) WITHOUT ROWID;
+    INSERT INTO entry_types (id, name, striped, position) SELECT id, name, striped, position FROM booking_types;
+    CREATE TABLE customers (
+        id BLOB PRIMARY KEY NOT NULL CHECK (typeof(id) = 'blob' AND length(id) = 16),
+        name TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 100 AND instr(name, char(0)) = 0),
+        email TEXT NOT NULL DEFAULT '',
+        phone TEXT NOT NULL DEFAULT '',
+        notes TEXT NOT NULL DEFAULT '',
+        archived_at INTEGER CHECK (archived_at IS NULL OR typeof(archived_at) = 'integer')
+    ) WITHOUT ROWID;
+    CREATE TABLE bookings_copy AS
+        SELECT id, studio_id, type_id, starts_at, ends_at, title, note FROM bookings;
+    DROP TABLE bookings;
+    CREATE TABLE bookings (
+        id BLOB PRIMARY KEY NOT NULL CHECK (typeof(id) = 'blob' AND length(id) = 16),
+        customer_id BLOB NOT NULL REFERENCES customers (id),
+        day TEXT NOT NULL CHECK (date(day) IS day),
+        people INTEGER CHECK (people IS NULL OR (typeof(people) = 'integer' AND people BETWEEN 1 AND 999)),
+        title TEXT NOT NULL DEFAULT '',
+        note TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL CHECK (status IN ('requested','confirmed','paid','done','cancelled')),
+        archived_at INTEGER CHECK (archived_at IS NULL OR typeof(archived_at) = 'integer')
+    ) WITHOUT ROWID;
+    CREATE TABLE calendar_entries (
+        id BLOB PRIMARY KEY NOT NULL CHECK (typeof(id) = 'blob' AND length(id) = 16),
+        studio_id BLOB NOT NULL REFERENCES studios (id),
+        type_id BLOB REFERENCES entry_types (id),
+        starts_at INTEGER NOT NULL CHECK (typeof(starts_at) = 'integer'),
+        ends_at INTEGER NOT NULL
+            CHECK (typeof(ends_at) = 'integer' AND ends_at > starts_at AND ends_at - starts_at <= 90000),
+        title TEXT NOT NULL DEFAULT '',
+        note TEXT NOT NULL DEFAULT '',
+        customer_id BLOB REFERENCES customers (id),
+        booking_id BLOB REFERENCES bookings (id),
+        CHECK (customer_id IS NULL OR booking_id IS NULL)
+    ) WITHOUT ROWID;
+    INSERT INTO calendar_entries (id, studio_id, type_id, starts_at, ends_at, title, note)
+        SELECT id, studio_id, type_id, starts_at, ends_at, title, note FROM bookings_copy;
+    DROP TABLE bookings_copy;
+    DROP TABLE booking_types;
+    CREATE INDEX entries_by_start ON calendar_entries (starts_at);
+    CREATE INDEX entries_by_studio ON calendar_entries (studio_id, starts_at);
+    CREATE INDEX entries_by_type ON calendar_entries (type_id);
+    CREATE INDEX entries_by_customer ON calendar_entries (customer_id);
+    CREATE INDEX entries_by_booking ON calendar_entries (booking_id);
+    CREATE INDEX bookings_by_customer ON bookings (customer_id);
+    CREATE INDEX bookings_by_day ON bookings (day);",
 ];
 
 /// The schema version this app knows: the number of migrations.
@@ -140,6 +206,9 @@ pub(crate) fn migrate(conn: &mut Connection, path: &Path, migrations: &[&str]) -
     tx.pragma_update(None, "user_version", known).map_err(fail(known))?;
     tx.commit().map_err(fail(known))
 }
+
+#[cfg(test)]
+mod version_4_tests;
 
 #[cfg(test)]
 mod tests {

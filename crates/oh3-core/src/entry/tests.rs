@@ -118,6 +118,7 @@ fn stored(id: u128, studio: u128, start: i64, end: i64) -> CalendarEntry {
         studio: StudioId(Uuid::from_u128(studio)),
         kind: None,
         time: time(start, end),
+        link: EntryLink::Standalone(None),
         details: EntryDetails::default(),
     }
 }

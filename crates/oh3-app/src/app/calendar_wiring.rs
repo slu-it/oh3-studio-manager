@@ -127,6 +127,7 @@ impl OH3App {
             studio: entry.studio,
             kind: entry.kind,
             time,
+            link: entry.link,
             details: entry.details.clone(),
         };
         self.show_update(id, &update);
@@ -143,6 +144,7 @@ impl OH3App {
                 studio: update.studio,
                 kind: update.kind,
                 time: update.time,
+                link: update.link,
                 details: update.details.clone(),
             };
         }

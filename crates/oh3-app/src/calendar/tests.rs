@@ -216,6 +216,7 @@ pub(super) fn entry_between(
         studio: id(studio),
         kind: kind.map(|n| EntryTypeId(uuid::Uuid::from_u128(n))),
         time: TimeRange::new(at_text(start), at_text(end)).unwrap(),
+        link: oh3_core::EntryLink::Standalone(None),
         details: EntryDetails::parse(&RawDetails {
             title: title.to_owned(),
             ..RawDetails::default()

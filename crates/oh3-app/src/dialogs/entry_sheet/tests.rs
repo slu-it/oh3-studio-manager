@@ -35,6 +35,7 @@ pub(in crate::dialogs) fn entry(n: u128, studio: u128, start: &str, end: &str, t
         studio: id(studio),
         kind: None,
         time: TimeRange::new(time(start), time(end)).unwrap(),
+        link: oh3_core::EntryLink::Standalone(None),
         details: EntryDetails::parse(&RawDetails {
             title: title.to_owned(),
             ..RawDetails::default()
@@ -121,32 +122,8 @@ pub(super) fn has_text(harness: &Harness<'static, Fixture>, text: &str) -> bool 
     harness.query_by_label(text).is_some()
 }
 
-const LABELS_DE: [&str; 11] = [
-    "Studio",
-    "Terminart",
-    "Datum",
-    "Beginn",
-    "Ende",
-    "Titel",
-    "Kunde",
-    "Name",
-    "Telefon",
-    "E-Mail",
-    "Personen",
-];
-const LABELS_EN: [&str; 11] = [
-    "Studio",
-    "Entry type",
-    "Date",
-    "Start",
-    "End",
-    "Title",
-    "Customer",
-    "Name",
-    "Phone",
-    "Email",
-    "People",
-];
+const LABELS_DE: [&str; 6] = ["Studio", "Terminart", "Datum", "Beginn", "Ende", "Titel"];
+const LABELS_EN: [&str; 6] = ["Studio", "Entry type", "Date", "Start", "End", "Title"];
 
 #[rstest]
 #[case::german("de", "Neuer Termin", LABELS_DE, "Notiz", "Ohne Terminart")]
@@ -154,7 +131,7 @@ const LABELS_EN: [&str; 11] = [
 fn a_new_sheet_shows_its_title_and_its_fields_top_to_bottom_with_labels_above(
     #[case] locale: &str,
     #[case] title: &str,
-    #[case] labels: [&str; 11],
+    #[case] labels: [&str; 6],
     #[case] note: &str,
     #[case] no_kind: &str,
 ) {
@@ -206,10 +183,6 @@ fn full_entry() -> CalendarEntry {
         details: EntryDetails::parse(&RawDetails {
             title: "Shooting".to_owned(),
             note: "Erste Zeile\nZweite".to_owned(),
-            customer_name: "Anna".to_owned(),
-            customer_phone: "+49 30 123".to_owned(),
-            customer_email: "anna@beispiel.de".to_owned(),
-            people: "4".to_owned(),
         })
         .unwrap(),
         ..entry(7, 2, "09:15", "11:45", "")
@@ -232,15 +205,7 @@ fn editing_shows_every_field_of_the_entry_and_a_delete_button() {
     harness.get_by_role_and_label(Role::Button, "Datum, Montag, 14. Dezember 2026");
     assert_eq!(combo_value(&harness, "Beginn"), "09:15");
     assert_eq!(combo_value(&harness, "Ende"), "11:45");
-    for (label, value) in [
-        ("Titel", "Shooting"),
-        ("Name", "Anna"),
-        ("Telefon", "+49 30 123"),
-        ("E-Mail", "anna@beispiel.de"),
-        ("Personen", "4"),
-    ] {
-        assert_eq!(text_field(&harness, label).value().as_deref(), Some(value), "{label}");
-    }
+    assert_eq!(text_field(&harness, "Titel").value().as_deref(), Some("Shooting"));
     let note = harness.get_by_role_and_label(Role::MultilineTextInput, "Notiz");
     assert_eq!(note.value().as_deref(), Some("Erste Zeile\nZweite"));
     harness.get_by_role_and_label(Role::Button, "Löschen");

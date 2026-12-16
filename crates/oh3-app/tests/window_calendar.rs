@@ -44,6 +44,7 @@ fn an_entry_today_is_painted_in_its_studios_colour_on_the_overview(#[case] theme
         studio: studio.id,
         kind: None,
         time: TimeRange::new(at(today, quarter(10)), at(today, quarter(12))).unwrap(),
+        link: oh3_core::EntryLink::Standalone(None),
         details: EntryDetails::default(),
     })
     .unwrap();

@@ -1,5 +1,5 @@
-//! The entry sheet: add an entry or edit one (ADR 0013). A modal with the studio, type, date, times, title, the
-//! customer and a note; inline errors from [`EntryDraft::validate`], a warning (not an error) while another
+//! The entry sheet: add an entry or edit one (ADR 0013). A modal with the studio, type, date, times, title and
+//! a note; inline errors from [`EntryDraft::validate`], a warning (not an error) while another
 //! entry of the studio shares time with this one, and Delete when editing.
 
 #[cfg(test)]
@@ -34,7 +34,7 @@ use std::collections::HashSet;
 use oh3_core::{DetailErrors, DraftErrors, EntryDraft, EntryId, NewEntry, Quarter, TimeRange, day_range};
 use rust_i18n::t;
 
-use self::ids::{Field, Ids, Line};
+use self::ids::{Field, Ids};
 pub(super) use self::logic::DeleteRequest;
 use self::logic::{Outcome, end_after_moving_start, outcome, overlap_line, overlaps};
 pub(super) use self::saving::SaveRequest;
@@ -47,8 +47,6 @@ use crate::calendar::format;
 use crate::style::{MIN_TOUCH, keep_focus_in_view};
 use crate::widgets::month_picker;
 
-/// Width of the people field: a number of at most three digits.
-const PEOPLE_WIDTH: f32 = 120.0;
 /// Least height the fields' scroll area keeps in a short window.
 const MIN_FIELDS_HEIGHT: f32 = 3.0 * MIN_TOUCH;
 
@@ -214,7 +212,7 @@ impl EntrySheet {
             (&outcome, shown.inner_rect.bottom()),
             enter_saves(
                 focused,
-                &ids.enter_fields(),
+                &[ids.title],
                 opening || blocked || popup_open || locked || fresh,
                 ui.input(enter_pressed),
             ),
@@ -325,7 +323,7 @@ impl EntrySheet {
         let errors = self.check().err().unwrap_or_default();
         self.studio_and_kind(ui, known, ids, &errors);
         self.when(ui, known, ids, &errors);
-        self.texts(ui, ids, &errors.details, show);
+        self.title(ui, ids, &errors.details, show);
         self.note(ui, ids, &errors.details);
     }
 
@@ -394,52 +392,13 @@ impl EntrySheet {
         fields::error_line(ui, errors.time.filter(|_| shown).map(fields::time_error));
     }
 
-    /// The title and the customer's group.
-    fn texts(&mut self, ui: &mut Ui, ids: &Ids, errors: &DetailErrors, show: (bool, bool)) {
-        self.line(ui, ids.title, (Line::Title, t!("entry.title").as_ref()), errors, show);
-        ui.label(RichText::new(t!("entry.customer")).strong());
-        egui::Frame::group(ui.style()).show(ui, |ui| {
-            ui.set_width(ui.available_width());
-            self.line(
-                ui,
-                ids.name,
-                (Line::CustomerName, t!("entry.customer_name").as_ref()),
-                errors,
-                (false, false),
-            );
-            self.line(
-                ui,
-                ids.phone,
-                (Line::Phone, t!("entry.phone").as_ref()),
-                errors,
-                (false, false),
-            );
-            self.line(
-                ui,
-                ids.email,
-                (Line::Email, t!("entry.email").as_ref()),
-                errors,
-                (false, false),
-            );
-            self.line(
-                ui,
-                ids.people,
-                (Line::People, t!("entry.people").as_ref()),
-                errors,
-                (false, false),
-            );
-        });
-    }
-
-    /// One single-line text field of the details with its error line; `focus` is (take the keyboard focus, scroll into view).
-    fn line(&mut self, ui: &mut Ui, id: Id, (line, label): (Line, &str), errors: &DetailErrors, focus: (bool, bool)) {
-        let field = line.field();
-        let width = (line == Line::People).then_some(PEOPLE_WIDTH);
-        let text = line.text(&mut self.draft.details);
-        let response = fields::text_line(ui, id, label, text, width, focus);
-        self.touch(field, response.changed());
-        let shown = self.shows(field);
-        fields::error_line(ui, field.error(errors).filter(|_| shown).map(fields::field_error));
+    /// The title with its error line; `focus` is (take the keyboard focus, scroll into view).
+    fn title(&mut self, ui: &mut Ui, ids: &Ids, errors: &DetailErrors, focus: (bool, bool)) {
+        let label = t!("entry.title");
+        let response = fields::text_line(ui, ids.title, &label, &mut self.draft.details.title, focus);
+        self.touch(Field::Title, response.changed());
+        let shown = self.shows(Field::Title);
+        fields::error_line(ui, errors.title.filter(|_| shown).map(fields::field_error));
     }
 
     /// The note: four rows, growing to eight, then scrolling.
@@ -467,6 +426,6 @@ impl EntrySheet {
         }
         self.touch(Field::Note, field.changed());
         let shown = self.shows(Field::Note);
-        fields::error_line(ui, Field::Note.error(errors).filter(|_| shown).map(fields::field_error));
+        fields::error_line(ui, errors.note.filter(|_| shown).map(fields::field_error));
     }
 }

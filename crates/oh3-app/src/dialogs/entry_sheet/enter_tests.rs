@@ -10,7 +10,7 @@ use egui_kittest::kittest::Queryable;
 
 #[test]
 fn enter_while_the_delete_dialog_is_open_does_not_save_the_sheet() {
-    let stored = titled(7, 1, "Shooting", "");
+    let stored = titled(7, 1, "Shooting");
     let mut harness = edit_sheet(&stored, Vec::new());
     type_into(&mut harness, "Titel", " neu");
     click_button(&mut harness, "Löschen");
@@ -23,15 +23,10 @@ fn enter_while_the_delete_dialog_is_open_does_not_save_the_sheet() {
     assert!(is_open(&harness));
 }
 
-#[rstest]
-#[case::title("Titel")]
-#[case::customer_name("Name")]
-#[case::phone("Telefon")]
-#[case::email("E-Mail")]
-#[case::people("Personen")]
-fn enter_in_a_single_line_field_saves_a_valid_sheet(#[case] field: &str) {
+#[test]
+fn enter_in_the_title_saves_a_valid_sheet() {
     let mut harness = new_sheet("de", new_draft());
-    text_field(&harness, field).focus();
+    text_field(&harness, "Titel").focus();
     harness.run();
 
     press(&mut harness, egui::Key::Enter);
@@ -89,7 +84,7 @@ fn enter_on_a_focused_dropdown_does_not_save() {
 #[test]
 fn enter_with_an_invalid_sheet_does_not_save() {
     let mut harness = new_sheet("de", new_draft());
-    type_into(&mut harness, "Telefon", "abc");
+    type_into(&mut harness, "Titel", &"x".repeat(101));
 
     press(&mut harness, egui::Key::Enter);
 

@@ -8,7 +8,7 @@ use crate::app::OH3App;
 use crate::store::{FakeWorker, StoreCommand, StoreEvent, Watch};
 use crate::test_support::{content_buttons, drag, filled_rects, pointer_button, press_and_move};
 use crate::test_support::{cursor, quarter};
-use oh3_core::NewEntry;
+use oh3_core::{BookingId, EntryLink, NewEntry};
 
 fn entry_id(n: u128) -> EntryId {
     EntryId(uuid::Uuid::from_u128(n))
@@ -18,18 +18,15 @@ fn range(day: Date, start: &str, end: &str) -> TimeRange {
     TimeRange::new(at(day, quarter(start)), at(day, quarter(end))).unwrap()
 }
 
-/// "Shooting" of studio B on Monday from 10:00 to 12:00, every detail filled in.
+/// "Shooting" of studio B on Monday from 10:00 to 12:00, part of a booking and with every detail filled in.
 fn shooting() -> CalendarEntry {
     let mut stored = entry(7, 2, TODAY, "10:00", "12:00", "Shooting", Some(1));
     stored.details = EntryDetails::parse(&RawDetails {
         title: "Shooting".to_owned(),
-        customer_name: "Anna".to_owned(),
-        customer_phone: "030 1234567".to_owned(),
-        customer_email: "anna@example.org".to_owned(),
-        people: "3".to_owned(),
         note: "Nebelmaschine".to_owned(),
     })
     .unwrap();
+    stored.link = EntryLink::Booking(BookingId(uuid::Uuid::from_u128(5)));
     stored
 }
 
@@ -51,6 +48,7 @@ fn update(time: TimeRange) -> StoreCommand {
             studio: stored.studio,
             kind: stored.kind,
             time,
+            link: stored.link,
             details: stored.details,
         }),
     )
@@ -160,6 +158,7 @@ fn a_drop_before_the_worker_sent_the_lists_after_a_save_keeps_what_the_sheet_cha
         studio: shooting().studio,
         kind: shooting().kind,
         time: range(TODAY, "13:30", "15:30"),
+        link: shooting().link,
         details: edited,
     };
     let commands: Vec<_> = worker

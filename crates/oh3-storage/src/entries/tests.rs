@@ -1,9 +1,9 @@
-//! Tests of the `bookings` table: its schema and the `Database` entry methods.
+//! Tests of the `calendar_entries` table: its schema and the `Database` entry methods.
 
 use jiff::Timestamp;
 use oh3_core::{
-    CalendarEntry, EntryDetails, EntryId, EntryTypeId, NewEntry, RawDetails, SEED_ENTRY_TYPES, StudioColor, StudioId,
-    StudioName, TimeRange,
+    BookingId, CalendarEntry, CustomerId, EntryDetails, EntryId, EntryLink, EntryTypeId, NewEntry, RawDetails,
+    SEED_ENTRY_TYPES, StudioColor, StudioId, StudioName, TimeRange,
 };
 use rstest::rstest;
 use rusqlite::types::Value;
@@ -21,6 +21,27 @@ pub(super) fn add_studio(db: &Database, text: &str) -> StudioId {
         .id
 }
 
+/// Stores a customer.
+pub(super) fn add_customer(db: &Database, name: &str) -> CustomerId {
+    let id = CustomerId::new();
+    db.connection()
+        .execute("INSERT INTO customers (id, name) VALUES (?1, ?2)", (id.0, name))
+        .unwrap();
+    id
+}
+
+/// Stores a confirmed booking of `customer` on 2026-03-30.
+pub(super) fn add_booking(db: &Database, customer: CustomerId) -> BookingId {
+    let id = BookingId::new();
+    db.connection()
+        .execute(
+            "INSERT INTO bookings (id, customer_id, day, status) VALUES (?1, ?2, '2026-03-30', 'confirmed')",
+            (id.0, customer.0),
+        )
+        .unwrap();
+    id
+}
+
 /// 2026-03-30 10:00 Berlin (08:00 UTC) in Unix seconds.
 const TEN_O_CLOCK: i64 = 1_774_857_600;
 
@@ -33,7 +54,6 @@ fn insert_raw(db: &Database, studio: StudioId, changes: &[(&str, Value)]) -> rus
         ("type_id", Value::Null),
         ("starts_at", Value::Integer(TEN_O_CLOCK)),
         ("ends_at", Value::Integer(TEN_O_CLOCK + 3600)),
-        ("people", Value::Null),
     ];
     for (name, value) in changes {
         match columns.iter_mut().find(|(column, _)| column == name) {
@@ -44,44 +64,9 @@ fn insert_raw(db: &Database, studio: StudioId, changes: &[(&str, Value)]) -> rus
     let names: Vec<&str> = columns.iter().map(|(name, _)| *name).collect();
     let marks = vec!["?"; columns.len()].join(", ");
     db.connection().execute(
-        &format!("INSERT INTO bookings ({}) VALUES ({marks})", names.join(", ")),
+        &format!("INSERT INTO calendar_entries ({}) VALUES ({marks})", names.join(", ")),
         rusqlite::params_from_iter(columns.into_iter().map(|(_, value)| value)),
     )
-}
-
-// A table-rebuild migration drops `studios` or `booking_types` while foreign keys are on: ON DELETE CASCADE would
-// delete every entry, SET NULL untype them (ADR 0012). Plain references are only checked.
-#[test]
-fn the_references_of_entries_have_no_actions() {
-    let tmp = tempfile::tempdir().unwrap();
-    let db = open(&tmp);
-
-    let mut stmt = db
-        .connection()
-        .prepare(
-            "SELECT \"table\", \"from\", \"to\", on_update, on_delete FROM pragma_foreign_key_list('bookings')
-             ORDER BY \"from\"",
-        )
-        .unwrap();
-    let references: Vec<(String, String, String, String, String)> = stmt
-        .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)))
-        .unwrap()
-        .collect::<Result<_, _>>()
-        .unwrap();
-
-    let no_action = |table: &str, from: &str| {
-        (
-            table.to_owned(),
-            from.to_owned(),
-            "id".to_owned(),
-            "NO ACTION".to_owned(),
-            "NO ACTION".to_owned(),
-        )
-    };
-    assert_eq!(
-        references,
-        [no_action("studios", "studio_id"), no_action("booking_types", "type_id")]
-    );
 }
 
 #[rstest]
@@ -123,10 +108,6 @@ fn the_table_refuses_references_to_unknown_rows(#[case] column: &str, #[case] un
 #[case::text_start("starts_at", Value::Text("2026-03-30 10:00".to_owned()))]
 #[case::text_end("ends_at", Value::Text("2026-03-30 11:00".to_owned()))]
 #[case::real_start("starts_at", Value::Real(1.5))]
-#[case::no_people("people", Value::Integer(0))]
-#[case::too_many_people("people", Value::Integer(1000))]
-#[case::people_as_word("people", Value::Text("drei".to_owned()))]
-#[case::people_as_fraction("people", Value::Real(2.5))]
 fn the_table_refuses_values_outside_the_rules(#[case] column: &str, #[case] value: Value) {
     let tmp = tempfile::tempdir().unwrap();
     let db = open(&tmp);
@@ -140,25 +121,6 @@ fn the_table_refuses_values_outside_the_rules(#[case] column: &str, #[case] valu
     );
 }
 
-// The column's INTEGER affinity turns a text that is a whole number into an integer before the CHECK runs, so a
-// digit text is stored as the number, never as text.
-#[test]
-fn people_given_as_a_digit_text_are_stored_as_an_integer() {
-    let tmp = tempfile::tempdir().unwrap();
-    let db = open(&tmp);
-    let studio = add_studio(&db, "A");
-    let inserted = insert_raw(&db, studio, &[("people", Value::Text("3".to_owned()))]);
-
-    let stored: rusqlite::Result<(String, i64)> =
-        db.connection()
-            .query_row("SELECT typeof(people), people FROM bookings", [], |r| {
-                Ok((r.get(0)?, r.get(1)?))
-            });
-
-    assert!(inserted.is_ok(), "{inserted:?}");
-    assert_eq!(stored.map_err(|err| err.to_string()), Ok(("integer".to_owned(), 3)));
-}
-
 fn at(text: &str) -> Timestamp {
     text.parse().unwrap()
 }
@@ -167,15 +129,11 @@ fn range(start: &str, end: &str) -> TimeRange {
     TimeRange::new(at(start), at(end)).unwrap()
 }
 
-/// Every field filled: a multi-line note and the most people.
+/// Every text filled, the note with two lines.
 fn full_details() -> EntryDetails {
     EntryDetails::parse(&RawDetails {
         title: "Hochzeit Müller".to_owned(),
         note: "Erste Zeile\nzweite Zeile".to_owned(),
-        customer_name: "Anna Müller".to_owned(),
-        customer_phone: "+49 (30) 123-456".to_owned(),
-        customer_email: "anna@example.de".to_owned(),
-        people: "999".to_owned(),
     })
     .unwrap()
 }
@@ -185,6 +143,7 @@ pub(super) fn new_entry(studio: StudioId, kind: Option<EntryTypeId>, time: TimeR
         studio,
         kind,
         time,
+        link: EntryLink::Standalone(None),
         details: full_details(),
     }
 }
@@ -213,6 +172,7 @@ fn an_added_entry_reads_back_with_every_field(#[case] start: &str, #[case] end: 
         studio,
         kind: Some(SEED_ENTRY_TYPES[2].0),
         time: range(start, end),
+        link: EntryLink::Standalone(None),
         details: full_details(),
     };
     assert_eq!(added, expected);
@@ -229,6 +189,7 @@ fn an_entry_without_type_and_details_reads_back_without_them() {
         studio,
         kind: None,
         time: range("2026-03-30T08:00:00Z", "2026-03-30T09:00:00Z"),
+        link: EntryLink::Standalone(None),
         details: EntryDetails::default(),
     };
 
@@ -330,20 +291,24 @@ fn entries_in_searches_the_start_index() {
 
     assert_eq!(
         plan,
-        ["SEARCH bookings USING INDEX bookings_by_start (starts_at>? AND starts_at<?)"]
+        ["SEARCH calendar_entries USING INDEX entries_by_start (starts_at>? AND starts_at<?)"]
     );
 }
 
-// Only a file changed outside the app holds such rows; the CHECKs are switched off to write the last three. The read
-// spans all of jiff's time, so a start one second before it still lies within the longest entry before the range.
+// Only a file changed outside the app holds such rows; the CHECKs and references are switched off to write them. The
+// read spans all of jiff's time, so a start one second before it still lies within the longest entry before the range.
 #[rstest]
-#[case::invalid_email(&[("customer_email", Value::Text("x".to_owned()))], "customer_email: Some(InvalidEmail)")]
+#[case::title_too_long(&[("title", Value::Text("x".repeat(101)))], "title: Some(TooLong { max: 100 })")]
 #[case::start_before_the_earliest_time(
     &[("starts_at", Value::Integer(Timestamp::MIN.as_second() - 1))],
     "Unix timestamp seconds"
 )]
 #[case::end_after_the_latest_time(&[("ends_at", Value::Integer(i64::MAX))], "Unix timestamp seconds")]
 #[case::end_not_after_start(&[("ends_at", Value::Integer(TEN_O_CLOCK))], "the end is not after the start")]
+#[case::both_links(
+    &[("customer_id", Value::Blob(vec![1; 16])), ("booking_id", Value::Blob(vec![2; 16]))],
+    "it has both a customer and a booking"
+)]
 fn a_stored_entry_breaking_the_rules_is_an_error_naming_it(
     #[case] changes: &[(&str, Value)],
     #[case] reason_part: &str,
@@ -352,7 +317,7 @@ fn a_stored_entry_breaking_the_rules_is_an_error_naming_it(
     let db = open(&tmp);
     let studio = add_studio(&db, "A");
     db.connection()
-        .execute_batch("PRAGMA ignore_check_constraints = ON;")
+        .execute_batch("PRAGMA ignore_check_constraints = ON; PRAGMA foreign_keys = OFF;")
         .unwrap();
     let id = EntryId::new();
     let mut changes = changes.to_vec();
@@ -421,9 +386,9 @@ fn update_changes_every_field_of_only_that_entry() {
         studio: b,
         kind: Some(SEED_ENTRY_TYPES[4].0),
         time: range("2026-03-30T07:00:00Z", "2026-03-30T07:15:00Z"),
+        link: EntryLink::Standalone(None),
         details: EntryDetails::parse(&RawDetails {
             title: "Neu".to_owned(),
-            people: "1".to_owned(),
             ..RawDetails::default()
         })
         .unwrap(),
@@ -436,6 +401,7 @@ fn update_changes_every_field_of_only_that_entry() {
         studio: b,
         kind: changed.kind,
         time: changed.time,
+        link: changed.link,
         details: changed.details.clone(),
     };
     assert_eq!(db.entries_in(&everything()).unwrap(), [updated, first]);

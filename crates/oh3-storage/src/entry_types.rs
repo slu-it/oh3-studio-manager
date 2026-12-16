@@ -1,5 +1,4 @@
-//! The `booking_types` table (the code says entry type): the kinds of entry (shooting, rental, …) in the order the
-//! user arranged them.
+//! The `entry_types` table: the kinds of entry (shooting, rental, …) in the order the user arranged them.
 
 use oh3_core::{EntryType, EntryTypeId, TypeName};
 use rusqlite::Connection;
@@ -10,7 +9,7 @@ use crate::{Database, StorageError};
 /// All entry types in the user's order, read on `conn` (the database or a transaction on it).
 fn read_types(conn: &Connection) -> Result<Vec<EntryType>, StorageError> {
     let mut stmt = conn
-        .prepare("SELECT id, name, striped FROM booking_types ORDER BY position, id")
+        .prepare("SELECT id, name, striped FROM entry_types ORDER BY position, id")
         .map_err(query)?;
     let rows = stmt
         .query_map([], |row| {
@@ -70,8 +69,8 @@ impl Database {
         ensure_unique(&tx, name, None)?;
         let id = EntryTypeId::new();
         tx.execute(
-            "INSERT INTO booking_types (id, name, striped, position)
-             VALUES (?1, ?2, ?3, (SELECT coalesce(max(position) + 1, 0) FROM booking_types))",
+            "INSERT INTO entry_types (id, name, striped, position)
+             VALUES (?1, ?2, ?3, (SELECT coalesce(max(position) + 1, 0) FROM entry_types))",
             (id.0, name.as_str(), striped),
         )
         .map_err(query)?;
@@ -93,7 +92,7 @@ impl Database {
         ensure_unique(&tx, name, Some(id))?;
         let changed = tx
             .execute(
-                "UPDATE booking_types SET name = ?1, striped = ?2 WHERE id = ?3",
+                "UPDATE entry_types SET name = ?1, striped = ?2 WHERE id = ?3",
                 (name.as_str(), striped, id.0),
             )
             .map_err(query)?;
@@ -110,10 +109,10 @@ impl Database {
     pub fn delete_entry_type(&self, id: EntryTypeId) -> Result<(), StorageError> {
         let tx = self.write_transaction()?;
         // The reference has no ON DELETE action (see `MIGRATIONS`), so the entries are untyped first.
-        tx.execute("UPDATE bookings SET type_id = NULL WHERE type_id = ?1", [id.0])
+        tx.execute("UPDATE calendar_entries SET type_id = NULL WHERE type_id = ?1", [id.0])
             .map_err(query)?;
         // Dropping the transaction rolls it back, with the entries' update (which found none anyway).
-        if !delete_ordered(&tx, "booking_types", id.0)? {
+        if !delete_ordered(&tx, "entry_types", id.0)? {
             return Err(StorageError::EntryTypeNotFound { id });
         }
         tx.commit().map_err(query)
@@ -128,7 +127,7 @@ impl Database {
         let tx = self.write_transaction()?;
         let ids: Vec<_> = order.iter().map(|id| id.0).collect();
         // Dropping the transaction rolls it back; it changed nothing anyway.
-        if !reorder(&tx, "booking_types", &ids)? {
+        if !reorder(&tx, "entry_types", &ids)? {
             return Err(StorageError::TypeReorderMismatch);
         }
         tx.commit().map_err(query)

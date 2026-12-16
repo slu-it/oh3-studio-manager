@@ -164,13 +164,8 @@ fn a_chip_shows_time_and_title_in_the_studio_colour_inside_its_cell() {
 }
 
 #[test]
-fn a_chip_without_a_title_shows_the_customer_then_only_the_time() {
-    let mut named = entry(1, 1, TODAY, "10:00", "11:00", "", None);
-    named.details = EntryDetails::parse(&RawDetails {
-        customer_name: "Anna".to_owned(),
-        ..RawDetails::default()
-    })
-    .unwrap();
+fn a_chip_without_a_title_shows_only_the_time() {
+    let named = entry(1, 1, TODAY, "10:00", "11:00", "Anna", None);
     let bare = entry(2, 1, date(2026, 12, 15), "10:00", "11:00", "", None);
 
     let harness = month().entries(vec![named, bare]).harness("de");

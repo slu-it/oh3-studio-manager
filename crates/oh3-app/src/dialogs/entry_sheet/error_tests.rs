@@ -9,22 +9,13 @@ use egui::accesskit::Role;
 use egui_kittest::kittest::Queryable;
 use oh3_core::{FieldError, StudioError, TimeError};
 
-/// The error each rule shows, in German and English, after typing `input` into the field.
-#[rstest]
-#[case::title("Titel", "x".repeat(101), "Höchstens 100 Zeichen")]
-#[case::customer_name("Name", "x".repeat(101), "Höchstens 100 Zeichen")]
-#[case::phone("Telefon", "abc".to_owned(), "Nur Ziffern, Leerzeichen und + - / ( )")]
-#[case::email("E-Mail", "anna".to_owned(), "Bitte eine E-Mail-Adresse wie name@beispiel.de eingeben")]
-#[case::people("Personen", "0".to_owned(), "Eine ganze Zahl von 1 bis 999")]
-fn a_text_field_shows_its_error_once_edited_and_save_is_disabled(
-    #[case] label: &str,
-    #[case] input: String,
-    #[case] error: &str,
-) {
+#[test]
+fn the_title_shows_its_error_once_edited_and_save_is_disabled() {
+    let error = "Höchstens 100 Zeichen";
     let mut harness = new_sheet("de", new_draft());
     assert!(!has_text(&harness, error), "error before any edit");
 
-    type_into(&mut harness, label, &input);
+    type_into(&mut harness, "Titel", &"x".repeat(101));
 
     harness.get_by_role_and_label(Role::Label, error);
     assert!(save_is_disabled(&harness));
@@ -67,15 +58,15 @@ fn the_error_texts_exist_in_english(#[case] text_of: fn() -> String, #[case] exp
 #[test]
 fn an_error_goes_when_the_field_is_fixed_and_save_is_enabled_again() {
     let mut harness = new_sheet("de", new_draft());
-    type_into(&mut harness, "Telefon", "abc");
+    type_into(&mut harness, "Titel", &"x".repeat(101));
     assert!(save_is_disabled(&harness), "setup");
 
-    text_field(&harness, "Telefon").focus();
+    text_field(&harness, "Titel").focus();
     harness.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
     harness.run();
-    type_into(&mut harness, "Telefon", "030 123");
+    type_into(&mut harness, "Titel", "Shooting");
 
-    assert!(!has_text(&harness, "Nur Ziffern, Leerzeichen und + - / ( )"));
+    assert!(!has_text(&harness, "Höchstens 100 Zeichen"));
     assert!(!save_is_disabled(&harness));
 }
 

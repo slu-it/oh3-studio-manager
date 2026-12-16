@@ -445,6 +445,7 @@ fn add_entry(db: &Database, studio: StudioId) -> oh3_core::CalendarEntry {
         studio,
         kind: None,
         time: morning(),
+        link: oh3_core::EntryLink::Standalone(None),
         details: EntryDetails::default(),
     })
     .unwrap()
