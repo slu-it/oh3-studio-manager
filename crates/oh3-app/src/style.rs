@@ -80,6 +80,8 @@ pub(crate) const FILTER_CHIP_GAP: f32 = 8.0;
 pub(crate) const FILTER_CHIP_PADDING: f32 = 14.0;
 /// Widest a filter chip's name gets before it is truncated.
 pub(crate) const FILTER_CHIP_MAX_TEXT: f32 = 240.0;
+/// Space between a table cell's left and right edges and its text.
+pub(crate) const TABLE_CELL_PADDING: f32 = 8.0;
 /// Height of the zones at the top and the bottom of an entry block that a drag changes its start or end by; at most a
 /// quarter of the block, so every block keeps a middle to move it by.
 pub(crate) const RESIZE_HANDLE: f32 = 8.0;
