@@ -58,8 +58,13 @@ pub fn lanes<K: Copy>(items: &[(K, u16, u16)]) -> Vec<Placement<K>> {
 /// does not touch the day. Read from the wall clock: on the fall-back day a booking in the repeated hour draws once,
 /// where the clock shows it, and one that ends earlier on the wall clock than it starts draws with zero length.
 pub fn clip_to_day(time: &TimeRange, date: Date) -> Option<(u16, u16)> {
-    let day = day_range(date);
-    if !time.overlaps(&day) {
+    clip_to_range(time, &day_range(date))
+}
+
+/// `clip_to_day` for a day whose range (`day_range`) the caller has at hand: many bookings clipped to one day convert
+/// the day's edges once, and the conversions of a booking that does not touch the day are saved.
+pub fn clip_to_range(time: &TimeRange, day: &TimeRange) -> Option<(u16, u16)> {
+    if !time.overlaps(day) {
         return None;
     }
     let start = if time.start() <= day.start() {

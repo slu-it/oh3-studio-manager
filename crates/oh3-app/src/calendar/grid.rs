@@ -5,8 +5,8 @@ use egui::accesskit::Role;
 use egui::{Align2, Pos2, Rect, Sense, Stroke, TextStyle, TextWrapMode, Vec2, WidgetInfo, WidgetText, pos2, vec2};
 use jiff::civil::Date;
 use oh3_core::{
-    Booking, CORE_HOURS, CalendarMode, CalendarView, DEFAULT_TOP_HOUR, HourSpan, Quarter, StudioId, clip_to_day,
-    floor_quarter,
+    Booking, CORE_HOURS, CalendarMode, CalendarView, DEFAULT_TOP_HOUR, HourSpan, Quarter, StudioId, clip_to_range,
+    day_range, floor_quarter,
 };
 
 use super::drag::Press;
@@ -228,12 +228,14 @@ pub(crate) fn columns(scope: Scope, view: CalendarView, data: &CalendarData<'_>)
 /// The bookings `column` holds, with the minutes of its day they cover: those of its studio (or of every studio
 /// known), touching its day. Bookings of studios not in the list are left out.
 pub(crate) fn column_bookings<'a>(column: Column, data: &CalendarData<'a>) -> Vec<(&'a Booking, u16, u16)> {
+    // The day's edges are converted once for the column, not once per booking.
+    let day = day_range(column.date);
     data.bookings
         .iter()
         .filter(|booking| column.studio.is_none_or(|studio| studio == booking.studio))
         .filter(|booking| !data.is_hidden(booking.studio))
         .filter(|booking| data.studios.iter().any(|studio| studio.id == booking.studio))
-        .filter_map(|booking| clip_to_day(&booking.time, column.date).map(|(start, end)| (booking, start, end)))
+        .filter_map(|booking| clip_to_range(&booking.time, &day).map(|(start, end)| (booking, start, end)))
         .collect()
 }
 

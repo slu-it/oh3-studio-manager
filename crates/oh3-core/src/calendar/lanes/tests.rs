@@ -83,4 +83,5 @@ fn bookings_clip_to_the_wall_clock_minutes_of_a_day(
     #[case] minutes: Option<(u16, u16)>,
 ) {
     assert_eq!(clip_to_day(&time, day), minutes);
+    assert_eq!(clip_to_range(&time, &day_range(day)), minutes);
 }
