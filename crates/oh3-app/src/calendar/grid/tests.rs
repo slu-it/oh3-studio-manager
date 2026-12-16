@@ -78,6 +78,15 @@ fn the_column_at_an_x(#[case] x: f32, #[case] expected: Option<usize>) {
 }
 
 #[rstest]
+#[case::inside(7, TIME_AXIS_WIDTH + 250.0, Some(2))]
+#[case::left_of_the_first(7, -50.0, Some(0))]
+#[case::right_of_the_last(7, TIME_AXIS_WIDTH + 900.0, Some(6))]
+#[case::without_columns(0, TIME_AXIS_WIDTH + 50.0, None)]
+fn the_nearest_column_to_an_x(#[case] columns: usize, #[case] x: f32, #[case] expected: Option<usize>) {
+    assert_eq!(geometry(columns, 0.0).nearest_column(x), expected);
+}
+
+#[rstest]
 #[case::midnight(0.0, MIDNIGHT)]
 #[case::ten(600.0, MIDNIGHT + 500.0)]
 #[case::quarter_past(615.0, MIDNIGHT + 512.5)]

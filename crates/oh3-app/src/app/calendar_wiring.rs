@@ -1,13 +1,13 @@
 //! The app's side of the calendar: its state from the settings and the clock, the watch of the range it shows, the
-//! booking sheet its actions open, and the mode and zoom it leaves in the settings.
+//! booking sheet its actions open, the bookings it moves, and the mode and zoom it leaves in the settings.
 
 use jiff::Timestamp;
-use oh3_core::{BookingDraft, Page, Quarter, StudioId};
+use oh3_core::{Booking, BookingDraft, BookingId, NewBooking, Page, Quarter, StudioId, TimeRange};
 
 use super::OH3App;
 use crate::calendar::{CalendarAction, CalendarOutput, State};
 use crate::settings::Settings;
-use crate::store::Watch;
+use crate::store::{StoreCommand, Watch};
 
 impl OH3App {
     /// This app on another clock (view tests); the calendar starts again on its today.
@@ -30,8 +30,8 @@ impl OH3App {
         &mut self.dialogs
     }
 
-    /// Watches the range the calendar showed, if the page showed one, and opens the booking sheet for what the user
-    /// asked of it; else tells the calendar it was hidden.
+    /// Watches the range the calendar showed, if the page showed one, and does what the user asked of it; else tells
+    /// the calendar it was hidden.
     pub(super) fn calendar_shown(&mut self, shown: Option<CalendarOutput>) {
         match shown {
             Some(output) => {
@@ -40,7 +40,7 @@ impl OH3App {
                     ..self.watch
                 });
                 if let Some(action) = output.action {
-                    self.open_booking_sheet(action);
+                    self.calendar_action(action);
                 }
             }
             None => self.calendar.hidden(),
@@ -56,10 +56,10 @@ impl OH3App {
         });
     }
 
-    /// Opens the booking sheet `action` asks for: a new booking (the next full hour today, at the
-    /// slot clicked or over the range dragged) or
-    /// the edit of a booking of the current watch.
-    fn open_booking_sheet(&mut self, action: CalendarAction) {
+    /// Does what `action` asks for: opens the booking sheet for a new booking (the next full hour today, at the slot
+    /// clicked or over the range dragged) or for the edit of a booking of the current watch; a booking dropped at
+    /// another time is stored without a sheet.
+    fn calendar_action(&mut self, action: CalendarAction) {
         match action {
             CalendarAction::NewBooking => {
                 let (today, minutes) = oh3_core::local((self.clock)());
@@ -82,12 +82,44 @@ impl OH3App {
                 };
                 self.dialogs.open_new_booking(draft);
             }
+            CalendarAction::Reschedule { id, time } => self.reschedule(id, time),
             CalendarAction::OpenBooking(id) => {
                 if let Some(booking) = self.bookings.iter().find(|booking| booking.id == id) {
                     self.dialogs.open_edit_booking(booking);
                 }
             }
         }
+    }
+
+    /// Stores the booking `id` at `time` with nothing else changed, and shows it there at once.
+    fn reschedule(&mut self, id: BookingId, time: TimeRange) {
+        let Some(booking) = self.bookings.iter().find(|booking| booking.id == id) else {
+            return;
+        };
+        let update = NewBooking {
+            studio: booking.studio,
+            kind: booking.kind,
+            time,
+            details: booking.details.clone(),
+        };
+        self.show_update(id, &update);
+        self.send(StoreCommand::UpdateBooking(id, Box::new(update)));
+    }
+
+    /// Shows the booking `id` as `update` makes it before the worker has answered, in the order the worker sends: what
+    /// is done to it next builds on that. The worker's next list replaces this optimistic one (the old values, after a
+    /// failure).
+    pub(super) fn show_update(&mut self, id: BookingId, update: &NewBooking) {
+        for booking in self.bookings.iter_mut().filter(|booking| booking.id == id) {
+            *booking = Booking {
+                id,
+                studio: update.studio,
+                kind: update.kind,
+                time: update.time,
+                details: update.details.clone(),
+            };
+        }
+        self.bookings.sort_by_key(|booking| (booking.time.start(), booking.id));
     }
 
     /// The studio a new booking starts with: the column's (`clicked`), else the page's studio, else the first studio

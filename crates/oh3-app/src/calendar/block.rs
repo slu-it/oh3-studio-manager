@@ -6,7 +6,7 @@ use oh3_core::BookingDetails;
 use rust_i18n::t;
 
 use crate::studio_colors::contrast_mark;
-use crate::style::{BLOCK_CORNER, STRIPE_SPACING, STRIPE_WIDTH};
+use crate::style::{BLOCK_CORNER, FADED_OPACITY, STRIPE_SPACING, STRIPE_WIDTH};
 
 /// Space between a block's edges and its text.
 pub(crate) const TEXT_PADDING: egui::Vec2 = egui::vec2(4.0, 2.0);
@@ -28,13 +28,16 @@ pub(crate) struct Block<'a> {
     pub(crate) time: String,
     /// Its studio's name.
     pub(crate) studio: &'a str,
+    /// Whether its booking is being dragged: the block is its old place.
+    pub(crate) faded: bool,
 }
 
-/// Draws `block` as a button of its own (`id`), clipped to `ui`'s clip rect: the fill with rounded corners, the stripes,
-/// then the type (small), the main text and, if it fits whole, the time (small), each one line, in the colour readable
-/// on the fill. A focused block gets the selection stroke around it.
+/// Draws `block` as a button of its own (`id`), clipped to `ui`'s clip rect: the fill with rounded corners, the
+/// stripes, then the type (small), the main text and, if it fits whole, the time (small), each one line, in the colour
+/// readable on the fill. A focused block gets the selection stroke around it. It senses drags whether it can be dragged
+/// or not: a drag on it is none of the slots or the scroll area under it.
 pub(crate) fn show(ui: &egui::Ui, id: Id, block: &Block<'_>) -> egui::Response {
-    let response = ui.interact(block.rect, id, Sense::click());
+    let response = ui.interact(block.rect, id, Sense::click_and_drag());
     response.widget_info(|| {
         WidgetInfo::labeled(
             Role::Button,
@@ -45,17 +48,12 @@ pub(crate) fn show(ui: &egui::Ui, id: Id, block: &Block<'_>) -> egui::Response {
     if !ui.is_rect_visible(block.rect) {
         return response;
     }
-    let painter = ui.painter();
-    painter.rect_filled(block.rect, BLOCK_CORNER, block.fill);
-    let mark = contrast_mark(block.fill);
-    if block.striped {
-        let clip = stripe_clip(block.rect, BLOCK_CORNER, STRIPE_WIDTH);
-        let stripes_painter = painter.with_clip_rect(clip.intersect(painter.clip_rect()));
-        let stroke = Stroke::new(STRIPE_WIDTH, stripe_color(block.fill, mark));
-        for segment in stripes(clip, STRIPE_SPACING) {
-            stripes_painter.line_segment(segment, stroke);
-        }
+    let mut painter = ui.painter().clone();
+    if block.faded {
+        painter.multiply_opacity(FADED_OPACITY);
     }
+    paint_fill(&painter, block.rect, block.fill, block.striped);
+    let mark = contrast_mark(block.fill);
     let text_painter = painter.with_clip_rect(block.rect.intersect(painter.clip_rect()));
     let text_rect = block.rect.shrink2(TEXT_PADDING);
     let (left, width) = (text_rect.left(), text_rect.width().max(0.0));
@@ -90,6 +88,19 @@ pub(crate) fn show(ui: &egui::Ui, id: Id, block: &Block<'_>) -> egui::Response {
         );
     }
     response
+}
+
+/// Fills `rect` with `fill`, its corners rounded, and stripes it when `striped`.
+pub(crate) fn paint_fill(painter: &egui::Painter, rect: Rect, fill: Color32, striped: bool) {
+    painter.rect_filled(rect, BLOCK_CORNER, fill);
+    if striped {
+        let clip = stripe_clip(rect, BLOCK_CORNER, STRIPE_WIDTH);
+        let painter = painter.with_clip_rect(clip.intersect(painter.clip_rect()));
+        let stroke = Stroke::new(STRIPE_WIDTH, stripe_color(fill, contrast_mark(fill)));
+        for segment in stripes(clip, STRIPE_SPACING) {
+            painter.line_segment(segment, stroke);
+        }
+    }
 }
 
 /// The text a block shows below its type: the title, else the customer's name, else nothing.

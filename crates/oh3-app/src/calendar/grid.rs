@@ -78,6 +78,13 @@ impl Geometry {
         })
     }
 
+    /// The column at `x`, or the first or last one when `x` is left or right of them; `None` without columns.
+    pub(crate) fn nearest_column(&self, x: f32) -> Option<usize> {
+        let last = self.columns.checked_sub(1)?;
+        let beyond = if x < TIME_AXIS_WIDTH { 0 } else { last };
+        Some(self.column_at(x).unwrap_or(beyond))
+    }
+
     /// The y of `minutes` since midnight: below the header row and the edge above 00:00.
     pub(crate) fn y_at(&self, minutes: f32) -> f32 {
         CALENDAR_HEADER_HEIGHT + DAY_EDGE + minutes / MINUTES_PER_HOUR * self.hour_height
@@ -291,7 +298,7 @@ pub(crate) fn show(ui: &mut egui::Ui, grid: &Grid<'_>, scroll_to: Option<f32>, d
         if drag.is_none() && day_blocks::is_dragged(&body_ui, &slots) {
             *drag = day_blocks::select(&body_ui, grid, origin);
         }
-        let clicked = day_blocks::blocks(&body_ui, grid, &to_screen);
+        let clicked = day_blocks::blocks(&body_ui, grid, origin, drag);
         paint_now_line(&body_ui, grid, &to_screen);
         let dropped = day_blocks::follow(&body_ui, grid, origin, drag);
         header_row(ui, grid, screen, &to_screen);

@@ -79,6 +79,8 @@ pub(crate) const FILTER_CHIP_PADDING: f32 = 14.0;
 pub(crate) const FILTER_CHIP_MAX_TEXT: f32 = 240.0;
 /// How opaque the accent tint of a range being selected in the grid is.
 const SELECTION_OPACITY: f32 = 0.3;
+/// How opaque a booking's block at its old place is while it is dragged.
+pub(crate) const FADED_OPACITY: f32 = 0.4;
 /// How far the calendar's hours outside the core hours move from the light panel colour toward the text colour.
 const OFF_HOURS_TINT: f32 = 0.04;
 /// How far they move from the dark panel colour toward black.

@@ -257,6 +257,9 @@ impl OH3App {
             commands.push(command);
         });
         for command in commands {
+            if let StoreCommand::UpdateBooking(id, update) = &command {
+                self.show_update(*id, update);
+            }
             self.send(command);
         }
         self.watch_sheet_day();

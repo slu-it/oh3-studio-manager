@@ -1,7 +1,8 @@
-//! What lies on the day and week grid's columns: the booking blocks, and the drag that selects a range.
+//! What lies on the day and week grid's columns: the booking blocks, and the drag that selects a range or
+//! moves a booking.
 
 use egui::{Color32, PointerButton, Pos2, Rect, Response, TextStyle, WidgetText, vec2};
-use oh3_core::{BookingId, lanes};
+use oh3_core::{Booking, BookingId, BookingType, Studio, lanes};
 
 use super::block::{self, Block, TEXT_PADDING};
 use super::drag::{self, Drag, End};
@@ -10,9 +11,9 @@ use super::{CalendarAction, format};
 use crate::studio_colors::{self, contrast_mark};
 use crate::style::{BLOCK_CORNER, CALENDAR_HEADER_HEIGHT, TIME_AXIS_WIDTH, selection_fill};
 
-/// Every column's blocks, side by side where they overlap; returns the booking whose block was clicked.
-pub(super) fn blocks(ui: &egui::Ui, grid: &Grid<'_>, to_screen: &impl Fn(Rect) -> Rect) -> Option<BookingId> {
-    let dark = ui.visuals().dark_mode;
+/// Every column's blocks, side by side where they overlap (the content is at `origin`); returns the booking whose
+/// block was clicked. A block that a press drags starts the drag `state`, unless there is one.
+pub(super) fn blocks(ui: &egui::Ui, grid: &Grid<'_>, origin: Pos2, state: &mut Option<Drag>) -> Option<BookingId> {
     let mut clicked = None;
     for (index, column) in grid.columns.iter().enumerate() {
         let column_rect = grid.geometry.column_rect(index);
@@ -24,23 +25,21 @@ pub(super) fn blocks(ui: &egui::Ui, grid: &Grid<'_>, to_screen: &impl Fn(Rect) -
             .collect();
         for placement in lanes(&keyed) {
             let (booking, start, end) = items[placement.key];
-            let Some(studio) = grid.data.studios.iter().find(|studio| studio.id == booking.studio) else {
+            let Some((studio, kind)) = studio_and_kind(grid, booking) else {
                 continue;
             };
-            let kind = booking
-                .kind
-                .and_then(|kind| grid.data.booking_types.iter().find(|known| known.id == kind));
             let rect = grid
                 .geometry
                 .block_rect(column_rect, start, end, placement.lane, placement.lanes);
             let block = Block {
-                rect: to_screen(rect),
-                fill: studio_colors::fill(studio.color, dark),
+                rect: rect.translate(origin.to_vec2()),
+                fill: studio_colors::fill(studio.color, ui.visuals().dark_mode),
                 striped: kind.is_some_and(|kind| kind.striped),
                 kind: kind.map(|kind| kind.name.as_str()),
                 main: block::main_text(&booking.details),
                 time: format::time_span(start, end),
                 studio: studio.name.as_str(),
+                faded: state.is_some_and(|drag| drag.booking() == Some(booking.id)),
             };
             let id = ui.scope_id().with(("calendar block", booking.id, column.date));
             let response = block::show(ui, id, &block);
@@ -48,9 +47,24 @@ pub(super) fn blocks(ui: &egui::Ui, grid: &Grid<'_>, to_screen: &impl Fn(Rect) -
             if response.clicked() {
                 clicked = Some(booking.id);
             }
+            if state.is_none() && is_dragged(ui, &response) {
+                let pressed = ui.input(|input| input.pointer.press_origin());
+                *state = pressed.and_then(|pressed| {
+                    Drag::of_booking(booking, *column, grid.geometry.minutes_at(pressed.y - origin.y))
+                });
+            }
         }
     }
     clicked
+}
+
+/// The studio and the known type of `booking`; `None` when its studio is unknown.
+fn studio_and_kind<'a>(grid: &Grid<'a>, booking: &Booking) -> Option<(&'a Studio, Option<&'a BookingType>)> {
+    let studio = grid.data.studios.iter().find(|studio| studio.id == booking.studio)?;
+    let kind = booking
+        .kind
+        .and_then(|kind| grid.data.booking_types.iter().find(|known| known.id == kind));
+    Some((studio, kind))
 }
 
 /// Scrolls a block that has just gained keyboard focus into view below the header row and right of the time axis,
@@ -85,7 +99,11 @@ pub(super) fn follow(ui: &egui::Ui, grid: &Grid<'_>, origin: Pos2, state: &mut O
         Some(End::Drop(pos)) => Some(pos),
         None => pos,
     };
-    let target = pos.and_then(|pos| drag.target(grid.columns, grid.geometry.minutes_at(pos.y - origin.y)));
+    let target = pos.and_then(|pos| {
+        let pos = pos - origin.to_vec2();
+        let under = grid.geometry.nearest_column(pos.x)?;
+        drag.target(grid.columns, under, grid.geometry.minutes_at(pos.y))
+    });
     let Some(target) = target else {
         *state = None;
         return None;
@@ -100,23 +118,37 @@ pub(super) fn follow(ui: &egui::Ui, grid: &Grid<'_>, origin: Pos2, state: &mut O
             1,
         )
         .translate(origin.to_vec2());
-    ui.painter()
-        .rect_filled(rect, BLOCK_CORNER, selection_fill(ui.visuals()));
+    let booking = drag
+        .booking()
+        .and_then(|id| grid.data.bookings.iter().find(|booking| booking.id == id));
+    let tag = if let Some((studio, kind)) = booking.and_then(|booking| studio_and_kind(grid, booking)) {
+        let fill = studio_colors::fill(studio.color, ui.visuals().dark_mode);
+        block::paint_fill(ui.painter(), rect, fill, kind.is_some_and(|kind| kind.striped));
+        fill
+    } else {
+        ui.painter()
+            .rect_filled(rect, BLOCK_CORNER, selection_fill(ui.visuals()));
+        ui.visuals().hyperlink_color
+    };
     time_tag(
         ui,
         rect,
-        ui.visuals().hyperlink_color,
+        tag,
         &format::time_span(target.start.minutes(), target.end.minutes()),
     );
     end?;
     *state = None;
     let column = grid.columns.get(target.column)?;
-    Some(CalendarAction::NewRange {
-        studio: column.studio,
-        date: column.date,
-        start: target.start,
-        end: target.end,
-    })
+    match booking {
+        Some(booking) => drag::new_time(booking, column.date, target.start, target.end)
+            .map(|time| CalendarAction::Reschedule { id: booking.id, time }),
+        None => Some(CalendarAction::NewRange {
+            studio: column.studio,
+            date: column.date,
+            start: target.start,
+            end: target.end,
+        }),
+    }
 }
 
 /// The time of a dragged range or booking at the top left of its `rect`, on a tag filled `fill`: readable where the

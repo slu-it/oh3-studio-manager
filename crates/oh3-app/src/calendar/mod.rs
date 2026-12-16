@@ -1,6 +1,6 @@
 //! The calendar of the Overview (all studios) and of a studio's page: toolbar, day and week grid, booking blocks.
-//! Reports what the user asked for (`CalendarAction`: New booking, a click on an empty slot, a block or a chip); the
-//! app opens the booking sheet.
+//! Reports what the user asked for (`CalendarAction`: New booking, a click on an empty slot, a block or a chip, a range
+//! dragged, a booking moved or resized); the app opens the booking sheet, or stores the booking's new time.
 
 pub(crate) mod block;
 mod day_blocks;
@@ -79,6 +79,8 @@ pub(crate) enum CalendarAction {
         start: Quarter,
         end: Quarter,
     },
+    /// A booking dropped at another time.
+    Reschedule { id: BookingId, time: TimeRange },
     /// A click on a booking's block or chip.
     OpenBooking(BookingId),
 }
