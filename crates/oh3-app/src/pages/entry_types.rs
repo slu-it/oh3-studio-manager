@@ -6,7 +6,8 @@ use oh3_core::{EntryType, EntryTypeId};
 use rust_i18n::t;
 
 use crate::dialogs::Dialogs;
-use crate::widgets::ordered_list::{self, Row, RowAction};
+use crate::widgets::list_row::RowAction;
+use crate::widgets::ordered_list::{self, Row};
 
 /// Draws the tab; returns the new order of all entry type ids when the user dropped a type in a new place.
 pub(crate) fn show(ui: &mut egui::Ui, types: &[EntryType], dialogs: &mut Dialogs) -> Option<Vec<EntryTypeId>> {

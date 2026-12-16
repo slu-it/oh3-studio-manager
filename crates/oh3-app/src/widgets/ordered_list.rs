@@ -3,37 +3,25 @@
 //! open its item by a click on its name. The whole list, its header included, scrolls.
 
 use egui::accesskit::Role;
-use egui::{
-    Color32, Id, Rect, Response, RichText, Sense, Stroke, TextStyle, TextWrapMode, WidgetInfo, WidgetText, pos2, vec2,
-};
-use egui_phosphor::regular::{PENCIL_SIMPLE, TRASH};
+use egui::{Color32, Id, Rect, Response, RichText, Sense, TextStyle, TextWrapMode, WidgetInfo, WidgetText, pos2, vec2};
 
 mod drag;
 
 use drag::Drag;
 
+use super::list_row::{
+    ICONS_WIDTH, IconRects, RowAction, TEXT_INDENT, as_f32, edit_and_delete, hashed, highlight, row_rect, separator,
+};
 use crate::studio_colors;
 use crate::style::{
-    BODY, CARD_CORNER, HIGHLIGHT_CORNER, HIGHLIGHT_INSET, ICON_HIGHLIGHT_GAP, MIN_TOUCH, ROW_HEIGHT, destructive,
-    keep_focus_in_view, leading_slot, plus, sidebar_fill,
+    CARD_CORNER, HIGHLIGHT_CORNER, HIGHLIGHT_INSET, MIN_TOUCH, ROW_HEIGHT, keep_focus_in_view, leading_slot, plus,
+    sidebar_fill,
 };
 
-/// Space between the row's left edge and the text, and the separator's inset (as in iOS, it starts at the text).
-const TEXT_INDENT: f32 = 16.0;
-/// Width of an icon button's hit area; its height too.
-const ICON_SIZE: f32 = MIN_TOUCH;
 /// Width of the drag grip at the row's right end.
 const GRIP_WIDTH: f32 = MIN_TOUCH;
 /// Diameter of the colour dot before a row's label.
 const DOT: f32 = 12.0;
-
-/// What the user did with a row.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum RowAction {
-    Open,
-    Edit,
-    Delete,
-}
 
 /// One row of the list: what it shows and the accessible names of its buttons.
 #[derive(Debug, Clone)]
@@ -88,19 +76,13 @@ pub(crate) struct Parts {
 
 impl Parts {
     pub(crate) fn of(row: Rect) -> Self {
-        let delete_right = row.right() - GRIP_WIDTH;
-        let edit_right = delete_right - ICON_SIZE;
-        let button = |right: f32| {
-            Rect::from_center_size(
-                pos2(right - ICON_SIZE / 2.0, row.center().y),
-                vec2(ICON_SIZE, ICON_SIZE),
-            )
-        };
+        let grip_left = row.right() - GRIP_WIDTH;
+        let IconRects { edit, delete } = IconRects::ending_at(grip_left, row);
         Self {
-            name: Rect::from_min_max(row.min, pos2(edit_right - ICON_SIZE, row.bottom())),
-            edit: button(edit_right),
-            delete: button(delete_right),
-            grip: Rect::from_min_max(pos2(delete_right, row.top()), row.max),
+            name: Rect::from_min_max(row.min, pos2(grip_left - ICONS_WIDTH, row.bottom())),
+            edit,
+            delete,
+            grip: Rect::from_min_max(pos2(grip_left, row.top()), row.max),
         }
     }
 }
@@ -162,36 +144,6 @@ pub(crate) fn show<Id: Copy + Eq + std::hash::Hash>(
     .inner
 }
 
-/// `value`'s hash: egui wants ids to be `Debug`, which the row's id type need not be.
-fn hashed(value: &impl std::hash::Hash) -> u64 {
-    use std::hash::Hasher as _;
-    let mut hasher = std::hash::DefaultHasher::new();
-    value.hash(&mut hasher);
-    hasher.finish()
-}
-
-/// A row count or index as a coordinate factor; nobody has 65 535 rows.
-fn as_f32(n: usize) -> f32 {
-    f32::from(u16::try_from(n).unwrap_or(u16::MAX))
-}
-
-/// The `index`th row of `card`.
-fn row_rect(card: Rect, index: usize) -> Rect {
-    let top = card.top() + ROW_HEIGHT * as_f32(index);
-    Rect::from_min_size(pos2(card.left(), top), vec2(card.width(), ROW_HEIGHT))
-}
-
-/// The line under `row`, starting at the text.
-fn separator(ui: &egui::Ui, row: Rect) {
-    let stroke = ui.visuals().widgets.noninteractive.bg_stroke;
-    let y = row.bottom() - stroke.width / 2.0;
-    ui.painter().hline(
-        (row.left() + TEXT_INDENT)..=row.right(),
-        y,
-        Stroke::new(stroke.width, stroke.color),
-    );
-}
-
 /// One row; returns what the user did with it and its grip's response.
 fn item_row<Id: Copy + Eq + std::hash::Hash>(
     ui: &mut egui::Ui,
@@ -212,19 +164,12 @@ fn item_row<Id: Copy + Eq + std::hash::Hash>(
     if name_area(ui, id, parts.name, item, dimmed) {
         action = Some(RowAction::Open);
     }
-    if icon_button(ui, id.with("edit"), parts.edit, PENCIL_SIMPLE, None, &item.edit_label) {
-        action = Some(RowAction::Edit);
-    }
-    let red = destructive(ui.visuals());
-    if icon_button(
-        ui,
-        id.with("delete"),
-        parts.delete,
-        TRASH,
-        Some(red),
-        &item.delete_label,
-    ) {
-        action = Some(RowAction::Delete);
+    let icons = IconRects {
+        edit: parts.edit,
+        delete: parts.delete,
+    };
+    if let Some(clicked) = edit_and_delete(ui, id, icons, &item.edit_label, &item.delete_label) {
+        action = Some(clicked);
     }
     let grip = drag::grip(ui, grip_id, parts.grip, &item.move_label);
     (action, grip)
@@ -262,9 +207,8 @@ fn name_area<Item>(ui: &egui::Ui, id: Id, rect: Rect, item: &Row<'_, Item>, dimm
         } else {
             &ui.visuals().widgets.inactive
         };
-        if item.opens && (response.hovered() || response.has_focus()) {
-            ui.painter()
-                .rect_filled(rect.shrink2(HIGHLIGHT_INSET), HIGHLIGHT_CORNER, visuals.weak_bg_fill);
+        if item.opens {
+            highlight(ui, &response, rect.shrink2(HIGHLIGHT_INSET));
         }
         // The leading slot is there without a dot too, so every label starts where the add row's text does.
         let (center, left) = leading_slot(ui, rect.left() + TEXT_INDENT, rect.center().y);
@@ -301,29 +245,6 @@ fn name_area<Item>(ui: &egui::Ui, id: Id, rect: Rect, item: &Row<'_, Item>, dimm
     response.clicked()
 }
 
-/// A square icon button over `rect` in `color` (the text colour when `None`) named `label`; returns whether it was
-/// clicked.
-fn icon_button(ui: &egui::Ui, id: Id, rect: Rect, icon: &str, color: Option<egui::Color32>, label: &str) -> bool {
-    let response = ui.interact(rect, id, Sense::click());
-    response.widget_info(|| WidgetInfo::labeled(Role::Button, ui.is_enabled(), label));
-    keep_focus_in_view(&response);
-    if ui.is_rect_visible(rect) {
-        let visuals = ui.style().interact(&response);
-        if response.hovered() || response.has_focus() {
-            ui.painter()
-                .rect_filled(rect.shrink(ICON_HIGHLIGHT_GAP), HIGHLIGHT_CORNER, visuals.weak_bg_fill);
-        }
-        ui.painter().text(
-            rect.center(),
-            egui::Align2::CENTER_CENTER,
-            icon,
-            egui::FontId::proportional(BODY),
-            color.unwrap_or_else(|| visuals.text_color()),
-        );
-    }
-    response.clicked()
-}
-
 /// The last row: a plus and `text` in the accent colour; returns whether it was clicked.
 fn add_row(ui: &egui::Ui, row: Rect, text: &str) -> bool {
     let id = ui.scope_id().with("add row");
@@ -331,11 +252,7 @@ fn add_row(ui: &egui::Ui, row: Rect, text: &str) -> bool {
     response.widget_info(|| WidgetInfo::labeled(Role::Button, ui.is_enabled(), text));
     keep_focus_in_view(&response);
     if ui.is_rect_visible(row) {
-        if response.hovered() || response.has_focus() {
-            let hover = ui.style().interact(&response).weak_bg_fill;
-            ui.painter()
-                .rect_filled(row.shrink2(HIGHLIGHT_INSET), HIGHLIGHT_CORNER, hover);
-        }
+        highlight(ui, &response, row.shrink2(HIGHLIGHT_INSET));
         let accent = ui.visuals().hyperlink_color;
         let (center, left) = leading_slot(ui, row.left() + TEXT_INDENT, row.center().y);
         plus(ui, center, accent);

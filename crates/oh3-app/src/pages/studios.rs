@@ -7,7 +7,8 @@ use rust_i18n::t;
 
 use crate::dialogs::Dialogs;
 use crate::studio_colors;
-use crate::widgets::ordered_list::{self, Row, RowAction};
+use crate::widgets::list_row::RowAction;
+use crate::widgets::ordered_list::{self, Row};
 
 /// Draws the page; returns the new order of all studio ids when the user dropped a studio in a new place.
 pub(crate) fn show(

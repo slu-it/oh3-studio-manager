@@ -1,6 +1,7 @@
 //! Reusable controls shared by the pages.
 
 pub(crate) mod banner;
+pub(crate) mod list_row;
 pub(crate) mod month_picker;
 pub(crate) mod ordered_list;
 pub(crate) mod segmented;
