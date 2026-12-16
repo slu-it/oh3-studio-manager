@@ -1,7 +1,7 @@
 //! The sheet's sizes: its width, the fields' widths, the area the fields scroll in, and the note's height.
 
 use super::tests::*;
-use super::*;
+use crate::style::MIN_TOUCH;
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;

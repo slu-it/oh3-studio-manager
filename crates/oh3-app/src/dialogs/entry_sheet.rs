@@ -28,8 +28,7 @@ pub(super) mod tests;
 #[cfg(test)]
 mod warning_tests;
 
-use egui::accesskit::Role;
-use egui::{Context, Id, Ui, WidgetInfo, vec2};
+use egui::{Context, Id, Ui};
 use std::collections::HashSet;
 
 use oh3_core::{
@@ -44,10 +43,7 @@ use super::fields as common;
 use super::saving::{SaveState, WaitingSheet};
 use super::sheet_frame::{Answer, Contents, SheetFrame, Warning};
 use super::{Known, Step};
-use crate::calendar::format;
-use crate::style::{MIN_TOUCH, keep_focus_in_view};
 use crate::widgets::customer_picker::{Choice, CustomerPicker, shown_name};
-use crate::widgets::month_picker;
 
 /// The entry Save asks the dialogs to send: the one being edited, if any, and its checked values.
 #[derive(Debug)]
@@ -283,19 +279,7 @@ impl Form {
 
     /// The date with its month picker, and the start and the end side by side.
     fn when(&mut self, ui: &mut Ui, known: &Known<'_>, ids: &Ids, errors: &DraftErrors) {
-        ui.label(t!("entry.date"));
-        let day = format::day_label(self.draft.date);
-        let date = ui.add(egui::Button::new(&day).min_size(vec2(ui.available_width(), MIN_TOUCH)));
-        // The visible text is the date; a screen reader also hears which field it is.
-        date.widget_info(|| {
-            WidgetInfo::labeled(
-                Role::Button,
-                date.enabled(),
-                t!("entry.date_button", day = day.as_str()),
-            )
-        });
-        keep_focus_in_view(&date);
-        if let Some(day) = month_picker::popup(ui, &date, self.draft.date, known.today) {
+        if let Some(day) = common::date_field(ui, self.draft.date, known.today) {
             self.draft.date = day;
             // The stored time no longer counts: its error, if any, shows.
             self.touch(Field::Time, true);

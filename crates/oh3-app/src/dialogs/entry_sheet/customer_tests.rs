@@ -8,6 +8,7 @@ use super::flow_tests::{checked, is_open, save_of, sent, titled};
 use super::tests::*;
 use super::*;
 use crate::app::directory::Directory;
+use crate::style::MIN_TOUCH;
 use crate::test_support::{booking, click_button, customer, customer_id, press};
 use egui::accesskit::Role;
 use egui_kittest::Harness;

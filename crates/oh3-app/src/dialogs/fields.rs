@@ -1,12 +1,16 @@
 //! The controls the sheets with text fields share: a labelled single-line field, the note, the inline error under a
 //! field and the warning box.
 
-use egui::{Frame, Id, Response, RichText, TextEdit, Ui, vec2};
+use egui::accesskit::Role;
+use egui::{Button, Frame, Id, Response, RichText, TextEdit, Ui, WidgetInfo, vec2};
 use egui_phosphor::regular::WARNING;
+use jiff::civil::Date;
 use oh3_core::FieldError;
 use rust_i18n::t;
 
+use crate::calendar::format;
 use crate::style::{MIN_TOUCH, destructive, keep_focus_in_view};
+use crate::widgets::month_picker;
 
 /// Rows the note shows before it scrolls.
 pub(super) const NOTE_MAX_ROWS: f32 = 8.0;
@@ -46,6 +50,24 @@ pub(super) fn text_line(
     // egui scrolls to the cursor when the text or the cursor changes, not when Tab brings the focus.
     keep_focus_in_view(&field);
     field
+}
+
+/// The date: a label above a button as wide as the row that shows the day written out and opens the month picker. Returns
+/// the day picked this frame. The button's accessible name has the field and the day; it takes the focus in view.
+pub(super) fn date_field(ui: &mut Ui, day: Date, today: Date) -> Option<Date> {
+    ui.label(t!("entry.date"));
+    let text = format::day_label(day);
+    let button = ui.add(Button::new(&text).min_size(vec2(ui.available_width(), MIN_TOUCH)));
+    // The visible text is the date; a screen reader also hears which field it is.
+    button.widget_info(|| {
+        WidgetInfo::labeled(
+            Role::Button,
+            button.enabled(),
+            t!("entry.date_button", day = text.as_str()),
+        )
+    });
+    keep_focus_in_view(&button);
+    month_picker::popup(ui, &button, day, today)
 }
 
 /// The note under `label`: four rows, growing to eight, then scrolling in an area with the id `scroll`. Returns the
