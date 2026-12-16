@@ -11,7 +11,9 @@ brief → `implementer` in a worktree (`isolation: "worktree"`) → `reviewer` �
 are bounded (implementer.md step 6): one over the diff, then reruns only with `-f` for the files concerned.
 Leftovers for which the reviewer names no killing test go to `.claude/mutants/gaps.tsv` and the round report.
 After each merged package that changes what the user sees: a real-app check (`run-app.sh`, screenshots in both
-themes, looked at). After the last package: a cross-package review, `full-build.sh`, a last real-app check, then
+themes, looked at), also at 800 × 500 and with what tests cannot do: a press and move within one frame
+(`xdotool mousedown 1 mousemove X Y` in one call), Tab through every field, and a failing save for anything that writes
+(a second connection holding `BEGIN IMMEDIATE` on a copy of the data folder). After the last package: a cross-package review, `full-build.sh`, a last real-app check, then
 remove the worktrees (never before the gate is green).
 
 One implementer at a time: worktrees still share the target dir and the mutation-run folder. One mutation run at a time
@@ -61,8 +63,9 @@ timing its tests pin down; a design gap a better brief cannot close; a package t
 
 ## Merge
 The worktree's `git status --short` is empty. In the worktree: `GIT_SEQUENCE_EDITOR=: git rebase -i --autosquash
-master`, then `git rebase -x 'cargo check --all-targets' master` (every commit compiles), then
-`.claude/scripts/verify.sh --changed`. In the main tree: `git merge --ff-only <branch>`. Never two merges at once.
+master`, then `git rebase -x 'cargo check --all-targets' master` (every commit compiles), then `touch
+crates/oh3-app/src/main.rs` and the worktree's own `.claude/scripts/verify.sh --changed` and `--ui` (the main checkout's
+copy tests the main checkout; without the touch a stale binary runs). Compare the test count with the implementer's. In the main tree: `git merge --ff-only <branch>`. Never two merges at once.
 If the autosquash conflicts: abort, soft-reset to `master` and regroup into logical commits; `git diff <old head>
 HEAD` must stay empty.
 

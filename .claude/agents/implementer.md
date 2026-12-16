@@ -22,7 +22,8 @@ Process:
 3. Update the docs the brief names (ADR, feature page, `docs/index.md` row, `docs/architecture.md` row).
 4. Commit: small commits, one logical step each, imperative subject, each compiling with its tests. No attribution.
 5. Review fixes: `fixup!` commits that autosquash cleanly onto the base. Check on a throwaway branch
-   (`GIT_SEQUENCE_EDITOR=: git rebase -i --autosquash <base>`, then `git diff <your branch> <throwaway>` is empty).
+   (`GIT_SEQUENCE_EDITOR=: git rebase -i --autosquash -x 'cargo check -q --all-targets' <base>`, then `git diff <your
+   branch> <throwaway>` is empty): an equal tree does not show a fixup that uses a helper from a later commit.
 6. Mutation run, bounded: `.claude/scripts/mutation-check.sh --base <base commit> --detach` prints `run=<dir>`; then
    `--wait <dir>` until it is done (exit 5 means still running: call it again).
    - Handle every survivor per `.claude/rules/testing.md` first, then rerun once with `--base <base commit>` and `-f`

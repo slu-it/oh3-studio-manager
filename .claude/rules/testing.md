@@ -23,6 +23,8 @@ Implementers: read this before planning tests, not only when a test file opens.
 - Never a fixed sleep: wait on a signal or poll with a deadline. Delays and debounces are constructor parameters with
   the real default.
 - Fakes behave like the real thing on every case a test relies on; a `//` comment names how that was checked.
+- An assertion must reject the broken state too: "the focus is on something below the field" also held for hidden
+  fields. Name the exact widget, position or value.
 - Test names claim only what they assert. A test counting a registry compares with the registry, not a literal.
 - cargo-mutants does not mutate code inside closures (e.g. the eframe creator in `main.rs`): wiring there needs a
   window test that fails without it.
