@@ -51,7 +51,10 @@ below). Time rules (Berlin wall clock, quarters, DST) are in ADR 0013; the booki
   was, as far as the scroll range allows; the new offset is set one frame after the zoom, because the scroll area
   bounds an offset by the previous frame's content height and would spring back from a taller one. The same holds when
   the hour height changes for another reason (the filter row above the grid, another page, a resize): a pending target
-  (top hour, centre, anchor) waits one frame.
+  (top hour, centre) waits one frame. Without one, the hour at the top of the body stays there in every frame of the
+  change (`State::keep_hour`), as far as the scroll range allows.
+- **Low window:** an hour is at least 18 pt high (`style::MIN_HOUR_HEIGHT`, its axis label's row), so in a low window the
+  body shows fewer hours than the zoom says and scrolls; zooming out further changes nothing there.
 - **Month view:** below the toolbar a weekday header row (Mo…So / Mon…Sun, labels for screen readers) and the 42 days
   of `CalendarView::days()` (six weeks from the Monday on or before the 1st) in a vertically scrolling area, seven
   columns of equal width. The rows share the body height by the month zoom: `MonthWeeks` weeks fill it (default 6 =
@@ -132,8 +135,9 @@ Keys in the sheet: Enter saves when the focus was in a text field or nowhere at 
 shared with the studio and booking type sheets; only a first press counts, not the repeat of a held key, so holding
 Enter on "New booking" saves nothing; the frame the sheet opens in ignores Enter; not in the note, with a dropdown, the
 date button or a button focused; not while a dropdown or the month picker is open, nor while the delete confirm is
-open); Tab scrolls the fields so the focused control is in view (`style::keep_focus_in_view`); Escape cancels (it closes an open
-dropdown or month picker first, and the confirm before the sheet); a click on the backdrop does nothing.
+open); Tab scrolls the fields so the focused control is in view (`style::keep_focus_in_view`; of a long note the part
+its own area shows); Escape cancels (it closes an open dropdown or month picker first, and the confirm before the
+sheet); a click on the backdrop does nothing.
 
 ## Dragging in the day and week grid
 A press that moves more than egui's click distance (6 pt) is a drag; one that does not is a click, however long it lasts

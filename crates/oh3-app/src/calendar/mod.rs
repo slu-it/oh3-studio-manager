@@ -29,7 +29,7 @@ use grid::{Geometry, Grid};
 use rust_i18n::t;
 use toolbar::ToolbarAction;
 
-use crate::style::{CALENDAR_HEADER_HEIGHT, MIN_STUDIO_COLUMN};
+use crate::style::{CALENDAR_HEADER_HEIGHT, DAY_EDGE, MIN_STUDIO_COLUMN};
 
 /// Whose bookings the calendar shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -101,8 +101,9 @@ enum ScrollTo {
     Top(f32),
     /// This hour in the middle of the body.
     Centre(f32),
-    /// A zoom frame around the pointer: this hour `from_top` points below the body's top at once, as far as the last
-    /// frame's scroll range reaches, then `Anchor` in the next frame for what the range did not allow.
+    /// A frame of a zoom around the pointer, or of a changing body height: this hour `from_top` points below the
+    /// body's top at once, as far as the last frame's scroll range reaches, then `Anchor` in the next frame for what
+    /// the range did not allow.
     Zoomed { hour: f32, from_top: f32 },
     /// This hour `from_top` points below the body's top.
     Anchor { hour: f32, from_top: f32 },
@@ -204,6 +205,55 @@ impl State {
         };
         self.span = span;
         self.scroll = Some(ScrollTo::Zoomed { hour, from_top });
+    }
+
+    /// The hour height changed without a zoom (the window, or the rows above the grid): keeps the hour at the body's top
+    /// there, or the hour an earlier change is still keeping. Any other target decides by itself.
+    fn keep_hour(&mut self) {
+        // `DAY_EDGE` below the top, where the default scroll puts its hour's line.
+        self.scroll = match self.scroll {
+            None => Some(ScrollTo::Zoomed {
+                hour: zoom::hour_at(self.last_offset, self.last_hour_height, DAY_EDGE),
+                from_top: DAY_EDGE,
+            }),
+            Some(ScrollTo::Anchor { hour, from_top }) => Some(ScrollTo::Zoomed { hour, from_top }),
+            other => other,
+        };
+    }
+
+    /// The offset to scroll `geometry`'s grid with a body `body` tall to in this frame, if any, from the pending target.
+    fn scroll_offset(&mut self, ctx: &egui::Context, geometry: &Geometry, body: f32) -> Option<f32> {
+        // The scroll area bounds an offset by the last frame's content: after a change of the hour height (the rows above
+        // the grid changed, or another page) a target waits a frame, or the area springs back from it.
+        let height_changed = grid::hour_height_changed(self.last_hour_height, geometry.hour_height);
+        if height_changed {
+            self.keep_hour();
+        }
+        match self.scroll.take() {
+            Some(waiting @ (ScrollTo::Top(_) | ScrollTo::Centre(_))) if height_changed => {
+                self.scroll = Some(waiting);
+                ctx.request_repaint();
+                None
+            }
+            Some(ScrollTo::Top(hour)) => Some(grid::offset_for_top(hour, geometry.hour_height, body)),
+            Some(ScrollTo::Centre(hour)) => Some(grid::offset_for_centre(hour, geometry.hour_height, body)),
+            Some(ScrollTo::Anchor { hour, from_top }) => {
+                Some(grid::offset_for_anchor(hour, from_top, geometry.hour_height, body))
+            }
+            Some(ScrollTo::Zoomed { hour, from_top }) => {
+                self.scroll = Some(ScrollTo::Anchor { hour, from_top });
+                ctx.request_repaint();
+                // The scroll area bounds the offset by the last frame's content.
+                let reach = grid::max_offset(self.last_hour_height, self.last_body_height);
+                Some(grid::offset_for_anchor(hour, from_top, geometry.hour_height, body).min(reach))
+            }
+            Some(ScrollTo::CentreAfterZoom(hour)) => {
+                self.scroll = Some(ScrollTo::Centre(hour));
+                ctx.request_repaint();
+                None
+            }
+            None => None,
+        }
     }
 
     /// Takes in a click of the toolbar on `today`; returns the action it reports to the app, if any.
@@ -309,34 +359,7 @@ pub(crate) fn show(
     let viewport = screen.size();
     let geometry = Geometry::new(viewport, columns.len(), min_column, state.span);
     let body = grid::body_height(viewport.y);
-    // The scroll area bounds an offset by the last frame's content: after a change of the hour height (the rows above
-    // the grid changed, or another page) a target waits a frame, or the area springs back from it.
-    let height_changed = grid::hour_height_changed(state.last_hour_height, geometry.hour_height);
-    let scroll_to = match state.scroll.take() {
-        Some(waiting @ (ScrollTo::Top(_) | ScrollTo::Centre(_) | ScrollTo::Anchor { .. })) if height_changed => {
-            state.scroll = Some(waiting);
-            ui.ctx().request_repaint();
-            None
-        }
-        Some(ScrollTo::Top(hour)) => Some(grid::offset_for_top(hour, geometry.hour_height, body)),
-        Some(ScrollTo::Centre(hour)) => Some(grid::offset_for_centre(hour, geometry.hour_height, body)),
-        Some(ScrollTo::Anchor { hour, from_top }) => {
-            Some(grid::offset_for_anchor(hour, from_top, geometry.hour_height, body))
-        }
-        Some(ScrollTo::Zoomed { hour, from_top }) => {
-            state.scroll = Some(ScrollTo::Anchor { hour, from_top });
-            ui.ctx().request_repaint();
-            // The scroll area bounds the offset by the last frame's content.
-            let reach = grid::max_offset(state.last_hour_height, state.last_body_height);
-            Some(grid::offset_for_anchor(hour, from_top, geometry.hour_height, body).min(reach))
-        }
-        Some(ScrollTo::CentreAfterZoom(hour)) => {
-            state.scroll = Some(ScrollTo::Centre(hour));
-            ui.ctx().request_repaint();
-            None
-        }
-        None => None,
-    };
+    let scroll_to = state.scroll_offset(ui.ctx(), &geometry, body);
     let shown = grid::show(
         ui,
         &Grid {

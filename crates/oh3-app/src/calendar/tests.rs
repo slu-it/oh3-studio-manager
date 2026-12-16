@@ -16,6 +16,7 @@ mod keys;
 mod mode;
 mod month;
 mod month_use;
+mod resize;
 mod slots;
 mod toolbar_row;
 mod zoom;

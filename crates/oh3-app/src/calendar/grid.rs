@@ -13,8 +13,8 @@ use super::drag::Press;
 use super::{CalendarAction, CalendarData, Scope, day_blocks, format};
 use crate::studio_colors;
 use crate::style::{
-    BLOCK_INSET, CALENDAR_DOT, CALENDAR_HEADER_HEIGHT, DAY_EDGE, NOW_DOT, NOW_LINE_WIDTH, TIME_AXIS_WIDTH,
-    off_hours_fill,
+    BLOCK_INSET, CALENDAR_DOT, CALENDAR_HEADER_HEIGHT, DAY_EDGE, MIN_HOUR_HEIGHT, NOW_DOT, NOW_LINE_WIDTH,
+    TIME_AXIS_WIDTH, off_hours_fill,
 };
 
 /// Minutes in an hour, as a coordinate factor.
@@ -41,7 +41,7 @@ pub(crate) struct Geometry {
 impl Geometry {
     /// The grid in a viewport of `viewport` size with `columns` columns sharing its width equally, each at least
     /// `min_column` wide (wider content scrolls sideways), and `span` hours in the body's height less the day's two
-    /// edges.
+    /// edges, or fewer when an hour would be lower than `MIN_HOUR_HEIGHT`.
     pub(crate) fn new(viewport: Vec2, columns: usize, min_column: f32, span: HourSpan) -> Geometry {
         let column_width = if columns == 0 {
             0.0
@@ -49,7 +49,9 @@ impl Geometry {
             ((viewport.x - TIME_AXIS_WIDTH) / as_f32(columns)).max(min_column)
         };
         Geometry {
-            hour_height: span.hour_height((body_height(viewport.y) - 2.0 * DAY_EDGE).max(0.0)),
+            hour_height: span
+                .hour_height((body_height(viewport.y) - 2.0 * DAY_EDGE).max(0.0))
+                .max(MIN_HOUR_HEIGHT),
             column_width,
             columns,
             width: viewport.x.max(TIME_AXIS_WIDTH + column_width * as_f32(columns)),

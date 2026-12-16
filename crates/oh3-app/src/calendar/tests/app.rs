@@ -5,6 +5,7 @@ use crate::app::OH3App;
 use crate::settings::Settings;
 use crate::settings::tests::MemoryStorage;
 use crate::store::{FakeWorker, Store, StoreCommand, StoreEvent, Watch};
+use crate::style::MIN_HOUR_HEIGHT;
 use crate::test_support::{click_sidebar, heading};
 use eframe::{App as _, Storage as _};
 use oh3_core::Language;
@@ -148,7 +149,8 @@ fn coming_back_to_the_overview_scrolls_to_nine_again() {
 fn the_grid_settles_at_nine_when_the_hour_height_changes_with_the_page() {
     // The Overview's filter row is above its grid; a studio's page has none, so the hours are taller there. The scroll
     // area would spring back from a nine o'clock offset set against the Overview's shorter content for many frames,
-    // and `click_sidebar` runs only a few. A small window makes the difference large.
+    // and `click_sidebar` runs only a few. A low window makes the difference large, but not so low that the hours are
+    // at their minimum height on both pages.
     let (mut harness, _worker) = crate::test_support::harness_with(
         "de",
         vec![
@@ -156,7 +158,10 @@ fn the_grid_settles_at_nine_when_the_hour_height_changes_with_the_page() {
             coloured(2, "B", StudioColor::Orange),
         ],
     );
+    harness.set_size(harness.ctx.content_rect().size() + vec2(0.0, 50.0));
+    harness.run();
     let overview = harness.state().calendar().hour_height();
+    assert!(overview >= MIN_HOUR_HEIGHT);
 
     click_sidebar(&mut harness, "Studios");
     click_sidebar(&mut harness, "B");

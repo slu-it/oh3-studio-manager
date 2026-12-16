@@ -291,3 +291,16 @@ fn the_first_pixel_below_the_header_row_is_the_first_slot_of_the_day() {
 
     assert_eq!(grid.slot_at(pos), Some((0, Quarter::new(0).unwrap())));
 }
+
+#[rstest]
+#[case::room_for_the_span(14.0 * MIN_HOUR_HEIGHT + 14.0, MIN_HOUR_HEIGHT + 1.0)]
+#[case::just_enough(14.0 * MIN_HOUR_HEIGHT, MIN_HOUR_HEIGHT)]
+#[case::too_low_for_the_span(100.0, MIN_HOUR_HEIGHT)]
+#[case::no_body_at_all(-50.0, MIN_HOUR_HEIGHT)]
+fn an_hour_is_never_lower_than_its_label_needs(#[case] hours: f32, #[case] hour_height: f32) {
+    let viewport = vec2(VIEWPORT.x, CALENDAR_HEADER_HEIGHT + 2.0 * DAY_EDGE + hours);
+
+    let grid = Geometry::new(viewport, 7, 0.0, HourSpan::default());
+
+    assert!((grid.hour_height - hour_height).abs() < 1e-3, "{}", grid.hour_height);
+}

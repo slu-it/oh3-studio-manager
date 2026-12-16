@@ -113,9 +113,11 @@ fn tab_back_to_a_long_note_brings_its_area_into_view() {
     assert!(note(&harness), "Tab never came back to the note");
     let (top, bottom) = visible_band(&harness);
     let label = harness.get_by_role_and_label(Role::Label, "Notiz").rect();
-    let row = harness.ctx.global_style().text_styles[&egui::TextStyle::Body].size;
+    let body = egui::TextStyle::Body.resolve(&harness.ctx.global_style());
+    let row = harness.ctx.fonts_mut(|fonts| fonts.row_height(&body));
+    // Eight rows and the field's margins.
     assert!(
-        label.bottom() >= top && label.bottom() + 8.0 * row <= bottom,
+        label.bottom() >= top && label.bottom() + 8.0 * row + 16.0 <= bottom,
         "note below {label:?} outside {top}..{bottom}"
     );
 }
