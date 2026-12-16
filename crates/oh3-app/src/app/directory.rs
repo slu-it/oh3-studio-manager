@@ -9,6 +9,8 @@ use oh3_core::{BookingId, BookingSummary, Customer, CustomerId};
 #[derive(Debug, Default)]
 pub(crate) struct Directory {
     customers: Vec<Customer>,
+    /// How many customer lists arrived: a view that derives something from the list asks again when it changed.
+    customers_generation: u64,
     customer_at: HashMap<CustomerId, usize>,
     bookings: Vec<BookingSummary>,
     booking_at: HashMap<BookingId, usize>,
@@ -19,6 +21,7 @@ impl Directory {
     pub(super) fn set_customers(&mut self, customers: Vec<Customer>) {
         self.customer_at = places(customers.iter().map(|customer| customer.id));
         self.customers = customers;
+        self.customers_generation += 1;
     }
 
     /// Replaces all bookings.
@@ -28,19 +31,26 @@ impl Directory {
     }
 }
 
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "the pages and pickers of customers and bookings, which read them, follow"
-    )
-)]
 impl Directory {
     /// All customers as the worker sent them, the archived ones included and flagged.
     pub(crate) fn customers(&self) -> &[Customer] {
         &self.customers
     }
 
+    /// Which customer list this is: it differs after every list the worker sent, equal lists included.
+    pub(crate) fn customers_generation(&self) -> u64 {
+        self.customers_generation
+    }
+}
+
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "the pickers and pages of bookings and of one customer, which read them, follow"
+    )
+)]
+impl Directory {
     /// The customer `id`, also an archived one: past bookings and entries name them.
     pub(crate) fn customer(&self, id: CustomerId) -> Option<&Customer> {
         self.customer_at.get(&id).and_then(|at| self.customers.get(*at))

@@ -8,6 +8,7 @@ use rust_i18n::t;
 use self::directory::Directory;
 use crate::dialogs::{Dialogs, Known};
 use crate::pages::PageContext;
+use crate::pages::customers::CustomersState;
 use crate::settings::{self, Settings};
 use crate::startup::Startup;
 use crate::store::{CountOf, Failure, SaveId, Store, StoreCommand, Watch};
@@ -54,6 +55,8 @@ pub(crate) struct OH3App {
     settings: Settings,
     /// The OS language, resolved once at startup: what the language choice "System" means.
     os_language: Language,
+    /// The Customers page's search text, order and rows, kept while another page is shown.
+    customers_state: CustomersState,
     /// The Overview's calendar and the studio pages' (one for all), sharing only the date.
     calendars: calendar_wiring::Calendars,
     /// The only clock the calendar reads ("now" and "today"); tests fix it.
@@ -123,6 +126,7 @@ impl OH3App {
             last_error: None,
             dialogs: Dialogs::default(),
             navigation: Navigation::default(),
+            customers_state: CustomersState::default(),
             settings,
             os_language,
             calendars: calendar_wiring::Calendars::new(settings, clock),
@@ -152,6 +156,12 @@ impl OH3App {
     #[cfg(test)]
     pub(crate) fn entries(&self) -> &[CalendarEntry] {
         &self.entries
+    }
+
+    /// The Customers page's state.
+    #[cfg(test)]
+    pub(crate) fn customers_state(&self) -> &CustomersState {
+        &self.customers_state
     }
 
     /// The last entry count the storage worker reported.
@@ -225,6 +235,7 @@ impl OH3App {
                             dialogs: &mut self.dialogs,
                             reordered: None,
                             reordered_types: None,
+                            customers: &mut self.customers_state,
                             calendars: &mut self.calendars,
                             now,
                             calendar_output: None,

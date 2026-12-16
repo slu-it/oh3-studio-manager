@@ -29,6 +29,26 @@ pub(crate) fn studio(n: u128, text: &str) -> Studio {
     }
 }
 
+/// A fixed customer id made from a small number.
+pub(crate) fn customer_id(n: u128) -> oh3_core::CustomerId {
+    oh3_core::CustomerId(uuid::Uuid::from_u128(n))
+}
+
+/// The customer with the fixed id `n`, not archived; `email` and `phone` may be empty. Panics on invalid data.
+pub(crate) fn customer(n: u128, name: &str, email: &str, phone: &str) -> oh3_core::Customer {
+    let raw = oh3_core::RawCustomer {
+        name: name.to_owned(),
+        email: email.to_owned(),
+        phone: phone.to_owned(),
+        notes: String::new(),
+    };
+    oh3_core::Customer {
+        id: customer_id(n),
+        details: oh3_core::CustomerDetails::parse(&raw).unwrap(),
+        archived: false,
+    }
+}
+
 /// What the worker answers a successful save of some entry with; the sheet closes whichever entry it was.
 pub(crate) fn saved_entry() -> SavedId {
     SavedId::Entry(oh3_core::EntryId(uuid::Uuid::from_u128(1)))
@@ -285,4 +305,13 @@ pub(crate) fn save_is_disabled<S>(harness: &Harness<'static, S>) -> bool {
 /// The cursor icon the last frame asked for.
 pub(crate) fn cursor<S>(harness: &Harness<'static, S>) -> egui::CursorIcon {
     harness.output().platform_output.cursor_icon
+}
+
+/// The accessible name of the widget with the keyboard focus, if any.
+// The method path clippy suggests is not general enough over the node's lifetime and does not compile.
+#[allow(clippy::redundant_closure_for_method_calls)]
+pub(crate) fn focused_name<S>(harness: &Harness<'static, S>) -> Option<String> {
+    harness
+        .query_by(|node| node.is_focused())
+        .map(|node| node.accesskit_node().label().unwrap_or_default())
 }

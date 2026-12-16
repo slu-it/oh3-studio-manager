@@ -115,6 +115,20 @@ overlap = { de = "Überschneidet sich mit:", en = "Overlaps with:" }
 delete_title = { de = "Termin löschen?", en = "Delete entry?" }
 delete_text = { de = "„%{label}“ am %{date} wird endgültig gelöscht.", en = "\"%{label}\" on %{date} will be deleted permanently." }
 
+# The Customers page, the customer sheet and the dialog that deletes a customer.
+[customer]
+new = { de = "Neuer Kunde", en = "New customer" }
+name = { de = "Name", en = "Name" }
+email = { de = "E-Mail", en = "Email" }
+phone = { de = "Telefon", en = "Phone" }
+search_hint = { de = "Name, Telefon oder E-Mail suchen", en = "Search name, phone or email" }
+search_clear = { de = "Suche leeren", en = "Clear search" }
+empty = { de = "Noch keine Kunden", en = "No customers yet" }
+no_match = { de = "Keine Treffer", en = "No matches" }
+# Accessible names of a customer row's icon buttons.
+edit_label = { de = "%{name} bearbeiten", en = "Edit %{name}" }
+delete_label = { de = "%{name} löschen", en = "Delete %{name}" }
+
 # The names of the studio colours (ADR 0012): the swatches' accessible names.
 [color]
 red = { de = "Rot", en = "Red" }

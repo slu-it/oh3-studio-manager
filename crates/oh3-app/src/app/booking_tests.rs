@@ -120,6 +120,21 @@ fn customers_from_the_store_replace_the_list_and_are_found_by_id() {
 }
 
 #[test]
+fn every_customer_list_from_the_store_is_a_new_generation_even_when_equal() {
+    let (mut harness, worker) = app();
+    let list = vec![customer(1, "Anna")];
+    let mut generations = vec![harness.state().directory.customers_generation()];
+
+    for _ in 0..2 {
+        worker.emit(StoreEvent::Customers(list.clone()));
+        harness.run();
+        generations.push(harness.state().directory.customers_generation());
+    }
+
+    assert_eq!(generations, [0, 1, 2]);
+}
+
+#[test]
 fn bookings_from_the_store_replace_the_list_and_are_found_by_id() {
     use BookingStatus::{Cancelled, Confirmed, Paid};
     let (mut harness, worker) = app();

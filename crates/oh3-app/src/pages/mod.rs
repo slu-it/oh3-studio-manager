@@ -41,6 +41,8 @@ pub(crate) struct PageContext<'a> {
     /// Set by the Configuration page's entry types tab when the user dropped a type in a new place: the new order of
     /// all entry type ids.
     pub(crate) reordered_types: Option<Vec<EntryTypeId>>,
+    /// What the Customers page keeps while another page is shown.
+    pub(crate) customers: &'a mut customers::CustomersState,
     /// The calendars of the Overview and of the studio pages; each page draws its own.
     pub(crate) calendars: &'a mut Calendars,
     /// The time the calendar is drawn at.
@@ -67,7 +69,7 @@ impl<'a> PageContext<'a> {
 pub(crate) fn show(ui: &mut egui::Ui, cx: &mut PageContext<'_>) {
     match cx.navigation.page() {
         Page::Overview => overview::show(ui, cx),
-        Page::Customers => customers::show(ui),
+        Page::Customers => customers::show(ui, cx.customers, cx.directory),
         Page::Studios => cx.reordered = self::studios::show(ui, cx.studios, cx.navigation, cx.dialogs),
         Page::Studio(id) => {
             if let Some(studio) = cx.studios.iter().find(|studio| studio.id == id) {
