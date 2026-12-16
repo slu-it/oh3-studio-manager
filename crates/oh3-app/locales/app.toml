@@ -12,6 +12,7 @@ generic = { de = "Beim Öffnen der Datenbank ist ein Fehler aufgetreten. Die Dat
 
 [nav]
 overview = { de = "Übersicht", en = "Overview" }
+bookings = { de = "Buchungen", en = "Bookings" }
 customers = { de = "Kunden", en = "Customers" }
 studios = { de = "Studios", en = "Studios" }
 configuration = { de = "Einstellungen", en = "Configuration" }

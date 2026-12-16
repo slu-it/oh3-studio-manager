@@ -22,6 +22,8 @@ fn the_chevron_points_down_while_expanded(#[case] expanded: bool, #[case] icon: 
 #[rstest]
 #[case::overview(Page::Overview, None, Row::Overview)]
 #[case::overview_with_studios_open(Page::Overview, Some(Section::Studios), Row::Overview)]
+#[case::bookings(Page::Bookings, None, Row::Bookings)]
+#[case::bookings_with_studios_open(Page::Bookings, Some(Section::Studios), Row::Bookings)]
 #[case::customers(Page::Customers, None, Row::Customers)]
 #[case::customers_with_studios_open(Page::Customers, Some(Section::Studios), Row::Customers)]
 #[case::studios(Page::Studios, Some(Section::Studios), Row::Studios)]
@@ -87,30 +89,76 @@ pub(super) fn toggled(harness: &Harness<'static, OH3App>, label: &str) -> Option
 }
 
 #[test]
-fn startup_shows_the_overview_and_four_entries_of_which_two_are_collapsed() {
+fn startup_shows_the_overview_and_five_entries_of_which_two_are_collapsed() {
     let (harness, _worker) = harness("de");
 
     assert_eq!(heading(&harness), "Übersicht");
-    for label in ["Übersicht", "Kunden", "Studios", "Einstellungen"] {
+    for label in ["Übersicht", "Buchungen", "Kunden", "Studios", "Einstellungen"] {
         assert!(has_button(&harness, label), "{label}");
     }
     assert!(!has_button(&harness, "A"));
     assert!(!has_button(&harness, "Darstellung"));
     assert!(!has_button(&harness, "Übersicht aufklappen"), "Overview has no chevron");
     assert!(!has_button(&harness, "Kunden aufklappen"), "Customers has no chevron");
+    assert!(!has_button(&harness, "Buchungen aufklappen"), "Bookings has no chevron");
 }
 
 #[test]
-fn the_customers_row_sits_between_the_overview_and_studios_and_is_a_row_like_the_overview() {
+fn the_bookings_row_sits_between_the_overview_and_customers_and_is_a_row_like_the_overview() {
     let (harness, _worker) = harness("de");
 
-    let (overview, customers, studios) = (
-        rect(&harness, "Übersicht"),
+    let tops = ["Übersicht", "Buchungen", "Kunden", "Studios"].map(|label| rect(&harness, label));
+    for pair in tops.windows(2) {
+        assert_eq!(pair[1].top() - pair[0].top(), ROW_HEIGHT, "{pair:?}");
+    }
+    assert_eq!(tops[1].height(), ROW_HEIGHT);
+}
+
+#[test]
+fn the_bookings_row_opens_its_page_and_is_the_only_selected_row() {
+    let (mut harness, _worker) = harness("de");
+
+    click_sidebar(&mut harness, "Buchungen");
+
+    assert_eq!(heading(&harness), "Buchungen");
+    assert_eq!(
+        ["Übersicht", "Buchungen", "Kunden", "Studios", "Einstellungen"].map(|label| toggled(&harness, label)),
+        [false, true, false, false, false].map(|on| Some(if on { Toggled::True } else { Toggled::False }))
+    );
+}
+
+#[test]
+fn the_bookings_row_collapses_the_open_submenu() {
+    let (mut harness, _worker) = harness("de");
+    click_sidebar(&mut harness, "Studios");
+    assert!(has_button(&harness, "A"), "setup: the Studios submenu is open");
+
+    click_sidebar(&mut harness, "Buchungen");
+
+    assert!(!has_button(&harness, "A"));
+    assert!(has_button(&harness, "Studios aufklappen"));
+}
+
+#[test]
+fn the_bookings_row_is_english_with_locale_en() {
+    let (mut harness, _worker) = harness("en");
+
+    click_sidebar(&mut harness, "Bookings");
+
+    assert_eq!(heading(&harness), "Bookings");
+}
+
+#[test]
+fn the_customers_row_sits_between_bookings_and_studios_and_is_a_row_like_the_overview() {
+    let (harness, _worker) = harness("de");
+
+    let (bookings, customers, studios) = (
+        rect(&harness, "Buchungen"),
         rect(&harness, "Kunden"),
         rect(&harness, "Studios"),
     );
     assert_eq!(
-        (customers.top() - overview.top(), customers.height()),
+        (customers.top() - bookings.top(), customers.height()),
         (ROW_HEIGHT, ROW_HEIGHT)
     );
     assert_eq!(studios.top() - customers.top(), ROW_HEIGHT);
@@ -124,8 +172,8 @@ fn the_customers_row_opens_its_page_and_is_the_only_selected_row() {
 
     assert_eq!(heading(&harness), "Kunden");
     assert_eq!(
-        ["Übersicht", "Kunden", "Studios", "Einstellungen"].map(|label| toggled(&harness, label)),
-        [false, true, false, false].map(|on| Some(if on { Toggled::True } else { Toggled::False }))
+        ["Übersicht", "Buchungen", "Kunden", "Studios", "Einstellungen"].map(|label| toggled(&harness, label)),
+        [false, false, true, false, false].map(|on| Some(if on { Toggled::True } else { Toggled::False }))
     );
 }
 

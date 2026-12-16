@@ -17,6 +17,8 @@ pub enum Page {
     /// The start page.
     #[default]
     Overview,
+    /// The list of all bookings.
+    Bookings,
     /// The list of all customers.
     Customers,
     /// The list of all studios.
@@ -35,10 +37,10 @@ pub enum Section {
 }
 
 impl Page {
-    /// The sidebar section the page belongs to; the Overview and the Customers belong to none.
+    /// The sidebar section the page belongs to; the Overview, the Bookings and the Customers belong to none.
     fn section(self) -> Option<Section> {
         match self {
-            Page::Overview | Page::Customers => None,
+            Page::Overview | Page::Bookings | Page::Customers => None,
             Page::Studios | Page::Studio(_) => Some(Section::Studios),
             Page::Configuration(_) => Some(Section::Configuration),
         }
@@ -65,7 +67,7 @@ impl Navigation {
     }
 
     /// Opens `page` and expands the section it belongs to (Studios and Studio(_) → Studios; Configuration(_) →
-    /// Configuration; Overview and Customers → none, collapsing any).
+    /// Configuration; Overview, Bookings and Customers → none, collapsing any).
     pub fn go(&mut self, page: Page) {
         self.page = page;
         self.expanded = page.section();
@@ -125,6 +127,8 @@ mod tests {
     #[rstest]
     #[case::overview_collapses_studios(Some(Section::Studios), Page::Overview, None)]
     #[case::overview_collapses_configuration(Some(Section::Configuration), Page::Overview, None)]
+    #[case::bookings_collapses_studios(Some(Section::Studios), Page::Bookings, None)]
+    #[case::bookings_collapses_configuration(Some(Section::Configuration), Page::Bookings, None)]
     #[case::customers_collapses_studios(Some(Section::Studios), Page::Customers, None)]
     #[case::customers_collapses_configuration(Some(Section::Configuration), Page::Customers, None)]
     #[case::studios(None, Page::Studios, Some(Section::Studios))]
@@ -180,6 +184,7 @@ mod tests {
     #[case::open_studio_present(Page::Studio(id(3)), &[1, 3], Page::Studio(id(3)))]
     #[case::empty_list_on_a_studio(Page::Studio(id(3)), &[], Page::Studios)]
     #[case::overview(Page::Overview, &[], Page::Overview)]
+    #[case::bookings(Page::Bookings, &[], Page::Bookings)]
     #[case::customers(Page::Customers, &[], Page::Customers)]
     #[case::configuration(Page::Configuration(ConfigTab::Display), &[], Page::Configuration(ConfigTab::Display))]
     fn a_deleted_open_studio_opens_the_studios_page(#[case] page: Page, #[case] ids: &[u128], #[case] expected: Page) {

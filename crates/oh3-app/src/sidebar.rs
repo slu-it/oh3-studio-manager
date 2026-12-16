@@ -1,5 +1,5 @@
-//! The sidebar: Overview, Customers, Studios (one row per studio) and Configuration (one row per tab), as an accordion
-//! with at most one submenu open (`docs/features/navigation.md`).
+//! The sidebar: Overview, Bookings, Customers, Studios (one row per studio) and Configuration (one row per tab), as an
+//! accordion with at most one submenu open (`docs/features/navigation.md`).
 
 use egui::accesskit::Role;
 use egui::{Id, Rect, Response, Sense, TextStyle, TextWrapMode, Ui, WidgetInfo, WidgetText, pos2, vec2};
@@ -28,6 +28,7 @@ const DOT: f32 = 10.0;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Row {
     Overview,
+    Bookings,
     Customers,
     Studios,
     Studio(StudioId),
@@ -40,6 +41,7 @@ fn highlighted(nav: &Navigation) -> Row {
     let open = nav.expanded();
     match nav.page() {
         Page::Overview => Row::Overview,
+        Page::Bookings => Row::Bookings,
         Page::Customers => Row::Customers,
         Page::Studio(id) if open == Some(Section::Studios) => Row::Studio(id),
         Page::Studios | Page::Studio(_) => Row::Studios,
@@ -87,6 +89,10 @@ fn rows(ui: &mut Ui, nav: &Navigation, studios: &[Studio]) -> Option<Action> {
     let overview = top_row(ui, "overview", &t!("nav.overview"), selected == Row::Overview, None);
     if overview.row {
         action = Some(Action::Go(Page::Overview));
+    }
+
+    if top_row(ui, "bookings", &t!("nav.bookings"), selected == Row::Bookings, None).row {
+        action = Some(Action::Go(Page::Bookings));
     }
 
     if top_row(ui, "customers", &t!("nav.customers"), selected == Row::Customers, None).row {
