@@ -4,6 +4,7 @@
 
 pub(crate) mod block;
 mod day_blocks;
+mod drag;
 mod filter;
 pub(crate) mod format;
 pub(crate) mod grid;
@@ -23,6 +24,7 @@ use oh3_core::{
     Studio, StudioId, TimeRange,
 };
 
+use drag::Drag;
 use grid::{Geometry, Grid};
 use rust_i18n::t;
 use toolbar::ToolbarAction;
@@ -69,6 +71,13 @@ pub(crate) enum CalendarAction {
         studio: Option<StudioId>,
         date: Date,
         start: Quarter,
+    },
+    /// A range dragged on the empty space of a column of the Day or Week grid; `studio` as in `NewAt`.
+    NewRange {
+        studio: Option<StudioId>,
+        date: Date,
+        start: Quarter,
+        end: Quarter,
     },
     /// A click on a booking's block or chip.
     OpenBooking(BookingId),
@@ -121,6 +130,8 @@ pub(crate) struct State {
     last_offset: f32,
     last_hour_height: f32,
     last_body_height: f32,
+    /// The drag in progress in the day and week grid.
+    drag: Option<Drag>,
 }
 
 impl State {
@@ -137,6 +148,7 @@ impl State {
             last_offset: 0.0,
             last_hour_height: 0.0,
             last_body_height: 0.0,
+            drag: None,
         }
     }
 
@@ -332,6 +344,7 @@ pub(crate) fn show(
             hint: hint.as_deref(),
         },
         scroll_to,
+        &mut state.drag,
     );
     state.last_offset = shown.offset;
     state.last_hour_height = geometry.hour_height;
@@ -346,8 +359,11 @@ pub(crate) fn show(
     }
 }
 
-/// What a click in the grid asks for: a block opens its booking, an empty slot starts a new one.
+/// What a drop or a click in the grid asks for: a block opens its booking, an empty slot starts a new one.
 fn grid_action(shown: &grid::GridOutput) -> Option<CalendarAction> {
+    if shown.dropped.is_some() {
+        return shown.dropped;
+    }
     if let Some(id) = shown.clicked {
         return Some(CalendarAction::OpenBooking(id));
     }

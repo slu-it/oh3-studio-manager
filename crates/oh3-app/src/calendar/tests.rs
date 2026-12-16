@@ -4,6 +4,7 @@
 mod app;
 mod blocks;
 mod booking_sheet;
+mod drag;
 mod filter;
 mod go_to;
 mod grid;

@@ -56,7 +56,8 @@ impl OH3App {
         });
     }
 
-    /// Opens the booking sheet `action` asks for: a new booking (the next full hour today, or at the slot clicked) or
+    /// Opens the booking sheet `action` asks for: a new booking (the next full hour today, at the
+    /// slot clicked or over the range dragged) or
     /// the edit of a booking of the current watch.
     fn open_booking_sheet(&mut self, action: CalendarAction) {
         match action {
@@ -67,6 +68,18 @@ impl OH3App {
             }
             CalendarAction::NewAt { studio, date, start } => {
                 let draft = BookingDraft::new_at(self.sheet_studio(studio), date, start);
+                self.dialogs.open_new_booking(draft);
+            }
+            CalendarAction::NewRange {
+                studio,
+                date,
+                start,
+                end,
+            } => {
+                let draft = BookingDraft {
+                    end,
+                    ..BookingDraft::new_at(self.sheet_studio(studio), date, start)
+                };
                 self.dialogs.open_new_booking(draft);
             }
             CalendarAction::OpenBooking(id) => {

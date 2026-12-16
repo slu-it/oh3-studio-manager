@@ -38,7 +38,7 @@ fn app_at(clock: fn() -> Timestamp) -> (Harness<'static, OH3App>, FakeWorker) {
     (harness, worker)
 }
 
-fn combo(harness: &Harness<'static, OH3App>, label: &str) -> String {
+pub(super) fn combo(harness: &Harness<'static, OH3App>, label: &str) -> String {
     harness
         .get_by_role_and_label(Role::ComboBox, label)
         .value()
@@ -46,7 +46,7 @@ fn combo(harness: &Harness<'static, OH3App>, label: &str) -> String {
 }
 
 /// The sheet's studio, date, start and end as it shows them.
-fn sheet(harness: &Harness<'static, OH3App>) -> (String, String, String, String) {
+pub(super) fn sheet(harness: &Harness<'static, OH3App>) -> (String, String, String, String) {
     harness.get_by_role_and_label(Role::Label, "Neuer Termin");
     let date = harness
         .query_all_by_role(Role::Button)
@@ -61,7 +61,7 @@ fn sheet(harness: &Harness<'static, OH3App>) -> (String, String, String, String)
     )
 }
 
-fn expect(studio: &str, date: &str, start: &str, end: &str) -> (String, String, String, String) {
+pub(super) fn expect(studio: &str, date: &str, start: &str, end: &str) -> (String, String, String, String) {
     (studio.to_owned(), date.to_owned(), start.to_owned(), end.to_owned())
 }
 
@@ -201,12 +201,17 @@ fn a_click_on_a_studios_column_of_the_combined_day_opens_a_sheet_in_that_studio(
 }
 
 /// The calendar's current watch with `bookings` as the worker's answer to it.
-fn answer(harness: &mut Harness<'static, OH3App>, worker: &FakeWorker, watch: Watch, bookings: Vec<Booking>) {
+pub(super) fn answer(
+    harness: &mut Harness<'static, OH3App>,
+    worker: &FakeWorker,
+    watch: Watch,
+    bookings: Vec<Booking>,
+) {
     worker.emit(StoreEvent::Bookings(watch, bookings));
     harness.run();
 }
 
-fn week_watch() -> Watch {
+pub(super) fn week_watch() -> Watch {
     Watch {
         calendar: Some(week_of(TODAY)),
         sheet_day: None,

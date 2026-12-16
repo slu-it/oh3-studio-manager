@@ -77,6 +77,8 @@ pub(crate) const FILTER_CHIP_GAP: f32 = 8.0;
 pub(crate) const FILTER_CHIP_PADDING: f32 = 14.0;
 /// Widest a filter chip's name gets before it is truncated.
 pub(crate) const FILTER_CHIP_MAX_TEXT: f32 = 240.0;
+/// How opaque the accent tint of a range being selected in the grid is.
+const SELECTION_OPACITY: f32 = 0.3;
 /// How far the calendar's hours outside the core hours move from the light panel colour toward the text colour.
 const OFF_HOURS_TINT: f32 = 0.04;
 /// How far they move from the dark panel colour toward black.
@@ -100,6 +102,11 @@ pub(crate) fn off_hours_fill(visuals: &egui::Visuals) -> egui::Color32 {
     } else {
         visuals.panel_fill.lerp_to_gamma(visuals.text_color(), OFF_HOURS_TINT)
     }
+}
+
+/// The tint of a range being selected in the calendar: the accent colour, see-through so the blocks below stay visible.
+pub(crate) fn selection_fill(visuals: &egui::Visuals) -> egui::Color32 {
+    visuals.hyperlink_color.gamma_multiply(SELECTION_OPACITY)
 }
 
 /// The colour of destructive actions and error accents (Delete, the error banner): iOS-like system red, one value per

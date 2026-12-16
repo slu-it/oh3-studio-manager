@@ -217,7 +217,7 @@ pub(crate) fn type_text<S>(harness: &mut Harness<'static, S>, text: &str) {
     harness.run();
 }
 
-pub(crate) fn pointer_button(harness: &mut Harness<'static, OH3App>, pos: Pos2, pressed: bool) {
+pub(crate) fn pointer_button<S>(harness: &mut Harness<'static, S>, pos: Pos2, pressed: bool) {
     harness.event(egui::Event::PointerButton {
         pos,
         button: egui::PointerButton::Primary,
@@ -228,7 +228,7 @@ pub(crate) fn pointer_button(harness: &mut Harness<'static, OH3App>, pos: Pos2, 
 }
 
 /// Moves the pointer to `pos` in a few steps, as a real pointer would.
-pub(crate) fn move_to(harness: &mut Harness<'static, OH3App>, pos: Pos2) {
+pub(crate) fn move_to<S>(harness: &mut Harness<'static, S>, pos: Pos2) {
     let start = harness.ctx.input(|i| i.pointer.latest_pos()).unwrap_or(pos);
     for step in 1..=4u8 {
         harness.hover_at(start.lerp(pos, f32::from(step) / 4.0));
@@ -237,7 +237,7 @@ pub(crate) fn move_to(harness: &mut Harness<'static, OH3App>, pos: Pos2) {
 }
 
 /// Presses the primary button at `from` and moves to `to` without releasing.
-pub(crate) fn press_and_move(harness: &mut Harness<'static, OH3App>, from: Pos2, to: Pos2) {
+pub(crate) fn press_and_move<S>(harness: &mut Harness<'static, S>, from: Pos2, to: Pos2) {
     harness.hover_at(from);
     harness.run();
     pointer_button(harness, from, true);
@@ -245,7 +245,7 @@ pub(crate) fn press_and_move(harness: &mut Harness<'static, OH3App>, from: Pos2,
 }
 
 /// Drags from `from` to `to` and releases there.
-pub(crate) fn drag(harness: &mut Harness<'static, OH3App>, from: Pos2, to: Pos2) {
+pub(crate) fn drag<S>(harness: &mut Harness<'static, S>, from: Pos2, to: Pos2) {
     press_and_move(harness, from, to);
     pointer_button(harness, to, false);
 }
