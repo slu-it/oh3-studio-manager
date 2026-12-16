@@ -3,7 +3,7 @@
 use super::*;
 use crate::app::OH3App;
 use crate::store::{FakeWorker, StoreEvent};
-use crate::style::SUB_ROW_HEIGHT;
+use crate::style::{ROW_HEIGHT, SUB_ROW_HEIGHT};
 use crate::test_support::{click_sidebar, harness_with, heading, id, sidebar_button, sidebar_buttons, studio};
 use egui::accesskit::Toggled;
 use egui_kittest::Harness;
@@ -22,6 +22,8 @@ fn the_chevron_points_down_while_expanded(#[case] expanded: bool, #[case] icon: 
 #[rstest]
 #[case::overview(Page::Overview, None, Row::Overview)]
 #[case::overview_with_studios_open(Page::Overview, Some(Section::Studios), Row::Overview)]
+#[case::customers(Page::Customers, None, Row::Customers)]
+#[case::customers_with_studios_open(Page::Customers, Some(Section::Studios), Row::Customers)]
 #[case::studios(Page::Studios, Some(Section::Studios), Row::Studios)]
 #[case::studios_collapsed(Page::Studios, None, Row::Studios)]
 #[case::studio(Page::Studio(id(3)), Some(Section::Studios), Row::Studio(id(3)))]
@@ -85,16 +87,67 @@ pub(super) fn toggled(harness: &Harness<'static, OH3App>, label: &str) -> Option
 }
 
 #[test]
-fn startup_shows_the_overview_and_three_collapsed_entries() {
+fn startup_shows_the_overview_and_four_entries_of_which_two_are_collapsed() {
     let (harness, _worker) = harness("de");
 
     assert_eq!(heading(&harness), "Übersicht");
-    for label in ["Übersicht", "Studios", "Einstellungen"] {
+    for label in ["Übersicht", "Kunden", "Studios", "Einstellungen"] {
         assert!(has_button(&harness, label), "{label}");
     }
     assert!(!has_button(&harness, "A"));
     assert!(!has_button(&harness, "Darstellung"));
     assert!(!has_button(&harness, "Übersicht aufklappen"), "Overview has no chevron");
+    assert!(!has_button(&harness, "Kunden aufklappen"), "Customers has no chevron");
+}
+
+#[test]
+fn the_customers_row_sits_between_the_overview_and_studios_and_is_a_row_like_the_overview() {
+    let (harness, _worker) = harness("de");
+
+    let (overview, customers, studios) = (
+        rect(&harness, "Übersicht"),
+        rect(&harness, "Kunden"),
+        rect(&harness, "Studios"),
+    );
+    assert_eq!(
+        (customers.top() - overview.top(), customers.height()),
+        (ROW_HEIGHT, ROW_HEIGHT)
+    );
+    assert_eq!(studios.top() - customers.top(), ROW_HEIGHT);
+}
+
+#[test]
+fn the_customers_row_opens_its_page_and_is_the_only_selected_row() {
+    let (mut harness, _worker) = harness("de");
+
+    click_sidebar(&mut harness, "Kunden");
+
+    assert_eq!(heading(&harness), "Kunden");
+    assert_eq!(
+        ["Übersicht", "Kunden", "Studios", "Einstellungen"].map(|label| toggled(&harness, label)),
+        [false, true, false, false].map(|on| Some(if on { Toggled::True } else { Toggled::False }))
+    );
+}
+
+#[test]
+fn the_customers_row_collapses_the_open_submenu() {
+    let (mut harness, _worker) = harness("de");
+    click_sidebar(&mut harness, "Studios");
+    assert!(has_button(&harness, "A"), "setup: the Studios submenu is open");
+
+    click_sidebar(&mut harness, "Kunden");
+
+    assert!(!has_button(&harness, "A"));
+    assert!(has_button(&harness, "Studios aufklappen"));
+}
+
+#[test]
+fn the_customers_row_is_english_with_locale_en() {
+    let (mut harness, _worker) = harness("en");
+
+    click_sidebar(&mut harness, "Customers");
+
+    assert_eq!(heading(&harness), "Customers");
 }
 
 #[test]

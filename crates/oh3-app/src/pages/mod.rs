@@ -1,6 +1,7 @@
 //! The pages of the content area, one module each, and the header every page starts with.
 
 pub(crate) mod configuration;
+pub(crate) mod customers;
 pub(crate) mod entry_types;
 pub(crate) mod overview;
 pub(crate) mod studio_detail;
@@ -66,6 +67,7 @@ impl<'a> PageContext<'a> {
 pub(crate) fn show(ui: &mut egui::Ui, cx: &mut PageContext<'_>) {
     match cx.navigation.page() {
         Page::Overview => overview::show(ui, cx),
+        Page::Customers => customers::show(ui),
         Page::Studios => cx.reordered = self::studios::show(ui, cx.studios, cx.navigation, cx.dialogs),
         Page::Studio(id) => {
             if let Some(studio) = cx.studios.iter().find(|studio| studio.id == id) {
