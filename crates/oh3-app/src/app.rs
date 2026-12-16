@@ -257,7 +257,13 @@ impl OH3App {
             commands.push(command);
         });
         for command in commands {
-            if let StoreCommand::UpdateBooking(id, update) = &command {
+            if let StoreCommand::UpdateBooking(id, update)
+            | StoreCommand::SaveBooking {
+                editing: Some(id),
+                booking: update,
+                ..
+            } = &command
+            {
                 self.show_update(*id, update);
             }
             self.send(command);

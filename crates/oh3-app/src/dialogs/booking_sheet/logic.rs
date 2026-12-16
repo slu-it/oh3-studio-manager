@@ -6,7 +6,6 @@ use oh3_core::{Booking, BookingDraft, BookingId, DraftErrors, NewBooking, Quarte
 use rust_i18n::t;
 
 use crate::calendar::{block, format};
-use crate::store::StoreCommand;
 
 /// What pressing Save (or Enter) does.
 #[derive(Debug, Clone, PartialEq)]
@@ -15,8 +14,8 @@ pub(super) enum Outcome {
     Invalid,
     /// Editing, and nothing changed: close without a command.
     Unchanged,
-    /// Close and send this command.
-    Send(StoreCommand),
+    /// Save this booking: add it, or replace the one being edited.
+    Send(Box<NewBooking>),
 }
 
 /// The outcome of saving the draft that checked to `checked`, as an edit of `editing` (`unchanged`: the draft is what
@@ -29,10 +28,10 @@ pub(super) fn outcome(
     let Ok(new) = checked else {
         return Outcome::Invalid;
     };
-    match editing {
-        None => Outcome::Send(StoreCommand::AddBooking(Box::new(new))),
-        Some(_) if unchanged => Outcome::Unchanged,
-        Some(id) => Outcome::Send(StoreCommand::UpdateBooking(id, Box::new(new))),
+    if editing.is_some() && unchanged {
+        Outcome::Unchanged
+    } else {
+        Outcome::Send(Box::new(new))
     }
 }
 

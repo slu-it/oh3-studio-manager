@@ -132,11 +132,6 @@ fn calendar(range: TimeRange) -> Watch {
     &["Event", "Blockiert", "All-You-Can-Shoot", "Mietstudio", "Fotoshooting"],
     &["A", "B", "C"],
 )]
-#[case::add_booking(
-    |f: &Fixture| StoreCommand::AddBooking(Box::new(new_booking(f.studio.id, None, "N", 30, 20))),
-    &["Fotoshooting", "Mietstudio", "All-You-Can-Shoot", "Blockiert", "Event"],
-    &["A", "B", "N", "C"],
-)]
 #[case::update_booking(
     |f: &Fixture| StoreCommand::UpdateBooking(f.bookings[0].id, Box::new(new_booking(f.studio.id, None, "A2", 31, 6))),
     &["Fotoshooting", "Mietstudio", "All-You-Can-Shoot", "Blockiert", "Event"],
@@ -182,6 +177,10 @@ fn each_new_command_is_executed_and_studios_types_and_watched_bookings_sent(
     |_: &Fixture| StoreCommand::AddType(TypeName::parse("event").unwrap(), false),
     StorageError::DuplicateTypeName { name: "event".to_owned() },
 )]
+#[case::unknown_booking_dragged(
+    |f: &Fixture| StoreCommand::UpdateBooking(BookingId(uuid::Uuid::from_u128(79)), Box::new(new_booking(f.studio.id, None, "X", 30, 9))),
+    StorageError::BookingNotFound { id: BookingId(uuid::Uuid::from_u128(79)) },
+)]
 #[case::unknown_booking_deleted(
     |_: &Fixture| StoreCommand::DeleteBooking(BookingId(uuid::Uuid::from_u128(78))),
     StorageError::BookingNotFound { id: BookingId(uuid::Uuid::from_u128(78)) },
@@ -200,6 +199,71 @@ fn a_failing_new_command_sends_the_failure_then_the_unchanged_lists(
         events(&store, &signals, 4),
         vec![
             StoreEvent::Failed(Failure::new(FailureKind::Save, error)),
+            StoreEvent::Studios(vec![fixture.studio.clone()]),
+            StoreEvent::BookingTypes(fixture.types.clone()),
+            StoreEvent::Bookings(watch, fixture.bookings.clone()),
+        ]
+    );
+}
+
+const ATTEMPT: SaveId = SaveId(7);
+
+#[rstest]
+#[case::add(
+    |f: &Fixture| (None, new_booking(f.studio.id, None, "N", 30, 20)),
+    &["A", "B", "N", "C"],
+)]
+#[case::update(
+    |f: &Fixture| (Some(f.bookings[0].id), new_booking(f.studio.id, None, "A2", 31, 6)),
+    &["B", "A2", "C"],
+)]
+fn a_saved_booking_is_answered_with_its_attempt_before_the_lists(
+    #[case] save: fn(&Fixture) -> (Option<BookingId>, NewBooking),
+    #[case] expected_bookings: &[&str],
+) {
+    let fixture = Fixture::new();
+    let watch = calendar(range("2026-03-30T00:00:00Z", "2026-04-01T00:00:00Z"));
+    let (store, signals) = fixture.start_watching(watch);
+    let (editing, booking) = save(&fixture);
+
+    store.send(StoreCommand::SaveBooking {
+        save: ATTEMPT,
+        editing,
+        booking: Box::new(booking),
+    });
+
+    let events = events(&store, &signals, 4);
+    let [
+        StoreEvent::BookingSaved(answered, result),
+        StoreEvent::Studios(_),
+        StoreEvent::BookingTypes(_),
+        StoreEvent::Bookings(_, bookings),
+    ] = events.as_slice()
+    else {
+        panic!("expected the answer, then studios, types and bookings, got {events:?}");
+    };
+    assert_eq!((*answered, result), (ATTEMPT, &Ok(())));
+    assert_eq!(titles(bookings), expected_bookings);
+}
+
+#[test]
+fn a_save_the_database_refuses_is_answered_as_failed_and_is_no_save_failure_for_the_banner() {
+    let fixture = Fixture::new();
+    let watch = calendar(everything());
+    let (store, signals) = fixture.start_watching(watch);
+    let gone = BookingId(uuid::Uuid::from_u128(80));
+
+    store.send(StoreCommand::SaveBooking {
+        save: ATTEMPT,
+        editing: Some(gone),
+        booking: Box::new(new_booking(fixture.studio.id, None, "X", 30, 9)),
+    });
+
+    let error = StorageError::BookingNotFound { id: gone };
+    assert_eq!(
+        events(&store, &signals, 4),
+        vec![
+            StoreEvent::BookingSaved(ATTEMPT, Err(Failure::new(FailureKind::Save, error))),
             StoreEvent::Studios(vec![fixture.studio.clone()]),
             StoreEvent::BookingTypes(fixture.types.clone()),
             StoreEvent::Bookings(watch, fixture.bookings.clone()),

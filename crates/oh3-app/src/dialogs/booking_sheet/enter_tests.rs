@@ -4,7 +4,6 @@ use rstest::rstest;
 
 use super::flow_tests::*;
 use super::tests::*;
-use crate::store::StoreCommand;
 use crate::test_support::{click_button, press};
 use egui::accesskit::Role;
 use egui_kittest::kittest::Queryable;
@@ -37,7 +36,7 @@ fn enter_in_a_single_line_field_saves_a_valid_sheet(#[case] field: &str) {
 
     press(&mut harness, egui::Key::Enter);
 
-    assert_eq!(sent(&harness), [StoreCommand::AddBooking(checked(&new_draft()))]);
+    assert_eq!(sent(&harness), [save_of(1, None, checked(&new_draft()))]);
     assert!(!is_open(&harness));
 }
 

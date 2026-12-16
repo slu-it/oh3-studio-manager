@@ -130,7 +130,7 @@ fn the_workers_list_replaces_the_moved_booking() {
 }
 
 #[test]
-fn a_drop_before_the_worker_answered_a_save_keeps_what_the_sheet_changed() {
+fn a_drop_before_the_worker_sent_the_lists_after_a_save_keeps_what_the_sheet_changed() {
     let (mut harness, worker) = app_showing(vec![shooting()]);
     content_buttons(&harness, "Shooting, 10:00–12:00, B, Event")[0].click();
     harness.run();
@@ -141,11 +141,14 @@ fn a_drop_before_the_worker_answered_a_save_keeps_what_the_sheet_changed() {
     click(&mut harness, "Speichern");
     let saved = worker.commands();
     let edited = saved.iter().find_map(|command| match command {
-        StoreCommand::UpdateBooking(_, new) => Some(new.details.clone()),
+        StoreCommand::SaveBooking { booking, .. } => Some(booking.details.clone()),
         _ => None,
     });
     let edited = edited.unwrap();
     assert_ne!(edited, shooting().details);
+    // The worker confirms the save (the sheet closes) but its lists have not arrived yet.
+    worker.emit(StoreEvent::BookingSaved(crate::store::SaveId(1), Ok(())));
+    harness.run();
 
     let (from, to) = (
         point(&harness, "Mo 14.12.", "11:00"),

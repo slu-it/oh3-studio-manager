@@ -11,6 +11,11 @@ use oh3_core::{
 };
 use oh3_storage::{Database, StorageError};
 
+/// One attempt to save a booking from the booking sheet; the worker's answer carries it back, so the sheet knows which
+/// attempt was answered.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) struct SaveId(pub(crate) u64);
+
 /// A change the UI asks the worker to make.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum StoreCommand {
@@ -26,7 +31,13 @@ pub(crate) enum StoreCommand {
     ReorderTypes(Vec<BookingTypeId>),
     // Boxed: a `NewBooking` (its details are six strings) would make every command, and the dialogs' enums holding
     // one, over 200 bytes (clippy::large_enum_variant).
-    AddBooking(Box<NewBooking>),
+    /// The booking sheet's Save: adds a booking, or replaces `editing`; the worker answers with
+    /// [`StoreEvent::BookingSaved`] for `save`.
+    SaveBooking {
+        save: SaveId,
+        editing: Option<BookingId>,
+        booking: Box<NewBooking>,
+    },
     UpdateBooking(BookingId, Box<NewBooking>),
     DeleteBooking(BookingId),
     /// Which bookings the UI shows; the worker answers with them and sends them again after every change.
@@ -60,6 +71,8 @@ pub(crate) enum StoreEvent {
     Bookings(Watch, Vec<Booking>),
     /// The answer to [`StoreCommand::CountBookings`].
     BookingCount(CountOf, u64),
+    /// The answer to [`StoreCommand::SaveBooking`], sent before the lists: whether that attempt worked.
+    BookingSaved(SaveId, Result<(), Failure>),
     /// A command failed, or reading a list (studios, types, bookings) or a count failed.
     Failed(Failure),
 }
@@ -227,6 +240,13 @@ fn run(db: &Database, commands: &mpsc::Receiver<StoreCommand>, events: &mpsc::Se
     let send_bookings = |watch: Watch| {
         emit(watched_bookings(db, watch).map_or_else(load_failed, |bookings| StoreEvent::Bookings(watch, bookings)));
     };
+    let send_lists = |watch: Watch| {
+        send_studios();
+        send_types();
+        if watch != Watch::default() {
+            send_bookings(watch);
+        }
+    };
     let mut watch = Watch::default();
     send_studios();
     send_types();
@@ -240,15 +260,18 @@ fn run(db: &Database, commands: &mpsc::Receiver<StoreCommand>, events: &mpsc::Se
                 Ok(n) => StoreEvent::BookingCount(of, n),
                 Err(err) => load_failed(err),
             }),
+            Executed::Saved(save, result) => {
+                emit(StoreEvent::BookingSaved(
+                    save,
+                    result.map_err(|err| Failure::new(FailureKind::Save, err)),
+                ));
+                send_lists(watch);
+            }
             Executed::Changed(result) => {
                 if let Err(err) = result {
                     emit(StoreEvent::Failed(Failure::new(FailureKind::Save, err)));
                 }
-                send_studios();
-                send_types();
-                if watch != Watch::default() {
-                    send_bookings(watch);
-                }
+                send_lists(watch);
             }
         }
     }
@@ -276,6 +299,8 @@ fn count(db: &Database, of: CountOf) -> Result<u64, StorageError> {
 /// What a command was: a change, done now with its result, or a read the loop answers itself.
 enum Executed {
     Changed(Result<(), StorageError>),
+    /// A booking save of the sheet: its attempt and result, which the loop answers before the lists.
+    Saved(SaveId, Result<(), StorageError>),
     Read(Read),
 }
 
@@ -288,6 +313,13 @@ enum Read {
 /// Runs a changing command on the database; hands a read back untouched.
 fn execute(db: &Database, command: StoreCommand) -> Executed {
     let result = match command {
+        StoreCommand::SaveBooking { save, editing, booking } => {
+            let result = match editing {
+                Some(id) => db.update_booking(id, &booking),
+                None => db.add_booking(&booking).map(drop),
+            };
+            return Executed::Saved(save, result);
+        }
         StoreCommand::Watch(watch) => return Executed::Read(Read::Watch(watch)),
         StoreCommand::CountBookings(of) => return Executed::Read(Read::Count(of)),
         StoreCommand::Add(name, color) => db.add_studio(&name, color).map(drop),
@@ -298,7 +330,6 @@ fn execute(db: &Database, command: StoreCommand) -> Executed {
         StoreCommand::UpdateType(id, name, striped) => db.update_booking_type(id, &name, striped),
         StoreCommand::DeleteType(id) => db.delete_booking_type(id),
         StoreCommand::ReorderTypes(order) => db.reorder_booking_types(&order),
-        StoreCommand::AddBooking(booking) => db.add_booking(&booking).map(drop),
         StoreCommand::UpdateBooking(id, booking) => db.update_booking(id, &booking),
         StoreCommand::DeleteBooking(id) => db.delete_booking(id),
     };

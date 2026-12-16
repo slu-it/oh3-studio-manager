@@ -39,6 +39,15 @@ pub(super) fn checked(draft: &BookingDraft) -> Box<oh3_core::NewBooking> {
     Box::new(draft.validate().unwrap())
 }
 
+/// The command the sheet sends for its `attempt`-th save (the dialogs count from 1).
+pub(super) fn save_of(attempt: u64, editing: Option<BookingId>, booking: Box<oh3_core::NewBooking>) -> StoreCommand {
+    StoreCommand::SaveBooking {
+        save: crate::store::SaveId(attempt),
+        editing,
+        booking,
+    }
+}
+
 pub(super) fn raw(title: &str, name: &str) -> RawDetails {
     RawDetails {
         title: title.to_owned(),
@@ -68,7 +77,7 @@ fn saving_a_new_booking_sends_add_with_the_checked_values_and_closes_the_sheet()
         people: "4".to_owned(),
         ..raw("Shooting", "Anna")
     };
-    assert_eq!(sent(&harness), [StoreCommand::AddBooking(checked(&expected))]);
+    assert_eq!(sent(&harness), [save_of(1, None, checked(&expected))]);
     assert!(!is_open(&harness), "still open");
 }
 
@@ -84,10 +93,7 @@ fn saving_a_changed_edit_sends_update_for_that_booking_with_the_new_values() {
     let mut expected = BookingDraft::from_booking(&stored);
     expected.studio = Some(id(2));
     expected.details.title = "Shooting neu".to_owned();
-    assert_eq!(
-        sent(&harness),
-        [StoreCommand::UpdateBooking(stored.id, checked(&expected))]
-    );
+    assert_eq!(sent(&harness), [save_of(1, Some(stored.id), checked(&expected))]);
     assert!(!is_open(&harness));
 }
 

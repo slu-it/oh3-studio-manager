@@ -23,6 +23,9 @@ impl OH3App {
                     }
                 }
                 StoreEvent::BookingCount(of, count) => self.booking_count = Some((of, count)),
+                // Until the sheet shows its own failure, a failed save is the banner's.
+                StoreEvent::BookingSaved(_, Ok(())) => {}
+                StoreEvent::BookingSaved(_, Err(failure)) => self.last_error = Some(failure),
                 StoreEvent::Failed(failure) => {
                     tracing::warn!(?failure, "storage failed");
                     self.last_error = Some(failure);

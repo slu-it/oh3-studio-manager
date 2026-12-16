@@ -5,7 +5,6 @@ use rstest::rstest;
 use super::flow_tests::*;
 use super::tests::*;
 use super::*;
-use crate::store::StoreCommand;
 use crate::test_support::{click_button, save_is_disabled};
 use egui::accesskit::Role;
 use egui_kittest::kittest::Queryable;
@@ -41,10 +40,7 @@ fn a_title_only_edit_keeps_the_stored_time_the_sheet_cannot_show(#[case] start: 
         time: stored.time,
         details: BookingDetails::parse(&raw("Shooting neu", "")).unwrap(),
     };
-    assert_eq!(
-        sent(&harness),
-        [StoreCommand::UpdateBooking(stored.id, Box::new(expected))]
-    );
+    assert_eq!(sent(&harness), [save_of(1, Some(stored.id), Box::new(expected))]);
 }
 
 #[test]
@@ -57,10 +53,7 @@ fn changing_the_time_of_an_off_grid_booking_sends_the_times_of_the_sheet() {
 
     let mut expected = BookingDraft::from_booking(&stored);
     expected.end = quarter(12, 0);
-    assert_eq!(
-        sent(&harness),
-        [StoreCommand::UpdateBooking(stored.id, checked(&expected))]
-    );
+    assert_eq!(sent(&harness), [save_of(1, Some(stored.id), checked(&expected))]);
 }
 
 #[test]

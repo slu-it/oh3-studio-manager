@@ -21,10 +21,11 @@ mod type_sheet;
 #[cfg(test)]
 mod type_sheet_tests;
 
+use self::booking_sheet::SaveRequest;
 use jiff::civil::Date;
 use oh3_core::{Booking, BookingDraft, BookingType, Studio, TimeRange};
 
-use crate::store::{CountOf, StoreCommand};
+use crate::store::{CountOf, SaveId, StoreCommand};
 
 /// What the user did with a modal this frame.
 #[derive(Debug, PartialEq)]
@@ -56,6 +57,8 @@ pub(crate) struct Dialogs {
     count_requests: Vec<CountOf>,
     /// How many sheets were opened so far.
     openings: u64,
+    /// How many booking saves were attempted so far: the last one's number is the last attempt's [`SaveId`].
+    saves: u64,
 }
 
 impl Dialogs {
@@ -181,11 +184,20 @@ impl Dialogs {
         if let Some(sheet) = &mut self.booking_sheet {
             let step = sheet.show(ctx, known, self.confirm.is_some());
             let request = sheet.take_delete();
+            let save = sheet.take_save();
             if let Step::Close(command) = step {
                 self.booking_sheet = None;
                 if let Some(command) = command {
                     send(command);
                 }
+            }
+            if let Some(SaveRequest { editing, booking }) = save {
+                self.saves += 1;
+                send(StoreCommand::SaveBooking {
+                    save: SaveId(self.saves),
+                    editing,
+                    booking,
+                });
             }
             if let Some(request) = request {
                 self.ask_delete_booking(request);

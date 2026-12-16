@@ -82,6 +82,15 @@ pub(super) struct BookingSheet {
     /// The height of the warning and the buttons below the fields in the last frame; `None` before the first.
     footer_height: Option<f32>,
     delete: Option<DeleteRequest>,
+    /// What Save asked for since the last call to [`BookingSheet::take_save`].
+    save: Option<SaveRequest>,
+}
+
+/// The booking Save asks the dialogs to send: the one being edited, if any, and its checked values.
+#[derive(Debug)]
+pub(super) struct SaveRequest {
+    pub(super) editing: Option<BookingId>,
+    pub(super) booking: Box<NewBooking>,
 }
 
 impl BookingSheet {
@@ -111,12 +120,18 @@ impl BookingSheet {
             fields_height: None,
             footer_height: None,
             delete: None,
+            save: None,
         }
     }
 
     /// The day the draft is on, whose bookings the sheet's overlap warning needs.
     pub(super) fn day(&self) -> TimeRange {
         day_range(self.draft.date)
+    }
+
+    /// The save Save (or Enter) asked for since the last call, if any.
+    pub(super) fn take_save(&mut self) -> Option<SaveRequest> {
+        self.save.take()
     }
 
     /// The delete request Delete made since the last call, if any.
@@ -237,7 +252,13 @@ impl BookingSheet {
                 Step::Open
             }
             Outcome::Unchanged => Step::Close(None),
-            Outcome::Send(command) => Step::Close(Some(command.clone())),
+            Outcome::Send(booking) => {
+                self.save = Some(SaveRequest {
+                    editing: self.editing,
+                    booking: booking.clone(),
+                });
+                Step::Close(None)
+            }
         }
     }
 

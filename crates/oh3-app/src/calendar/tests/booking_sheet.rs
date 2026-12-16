@@ -276,7 +276,15 @@ fn saving_a_new_booking_sends_it_to_the_worker() {
 
     // Closing the sheet stops watching its day, which is the second command.
     let commands = worker.commands();
-    let [StoreCommand::AddBooking(new), StoreCommand::Watch(closed)] = &commands[..] else {
+    let [
+        StoreCommand::SaveBooking {
+            editing: None,
+            booking: new,
+            ..
+        },
+        StoreCommand::Watch(closed),
+    ] = &commands[..]
+    else {
         panic!("{commands:?}")
     };
     assert_eq!(*closed, week_watch());
