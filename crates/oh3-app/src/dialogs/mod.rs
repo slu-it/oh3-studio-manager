@@ -11,6 +11,8 @@ mod customer_sheet;
 mod enter;
 mod entry_sheet;
 mod fields;
+#[cfg(test)]
+mod layer_tests;
 mod name_field;
 mod saving;
 mod sheet;

@@ -20,7 +20,7 @@ pub(super) fn quarter(hour: u8, minute: u8) -> Quarter {
 }
 
 /// A new entry's draft at 12:00 to 13:00 on [`DAY`] in studio 1 (A).
-pub(super) fn new_draft() -> EntryDraft {
+pub(in crate::dialogs) fn new_draft() -> EntryDraft {
     EntryDraft::new_at(Some(id(1)), DAY, quarter(12, 0))
 }
 
@@ -45,7 +45,7 @@ pub(in crate::dialogs) fn entry(n: u128, studio: u128, start: &str, end: &str, t
 }
 
 /// The app's confirmed lists in the sheet's tests: studios A (blue) and B (orange), the types Event and Blockiert.
-pub(super) fn confirm(fixture: &mut Fixture, entries: Vec<CalendarEntry>) {
+pub(in crate::dialogs) fn confirm(fixture: &mut Fixture, entries: Vec<CalendarEntry>) {
     fixture.studios = vec![
         coloured(1, "A", StudioColor::Blue),
         coloured(2, "B", StudioColor::Orange),
@@ -74,12 +74,15 @@ pub(super) fn sheet_in(
     harness_with(locale, size, open, |fixture| confirm(fixture, entries))
 }
 
-pub(super) fn text_field<'h>(harness: &'h Harness<'static, Fixture>, label: &'h str) -> egui_kittest::Node<'h> {
+pub(in crate::dialogs) fn text_field<'h>(
+    harness: &'h Harness<'static, Fixture>,
+    label: &'h str,
+) -> egui_kittest::Node<'h> {
     harness.get_by_role_and_label(Role::TextInput, label)
 }
 
 /// Types `text` into the field labelled `label` and runs the frames that follow.
-pub(super) fn type_into(harness: &mut Harness<'static, Fixture>, label: &str, text: &str) {
+pub(in crate::dialogs) fn type_into(harness: &mut Harness<'static, Fixture>, label: &str, text: &str) {
     let field = text_field(harness, label);
     field.focus();
     field.type_text(text);
@@ -96,7 +99,7 @@ pub(super) fn combo_value(harness: &Harness<'static, Fixture>, label: &str) -> S
 
 /// Presses and releases the primary button at the centre of the node `role` named `label`: the way a pointer clicks
 /// a dropdown (an accessibility click does not open one) or an item of its list.
-pub(super) fn point_at(harness: &mut Harness<'static, Fixture>, role: Role, label: &str) {
+pub(in crate::dialogs) fn point_at(harness: &mut Harness<'static, Fixture>, role: Role, label: &str) {
     let pos = harness.get_by_role_and_label(role, label).rect().center();
     harness.hover_at(pos);
     harness.run();
@@ -118,7 +121,7 @@ pub(super) fn pick(harness: &mut Harness<'static, Fixture>, dropdown: &str, item
     point_at(harness, Role::Button, item);
 }
 
-pub(super) fn has_text(harness: &Harness<'static, Fixture>, text: &str) -> bool {
+pub(in crate::dialogs) fn has_text(harness: &Harness<'static, Fixture>, text: &str) -> bool {
     harness.query_by_label(text).is_some()
 }
 

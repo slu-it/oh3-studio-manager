@@ -2,7 +2,7 @@
 //! the warning and the save's status below it and the row of buttons; the wait for the worker's answer, and when Enter
 //! and Escape act. A sheet gives it its parts ([`Contents`]) and does what its [`Answer`] says.
 
-use egui::{Context, Id, Modal, RichText, Ui};
+use egui::{Context, Id, LayerId, Modal, Response, RichText, Ui};
 use rust_i18n::t;
 
 use super::Known;
@@ -79,6 +79,11 @@ pub(super) struct SheetFrame {
     footer_height: Option<f32>,
     /// The save the sheet waits for, its failure and the focus around them.
     pub(super) saving: SaveState,
+    /// The control of this sheet that opened the layer above it (another sheet, the delete dialog), which gets the
+    /// keyboard focus back.
+    opener: Option<Id>,
+    /// Set while another layer is above the sheet, and from then on until the sheet has its focus back.
+    covered: bool,
 }
 
 impl SheetFrame {
@@ -90,6 +95,8 @@ impl SheetFrame {
             fields_height: None,
             footer_height: None,
             saving: SaveState::default(),
+            opener: None,
+            covered: false,
         }
     }
 
@@ -104,26 +111,53 @@ impl SheetFrame {
     ) -> Answer {
         let width = WIDTH.min(ctx.content_rect().width() - 2.0 * WINDOW_GAP);
         let frame = egui::Frame::popup(&ctx.global_style()).inner_margin(PADDING);
-        let fresh = self.saving.take_fresh();
+        let modal = Modal::new(Id::unique((C::NAME, "sheet"))).frame(frame);
+        let uncovering = self.uncover(ctx, modal.area.layer(), blocked);
+        // Enter and Escape are not for the sheet in the frame that first shows a failure (they were meant for the wait)
+        // and in those after the layer above closed (they were meant for that).
+        let quiet = self.saving.take_fresh() || uncovering;
         let mut answer = Answer::Open;
-        let response = Modal::new(Id::unique((C::NAME, "sheet"))).frame(frame).show(ctx, |ui| {
+        let response = modal.show(ctx, |ui| {
             ui.set_width(width - 2.0 * PADDING);
-            answer = self.content(ui, known, (blocked, fresh), contents);
+            answer = self.content(ui, known, (blocked, quiet), contents);
         });
-        // Escape does nothing while the save waits (the sheet cannot be left with the answer still to come), nor in the
-        // frame that first shows a failure (an Escape meant for the wait would close it unseen).
-        if answer != Answer::Cancel && !self.saving.locked() && !fresh && super::escape_pressed(ctx, &response) {
+        // Nor is Escape while the save waits: the sheet cannot be left with the answer still to come.
+        if answer != Answer::Cancel && !self.saving.locked() && !quiet && super::escape_pressed(ctx, &response) {
             answer = Answer::Cancel;
         }
         answer
     }
 
-    /// `blocked`: a sheet or dialog is open above this one; `fresh`: this frame first shows a failure.
+    /// Follows the layers above the sheet, whose own is `layer`: once none is left (`blocked` is over), gives the keyboard
+    /// focus back to the control that opened the first. Returns whether this frame is one of those in between, up to the
+    /// one with the focus back.
+    fn uncover(&mut self, ctx: &Context, layer: LayerId, blocked: bool) -> bool {
+        if blocked {
+            self.covered = true;
+            return false;
+        }
+        if !self.covered {
+            return false;
+        }
+        // egui lets only the top modal of the last frame have the focus, so in the first frame without the layer above
+        // a request would be lost.
+        if ctx.memory(egui::Memory::top_modal_layer) == Some(layer) {
+            self.covered = false;
+            if let Some(opener) = self.opener.take() {
+                ctx.memory_mut(|memory| memory.request_focus(opener));
+            }
+        } else {
+            ctx.request_repaint();
+        }
+        true
+    }
+
+    /// `blocked`: a sheet or dialog is open above this one; `quiet`: Enter in this frame was not meant for the sheet.
     fn content<C: Contents>(
         &mut self,
         ui: &mut Ui,
         known: &Known<'_>,
-        (blocked, fresh): (bool, bool),
+        (blocked, quiet): (bool, bool),
         contents: &mut C,
     ) -> Answer {
         let now = ui.input(|input| input.time);
@@ -191,7 +225,7 @@ impl SheetFrame {
         let enter = enter_saves(
             focused,
             &contents.enter_fields(self.opening),
-            opening || blocked || popup_open || locked || fresh,
+            opening || blocked || popup_open || locked || quiet,
             ui.input(enter_pressed),
         );
         let answer = self.buttons(
@@ -236,7 +270,8 @@ impl SheetFrame {
         }
         if cancel.clicked() {
             Answer::Cancel
-        } else if delete.is_some_and(|delete| delete.clicked()) {
+        } else if let Some(delete) = delete.filter(Response::clicked) {
+            self.opener = Some(delete.id);
             Answer::Delete
         } else if save.clicked() || enter {
             Answer::Save
