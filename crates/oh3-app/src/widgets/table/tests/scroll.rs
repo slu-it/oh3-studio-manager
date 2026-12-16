@@ -117,3 +117,137 @@ fn each_table_keeps_its_scroll_position_while_another_page_or_table_is_shown() {
     harness.run();
     assert_eq!(scrolled(&harness), 1000.0);
 }
+
+#[rstest]
+#[case::another_column('p', Ascending)]
+#[case::the_other_direction('n', Descending)]
+fn a_changed_order_scrolls_to_the_top_once(#[case] column: char, #[case] direction: Direction) {
+    let mut harness = long_table(100);
+    scroll(&mut harness, 1000.0);
+    assert_eq!(scrolled(&harness), 1000.0, "scrolls in the old order");
+
+    harness.state_mut().sort = Sort { column, direction };
+    harness.step();
+    assert_eq!(scrolled(&harness), 0.0, "in the first frame");
+
+    scroll(&mut harness, 500.0);
+    assert_eq!(scrolled(&harness), 500.0, "scrolls in the new order");
+}
+
+#[rstest]
+fn a_changed_listing_starts_at_the_top_however_many_rows_it_has(#[values(60, 100, 200)] rows: usize) {
+    let mut harness = long_table(100);
+    scroll(&mut harness, 1000.0);
+    assert_eq!(scrolled(&harness), 1000.0);
+
+    harness.state_mut().listing = 1;
+    harness.state_mut().rows = rows;
+    harness.step();
+
+    assert_eq!(scrolled(&harness), 0.0);
+}
+
+// 12 rows are 576 points tall, 220 more than the body.
+#[rstest]
+#[case::one_more(101, 3000.0)]
+#[case::one_less(99, 3000.0)]
+#[case::the_end_comes_earlier(12, 220.0)]
+#[case::all_visible(3, 0.0)]
+fn when_only_the_number_of_rows_changes_the_position_stays_up_to_the_last_row(
+    #[case] rows: usize,
+    #[case] offset: f32,
+) {
+    let mut harness = long_table(100);
+    scroll(&mut harness, 3000.0);
+
+    harness.state_mut().rows = rows;
+    harness.step();
+
+    assert_eq!(scrolled(&harness), offset);
+    harness.run();
+    assert_eq!(scrolled(&harness), offset, "later");
+}
+
+/// A table on a touch screen with 60 frames a second. egui scrolls by dragging only when there is one; winit reports a
+/// touch as pointer events too, so the drags stay pointer events.
+fn touch_table() -> Harness<'static, State> {
+    let state = State {
+        rows: 1000,
+        ..State::default()
+    };
+    let mut harness = table_with_frames(NARROW, state, 1.0 / 60.0);
+    for phase in [egui::TouchPhase::Start, egui::TouchPhase::End] {
+        harness.event(egui::Event::Touch {
+            device_id: egui::TouchDeviceId(1),
+            id: egui::TouchId(1),
+            phase,
+            pos: pos2(1.0, 1.0),
+            force: None,
+        });
+    }
+    harness.run();
+    harness
+}
+
+#[test]
+fn a_changed_order_stops_the_rows_a_flick_set_in_motion() {
+    let mut harness = touch_table();
+    let from = harness.state().area.center_bottom() - vec2(100.0, 20.0);
+    harness.drag_at(from);
+    for step in 1..=10_u8 {
+        harness.hover_at(from - vec2(0.0, 20.0 * f32::from(step)));
+    }
+    harness.drop_at(from - vec2(0.0, 200.0));
+    harness.step();
+    let released = scrolled(&harness);
+    harness.run_steps(5);
+    assert!(scrolled(&harness) > released + 20.0, "the rows do not coast");
+
+    harness.state_mut().sort.direction = Descending;
+    harness.run_steps(60);
+
+    assert_eq!(scrolled(&harness), 0.0);
+}
+
+#[test]
+fn scrolled_to_the_end_the_last_row_is_whole() {
+    let mut harness = long_table(30);
+
+    scroll(&mut harness, 5000.0);
+
+    let last = button(&harness, "Name 29, 029");
+    assert_eq!(last.bottom(), harness.state().area.bottom());
+    assert_eq!(last.height(), crate::style::ROW_HEIGHT);
+}
+
+#[test]
+fn on_a_touch_screen_the_first_row_can_be_pulled_below_the_header() {
+    let mut harness = touch_table();
+    let from = body(&harness).min + vec2(100.0, 20.0);
+
+    harness.drag_at(from);
+    for step in 1..=10_u8 {
+        harness.hover_at(from + vec2(0.0, 20.0 * f32::from(step)));
+    }
+    harness.run_steps(5);
+
+    let offset = scrolled(&harness);
+    assert!(offset < -20.0, "{offset}");
+}
+
+#[test]
+fn the_scroll_bar_stays_in_place_in_the_first_frame_after_the_order_changed() {
+    let state = State {
+        rows: 100,
+        ..State::default()
+    };
+    let mut harness = table_with_frames(NARROW, state, 1.0 / 60.0);
+    let area = harness.state().area;
+    let bar = Rect::from_min_max(pos2(area.right() - 6.0, area.top() + 44.0), area.max);
+    assert_eq!(scroll_bars(&harness), [bar], "before");
+
+    harness.state_mut().sort.direction = Descending;
+    harness.step();
+
+    assert_eq!(scroll_bars(&harness), [bar]);
+}

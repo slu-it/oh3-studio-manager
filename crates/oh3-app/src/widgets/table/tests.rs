@@ -44,6 +44,7 @@ struct State {
     /// The records shown, when they are not the numbers from 0 to `rows`.
     records: Option<Vec<usize>>,
     sort: Sort<char>,
+    listing: u64,
     row_actions: bool,
     /// Replaces the name in row 0.
     name: Option<String>,
@@ -74,6 +75,7 @@ impl Default for State {
                 column: 'n',
                 direction: Ascending,
             },
+            listing: 0,
             row_actions: true,
             name: None,
             weak: false,
@@ -151,6 +153,7 @@ fn page(ui: &mut egui::Ui, state: &mut State) {
         id: state.id,
         columns: &columns,
         sort: state.sort,
+        listing: state.listing,
         rows: state.records.as_ref().map_or(state.rows, Vec::len),
         empty: "No people yet",
         row_actions: state.row_actions,

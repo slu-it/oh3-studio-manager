@@ -8,9 +8,11 @@ use std::hash::Hash;
 use std::ops::Range;
 
 use egui::accesskit::Role;
+use egui::scroll_area::{ScrollBarVisibility, State as ScrollState};
 use egui::style::ScrollStyle;
 use egui::{
-    Color32, Id, Rangef, Rect, RichText, Sense, TextStyle, TextWrapMode, UiBuilder, WidgetInfo, WidgetText, pos2, vec2,
+    Color32, Id, IdSalt, Rangef, Rect, RichText, Sense, TextStyle, TextWrapMode, UiBuilder, WidgetInfo, WidgetText,
+    pos2, vec2,
 };
 use egui_phosphor::regular::{CARET_DOWN, CARET_UP};
 use rust_i18n::t;
@@ -73,6 +75,9 @@ pub(crate) struct Table<'a, C> {
     pub(crate) columns: &'a [Column<C>],
     /// The order the rows are in.
     pub(crate) sort: Sort<C>,
+    /// Stands for what is listed: `list_row::hashed` of the search text, the filters, the period, whatever picks the
+    /// records. When it changes, the table starts at the top.
+    pub(crate) listing: u64,
     /// How many rows there are.
     pub(crate) rows: usize,
     /// Shown instead of the rows when there are none.
@@ -139,9 +144,7 @@ pub(crate) fn show<C: Copy + Eq + Hash + Debug, K: Hash>(
         // A solid scroll bar takes its own room right of the card; egui's default floating one lies over the icons.
         ui.spacing_mut().scroll = ScrollStyle::solid();
         let body = Rect::from_min_max(pos2(area.left(), area.top() + MIN_TOUCH), area.max);
-        // Rounded up as egui does, so that there is room for a bar exactly when there is one.
-        let overflows = rows_height(table.rows) > body.height().ceil();
-        let bar = if overflows {
+        let bar = if overflows(table.rows, body.height()) {
             ui.spacing().scroll.allocated_width()
         } else {
             0.0
@@ -161,6 +164,11 @@ pub(crate) fn show<C: Copy + Eq + Hash + Debug, K: Hash>(
     .inner
 }
 
+/// Whether `count` rows need a scroll bar in a body `height` points tall; rounded up, as egui does.
+fn overflows(count: usize, height: f32) -> bool {
+    rows_height(count) > height.ceil()
+}
+
 /// The height of `count` rows.
 fn rows_height(count: usize) -> f32 {
     ROW_HEIGHT * as_f32(count)
@@ -176,9 +184,18 @@ fn rows<C: Copy + Eq + Hash + Debug, K: Hash>(
     cell: impl Fn(usize, C) -> Cell,
     labels: impl Fn(usize) -> RowLabels,
 ) -> Option<(usize, RowAction)> {
-    egui::ScrollArea::vertical()
-        .id_salt("rows")
-        .auto_shrink([false, false])
+    let mut area = egui::ScrollArea::vertical().id_salt("rows");
+    if let Some(offset) = follow_change(ui, table, ui.make_persistent_id(IdSalt::new("rows"))) {
+        area = area.vertical_scroll_offset(offset);
+    }
+    // Not left to the area: it would show the bar by its state of the last frame, which a new order resets.
+    let bar = if overflows(table.rows, ui.available_height()) {
+        ScrollBarVisibility::AlwaysVisible
+    } else {
+        ScrollBarVisibility::AlwaysHidden
+    };
+    area.auto_shrink([false, false])
+        .scroll_bar_visibility(bar)
         // A row that gets the focus is in view at once: with Tab held down, an animated scroll lags behind the focus.
         .animated(false)
         .show_viewport(ui, |ui, viewport| {
@@ -212,6 +229,39 @@ fn rows<C: Copy + Eq + Hash + Debug, K: Hash>(
             action
         })
         .inner
+}
+
+/// What of a table its scroll position depends on.
+#[derive(Debug, Clone, Copy)]
+struct Seen {
+    /// Stands for what is listed and in which order.
+    content: Id,
+    rows: usize,
+}
+
+/// Moves the scroll area `scroll_id` after a change of `table` since it was last shown, on whichever page. With
+/// another order or listing it starts anew at the top; a new state, not only a new offset, as rows set in motion by a
+/// flick would go on. With only fewer rows (a record was deleted), returns the offset to draw at, the old one or the end:
+/// egui itself would first draw a frame past it.
+fn follow_change<C: Copy + Hash + Debug>(ui: &egui::Ui, table: &Table<'_, C>, scroll_id: Id) -> Option<f32> {
+    let id = ui.scope_id();
+    let seen = Seen {
+        content: id.with((table.sort, table.listing)),
+        rows: table.rows,
+    };
+    let last: Option<Seen> = ui.data(|data| data.get_temp(id));
+    ui.data_mut(|data| data.insert_temp(id, seen));
+    let last = last?;
+    if last.content != seen.content {
+        ScrollState::default().store(ui.ctx(), scroll_id);
+        return None;
+    }
+    if last.rows <= seen.rows {
+        return None;
+    }
+    let end = (rows_height(table.rows) - ui.available_height()).max(0.0);
+    let offset = ScrollState::load(ui.ctx(), scroll_id)?.clamped_offset().y;
+    Some(offset.min(end))
 }
 
 /// The rows to draw of `rows` while the heights `visible` of the card are in view: the visible ones and `OVERSCAN` above
