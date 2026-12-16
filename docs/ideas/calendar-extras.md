@@ -3,7 +3,6 @@
 Not decided. Left out of the first calendar round (2026-12-13) on purpose:
 
 - **Recurring entries:** weekly repeats, with exceptions and "edit this one or all".
-- **Customer directory:** customers as their own list, picked in the entry sheet, instead of free text per entry.
 - **Drag between studios:** dropping an entry into another studio's column of the combined day view moves it there.
 - **Scroll by itself while dragging:** the day and week grid scrolls on when a drag reaches its top or bottom edge;
   today the wheel scrolls during a drag.

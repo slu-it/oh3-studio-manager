@@ -6,7 +6,8 @@ these needs a sync design first (which side is the source of truth, online or of
 
 - **Deletes are hard deletes.** A deleted studio's row is gone, so a client that syncs later cannot tell "deleted
   elsewhere" from "never seen here" and would bring it back. Needs tombstones or a deleted marker (with the time), and
-  a rule for when they may be purged.
+  a rule for when they may be purged. Customers and bookings have one now (`archived_at`, ADR 0014) and are never
+  deleted; studios, entry types and single entries still are.
 - **The order is one shared `position` per row.** Two clients reordering at the same time rewrite the same positions,
   and merging them gives duplicates or gaps. Options: fractional indexing (a position between two neighbours, so a
   move changes one row), or an order per client or per user.

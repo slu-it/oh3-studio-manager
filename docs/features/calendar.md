@@ -2,7 +2,8 @@
 
 The Overview shows a combined calendar of all studios; each studio's page shows that studio's calendar. Day, week and
 month views. Entries are created, edited and deleted in the entry sheet, and moved and resized by dragging (both
-below). Time rules (Berlin wall clock, quarters, DST) are in ADR 0013; the entries come from the storage worker's watch (ADR 0008).
+below). Time rules (Berlin wall clock, quarters, DST) are in ADR 0013; the entries come from the storage worker's watch (ADR 0008),
+which leaves out those of cancelled and archived bookings (ADR 0014).
 
 ## Behaviour
 - **Pages:** the Overview: its header "Übersicht"/"Overview", below it the toolbar, below that the grid filling the
@@ -77,9 +78,9 @@ below). Time rules (Berlin wall clock, quarters, DST) are in ADR 0013; the entri
   number top left in a 24-pt slot (days of other months in `weak_text_color`; today as the number in
   `selection.stroke` colour on a circle filled `selection.bg_fill`); below it chips, one per entry touching the day
   (`clip_to_day`), sorted by start on that day, then studio sidebar order, then id. A chip: 20 pt tall, 4-pt corners,
-  the studio colour, "10:00 Title" (title, else customer name, else just the time; the start is the day's part's) in
+  the studio colour, "10:00 Title" (just the time without a title; the start is the day's part's) in
   `contrast_mark`, small, truncated with "…", striped types striped as blocks are (the same stripe functions); a
-  button named like a block ("Titel/Kunde/Termin, 10:00–12:00, Studio, Terminart"). When not all fit, as many as leave one line free are drawn
+  button named like a block ("Titel/Termin, 10:00–12:00, Studio, Terminart"). When not all fit, as many as leave one line free are drawn
   and the last line is "+N weitere" / "+N more" in the accent colour (`month::fit`; chips not drawn are not buttons).
   In a cell too short for any chip line, "+N weitere" is right-aligned in the number row instead. Where the words do not
   fit the line, "+N" alone is drawn (screen readers still get the whole text).
@@ -107,12 +108,12 @@ below). Time rules (Berlin wall clock, quarters, DST) are in ADR 0013; the entri
   entry across midnight is a block up to 24:00 in one column and one from 00:00 in the next, each named with its day's
   part; a zero-length part is drawn a minute long), side by side where they overlap (`lanes`), each the lane's share of
   the column inset 1 pt, corners 4 pt, filled in the studio's colour; text in black or white, whichever contrasts more
-  (ADR 0012): the type's name (small, only for a known type), the title, else the customer's name, else nothing, then
+  (ADR 0012): the type's name (small, only for a known type), the title, else nothing, then
   "10:00–12:00" (small) if it fits whole; each line truncated, all clipped to the block. A striped type adds 45° stripes
   8 pt apart and 3 pt wide in the fill moved 40 % away from the text colour (toward white under black text, so text over
   a stripe contrasts at least as much as over the fill), clipped to the block shrunk by r·(1−1/√2) + 1.5 pt so no stripe
   leaves the rounded corners. Entries of unknown studios are not drawn. Each block is its own button: "Shooting,
-  10:00–12:00, Studio A, Event" (main text, else "Termin"/"Entry"; the type only when typed); a click reports
+  10:00–12:00, Studio A, Event" (title, else "Termin"/"Entry"; the type only when typed); a click reports
   `OpenEntry`; a focused block gets the selection stroke.
 - **No studios:** the grid without entries and the hint "Lege zuerst ein Studio an"/"Add a studio first" centred in
   the body (the month too); New entry disabled; no chips.
@@ -133,8 +134,9 @@ sheet (`dialogs/entry_sheet.rs`, a modal like the studio sheet):
 The sheet has: Studio and Type dropdowns (type "none" allowed; studio with its colour dot), the date (a button showing the
 day, named "Datum, Montag, 14. Dezember 2026" for screen readers, that opens the month picker, `widgets/month_picker.rs`, the same widget the toolbar's range label opens to go to a
 date), Start and End dropdowns (every quarter hour; End up to 24:00; moving Start moves End along, keeping the
-duration, capped at 24:00), Title, the customer group (Name, Phone, E-mail, People) and a Note of four to eight rows.
-Errors (too long, invalid phone, e-mail or people, no studio, end not after start) show under a field once it was
+duration, capped at 24:00), Title and a Note of four to eight rows. It has no field for the customer or booking of an entry yet: a new entry has
+neither, and an edit keeps what the entry has (ADR 0014).
+Errors (too long, no studio, end not after start) show under a field once it was
 edited or a save was tried (a time that is wrong when the sheet opens shows its error at once); Save is disabled while a draft is invalid. Saving an edit without a change closes the sheet
 and sends nothing. Any other Save sends one `SaveEntry` and keeps the sheet open and locked (fields, dropdowns, the date
 button and all buttons disabled; Enter and Escape do nothing) until the worker's answer: success closes it, after half a
@@ -145,12 +147,12 @@ Cancel or Escape close the sheet as usual (ADR 0008). An entry the sheet cannot 
 across midnight) keeps its stored time, and is checked for overlaps with it, while the date, the start and the end stay
 as they opened; changing one of them sends the times of the sheet (ADR 0013). When the draft overlaps another entry of
 the same studio (touching is no overlap; the edited entry never overlaps itself), a warning box lists them
-("10:00–12:00 Title", else the customer, else "Entry"); it only warns, Save still works. The box shows three lines of
+("10:00–12:00 Title", else "Entry"); it only warns, Save still works. The box shows three lines of
 one row each (long titles are cut) and "+N weitere" for the rest; the footer's height is measured from the last frame,
 so the fields scroll and the buttons stay in the window. For this the app watches the sheet's day as well
 (`Watch.sheet_day`, set while the sheet is open and cleared on close; a change of only the sheet's day keeps the
 calendar's entries on screen until the answer comes). Edit has Delete on the left, which opens the entry delete
-confirm (title, customer or time, and the day; no count line, `docs/safety.md`); confirming sends `DeleteEntry` and
+confirm (title, else the time, and the day; no count line, `docs/safety.md`); confirming sends `DeleteEntry` and
 closes both.
 
 Keys in the sheet: Enter saves when the focus was in a text field or nowhere at the start of the frame (`enter_saves`,

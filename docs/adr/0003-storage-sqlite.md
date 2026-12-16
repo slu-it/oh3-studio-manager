@@ -2,6 +2,8 @@
 
 - **Status:** Accepted; amended 2026-12-13 (bookings, migration 3: references without actions and the rebuild rule)
 - Since 2026-12-16 the code calls a booking of this ADR a calendar entry (`CalendarEntry`).
+- Amended 2026-12-16 by [0014](0014-customers-bookings-archiving.md): migration 4 replaces `booking_types` and
+  `bookings` with `entry_types` and `calendar_entries` and adds `customers` and a new `bookings`.
 - **Date:** 2026-12-12
 
 ## Context
@@ -30,7 +32,8 @@ id>`. `rusqlite_migration` 2.9 (the usual migration crate) required rusqlite 0.4
   So references between tables carry no `ON DELETE` or `ON UPDATE` action (a `CASCADE` would delete, a `SET NULL`
   untype every child row in such a drop), and a migration that rebuilds a referenced table follows the rebuild rule
   in the `MIGRATIONS` doc comment: `PRAGMA defer_foreign_keys = ON` first, copy the rows out to a plain copy table,
-  drop the table, create it again under the same name, copy the rows back, drop the copy; never rename a new table
+  drop the table, create it again under the same name, copy the rows back, create the table's indexes again (the drop
+  takes them with it), drop the copy; never rename a new table
   onto the name (that fails at the commit, measured with SQLite 3.55.0). Details: `features/data-storage.md`; tests
   in `crates/oh3-storage/src/entries/rebuild_tests.rs`
   (`rebuilding_a_referenced_table_with_deferred_foreign_keys_keeps_the_entries`,

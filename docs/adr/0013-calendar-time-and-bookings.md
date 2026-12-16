@@ -2,6 +2,9 @@
 
 - **Status:** Accepted
 - Since 2026-12-16 the code calls a booking of this ADR a calendar entry (`CalendarEntry`).
+- Amended 2026-12-16 by [0014](0014-customers-bookings-archiving.md): the table is `calendar_entries` and its index
+  `entries_by_start`; the range read leaves out entries of cancelled and archived bookings; the day of the new bookings
+  is a civil date stored as text, not an instant; `CustomerId` and `BookingId` read the clock and OS randomness too.
 - **Date:** 2026-12-13
 
 ## Context

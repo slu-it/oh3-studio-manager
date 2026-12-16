@@ -11,6 +11,10 @@ The studio's data lives only on the user's Mac. Losing it costs bookings and mon
 
 ## Destructive actions
 - Ask first, name what is lost, Cancel is the default button. Reversible actions don't ask.
+- Customers and bookings are never deleted, only archived (`archived_at`, ADR 0014): the app stops showing them, the rows
+  stay in the database. For the user that is a delete, because the app cannot bring them back, so it asks first too.
+  Single entries, entry types and studios with their entries are deleted for good.
+- A customer with a booking from today on that is not cancelled, or an entry of their own, cannot be archived.
 
 ## Commands
 - Values never become shell code: argument lists, a timeout or cancel, never on the UI thread.
