@@ -217,6 +217,25 @@ pub(crate) fn opacity_of<S>(harness: &Harness<'static, S>, text: &str) -> f32 {
     shapes[0]
 }
 
+/// How far the middle of the row `text` (the only one painted so in the last frame) is below the middle of `field`, and how
+/// far the text cursor's is, in points.
+pub(crate) fn below_the_middle<S>(harness: &Harness<'static, S>, field: egui::Rect, text: &str) -> (f32, f32) {
+    let rows: Vec<egui::Rect> = shapes(harness)
+        .into_iter()
+        .filter_map(|shape| match shape {
+            egui::Shape::Text(shape) if shape.galley.text() == text => {
+                Some(shape.galley.rect.translate(shape.pos.to_vec2()))
+            }
+            _ => None,
+        })
+        .collect();
+    assert_eq!(rows.len(), 1, "{text:?} painted at {rows:?}");
+    let ime = harness.output().platform_output.ime;
+    let cursor = ime.expect("no text field has the focus").cursor_rect;
+    let middle = field.center().y;
+    (rows[0].center().y - middle, cursor.center().y - middle)
+}
+
 /// Clicks the only button labelled `label` (anywhere in the window) and runs a frame.
 pub(crate) fn click_button<S>(harness: &mut Harness<'static, S>, label: &str) {
     harness.get_by_role_and_label(Role::Button, label).click();

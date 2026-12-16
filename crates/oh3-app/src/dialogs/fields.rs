@@ -32,6 +32,8 @@ pub(super) fn text_line(
         .id(id)
         .desired_width(f32::INFINITY)
         .min_size(vec2(0.0, MIN_TOUCH))
+        // The theme's style puts the text at the top of a field taller than its row.
+        .align(egui::Align2::LEFT_CENTER)
         .margin(egui::Margin::symmetric(12, 8));
     let field = ui.add(edit).labelled_by(label.id);
     if focus {
@@ -114,4 +116,40 @@ pub(super) fn field_error(error: FieldError) -> String {
         FieldError::InvalidPeople => t!("entry.error_people"),
     }
     .into_owned()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::dialogs::name_field::name_field;
+    use crate::test_support::below_the_middle;
+    use egui::accesskit::Role;
+    use egui_kittest::Harness;
+    use egui_kittest::kittest::Queryable;
+
+    /// Draws a single-line field with the keyboard focus over the text.
+    type Field = fn(&mut Ui, &mut String);
+
+    #[rstest::rstest]
+    #[case::text_line(|ui: &mut Ui, text: &mut String| {
+        text_line(ui, Id::unique("field"), "Name", text, (true, false));
+    })]
+    #[case::name_field(|ui: &mut Ui, text: &mut String| {
+        name_field(ui, Id::unique("field"), "Name", text, None, &mut true);
+    })]
+    fn the_text_and_the_cursor_are_in_the_middle_of_a_single_line_field(#[case] field: Field) {
+        let mut harness = Harness::builder()
+            .with_size(egui::vec2(400.0, 200.0))
+            .with_context_setup(crate::style::apply)
+            .build_ui_state(move |ui, text: &mut String| field(ui, text), "Anna".to_owned());
+        harness.run();
+
+        let field = harness.get_by_role(Role::TextInput).rect();
+        assert_eq!(field.height(), MIN_TOUCH, "setup");
+        let (text, cursor) = below_the_middle(&harness, field, "Anna");
+        assert!(
+            text.abs() <= 0.5 && cursor.abs() <= 0.5,
+            "text {text}, cursor {cursor} below the middle"
+        );
+    }
 }

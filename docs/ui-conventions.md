@@ -61,6 +61,7 @@
   (title, fields, warning, which fields Enter saves from, whether it is valid) on the part that holds its draft, and
   acts on the `Answer` of `SheetFrame::show`. The frame owns the modal, the scrolling fields, the Delete, Cancel and Save
   buttons, the `SaveState`, and when Enter and Escape count. Fields come from `dialogs/fields.rs`.
+- A single-line field as tall as a touch target sets `align(Align2::LEFT_CENTER)`: the theme puts its text at the top.
 
 ## Storing state
 - Domain data goes into the SQLite database (`oh3-storage`). Preferences (language, theme, the mode, hours and weeks of the

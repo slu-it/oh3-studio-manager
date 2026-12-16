@@ -23,6 +23,8 @@ pub(crate) fn show(ui: &mut Ui, id: Id, hint: &str, clear: &str, text: &mut Stri
         .hint_text(hint)
         .desired_width(f32::INFINITY)
         .min_size(vec2(0.0, MIN_TOUCH))
+        // The theme's style puts the text at the top of a field taller than its row.
+        .align(egui::Align2::LEFT_CENTER)
         .margin(Margin {
             left: ICON_SLOT,
             right: end,

@@ -26,6 +26,8 @@ pub(super) fn name_field(
         .id(field_id)
         .desired_width(f32::INFINITY)
         .min_size(vec2(0.0, MIN_TOUCH))
+        // The theme's style puts the text at the top of a field taller than its row.
+        .align(egui::Align2::LEFT_CENTER)
         .margin(egui::Margin::symmetric(12, 8));
     if let Some(limit) = char_limit {
         edit = edit.char_limit(limit);
