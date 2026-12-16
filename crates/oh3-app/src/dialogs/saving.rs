@@ -6,7 +6,7 @@ use egui::{Id, RichText, Ui};
 use egui_phosphor::regular::WARNING;
 use rust_i18n::t;
 
-use crate::store::{Failure, SaveId};
+use crate::store::{Failure, SaveId, SavedId};
 use crate::style::destructive;
 
 /// How long a save may take before the sheet says "Saving …" and dims, in seconds of the UI's clock.
@@ -156,9 +156,9 @@ pub(super) fn pending(sheet: Option<&impl WaitingSheet>) -> Option<SaveId> {
 
 /// Hands the worker's answer to the save `sheet` waits for to it: success closes the sheet, a failure unlocks it and
 /// shows why.
-pub(super) fn answer(sheet: &mut Option<impl WaitingSheet>, result: Result<(), Failure>) {
+pub(super) fn answer(sheet: &mut Option<impl WaitingSheet>, result: Result<SavedId, Failure>) {
     match result {
-        Ok(()) => *sheet = None,
+        Ok(_) => *sheet = None,
         Err(failure) => {
             if let Some(sheet) = sheet {
                 sheet.saving_mut().failed(failure);

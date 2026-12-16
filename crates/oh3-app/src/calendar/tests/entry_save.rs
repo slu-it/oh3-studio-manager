@@ -44,7 +44,7 @@ fn the_sheet_stays_open_until_the_worker_confirms_and_then_closes() {
     assert_eq!(saves(&worker), [SaveId(1)]);
     harness.get_by_role_and_label(Role::Label, "Neuer Termin");
 
-    worker.emit(StoreEvent::EntrySaved(SaveId(1), Ok(())));
+    worker.emit(StoreEvent::Saved(SaveId(1), Ok(crate::test_support::saved_entry())));
     harness.run();
 
     assert!(harness.query_by_role_and_label(Role::Label, "Neuer Termin").is_none());
@@ -54,7 +54,7 @@ fn the_sheet_stays_open_until_the_worker_confirms_and_then_closes() {
 fn a_failed_save_shows_in_the_sheet_and_not_in_the_banner() {
     let (mut harness, worker) = saving();
 
-    worker.emit(StoreEvent::EntrySaved(SaveId(1), Err(refused())));
+    worker.emit(StoreEvent::Saved(SaveId(1), Err(refused())));
     harness.run();
 
     harness.get_by_label(FAILED);
@@ -72,7 +72,7 @@ fn the_lists_that_follow_a_failed_save_do_not_change_what_was_typed() {
     harness.run();
     click(&mut harness, "Speichern");
 
-    worker.emit(StoreEvent::EntrySaved(SaveId(1), Err(refused())));
+    worker.emit(StoreEvent::Saved(SaveId(1), Err(refused())));
     worker.emit(StoreEvent::Studios(vec![coloured(1, "A", StudioColor::Blue)]));
     worker.emit(StoreEvent::Entries(super::entry_sheet::week_watch(), Vec::new()));
     harness.run();
@@ -140,7 +140,7 @@ fn saving_with_a_worker_that_is_already_gone_fails_at_once() {
 fn a_save_that_is_answered_just_before_the_worker_ends_still_succeeds() {
     let (mut harness, worker) = saving();
 
-    worker.emit(StoreEvent::EntrySaved(SaveId(1), Ok(())));
+    worker.emit(StoreEvent::Saved(SaveId(1), Ok(crate::test_support::saved_entry())));
     drop(worker);
     harness.run();
 
@@ -158,7 +158,7 @@ fn a_pending_save_asks_for_a_repaint_every_second_and_nothing_else_does() {
         "waiting for the answer"
     );
 
-    worker.emit(StoreEvent::EntrySaved(SaveId(1), Ok(())));
+    worker.emit(StoreEvent::Saved(SaveId(1), Ok(crate::test_support::saved_entry())));
     harness.run();
 
     assert_eq!(

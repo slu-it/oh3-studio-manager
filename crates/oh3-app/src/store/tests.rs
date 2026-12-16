@@ -1,7 +1,10 @@
+use super::booking_tests::new_booking;
+use super::customer_tests::details;
 use super::entry_tests::everything;
 use super::*;
 use crate::test_support::{id, name};
-use oh3_core::{NameError, SEED_ENTRY_TYPES};
+use oh3_core::{BookingStatus, NameError, SEED_ENTRY_TYPES};
+use oh3_storage::StorageError;
 use rstest::rstest;
 use std::sync::mpsc::Receiver;
 use std::time::Duration;
@@ -16,6 +19,31 @@ pub(super) fn start(db: Database) -> (Store, Receiver<()>) {
     (store, signals)
 }
 
+/// How many events the worker sends when it starts.
+pub(super) const START: usize = 4;
+
+/// Everything the worker sends up to now: asks for a count that only this function asks for and takes the events before
+/// its answer, so an event too many shows as well. Takes as many notify calls as events.
+pub(super) fn until_now(store: &Store, signals: &Receiver<()>) -> Vec<StoreEvent> {
+    let marker = CountOf::Studio(StudioId(uuid::Uuid::max()));
+    store.send(StoreCommand::CountEntries(marker));
+    let mut received = Vec::new();
+    let mut notified = 0;
+    while received.last() != Some(&StoreEvent::EntryCount(marker, 0)) || notified < received.len() {
+        assert_eq!(signals.recv_timeout(DEADLINE), Ok(()), "notify");
+        notified += 1;
+        received.extend(store.try_events());
+    }
+    received.pop();
+    received
+}
+
+/// Everything the worker sends for `command`.
+pub(super) fn answers(store: &Store, signals: &Receiver<()>, command: StoreCommand) -> Vec<StoreEvent> {
+    store.send(command);
+    until_now(store, signals)
+}
+
 /// Waits for `count` notify calls, then drains the events.
 pub(super) fn events(store: &Store, signals: &Receiver<()>, count: usize) -> Vec<StoreEvent> {
     for _ in 0..count {
@@ -25,27 +53,40 @@ pub(super) fn events(store: &Store, signals: &Receiver<()>, count: usize) -> Vec
 }
 
 #[test]
-fn start_sends_the_studios_then_the_entry_types_and_no_entries() {
+fn start_sends_the_studios_types_customers_and_bookings_and_no_entries() {
     let tmp = tempfile::tempdir().unwrap();
     let db = Database::open_in(tmp.path()).unwrap();
-    let a = db.add_studio(&name("A"), StudioColor::Blue).unwrap();
-    let b = db.add_studio(&name("B"), StudioColor::Blue).unwrap();
+    let studios = vec![
+        db.add_studio(&name("A"), StudioColor::Blue).unwrap(),
+        db.add_studio(&name("B"), StudioColor::Blue).unwrap(),
+    ];
+    let customer = db.add_customer(&details("Kunde", "")).unwrap();
+    let booking = db
+        .add_booking(&new_booking(customer.id, BookingStatus::Confirmed))
+        .unwrap();
 
     let (store, signals) = start(db);
 
-    let received = events(&store, &signals, 2);
-    let [StoreEvent::Studios(studios), StoreEvent::EntryTypes(types)] = received.as_slice() else {
-        panic!("expected the studios, then the types");
+    let received = until_now(&store, &signals);
+    let [
+        StoreEvent::Studios(sent),
+        StoreEvent::EntryTypes(types),
+        StoreEvent::Customers(customers),
+        StoreEvent::Bookings(bookings),
+    ] = received.as_slice()
+    else {
+        panic!("expected studios, types, customers, bookings, got {received:?}");
     };
-    assert_eq!(studios, &[a, b]);
+    assert_eq!(sent, &studios);
     let ids: Vec<EntryTypeId> = types.iter().map(|kind| kind.id).collect();
     assert_eq!(ids, SEED_ENTRY_TYPES.map(|(id, _)| id));
-    // The next answer is the count's: the worker sent no entries after the types.
-    store.send(StoreCommand::CountEntries(CountOf::Studio(id(1))));
+    assert_eq!(customers, &[customer]);
     assert_eq!(
-        events(&store, &signals, 1),
-        vec![StoreEvent::EntryCount(CountOf::Studio(id(1)), 0)],
-        "no entries before a watch"
+        bookings,
+        &[BookingSummary {
+            booking,
+            entries: vec![]
+        }]
     );
 }
 
@@ -57,7 +98,7 @@ fn start_sends_the_studios_then_the_entry_types_and_no_entries() {
     |s: &[Studio]| StoreCommand::Reorder(vec![s[3].id, s[0].id, s[2].id, s[1].id]),
     &[("D", StudioColor::Blue), ("A", StudioColor::Blue), ("C", StudioColor::Blue), ("B", StudioColor::Blue)],
 )]
-fn each_command_is_executed_and_the_new_list_sent(
+fn each_studio_command_is_executed_and_the_studios_sent_first(
     #[case] command: fn(&[Studio]) -> StoreCommand,
     #[case] expected: &[(&str, StudioColor)],
 ) {
@@ -68,37 +109,38 @@ fn each_command_is_executed_and_the_new_list_sent(
         .map(|n| db.add_studio(&name(n), StudioColor::Blue).unwrap())
         .collect();
     let (store, signals) = start(db);
-    events(&store, &signals, 2);
+    events(&store, &signals, START);
 
-    store.send(command(&stored));
+    let received = answers(&store, &signals, command(&stored));
 
-    let events = events(&store, &signals, 2);
-    let [StoreEvent::Studios(studios), StoreEvent::EntryTypes(_)] = events.as_slice() else {
-        panic!("expected the studios and the types, got {events:?}");
+    let Some(StoreEvent::Studios(studios)) = received.first() else {
+        panic!("expected the studios, got {received:?}");
     };
     let listed: Vec<(&str, StudioColor)> = studios.iter().map(|s| (s.name.as_str(), s.color)).collect();
     assert_eq!(listed, expected);
 }
 
 #[test]
-fn a_failing_command_sends_the_failure_then_the_unchanged_lists() {
+fn a_failing_command_sends_the_failure_then_the_unchanged_list() {
     let tmp = tempfile::tempdir().unwrap();
     let db = Database::open_in(tmp.path()).unwrap();
     let a = db.add_studio(&name("A"), StudioColor::Blue).unwrap();
-    let types = db.entry_types().unwrap();
     let (store, signals) = start(db);
-    events(&store, &signals, 2);
+    events(&store, &signals, START);
     let unknown = StudioId::new();
 
-    store.send(StoreCommand::Update(unknown, name("X"), StudioColor::Blue));
+    let received = answers(
+        &store,
+        &signals,
+        StoreCommand::Update(unknown, name("X"), StudioColor::Blue),
+    );
 
     let failure = StorageError::StudioNotFound { id: unknown }.to_string();
     assert_eq!(
-        events(&store, &signals, 3),
+        received,
         vec![
             StoreEvent::Failed(Failure::new(FailureKind::Save, failure)),
             StoreEvent::Studios(vec![a]),
-            StoreEvent::EntryTypes(types),
         ]
     );
 }
@@ -112,9 +154,8 @@ pub(super) fn raw(dir: &tempfile::TempDir) -> rusqlite::Connection {
 fn a_list_that_cannot_be_read_after_a_command_sends_the_failure_instead_of_the_list() {
     let tmp = tempfile::tempdir().unwrap();
     let db = Database::open_in(tmp.path()).unwrap();
-    let types = db.entry_types().unwrap();
     let (store, signals) = start(db);
-    events(&store, &signals, 2);
+    events(&store, &signals, START);
     // Passes the table's CHECK, but is no valid StudioName, so reading the list fails.
     let raw = raw(&tmp);
     let blank = StudioId::new();
@@ -132,11 +173,8 @@ fn a_list_that_cannot_be_read_after_a_command_sends_the_failure_instead_of_the_l
     }
     .to_string();
     assert_eq!(
-        events(&store, &signals, 2),
-        vec![
-            StoreEvent::Failed(Failure::new(FailureKind::Load, failure)),
-            StoreEvent::EntryTypes(types),
-        ]
+        events(&store, &signals, 1),
+        vec![StoreEvent::Failed(Failure::new(FailureKind::Load, failure))]
     );
     drop(store);
     // The worker ends once the store is dropped; a further event would arrive as a signal before that.
@@ -155,9 +193,15 @@ fn a_list_that_cannot_be_read_at_start_is_a_load_failure() {
 
     let (store, signals) = start(db);
 
-    let events = events(&store, &signals, 2);
-    let [StoreEvent::Failed(failure), StoreEvent::EntryTypes(_)] = events.as_slice() else {
-        panic!("expected the failure, then the types, got {events:?}");
+    let received = until_now(&store, &signals);
+    let [
+        StoreEvent::Failed(failure),
+        StoreEvent::EntryTypes(_),
+        StoreEvent::Customers(_),
+        StoreEvent::Bookings(_),
+    ] = received.as_slice()
+    else {
+        panic!("expected the failure, then the other lists, got {received:?}");
     };
     assert_eq!(failure.kind, FailureKind::Load);
     assert!(failure.detail.contains("no such table: studios"), "{failure:?}");
@@ -167,14 +211,14 @@ fn a_list_that_cannot_be_read_at_start_is_a_load_failure() {
 fn when_command_and_list_both_fail_both_failures_are_sent_and_no_studio_list() {
     let tmp = tempfile::tempdir().unwrap();
     let (store, signals) = start(Database::open_in(tmp.path()).unwrap());
-    events(&store, &signals, 2);
+    events(&store, &signals, START);
     raw(&tmp).execute("DROP TABLE studios", []).unwrap();
 
     store.send(StoreCommand::Delete(id(1)));
 
     let events = events(&store, &signals, 3);
-    let [first, second, StoreEvent::EntryTypes(_)] = events.as_slice() else {
-        panic!("expected two failures, then the types, got {events:?}");
+    let [first, second, StoreEvent::Bookings(_)] = events.as_slice() else {
+        panic!("expected two failures, then the bookings, got {events:?}");
     };
     let failures: Vec<&Failure> = [first, second]
         .into_iter()
@@ -265,12 +309,12 @@ fn a_command_sent_right_before_dropping_the_store_is_still_executed() {
 fn notify_is_called_once_per_event() {
     let tmp = tempfile::tempdir().unwrap();
     let (store, signals) = start(Database::open_in(tmp.path()).unwrap());
-    // Two events at start, one for a watch, one for a count, four for a failing command (failure, studios, types,
+    // Four events at start, one for a watch, one for a count, four for a failing command (failure, studios, bookings,
     // entries).
-    let mut received = events(&store, &signals, 2);
+    let mut received = events(&store, &signals, START);
     store.send(StoreCommand::Watch(Watch {
         calendar: Some(everything()),
-        sheet_day: None,
+        ..Watch::default()
     }));
     received.extend(events(&store, &signals, 1));
     store.send(StoreCommand::CountEntries(CountOf::Studio(id(1))));
@@ -280,7 +324,7 @@ fn notify_is_called_once_per_event() {
 
     drop(store);
 
-    assert_eq!(received.len(), 8, "{received:?}");
+    assert_eq!(received.len(), 10, "{received:?}");
     assert_eq!(signals.try_iter().count(), 0, "notify calls beyond the events");
 }
 
@@ -365,7 +409,7 @@ fn a_worker_that_panicked_is_gone() {
 fn a_running_worker_is_not_gone() {
     let tmp = tempfile::tempdir().unwrap();
     let (store, signals) = start(Database::open_in(tmp.path()).unwrap());
-    events(&store, &signals, 2);
+    events(&store, &signals, START);
 
     assert!(!store.worker_gone());
     assert!(store.send(StoreCommand::Delete(id(1))), "queued");

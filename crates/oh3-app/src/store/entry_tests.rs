@@ -1,10 +1,11 @@
 //! Store tests for entry types, entries, the watch and the counts, with a real database.
 
-use super::tests::{events, raw, start};
+use super::tests::{START, answers, events, raw, start};
 use super::*;
 use crate::test_support::name;
 use jiff::Timestamp;
 use oh3_core::{EntryDetails, RawDetails};
+use oh3_storage::StorageError;
 use rstest::rstest;
 use std::sync::mpsc::Receiver;
 
@@ -88,10 +89,15 @@ impl Fixture {
         fixture
     }
 
+    /// The answer to a watch of [`everything`] while nothing has changed.
+    fn all_entries(&self) -> StoreEvent {
+        StoreEvent::Entries(calendar(everything()), self.entries.clone())
+    }
+
     /// Starts the worker on the fixture's database and drains the start events.
     fn start(&self) -> (Store, Receiver<()>) {
         let (store, signals) = start(Database::open_in(self.tmp.path()).unwrap());
-        events(&store, &signals, 2);
+        events(&store, &signals, START);
         (store, signals)
     }
 
@@ -108,106 +114,97 @@ impl Fixture {
 fn calendar(range: TimeRange) -> Watch {
     Watch {
         calendar: Some(range),
-        sheet_day: None,
+        ..Watch::default()
     }
+}
+
+/// An event as text: which list it is and the names or titles in it, so that a sequence of them compares at a glance.
+fn outline(event: &StoreEvent) -> String {
+    let (list, names) = match event {
+        StoreEvent::EntryTypes(types) => ("types", type_names(types)),
+        StoreEvent::Entries(_, entries) => ("entries", titles(entries)),
+        StoreEvent::Bookings(bookings) if bookings.is_empty() => ("bookings", vec![]),
+        other => return format!("{other:?}"),
+    };
+    format!("{list}: {}", names.join(", "))
 }
 
 #[rstest]
 #[case::add_type(
     |_: &Fixture| StoreCommand::AddType(TypeName::parse("Neu").unwrap(), true),
-    &["Fotoshooting", "Mietstudio", "All-You-Can-Shoot", "Blockiert", "Event", "Neu"],
-    &["A", "B", "C"],
+    &["types: Fotoshooting, Mietstudio, All-You-Can-Shoot, Blockiert, Event, Neu"],
 )]
 #[case::update_type(
     |f: &Fixture| StoreCommand::UpdateType(f.types[0].id, TypeName::parse("Shoot").unwrap(), true),
-    &["Shoot", "Mietstudio", "All-You-Can-Shoot", "Blockiert", "Event"],
-    &["A", "B", "C"],
+    &["types: Shoot, Mietstudio, All-You-Can-Shoot, Blockiert, Event"],
 )]
 #[case::delete_type(
     |f: &Fixture| StoreCommand::DeleteType(f.types[4].id),
-    &["Fotoshooting", "Mietstudio", "All-You-Can-Shoot", "Blockiert"],
-    &["A", "B", "C"],
+    &["types: Fotoshooting, Mietstudio, All-You-Can-Shoot, Blockiert", "entries: A, B, C"],
 )]
 #[case::reorder_types(
     |f: &Fixture| StoreCommand::ReorderTypes(f.types.iter().rev().map(|kind| kind.id).collect()),
-    &["Event", "Blockiert", "All-You-Can-Shoot", "Mietstudio", "Fotoshooting"],
-    &["A", "B", "C"],
+    &["types: Event, Blockiert, All-You-Can-Shoot, Mietstudio, Fotoshooting"],
 )]
 #[case::update_entry(
     |f: &Fixture| StoreCommand::UpdateEntry(f.entries[0].id, Box::new(new_entry(f.studio.id, None, "A2", 31, 6))),
-    &["Fotoshooting", "Mietstudio", "All-You-Can-Shoot", "Blockiert", "Event"],
-    &["B", "A2", "C"],
+    &["bookings: ", "entries: B, A2, C"],
 )]
 #[case::delete_entry(
     |f: &Fixture| StoreCommand::DeleteEntry(f.entries[0].id),
-    &["Fotoshooting", "Mietstudio", "All-You-Can-Shoot", "Blockiert", "Event"],
-    &["B", "C"],
+    &["bookings: ", "entries: B, C"],
 )]
-fn each_new_command_is_executed_and_studios_types_and_watched_entries_sent(
+fn each_type_and_entry_command_is_executed_and_only_the_lists_it_changes_sent(
     #[case] command: fn(&Fixture) -> StoreCommand,
-    #[case] expected_types: &[&str],
-    #[case] expected_entries: &[&str],
+    #[case] expected: &[&str],
 ) {
     let fixture = Fixture::new();
     let watch = calendar(range("2026-03-30T00:00:00Z", "2026-04-01T00:00:00Z"));
     let (store, signals) = fixture.start_watching(watch);
 
-    store.send(command(&fixture));
+    let received = answers(&store, &signals, command(&fixture));
 
-    let events = events(&store, &signals, 3);
-    let [
-        StoreEvent::Studios(studios),
-        StoreEvent::EntryTypes(types),
-        StoreEvent::Entries(answered, entries),
-    ] = events.as_slice()
-    else {
-        panic!("expected studios, types and entries, got {events:?}");
-    };
-    assert_eq!(studios, std::slice::from_ref(&fixture.studio));
-    assert_eq!(type_names(types), expected_types);
-    assert_eq!(*answered, watch);
-    assert_eq!(titles(entries), expected_entries);
+    let sent: Vec<String> = received.iter().map(outline).collect();
+    assert_eq!(sent, expected);
 }
 
 #[rstest]
 #[case::unknown_type_deleted(
     |_: &Fixture| StoreCommand::DeleteType(EntryTypeId(uuid::Uuid::from_u128(77))),
     StorageError::EntryTypeNotFound { id: EntryTypeId(uuid::Uuid::from_u128(77)) },
+    |f: &Fixture| vec![StoreEvent::EntryTypes(f.types.clone()), f.all_entries()],
 )]
 #[case::duplicate_type_name(
     |_: &Fixture| StoreCommand::AddType(TypeName::parse("event").unwrap(), false),
     StorageError::DuplicateTypeName { name: "event".to_owned() },
+    |f: &Fixture| vec![StoreEvent::EntryTypes(f.types.clone())],
 )]
 #[case::unknown_entry_dragged(
     |f: &Fixture| StoreCommand::UpdateEntry(EntryId(uuid::Uuid::from_u128(79)), Box::new(new_entry(f.studio.id, None, "X", 30, 9))),
     StorageError::EntryNotFound { id: EntryId(uuid::Uuid::from_u128(79)) },
+    |f: &Fixture| vec![StoreEvent::Bookings(vec![]), f.all_entries()],
 )]
 #[case::unknown_entry_deleted(
     |_: &Fixture| StoreCommand::DeleteEntry(EntryId(uuid::Uuid::from_u128(78))),
     StorageError::EntryNotFound { id: EntryId(uuid::Uuid::from_u128(78)) },
+    |f: &Fixture| vec![StoreEvent::Bookings(vec![]), f.all_entries()],
 )]
-fn a_failing_new_command_sends_the_failure_then_the_unchanged_lists(
+fn a_failing_type_or_entry_command_sends_the_failure_then_its_lists_unchanged(
     #[case] command: fn(&Fixture) -> StoreCommand,
     #[case] error: StorageError,
+    #[case] lists: fn(&Fixture) -> Vec<StoreEvent>,
 ) {
     let fixture = Fixture::new();
-    let watch = calendar(everything());
-    let (store, signals) = fixture.start_watching(watch);
+    let (store, signals) = fixture.start_watching(calendar(everything()));
 
-    store.send(command(&fixture));
+    let received = answers(&store, &signals, command(&fixture));
 
-    assert_eq!(
-        events(&store, &signals, 4),
-        vec![
-            StoreEvent::Failed(Failure::new(FailureKind::Save, error)),
-            StoreEvent::Studios(vec![fixture.studio.clone()]),
-            StoreEvent::EntryTypes(fixture.types.clone()),
-            StoreEvent::Entries(watch, fixture.entries.clone()),
-        ]
-    );
+    let mut expected = vec![StoreEvent::Failed(Failure::new(FailureKind::Save, error))];
+    expected.extend(lists(&fixture));
+    assert_eq!(received, expected);
 }
 
-const ATTEMPT: SaveId = SaveId(7);
+pub(super) const ATTEMPT: SaveId = SaveId(7);
 
 #[rstest]
 #[case::add(
@@ -227,47 +224,54 @@ fn a_saved_entry_is_answered_with_its_attempt_before_the_lists(
     let (store, signals) = fixture.start_watching(watch);
     let (editing, entry) = save(&fixture);
 
-    store.send(StoreCommand::SaveEntry {
-        save: ATTEMPT,
-        editing,
-        entry: Box::new(entry),
-    });
+    let title = entry.details.title().to_owned();
 
-    let events = events(&store, &signals, 4);
+    let received = answers(
+        &store,
+        &signals,
+        StoreCommand::SaveEntry {
+            save: ATTEMPT,
+            editing,
+            entry: Box::new(entry),
+        },
+    );
+
     let [
-        StoreEvent::EntrySaved(answered, result),
-        StoreEvent::Studios(_),
-        StoreEvent::EntryTypes(_),
+        StoreEvent::Saved(ATTEMPT, Ok(SavedId::Entry(saved))),
+        StoreEvent::Bookings(_),
         StoreEvent::Entries(_, entries),
-    ] = events.as_slice()
+    ] = received.as_slice()
     else {
-        panic!("expected the answer, then studios, types and entries, got {events:?}");
+        panic!("expected the answer, then bookings and entries, got {received:?}");
     };
-    assert_eq!((*answered, result), (ATTEMPT, &Ok(())));
     assert_eq!(titles(entries), expected_entries);
+    let stored = entries.iter().find(|entry| entry.details.title() == title).unwrap();
+    assert_eq!(*saved, stored.id, "the id of the entry saved");
 }
 
 #[test]
 fn a_save_the_database_refuses_is_answered_as_failed_and_is_no_save_failure_for_the_banner() {
     let fixture = Fixture::new();
-    let watch = calendar(everything());
-    let (store, signals) = fixture.start_watching(watch);
+    let (store, signals) = fixture.start_watching(calendar(everything()));
     let gone = EntryId(uuid::Uuid::from_u128(80));
 
-    store.send(StoreCommand::SaveEntry {
-        save: ATTEMPT,
-        editing: Some(gone),
-        entry: Box::new(new_entry(fixture.studio.id, None, "X", 30, 9)),
-    });
+    let received = answers(
+        &store,
+        &signals,
+        StoreCommand::SaveEntry {
+            save: ATTEMPT,
+            editing: Some(gone),
+            entry: Box::new(new_entry(fixture.studio.id, None, "X", 30, 9)),
+        },
+    );
 
     let error = StorageError::EntryNotFound { id: gone };
     assert_eq!(
-        events(&store, &signals, 4),
+        received,
         vec![
-            StoreEvent::EntrySaved(ATTEMPT, Err(Failure::new(FailureKind::Save, error))),
-            StoreEvent::Studios(vec![fixture.studio.clone()]),
-            StoreEvent::EntryTypes(fixture.types.clone()),
-            StoreEvent::Entries(watch, fixture.entries.clone()),
+            StoreEvent::Saved(ATTEMPT, Err(Failure::new(FailureKind::Save, error))),
+            StoreEvent::Bookings(vec![]),
+            fixture.all_entries(),
         ]
     );
 }
@@ -276,31 +280,25 @@ fn a_save_the_database_refuses_is_answered_as_failed_and_is_no_save_failure_for_
 fn a_command_without_a_watched_range_sends_no_entries() {
     let fixture = Fixture::new();
     let (store, signals) = fixture.start();
-    store.send(StoreCommand::DeleteEntry(fixture.entries[0].id));
-    assert_eq!(events(&store, &signals, 2).len(), 2, "studios and types");
 
-    // The next answer is the count's: no entries event came in between.
-    store.send(StoreCommand::CountEntries(CountOf::Studio(fixture.studio.id)));
+    let received = answers(&store, &signals, StoreCommand::DeleteEntry(fixture.entries[0].id));
 
-    assert_eq!(
-        events(&store, &signals, 1),
-        vec![StoreEvent::EntryCount(CountOf::Studio(fixture.studio.id), 3)]
-    );
+    assert_eq!(received, vec![StoreEvent::Bookings(vec![])]);
 }
 
 #[rstest]
 #[case::only_the_calendar(calendar(day(30)), &["A", "B"])]
-#[case::only_the_sheet_day(Watch { calendar: None, sheet_day: Some(day(31)) }, &["C"])]
+#[case::only_the_sheet_day(Watch { calendar: None, sheet_day: Some(day(31)), booking: None }, &["C"])]
 #[case::both_overlapping_each_entry_once(
-    Watch { calendar: Some(range("2026-03-30T00:00:00Z", "2026-04-01T00:00:00Z")), sheet_day: Some(day(30)) },
+    Watch { calendar: Some(range("2026-03-30T00:00:00Z", "2026-04-01T00:00:00Z")), sheet_day: Some(day(30)), booking: None },
     &["A", "B", "C"],
 )]
 #[case::both_disjoint_merged_in_start_order(
-    Watch { calendar: Some(day(31)), sheet_day: Some(day(30)) },
+    Watch { calendar: Some(day(31)), sheet_day: Some(day(30)), booking: None },
     &["A", "B", "C"],
 )]
 #[case::both_hitting_the_same_entry(
-    Watch { calendar: Some(range("2026-03-30T10:30:00Z", "2026-03-30T12:00:00Z")), sheet_day: Some(range("2026-03-30T10:00:00Z", "2026-03-30T10:15:00Z")) },
+    Watch { calendar: Some(range("2026-03-30T10:30:00Z", "2026-03-30T12:00:00Z")), sheet_day: Some(range("2026-03-30T10:00:00Z", "2026-03-30T10:15:00Z")), booking: None },
     &["B"],
 )]
 fn a_watch_is_answered_with_the_entries_of_its_ranges(#[case] watch: Watch, #[case] expected: &[&str]) {
@@ -350,6 +348,7 @@ fn an_entry_read_through_both_ranges_arrives_once_whatever_the_read_order() {
     let watch = Watch {
         calendar: Some(range("2026-03-29T13:30:00Z", "2026-03-29T14:00:00Z")),
         sheet_day: Some(range("2026-03-29T12:00:00Z", "2026-03-29T12:30:00Z")),
+        booking: None,
     };
 
     store.send(StoreCommand::Watch(watch));
@@ -364,7 +363,7 @@ fn an_entry_read_through_both_ranges_arrives_once_whatever_the_read_order() {
 #[test]
 fn an_empty_watch_is_answered_with_no_entries_without_a_query() {
     let fixture = Fixture::new();
-    let (store, signals) = fixture.start();
+    let (store, signals) = fixture.start_watching(calendar(everything()));
     // A query would fail without the table.
     raw(&fixture.tmp).execute("DROP TABLE calendar_entries", []).unwrap();
 
@@ -401,13 +400,13 @@ fn deleting_a_studio_removes_its_entries_from_the_next_entries() {
     let watch = calendar(everything());
     let (store, signals) = fixture.start_watching(watch);
 
-    store.send(StoreCommand::Delete(fixture.studio.id));
+    let received = answers(&store, &signals, StoreCommand::Delete(fixture.studio.id));
 
     assert_eq!(
-        events(&store, &signals, 3),
+        received,
         vec![
             StoreEvent::Studios(vec![]),
-            StoreEvent::EntryTypes(fixture.types.clone()),
+            StoreEvent::Bookings(vec![]),
             StoreEvent::Entries(watch, vec![]),
         ]
     );
@@ -421,10 +420,9 @@ fn a_changed_watch_replaces_the_one_later_commands_use() {
     store.send(StoreCommand::Watch(second));
     events(&store, &signals, 1);
 
-    store.send(StoreCommand::DeleteEntry(fixture.entries[2].id));
+    let received = answers(&store, &signals, StoreCommand::DeleteEntry(fixture.entries[2].id));
 
-    let events = events(&store, &signals, 3);
-    assert_eq!(events[2], StoreEvent::Entries(second, vec![]));
+    assert_eq!(received.last(), Some(&StoreEvent::Entries(second, vec![])));
 }
 
 #[rstest]

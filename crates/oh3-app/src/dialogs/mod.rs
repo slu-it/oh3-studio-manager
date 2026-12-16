@@ -29,7 +29,7 @@ use self::saving::{WaitingSheet as _, answer, pending};
 use jiff::civil::Date;
 use oh3_core::{CalendarEntry, EntryDraft, EntryType, Studio, TimeRange};
 
-use crate::store::{CountOf, Failure, SaveId, StoreCommand};
+use crate::store::{CountOf, Failure, SaveId, SavedId, StoreCommand};
 
 /// What the user did with a modal this frame.
 #[derive(Debug, PartialEq)]
@@ -124,7 +124,7 @@ impl Dialogs {
     /// The worker's answer to the save `save`.
     /// The sheet that waits for it closes on success and shows the failure otherwise; an answer to any other attempt
     /// (an earlier one, or of a sheet that is gone) changes nothing.
-    pub(crate) fn saved(&mut self, save: SaveId, result: Result<(), Failure>) {
+    pub(crate) fn saved(&mut self, save: SaveId, result: Result<SavedId, Failure>) {
         #[cfg(test)]
         if pending(self.stand_in.as_ref()) == Some(save) {
             answer(&mut self.stand_in, result);

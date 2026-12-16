@@ -94,6 +94,7 @@ fn an_entry_moves_in_a_studios_column_of_the_combined_day_and_never_to_another_s
     let watch = Watch {
         calendar: Some(oh3_core::day_range(TODAY)),
         sheet_day: None,
+        booking: None,
     };
     answer(&mut harness, &worker, watch, vec![shooting()]);
     worker.commands();
@@ -145,7 +146,10 @@ fn a_drop_before_the_worker_sent_the_lists_after_a_save_keeps_what_the_sheet_cha
     let edited = edited.unwrap();
     assert_ne!(edited, shooting().details);
     // The worker confirms the save (the sheet closes) but its lists have not arrived yet.
-    worker.emit(StoreEvent::EntrySaved(crate::store::SaveId(1), Ok(())));
+    worker.emit(StoreEvent::Saved(
+        crate::store::SaveId(1),
+        Ok(crate::test_support::saved_entry()),
+    ));
     harness.run();
 
     let (from, to) = (
@@ -453,7 +457,7 @@ fn an_edit_the_worker_never_answered_is_taken_back_when_the_worker_is_gone() {
 fn a_refused_edit_is_taken_back_even_when_no_list_follows() {
     let (mut harness, worker) = saving_an_edit();
 
-    worker.emit(StoreEvent::EntrySaved(crate::store::SaveId(1), Err(refused())));
+    worker.emit(StoreEvent::Saved(crate::store::SaveId(1), Err(refused())));
     worker.emit(StoreEvent::Failed(crate::store::Failure::new(
         crate::store::FailureKind::Load,
         "cannot read",
@@ -468,7 +472,10 @@ fn a_refused_edit_is_taken_back_even_when_no_list_follows() {
 fn a_confirmed_edit_stays_shown_until_the_list_comes() {
     let (mut harness, worker) = saving_an_edit();
 
-    worker.emit(StoreEvent::EntrySaved(crate::store::SaveId(1), Ok(())));
+    worker.emit(StoreEvent::Saved(
+        crate::store::SaveId(1),
+        Ok(crate::test_support::saved_entry()),
+    ));
     harness.run();
 
     assert_eq!(harness.state().entries()[0].details.title(), "Shooting im Freien");
@@ -483,7 +490,7 @@ fn a_refused_edit_of_an_entry_that_left_the_list_brings_nothing_back() {
         ..week_watch()
     };
     answer(&mut harness, &worker, with_sheet_day, Vec::new());
-    worker.emit(StoreEvent::EntrySaved(crate::store::SaveId(1), Err(refused())));
+    worker.emit(StoreEvent::Saved(crate::store::SaveId(1), Err(refused())));
     harness.run();
 
     assert_eq!(harness.state().entries(), []);

@@ -2,7 +2,7 @@
 //! area, painted-shape queries and the common interactions.
 
 use crate::app::OH3App;
-use crate::store::{FakeWorker, Store, StoreEvent};
+use crate::store::{FakeWorker, SavedId, Store, StoreEvent};
 use crate::style::SIDEBAR_WIDTH;
 use egui::Pos2;
 use egui::accesskit::Role;
@@ -27,6 +27,11 @@ pub(crate) fn studio(n: u128, text: &str) -> Studio {
         name: name(text),
         color: oh3_core::StudioColor::default(),
     }
+}
+
+/// What the worker answers a successful save of some entry with; the sheet closes whichever entry it was.
+pub(crate) fn saved_entry() -> SavedId {
+    SavedId::Entry(oh3_core::EntryId(uuid::Uuid::from_u128(1)))
 }
 
 /// A fixed entry type id made from a small number.

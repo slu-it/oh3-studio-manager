@@ -1,7 +1,7 @@
 //! The app's side of the storage worker's answers.
 
 use super::{OH3App, State};
-use crate::store::{Failure, FailureKind, SaveId, StoreCommand, StoreEvent};
+use crate::store::{Failure, FailureKind, SaveId, SavedId, StoreCommand, StoreEvent};
 use oh3_core::EntryId;
 
 impl OH3App {
@@ -25,7 +25,12 @@ impl OH3App {
                 }
                 StoreEvent::EntryCount(of, count) => self.entry_count = Some((of, count)),
                 // The sheet that sent the save shows its failure itself, so it is not the banner's.
-                StoreEvent::EntrySaved(save, result) => self.entry_saved(save, result),
+                StoreEvent::Saved(save, result) => self.saved(save, result),
+                // The app's state for these follows.
+                StoreEvent::Customers(_)
+                | StoreEvent::Bookings(_)
+                | StoreEvent::BookingEntries(..)
+                | StoreEvent::CustomerUpcoming(..) => {}
                 StoreEvent::Failed(failure) => {
                     tracing::warn!(?failure, "storage failed");
                     self.last_error = Some(failure);
@@ -56,7 +61,7 @@ impl OH3App {
         if !self.send(command)
             && let Some(save) = save
         {
-            self.entry_saved(save, Err(gone()));
+            self.saved(save, Err(gone()));
         }
     }
 
@@ -69,13 +74,13 @@ impl OH3App {
     /// The worker's answer (or, when it is gone, ours) to the save `save`: the sheet closes or shows the failure. A
     /// refused edit is taken out of the calendar again, where no list may follow to do it (the worker is gone, or
     /// reading the list failed): the old entry comes back if it is still in the list.
-    pub(super) fn entry_saved(&mut self, save: SaveId, result: Result<(), Failure>) {
+    pub(super) fn saved(&mut self, save: SaveId, result: Result<SavedId, Failure>) {
         let old = self
             .unsaved
             .take_if(|(pending, _)| *pending == save)
             .map(|(_, old)| old);
         if let Err(failure) = &result {
-            tracing::warn!(?failure, "entry not saved");
+            tracing::warn!(?failure, "not saved");
             if let Some(old) = old
                 && let Some(shown) = self.entries.iter_mut().find(|entry| entry.id == old.id)
             {
@@ -98,7 +103,7 @@ impl OH3App {
         }
         let pending: Vec<SaveId> = self.dialogs.pending_saves().collect();
         for save in pending {
-            self.entry_saved(save, Err(gone()));
+            self.saved(save, Err(gone()));
         }
     }
 }

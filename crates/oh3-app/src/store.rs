@@ -1,24 +1,37 @@
-//! The storage worker: one thread owns the [`Database`], executes the commands for studios, entry types and entries
-//! and sends the lists, the watched entries and the counts back, so the UI thread never touches SQLite (ADR 0008).
+//! The app's side of the storage worker: the commands it takes, the events it answers with and the [`Store`] that
+//! holds both channels. One thread owns the [`Database`] (`worker.rs`), so the UI thread never touches SQLite
+//! (ADR 0008).
+
+mod lists;
+mod worker;
 
 use std::cell::Cell;
 use std::io;
 use std::sync::mpsc;
 use std::thread::JoinHandle;
 
+use jiff::Timestamp;
+use jiff::civil::Date;
 use oh3_core::{
-    CalendarEntry, EntryId, EntryType, EntryTypeId, NewEntry, Studio, StudioColor, StudioId, StudioName, TimeRange,
-    TypeName,
+    BookingId, BookingSummary, CalendarEntry, Customer, CustomerDetails, CustomerId, EntryId, EntryType, EntryTypeId,
+    NewBooking, NewEntry, Studio, StudioColor, StudioId, StudioName, TimeRange, TypeName,
 };
-use oh3_storage::{Database, StorageError};
+use oh3_storage::{Database, Upcoming};
 
-/// One attempt to save an entry from the entry sheet; the worker's answer carries it back, so the sheet knows which
-/// attempt was answered.
+/// One attempt to save from a sheet; the worker's answer carries it back, so the sheet knows which attempt was
+/// answered.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) struct SaveId(pub(crate) u64);
 
 /// A change the UI asks the worker to make.
 #[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "the sheets and dialogs of customers and bookings, which send the new commands, follow"
+    )
+)]
 pub(crate) enum StoreCommand {
     Add(StudioName, StudioColor),
     /// Sets the name and the colour of a studio together.
@@ -30,10 +43,10 @@ pub(crate) enum StoreCommand {
     UpdateType(EntryTypeId, TypeName, bool),
     DeleteType(EntryTypeId),
     ReorderTypes(Vec<EntryTypeId>),
-    // Boxed: a `NewEntry` (its details are six strings) would make every command, and the dialogs' enums holding
-    // one, over 200 bytes (clippy::large_enum_variant).
-    /// The entry sheet's Save: adds an entry, or replaces `editing`; the worker answers with
-    /// [`StoreEvent::EntrySaved`] for `save`.
+    // The records to save are boxed (`NewEntry`, `CustomerDetails`, `NewBooking`): inline, the largest of them would
+    // set the size of every command, and of the dialogs' enums holding one.
+    /// The entry sheet's Save: adds an entry, or replaces `editing`; the worker answers with [`StoreEvent::Saved`] for
+    /// `save`.
     SaveEntry {
         save: SaveId,
         editing: Option<EntryId>,
@@ -41,17 +54,48 @@ pub(crate) enum StoreCommand {
     },
     UpdateEntry(EntryId, Box<NewEntry>),
     DeleteEntry(EntryId),
-    /// Which entries the UI shows; the worker answers with them and sends them again after every change.
+    /// Makes a standalone entry part of a booking.
+    LinkEntry(EntryId, BookingId),
+    /// A customer sheet's Save: adds a customer, or replaces `editing`; answered as [`StoreCommand::SaveEntry`].
+    SaveCustomer {
+        save: SaveId,
+        editing: Option<CustomerId>,
+        customer: Box<CustomerDetails>,
+    },
+    /// Archives a customer. Today (the Berlin date) and now come from the app's clock; the worker reads none.
+    ArchiveCustomer(CustomerId, Date, Timestamp),
+    /// A booking sheet's Save: adds a booking, or replaces `editing`; answered as [`StoreCommand::SaveEntry`].
+    SaveBooking {
+        save: SaveId,
+        editing: Option<BookingId>,
+        booking: Box<NewBooking>,
+    },
+    /// Archives a booking as of now, by the app's clock.
+    ArchiveBooking(BookingId, Timestamp),
+    /// Which entries the UI shows; the worker answers with the parts that changed and sends them again after every
+    /// command that may have changed them.
     Watch(Watch),
     /// Asks how many entries a studio or type has (for the delete dialogs).
     CountEntries(CountOf),
+    /// Asks what a customer still has from today (the Berlin date) on (for the delete dialog).
+    CheckCustomer(CustomerId, Date),
 }
 
-/// The time ranges whose entries the UI shows: the calendar's visible range and the sheet's day. `None` is nothing.
+/// The entries the UI shows: those of two time ranges, the calendar's visible one and the sheet's day, and those of
+/// the booking whose page is open. `None` is nothing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub(crate) struct Watch {
     pub(crate) calendar: Option<TimeRange>,
     pub(crate) sheet_day: Option<TimeRange>,
+    pub(crate) booking: Option<BookingId>,
+}
+
+impl Watch {
+    /// Whether both watches name the same time ranges, so that the same [`StoreEvent::Entries`] answer them, whatever
+    /// their bookings.
+    pub(crate) fn same_ranges(&self, other: &Watch) -> bool {
+        (self.calendar, self.sheet_day) == (other.calendar, other.sheet_day)
+    }
 }
 
 /// What [`StoreCommand::CountEntries`] counts the entries of.
@@ -68,23 +112,40 @@ pub(crate) enum StoreEvent {
     Studios(Vec<Studio>),
     /// All entry types in the user's order.
     EntryTypes(Vec<EntryType>),
+    /// All customers, the archived ones included and flagged: past bookings and entries name them.
+    Customers(Vec<Customer>),
+    /// All bookings that are not archived, with a summary of their entries.
+    Bookings(Vec<BookingSummary>),
     /// The entries meeting either range of that watch, each once, ordered by start then id.
     Entries(Watch, Vec<CalendarEntry>),
+    /// The entries of the watched booking, whatever its status. Apart from `Entries`, so that those of a cancelled
+    /// booking never reach a calendar.
+    BookingEntries(BookingId, Vec<CalendarEntry>),
     /// The answer to [`StoreCommand::CountEntries`].
     EntryCount(CountOf, u64),
-    /// The answer to [`StoreCommand::SaveEntry`], sent before the lists: whether that attempt worked.
-    EntrySaved(SaveId, Result<(), Failure>),
-    /// A command failed, or reading a list (studios, types, entries) or a count failed.
+    /// The answer to [`StoreCommand::CheckCustomer`].
+    CustomerUpcoming(CustomerId, Upcoming),
+    /// The answer to a sheet's save, sent before the lists: the record saved, or why that attempt failed.
+    Saved(SaveId, Result<SavedId, Failure>),
+    /// A command other than a sheet's save failed, or reading a list, a count or a customer's upcoming items failed.
     Failed(Failure),
+}
+
+/// The record a sheet's save added or changed, so that a sheet opened from another can be answered with it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum SavedId {
+    Entry(EntryId),
+    Customer(CustomerId),
+    Booking(BookingId),
 }
 
 /// What kind of work failed, so the UI can word the message.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum FailureKind {
-    /// A list or count could not be read (at start, after a command, or on request), or the worker could not be
-    /// started.
+    /// A list, a count or a customer's upcoming items could not be read (at start, after a command, or on request), or
+    /// the worker could not be started.
     Load,
-    /// A command (add, update, delete, reorder of studios, types or entries) failed.
+    /// A command that changes something failed.
     Save,
 }
 
@@ -116,8 +177,8 @@ pub(crate) struct Store {
 }
 
 impl Store {
-    /// Spawns the worker thread (name "oh3-storage"), which owns `db`. It first sends the current studios and entry
-    /// types. After every event it calls `notify` (the app passes `request_repaint`).
+    /// Spawns the worker thread (name "oh3-storage"), which owns `db`. It first sends the current studios, entry types,
+    /// customers and bookings. After every event it calls `notify` (the app passes `request_repaint`).
     pub(crate) fn start(db: Database, notify: impl Fn() + Send + 'static) -> Store {
         Self::start_with(db, notify, spawn_worker)
     }
@@ -128,7 +189,7 @@ impl Store {
         let (event_tx, events) = mpsc::channel();
         // Kept here: if spawning fails, the work (and its sender) is dropped, but the UI must still learn why.
         let failure = event_tx.clone();
-        let worker = match spawn(Box::new(move || run(&db, &command_rx, &event_tx, &notify))) {
+        let worker = match spawn(Box::new(move || worker::run(&db, &command_rx, &event_tx, &notify))) {
             Ok(worker) => Some(worker),
             Err(err) => {
                 tracing::error!(%err, "cannot start the storage worker");
@@ -253,117 +314,10 @@ fn spawn_worker(work: Box<dyn FnOnce() + Send>) -> io::Result<JoinHandle<()>> {
     std::thread::Builder::new().name("oh3-storage".to_owned()).spawn(work)
 }
 
-/// The worker's loop: sends the studios and the entry types, then executes commands until the [`Store`] closes the
-/// channel. After a changing command it sends everything again (studios, types and the entries of the last watch);
-/// the watch and the counts only read.
-fn run(db: &Database, commands: &mpsc::Receiver<StoreCommand>, events: &mpsc::Sender<StoreEvent>, notify: &dyn Fn()) {
-    let emit = |event| {
-        // The receiver lives in the `Store`, which joins this thread before dropping it, so sending cannot fail.
-        let _ = events.send(event);
-        notify();
-    };
-    let load_failed = |err: StorageError| StoreEvent::Failed(Failure::new(FailureKind::Load, err));
-    let send_studios = || emit(db.studios().map_or_else(load_failed, StoreEvent::Studios));
-    let send_types = || emit(db.entry_types().map_or_else(load_failed, StoreEvent::EntryTypes));
-    let send_entries = |watch: Watch| {
-        emit(watched_entries(db, watch).map_or_else(load_failed, |entries| StoreEvent::Entries(watch, entries)));
-    };
-    let send_lists = |watch: Watch| {
-        send_studios();
-        send_types();
-        if watch != Watch::default() {
-            send_entries(watch);
-        }
-    };
-    let mut watch = Watch::default();
-    send_studios();
-    send_types();
-    for command in commands {
-        match execute(db, command) {
-            Executed::Read(Read::Watch(new)) => {
-                watch = new;
-                send_entries(watch);
-            }
-            Executed::Read(Read::Count(of)) => emit(match count(db, of) {
-                Ok(n) => StoreEvent::EntryCount(of, n),
-                Err(err) => load_failed(err),
-            }),
-            Executed::Saved(save, result) => {
-                emit(StoreEvent::EntrySaved(
-                    save,
-                    result.map_err(|err| Failure::new(FailureKind::Save, err)),
-                ));
-                send_lists(watch);
-            }
-            Executed::Changed(result) => {
-                if let Err(err) = result {
-                    emit(StoreEvent::Failed(Failure::new(FailureKind::Save, err)));
-                }
-                send_lists(watch);
-            }
-        }
-    }
-}
-
-/// The entries meeting either range of `watch`, each once, ordered by start then id. An empty watch reads nothing.
-fn watched_entries(db: &Database, watch: Watch) -> Result<Vec<CalendarEntry>, StorageError> {
-    let mut entries = Vec::new();
-    for range in [watch.calendar, watch.sheet_day].into_iter().flatten() {
-        entries.extend(db.entries_in(&range)?);
-    }
-    entries.sort_by_key(|entry| (entry.time.start(), entry.id));
-    entries.dedup_by_key(|entry| entry.id);
-    Ok(entries)
-}
-
-/// How many entries `of` has.
-fn count(db: &Database, of: CountOf) -> Result<u64, StorageError> {
-    match of {
-        CountOf::Studio(id) => db.entry_count_for_studio(id),
-        CountOf::Type(id) => db.entry_count_for_type(id),
-    }
-}
-
-/// What a command was: a change, done now with its result, or a read the loop answers itself.
-enum Executed {
-    Changed(Result<(), StorageError>),
-    /// An entry save of the sheet: its attempt and result, which the loop answers before the lists.
-    Saved(SaveId, Result<(), StorageError>),
-    Read(Read),
-}
-
-/// A command that changes nothing.
-enum Read {
-    Watch(Watch),
-    Count(CountOf),
-}
-
-/// Runs a changing command on the database; hands a read back untouched.
-fn execute(db: &Database, command: StoreCommand) -> Executed {
-    let result = match command {
-        StoreCommand::SaveEntry { save, editing, entry } => {
-            let result = match editing {
-                Some(id) => db.update_entry(id, &entry),
-                None => db.add_entry(&entry).map(drop),
-            };
-            return Executed::Saved(save, result);
-        }
-        StoreCommand::Watch(watch) => return Executed::Read(Read::Watch(watch)),
-        StoreCommand::CountEntries(of) => return Executed::Read(Read::Count(of)),
-        StoreCommand::Add(name, color) => db.add_studio(&name, color).map(drop),
-        StoreCommand::Update(id, name, color) => db.update_studio(id, &name, color),
-        StoreCommand::Delete(id) => db.delete_studio(id),
-        StoreCommand::Reorder(order) => db.reorder_studios(&order),
-        StoreCommand::AddType(name, striped) => db.add_entry_type(&name, striped).map(drop),
-        StoreCommand::UpdateType(id, name, striped) => db.update_entry_type(id, &name, striped),
-        StoreCommand::DeleteType(id) => db.delete_entry_type(id),
-        StoreCommand::ReorderTypes(order) => db.reorder_entry_types(&order),
-        StoreCommand::UpdateEntry(id, entry) => db.update_entry(id, &entry),
-        StoreCommand::DeleteEntry(id) => db.delete_entry(id),
-    };
-    Executed::Changed(result)
-}
-
+#[cfg(test)]
+mod booking_tests;
+#[cfg(test)]
+mod customer_tests;
 #[cfg(test)]
 mod entry_tests;
 #[cfg(test)]
