@@ -28,6 +28,8 @@ Implementers: read this before planning tests, not only when a test file opens.
 - Test names claim only what they assert. A test counting a registry compares with the registry, not a literal.
 - cargo-mutants does not mutate code inside closures (e.g. the eframe creator in `main.rs`): wiring there needs a
   window test that fails without it.
+- cargo-mutants does not delete single statements: a call made only for its side effect (`state.hidden();`) needs a test
+  shown red with that line removed.
 - Window tests read pixels through Composite (`tests/common` `WindowCapture`), never from the screen: parallel tests
   and mutation jobs share one display.
 - Tests use temp dirs (`tempfile`), never the user's home or data dir; compare paths canonicalized (macOS `/private`).
