@@ -85,8 +85,8 @@ order the user arranged them by dragging (Reorder, below).
   The cursor is an open hand over the grip and a closed hand while dragging.
 - **Only the grip drags.** The grip senses only drags, so a press on it starts the drag at once (no click delay); a
   press and release without moving drops it on its own place, which does nothing. A press that moves on the name, the
-  pencil or the trash never moves a row; whether it still counts as a tap is egui's rule (released within 0.8 s and
-  moved at most 6 pt). On a touch screen a drag elsewhere on the page scrolls it; a drag on a grip never does.
+  pencil or the trash never moves a row; whether it still counts as a tap is egui's rule (moved at most 6 pt; any
+  length, `style::apply`). On a touch screen a drag elsewhere on the page scrolls it; a drag on a grip never does.
 - **While dragging:** the dragged row stays in place, dimmed: filled with the rows' hover highlight
   (`widgets.hovered.weak_bg_fill`, inset like it) with its name in the weak text colour and its colour dot at half
   opacity. A 2-pt line in the accent

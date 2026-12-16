@@ -42,14 +42,14 @@ Grep this file for your task's words; open only matching docs. Row format:
 | [Configuration](features/configuration.md) | Configuration page, its two tabs, the Display tab (language, theme), where the settings file lives per OS | configuration, settings, display, language, theme, tabs, segmented, persistence, settings.ron, window size | ADR 0010, ADR 0005, navigation |
 | [Data storage](features/data-storage.md) | Database location per OS, start, refusing foreign/newer files, tables (studios, booking types, bookings), rebuild rule | database, sqlite, migration, data folder, startup, OH3_DATA_DIR, local-dev, booking, booking type, foreign key, rebuild, colour | ADR 0003, ADR 0012, ADR 0013 |
 | [Booking types](features/booking-types.md) | Booking types tab: list, striped label, sheet and name rules, delete dialog with booking count, reorder | booking type, terminart, striped, gestreift, tab, sheet, delete, count, reorder, duplicate name | studios, configuration, ADR 0008, safety |
-| [Calendar](features/calendar.md) | Calendar views, toolbar, zoom, shortcuts, studio filter, watch, booking sheet, month picker | calendar, toolbar, day, week, month, pinch, shortcut, filter, booking sheet, month picker, go to date, overlap | ADR 0013, ADR 0008, navigation, configuration |
+| [Calendar](features/calendar.md) | Calendar views, toolbar, zoom, shortcuts, studio filter, watch, booking sheet, month picker, drag, touch | calendar, day, week, month, pinch, shortcut, filter, booking sheet, go to date, overlap, drag, resize | ADR 0013, ADR 0008, navigation, configuration |
 | [Studios](features/studios.md) | Studios page (list, rows, drag reorder); add, edit, delete: name rule, colour picker, dots, sheet, dialog, banner | studio, row, scroll, reorder, drag, add, edit, rename, delete, sheet, colour, swatch | ADR 0008, ADR 0009, ADR 0012, navigation, safety |
 
 ## Ideas
 
 | Doc | Summary | Keywords | Related |
 |---|---|---|---|
-| [Calendar extras](ideas/calendar-extras.md) | Recurring bookings, customer list, drag between studios, all-day, search, export, undo (not decided) | calendar, booking, recurring, customer, drag, all-day, search, export, ical, undo | calendar |
+| [Calendar extras](ideas/calendar-extras.md) | Recurring bookings, customer list, drag between studios, all-day, search, export, undo (not decided) | calendar, booking, recurring, customer, drag, autoscroll, edge, all-day, search, export, ical, undo | calendar |
 | [Dialog accessibility](ideas/dialog-accessibility.md) | Dialog or AlertDialog role named by the title for the sheet and the delete dialog; egui Modal has none (not decided) | dialog, modal, sheet, accessibility, accesskit, screen reader, role | ADR 0009, studios |
 | [Studio details](ideas/studio-details.md) | More fields per studio: size in m², hourly price, description, photo (not decided) | studio, fields, size, price, description, photo | studios |
 | [Studio list extras](ideas/studio-list-extras.md) | Reorder studios by keyboard, autoscroll while dragging, reorder in the sidebar (not decided) | studio, reorder, drag, keyboard, autoscroll, sidebar, grip | studios |

@@ -29,8 +29,8 @@ timeout (ADR 0003) one write that waits for another connection's lock would free
 - If the worker thread cannot be spawned, the store sends `StoreEvent::Failed` of kind `Load` with the OS error at
   once, so the UI reports that the data could not be loaded instead of silently showing an empty list; commands
   are then logged and dropped.
-- The UI shows the last list the worker confirmed, with one exception: reordering is shown optimistically. After a
-  drop on the Studios page the app re-sorts its list into the new order at once and sends `Reorder`; the worker's next
+- The UI shows the last list the worker confirmed, with two exceptions, both shown optimistically: a new order, and an
+  edited booking (see the amendment on bookings below). After a drop on the Studios page the app re-sorts its list into the new order at once and sends `Reorder`; the worker's next
   list replaces it (after a failure, the old order with the error banner). A list answering an earlier command that
   arrives between the drop and the reorder's answer briefly shows the old order again; accepted, the reorder's own
   answer follows. The same gap exists in general: a sheet or dialog opened before a pending command's answer arrives
@@ -69,6 +69,8 @@ Booking types and bookings (ADR 0013) add commands and events; the rules above s
   sheet does not go blank.
 - Counts: `CountBookings(CountOf::Studio | Type)` is answered with `BookingCount(of, n)` (the delete dialogs show it);
   a read error is a `Failed(Load)`. It changes nothing, so it is not followed by the lists.
-- Moving a booking by drag (a later package) will be shown optimistically like the reorder above: the app moves it at
-  once and sends `UpdateBooking`; the worker's next `Bookings` replaces it (the old place, with the banner, after a
-  failure).
+- An edited booking is shown optimistically like the reorder above, whether the booking sheet saved it or a drag moved
+  or resized it: with every `UpdateBooking` it sends, the app gives the booking in its list the new values at once
+  (`OH3App::show_update`) and keeps the list in the worker's order. A drag sends all of a booking's values, so a drop
+  right after a save would otherwise send the old details and undo the save. The worker's next `Bookings` replaces the
+  list (the old values, with the banner, after a failure).

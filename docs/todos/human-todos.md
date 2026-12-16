@@ -3,6 +3,20 @@
 Checks and decisions only the user can do (macOS, packaging, signing, real hardware). Newest section first.
 Tick a box when done, or write a note under the item; notes become bug reports for the next round.
 
+## 2026-12-16 — Calendar round: dragging (P8)
+
+- [ ] Trackpad, day and week: drag over empty space (the sheet opens with the range), drag a booking to another time and
+      day, drag its top and bottom edge; a plain click still opens the sheet; two-finger scroll during a drag scrolls
+      and the preview stays under the pointer; Escape and switching to another app end the drag without a change.
+- [ ] Drag past the window's edge and back with the button held: the preview follows again, or the drag has ended without a
+      change; it must never drop by itself.
+- [ ] The cursor: vertical resize over a block's top and bottom edge, the closed hand while moving; the edges are easy to
+      hit on a short (15 or 30 min) block at the default zoom.
+- [ ] Look on Retina in both themes: the selected range's accent tint, the faded original, the preview over other blocks
+      and the time tag on all eight studio colours.
+- [ ] If a touch device is at hand: a swipe scrolls (also from a block), a finger resting about half a second and then
+      moving drags, a tap opens the sheet. Is 0.4 s right?
+
 ## 2026-12-14 — Calendar round (look)
 
 - [ ] On Retina, both themes: black block text and the black swatch check on all eight studio colours (5.1:1 at the
