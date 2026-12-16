@@ -3,7 +3,6 @@
 use jiff::Timestamp;
 use oh3_core::{CalendarEntry, CustomerId, EntryType, EntryTypeId, Language, Navigation, Studio, StudioId};
 use oh3_storage::{StorageError, Upcoming};
-use rust_i18n::t;
 
 use self::directory::Directory;
 use crate::dialogs::{Dialogs, Known};
@@ -266,7 +265,7 @@ impl OH3App {
                 self.show_dialogs(ui.ctx());
             }
             State::Failed(err) => {
-                egui::CentralPanel::default().show(ui, |ui| show_startup_error(ui, err));
+                egui::CentralPanel::default().show(ui, |ui| startup_error::show(ui, err));
             }
         }
     }
@@ -350,32 +349,10 @@ impl eframe::App for OH3App {
     }
 }
 
-fn show_startup_error(ui: &mut egui::Ui, err: &StorageError) {
-    /// Widest the message text gets, so long lines stay readable in a big window.
-    const MAX_TEXT_WIDTH: f32 = 640.0;
-    ui.vertical_centered(|ui| {
-        ui.add_space(ui.available_height() / 4.0);
-        ui.heading(t!("startup.db_error.title"));
-        ui.add_space(12.0);
-        let size = egui::vec2(ui.available_width().min(MAX_TEXT_WIDTH), ui.available_height());
-        ui.allocate_ui(size, |ui| {
-            ui.vertical_centered(|ui| match err {
-                StorageError::SchemaTooNew { path, .. } => {
-                    ui.label(t!("startup.db_error.too_new", path = path.display()));
-                }
-                other => {
-                    ui.label(t!("startup.db_error.generic"));
-                    ui.add_space(6.0);
-                    ui.monospace(other.to_string());
-                }
-            });
-        });
-    });
-}
-
 mod booking_entries;
 pub(crate) mod calendar_wiring;
 pub(crate) mod directory;
+mod startup_error;
 mod store_events;
 
 #[cfg(test)]
