@@ -1,7 +1,7 @@
 //! The app's view of booking types, bookings, the watch and counts, on a fake store.
 
 use super::*;
-use crate::store::{CountOf, Watch};
+use crate::store::{CountOf, StoreEvent, Watch};
 use crate::test_support::{id, test_harness};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;

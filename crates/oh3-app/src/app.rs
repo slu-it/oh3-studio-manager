@@ -10,7 +10,7 @@ use crate::dialogs::{Dialogs, Known};
 use crate::pages::PageContext;
 use crate::settings::{self, Settings};
 use crate::startup::Startup;
-use crate::store::{CountOf, Failure, Store, StoreCommand, StoreEvent, Watch};
+use crate::store::{CountOf, Failure, Store, StoreCommand, Watch};
 use crate::widgets::banner;
 use crate::{pages, sidebar, style};
 
@@ -275,33 +275,6 @@ impl OH3App {
             settings::apply_theme(ctx, self.settings.theme);
         }
     }
-
-    /// Takes in what the storage worker reported since the last frame.
-    fn apply_store_events(&mut self) {
-        let State::Ready(store) = &self.state else {
-            return;
-        };
-        for event in store.try_events() {
-            match event {
-                StoreEvent::Studios(studios) => {
-                    self.navigation.studios_changed(&studios);
-                    self.studios = studios;
-                }
-                StoreEvent::BookingTypes(types) => self.booking_types = types,
-                // An answer to an earlier watch (the user navigated on) is stale.
-                StoreEvent::Bookings(watch, bookings) => {
-                    if watch == self.watch {
-                        self.bookings = bookings;
-                    }
-                }
-                StoreEvent::BookingCount(of, count) => self.booking_count = Some((of, count)),
-                StoreEvent::Failed(failure) => {
-                    tracing::warn!(?failure, "storage failed");
-                    self.last_error = Some(failure);
-                }
-            }
-        }
-    }
 }
 
 impl eframe::App for OH3App {
@@ -344,6 +317,7 @@ fn show_startup_error(ui: &mut egui::Ui, err: &StorageError) {
 }
 
 mod calendar_wiring;
+mod store_events;
 
 #[cfg(test)]
 mod booking_tests;
@@ -353,7 +327,7 @@ mod studio_tests;
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::store::FailureKind;
+    use crate::store::{FailureKind, StoreEvent};
     use crate::test_support::{id, studio, test_harness};
     use egui_kittest::Harness;
     use egui_kittest::kittest::Queryable;
