@@ -1,6 +1,9 @@
 //! An entry's free-text details: title, note, the customer's name, phone and email, and the number of people.
 
-use crate::studio::single_line;
+use crate::FieldError;
+use crate::text::{
+    MAX_NOTE_CHARS, MAX_TITLE_CHARS, email_error, note_text, people_count, phone_error, single_line, too_long,
+};
 
 /// The details as the entry sheet holds them: text as typed, not yet checked.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -22,19 +25,6 @@ pub struct EntryDetails {
     customer_phone: String,
     customer_email: String,
     people: Option<u16>,
-}
-
-/// Why a field's text is not valid.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum FieldError {
-    /// More than `max` characters after cleaning.
-    TooLong { max: usize },
-    /// A character other than digits, space, `+`, `-`, `/`, `(` and `)`.
-    InvalidPhone,
-    /// Not of the form `name@domain.tld`, or whitespace in it.
-    InvalidEmail,
-    /// Not a whole number from 1 to 999.
-    InvalidPeople,
 }
 
 /// What is wrong with each field, so the sheet can show every problem at once.
@@ -60,12 +50,7 @@ impl DetailErrors {
     }
 }
 
-const MAX_TITLE_CHARS: usize = 100;
-const MAX_NOTE_CHARS: usize = 2000;
 const MAX_CUSTOMER_NAME_CHARS: usize = 100;
-const MAX_PHONE_CHARS: usize = 40;
-const MAX_EMAIL_CHARS: usize = 200;
-const MAX_PEOPLE: u16 = 999;
 
 impl EntryDetails {
     /// Cleans and checks the sheet's text. Every field but the note becomes one line: each control character (NUL,
@@ -148,65 +133,6 @@ impl From<&EntryDetails> for RawDetails {
             customer_email: details.customer_email.clone(),
             people: details.people.map_or_default(|n| n.to_string()),
         }
-    }
-}
-
-/// The note with its line breaks as LF, every other control character a space, trimmed.
-fn note_text(input: &str) -> String {
-    let lines = input.replace("\r\n", "\n").replace('\r', "\n");
-    let spaced: String = lines
-        .chars()
-        .map(|c| if c.is_control() && c != '\n' { ' ' } else { c })
-        .collect();
-    spaced.trim().to_owned()
-}
-
-fn too_long(text: &str, max: usize) -> Option<FieldError> {
-    (text.chars().count() > max).then_some(FieldError::TooLong { max })
-}
-
-fn phone_error(phone: &str) -> Option<FieldError> {
-    if let Some(error) = too_long(phone, MAX_PHONE_CHARS) {
-        return Some(error);
-    }
-    let valid = phone.chars().all(|c| c.is_ascii_digit() || " +-/()".contains(c));
-    (!valid).then_some(FieldError::InvalidPhone)
-}
-
-fn email_error(email: &str) -> Option<FieldError> {
-    if let Some(error) = too_long(email, MAX_EMAIL_CHARS) {
-        return Some(error);
-    }
-    (!email.is_empty() && !is_email(email)).then_some(FieldError::InvalidEmail)
-}
-
-/// Whether `email` is `name@domain` with a dot in the domain that is neither its first nor its last character, and
-/// no whitespace anywhere.
-fn is_email(email: &str) -> bool {
-    if email.chars().any(char::is_whitespace) {
-        return false;
-    }
-    let Some((name, domain)) = email.split_once('@') else {
-        return false;
-    };
-    let mut inner = domain.chars();
-    inner.next();
-    inner.next_back();
-    !name.is_empty() && !domain.contains('@') && inner.as_str().contains('.')
-}
-
-/// The number of people in `text` (trimmed): none for an empty text, else ASCII digits from 1 to 999.
-fn people_count(text: &str) -> Result<Option<u16>, FieldError> {
-    if text.is_empty() {
-        return Ok(None);
-    }
-    if !text.chars().all(|c| c.is_ascii_digit()) {
-        return Err(FieldError::InvalidPeople);
-    }
-    // All digits: parsing fails only on overflow, which is over 999 anyway.
-    match text.parse::<u16>() {
-        Ok(n) if (1..=MAX_PEOPLE).contains(&n) => Ok(Some(n)),
-        _ => Err(FieldError::InvalidPeople),
     }
 }
 

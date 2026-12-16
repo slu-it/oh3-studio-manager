@@ -10,16 +10,18 @@ mod language;
 mod navigation;
 mod settings;
 mod studio;
+mod text;
 
 pub use calendar::{
     CORE_HOURS, CalendarMode, CalendarView, DEFAULT_TOP_HOUR, HourSpan, MonthWeeks, Placement, Quarter, TimeRange, at,
     clip_to_day, clip_to_range, day_range, floor_quarter, iso_week, lanes, local, snap,
 };
 pub use entry::{
-    CalendarEntry, DetailErrors, DraftErrors, EntryDetails, EntryDraft, EntryId, EntryType, EntryTypeId, FieldError,
+    CalendarEntry, DetailErrors, DraftErrors, EntryDetails, EntryDraft, EntryId, EntryType, EntryTypeId,
     MAX_TYPE_NAME_CHARS, NewEntry, RawDetails, SEED_ENTRY_TYPES, StudioError, TimeError, TypeName, overlapping,
 };
 pub use language::Language;
 pub use navigation::{ConfigTab, Navigation, Page, Section};
 pub use settings::{LanguageChoice, ThemeChoice};
 pub use studio::{MAX_NAME_CHARS, NameError, Studio, StudioColor, StudioId, StudioName, moved};
+pub use text::{FieldError, matches, sort_key};

@@ -8,7 +8,7 @@ use uuid::Uuid;
 use crate::studio::parse_name;
 use crate::{NameError, StudioId, TimeRange};
 
-pub use details::{DetailErrors, EntryDetails, FieldError, RawDetails};
+pub use details::{DetailErrors, EntryDetails, RawDetails};
 pub use draft::{DraftErrors, EntryDraft, NewEntry, StudioError, TimeError};
 
 /// The most characters an entry type name may have, counted as Unicode scalar values after trimming.

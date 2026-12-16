@@ -2,6 +2,8 @@
 
 use uuid::Uuid;
 
+use crate::text::single_line;
+
 /// The most characters a studio name may have, counted as Unicode scalar values after trimming.
 pub const MAX_NAME_CHARS: usize = 100;
 
@@ -120,12 +122,6 @@ impl StudioName {
     pub fn as_str(&self) -> &str {
         &self.0
     }
-}
-
-/// `input` on one line: every control character (NUL, tab, newline, …) replaced with a space, then trimmed.
-pub(crate) fn single_line(input: &str) -> String {
-    let spaced: String = input.chars().map(|c| if c.is_control() { ' ' } else { c }).collect();
-    spaced.trim().to_owned()
 }
 
 /// `input` on one line ([`single_line`]), if that is 1 to `max` characters: the rule of studio and entry type names.
