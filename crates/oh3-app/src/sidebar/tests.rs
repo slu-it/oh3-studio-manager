@@ -4,7 +4,9 @@ use super::*;
 use crate::app::OH3App;
 use crate::store::{FakeWorker, StoreEvent};
 use crate::style::{ROW_HEIGHT, SUB_ROW_HEIGHT};
-use crate::test_support::{click_sidebar, harness_with, heading, id, sidebar_button, sidebar_buttons, studio};
+use crate::test_support::{
+    booking_id, click_sidebar, harness_with, heading, id, sidebar_button, sidebar_buttons, studio,
+};
 use egui::accesskit::Toggled;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable};
@@ -24,6 +26,8 @@ fn the_chevron_points_down_while_expanded(#[case] expanded: bool, #[case] icon: 
 #[case::overview_with_studios_open(Page::Overview, Some(Section::Studios), Row::Overview)]
 #[case::bookings(Page::Bookings, None, Row::Bookings)]
 #[case::bookings_with_studios_open(Page::Bookings, Some(Section::Studios), Row::Bookings)]
+#[case::a_booking(Page::Booking(booking_id(3)), None, Row::Bookings)]
+#[case::a_booking_with_studios_open(Page::Booking(booking_id(3)), Some(Section::Studios), Row::Bookings)]
 #[case::customers(Page::Customers, None, Row::Customers)]
 #[case::customers_with_studios_open(Page::Customers, Some(Section::Studios), Row::Customers)]
 #[case::studios(Page::Studios, Some(Section::Studios), Row::Studios)]

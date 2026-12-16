@@ -28,7 +28,10 @@ impl OH3App {
                 // The sheet that sent the save shows its failure itself, so it is not the banner's.
                 StoreEvent::Saved(save, result) => self.saved(save, result),
                 StoreEvent::Customers(customers) => self.directory.set_customers(customers),
-                StoreEvent::Bookings(bookings) => self.directory.set_bookings(bookings),
+                StoreEvent::Bookings(bookings) => {
+                    self.navigation.bookings_changed(&bookings);
+                    self.directory.set_bookings(bookings);
+                }
                 // Another booking's page was open when these were read.
                 StoreEvent::BookingEntries(booking, entries) => {
                     if self.watch.booking == Some(booking) {

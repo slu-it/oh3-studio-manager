@@ -34,6 +34,11 @@ pub(crate) const fn customer_id(n: u128) -> oh3_core::CustomerId {
     oh3_core::CustomerId(uuid::Uuid::from_u128(n))
 }
 
+/// A fixed booking id made from a small number.
+pub(crate) const fn booking_id(n: u128) -> oh3_core::BookingId {
+    oh3_core::BookingId(uuid::Uuid::from_u128(n))
+}
+
 /// The customer with the fixed id `n`, not archived; `email` and `phone` may be empty. Panics on invalid data.
 pub(crate) fn customer(n: u128, name: &str, email: &str, phone: &str) -> oh3_core::Customer {
     let raw = oh3_core::RawCustomer {

@@ -1,4 +1,4 @@
-//! An entry and its booking in the app: from a block to the booking's sheet.
+//! An entry and its booking in the app: from a block to the booking's page.
 
 use super::drag_entry::app_showing;
 use super::*;
@@ -33,7 +33,7 @@ fn title(harness: &Harness<'static, OH3App>) -> Option<String> {
 #[case::by_a_click(None)]
 #[case::by_enter(Some(egui::Key::Enter))]
 #[case::by_space(Some(egui::Key::Space))]
-fn opening_an_entrys_booking_leads_to_the_bookings_page_with_the_bookings_sheet(#[case] key: Option<egui::Key>) {
+fn opening_an_entrys_booking_leads_to_the_bookings_own_page(#[case] key: Option<egui::Key>) {
     let (mut harness, worker) = app();
     content_buttons(&harness, BLOCK)[0].click();
     harness.run();
@@ -47,17 +47,14 @@ fn opening_an_entrys_booking_leads_to_the_bookings_page_with_the_bookings_sheet(
         click(&mut harness, OPEN);
     }
 
-    assert_eq!(heading(&harness), "Buchungen");
-    harness.get_by_role_and_label(Role::Label, "Buchung bearbeiten");
-    assert_eq!(title(&harness).as_deref(), Some("Hochzeit"));
-    assert!(harness.query_by_label("Termin bearbeiten").is_none(), "still open");
+    assert_eq!(heading(&harness), "Hochzeit");
+    assert!(!harness.state_mut().dialogs_mut().is_open(), "a sheet is open");
     let sent = worker.commands();
     assert!(
         sent.iter().all(|command| matches!(command, StoreCommand::Watch(_))),
         "{sent:?}"
     );
     // Back on the Overview nothing is left to open.
-    press(&mut harness, egui::Key::Escape);
     crate::test_support::click_sidebar(&mut harness, "Übersicht");
     assert_eq!(heading(&harness), "Übersicht");
     assert!(!harness.state_mut().dialogs_mut().is_open());

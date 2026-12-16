@@ -1,15 +1,13 @@
 //! The Bookings page: the bookings in a sortable table, by period, status and search.
 
 use egui::Id;
-use jiff::Timestamp;
-use oh3_core::{BookingSummary, Studio};
+use oh3_core::{BookingSummary, Page, Studio};
 use rust_i18n::t;
 
-use super::table_page;
+use super::{PageContext, table_page};
 use crate::app::directory::Directory;
 use crate::booking_status;
 use crate::calendar::{format, until_next_minute};
-use crate::dialogs::Dialogs;
 use crate::widgets::list_row::{RowAction, hashed};
 use crate::widgets::status_dropdown::{self, Choice};
 use crate::widgets::table::{self, Cell, Icon, RowLabels, Sort, Table, Width};
@@ -208,14 +206,9 @@ fn controls(ui: &mut egui::Ui, listing: &mut Listing, sort: &mut Sort<Column>) {
 }
 
 /// Draws the page.
-pub(crate) fn show(
-    ui: &mut egui::Ui,
-    state: &mut BookingsState,
-    directory: &Directory,
-    studios: &[Studio],
-    dialogs: &mut Dialogs,
-    now: Timestamp,
-) {
+pub(crate) fn show(ui: &mut egui::Ui, cx: &mut PageContext<'_>) {
+    let (directory, studios, now) = (cx.directory, cx.studios, cx.now);
+    let (state, dialogs) = (&mut *cx.bookings, &mut *cx.dialogs);
     let mut new_booking = table_page::keys(ui, dialogs, search_id());
     super::header(ui, &t!("nav.bookings"), None, |ui| {
         new_booking |= table_page::new_button(ui, &t!("booking.new"));
@@ -262,7 +255,8 @@ pub(crate) fn show(
     }
     match outcome.action {
         None => {}
-        Some((row, RowAction::Open | RowAction::Edit)) => dialogs.open_edit_booking(booking(row), today, directory),
+        Some((row, RowAction::Open)) => cx.navigation.go(Page::Booking(booking(row).booking.id)),
+        Some((row, RowAction::Edit)) => dialogs.open_edit_booking(booking(row), today, directory),
         Some((row, RowAction::Delete)) => dialogs.ask_delete_booking(booking(row), directory),
     }
 }

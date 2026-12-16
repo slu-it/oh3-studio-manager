@@ -1,5 +1,6 @@
 //! The pages of the content area, one module each, and the header every page starts with.
 
+mod booking_detail;
 pub(crate) mod bookings;
 pub(crate) mod configuration;
 pub(crate) mod customers;
@@ -10,14 +11,17 @@ pub(crate) mod studios;
 mod table_page;
 
 use egui::accesskit::Role;
+use egui_phosphor::regular::CARET_LEFT;
 use jiff::Timestamp;
 use oh3_core::{CalendarEntry, EntryType, EntryTypeId, Navigation, Page, Studio, StudioId};
+use rust_i18n::t;
 
 use crate::app::calendar_wiring::Calendars;
 use crate::app::directory::Directory;
 use crate::calendar::{self, CalendarData, CalendarOutput};
 use crate::dialogs::Dialogs;
 use crate::settings::Settings;
+use crate::style::MIN_TOUCH;
 
 /// What the pages read and change; the app builds it every frame. Pages that need more get a field here.
 #[derive(Debug)]
@@ -74,7 +78,8 @@ impl<'a> PageContext<'a> {
 pub(crate) fn show(ui: &mut egui::Ui, cx: &mut PageContext<'_>) {
     match cx.navigation.page() {
         Page::Overview => overview::show(ui, cx),
-        Page::Bookings => bookings::show(ui, cx.bookings, cx.directory, cx.studios, cx.dialogs, cx.now),
+        Page::Bookings => bookings::show(ui, cx),
+        Page::Booking(id) => booking_detail::show(ui, cx, id),
         Page::Customers => customers::show(ui, cx.customers, cx.directory, cx.dialogs),
         Page::Studios => cx.reordered = self::studios::show(ui, cx.studios, cx.navigation, cx.dialogs),
         Page::Studio(id) => {
@@ -124,6 +129,27 @@ pub(crate) fn header(ui: &mut egui::Ui, title: &str, dot: Option<egui::Color32>,
         actions,
     );
     ui.add_space(ui.spacing().item_spacing.y);
+}
+
+/// A button of a page with an icon before its text (in `color` when given); returns whether it was clicked. The accessible
+/// name is the text alone.
+pub(crate) fn action(ui: &mut egui::Ui, icon: &str, text: &str, color: Option<egui::Color32>) -> bool {
+    let mut label = egui::RichText::new(format!("{icon} {text}"));
+    if let Some(color) = color {
+        label = label.color(color);
+    }
+    let response = ui.add(egui::Button::new(label).min_size(egui::vec2(0.0, MIN_TOUCH)));
+    response.widget_info(|| egui::WidgetInfo::labeled(Role::Button, ui.is_enabled(), text));
+    response.clicked()
+}
+
+/// The button "‹ `page`" above the title of a record's page, which leads back to the page `page` lists the records on;
+/// returns whether it was clicked.
+pub(crate) fn back_button(ui: &mut egui::Ui, page: &str) -> bool {
+    let button = egui::Button::new(format!("{CARET_LEFT} {page}")).min_size(egui::Vec2::splat(MIN_TOUCH));
+    let response = ui.add(button);
+    response.widget_info(|| egui::WidgetInfo::labeled(Role::Button, ui.is_enabled(), t!("nav.back", page = page)));
+    response.clicked()
 }
 
 #[cfg(test)]

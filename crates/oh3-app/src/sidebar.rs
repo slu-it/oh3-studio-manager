@@ -41,7 +41,7 @@ fn highlighted(nav: &Navigation) -> Row {
     let open = nav.expanded();
     match nav.page() {
         Page::Overview => Row::Overview,
-        Page::Bookings => Row::Bookings,
+        Page::Bookings | Page::Booking(_) => Row::Bookings,
         Page::Customers => Row::Customers,
         Page::Studio(id) if open == Some(Section::Studios) => Row::Studio(id),
         Page::Studios | Page::Studio(_) => Row::Studios,

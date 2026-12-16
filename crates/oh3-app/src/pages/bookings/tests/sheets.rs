@@ -1,12 +1,9 @@
-//! The page opens the booking sheet and the delete dialog: the New button, Cmd/Ctrl+N, a click on a row, the pencil and
-//! the bin.
+//! The page opens the booking sheet and the delete dialog: the New button, Cmd/Ctrl+N, the pencil and the bin.
 
 use super::*;
-use rstest::rstest;
 
 const NEW_SHEET: &str = "Neue Buchung";
 const EDIT_SHEET: &str = "Buchung bearbeiten";
-const HOCHZEIT_ROW: &str = HOCHZEIT;
 
 /// The label of the booking-sheet's title, which says that it is open (the page's own header says "Neue Buchung" on
 /// a button, so the sheet's title is looked up as a label).
@@ -57,13 +54,14 @@ fn cmd_or_ctrl_n_opens_a_sheet_for_a_new_booking_unless_one_is_open_already() {
     );
 }
 
-#[rstest]
-#[case::row(HOCHZEIT_ROW)]
-#[case::pencil("Buchung von Anna Weber am Mittwoch, 16. Dezember 2026 bearbeiten")]
-fn a_row_and_its_pencil_open_the_sheet_of_that_booking(#[case] button: &str) {
+#[test]
+fn a_rows_pencil_opens_the_sheet_of_that_booking() {
     let (mut harness, _worker) = page();
 
-    click(&mut harness, button);
+    click(
+        &mut harness,
+        "Buchung von Anna Weber am Mittwoch, 16. Dezember 2026 bearbeiten",
+    );
 
     assert_eq!(sheet_title(&harness), Some(EDIT_SHEET));
     assert_eq!(

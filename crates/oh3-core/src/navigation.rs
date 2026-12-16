@@ -1,6 +1,6 @@
 //! Where the user is in the app: the open page and which sidebar section is expanded.
 
-use crate::{Studio, StudioId};
+use crate::{BookingId, BookingSummary, Studio, StudioId};
 
 /// A tab of the Configuration page.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -19,6 +19,8 @@ pub enum Page {
     Overview,
     /// The list of all bookings.
     Bookings,
+    /// One booking's page.
+    Booking(BookingId),
     /// The list of all customers.
     Customers,
     /// The list of all studios.
@@ -37,10 +39,10 @@ pub enum Section {
 }
 
 impl Page {
-    /// The sidebar section the page belongs to; the Overview, the Bookings and the Customers belong to none.
+    /// The sidebar section the page belongs to; the Overview, the Bookings, a booking and the Customers belong to none.
     fn section(self) -> Option<Section> {
         match self {
-            Page::Overview | Page::Bookings | Page::Customers => None,
+            Page::Overview | Page::Bookings | Page::Booking(_) | Page::Customers => None,
             Page::Studios | Page::Studio(_) => Some(Section::Studios),
             Page::Configuration(_) => Some(Section::Configuration),
         }
@@ -67,7 +69,7 @@ impl Navigation {
     }
 
     /// Opens `page` and expands the section it belongs to (Studios and Studio(_) → Studios; Configuration(_) →
-    /// Configuration; Overview, Bookings and Customers → none, collapsing any).
+    /// Configuration; Overview, Bookings, Booking(_) and Customers → none, collapsing any).
     pub fn go(&mut self, page: Page) {
         self.page = page;
         self.expanded = page.section();
@@ -91,6 +93,16 @@ impl Navigation {
             self.page = Page::Studios;
         }
     }
+
+    /// After a new confirmed list: if the open page is a booking that is no longer in `bookings`, opens
+    /// [`Page::Bookings`].
+    pub fn bookings_changed(&mut self, bookings: &[BookingSummary]) {
+        if let Page::Booking(id) = self.page
+            && !bookings.iter().any(|summary| summary.booking.id == id)
+        {
+            self.page = Page::Bookings;
+        }
+    }
 }
 
 #[cfg(test)]
@@ -102,6 +114,10 @@ mod tests {
     /// A fixed id, readable in test cases.
     fn id(n: u128) -> StudioId {
         StudioId(uuid::Uuid::from_u128(n))
+    }
+
+    fn booking_id(n: u128) -> BookingId {
+        BookingId(uuid::Uuid::from_u128(n))
     }
 
     fn studio(n: u128) -> Studio {
@@ -129,6 +145,8 @@ mod tests {
     #[case::overview_collapses_configuration(Some(Section::Configuration), Page::Overview, None)]
     #[case::bookings_collapses_studios(Some(Section::Studios), Page::Bookings, None)]
     #[case::bookings_collapses_configuration(Some(Section::Configuration), Page::Bookings, None)]
+    #[case::booking_collapses_studios(Some(Section::Studios), Page::Booking(booking_id(4)), None)]
+    #[case::booking_collapses_configuration(Some(Section::Configuration), Page::Booking(booking_id(4)), None)]
     #[case::customers_collapses_studios(Some(Section::Studios), Page::Customers, None)]
     #[case::customers_collapses_configuration(Some(Section::Configuration), Page::Customers, None)]
     #[case::studios(None, Page::Studios, Some(Section::Studios))]
@@ -194,5 +212,39 @@ mod tests {
         nav.studios_changed(&studios);
 
         assert_eq!(nav.page(), expected);
+    }
+
+    /// The booking `n`, without entries.
+    fn booking(n: u128) -> BookingSummary {
+        BookingSummary {
+            booking: crate::Booking {
+                id: booking_id(n),
+                customer: crate::CustomerId(uuid::Uuid::from_u128(1)),
+                day: jiff::civil::date(2026, 12, 16),
+                status: crate::BookingStatus::Confirmed,
+                details: crate::BookingInfo::default(),
+            },
+            entries: Vec::new(),
+        }
+    }
+
+    #[rstest]
+    #[case::open_booking_missing(Page::Booking(booking_id(2)), &[1, 3], Page::Bookings)]
+    #[case::open_booking_present(Page::Booking(booking_id(3)), &[1, 3], Page::Booking(booking_id(3)))]
+    #[case::empty_list_on_a_booking(Page::Booking(booking_id(3)), &[], Page::Bookings)]
+    #[case::bookings(Page::Bookings, &[], Page::Bookings)]
+    #[case::overview(Page::Overview, &[], Page::Overview)]
+    #[case::studio_with_the_same_number(Page::Studio(id(3)), &[], Page::Studio(id(3)))]
+    fn an_open_booking_that_is_gone_opens_the_bookings_page(
+        #[case] page: Page,
+        #[case] ids: &[u128],
+        #[case] expected: Page,
+    ) {
+        let bookings: Vec<BookingSummary> = ids.iter().map(|&n| booking(n)).collect();
+        let mut nav = at(page, None);
+
+        nav.bookings_changed(&bookings);
+
+        assert_eq!((nav.page(), nav.expanded()), (expected, None));
     }
 }

@@ -22,6 +22,9 @@ entry_types = { de = "Terminarten", en = "Entry types" }
 expand = { de = "%{name} aufklappen", en = "Expand %{name}" }
 collapse = { de = "%{name} zuklappen", en = "Collapse %{name}" }
 
+# Accessible name of the button "‹ Buchungen" above the title of a record's page; %{page} is the page it leads back to.
+back = { de = "Zurück zu %{page}", en = "Back to %{page}" }
+
 # The Display tab of the Configuration page. The language names themselves are not translated (each in its own language).
 [display]
 language = { de = "Sprache", en = "Language" }
