@@ -5,8 +5,8 @@ use egui::accesskit::Role;
 use egui::{Align2, Pos2, Rect, Sense, Stroke, TextStyle, TextWrapMode, Vec2, WidgetInfo, WidgetText, pos2, vec2};
 use jiff::civil::Date;
 use oh3_core::{
-    Booking, CORE_HOURS, CalendarMode, CalendarView, DEFAULT_TOP_HOUR, HourSpan, Quarter, StudioId, clip_to_range,
-    day_range, floor_quarter,
+    Booking, CORE_HOURS, CalendarMode, CalendarView, HourSpan, Quarter, StudioId, clip_to_range, day_range,
+    floor_quarter,
 };
 
 use super::drag::Press;
@@ -145,25 +145,18 @@ pub(crate) fn body_height(viewport_height: f32) -> f32 {
 /// The vertical scroll offset that puts `hour`'s line `DAY_EDGE` below the top of the body (as 00:00's is at offset 0),
 /// within the scroll range.
 pub(crate) fn offset_for_top(hour: f32, hour_height: f32, body_height: f32) -> f32 {
-    clamp_offset(hour * hour_height, hour_height, body_height)
+    offset_for_anchor(hour, DAY_EDGE, hour_height, body_height)
 }
 
 /// The hour at the middle of the body when it is scrolled to `offset`; the default top hour while no hour height is
 /// known yet.
 pub(crate) fn centre_hour(offset: f32, hour_height: f32, body_height: f32) -> f32 {
-    if hour_height <= 0.0 {
-        return f32::from(DEFAULT_TOP_HOUR);
-    }
-    (offset + body_height / 2.0 - DAY_EDGE) / hour_height
+    super::zoom::hour_at(offset, hour_height, body_height / 2.0)
 }
 
 /// The vertical scroll offset that puts `hour` at the middle of the body, within the scroll range.
 pub(crate) fn offset_for_centre(hour: f32, hour_height: f32, body_height: f32) -> f32 {
-    clamp_offset(
-        hour * hour_height + DAY_EDGE - body_height / 2.0,
-        hour_height,
-        body_height,
-    )
+    offset_for_anchor(hour, body_height / 2.0, hour_height, body_height)
 }
 
 /// The vertical scroll offset that puts `hour` `from_top` points below the top of the body, within the scroll range.
