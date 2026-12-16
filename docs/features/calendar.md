@@ -81,7 +81,8 @@ below). Time rules (Berlin wall clock, quarters, DST) are in ADR 0013; the booki
   `contrast_mark`, small, truncated with "…", striped types striped as blocks are (the same stripe functions); a
   button named like a block ("Titel/Kunde/Termin, 10:00–12:00, Studio, Terminart"). When not all fit, as many as leave one line free are drawn
   and the last line is "+N weitere" / "+N more" in the accent colour (`month::fit`; chips not drawn are not buttons).
-  In a cell too short for any chip line, "+N" is right-aligned in the number row instead.
+  In a cell too short for any chip line, "+N weitere" is right-aligned in the number row instead. Where the words do not
+  fit the line, "+N" alone is drawn (screen readers still get the whole text).
   A click on a chip reports `OpenBooking`; a click on the cell's free area or on "+N" opens the Day view of that date
   (the day view then scrolls to 09:00 as for any change of date). A studio's page shows only its studio's chips. Pure
   geometry and ordering in `calendar/month.rs`: `row_height`, `cell_rect`, `capacity`, `fit`, `sort_chips`,

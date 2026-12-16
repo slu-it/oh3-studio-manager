@@ -143,3 +143,11 @@ fn the_plus_n_line_of_a_cell_with_chip_lines_follows_the_last_chip_left_aligned(
     assert_eq!(align, Align2::LEFT_CENTER);
     assert_eq!(rect, line_rect(cell, shown));
 }
+
+#[rstest]
+#[case::narrower(39.0, 40.0, true)]
+#[case::exactly(40.0, 40.0, true)]
+#[case::wider(40.5, 40.0, false)]
+fn a_text_fits_up_to_exactly_its_room(#[case] width: f32, #[case] room: f32, #[case] expected: bool) {
+    assert_eq!(fits(width, room), expected);
+}

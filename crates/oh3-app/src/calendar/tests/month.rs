@@ -416,6 +416,28 @@ fn a_cell_too_short_for_any_chip_shows_the_plus_n_line_right_aligned_in_the_numb
     assert!(text.right() <= line.right() + 0.01 && text.right() > line.right() - MONTH_CELL_PADDING - 2.0);
 }
 
+#[rstest]
+#[case::right_of_the_number(400.0)]
+#[case::on_a_line_of_its_own(900.0)]
+fn the_plus_n_line_is_the_number_alone_in_a_cell_too_narrow_for_the_words(#[case] height: f32) {
+    // At this width the words fit the line, but not beside its text inset.
+    let harness = crowded().weeks(6).harness_sized("de", vec2(520.0, height));
+    let cell = rect_of(&harness, Role::Button, "Montag, 14. Dezember 2026, 5 Termine");
+    let low = month::capacity(cell.height()) == 0;
+    assert_eq!(low, height < 500.0, "{cell:?}");
+    let Fit { more, .. } = month::fit(5, cell.height());
+
+    // Screen readers hear the whole text.
+    let line = rect_of(&harness, Role::Button, &format!("+{more} weitere"));
+    let (text, _, _) = painted_one(&harness, &format!("+{more}"));
+
+    assert_eq!(painted(&harness, &format!("+{more} weitere")), []);
+    assert!(
+        text.left() >= line.left() - 0.01 && text.right() <= line.right() + 0.01,
+        "{text:?} {line:?}"
+    );
+}
+
 #[test]
 fn the_day_number_is_centred_in_its_slot_at_the_top_left_of_the_cell() {
     let harness = month().harness("de");

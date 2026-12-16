@@ -226,13 +226,20 @@ fn cell_at(ui: &egui::Ui, grid: &MonthGrid<'_>, date: Date, cell: Rect, output: 
         } else {
             rect.left() + MONTH_CELL_PADDING
         };
-        painter.text(
-            pos2(x, rect.center().y),
-            align,
-            &text,
-            TextStyle::Small.resolve(ui.style()),
-            visuals.hyperlink_color,
-        );
+        let font = TextStyle::Small.resolve(ui.style());
+        let color = visuals.hyperlink_color;
+        let width = painter.layout_no_wrap(text.to_string(), font.clone(), color).size().x;
+        let room = if align == Align2::RIGHT_CENTER {
+            rect.width()
+        } else {
+            rect.right() - x
+        };
+        let shown_text = if fits(width, room) {
+            text.into_owned()
+        } else {
+            format!("+{more}")
+        };
+        painter.text(pos2(x, rect.center().y), align, shown_text, font, color);
         if response.clicked() {
             output.day = Some(date);
         }
@@ -255,6 +262,12 @@ fn more_line(cell: Rect, shown: usize) -> (Rect, Align2) {
     } else {
         (line_rect(cell, shown), Align2::LEFT_CENTER)
     }
+}
+
+/// Whether a text `width` wide fits in `room`. The words of "+N more" that do not would run over the day number or out
+/// of the cell; the number alone is drawn then.
+fn fits(width: f32, room: f32) -> bool {
+    width <= room
 }
 
 /// The chip line `line` (from 0) of `cell`.
