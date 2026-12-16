@@ -59,13 +59,18 @@ pub(crate) fn show(ui: &mut Ui, id: Id, hint: &str, clear: &str, text: &mut Stri
     field
 }
 
+/// The id of the button that clears the field with the id `field`.
+pub(crate) fn clear_id(field: Id) -> Id {
+    field.with("clear")
+}
+
 /// The ✕ at the right end of `field`, named `label`; returns whether it was clicked.
 fn clear_button(ui: &Ui, id: Id, field: &Response, label: &str) -> bool {
     let rect = egui::Rect::from_min_size(
         pos2(field.rect.right() - MIN_TOUCH, field.rect.top()),
         vec2(MIN_TOUCH, field.rect.height()),
     );
-    let response = ui.interact(rect, id.with("clear"), Sense::click());
+    let response = ui.interact(rect, clear_id(id), Sense::click());
     response.widget_info(|| WidgetInfo::labeled(Role::Button, ui.is_enabled(), label));
     keep_focus_in_view(&response);
     if ui.is_rect_visible(rect) {

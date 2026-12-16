@@ -2,6 +2,7 @@
 
 mod app;
 mod calendar;
+mod customer_rows;
 mod dialogs;
 mod pages;
 mod settings;

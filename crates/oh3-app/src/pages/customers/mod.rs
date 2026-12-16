@@ -7,15 +7,12 @@ use oh3_core::Customer;
 use rust_i18n::t;
 
 use crate::app::directory::Directory;
+use crate::customer_rows::{BY_NAME, Column, RowCache, column_text};
 use crate::dialogs::Dialogs;
 use crate::style::MIN_TOUCH;
 use crate::widgets::list_row::{RowAction, hashed};
 use crate::widgets::search_field;
-use crate::widgets::table::{self, Cell, Direction, RowLabels, Sort, Table, Width};
-
-mod rows;
-
-use self::rows::{Column, RowCache, column_text};
+use crate::widgets::table::{self, Cell, RowLabels, Sort, Table, Width};
 
 /// What the page keeps while another page is shown: the search text, the order and the rows worked out for them. The
 /// table keeps its scroll position by its own id.
@@ -30,10 +27,7 @@ impl Default for CustomersState {
     fn default() -> Self {
         Self {
             query: String::new(),
-            sort: Sort {
-                column: Column::Name,
-                direction: Direction::Ascending,
-            },
+            sort: BY_NAME,
             cache: RowCache::default(),
         }
     }

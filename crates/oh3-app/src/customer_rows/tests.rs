@@ -6,11 +6,6 @@ use crate::widgets::table::Direction::{Ascending, Descending};
 use oh3_core::Customer;
 use rstest::rstest;
 
-const BY_NAME: Sort<Column> = Sort {
-    column: Column::Name,
-    direction: Ascending,
-};
-
 /// The names of `rows` of `customers`, in order.
 fn names<'a>(customers: &'a [Customer], rows: &[usize]) -> Vec<&'a str> {
     rows.iter().map(|at| customers[*at].details.name()).collect()

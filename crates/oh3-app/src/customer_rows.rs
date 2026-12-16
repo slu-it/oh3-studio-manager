@@ -1,5 +1,5 @@
-//! Which customers the table shows and in which order: a pure function of the list, the search text and the sort, and
-//! a cache that works it out again only when one of them changed.
+//! Which customers the table and the customer picker show and in which order: a pure function of the list, the search
+//! text and the sort, and a cache that works it out again only when one of them changed.
 
 use std::cmp::Ordering;
 
@@ -15,11 +15,17 @@ pub(crate) enum Column {
     Phone,
 }
 
+/// By name, A first: how the table starts and the customer picker lists.
+pub(crate) const BY_NAME: Sort<Column> = Sort {
+    column: Column::Name,
+    direction: Direction::Ascending,
+};
+
 /// The places in `customers` of the rows to show: the customers who are not archived and match `query` (every word in
 /// the name or the email; a query that looks like a phone number also matches by the phone's digits), in the order
 /// `sort` asks for. Texts sort by [`sort_key`], equal ones by id; customers without a value in the column come last in
 /// both directions.
-pub(super) fn visible_rows(customers: &[Customer], query: &str, sort: Sort<Column>) -> Vec<usize> {
+fn visible_rows(customers: &[Customer], query: &str, sort: Sort<Column>) -> Vec<usize> {
     let mut rows: Vec<(usize, String, &str)> = customers
         .iter()
         .enumerate()
@@ -51,7 +57,7 @@ fn found(customer: &Customer, query: &str) -> bool {
 }
 
 /// What `column` shows of `details`.
-pub(super) fn column_text(details: &CustomerDetails, column: Column) -> &str {
+pub(crate) fn column_text(details: &CustomerDetails, column: Column) -> &str {
     match column {
         Column::Name => details.name(),
         Column::Email => details.email(),
@@ -70,7 +76,7 @@ struct Seen {
 
 /// The rows to show, kept until the list, the search text or the sort changes.
 #[derive(Debug, Default)]
-pub(super) struct RowCache {
+pub(crate) struct RowCache {
     seen: Option<Seen>,
     rows: Vec<usize>,
     /// How many times the rows were worked out.
@@ -80,7 +86,7 @@ pub(super) struct RowCache {
 impl RowCache {
     /// The places in `customers` of the rows to show for `query` and `sort` ([`visible_rows`]); `generation` tells which
     /// list `customers` is.
-    pub(super) fn rows(
+    pub(crate) fn rows(
         &mut self,
         generation: u64,
         customers: &[Customer],
@@ -105,7 +111,7 @@ impl RowCache {
 
     /// How many times the rows were worked out.
     #[cfg(test)]
-    pub(super) fn computed(&self) -> u32 {
+    pub(crate) fn computed(&self) -> u32 {
         self.computed
     }
 }

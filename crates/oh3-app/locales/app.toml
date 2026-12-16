@@ -150,6 +150,17 @@ items_bookings_many = { de = "%{count} Buchungen", en = "%{count} bookings" }
 items_entries_one = { de = "1 Termin", en = "1 entry" }
 items_entries_many = { de = "%{count} Termine", en = "%{count} entries" }
 items_and = { de = " und ", en = " and " }
+# The customer picker's button: the customer's name, or one of these; %{name} is what the button shows.
+field = { de = "Kunde", en = "Customer" }
+picker = { de = "Kunde, %{name}", en = "Customer, %{name}" }
+none = { de = "Kein Kunde", en = "No customer" }
+choose = { de = "Kunde wählen", en = "Choose customer" }
+deleted = { de = "%{name} (gelöscht)", en = "%{name} (deleted)" }
+# A customer the app knows only by id, because their list could not be read.
+unknown = { de = "–", en = "–" }
+# The last row of the picker's list, without and with a search text.
+add = { de = "Neuer Kunde …", en = "New customer …" }
+add_named = { de = "„%{query}“ als neuen Kunden anlegen …", en = "Add \"%{query}\" as a new customer …" }
 # The delete dialog when the worker could not say whether the customer still has bookings.
 check_failed = { de = "Es konnte nicht geprüft werden, ob der Kunde noch Buchungen hat.", en = "Could not check whether the customer still has bookings." }
 
