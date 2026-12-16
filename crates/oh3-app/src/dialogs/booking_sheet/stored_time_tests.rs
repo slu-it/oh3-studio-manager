@@ -85,7 +85,7 @@ fn picking_another_date_for_a_booking_shorter_than_a_quarter_shows_the_time_erro
     let mut harness = edit_sheet(&stored, Vec::new());
     assert!(!has_text(&harness, "Das Ende muss nach dem Beginn liegen"), "setup");
 
-    point_at(&mut harness, Role::Button, "Montag, 14. Dezember 2026");
+    point_at(&mut harness, Role::Button, "Datum, Montag, 14. Dezember 2026");
     point_at(&mut harness, Role::Button, "Dienstag, 15. Dezember 2026");
 
     harness.get_by_role_and_label(Role::Label, "Das Ende muss nach dem Beginn liegen");

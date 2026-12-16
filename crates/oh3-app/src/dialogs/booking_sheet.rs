@@ -24,7 +24,8 @@ pub(super) mod tests;
 #[cfg(test)]
 mod warning_tests;
 
-use egui::{Context, Id, Modal, RichText, TextEdit, Ui, vec2};
+use egui::accesskit::Role;
+use egui::{Context, Id, Modal, RichText, TextEdit, Ui, WidgetInfo, vec2};
 use std::collections::HashSet;
 
 use jiff::civil::Date;
@@ -330,8 +331,16 @@ impl BookingSheet {
     /// The date with its month picker, and the start and the end side by side.
     fn when(&mut self, ui: &mut Ui, known: &Known<'_>, ids: &Ids, errors: &DraftErrors) {
         ui.label(t!("booking.date"));
-        let date = ui
-            .add(egui::Button::new(format::day_label(self.draft.date)).min_size(vec2(ui.available_width(), MIN_TOUCH)));
+        let day = format::day_label(self.draft.date);
+        let date = ui.add(egui::Button::new(&day).min_size(vec2(ui.available_width(), MIN_TOUCH)));
+        // The visible text is the date; a screen reader also hears which field it is.
+        date.widget_info(|| {
+            WidgetInfo::labeled(
+                Role::Button,
+                date.enabled(),
+                t!("booking.date_button", day = day.as_str()),
+            )
+        });
         keep_focus_in_view(&date);
         if let Some(day) = month_picker::popup(ui, &date, self.draft.date, known.today) {
             self.draft.date = day;

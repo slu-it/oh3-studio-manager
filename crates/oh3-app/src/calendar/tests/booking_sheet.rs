@@ -51,7 +51,7 @@ pub(super) fn sheet(harness: &Harness<'static, OH3App>) -> (String, String, Stri
     let date = harness
         .query_all_by_role(Role::Button)
         .filter_map(|node| node.accesskit_node().label())
-        .find(|label| label.contains("2026") && label.contains(", "))
+        .find(|label| label.starts_with("Datum, "))
         .unwrap_or_default();
     (
         combo(harness, "Studio"),
@@ -73,13 +73,13 @@ fn new_booking_opens_a_sheet_today_at_the_next_full_hour_for_one_hour_in_the_fir
 
     assert_eq!(
         sheet(&harness),
-        expect("A", "Montag, 14. Dezember 2026", "12:00", "13:00")
+        expect("A", "Datum, Montag, 14. Dezember 2026", "12:00", "13:00")
     );
 }
 
 #[rstest::rstest]
-#[case::late(late, "Montag, 14. Dezember 2026", "23:00", "24:00")]
-#[case::after_midnight(after_midnight, "Dienstag, 15. Dezember 2026", "01:00", "02:00")]
+#[case::late(late, "Datum, Montag, 14. Dezember 2026", "23:00", "24:00")]
+#[case::after_midnight(after_midnight, "Datum, Dienstag, 15. Dezember 2026", "01:00", "02:00")]
 fn new_booking_fits_the_day_and_follows_the_clock(
     #[case] clock: fn() -> Timestamp,
     #[case] date: &str,
@@ -135,7 +135,7 @@ fn command_n_opens_the_sheet() {
     harness.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::N);
     harness.run();
 
-    assert_eq!(sheet(&harness).1, "Montag, 14. Dezember 2026");
+    assert_eq!(sheet(&harness).1, "Datum, Montag, 14. Dezember 2026");
 }
 
 /// Clicks the slot of `minutes` after midnight in the column headed `header`.
@@ -169,7 +169,7 @@ fn a_click_on_a_slot_of_the_combined_week_opens_a_sheet_there_in_the_first_studi
 
     assert_eq!(
         sheet(&harness),
-        expect("A", "Dienstag, 15. Dezember 2026", "10:00", "11:00")
+        expect("A", "Datum, Dienstag, 15. Dezember 2026", "10:00", "11:00")
     );
 }
 
@@ -183,7 +183,7 @@ fn a_click_on_a_slot_on_a_studio_page_opens_a_sheet_in_that_studio() {
 
     assert_eq!(
         sheet(&harness),
-        expect("B", "Mittwoch, 16. Dezember 2026", "15:30", "16:30")
+        expect("B", "Datum, Mittwoch, 16. Dezember 2026", "15:30", "16:30")
     );
 }
 
@@ -196,7 +196,7 @@ fn a_click_on_a_studios_column_of_the_combined_day_opens_a_sheet_in_that_studio(
 
     assert_eq!(
         sheet(&harness),
-        expect("B", "Montag, 14. Dezember 2026", "09:45", "10:45")
+        expect("B", "Datum, Montag, 14. Dezember 2026", "09:45", "10:45")
     );
 }
 
@@ -315,7 +315,7 @@ fn picking_another_date_in_the_sheet_watches_that_day() {
     click(&mut harness, "Neuer Termin");
     let _ = worker.commands();
 
-    click(&mut harness, "Montag, 14. Dezember 2026");
+    click(&mut harness, "Datum, Montag, 14. Dezember 2026");
     click(&mut harness, "Mittwoch, 16. Dezember 2026");
 
     let day = Watch {

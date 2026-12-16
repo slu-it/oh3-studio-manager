@@ -159,7 +159,7 @@ fn escape_closes_an_open_dropdown_and_leaves_the_sheet() {
 #[test]
 fn escape_closes_the_month_picker_and_leaves_the_sheet() {
     let mut harness = new_sheet("de", new_draft());
-    point_at(&mut harness, Role::Button, "Montag, 14. Dezember 2026");
+    point_at(&mut harness, Role::Button, "Datum, Montag, 14. Dezember 2026");
     harness.get_by_role_and_label(Role::Button, "Nächster Monat");
 
     press(&mut harness, egui::Key::Escape);

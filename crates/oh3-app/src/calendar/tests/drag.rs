@@ -272,7 +272,7 @@ fn a_range_dragged_in_the_combined_week_opens_the_sheet_with_it_in_the_first_stu
 
     assert_eq!(
         sheet(&harness),
-        expect("A", "Dienstag, 15. Dezember 2026", "10:15", "12:30")
+        expect("A", "Datum, Dienstag, 15. Dezember 2026", "10:15", "12:30")
     );
 }
 
@@ -290,6 +290,6 @@ fn a_range_dragged_on_a_studio_page_opens_the_sheet_in_that_studio() {
 
     assert_eq!(
         sheet(&harness),
-        expect("B", "Mittwoch, 16. Dezember 2026", "14:00", "15:15")
+        expect("B", "Datum, Mittwoch, 16. Dezember 2026", "14:00", "15:15")
     );
 }

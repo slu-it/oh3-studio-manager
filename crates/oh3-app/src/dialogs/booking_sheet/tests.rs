@@ -199,7 +199,7 @@ fn a_new_sheet_starts_with_the_given_values_the_focus_in_the_title_and_save_enab
     assert_eq!(combo_value(&harness, "Studio"), "A");
     assert_eq!(combo_value(&harness, "Beginn"), "12:00");
     assert_eq!(combo_value(&harness, "Ende"), "13:00");
-    harness.get_by_role_and_label(Role::Button, "Montag, 14. Dezember 2026");
+    harness.get_by_role_and_label(Role::Button, "Datum, Montag, 14. Dezember 2026");
     assert!(!save_is_disabled(&harness));
     assert!(
         harness.query_by_role_and_label(Role::Button, "Löschen").is_none(),
@@ -236,7 +236,7 @@ fn editing_shows_every_field_of_the_booking_and_a_delete_button() {
     harness.get_by_role_and_label(Role::Label, "Termin bearbeiten");
     assert_eq!(combo_value(&harness, "Studio"), "B");
     assert_eq!(combo_value(&harness, "Terminart"), "Blockiert");
-    harness.get_by_role_and_label(Role::Button, "Montag, 14. Dezember 2026");
+    harness.get_by_role_and_label(Role::Button, "Datum, Montag, 14. Dezember 2026");
     assert_eq!(combo_value(&harness, "Beginn"), "09:15");
     assert_eq!(combo_value(&harness, "Ende"), "11:45");
     for (label, value) in [
@@ -377,15 +377,24 @@ fn picking_another_end_leaves_the_start() {
     assert_eq!(combo_value(&harness, "Ende"), "13:30");
 }
 
+#[rstest]
+#[case::german("de", "Datum, Montag, 14. Dezember 2026")]
+#[case::english("en", "Date, Monday 14 December 2026")]
+fn the_date_button_is_named_with_its_field_and_the_weekday(#[case] locale: &str, #[case] name: &str) {
+    let harness = new_sheet(locale, new_draft());
+
+    harness.get_by_role_and_label(Role::Button, name);
+}
+
 #[test]
 fn the_date_button_opens_the_month_picker_and_a_pick_changes_the_date() {
     let mut harness = new_sheet("de", new_draft());
 
-    point_at(&mut harness, Role::Button, "Montag, 14. Dezember 2026");
+    point_at(&mut harness, Role::Button, "Datum, Montag, 14. Dezember 2026");
     harness.get_by_role_and_label(Role::Button, "Nächster Monat");
     point_at(&mut harness, Role::Button, "Dienstag, 15. Dezember 2026");
 
-    harness.get_by_role_and_label(Role::Button, "Dienstag, 15. Dezember 2026");
+    harness.get_by_role_and_label(Role::Button, "Datum, Dienstag, 15. Dezember 2026");
     assert!(
         harness
             .query_by_role_and_label(Role::Button, "Nächster Monat")

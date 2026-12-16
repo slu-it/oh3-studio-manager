@@ -65,7 +65,7 @@ fn enter_in_the_note_adds_a_line_and_does_not_save() {
 fn enter_on_the_focused_date_button_does_not_save() {
     let mut harness = new_sheet("de", new_draft());
     harness
-        .get_by_role_and_label(Role::Button, "Montag, 14. Dezember 2026")
+        .get_by_role_and_label(Role::Button, "Datum, Montag, 14. Dezember 2026")
         .focus();
     harness.run();
 
@@ -113,7 +113,7 @@ fn the_frame_the_sheet_opens_in_ignores_enter() {
 
 #[rstest]
 #[case::start_dropdown(Role::ComboBox, "Beginn")]
-#[case::date_picker(Role::Button, "Montag, 14. Dezember 2026")]
+#[case::date_picker(Role::Button, "Datum, Montag, 14. Dezember 2026")]
 fn enter_while_a_dropdown_or_the_month_picker_is_open_does_not_save(#[case] role: Role, #[case] label: &str) {
     let mut harness = new_sheet("de", new_draft());
     // A click leaves no widget focused, which alone would let Enter save.

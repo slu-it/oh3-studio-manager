@@ -91,6 +91,8 @@ studio_none = { de = "–", en = "–" }
 kind = { de = "Terminart", en = "Booking type" }
 kind_none = { de = "Ohne Terminart", en = "No booking type" }
 date = { de = "Datum", en = "Date" }
+# The date button's accessible name: the field and the long date; the button shows the date alone.
+date_button = { de = "Datum, %{day}", en = "Date, %{day}" }
 start = { de = "Beginn", en = "Start" }
 end = { de = "Ende", en = "End" }
 title = { de = "Titel", en = "Title" }
