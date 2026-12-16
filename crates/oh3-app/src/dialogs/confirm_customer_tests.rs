@@ -272,3 +272,31 @@ fn a_failure_without_a_customer_dialog_changes_nothing() {
 
     assert!(!has(&harness, CHECK_FAILED));
 }
+
+#[test]
+fn a_name_of_a_hundred_wide_characters_wraps_inside_the_dialog_and_the_buttons_stay_in_it() {
+    let long = "W".repeat(100);
+    let mut harness = harness("de", |d| d.ask_delete_customer(&customer(7, &long, "", "")));
+    answer(&mut harness, 7, 0, 0);
+
+    // The dialog is 400 wide in the middle of the 800 of the window; its padding is 20.
+    let (left, right) = (220.0, 580.0);
+    let delete = button(&harness, "Löschen").unwrap().rect();
+    let cancel = button(&harness, "Abbrechen").unwrap().rect();
+    let text = harness
+        .query_all_by_label_contains("WWWW")
+        .map(|node| node.rect())
+        .next_back()
+        .unwrap();
+    for (name, rect) in [("text", text), ("Cancel", cancel), ("Delete", delete)] {
+        assert!(
+            rect.left() >= left - 0.5 && rect.right() <= right + 0.5,
+            "{name} {rect:?} outside {left}..{right}"
+        );
+    }
+    assert!(text.height() > 50.0, "{text:?} is not wrapped");
+    assert!(
+        text.bottom() <= delete.top(),
+        "text {text:?} overlaps the buttons {delete:?}"
+    );
+}

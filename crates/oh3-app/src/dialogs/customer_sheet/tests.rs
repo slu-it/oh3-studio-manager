@@ -439,3 +439,52 @@ fn delete_is_locked_while_a_save_waits() {
 
     assert!(disabled(&harness, "Löschen"));
 }
+
+#[test]
+fn a_name_of_a_hundred_wide_characters_stays_inside_the_sheet_and_in_the_warning_line() {
+    let long = "W".repeat(100);
+    let existing = customer(2, &long, "", "0170 5");
+    let mut harness = sheet_of("de", TALL, vec![existing], Dialogs::open_new_customer);
+
+    type_into(&mut harness, "Name", &long);
+
+    let name = harness.get_by_role_and_label(Role::TextInput, "Name").rect();
+    let save = harness.get_by_role_and_label(Role::Button, "Speichern").rect();
+    assert!(
+        name.width() <= 440.0 + 0.5 && save.right() <= 620.5,
+        "{name:?} {save:?}"
+    );
+    assert!(has(&harness, "Ähnliche Kunden:"), "the long name is similar to itself");
+    let line = harness
+        .query_all_by_label_contains("WWWW")
+        .map(|node| node.rect())
+        .next_back();
+    assert!(
+        line.is_some_and(|rect| rect.right() <= 620.5),
+        "{line:?} sticks out of the sheet"
+    );
+}
+
+#[test]
+fn a_right_to_left_override_in_a_stored_name_opens_and_saves_unchanged_without_a_command() {
+    let hostile = customer(1, "\u{202E}Anna", "", "");
+    let mut harness = sheet_of("de", TALL, vec![hostile.clone()], |d| d.open_edit_customer(&hostile));
+    assert_eq!(field(&harness, "Name").value().as_deref(), Some("\u{202E}Anna"));
+
+    click_button(&mut harness, "Speichern");
+
+    assert_eq!((sent(&harness).len(), is_open(&harness)), (0, false));
+}
+
+#[test]
+fn among_five_thousand_customers_the_checks_still_find_the_one_with_the_same_email() {
+    let crowd: Vec<Customer> = (1..=5000u128)
+        .map(|n| customer(n, &format!("Kunde {n}"), &format!("kunde{n}@example.com"), ""))
+        .collect();
+    let mut harness = sheet_of("de", TALL, crowd, Dialogs::open_new_customer);
+    type_into(&mut harness, "Name", "Neu");
+
+    type_into(&mut harness, "E-Mail", "KUNDE4999@example.com");
+
+    harness.get_by_role_and_label(Role::Label, "Diese E-Mail-Adresse hat schon Kunde 4999");
+}
