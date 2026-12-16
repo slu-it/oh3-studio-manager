@@ -27,7 +27,7 @@ pub(super) mod tests;
 mod warning_tests;
 
 use egui::accesskit::Role;
-use egui::{Context, Id, Modal, RichText, TextEdit, Ui, WidgetInfo, vec2};
+use egui::{Context, Id, Modal, RichText, Ui, WidgetInfo, vec2};
 use std::collections::HashSet;
 
 use oh3_core::{DetailErrors, DraftErrors, EntryDraft, EntryId, NewEntry, Quarter, TimeRange, day_range};
@@ -38,6 +38,7 @@ pub(super) use self::logic::DeleteRequest;
 use self::logic::{Outcome, end_after_moving_start, outcome, overlap_line, overlaps};
 use super::buttons::{Choice, Look, button_row_with};
 use super::enter::{enter_pressed, enter_saves};
+use super::fields as common;
 use super::saving::{SaveState, WaitingSheet};
 use super::sheet::{PADDING, WIDTH, WINDOW_GAP};
 use super::{Known, Step};
@@ -213,7 +214,7 @@ impl EntrySheet {
         }
 
         if !lines.is_empty() {
-            fields::overlap_box(ui, &lines);
+            common::warning_box(ui, &t!("entry.overlap"), &lines);
         }
         self.saving.status(ui, &t!("entry.save_failed"));
         let outcome = self.outcome();
@@ -346,7 +347,7 @@ impl EntrySheet {
             self.touch(Field::Studio, true);
         }
         let shown = self.shows(Field::Studio);
-        fields::error_line(ui, errors.studio.filter(|_| shown).map(fields::studio_error));
+        common::error_line(ui, errors.studio.filter(|_| shown).map(fields::studio_error));
 
         let label = ui.label(t!("entry.kind"));
         fields::kind_dropdown(ui, ids.combo("kind"), label.id, &mut self.draft.kind, known.entry_types);
@@ -399,44 +400,25 @@ impl EntrySheet {
             }
         });
         let shown = self.shows(Field::Time);
-        fields::error_line(ui, errors.time.filter(|_| shown).map(fields::time_error));
+        common::error_line(ui, errors.time.filter(|_| shown).map(fields::time_error));
     }
 
     /// The title with its error line; `focus` is (take the keyboard focus, scroll into view).
     fn title(&mut self, ui: &mut Ui, ids: &Ids, errors: &DetailErrors, focus: (bool, bool)) {
         let label = t!("entry.title");
-        let response = fields::text_line(ui, ids.title, &label, &mut self.draft.details.title, focus);
+        let response = common::text_line(ui, ids.title, &label, &mut self.draft.details.title, focus);
         self.touch(Field::Title, response.changed());
         let shown = self.shows(Field::Title);
-        fields::error_line(ui, errors.title.filter(|_| shown).map(fields::field_error));
+        common::error_line(ui, errors.title.filter(|_| shown).map(common::field_error));
     }
 
     /// The note: four rows, growing to eight, then scrolling.
     fn note(&mut self, ui: &mut Ui, ids: &Ids, errors: &DetailErrors) {
-        let label = ui.label(t!("entry.note"));
-        let row = ui.text_style_height(&egui::TextStyle::Body);
-        let area = egui::ScrollArea::vertical()
-            .id_salt(("entry_note_scroll", ids.opening))
-            .max_height(row * fields::NOTE_MAX_ROWS + 16.0)
-            .auto_shrink([false, true])
-            .show(ui, |ui| {
-                ui.add(
-                    TextEdit::multiline(&mut self.draft.details.note)
-                        .id(ids.note)
-                        .desired_rows(4)
-                        .desired_width(f32::INFINITY)
-                        .margin(egui::Margin::symmetric(12, 8)),
-                )
-                .labelled_by(label.id)
-            });
-        let field = area.inner;
-        if field.gained_focus() {
-            // The part of the note its area shows: the field's own rect is the whole text.
-            ui.scroll_to_rect(area.inner_rect, None);
-        }
+        let scroll = Id::unique(("entry_note_scroll", ids.opening));
+        let field = common::note_field(ui, ids.note, scroll, &t!("entry.note"), &mut self.draft.details.note);
         self.touch(Field::Note, field.changed());
         let shown = self.shows(Field::Note);
-        fields::error_line(ui, errors.note.filter(|_| shown).map(fields::field_error));
+        common::error_line(ui, errors.note.filter(|_| shown).map(common::field_error));
     }
 }
 

@@ -7,6 +7,7 @@ mod confirm;
 mod confirm_tests;
 mod enter;
 mod entry_sheet;
+mod fields;
 mod name_field;
 mod saving;
 mod sheet;

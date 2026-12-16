@@ -1,0 +1,117 @@
+//! The controls the sheets with text fields share: a labelled single-line field, the note, the inline error under a
+//! field and the warning box.
+
+use egui::{Frame, Id, Response, RichText, TextEdit, Ui, vec2};
+use egui_phosphor::regular::WARNING;
+use oh3_core::FieldError;
+use rust_i18n::t;
+
+use crate::style::{MIN_TOUCH, destructive, keep_focus_in_view};
+
+/// Rows the note shows before it scrolls.
+pub(super) const NOTE_MAX_ROWS: f32 = 8.0;
+/// Rows the note shows when empty.
+const NOTE_MIN_ROWS: usize = 4;
+/// Space inside the warning box's edge.
+const WARNING_MARGIN: i8 = 10;
+
+/// The warning lines shown before the rest is counted.
+pub(super) const WARNING_LINES: usize = 3;
+
+/// A label above a single-line text field `text` with the id `id`, as wide as the row. Returns the field's response;
+/// `focus` takes the keyboard focus into it, `reveal` scrolls it into view.
+pub(super) fn text_line(
+    ui: &mut Ui,
+    id: Id,
+    label: &str,
+    text: &mut String,
+    (focus, reveal): (bool, bool),
+) -> Response {
+    let label = ui.label(label);
+    let edit = TextEdit::singleline(text)
+        .id(id)
+        .desired_width(f32::INFINITY)
+        .min_size(vec2(0.0, MIN_TOUCH))
+        .margin(egui::Margin::symmetric(12, 8));
+    let field = ui.add(edit).labelled_by(label.id);
+    if focus {
+        field.request_focus();
+    }
+    if reveal {
+        // The short window shows the fields from their top: bring the focused one into view.
+        field.scroll_to_me(None);
+    }
+    // egui scrolls to the cursor when the text or the cursor changes, not when Tab brings the focus.
+    keep_focus_in_view(&field);
+    field
+}
+
+/// The note under `label`: four rows, growing to eight, then scrolling in an area with the id `scroll`. Returns the
+/// field's response.
+pub(super) fn note_field(ui: &mut Ui, id: Id, scroll: Id, label: &str, text: &mut String) -> Response {
+    let label = ui.label(label);
+    let row = ui.text_style_height(&egui::TextStyle::Body);
+    let area = egui::ScrollArea::vertical()
+        .id_salt(scroll)
+        .max_height(row * NOTE_MAX_ROWS + 16.0)
+        .auto_shrink([false, true])
+        .show(ui, |ui| {
+            ui.add(
+                TextEdit::multiline(text)
+                    .id(id)
+                    .desired_rows(NOTE_MIN_ROWS)
+                    .desired_width(f32::INFINITY)
+                    .margin(egui::Margin::symmetric(12, 8)),
+            )
+            .labelled_by(label.id)
+        });
+    let field = area.inner;
+    if field.gained_focus() {
+        // The part of the note its area shows: the field's own rect is the whole text.
+        ui.scroll_to_rect(area.inner_rect, None);
+    }
+    field
+}
+
+/// The inline error under a field: small, in the destructive colour. Nothing when `error` is `None`.
+pub(super) fn error_line(ui: &mut Ui, error: Option<String>) {
+    if let Some(text) = error {
+        ui.label(RichText::new(text).small().color(destructive(ui.visuals())));
+    }
+}
+
+/// The warning box: a warning icon and `title`, then the first lines, one row each, and the count of the rest.
+pub(super) fn warning_box(ui: &mut Ui, title: &str, lines: &[String]) {
+    let accent = ui.visuals().selection.bg_fill;
+    Frame::new()
+        .fill(accent.gamma_multiply(0.35))
+        .stroke(egui::Stroke::new(1.0, accent))
+        .corner_radius(8)
+        .inner_margin(WARNING_MARGIN)
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            // Closer lines keep the box small in a short window.
+            ui.spacing_mut().item_spacing.y = 2.0;
+            ui.horizontal(|ui| {
+                ui.label(RichText::new(WARNING).color(ui.visuals().selection.stroke.color));
+                ui.label(RichText::new(title).strong());
+            });
+            for line in lines.iter().take(WARNING_LINES) {
+                ui.add(egui::Label::new(line).truncate());
+            }
+            if let Some(more) = lines.len().checked_sub(WARNING_LINES).filter(|more| *more > 0) {
+                ui.label(t!("calendar.more", count = more));
+            }
+        });
+}
+
+/// The error text of a details field.
+pub(super) fn field_error(error: FieldError) -> String {
+    match error {
+        FieldError::TooLong { max } => t!("entry.error_too_long", max = max),
+        FieldError::InvalidPhone => t!("entry.error_phone"),
+        FieldError::InvalidEmail => t!("entry.error_email"),
+        FieldError::InvalidPeople => t!("entry.error_people"),
+    }
+    .into_owned()
+}
