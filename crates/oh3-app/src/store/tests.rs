@@ -313,3 +313,88 @@ fn fake_sees_the_commands_sent() {
     );
     assert_eq!(worker.commands(), vec![]);
 }
+
+/// Polls until the worker's end shows (a panicked thread drops its channel ends a moment after the panic), within the
+/// deadline.
+fn gone_within_deadline(store: &Store) -> bool {
+    let deadline = std::time::Instant::now() + DEADLINE;
+    while std::time::Instant::now() < deadline {
+        store.try_events();
+        if store.worker_gone() {
+            return true;
+        }
+        std::thread::yield_now();
+    }
+    false
+}
+
+#[test]
+fn a_worker_that_never_started_is_gone_once_its_events_are_read() {
+    let tmp = tempfile::tempdir().unwrap();
+    let store = Store::start_with(
+        Database::open_in(tmp.path()).unwrap(),
+        || {},
+        |_| Err(io::Error::other("no threads left")),
+    );
+
+    assert!(store.try_events().len() == 1, "the load failure");
+
+    assert!(store.worker_gone());
+}
+
+#[test]
+fn a_worker_that_panicked_is_gone() {
+    let tmp = tempfile::tempdir().unwrap();
+    // The thread panics before it runs the work; unwinding drops the work and with it the worker's channel ends, as
+    // a panic in the middle of a command does.
+    let store = Store::start_with(
+        Database::open_in(tmp.path()).unwrap(),
+        || {},
+        |work| {
+            std::thread::Builder::new().spawn(move || {
+                let _work = work;
+                panic!("the worker panics");
+            })
+        },
+    );
+
+    assert!(gone_within_deadline(&store));
+}
+
+#[test]
+fn a_running_worker_is_not_gone() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (store, signals) = start(Database::open_in(tmp.path()).unwrap());
+    events(&store, &signals, 2);
+
+    assert!(!store.worker_gone());
+    assert!(store.send(StoreCommand::Delete(id(1))), "queued");
+    events(&store, &signals, 3);
+    assert!(!store.worker_gone());
+}
+
+#[test]
+fn a_command_for_a_worker_that_is_gone_is_not_queued_and_says_so() {
+    let tmp = tempfile::tempdir().unwrap();
+    let store = Store::start_with(
+        Database::open_in(tmp.path()).unwrap(),
+        || {},
+        |_| Err(io::Error::other("no threads left")),
+    );
+
+    assert!(!store.send(StoreCommand::Delete(id(1))));
+
+    assert!(store.worker_gone());
+}
+
+#[test]
+fn a_fake_store_is_gone_when_its_worker_is_dropped() {
+    let (store, worker) = Store::fake();
+    store.try_events();
+    assert!(!store.worker_gone());
+
+    drop(worker);
+
+    store.try_events();
+    assert!(store.worker_gone());
+}

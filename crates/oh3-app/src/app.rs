@@ -155,11 +155,15 @@ impl OH3App {
         }
     }
 
-    /// Hands `command` to the storage worker. Without a database there is none: the command is logged and dropped.
-    pub(crate) fn send(&self, command: StoreCommand) {
+    /// Hands `command` to the storage worker and returns whether it was queued. Without a database there is none: the
+    /// command is logged and dropped.
+    pub(crate) fn send(&self, command: StoreCommand) -> bool {
         match &self.state {
             State::Ready(store) => store.send(command),
-            State::Failed(_) => tracing::warn!(?command, "no database; command dropped"),
+            State::Failed(_) => {
+                tracing::warn!(?command, "no database; command dropped");
+                false
+            }
         }
     }
 

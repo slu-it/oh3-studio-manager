@@ -1,6 +1,7 @@
 //! The storage worker: one thread owns the [`Database`], executes the commands for studios, booking types and bookings
 //! and sends the lists, the watched bookings and the counts back, so the UI thread never touches SQLite (ADR 0008).
 
+use std::cell::Cell;
 use std::io;
 use std::sync::mpsc;
 use std::thread::JoinHandle;
@@ -110,6 +111,8 @@ pub(crate) struct Store {
     commands: Option<mpsc::Sender<StoreCommand>>,
     events: mpsc::Receiver<StoreEvent>,
     worker: Option<JoinHandle<()>>,
+    /// Set once a send failed or the event channel was found disconnected: the worker has ended.
+    gone: Cell<bool>,
 }
 
 impl Store {
@@ -139,21 +142,49 @@ impl Store {
             commands: Some(commands),
             events,
             worker,
+            gone: Cell::new(false),
         }
     }
 
-    /// Queues a command; never blocks. If the worker is gone (it panicked or never started), logs and drops it.
-    pub(crate) fn send(&self, command: StoreCommand) {
+    /// Queues a command; never blocks. Returns whether it was queued: if the worker is gone (it panicked or never
+    /// started), logs and drops it.
+    pub(crate) fn send(&self, command: StoreCommand) -> bool {
         if let Some(commands) = &self.commands
             && let Err(mpsc::SendError(command)) = commands.send(command)
         {
             tracing::error!(?command, "the storage worker is gone; command dropped");
+            self.gone.set(true);
+            return false;
         }
+        true
     }
 
-    /// Drains all events received so far; never blocks.
+    /// Whether the worker is known to be gone: a command could not be queued, or `try_events` found the event channel
+    /// disconnected (after the events it had left) because the worker ended. Never blocks. A worker that stopped is
+    /// seen by the next call of either.
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "the app asks it from the next commit on; only tests use it now")
+    )]
+    pub(crate) fn worker_gone(&self) -> bool {
+        self.gone.get()
+    }
+
+    /// Drains all events received so far; never blocks. Finding the channel disconnected after them means the worker
+    /// ended (a panic drops its end), which [`Store::worker_gone`] then says.
     pub(crate) fn try_events(&self) -> Vec<StoreEvent> {
-        self.events.try_iter().collect()
+        let mut events = Vec::new();
+        loop {
+            match self.events.try_recv() {
+                Ok(event) => events.push(event),
+                Err(mpsc::TryRecvError::Empty) => break,
+                Err(mpsc::TryRecvError::Disconnected) => {
+                    self.gone.set(true);
+                    break;
+                }
+            }
+        }
+        events
     }
 }
 
@@ -168,6 +199,7 @@ impl Store {
             commands: Some(commands),
             events,
             worker: None,
+            gone: Cell::new(false),
         };
         (
             store,
