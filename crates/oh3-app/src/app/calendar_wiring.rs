@@ -89,6 +89,17 @@ impl OH3App {
         });
     }
 
+    /// Opens the booking the user asked for in an entry's sheet, which has closed: its sheet, on the Bookings page. The
+    /// next frame draws both; the event that asked for it makes egui request one.
+    pub(super) fn open_booking(&mut self, now: Timestamp) {
+        let asked = self.dialogs.take_booking_to_open();
+        if let Some(summary) = asked.and_then(|id| self.directory.booking(id)) {
+            self.navigation.go(Page::Bookings);
+            let today = oh3_core::local(now).0;
+            self.dialogs.open_edit_booking(summary, today, &self.directory);
+        }
+    }
+
     /// Does what `action` asks for: opens the entry sheet for a new entry (the next full hour today, at the slot
     /// clicked or over the range dragged) or for the edit of an entry of the current watch; an entry dropped at
     /// another time is stored without a sheet.

@@ -1,7 +1,10 @@
-//! The entry sheet: add an entry or edit one (ADR 0013). A modal with the studio, type, date, times, customer,
+//! The entry sheet: add an entry or edit one (ADR 0013). A modal with the studio, type, date, times, booking, customer,
 //! title and a note; inline errors from [`EntryDraft::validate`], a warning (not an error) while another
 //! entry of the studio shares time with this one, and Delete when editing.
 
+mod booking;
+#[cfg(test)]
+mod booking_tests;
 #[cfg(test)]
 mod customer_tests;
 #[cfg(test)]
@@ -20,6 +23,8 @@ mod ids;
 mod layout_tests;
 mod logic;
 #[cfg(test)]
+mod open_booking_tests;
+#[cfg(test)]
 mod saving_tests;
 #[cfg(test)]
 mod stored_time_tests;
@@ -28,14 +33,16 @@ pub(super) mod tests;
 #[cfg(test)]
 mod warning_tests;
 
-use egui::{Context, Id, Ui};
+use egui::{Context, Id, RichText, Ui};
 use std::collections::HashSet;
 
 use oh3_core::{
-    CustomerId, DetailErrors, DraftErrors, EntryDraft, EntryId, EntryLink, NewEntry, Quarter, TimeRange, day_range,
+    BookingId, CustomerId, DetailErrors, DraftErrors, EntryDraft, EntryId, EntryLink, NewEntry, Quarter, TimeRange,
+    day_range,
 };
 use rust_i18n::t;
 
+use self::booking::booking_in;
 use self::ids::{Field, Ids};
 pub(super) use self::logic::DeleteRequest;
 use self::logic::{Outcome, end_after_moving_start, outcome, overlap_line, overlaps};
@@ -44,7 +51,7 @@ use super::saving::{SaveState, WaitingSheet};
 use super::sheet::PADDING;
 use super::sheet_frame::{Answer, Contents, SheetFrame, Warning};
 use super::{Known, Step};
-use crate::widgets::customer_picker::{Choice, CustomerPicker, shown_name};
+use crate::widgets::customer_picker::{Choice, CustomerPicker};
 
 /// The narrowest sheet, in points, with the studio and the type side by side.
 const SIDE_BY_SIDE: f32 = 360.0;
@@ -64,6 +71,8 @@ pub(super) struct EntrySheet {
     delete: Option<DeleteRequest>,
     /// What Save asked for since the last call to [`EntrySheet::take_save`].
     save: Option<SaveRequest>,
+    /// The booking the sheet closed for, to open it.
+    opened: Option<BookingId>,
 }
 
 impl EntrySheet {
@@ -74,6 +83,7 @@ impl EntrySheet {
             form: Form::new(editing, stored, draft),
             delete: None,
             save: None,
+            opened: None,
         }
     }
 
@@ -90,6 +100,11 @@ impl EntrySheet {
     /// The save Save (or Enter) asked for since the last call, if any.
     pub(super) fn take_save(&mut self) -> Option<SaveRequest> {
         self.save.take()
+    }
+
+    /// The booking to open, when the sheet has just closed for that.
+    pub(super) fn take_opened(&mut self) -> Option<BookingId> {
+        self.opened.take()
     }
 
     /// The name of the customer the user asked to add since the last call, if they did: it may be empty.
@@ -109,6 +124,12 @@ impl EntrySheet {
         let answer = self.frame.show(ctx, known, blocked, &mut self.form);
         if self.form.new_customer.is_some() {
             self.frame.opens_another(self.form.customer.button());
+        }
+        // Checked after the fields ran: what was typed in this frame is a change too.
+        let open = self.form.open_booking.take();
+        if let Some(id) = open.filter(|_| !self.form.changed()) {
+            self.opened = Some(id);
+            return Step::Close(None);
         }
         match answer {
             Answer::Open => Step::Open,
@@ -151,6 +172,8 @@ struct Form {
     customer: CustomerPicker,
     /// The name of a customer to add, asked for since the last call to [`EntrySheet::take_new_customer`].
     new_customer: Option<String>,
+    /// The booking the user asked to open in this frame.
+    open_booking: Option<BookingId>,
     /// The draft as the sheet opened with: an edit equal to it closes without a command.
     initial: EntryDraft,
     /// The fields the user changed since the sheet opened: their errors show once they did (or after a save attempt).
@@ -194,6 +217,7 @@ impl Contents for Form {
         let errors = self.check().err().unwrap_or_default();
         self.studio_and_kind(ui, known, &ids, &errors);
         self.when(ui, known, &ids, &errors);
+        self.booking(ui, known, &ids);
         self.customer(ui, known, &ids);
         self.title_field(ui, &ids, &errors.details, focus);
         self.note(ui, &ids, &errors.details);
@@ -231,6 +255,7 @@ impl Form {
             draft,
             customer: CustomerPicker::default(),
             new_customer: None,
+            open_booking: None,
             touched,
             attempted: false,
         }
@@ -238,7 +263,12 @@ impl Form {
 
     /// What Save does now.
     fn outcome(&self) -> Outcome {
-        outcome(self.editing, self.check(), self.draft == self.initial)
+        outcome(self.editing, self.check(), !self.changed())
+    }
+
+    /// Whether the draft is another than the sheet opened with.
+    fn changed(&self) -> bool {
+        self.draft != self.initial
     }
 
     /// The stored time of the edited entry while the user left the date, the start and the end alone.
@@ -304,10 +334,15 @@ impl Form {
 
     /// The date with its month picker, and the start and the end side by side.
     fn when(&mut self, ui: &mut Ui, known: &Known<'_>, ids: &Ids, errors: &DraftErrors) {
-        if let Some(day) = common::date_field(ui, self.draft.date, known.today) {
+        // An entry of a booking is always on the booking's day (ADR 0014).
+        let fixed = booking_in(self.draft.link).is_some();
+        if let Some(day) = common::date_field(ui, self.draft.date, known.today, fixed) {
             self.draft.date = day;
             // The stored time no longer counts: its error, if any, shows.
             self.touch(Field::Time, true);
+        }
+        if fixed {
+            ui.label(RichText::new(t!("entry.date_fixed")).small().weak());
         }
 
         ui.columns(2, |columns| {
@@ -340,13 +375,23 @@ impl Form {
         common::error_line(ui, errors.time.filter(|_| shown).map(fields::time_error));
     }
 
-    /// Who the entry is for: picked here, or, of an entry that is part of a booking, the booking's customer to read.
+    /// Who the entry is for: picked here, or, of an entry that is part of a booking, the booking's customer and how many
+    /// people come, to read.
     fn customer(&mut self, ui: &mut Ui, known: &Known<'_>, ids: &Ids) {
         ui.label(t!("customer.field"));
-        let EntryLink::Standalone(customer) = self.draft.link else {
-            let customer = known.directory.customer_of(self.draft.link);
-            ui.label(customer.map_or_else(|| t!("customer.unknown").into_owned(), shown_name));
-            return;
+        let customer = match self.draft.link {
+            EntryLink::Standalone(customer) => customer,
+            EntryLink::Booking(_) => {
+                let text = known.directory.booking_of(self.draft.link).map(|booking| {
+                    let name = self.customer.name(booking.customer, known.directory);
+                    match booking.details.people() {
+                        Some(count) => format!("{name} · {}", booking::people(count)),
+                        None => name,
+                    }
+                });
+                ui.label(text.unwrap_or_else(|| t!("customer.unknown").into_owned()));
+                return;
+            }
         };
         match self.customer.show(ui, ids.customer, customer, false, known.directory) {
             Some(Choice::Picked(customer)) => self.draft.link = EntryLink::Standalone(customer),

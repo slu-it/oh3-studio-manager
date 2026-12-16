@@ -10,6 +10,7 @@ mod drag_cancel;
 mod drag_entry;
 mod drag_press;
 mod drag_touch;
+mod entry_booking;
 mod entry_save;
 mod entry_sheet;
 mod filter;

@@ -37,7 +37,7 @@ use self::saving::{WaitingSheet as _, answer, pending};
 use jiff::Timestamp;
 use jiff::civil::Date;
 use oh3_core::{
-    BookingDraft, BookingStatus, BookingSummary, CalendarEntry, Customer, CustomerId, EntryDraft, EntryType,
+    BookingDraft, BookingId, BookingStatus, BookingSummary, CalendarEntry, Customer, CustomerId, EntryDraft, EntryType,
     RawBooking, Studio, TimeRange,
 };
 use oh3_storage::Upcoming;
@@ -89,6 +89,8 @@ pub(crate) struct Dialogs {
     /// The sheet below that asked for the customer sheet and gets the customer saved; `None` for a page.
     customer_for: Option<Asking>,
     confirm: Option<confirm::ConfirmDelete>,
+    /// The booking to open next, for the app to take.
+    booking_to_open: Option<BookingId>,
     /// How many sheets were opened so far.
     openings: u64,
     /// How many saves were attempted so far, by any sheet: the last one's number is the last attempt's [`SaveId`].
@@ -213,6 +215,11 @@ impl Dialogs {
         let tolerated = booking_sheet::live_with_deleted_customer(deleted, booking.status, booking.day, today);
         self.openings += 1;
         self.booking_sheet = Some(booking_sheet::BookingSheet::edit(booking, tolerated, self.openings));
+    }
+
+    /// The booking the user asked to open from an entry's sheet since the last call, if they did; that sheet is closed.
+    pub(crate) fn take_booking_to_open(&mut self) -> Option<BookingId> {
+        self.booking_to_open.take()
     }
 
     /// Opens the sheet for a new customer.
@@ -371,8 +378,10 @@ impl Dialogs {
             let request = sheet.take_delete();
             let save = sheet.take_save();
             let new_customer = sheet.take_new_customer();
+            let opened = sheet.take_opened();
             if let Step::Close(command) = step {
                 self.entry_sheet = None;
+                self.booking_to_open = opened;
                 if let Some(command) = command {
                     send(command);
                 }

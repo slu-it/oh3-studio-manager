@@ -314,6 +314,7 @@ impl OH3App {
         for command in commands {
             self.send_from_dialogs(command);
         }
+        self.open_booking(now);
         if self.dialogs.pending_saves().next().is_some() || self.dialogs.waits_for_check(self.customer_upcoming) {
             // A worker that panics calls no `notify`, so nothing would wake the window to see it is gone.
             ctx.request_repaint_after(ANSWER_POLL);

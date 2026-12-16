@@ -284,7 +284,7 @@ impl Form {
 
     /// The date, and under it the hint that the entries move along when the day is not the stored one.
     fn date(&mut self, ui: &mut Ui, known: &Known<'_>) {
-        if let Some(day) = common::date_field(ui, self.draft.day, known.today) {
+        if let Some(day) = common::date_field(ui, self.draft.day, known.today, false) {
             self.draft.day = day;
         }
         if self.draft.day != self.initial.day {

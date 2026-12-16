@@ -53,11 +53,13 @@ pub(super) fn text_line(
 }
 
 /// The date: a label above a button as wide as the row that shows the day written out and opens the month picker. Returns
-/// the day picked this frame. The button's accessible name has the field and the day; it takes the focus in view.
-pub(super) fn date_field(ui: &mut Ui, day: Date, today: Date) -> Option<Date> {
+/// the day picked this frame. The button's accessible name has the field and the day; it takes the focus in view. A
+/// `fixed` day cannot be changed: the button is disabled.
+pub(super) fn date_field(ui: &mut Ui, day: Date, today: Date, fixed: bool) -> Option<Date> {
     ui.label(t!("entry.date"));
     let text = format::day_label(day);
-    let button = ui.add(Button::new(&text).min_size(vec2(ui.available_width(), MIN_TOUCH)));
+    let button = Button::new(&text).min_size(vec2(ui.available_width(), MIN_TOUCH));
+    let button = ui.add_enabled(!fixed, button);
     // The visible text is the date; a screen reader also hears which field it is.
     button.widget_info(|| {
         WidgetInfo::labeled(

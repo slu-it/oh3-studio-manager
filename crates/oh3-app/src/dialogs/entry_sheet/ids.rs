@@ -15,6 +15,7 @@ pub(super) enum Field {
 /// those of other openings.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Ids {
+    pub(super) booking: Id,
     pub(super) customer: Id,
     pub(super) title: Id,
     pub(super) note: Id,
@@ -24,6 +25,7 @@ pub(super) struct Ids {
 impl Ids {
     pub(super) fn new(opening: u64) -> Self {
         Self {
+            booking: Id::unique(("entry_booking", opening)),
             customer: Id::unique(("entry_customer", opening)),
             title: Id::unique(("entry_title", opening)),
             note: Id::unique(("entry_note", opening)),

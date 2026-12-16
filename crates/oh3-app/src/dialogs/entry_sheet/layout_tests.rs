@@ -53,7 +53,7 @@ fn below_360_points_studio_and_type_are_under_each_other(#[case] window: f32, #[
     let harness = sheet_of(egui::vec2(window, 1400.0));
     let of = |label| rect(&harness, Role::ComboBox, label);
 
-    assert_eq!(of("Studio").top() == of("Terminart").top(), beside);
+    assert_eq!(of("Studio").y_range() == of("Terminart").y_range(), beside);
     if !beside {
         assert!(of("Studio").bottom() < of("Terminart").top());
         assert_eq!(of("Studio").x_range(), of("Terminart").x_range());

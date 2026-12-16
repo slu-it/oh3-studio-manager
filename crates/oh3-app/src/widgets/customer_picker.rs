@@ -161,6 +161,12 @@ impl CustomerPicker {
             }
             .into_owned();
         };
+        self.name(id, directory)
+    }
+
+    /// The name of the customer `id` as a sheet shows it, also of the one added last from here while the list lacks them;
+    /// "unknown" for one the app does not know.
+    pub(crate) fn name(&self, id: CustomerId, directory: &Directory) -> String {
         let added = || self.added.as_ref().filter(|(added, _)| *added == id);
         directory
             .customer(id)
