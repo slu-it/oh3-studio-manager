@@ -3,7 +3,10 @@
 The Overview shows a combined calendar of all studios; each studio's page shows that studio's calendar. Day, week and
 month views. Entries are created, edited and deleted in the entry sheet, and moved and resized by dragging (both
 below). Time rules (Berlin wall clock, quarters, DST) are in ADR 0013; the entries come from the storage worker's watch (ADR 0008),
-which leaves out those of cancelled and archived bookings (ADR 0014).
+which leaves out those of cancelled and archived bookings (ADR 0014). While that list is still to come, or if reading it
+fails, `Directory::shows(link, page)` leaves a cancelled booking's out of the columns, the month, the overlap warning and
+a drag in progress, which ends; only the calendar on that booking's own page (`CalendarData::booking`) draws them. An entry can be part of a booking: what that changes is in
+the sheet, the blocks and chips, and the dragging below.
 
 ## Behaviour
 - **Pages:** the Overview: its header "Übersicht"/"Overview", below it the toolbar, below that the grid filling the
@@ -79,8 +82,8 @@ which leaves out those of cancelled and archived bookings (ADR 0014).
   `selection.stroke` colour on a circle filled `selection.bg_fill`); below it chips, one per entry touching the day
   (`clip_to_day`), sorted by start on that day, then studio sidebar order, then id. A chip: 20 pt tall, 4-pt corners,
   the studio colour, "10:00 Title" (a block's main text; just the time without one; the start is the day's part's) in
-  `contrast_mark`, small, truncated with "…", striped types striped as blocks are (the same stripe functions); a
-  button named like a block ("Titel/Kunde/Termin, 10:00–12:00, Studio, Terminart"). When not all fit, as many as leave one line free are drawn
+  `contrast_mark`, small, truncated with "…", before it the icon of its booking's status (see Blocks), striped types striped as blocks are (the same stripe functions); a
+  button named like a block ("Titel/Kunde/Termin, 10:00–12:00, Studio, Terminart, Buchung bestätigt"). When not all fit, as many as leave one line free are drawn
   and the last line is "+N weitere" / "+N more" in the accent colour (`month::fit`; chips not drawn are not buttons).
   In a cell too short for any chip line, "+N weitere" is right-aligned in the number row instead. Where the words do not
   fit the line, "+N" alone is drawn (screen readers still get the whole text).
@@ -109,13 +112,24 @@ which leaves out those of cancelled and archived bookings (ADR 0014).
   part; a zero-length part is drawn a minute long), side by side where they overlap (`lanes`), each the lane's share of
   the column inset 1 pt, corners 4 pt, filled in the studio's colour; text in black or white, whichever contrasts more
   (ADR 0012): the type's name (small, only for a known type), the main text, then "10:00–12:00" (small) if it fits whole.
-  The main text (`block::main_text`) is the title, else the name of the customer the entry is for (its own, or its
-  booking's; a deleted customer's plain name too), else nothing; each line truncated, all clipped to the block. A striped type adds 45° stripes
+  The main text (`block::main_text`) is the title, else the booking's title, else the name of the customer the entry is for
+  (its own, or its booking's; a deleted customer's plain name too), else nothing; each line truncated, all clipped to the block. A striped type adds 45° stripes
   8 pt apart and 3 pt wide in the fill moved 40 % away from the text colour (toward white under black text, so text over
   a stripe contrasts at least as much as over the fill), clipped to the block shrunk by r·(1−1/√2) + 1.5 pt so no stripe
   leaves the rounded corners. Entries of unknown studios are not drawn. Each block is its own button: "Shooting,
   10:00–12:00, Studio A, Event" (main text, else "Termin"/"Entry"; the type only when typed); a click reports
   `OpenEntry`; a focused block gets the selection stroke.
+- **Of a booking** (blocks, chips, and the preview while dragging; `block::Look`): the status of the booking as its icon
+  (`booking_status.rs`) in small text and in the text's colour, at a block's top right beside the first line, on a chip
+  before the time; left out where the line has no room for it and one character (with the "…" that says it is cut), or the
+  block is too low for it. Where a block is so narrow that its first line would be nothing but "…" (four entries side by
+  side in the Week), the icon stands alone in the middle of its top, instead of all text, if it fits (`block::Place`);
+  chips and entries without a known booking keep their text. The status ends the accessible name: "…, Buchung bestätigt"/"…, booking confirmed". An entry of
+  a **requested** booking is paler: the studio's colour at 45 % over the panel's (an opaque mix, the same over the shaded
+  hours), a 1.5 pt outline in the full colour inside the edge, text and icon in the theme's strongest text colour
+  (`strong_text_color`: white, or black in the light theme; its normal text colour has under 4.5:1 on these fills), stripes
+  as above, moved away from that text colour. All other statuses look like an entry on its own. An entry whose booking the
+  app does not know (its list is still to come) is drawn as one on its own, without a customer.
 - **No studios:** the grid without entries and the hint "Lege zuerst ein Studio an"/"Add a studio first" centred in
   the body (the month too); New entry disabled; no chips.
 - **Watch:** every frame the shown page reports the range of its days; the app watches it (`OH3App::watch`, only a
@@ -133,16 +147,35 @@ sheet (`dialogs/entry_sheet.rs`, a modal like the studio sheet):
   column's studio (the page's studio on a studio page). A block is on top of the slot, so a click on a block edits it.
 - **A click on a block or a month chip** (`OpenEntry`): the edit sheet of that entry.
 
-The sheet has: Studio and Type dropdowns (type "none" allowed; studio with its colour dot), the date (a button showing the
+The sheet has: Studio and Type dropdowns (type "none" allowed; studio with its colour dot) side by side, or under each other
+in a sheet less than 360 pt wide, the date (a button showing the
 day, named "Datum, Montag, 14. Dezember 2026" for screen readers, that opens the month picker, `widgets/month_picker.rs`, the same widget the toolbar's range label opens to go to a
 date), Start and End dropdowns (every quarter hour; End up to 24:00; moving Start moves End along, keeping the
-duration, capped at 24:00), the Customer, Title and a Note of four to eight rows. The customer is chosen with the customer
+duration, capped at 24:00), the Booking, the Customer, Title and a Note of four to eight rows. The customer is chosen with the customer
 picker (`customers.md`), "Kein Kunde"/"No customer" allowed; another customer is a change like any other. A deleted customer
-stays with the entry, marked "(gelöscht)"/"(deleted)", until another one is picked. An entry that is part of a booking shows
-the booking's customer as plain text and keeps its booking (ADR 0014; "–" while the app does not know the booking).
-"New customer …" in the picker opens the customer sheet above the entry sheet, which keeps everything typed and takes no keys
+stays with the entry, marked "(gelöscht)"/"(deleted)", until another one is picked. "New customer …" in the picker opens the customer sheet above the entry sheet, which keeps everything typed and takes no keys
 meanwhile. Saved, the new customer is selected, by the name given until the list of customers has them; cancelled, the
 selection stays as it was.
+At 1200 × 800 the sheet of a new entry does not scroll (its fields are 7 pt apart instead of 10, `FIELD_GAP`).
+
+**The booking** (`entry_sheet/booking.rs`; ADR 0014) is picked in a dropdown above the customer: "Ohne Buchung"/"No booking", "Neue
+Buchung …"/"New booking …" in the accent colour, and the bookings of the draft's day that are not cancelled, in the order of
+the app's list. The list always opens at its top, so a new booking is in view on a busy day too. A booking shows its
+status icon, its title if it has one, its customer, and its people if known ("Familienshooting, Meier, 4 Personen"), cut
+with "…" at the end in the field and in the list; a screen reader says the status first and the whole text. The booking the entry is in is listed also when it is cancelled.
+- **In a booking** the customer is plain text with the people ("Meier · 4 Personen"; "–" while the app does not know the
+  booking) and the date is locked: its button is disabled, with "Der Tag gehört zur Buchung. Er lässt sich dort
+  ändern."/"The day belongs to the booking. Change it there." under it.
+- **"Ohne Buchung"** frees the date and makes the booking's customer the entry's own. A deleted customer is kept only if the
+  stored entry was for them already, itself or through its booking (storage refuses any other, ADR 0014); else nobody.
+- **"Neue Buchung …"** opens the booking sheet above, on the draft's day, which is locked there, and for the draft's customer
+  (not a deleted one). Saved, the new booking is selected, from what was saved until the app's list has it; cancelled, the
+  selection stays. When the entry sheet is cancelled after that, the booking stays, without entries.
+- **"Zur Buchung"/"Open booking"** stands beside the dropdown while the stored entry is in a booking. It closes the sheet and opens
+  the Bookings page with that booking's edit sheet (`Dialogs::take_booking_to_open`, `OH3App::open_booking`). With unsaved
+  changes it is disabled and "Erst speichern oder abbrechen"/"Save or cancel first" stands over it, in the row of the
+  field's label, so nothing moves while typing.
+
 Errors (too long, no studio, end not after start) show under a field once it was
 edited or a save was tried (a time that is wrong when the sheet opens shows its error at once); Save is disabled while a draft is invalid. Saving an edit without a change closes the sheet
 and sends nothing. Any other Save sends one `SaveEntry` and keeps the sheet open and locked (fields, dropdowns, the date
@@ -154,21 +187,21 @@ Cancel or Escape close the sheet as usual (ADR 0008). An entry the sheet cannot 
 across midnight) keeps its stored time, and is checked for overlaps with it, while the date, the start and the end stay
 as they opened; changing one of them sends the times of the sheet (ADR 0013). When the draft overlaps another entry of
 the same studio (touching is no overlap; the edited entry never overlaps itself), a warning box lists them
-("10:00–12:00 Title", else the customer's name, else "Entry"); it only warns, Save still works. The box shows three lines of
+("10:00–12:00" and the main text, else "Entry"); it only warns, Save still works. The box shows three lines of
 one row each (long titles are cut) and "+N weitere" for the rest; the footer's height is measured from the last frame,
 so the fields scroll and the buttons stay in the window. For this the app watches the sheet's day as well
 (`Watch.sheet_day`, set while the sheet is open and cleared on close; a change of only the sheet's day keeps the
 calendar's entries on screen until the answer comes). Edit has Delete on the left, which opens the entry delete
-confirm (title, else the customer's name, else the time, and the day, all as the sheet opened; no count line, `docs/safety.md`); confirming sends `DeleteEntry` and
+confirm (the main text, else the time, and the day, all as the sheet opened; no count line, `docs/safety.md`); confirming sends `DeleteEntry` and
 closes both.
 
 Keys in the sheet: Enter saves when the focus was in a text field or nowhere at the start of the frame (`enter_saves`,
 shared with the studio and entry type sheets; only a first press counts, not the repeat of a held key, so holding
 Enter on "New entry" saves nothing; the frame the sheet opens in ignores Enter; not in the note, with a dropdown, the
 date button, the customer picker or another button focused; not while a dropdown, the month picker or the customer list is
-open, nor while the delete confirm or the customer sheet is above it, nor in the frames until the focus is back after that
+open, nor while the delete confirm, the booking sheet or the customer sheet is above it, nor in the frames until the focus is back after that
 closed, `ui-conventions.md`); Tab scrolls the fields so the focused control is in view (`style::keep_focus_in_view`; of a long note the part
-its own area shows); Escape cancels (it closes an open dropdown, month picker or customer list first, and the confirm or the customer sheet before
+its own area shows); Escape cancels (it closes an open dropdown, month picker or customer list first, and the confirm or the sheet above before
 the sheet); a click on the backdrop does nothing.
 
 ## Dragging in the day and week grid
@@ -185,7 +218,9 @@ the month picker never becomes one, however far it moves).
   in the column pressed; moving sideways changes nothing. The release reports `NewRange` and the entry sheet opens
   with that start and end.
 - **On a block: move it.** The duration and the point held stay. In the Week it goes to the day under the pointer (beside
-  the columns, the nearest); in the combined Day only the time changes, never the studio.
+  the columns, the nearest); in the combined Day only the time changes, never the studio. An entry that is part of a
+  booking stays in its day column, the preview too: the booking's day is the day of all its entries (ADR 0014). Its link
+  counts as it is when the press becomes a drag (`Pressed::drag`, `Drag::MoveInColumn`).
 - **On a block's top or bottom edge: change its start or end**, at least 15 minutes long, in its own column. The handle
   is the outermost 8 pt (`style::RESIZE_HANDLE`), at most a quarter of the block's height.
 - **Cannot be dragged:** an entry whose time the sheet cannot show exactly (off the 15-minute grid, across midnight;
@@ -195,7 +230,7 @@ the month picker never becomes one, however far it moves).
   day: the entry would be shown somewhere else), sends nothing. The duration is kept in wall-clock time, so an entry
   moved across the hour of a clock change is an hour shorter or longer in real time.
 - **Preview:** the range or entry where it would go, over the other blocks at the column's full width, with its time
-  on a tag that stays in view; a selected range in the accent colour at 30 %, an entry in its studio's colour while the
+  on a tag that stays in view; a selected range in the accent colour at 30 %, an entry in its look while the
   original stays in its lane at 40 %.
 - **Ends without an action:** Escape, another mouse button, a second finger, the pointer or the window's focus lost, a
   dialog or popup opening, another range, mode or page, the entry or its studio gone from the list, no studio shown
@@ -239,24 +274,26 @@ into view below the header row and right of the time axis (which cover the viewp
 Entry sheet: `crates/oh3-app/src/dialogs/entry_sheet.rs` (`EntrySheet`, its `Form`), `dialogs/sheet_frame.rs` (`SheetFrame`:
 the layout with the footer height measured from the last frame, the Enter and Escape guards and the buttons, shared by every
 sheet whose fields scroll), `entry_sheet/logic.rs` (`Outcome`, `outcome`, `end_after_moving_start`, overlaps),
-`entry_sheet/ids.rs` (`Field`, `Ids`), `entry_sheet/fields.rs` (dropdowns), `dialogs/fields.rs` (text fields, error line,
+`entry_sheet/ids.rs` (`Field`, `Ids`), `entry_sheet/booking.rs` (the booking field and its rules), `entry_sheet/fields.rs`
+(the other dropdowns), `dialogs/fields.rs` (text fields, error line,
 warning box), `dialogs/saving.rs` (`SaveState`: the wait for the worker's answer and its status lines); tests in
-`entry_sheet/{tests,flow_tests,customer_tests,enter_tests,error_tests,stored_time_tests,layout_tests,warning_tests,focus_tests,dropdown_tests,saving_tests}.rs`,
-`dialogs/{layer_tests,stacked_tests}.rs` (the delete confirm and the customer sheet above it);
+`entry_sheet/booking/tests.rs`, `entry_sheet/{tests,flow_tests,booking_tests,open_booking_tests,customer_tests,enter_tests,error_tests,stored_time_tests,layout_tests,warning_tests,focus_tests,dropdown_tests,saving_tests}.rs`,
+`dialogs/{layer_tests,stacked_tests,stacked_booking_tests,three_sheets_tests}.rs` (the delete confirm and the customer and
+booking sheets above it);
 `dialogs/confirm.rs` (`Target::Entry`), `dialogs/enter.rs` (`enter_saves`, `enter_pressed`), `widgets/{month_picker,customer_picker}.rs`;
-app tests in `calendar/tests/{entry_sheet,go_to,slots}.rs`. A click outside the open month picker only closes it: the frame's
+app tests in `calendar/tests/{entry_sheet,entry_booking,go_to,slots}.rs`. A click outside the open month picker only closes it: the frame's
 grid and month clicks are dropped (`calendar::show` reads `Popup::is_any_open` before the toolbar).
 `crates/oh3-app/src/calendar/`: `mod.rs` (`State`, `show`, `Scope`, `CalendarData`, `CalendarOutput`, `CalendarAction`,
 `until_next_minute`), `toolbar.rs`, `month.rs` (the month view), `zoom.rs` (pinch factor to weeks, the hour under a
 point), `keys.rs` (shortcuts), `filter.rs` (the chips), `format.rs` (labels), `grid.rs` (geometry as pure functions: `Geometry`, `columns`,
 `column_entries`, offsets; painting with the sticky header row and axis; header cells out of view keep their
-screen-reader name and are not laid out; axis labels out of view are not painted), `block.rs` (text, name, stripes,
-painting); tests in `calendar/tests.rs`, `calendar/tests/` (grid, blocks, month, zoom, keys, filter, app wiring) and
+screen-reader name and are not laid out; axis labels out of view are not painted), `block.rs` (text, name, look, stripes,
+status icon, painting); tests in `calendar/tests.rs`, `calendar/tests/` (grid, blocks, booking_look, month, zoom, keys, filter, app wiring) and
 `calendar/{format,grid,block,month}/tests.rs`; window test `crates/oh3-app/tests/window_calendar.rs`.
 Dragging: `drag.rs` (pure: `Press`, `Pressed`, `Gesture`, `Drag`, `part_at`, `Drag::target`, `new_time`, `end`),
 `day_blocks.rs` (the blocks, what a press becomes, swipe, preview, drop), `OH3App::reschedule` and `OH3App::show_update`
 (a moved or edited entry shown at once); tests in `calendar/drag/tests.rs` and
-`calendar/tests/{drag,drag_entry,drag_cancel,drag_press,drag_touch}.rs`.
+`calendar/tests/{drag,drag_entry,drag_booking,drag_cancel,drag_press,drag_touch}.rs`.
 Wiring: `app.rs`
 (`clock`, `calendars`) and `app/calendar_wiring.rs` (`Calendars { overview, studio }` from settings and clock, the date
 copy and `hidden()` calls, the watch, saving mode and zoom), `pages/{overview,mod}.rs`

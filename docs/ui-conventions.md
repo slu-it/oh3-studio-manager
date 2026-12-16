@@ -64,9 +64,12 @@
   (title, fields, warning, which fields Enter saves from, whether it is valid) on the part that holds its draft, and
   acts on the `Answer` of `SheetFrame::show`. The frame owns the modal, the scrolling fields, the Delete, Cancel and Save
   buttons, the `SaveState`, and when Enter and Escape count. Fields come from `dialogs/fields.rs`.
-- **One sheet above another** (a new customer from the entry sheet): `Dialogs` opens it and remembers which sheet asked
-  (`Asking`), which gets the saved record by the id in `Saved`. A new pair needs: a `take_…` on the asking sheet that says what
-  to open and calls `SheetFrame::opens_another` with the control that asked, a variant of `Asking`, and its place in
+- **One sheet above another** (a new customer or booking from the entry sheet, a new customer from that booking's sheet: up
+  to three): `Dialogs` opens it and remembers which sheet asked, which gets the saved record by the id in `Saved`: for a
+  customer, which two sheets can ask for, by `customer_for` (an `Asking`); for a booking, which only the entry sheet asks
+  for, by the flag `booking_for_entry`. A new pair needs: a `take_…` on the asking sheet that says what
+  to open and calls `SheetFrame::opens_another` with the control that asked, such a note of who asked (cleared when a page
+  opens the same sheet), and its place in
   `Dialogs::show`, where a sheet is drawn after the one that opens it and every layer that can be above a sheet counts in its
   `blocked`.
 - **Focus after the layer above closed** (a stacked sheet or the delete dialog, however it closed): the frame gives it back to

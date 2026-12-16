@@ -2,8 +2,8 @@
 
 The Bookings page lists what customers booked: a period switch, a status filter and a search field over a sortable table,
 and a sheet to add and edit a booking. Deleting archives (ADR 0014). A booking belongs to one customer and one day and
-has a status, an optional number of people, a title and a note; its calendar entries come later in the round (a booking
-without entries shows "Noch keine Termine"/"No entries yet"). Past bookings keep the customer's name, also after the
+has a status, an optional number of people, a title and a note, and any number of calendar entries, which are put into it
+in the entry sheet (a booking without entries shows "Noch keine Termine"/"No entries yet"). Past bookings keep the customer's name, also after the
 customer was deleted.
 
 ## Behaviour
@@ -65,5 +65,13 @@ Title "Neue Buchung"/"New booking" or "Buchung bearbeiten"/"Edit booking". Field
   calendar, "Auch der Termin der Buchung wird gelöscht."/"Auch die %{count} Termine der Buchung werden gelöscht." (Its entries will be deleted
   too.) Cancel is the default. Confirming sends
   `ArchiveBooking(id, now)` and closes the sheet; the bin of a row asks the same.
+- **From an entry** (`calendar.md`, "The booking"): "Neue Buchung …" in the entry sheet opens this sheet above it
+  (`BookingSheet::add_for_entry`, `Preset`): the entry's day, its button disabled, and the entry's customer. The saved
+  booking goes to the entry sheet (`saved_as`), which has it before the list of bookings comes. "Zur Buchung" in the entry
+  sheet opens this page with the booking's edit sheet, also for a booking the page's period or filter hides.
 - **Layers:** the customer sheet and the delete dialog sit above the booking sheet; a key in the frame one opens or after
   belongs to the upper layer (`sheet_frame.rs`, `blocked`).
+
+## In the calendar
+Entries of a booking show its status as an icon and in their accessible name, those of a requested one are paler with an
+outline, and those of a cancelled one are in no calendar; they stay on the booking's day when dragged (`calendar.md`).

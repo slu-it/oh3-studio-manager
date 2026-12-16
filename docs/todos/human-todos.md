@@ -3,6 +3,29 @@
 Checks and decisions only the user can do (macOS, packaging, signing, real hardware). Newest section first.
 Tick a box when done, or write a note under the item; notes become bug reports for the next round.
 
+## 2026-12-16 — Entries and bookings linked in the calendar (customers and bookings round, P8)
+
+- [ ] Blocks and chips on Retina in both themes, with a booking in each status (Angefragt, Bestätigt, Bezahlt, Abgeschlossen): the
+      icon at the block's top right and before the chip's time is sharp, small enough and tells the statuses apart; in a
+      low block (half an hour at the default zoom) it is left out. With four entries side by side in the week view the icon
+      stands alone in the middle of the block's top instead of "…".
+- [ ] Entries of a requested booking, in all eight studio colours, both themes: clearly paler than the others, the outline
+      visible also between 22:00 and 10:00, the white or black text easy to read, a striped type (Blockiert) still
+      recognisable as striped, most of all yellow in the light theme.
+- [ ] The entry sheet at 1200 × 800, German and English, both themes: Studio and Terminart side by side, the fields a little
+      closer than in the other sheets, nothing scrolls; "Buchung" above "Kunde" with the status icon in the dropdown; at
+      800 × 500 the open list is whole inside the window. On a day with many bookings "Neue Buchung …" is second in the
+      list; a booking reads "Familienshooting, Änne Özdemir, 4 Personen", cut at the end where it is too long.
+- [ ] Pick a booking: the date is greyed with the small hint under it, the customer is plain text with the people. Pick "Ohne
+      Buchung": the date is free, the booking's customer is in the picker.
+- [ ] "Neue Buchung …", in it "Neuer Kunde …": three sheets above each other (backdrops: dark enough, not too dark?). Save from the
+      top down; Escape closes one at a time.
+- [ ] "Zur Buchung" opens the Bookings page with the booking's sheet. Type in the title first: the button is grey and "Erst
+      speichern oder abbrechen" stands over it without anything moving.
+- [ ] Drag a booking's entry sideways in the week view with mouse, trackpad and finger: it stays in its column, up and down
+      work. Is it clear enough why it does not go to another day?
+- [ ] VoiceOver: a block ("…, Buchung bestätigt"), the booking dropdown and its list ("Bestätigt, Meier, 4 Personen").
+
 ## 2026-12-16 — Bookings page, booking sheet, delete (customers and bookings round, P7)
 
 - [ ] The Bookings page on the Mac at 1200 × 800 and at 800 × 500, German and English, both themes: the sidebar row between
@@ -20,8 +43,7 @@ Tick a box when done, or write a note under the item; notes become bug reports f
 ## 2026-12-16 — Customer picker, customer names in the calendar (customers and bookings round, P6)
 
 - [ ] The entry sheet on the Mac at 1200 × 800, German and English, both themes: the field "Kunde" between the times and the
-      title looks like the dropdowns around it (text left, the same arrow right); with the new field the sheet is about 6 pt taller than
-      fits a window 800 pt high, so its fields scroll by that little at the default size: fine, or should it be tighter?
+      title looks like the dropdowns around it (text left, the same arrow right).
 - [ ] The open list in both themes on Retina: its width, the two-line rows (name, below it phone or email small and weak), the
       highlighted row in the accent colour, the frame around the list after Tab, the scroll bar, the last row with the plus, a
       long name and a long search text; at 800 × 500 the list is whole inside the window.
