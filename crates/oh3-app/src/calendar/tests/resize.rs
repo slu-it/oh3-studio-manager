@@ -138,16 +138,10 @@ fn zooming_out_stops_where_an_hour_is_at_its_lowest() {
     }
 
     let state = &harness.state().state;
-    assert!(
-        (state.hour_height() - MIN_HOUR_HEIGHT).abs() < 0.01,
-        "{}",
-        state.hour_height()
-    );
-    assert!(
-        state.span().hours() < 20.0,
-        "zoomed out unseen to {}",
-        state.span().hours()
-    );
+    // The height before `Geometry` raises it to the lowest: only there does a zoom that went too far show.
+    let hours = state.last_body_height - 2.0 * crate::style::DAY_EDGE;
+    let height = state.span().hour_height(hours);
+    assert!((height - MIN_HOUR_HEIGHT).abs() < 0.01, "{height}");
 }
 
 #[test]
