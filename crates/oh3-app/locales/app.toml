@@ -215,3 +215,8 @@ sep = { de = "Sept.", en = "Sep" }
 oct = { de = "Okt.", en = "Oct" }
 nov = { de = "Nov.", en = "Nov" }
 dec = { de = "Dez.", en = "Dec" }
+
+# Accessible names of the title the rows of a table are sorted by; %{title} is the column's title.
+[table]
+sorted_ascending = { de = "%{title}, aufsteigend sortiert", en = "%{title}, sorted ascending" }
+sorted_descending = { de = "%{title}, absteigend sortiert", en = "%{title}, sorted descending" }

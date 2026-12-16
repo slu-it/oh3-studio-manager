@@ -82,6 +82,8 @@ pub(crate) const FILTER_CHIP_PADDING: f32 = 14.0;
 pub(crate) const FILTER_CHIP_MAX_TEXT: f32 = 240.0;
 /// Space between a table cell's left and right edges and its text.
 pub(crate) const TABLE_CELL_PADDING: f32 = 8.0;
+/// Gap between a table column's title and the caret of the sort direction after it.
+pub(crate) const TABLE_CARET_GAP: f32 = 4.0;
 /// Height of the zones at the top and the bottom of an entry block that a drag changes its start or end by; at most a
 /// quarter of the block, so every block keeps a middle to move it by.
 pub(crate) const RESIZE_HANDLE: f32 = 8.0;
