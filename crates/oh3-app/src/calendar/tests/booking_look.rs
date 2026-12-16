@@ -7,6 +7,7 @@ use crate::calendar::block::{Look, TEXT_PADDING, stripe_color};
 use crate::style::STRIPE_WIDTH;
 use crate::test_support::{booked, customer, filled_rects, press_and_move, shapes};
 use crate::{booking_status, studio_colors};
+use egui::Stroke;
 use oh3_core::{BookingId, BookingStatus, EntryLink};
 use rstest::rstest;
 
@@ -339,6 +340,58 @@ fn an_entry_of_a_requested_booking_is_drawn_paler_with_an_outline_over_its_strip
         .position(|shape| matches!(shape, egui::Shape::Rect(rect) if rect.stroke.color == full));
     assert!(last_stripe.is_some(), "no stripes");
     assert!(last_stripe < outline, "the stripes cover the outline");
+}
+
+#[test]
+fn an_entry_of_a_cancelled_booking_has_dashes_all_around_inside_its_edge_on_the_bookings_page() {
+    let mut fixture = calendar(
+        CalendarMode::Day,
+        BookingStatus::Cancelled,
+        vec![in_booking(1, "10:00", "13:00", None)],
+    );
+    fixture.booking = Some(BookingId(uuid::Uuid::from_u128(5)));
+    let harness = fixture.harness("de");
+
+    let (_, rect) = shooting(&harness);
+    let visuals = harness.ctx.global_style().visuals.clone();
+    let full = studio_colors::fill(StudioColor::Blue, visuals.dark_mode);
+    assert_eq!(
+        filled_rects(&harness, visuals.panel_fill.lerp_to_gamma(full, 0.6)),
+        [rect]
+    );
+    assert_eq!(outlines(&harness, full), [], "a whole outline");
+    let dashes: Vec<[Pos2; 2]> = shapes(&harness)
+        .into_iter()
+        .filter_map(|shape| match shape {
+            egui::Shape::LineSegment { points, stroke } if stroke == Stroke::new(1.5, full) => Some(points),
+            _ => None,
+        })
+        .collect();
+    // The middle of the outline, half its width inside the edge.
+    let middle = rect.shrink(0.75);
+    let on = |a: f32, b: f32| (a - b).abs() < 0.01;
+    for (side, at) in [("left", middle.left()), ("right", middle.right())] {
+        let length: f32 = dashes
+            .iter()
+            .filter(|[a, b]| on(a.x, at) && on(b.x, at))
+            .map(|[a, b]| a.distance(*b))
+            .sum();
+        let share = length / middle.height();
+        assert!((0.4..0.75).contains(&share), "{side}: {share}");
+    }
+    for (side, at) in [("top", middle.top()), ("bottom", middle.bottom())] {
+        let length: f32 = dashes
+            .iter()
+            .filter(|[a, b]| on(a.y, at) && on(b.y, at))
+            .map(|[a, b]| a.distance(*b))
+            .sum();
+        let share = length / middle.width();
+        assert!((0.4..0.75).contains(&share), "{side}: {share}");
+    }
+    assert!(
+        dashes.iter().flatten().all(|point| rect.contains(*point)),
+        "{dashes:?} out of {rect:?}"
+    );
 }
 
 #[test]

@@ -3,8 +3,10 @@
 use std::sync::Arc;
 
 use egui::accesskit::Role;
+use egui::epaint::{RoundedRect, tessellator::path::rounded_rectangle};
 use egui::{
-    Color32, Galley, Id, Pos2, Rect, Sense, Stroke, StrokeKind, TextStyle, TextWrapMode, WidgetInfo, WidgetText, pos2,
+    Color32, Galley, Id, Pos2, Rect, Sense, Shape, Stroke, StrokeKind, TextStyle, TextWrapMode, WidgetInfo, WidgetText,
+    pos2,
 };
 use oh3_core::{BookingStatus, EntryLink, StudioColor};
 use rust_i18n::t;
@@ -121,8 +123,13 @@ fn paint_lines(ui: &egui::Ui, painter: &egui::Painter, block: &Block<'_>) {
 
 /// How much of the studio's colour the fill of a requested booking's entry has; the rest is the panel.
 const REQUESTED_OPACITY: f32 = 0.45;
-/// Width of the outline around a requested booking's entry.
-const REQUESTED_OUTLINE: f32 = 1.5;
+/// The same for a cancelled booking's entry, which only the booking's page shows.
+const CANCELLED_OPACITY: f32 = 0.6;
+/// Width of the outline around an entry of a requested or a cancelled booking.
+const OUTLINE: f32 = 1.5;
+/// Length of a dash of a cancelled booking's outline, and of the gap after it.
+const DASH: f32 = 5.0;
+const DASH_GAP: f32 = 4.0;
 /// Space between a status icon and the text beside it.
 const ICON_GAP: f32 = 4.0;
 
@@ -186,13 +193,20 @@ pub(crate) struct Look {
     fill: Color32,
     /// The colour of its text and its icon: readable on the fill and on the stripes.
     pub(crate) mark: Color32,
-    outline: Option<Color32>,
+    outline: Option<Outline>,
     striped: bool,
+}
+
+/// The outline inside an entry's edge.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Outline {
+    color: Color32,
+    dashed: bool,
 }
 
 impl Look {
     /// The look of an entry in a studio of `color`, of a `striped` type or not, whose booking has `status`: in the
-    /// studio's colour, or, as long as the booking is only requested, paler with an outline in that colour.
+    /// studio's colour, or, as long as the booking is only requested, paler with an outline in that colour, or with a dashed one once the booking is cancelled.
     pub(crate) fn new(
         color: StudioColor,
         striped: bool,
@@ -200,20 +214,29 @@ impl Look {
         visuals: &egui::Visuals,
     ) -> Look {
         let full = studio_colors::fill(color, visuals.dark_mode);
-        if status == Some(BookingStatus::Requested) {
-            return Look {
-                // Opaque, so it looks the same over the shaded hours.
-                fill: visuals.panel_fill.lerp_to_gamma(full, REQUESTED_OPACITY),
-                // The theme's strongest text: its normal one has too little contrast on most of the fills.
-                mark: visuals.strong_text_color(),
-                outline: Some(full),
-                striped,
-            };
-        }
+        let (opacity, dashed) = match status {
+            Some(BookingStatus::Requested) => (REQUESTED_OPACITY, false),
+            Some(BookingStatus::Cancelled) => (CANCELLED_OPACITY, true),
+            Some(BookingStatus::Confirmed | BookingStatus::Paid | BookingStatus::Done) | None => {
+                return Look {
+                    fill: full,
+                    mark: contrast_mark(full),
+                    outline: None,
+                    striped,
+                };
+            }
+        };
+        // Opaque, so it looks the same over the shaded hours.
+        let paler = visuals.panel_fill.lerp_to_gamma(full, opacity);
         Look {
-            fill: full,
-            mark: contrast_mark(full),
-            outline: None,
+            fill: paler,
+            mark: if dashed {
+                contrast_mark(paler)
+            } else {
+                // The theme's strongest text: its normal one has too little contrast on most of the fills.
+                visuals.strong_text_color()
+            },
+            outline: Some(Outline { color: full, dashed }),
             striped,
         }
     }
@@ -230,10 +253,24 @@ impl Look {
             }
         }
         if let Some(outline) = self.outline {
-            let stroke = Stroke::new(REQUESTED_OUTLINE, outline);
-            painter.rect_stroke(rect, BLOCK_CORNER, stroke, StrokeKind::Inside);
+            let stroke = Stroke::new(OUTLINE, outline.color);
+            if outline.dashed {
+                painter.extend(Shape::dashed_line(&dash_path(rect), stroke, DASH, DASH_GAP));
+            } else {
+                painter.rect_stroke(rect, BLOCK_CORNER, stroke, StrokeKind::Inside);
+            }
         }
     }
+}
+
+/// The way a dashed outline takes around a block `rect`, along its rounded corners and back to its start, in the middle of
+/// the outline's width.
+fn dash_path(rect: Rect) -> Vec<Pos2> {
+    let mut path = Vec::new();
+    let middle = RoundedRect::new(rect.shrink(OUTLINE / 2.0), BLOCK_CORNER - OUTLINE / 2.0);
+    rounded_rectangle(&mut path, middle);
+    path.extend(path.first().copied());
+    path
 }
 
 /// The text that tells an entry with the title `title` and the link `link` from others: the title, else its booking's,

@@ -172,12 +172,44 @@ fn an_entry_of_a_requested_booking_is_paler_with_an_outline_and_the_themes_text_
     for (visuals, fill, mark) in expected {
         let look = Look::new(StudioColor::Blue, striped, Some(BookingStatus::Requested), &visuals);
 
-        let outline = Some(studio_colors::fill(StudioColor::Blue, visuals.dark_mode));
+        let outline = Some(Outline {
+            color: studio_colors::fill(StudioColor::Blue, visuals.dark_mode),
+            dashed: false,
+        });
         assert_eq!(
             look,
             Look {
                 fill,
                 mark,
+                outline,
+                striped
+            }
+        );
+    }
+}
+
+// Where such an entry is drawn at all: on its booking's page.
+#[rstest]
+fn an_entry_of_a_cancelled_booking_has_60_percent_of_its_colour_and_a_dashed_outline(
+    #[values(true, false)] striped: bool,
+) {
+    // 60 % of the way from the panel (27 and 248) to the blue, per channel.
+    let expected = [
+        (egui::Visuals::dark(), Color32::from_rgb(17, 90, 164)),
+        (egui::Visuals::light(), Color32::from_rgb(99, 172, 252)),
+    ];
+    for (visuals, fill) in expected {
+        let look = Look::new(StudioColor::Blue, striped, Some(BookingStatus::Cancelled), &visuals);
+
+        let outline = Some(Outline {
+            color: studio_colors::fill(StudioColor::Blue, visuals.dark_mode),
+            dashed: true,
+        });
+        assert_eq!(
+            look,
+            Look {
+                fill,
+                mark: contrast_mark(fill),
                 outline,
                 striped
             }
@@ -191,8 +223,7 @@ fn every_other_entry_has_its_studios_full_colour_without_an_outline(
         None,
         Some(BookingStatus::Confirmed),
         Some(BookingStatus::Paid),
-        Some(BookingStatus::Done),
-        Some(BookingStatus::Cancelled)
+        Some(BookingStatus::Done)
     )]
     status: Option<BookingStatus>,
 ) {
@@ -213,7 +244,7 @@ fn every_other_entry_has_its_studios_full_colour_without_an_outline(
 fn the_text_of_every_look_reaches_the_contrast_for_small_text_on_its_fill_and_its_stripes() {
     for visuals in THEMES.map(|visuals| visuals()) {
         for color in StudioColor::ALL {
-            for status in [None, Some(BookingStatus::Requested)] {
+            for status in [None, Some(BookingStatus::Requested), Some(BookingStatus::Cancelled)] {
                 let look = Look::new(color, true, status, &visuals);
                 for under in [look.fill, stripe_color(look.fill, look.mark)] {
                     let ratio = studio_colors::contrast_ratio(look.mark, under);
@@ -252,4 +283,30 @@ fn no_stripe_lies_a_whole_step_past_the_bottom_right_corner() {
     let rect = Rect::from_min_max(pos2(0.0, 0.0), pos2(step + step, step));
 
     assert_eq!(stripes(rect, 8.0).len(), 4);
+}
+
+#[test]
+fn the_dashes_go_around_in_the_middle_of_the_outline_with_the_blocks_corners() {
+    let rect = Rect::from_min_max(pos2(10.0, 20.0), pos2(110.0, 60.0));
+
+    let path = dash_path(rect);
+
+    // Half the outline's 1.5 inside the edge; the corners of 4 are that much smaller there.
+    let middle = Rect::from_min_max(pos2(10.75, 20.75), pos2(109.25, 59.25));
+    let near = |a: f32, b: f32| (a - b).abs() < 1e-3;
+    let top: Vec<f32> = path
+        .iter()
+        .filter(|at| near(at.y, middle.top()))
+        .map(|at| at.x)
+        .collect();
+    let (first, last) = (
+        top.iter().copied().fold(f32::MAX, f32::min),
+        top.iter().copied().fold(f32::MIN, f32::max),
+    );
+    assert!(
+        near(first, middle.left() + 3.25) && near(last, middle.right() - 3.25),
+        "{top:?}"
+    );
+    assert!(path.iter().all(|at| middle.expand(1e-3).contains(*at)), "{path:?}");
+    assert_eq!(path.first(), path.last(), "not closed");
 }
