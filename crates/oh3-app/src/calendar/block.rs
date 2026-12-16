@@ -110,7 +110,7 @@ pub(crate) fn main_text(details: &BookingDetails) -> Option<&str> {
         .find(|text| !text.is_empty())
 }
 
-/// The block's accessible name: "<main text>, 10:00–12:00, <studio>" and ", <type>" when typed; without a main text,
+/// The block's accessible name: `<main text>, 10:00–12:00, <studio>`, and `, <type>` when typed; without a main text,
 /// "Termin" / "Booking".
 pub(crate) fn accessible_label(main: Option<&str>, time: &str, studio: &str, kind: Option<&str>) -> String {
     let text = main.map_or_else(|| t!("calendar.booking").into_owned(), str::to_owned);
