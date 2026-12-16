@@ -2,7 +2,7 @@
 
 use super::tests::{Fixture, harness, harness_sized, is_open};
 use super::*;
-use crate::test_support::{click_button, kind, press, type_id, type_name, type_text};
+use crate::test_support::{click_button, kind, press, save_is_disabled, type_id, type_name, type_text};
 use egui::accesskit::{Role, Toggled};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable};
@@ -27,13 +27,6 @@ fn new_sheet() -> Harness<'static, Fixture> {
 
 fn editing(n: u128, text: &str, striped: bool) -> Harness<'static, Fixture> {
     open_with(|d| d.open_edit_type(&kind(n, text, striped)))
-}
-
-fn save_is_disabled(harness: &Harness<'static, Fixture>) -> bool {
-    harness
-        .get_by_role_and_label(Role::Button, "Speichern")
-        .accesskit_node()
-        .is_disabled()
 }
 
 fn striped(harness: &Harness<'static, Fixture>) -> bool {

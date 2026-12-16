@@ -6,7 +6,7 @@ use super::flow_tests::*;
 use super::tests::*;
 use super::*;
 use crate::store::StoreCommand;
-use crate::test_support::click_button;
+use crate::test_support::{click_button, save_is_disabled};
 use egui::accesskit::Role;
 use egui_kittest::kittest::Queryable;
 use oh3_core::{Booking, BookingDetails, at};

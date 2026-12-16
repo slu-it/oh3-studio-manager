@@ -1,9 +1,10 @@
 //! A finger on the day and week grid: a swipe scrolls, a press held for 0.4 s drags, a tap clicks.
 
-use super::drag::{dragging, point, quarter, scroll_bar};
+use super::drag::{dragging, point, scroll_bar};
 use super::*;
 use crate::style::MIN_STUDIO_COLUMN;
 use crate::test_support::drag;
+use crate::test_support::quarter;
 use egui::{Event, PointerButton, TouchPhase};
 
 /// Length of a frame, in seconds.

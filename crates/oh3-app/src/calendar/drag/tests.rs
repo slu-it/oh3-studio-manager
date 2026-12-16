@@ -1,16 +1,12 @@
 //! Tests of the drag's arithmetic.
 
 use super::*;
+use crate::test_support::quarter;
 use jiff::civil::{Date, date};
 use oh3_core::{BookingDetails, StudioId, at};
 use rstest::rstest;
 
 const MONDAY: Date = date(2026, 12, 14);
-
-fn quarter(text: &str) -> Quarter {
-    let (hour, minute) = text.split_once(':').unwrap();
-    Quarter::from_hm(hour.parse().unwrap(), minute.parse().unwrap()).unwrap()
-}
 
 /// "HH:MM" as minutes since midnight.
 fn minutes(text: &str) -> f32 {

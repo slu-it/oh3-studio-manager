@@ -2,13 +2,11 @@
 
 use super::drag_support::{Target, centre, insertion_lines, move_to, pointer_button, press_and_move, three};
 use super::tests::{content_text, filled_in_content, theme};
-use crate::app::OH3App;
 use crate::studio_colors;
 use crate::style::HIGHLIGHT_INSET;
 use crate::style::SIDEBAR_WIDTH;
-use crate::test_support::{content_button, filled_circles};
+use crate::test_support::{content_button, cursor, filled_circles};
 use egui::Rect;
-use egui_kittest::Harness;
 use oh3_core::StudioColor;
 use rstest::rstest;
 
@@ -128,10 +126,6 @@ fn the_dragged_row_is_filled_and_its_name_and_dot_dimmed(#[case] which: egui::Th
     assert_eq!(dot_y(filled_circles(&harness, blue)).len(), 2, "A's and B's dots");
     pointer_button(&mut harness, to, false);
     assert_eq!(content_text(&harness, "C").color, normal, "after the drop");
-}
-
-fn cursor(harness: &Harness<'static, OH3App>) -> egui::CursorIcon {
-    harness.output().platform_output.cursor_icon
 }
 
 #[test]

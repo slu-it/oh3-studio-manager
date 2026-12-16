@@ -254,3 +254,22 @@ pub(crate) fn drag<S>(harness: &mut Harness<'static, S>, from: Pos2, to: Pos2) {
 pub(crate) fn centre(harness: &Harness<'static, OH3App>, label: &str) -> Pos2 {
     content_button(harness, label).rect().center()
 }
+
+/// The quarter "HH:MM" names.
+pub(crate) fn quarter(text: &str) -> oh3_core::Quarter {
+    let (hour, minute) = text.split_once(':').unwrap();
+    oh3_core::Quarter::from_hm(hour.parse().unwrap(), minute.parse().unwrap()).unwrap()
+}
+
+/// Whether the "Speichern" button of an open sheet is disabled.
+pub(crate) fn save_is_disabled<S>(harness: &Harness<'static, S>) -> bool {
+    harness
+        .get_by_role_and_label(Role::Button, "Speichern")
+        .accesskit_node()
+        .is_disabled()
+}
+
+/// The cursor icon the last frame asked for.
+pub(crate) fn cursor<S>(harness: &Harness<'static, S>) -> egui::CursorIcon {
+    harness.output().platform_output.cursor_icon
+}

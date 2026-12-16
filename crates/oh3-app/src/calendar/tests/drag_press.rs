@@ -1,8 +1,9 @@
 //! What a press in the day and week grid holds on to: the thing under the point pressed, wherever the pointer is when
 //! egui hands the press out (it hit-tests with the last position of a frame).
 
-use super::drag::{button, dragging, new_range, point, quarter, scroll_bar};
+use super::drag::{button, dragging, new_range, point, scroll_bar};
 use super::*;
+use crate::test_support::quarter;
 use crate::test_support::{move_to, pointer_button, press_and_move};
 use egui::Event;
 

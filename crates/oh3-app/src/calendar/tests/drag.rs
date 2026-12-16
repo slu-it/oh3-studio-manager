@@ -6,7 +6,7 @@ use super::booking_sheet::{expect, sheet};
 use super::grid::y_of;
 use super::*;
 use crate::app::OH3App;
-use crate::test_support::{click_sidebar, drag, move_to, pointer_button, press_and_move};
+use crate::test_support::{click_sidebar, drag, move_to, pointer_button, press_and_move, quarter};
 
 /// What has a calendar: the fixture and the app.
 pub(super) trait HasCalendar {
@@ -42,11 +42,6 @@ pub(super) fn scroll_bar<S: HasCalendar>(harness: &Harness<'static, S>) -> Pos2 
         harness.ctx.content_rect().right() - 12.0,
         point(harness, "So 20.12.", "15:00").y,
     )
-}
-
-pub(super) fn quarter(text: &str) -> Quarter {
-    let (hour, minute) = text.split_once(':').unwrap();
-    Quarter::from_hm(hour.parse().unwrap(), minute.parse().unwrap()).unwrap()
 }
 
 /// Whether anything is shown being dragged: a booking (its old place faded) or a selected range.

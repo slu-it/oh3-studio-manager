@@ -2,9 +2,10 @@
 //! meanwhile.
 
 use super::booking_sheet::{answer, week_watch};
-use super::drag::{button, dragging, point, quarter, scroll_bar};
+use super::drag::{button, dragging, point, scroll_bar};
 use super::drag_booking::app_showing;
 use super::*;
+use crate::test_support::quarter;
 use crate::test_support::{drag, move_to, pointer_button, press, press_and_move};
 
 fn shooting() -> Booking {

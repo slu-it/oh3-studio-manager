@@ -12,6 +12,10 @@ mod sheet;
 #[cfg(test)]
 mod sheet_color_tests;
 #[cfg(test)]
+mod sheet_layout_tests;
+#[cfg(test)]
+mod studio_sheet_tests;
+#[cfg(test)]
 mod tests;
 mod type_sheet;
 #[cfg(test)]

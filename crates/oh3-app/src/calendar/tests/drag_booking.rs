@@ -2,11 +2,12 @@
 
 use super::app::app;
 use super::booking_sheet::{answer, week_watch};
-use super::drag::{button, point, quarter};
+use super::drag::{button, point};
 use super::*;
 use crate::app::OH3App;
 use crate::store::{FakeWorker, StoreCommand, StoreEvent, Watch};
 use crate::test_support::{content_buttons, drag, filled_rects, pointer_button, press_and_move};
+use crate::test_support::{cursor, quarter};
 use oh3_core::NewBooking;
 
 fn booking_id(n: u128) -> BookingId {
@@ -357,10 +358,6 @@ fn a_drag_on_an_edge_sends_the_new_start_or_end_and_nothing_else(
     assert_eq!(worker.commands(), [update(range(TODAY, start, end))]);
     let label = format!("Shooting, {start}–{end}, B, Event");
     assert!(block_in(&harness, &label, "Mo 14.12."), "{label} not on Monday");
-}
-
-fn cursor<S>(harness: &Harness<'static, S>) -> egui::CursorIcon {
-    harness.output().platform_output.cursor_icon
 }
 
 #[test]

@@ -6,10 +6,10 @@ use rstest::rstest;
 use super::super::Dialogs;
 use super::super::tests::{Fixture, harness_with};
 use super::*;
-use crate::test_support::{coloured, id, kind, type_id};
+use crate::test_support::{coloured, id, kind, save_is_disabled, type_id};
 use egui::accesskit::Role;
 use egui_kittest::Harness;
-use egui_kittest::kittest::{NodeT as _, Queryable};
+use egui_kittest::kittest::Queryable;
 use jiff::civil::date;
 use oh3_core::{Booking, BookingDetails, RawDetails, StudioColor, at};
 
@@ -83,13 +83,6 @@ pub(super) fn type_into(harness: &mut Harness<'static, Fixture>, label: &str, te
     field.focus();
     field.type_text(text);
     harness.run();
-}
-
-pub(super) fn save_is_disabled(harness: &Harness<'static, Fixture>) -> bool {
-    harness
-        .get_by_role_and_label(Role::Button, "Speichern")
-        .accesskit_node()
-        .is_disabled()
 }
 
 /// The value shown by the dropdown labelled `label`.
