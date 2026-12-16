@@ -53,6 +53,8 @@ touch device.
   button, trailing icon buttons are 44 x 44 pt (pencil, trash in the destructive red; a row without a page of its own,
   like a booking type, has a plain-text name, no button), the last row is an add row with a plus in the accent colour
   (`visuals.hyperlink_color`).
+- **Table** (`widgets/table.rs`, see `ui-conventions.md`): a 44-pt header row over the list's card with its 48-pt rows,
+  pencil and trash; cells have 8 pt of padding left and right, the sort caret follows its title after 4 pt.
 - **Drag to reorder** (shared `widgets/ordered_list/drag.rs`): a row is moved only by its grip, six dots drawn
   like the row's pencil in a 44-pt-wide area at the row's right end, as tall as the row. The grip senses only drags
   (the drag starts on the press, no click delay; no Tab stop), so a press elsewhere in the row stays a tap and, on a

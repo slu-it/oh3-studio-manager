@@ -22,6 +22,27 @@
   reports role, label and selected state with `Response::widget_info`.
 - Pages start with `pages::header` (title left, actions right).
 
+## Tables
+- `widgets/table.rs` shows records with several fields that the user searches and sorts (customers, bookings), up to
+  many thousand rows: only the rows in view and two above and below are drawn. `widgets/ordered_list.rs` is for a short
+  list in an order the user sets by dragging, one name per row (studios, entry types).
+- The caller sorts and filters. The table reports the order a title asks for (`Outcome::sort`) and the row to open, edit
+  or delete (`Outcome::action`, by its index in this frame). `key`, `cell` and `labels` are called only for rows drawn,
+  so keep them cheap.
+- `key` gives a row's record, as its id does (`CustomerId`), never the index: when the list changes between press and
+  release, the click still means the record pressed, and the keyboard focus stays with its record.
+- Columns: `Width::Fixed` for texts of a known length (date, phone), `Width::Share` for names and the like. A width holds
+  the cells' padding, 8 pt on each side. The table never scrolls sideways: in a narrow window the column with the highest
+  `rank` is dropped first, the later one on a tie. Rank 0, what tells the rows apart, is never dropped.
+- Each table has its own `id`: its scroll position is kept by it while another page is shown. A new order or a new
+  `listing` starts at the top. `listing` is `list_row::hashed` of everything that picks the records: search text, filters,
+  period. When only the number of rows changes (a record was added or deleted), the position stays.
+- Screen readers: a row is one button named by the cells shown, an icon by its `name`; a sorted title says its direction.
+  Name the pencil and the trash with the record ("Edit Anna Weber"). Rows out of view are not in the accessibility tree,
+  nor are dropped columns.
+- Known limits: a row that leaves the rows drawn (scrolled away with the wheel, or moved by a new order or filter) loses
+  the keyboard focus. While the column the rows are sorted by is dropped, nothing shows the order.
+
 ## Long-running work
 - Blocking I/O and heavy work never run in `ui()`. Run them on a worker thread and send results back via a
   channel, then `ctx.request_repaint()`.

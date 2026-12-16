@@ -10,7 +10,7 @@ Grep this file for your task's words; open only matching docs. Row format:
 | [Architecture](architecture.md) | Crates, dependency direction, public surface, external dependencies with reasons | crates, workspace, dependencies, layering, pub | ADR 0002 |
 | [Testing](testing.md) | Test kinds, running subsets, choosing the level, fakes, portability, running the real app | tests, nextest, kittest, xvfb, portability, fakes, ui tests | ADR 0006 |
 | [Safety](safety.md) | Rules protecting the studio's data: files, DB, destructive actions, commands, network, secrets | data loss, database, schema, network, secrets, delete | ADR 0003 |
-| [UI conventions](ui-conventions.md) | Strings and i18n keys, theme colours, touch-ready sizes and icons, long-running work, where state is stored | ui, egui, i18n, strings, theme, dark, threads, touch, icons, sizes | ADR 0005, ADR 0009 |
+| [UI conventions](ui-conventions.md) | Strings and i18n keys, theme colours, touch-ready sizes and icons, tables, long-running work, where state is stored | ui, egui, i18n, strings, theme, dark, threads, touch, icons, sizes, table, sort | ADR 0005, ADR 0009 |
 | [Process lessons](process-lessons.md) | Incidents behind the agent-workflow rules, for humans | process, incidents, lessons, hooks, rules | ADR 0001 |
 | [Releasing](releasing.md) | Master builds, making a tagged release, first start of the unsigned macOS build, data folders | release, tag, version, dmg, gatekeeper, unsigned, packaging, ci artifacts | ADR 0007 |
 
