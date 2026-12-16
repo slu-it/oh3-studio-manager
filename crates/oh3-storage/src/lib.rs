@@ -1,9 +1,9 @@
 //! Data directory resolution and the SQLite database of OH3 Studio Manager.
 
-mod booking_types;
-mod bookings;
 mod data_dir;
 mod database;
+mod entries;
+mod entry_types;
 mod error;
 mod migrations;
 mod studios;

@@ -268,7 +268,7 @@ fn a_label_of_a_row_that_does_not_open_is_no_button() {
     assert_eq!(harness.state().outcome.action, None);
 }
 
-// Measured in the real app: a hover-only label took egui's non-interactive text colour, so the booking type names
+// Measured in the real app: a hover-only label took egui's non-interactive text colour, so the entry type names
 // looked weaker than the studio names.
 #[test]
 fn a_label_that_does_not_open_has_the_resting_colour_of_one_that_does() {

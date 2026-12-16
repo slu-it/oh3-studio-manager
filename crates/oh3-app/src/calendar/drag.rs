@@ -3,7 +3,7 @@
 
 use egui::{CursorIcon, Event, InputState, Key, PointerButton, Pos2, Rangef, TouchPhase};
 use jiff::civil::Date;
-use oh3_core::{Booking, BookingDraft, BookingId, Quarter, TimeRange, floor_quarter, snap};
+use oh3_core::{CalendarEntry, EntryDraft, EntryId, Quarter, TimeRange, floor_quarter, snap};
 
 use super::grid::{Column, LAST_START_MINUTES};
 use crate::style::RESIZE_HANDLE;
@@ -27,28 +27,28 @@ pub(crate) struct Press {
 }
 
 /// What lay under the pointer when it was pressed. Decided in that frame and kept: until the pointer has moved far
-/// enough for a drag, the content may scroll and the bookings may change, and egui gives the press to whatever is under
+/// enough for a drag, the content may scroll and the entries may change, and egui gives the press to whatever is under
 /// the pointer at the end of a frame.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) enum Pressed {
     /// A quarter of a column's empty space.
     Slot(Column, Quarter),
-    /// A booking's block.
-    Booking {
-        id: BookingId,
+    /// An entry's block.
+    Entry {
+        id: EntryId,
         time: TimeRange,
-        /// The drag it starts; `None` when the booking cannot be dragged.
+        /// The drag it starts; `None` when the entry cannot be dragged.
         drag: Option<Drag>,
     },
 }
 
 impl Pressed {
-    /// The drag it starts with the `bookings` there are now: none when its booking is gone or has another time.
-    pub(crate) fn drag(self, bookings: &[Booking]) -> Option<Drag> {
+    /// The drag it starts with the `entries` there are now: none when its entry is gone or has another time.
+    pub(crate) fn drag(self, entries: &[CalendarEntry]) -> Option<Drag> {
         match self {
             Pressed::Slot(column, pressed) => Some(Drag::Select { column, pressed }),
-            Pressed::Booking { id, time, drag } => {
-                drag.filter(|_| bookings.iter().any(|booking| booking.id == id && booking.time == time))
+            Pressed::Entry { id, time, drag } => {
+                drag.filter(|_| entries.iter().any(|entry| entry.id == id && entry.time == time))
             }
         }
     }
@@ -123,13 +123,13 @@ impl Press {
 /// A drag in progress.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) enum Drag {
-    /// From the quarter pressed on the empty space of `column`: the range for a new booking.
+    /// From the quarter pressed on the empty space of `column`: the range for a new entry.
     Select { column: Column, pressed: Quarter },
-    /// A booking to another time or day, its duration kept.
+    /// An entry to another time or day, its duration kept.
     Move(Held),
-    /// A booking's start, its end kept.
+    /// An entry's start, its end kept.
     ResizeStart(Held),
-    /// A booking's end, its start kept.
+    /// An entry's end, its start kept.
     ResizeEnd(Held),
 }
 
@@ -138,7 +138,7 @@ pub(crate) enum Drag {
 pub(crate) enum Part {
     /// The handle at the top: the start.
     Start,
-    /// Between the handles: the whole booking.
+    /// Between the handles: the whole entry.
     Middle,
     /// The handle at the bottom: the end.
     End,
@@ -159,10 +159,10 @@ pub(crate) fn part_at(block: Rangef, y: f32) -> Option<Part> {
     })
 }
 
-/// The booking a drag holds, as it was when pressed.
+/// The entry a drag holds, as it was when pressed.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct Held {
-    pub(crate) id: BookingId,
+    pub(crate) id: EntryId,
     /// The column its block is in.
     pub(crate) column: Column,
     pub(crate) start: Quarter,
@@ -171,33 +171,30 @@ pub(crate) struct Held {
     pub(crate) grab: f32,
 }
 
-/// Whether `booking` can be dragged: only a time the booking sheet can show exactly can be given another start or end
+/// Whether `entry` can be dragged: only a time the entry sheet can show exactly can be given another start or end
 /// in quarter hours, so not one off the 15-minute grid or across midnight (ADR 0013).
-pub(crate) fn is_draggable(booking: &Booking) -> bool {
-    exact_time(booking, &BookingDraft::from_booking(booking)) == Some(booking.time)
+pub(crate) fn is_draggable(entry: &CalendarEntry) -> bool {
+    exact_time(entry, &EntryDraft::from_entry(entry)) == Some(entry.time)
 }
 
-/// The time of `draft`, a draft of `booking`, if the sheet shows exactly that day, start and end for it: not when one
+/// The time of `draft`, a draft of `entry`, if the sheet shows exactly that day, start and end for it: not when one
 /// of them lies in the spring-forward gap, which the clock skips.
-fn exact_time(booking: &Booking, draft: &BookingDraft) -> Option<TimeRange> {
+fn exact_time(entry: &CalendarEntry, draft: &EntryDraft) -> Option<TimeRange> {
     let time = draft.time().ok()?;
-    let stored = Booking {
-        time,
-        ..booking.clone()
-    };
-    (BookingDraft::from_booking(&stored) == *draft).then_some(time)
+    let stored = CalendarEntry { time, ..entry.clone() };
+    (EntryDraft::from_entry(&stored) == *draft).then_some(time)
 }
 
-/// The time `booking` gets from `start` to `end` on `date`; `None` when that is the time it has, or when that day has
+/// The time `entry` gets from `start` to `end` on `date`; `None` when that is the time it has, or when that day has
 /// no such time ([`exact_time`]).
-pub(crate) fn new_time(booking: &Booking, date: Date, start: Quarter, end: Quarter) -> Option<TimeRange> {
-    let draft = BookingDraft {
+pub(crate) fn new_time(entry: &CalendarEntry, date: Date, start: Quarter, end: Quarter) -> Option<TimeRange> {
+    let draft = EntryDraft {
         date,
         start,
         end,
-        ..BookingDraft::from_booking(booking)
+        ..EntryDraft::from_entry(entry)
     };
-    exact_time(booking, &draft).filter(|time| *time != booking.time)
+    exact_time(entry, &draft).filter(|time| *time != entry.time)
 }
 
 /// What a drag stands for at a place of the pointer: from `start` to `end` in column `column`.
@@ -209,17 +206,17 @@ pub(crate) struct Target {
 }
 
 impl Drag {
-    /// The drag that a press on `part` of the block of `booking` in `column`, at `pressed` minutes since midnight,
+    /// The drag that a press on `part` of the block of `entry` in `column`, at `pressed` minutes since midnight,
     /// starts; `None` when it cannot be dragged.
-    pub(crate) fn of_booking(booking: &Booking, column: Column, part: Part, pressed: f32) -> Option<Drag> {
-        let draft = BookingDraft::from_booking(booking);
+    pub(crate) fn of_entry(entry: &CalendarEntry, column: Column, part: Part, pressed: f32) -> Option<Drag> {
+        let draft = EntryDraft::from_entry(entry);
         let (kind, edge): (fn(Held) -> Drag, _) = match part {
             Part::Middle => (Drag::Move, draft.start),
             Part::Start => (Drag::ResizeStart, draft.start),
             Part::End => (Drag::ResizeEnd, draft.end),
         };
-        is_draggable(booking).then_some(kind(Held {
-            id: booking.id,
+        is_draggable(entry).then_some(kind(Held {
+            id: entry.id,
             column,
             start: draft.start,
             end: draft.end,
@@ -227,8 +224,8 @@ impl Drag {
         }))
     }
 
-    /// The booking dragged; `None` for a selection.
-    pub(crate) fn booking(&self) -> Option<BookingId> {
+    /// The entry dragged; `None` for a selection.
+    pub(crate) fn entry(&self) -> Option<EntryId> {
         match self {
             Drag::Select { .. } => None,
             Drag::Move(held) | Drag::ResizeStart(held) | Drag::ResizeEnd(held) => Some(held.id),

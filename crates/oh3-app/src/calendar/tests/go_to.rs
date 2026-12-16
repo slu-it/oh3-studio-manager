@@ -91,9 +91,9 @@ fn a_click_outside_the_picker_only_closes_it_whatever_is_under_the_pointer(
 ) {
     let mut fixture = Fixture::new().mode(mode);
     // On Wednesday of the last week: below the picker in the Month view.
-    fixture.bookings = vec![
-        booking(1, 1, date(2026, 12, 20), "17:00", "18:00", "Shooting", None),
-        booking(2, 1, date(2026, 12, 30), "14:00", "16:00", "Later", None),
+    fixture.entries = vec![
+        entry(1, 1, date(2026, 12, 20), "17:00", "18:00", "Shooting", None),
+        entry(2, 1, date(2026, 12, 30), "14:00", "16:00", "Later", None),
     ];
     let mut harness = fixture.harness("de");
     click(&mut harness, range);

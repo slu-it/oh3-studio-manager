@@ -1,0 +1,90 @@
+//! What Save does, how the end follows the start, and which entries the draft overlaps: the sheet's rules without
+//! its widgets.
+
+use jiff::civil::Date;
+use oh3_core::{CalendarEntry, DraftErrors, EntryDraft, EntryId, NewEntry, Quarter, TimeRange, overlapping};
+use rust_i18n::t;
+
+use super::EntrySheet;
+use crate::calendar::{block, format};
+
+/// What pressing Save (or Enter) does.
+#[derive(Debug, Clone, PartialEq)]
+pub(super) enum Outcome {
+    /// The draft is not valid; Save is disabled.
+    Invalid,
+    /// Editing, and nothing changed: close without a command.
+    Unchanged,
+    /// Save this entry: add it, or replace the one being edited.
+    Send(Box<NewEntry>),
+}
+
+/// The outcome of saving the draft that checked to `checked`, as an edit of `editing` (`unchanged`: the draft is what
+/// the sheet opened with) or as a new entry.
+pub(super) fn outcome(editing: Option<EntryId>, checked: Result<NewEntry, DraftErrors>, unchanged: bool) -> Outcome {
+    let Ok(new) = checked else {
+        return Outcome::Invalid;
+    };
+    if editing.is_some() && unchanged {
+        Outcome::Unchanged
+    } else {
+        Outcome::Send(Box::new(new))
+    }
+}
+
+/// The end after the start moved from `start` to `moved`: the duration stays, capped at 24:00. An end that was not
+/// after the start stays where it is.
+pub(super) fn end_after_moving_start(start: Quarter, end: Quarter, moved: Quarter) -> Quarter {
+    if end.index() <= start.index() {
+        return end;
+    }
+    let duration = end.index() - start.index();
+    Quarter::new(moved.index().saturating_add(duration)).unwrap_or(Quarter::END_OF_DAY)
+}
+
+/// The entries of the draft's studio sharing time with it (`kept`, the stored time, instead of the draft's), leaving
+/// out `editing`; none while the draft has no studio or no valid time.
+pub(super) fn overlaps<'a>(
+    editing: Option<EntryId>,
+    draft: &EntryDraft,
+    kept: Option<TimeRange>,
+    entries: &'a [CalendarEntry],
+) -> Vec<&'a CalendarEntry> {
+    let time = kept.map_or_else(|| draft.time(), Ok);
+    let (Some(studio), Ok(time)) = (draft.studio, time) else {
+        return Vec::new();
+    };
+    overlapping(&time, studio, editing, entries)
+}
+
+/// "10:00–12:00 Title" for the warning: the entry's part of `day`; the title, else the customer, else "Entry".
+pub(super) fn overlap_line(entry: &CalendarEntry, day: Date) -> String {
+    let (start, end) = oh3_core::clip_to_day(&entry.time, day).unwrap_or((0, 0));
+    let text = block::main_text(&entry.details).map_or_else(|| t!("calendar.entry").into_owned(), str::to_owned);
+    format!("{} {text}", format::time_span(start, end))
+}
+
+/// What Delete asks the dialogs to confirm: the entry as it was when the sheet opened.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(in crate::dialogs) struct DeleteRequest {
+    pub(in crate::dialogs) id: EntryId,
+    /// The title, else the customer's name, else the time range.
+    pub(in crate::dialogs) label: String,
+    pub(in crate::dialogs) date: Date,
+}
+
+impl EntrySheet {
+    pub(super) fn delete_request(&self, id: EntryId) -> DeleteRequest {
+        let details = &self.initial.details;
+        let label = [&details.title, &details.customer_name]
+            .into_iter()
+            .find(|text| !text.is_empty())
+            .cloned()
+            .unwrap_or_else(|| format::time_span(self.initial.start.minutes(), self.initial.end.minutes()));
+        DeleteRequest {
+            id,
+            label,
+            date: self.initial.date,
+        }
+    }
+}

@@ -8,7 +8,7 @@ use egui::Pos2;
 use egui::accesskit::Role;
 use egui_kittest::kittest::{NodeT as _, Queryable};
 use egui_kittest::{Harness, Node};
-use oh3_core::{BookingType, BookingTypeId, Studio, StudioId, StudioName, TypeName};
+use oh3_core::{EntryType, EntryTypeId, Studio, StudioId, StudioName, TypeName};
 
 /// A valid studio name.
 pub(crate) fn name(text: &str) -> StudioName {
@@ -29,19 +29,19 @@ pub(crate) fn studio(n: u128, text: &str) -> Studio {
     }
 }
 
-/// A fixed booking type id made from a small number.
-pub(crate) fn type_id(n: u128) -> BookingTypeId {
-    BookingTypeId(uuid::Uuid::from_u128(n))
+/// A fixed entry type id made from a small number.
+pub(crate) fn type_id(n: u128) -> EntryTypeId {
+    EntryTypeId(uuid::Uuid::from_u128(n))
 }
 
-/// A valid booking type name.
+/// A valid entry type name.
 pub(crate) fn type_name(text: &str) -> TypeName {
     TypeName::parse(text).unwrap()
 }
 
-/// A booking type with the fixed id `n`, a valid `name`, striped or not.
-pub(crate) fn kind(n: u128, text: &str, striped: bool) -> BookingType {
-    BookingType {
+/// An entry type with the fixed id `n`, a valid `name`, striped or not.
+pub(crate) fn kind(n: u128, text: &str, striped: bool) -> EntryType {
+    EntryType {
         id: type_id(n),
         name: type_name(text),
         striped,
@@ -123,7 +123,7 @@ pub(crate) fn harness_with(locale: &str, studios: Vec<Studio>) -> (Harness<'stat
     let mut harness = test_harness(app);
     worker.emit(StoreEvent::Studios(studios));
     harness.run();
-    // The Overview's calendar asked for its week's bookings; tests count only the commands they cause.
+    // The Overview's calendar asked for its week's entries; tests count only the commands they cause.
     worker.commands();
     (harness, worker)
 }

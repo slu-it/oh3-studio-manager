@@ -1,4 +1,4 @@
-//! The Overview's studio filter: a row of chips, one per studio, that show or hide the studio's bookings.
+//! The Overview's studio filter: a row of chips, one per studio, that show or hide the studio's entries.
 
 use std::collections::HashSet;
 

@@ -1,8 +1,8 @@
-//! One booking block: its text, its stripes, how a screen reader names it, and painting it as a button of its own.
+//! One entry block: its text, its stripes, how a screen reader names it, and painting it as a button of its own.
 
 use egui::accesskit::Role;
 use egui::{Color32, Id, Pos2, Rect, Sense, Stroke, StrokeKind, TextStyle, TextWrapMode, WidgetInfo, WidgetText, pos2};
-use oh3_core::BookingDetails;
+use oh3_core::EntryDetails;
 use rust_i18n::t;
 
 use crate::studio_colors::contrast_mark;
@@ -11,7 +11,7 @@ use crate::style::{BLOCK_CORNER, FADED_OPACITY, STRIPE_SPACING, STRIPE_WIDTH};
 /// Space between a block's edges and its text.
 pub(crate) const TEXT_PADDING: egui::Vec2 = egui::vec2(4.0, 2.0);
 
-/// One booking's block as the grid places it.
+/// One entry's block as the grid places it.
 #[derive(Debug)]
 pub(crate) struct Block<'a> {
     /// Where it goes on the screen.
@@ -28,7 +28,7 @@ pub(crate) struct Block<'a> {
     pub(crate) time: String,
     /// Its studio's name.
     pub(crate) studio: &'a str,
-    /// Whether its booking is being dragged: the block is its old place.
+    /// Whether its entry is being dragged: the block is its old place.
     pub(crate) faded: bool,
 }
 
@@ -104,16 +104,16 @@ pub(crate) fn paint_fill(painter: &egui::Painter, rect: Rect, fill: Color32, str
 }
 
 /// The text a block shows below its type: the title, else the customer's name, else nothing.
-pub(crate) fn main_text(details: &BookingDetails) -> Option<&str> {
+pub(crate) fn main_text(details: &EntryDetails) -> Option<&str> {
     [details.title(), details.customer_name()]
         .into_iter()
         .find(|text| !text.is_empty())
 }
 
 /// The block's accessible name: `<main text>, 10:00–12:00, <studio>`, and `, <type>` when typed; without a main text,
-/// "Termin" / "Booking".
+/// "Termin" / "Entry".
 pub(crate) fn accessible_label(main: Option<&str>, time: &str, studio: &str, kind: Option<&str>) -> String {
-    let text = main.map_or_else(|| t!("calendar.booking").into_owned(), str::to_owned);
+    let text = main.map_or_else(|| t!("calendar.entry").into_owned(), str::to_owned);
     let label = if let Some(kind) = kind {
         t!(
             "calendar.block_typed",

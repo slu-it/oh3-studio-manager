@@ -1,4 +1,4 @@
-//! The booking blocks: where they go, how they look and what a click on one reports.
+//! The entry blocks: where they go, how they look and what a click on one reports.
 
 use super::grid::y_of;
 use super::*;
@@ -15,10 +15,10 @@ fn dark(harness: &Harness<'static, Fixture>) -> bool {
 }
 
 #[test]
-fn a_booking_is_a_button_in_its_days_column_from_its_start_to_its_end() {
+fn an_entry_is_a_button_in_its_days_column_from_its_start_to_its_end() {
     let wednesday = date(2026, 12, 16);
     let harness = Fixture::new()
-        .bookings(vec![booking(1, 1, wednesday, "10:00", "12:00", "Shooting", Some(1))])
+        .entries(vec![entry(1, 1, wednesday, "10:00", "12:00", "Shooting", Some(1))])
         .harness("de");
     let column = rect_of(&harness, Role::Label, "Mi 16.12.");
     let state = &harness.state().state;
@@ -35,11 +35,11 @@ fn a_booking_is_a_button_in_its_days_column_from_its_start_to_its_end() {
 }
 
 #[test]
-fn two_overlapping_bookings_sit_side_by_side_at_half_width() {
+fn two_overlapping_entries_sit_side_by_side_at_half_width() {
     let harness = Fixture::new()
-        .bookings(vec![
-            booking(1, 1, TODAY, "10:00", "12:00", "First", None),
-            booking(2, 2, TODAY, "11:00", "13:00", "Second", None),
+        .entries(vec![
+            entry(1, 1, TODAY, "10:00", "12:00", "First", None),
+            entry(2, 2, TODAY, "11:00", "13:00", "Second", None),
         ])
         .harness("de");
     let column = rect_of(&harness, Role::Label, "Mo 14.12.");
@@ -54,11 +54,11 @@ fn two_overlapping_bookings_sit_side_by_side_at_half_width() {
 }
 
 #[test]
-fn a_bookings_fill_is_its_studios_colour_with_round_corners() {
+fn an_entry_fill_is_its_studios_colour_with_round_corners() {
     let harness = Fixture::new()
-        .bookings(vec![
-            booking(1, 1, TODAY, "10:00", "12:00", "First", None),
-            booking(2, 2, TODAY, "13:00", "14:00", "Second", None),
+        .entries(vec![
+            entry(1, 1, TODAY, "10:00", "12:00", "First", None),
+            entry(2, 2, TODAY, "13:00", "14:00", "Second", None),
         ])
         .harness("de");
 
@@ -81,7 +81,7 @@ const LONG_TITLE: &str = "Illi, Lili, Lilli, Ilil, Lill, Illi, Lili, Lilli, Ilil
 #[test]
 fn a_blocks_lines_are_its_type_its_text_and_its_time_in_the_mark_colour() {
     let harness = Fixture::new()
-        .bookings(vec![booking(1, 1, TODAY, "10:00", "13:00", LONG_TITLE, Some(1))])
+        .entries(vec![entry(1, 1, TODAY, "10:00", "13:00", LONG_TITLE, Some(1))])
         .harness("de");
     let rect = block(&harness, &format!("{LONG_TITLE}, 10:00–13:00, A, Event"));
     let mark = contrast_mark(fill(StudioColor::Blue, dark(&harness)));
@@ -102,26 +102,26 @@ fn a_blocks_lines_are_its_type_its_text_and_its_time_in_the_mark_colour() {
 
 #[test]
 fn an_untyped_untitled_block_shows_the_customer_or_nothing() {
-    let mut anna = booking(1, 1, TODAY, "10:00", "13:00", "", None);
-    anna.details = BookingDetails::parse(&RawDetails {
+    let mut anna = entry(1, 1, TODAY, "10:00", "13:00", "", None);
+    anna.details = EntryDetails::parse(&RawDetails {
         customer_name: "Anna".to_owned(),
         ..RawDetails::default()
     })
     .unwrap();
     let harness = Fixture::new()
-        .bookings(vec![anna, booking(2, 2, TODAY, "14:00", "17:00", "", Some(99))])
+        .entries(vec![anna, entry(2, 2, TODAY, "14:00", "17:00", "", Some(99))])
         .harness("en");
 
     painted_one(&harness, "Anna");
-    // The unknown type 99 shows no type line; without a text the name says "Booking".
-    block(&harness, "Booking, 14:00–17:00, B");
+    // The unknown type 99 shows no type line; without a text the name says "Entry".
+    block(&harness, "Entry, 14:00–17:00, B");
     assert_eq!(painted(&harness, "14:00–17:00").len(), 1);
 }
 
 #[test]
 fn a_short_block_shows_only_what_fits_inside_it() {
     let harness = Fixture::new()
-        .bookings(vec![booking(1, 1, TODAY, "10:00", "10:15", "Shooting", Some(1))])
+        .entries(vec![entry(1, 1, TODAY, "10:00", "10:15", "Shooting", Some(1))])
         .harness("de");
     let rect = block(&harness, "Shooting, 10:00–10:15, A, Event");
 
@@ -137,9 +137,9 @@ fn a_short_block_shows_only_what_fits_inside_it() {
 #[case::fits(1.0, true)]
 #[case::only_without_the_bottom_padding(-1.0, false)]
 fn the_time_shows_only_when_it_fits_above_the_bottom_padding(#[case] room: f32, #[case] shown: bool) {
-    let shooting = || vec![booking(1, 1, TODAY, "10:00", "11:00", "Shooting", None)];
+    let shooting = || vec![entry(1, 1, TODAY, "10:00", "11:00", "Shooting", None)];
     // Few hours in view: the blocks are tall enough for their time whatever room the toolbar and chips leave.
-    let tall = Fixture::new().span(6.0).bookings(shooting()).harness("de");
+    let tall = Fixture::new().span(6.0).entries(shooting()).harness("de");
     let title = painted_one(&tall, "Shooting").0.height();
     let time = painted_one(&tall, "10:00–11:00").0.height();
     let body = tall.state().state.hour_height() * 6.0;
@@ -149,7 +149,7 @@ fn the_time_shows_only_when_it_fits_above_the_bottom_padding(#[case] room: f32, 
 
     let harness = Fixture::new()
         .span(body / hour_height)
-        .bookings(shooting())
+        .entries(shooting())
         .harness("de");
 
     let rect = block(&harness, "Shooting, 10:00–11:00, A");
@@ -158,12 +158,12 @@ fn the_time_shows_only_when_it_fits_above_the_bottom_padding(#[case] room: f32, 
 }
 
 #[test]
-fn a_booking_across_midnight_is_a_block_in_each_days_column_up_to_and_from_midnight() {
+fn an_entry_across_midnight_is_a_block_in_each_days_column_up_to_and_from_midnight() {
     let tuesday = date(2026, 12, 15);
     // The whole day in view, so both parts' buttons are on screen.
     let harness = Fixture::new()
         .span(24.0)
-        .bookings(vec![booking_between(
+        .entries(vec![entry_between(
             1,
             1,
             (TODAY, "22:00"),
@@ -201,11 +201,11 @@ fn a_booking_across_midnight_is_a_block_in_each_days_column_up_to_and_from_midni
 }
 
 #[test]
-fn a_booking_from_the_week_before_shows_only_its_part_in_this_week() {
+fn an_entry_from_the_week_before_shows_only_its_part_in_this_week() {
     let sunday_before = date(2026, 12, 13);
     let harness = Fixture::new()
         .span(24.0)
-        .bookings(vec![booking_between(
+        .entries(vec![entry_between(
             1,
             1,
             (sunday_before, "22:00"),
@@ -252,25 +252,25 @@ fn tab_to(harness: &mut Harness<'static, Fixture>, label: &str) {
 #[case::screen_reader(|harness: &mut Harness<'static, Fixture>, label: &str| {
     harness.get_by_role_and_label(Role::Button, label).click_accesskit();
 })]
-fn a_block_opens_its_booking_without_a_pointer(#[case] activate: fn(&mut Harness<'static, Fixture>, &str)) {
+fn a_block_opens_its_entry_without_a_pointer(#[case] activate: fn(&mut Harness<'static, Fixture>, &str)) {
     let mut harness = Fixture::new()
-        .bookings(vec![
-            booking(1, 1, TODAY, "10:00", "12:00", "Erster", None),
-            booking(2, 1, TODAY, "14:00", "16:00", "Zweiter", None),
+        .entries(vec![
+            entry(1, 1, TODAY, "10:00", "12:00", "Erster", None),
+            entry(2, 1, TODAY, "14:00", "16:00", "Zweiter", None),
         ])
         .harness("de");
 
     activate(&mut harness, "Zweiter, 14:00–16:00, A");
     harness.run();
 
-    let second = BookingId(uuid::Uuid::from_u128(2));
-    assert_eq!(harness.state().actions, [CalendarAction::OpenBooking(second)]);
+    let second = EntryId(uuid::Uuid::from_u128(2));
+    assert_eq!(harness.state().actions, [CalendarAction::OpenEntry(second)]);
 }
 
 #[test]
 fn tabbing_to_a_block_above_the_view_scrolls_it_below_the_header_and_outlines_it() {
     let mut harness = Fixture::new()
-        .bookings(vec![booking(1, 1, TODAY, "07:00", "08:00", "Early", None)])
+        .entries(vec![entry(1, 1, TODAY, "07:00", "08:00", "Early", None)])
         .harness("de");
     let monday = rect_of(&harness, Role::Label, "Mo 14.12.");
     let at_nine = harness.state().state.offset();
@@ -304,7 +304,7 @@ fn tabbing_to_a_block_under_the_time_axis_scrolls_it_right_of_the_axis() {
     let mut harness = Fixture::new()
         .mode(CalendarMode::Day)
         .studios(studios)
-        .bookings(vec![booking(1, 1, TODAY, "10:00", "11:00", "Early", None)])
+        .entries(vec![entry(1, 1, TODAY, "10:00", "11:00", "Early", None)])
         .harness("de");
     let first = rect_of(&harness, Role::Label, "S1");
     // Sideways until S1's column is under the axis.
@@ -334,7 +334,7 @@ fn tabbing_to_a_block_under_the_time_axis_scrolls_it_right_of_the_axis() {
 fn a_focused_block_lets_the_wheel_scroll_it_out_of_view() {
     // Late in the day: in view at the 09:00 offset, out of it near midnight.
     let mut harness = Fixture::new()
-        .bookings(vec![booking(1, 1, TODAY, "22:00", "23:00", "Late", None)])
+        .entries(vec![entry(1, 1, TODAY, "22:00", "23:00", "Late", None)])
         .harness("de");
     tab_to(&mut harness, "Late, 22:00–23:00, A");
     let before = harness.state().state.offset();
@@ -352,7 +352,7 @@ fn a_focused_block_lets_the_wheel_scroll_it_out_of_view() {
 #[test]
 fn a_striped_type_paints_stripes_clipped_inside_the_rounded_block() {
     let harness = Fixture::new()
-        .bookings(vec![booking(1, 1, TODAY, "10:00", "12:00", "Closed", Some(2))])
+        .entries(vec![entry(1, 1, TODAY, "10:00", "12:00", "Closed", Some(2))])
         .harness("de");
     let rect = block(&harness, "Closed, 10:00–12:00, A, Blockiert");
     let blue = fill(StudioColor::Blue, dark(&harness));
@@ -380,7 +380,7 @@ fn a_striped_type_paints_stripes_clipped_inside_the_rounded_block() {
 #[test]
 fn an_unstriped_type_paints_no_stripes() {
     let harness = Fixture::new()
-        .bookings(vec![booking(1, 1, TODAY, "10:00", "12:00", "Shooting", Some(1))])
+        .entries(vec![entry(1, 1, TODAY, "10:00", "12:00", "Shooting", Some(1))])
         .harness("de");
 
     let segments = crate::test_support::shapes(&harness)
@@ -392,27 +392,27 @@ fn an_unstriped_type_paints_no_stripes() {
 }
 
 #[test]
-fn a_booking_of_an_unknown_studio_is_not_drawn() {
+fn an_entry_of_an_unknown_studio_is_not_drawn() {
     let harness = Fixture::new()
-        .bookings(vec![
-            booking(1, 1, TODAY, "10:00", "12:00", "Known", None),
-            booking(2, 9, TODAY, "10:00", "12:00", "Unknown", None),
+        .entries(vec![
+            entry(1, 1, TODAY, "10:00", "12:00", "Known", None),
+            entry(2, 9, TODAY, "10:00", "12:00", "Unknown", None),
         ])
         .harness("de");
 
-    // Alone in its column: the unknown studio's booking takes no lane either.
+    // Alone in its column: the unknown studio's entry takes no lane either.
     let column = rect_of(&harness, Role::Label, "Mo 14.12.");
     assert!((block(&harness, "Known, 10:00–12:00, A").width() - (column.width() - 2.0)).abs() < 0.5);
     assert!(harness.query_by_label_contains("Unknown").is_none());
 }
 
 #[test]
-fn a_studio_shows_only_its_own_bookings() {
+fn a_studio_shows_only_its_own_entries() {
     let harness = Fixture::new()
         .scope(Scope::Studio(id(2)))
-        .bookings(vec![
-            booking(1, 1, TODAY, "10:00", "12:00", "Of A", None),
-            booking(2, 2, TODAY, "10:00", "12:00", "Of B", None),
+        .entries(vec![
+            entry(1, 1, TODAY, "10:00", "12:00", "Of A", None),
+            entry(2, 2, TODAY, "10:00", "12:00", "Of B", None),
         ])
         .harness("de");
 
@@ -421,13 +421,13 @@ fn a_studio_shows_only_its_own_bookings() {
 }
 
 #[test]
-fn the_combined_day_puts_a_booking_in_its_studios_column() {
+fn the_combined_day_puts_an_entry_in_its_studios_column() {
     let harness = Fixture::new()
         .mode(CalendarMode::Day)
-        .bookings(vec![
-            booking(1, 1, TODAY, "10:00", "12:00", "Of A", None),
-            booking(2, 2, TODAY, "10:00", "12:00", "Of B", None),
-            booking(3, 2, date(2026, 12, 15), "10:00", "12:00", "Tomorrow", None),
+        .entries(vec![
+            entry(1, 1, TODAY, "10:00", "12:00", "Of A", None),
+            entry(2, 2, TODAY, "10:00", "12:00", "Of B", None),
+            entry(3, 2, date(2026, 12, 15), "10:00", "12:00", "Tomorrow", None),
         ])
         .harness("de");
     let column = rect_of(&harness, Role::Label, "B");
@@ -439,15 +439,15 @@ fn the_combined_day_puts_a_booking_in_its_studios_column() {
 }
 
 #[test]
-fn clicking_a_block_reports_open_booking() {
+fn clicking_a_block_reports_open_entry() {
     let mut harness = Fixture::new()
-        .bookings(vec![booking(7, 1, TODAY, "10:00", "12:00", "Shooting", None)])
+        .entries(vec![entry(7, 1, TODAY, "10:00", "12:00", "Shooting", None)])
         .harness("de");
 
     click(&mut harness, "Shooting, 10:00–12:00, A");
 
     assert_eq!(
         harness.state().actions,
-        [CalendarAction::OpenBooking(BookingId(uuid::Uuid::from_u128(7)))]
+        [CalendarAction::OpenEntry(EntryId(uuid::Uuid::from_u128(7)))]
     );
 }

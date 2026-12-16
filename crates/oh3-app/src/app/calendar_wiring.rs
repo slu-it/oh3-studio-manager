@@ -1,8 +1,8 @@
 //! The app's side of the calendar: its state from the settings and the clock, the watch of the range it shows, the
-//! booking sheet its actions open, the bookings it moves, and the mode and zoom it leaves in the settings.
+//! entry sheet its actions open, the entries it moves, and the mode and zoom it leaves in the settings.
 
 use jiff::Timestamp;
-use oh3_core::{Booking, BookingDraft, BookingId, NewBooking, Page, Quarter, StudioId, TimeRange};
+use oh3_core::{CalendarEntry, EntryDraft, EntryId, NewEntry, Page, Quarter, StudioId, TimeRange};
 
 use super::OH3App;
 use crate::calendar::{CalendarAction, CalendarOutput, State};
@@ -74,7 +74,7 @@ impl OH3App {
         }
     }
 
-    /// Watches the open booking sheet's day as well (its overlap warning needs the bookings of it), and stops
+    /// Watches the open entry sheet's day as well (its overlap warning needs the entries of it), and stops
     /// when the sheet is closed.
     pub(super) fn watch_sheet_day(&mut self) {
         self.watch(Watch {
@@ -83,19 +83,19 @@ impl OH3App {
         });
     }
 
-    /// Does what `action` asks for: opens the booking sheet for a new booking (the next full hour today, at the slot
-    /// clicked or over the range dragged) or for the edit of a booking of the current watch; a booking dropped at
+    /// Does what `action` asks for: opens the entry sheet for a new entry (the next full hour today, at the slot
+    /// clicked or over the range dragged) or for the edit of an entry of the current watch; an entry dropped at
     /// another time is stored without a sheet.
     fn calendar_action(&mut self, action: CalendarAction) {
         match action {
-            CalendarAction::NewBooking => {
+            CalendarAction::NewEntry => {
                 let (today, minutes) = oh3_core::local((self.clock)());
-                let draft = BookingDraft::new_at(self.sheet_studio(None), today, next_full_hour(minutes));
-                self.dialogs.open_new_booking(draft);
+                let draft = EntryDraft::new_at(self.sheet_studio(None), today, next_full_hour(minutes));
+                self.dialogs.open_new_entry(draft);
             }
             CalendarAction::NewAt { studio, date, start } => {
-                let draft = BookingDraft::new_at(self.sheet_studio(studio), date, start);
-                self.dialogs.open_new_booking(draft);
+                let draft = EntryDraft::new_at(self.sheet_studio(studio), date, start);
+                self.dialogs.open_new_entry(draft);
             }
             CalendarAction::NewRange {
                 studio,
@@ -103,42 +103,42 @@ impl OH3App {
                 start,
                 end,
             } => {
-                let draft = BookingDraft {
+                let draft = EntryDraft {
                     end,
-                    ..BookingDraft::new_at(self.sheet_studio(studio), date, start)
+                    ..EntryDraft::new_at(self.sheet_studio(studio), date, start)
                 };
-                self.dialogs.open_new_booking(draft);
+                self.dialogs.open_new_entry(draft);
             }
             CalendarAction::Reschedule { id, time } => self.reschedule(id, time),
-            CalendarAction::OpenBooking(id) => {
-                if let Some(booking) = self.bookings.iter().find(|booking| booking.id == id) {
-                    self.dialogs.open_edit_booking(booking);
+            CalendarAction::OpenEntry(id) => {
+                if let Some(entry) = self.entries.iter().find(|entry| entry.id == id) {
+                    self.dialogs.open_edit_entry(entry);
                 }
             }
         }
     }
 
-    /// Stores the booking `id` at `time` with nothing else changed, and shows it there at once.
-    fn reschedule(&mut self, id: BookingId, time: TimeRange) {
-        let Some(booking) = self.bookings.iter().find(|booking| booking.id == id) else {
+    /// Stores the entry `id` at `time` with nothing else changed, and shows it there at once.
+    fn reschedule(&mut self, id: EntryId, time: TimeRange) {
+        let Some(entry) = self.entries.iter().find(|entry| entry.id == id) else {
             return;
         };
-        let update = NewBooking {
-            studio: booking.studio,
-            kind: booking.kind,
+        let update = NewEntry {
+            studio: entry.studio,
+            kind: entry.kind,
             time,
-            details: booking.details.clone(),
+            details: entry.details.clone(),
         };
         self.show_update(id, &update);
-        self.send(StoreCommand::UpdateBooking(id, Box::new(update)));
+        self.send(StoreCommand::UpdateEntry(id, Box::new(update)));
     }
 
-    /// Shows the booking `id` as `update` makes it before the worker has answered, in the order the worker sends: what
+    /// Shows the entry `id` as `update` makes it before the worker has answered, in the order the worker sends: what
     /// is done to it next builds on that. The worker's next list replaces this optimistic one (the old values, after a
     /// failure).
-    pub(super) fn show_update(&mut self, id: BookingId, update: &NewBooking) {
-        for booking in self.bookings.iter_mut().filter(|booking| booking.id == id) {
-            *booking = Booking {
+    pub(super) fn show_update(&mut self, id: EntryId, update: &NewEntry) {
+        for entry in self.entries.iter_mut().filter(|entry| entry.id == id) {
+            *entry = CalendarEntry {
                 id,
                 studio: update.studio,
                 kind: update.kind,
@@ -146,10 +146,10 @@ impl OH3App {
                 details: update.details.clone(),
             };
         }
-        self.bookings.sort_by_key(|booking| (booking.time.start(), booking.id));
+        self.entries.sort_by_key(|entry| (entry.time.start(), entry.id));
     }
 
-    /// The studio a new booking starts with: the column's (`clicked`), else the page's studio, else the first studio
+    /// The studio a new entry starts with: the column's (`clicked`), else the page's studio, else the first studio
     /// the Overview's filter shows, else the first.
     fn sheet_studio(&self, clicked: Option<StudioId>) -> Option<StudioId> {
         let page = match self.navigation.page() {
@@ -175,7 +175,7 @@ impl OH3App {
     }
 }
 
-/// The start of a new booking made without a click on the grid: the next full hour after `minutes` since midnight, but
+/// The start of a new entry made without a click on the grid: the next full hour after `minutes` since midnight, but
 /// at the latest 23:00 so the hour fits in the day.
 fn next_full_hour(minutes: u16) -> Quarter {
     let hour = (minutes / 60 + 1).min(23);
@@ -223,7 +223,7 @@ mod tests {
     #[case::at_23(23 * 60, 23)]
     #[case::half_past_23(23 * 60 + 30, 23)]
     #[case::end_of_the_day(23 * 60 + 59, 23)]
-    fn a_new_booking_starts_at_the_next_full_hour_clamped_to_23(#[case] minutes: u16, #[case] hour: u8) {
+    fn a_new_entry_starts_at_the_next_full_hour_clamped_to_23(#[case] minutes: u16, #[case] hour: u8) {
         assert_eq!(next_full_hour(minutes), Quarter::from_hm(hour, 0).unwrap());
     }
 }

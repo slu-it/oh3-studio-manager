@@ -1,7 +1,7 @@
-//! The add/edit sheet of a booking type: its name and the "striped" choice, and what Save does with them.
+//! The add/edit sheet of an entry type: its name and the "striped" choice, and what Save does with them.
 
 use egui::{Context, Id, Modal, RichText};
-use oh3_core::{BookingType, MAX_TYPE_NAME_CHARS, NameError, TypeName};
+use oh3_core::{EntryType, MAX_TYPE_NAME_CHARS, NameError, TypeName};
 use rust_i18n::t;
 
 use super::Step;
@@ -13,10 +13,10 @@ use crate::store::StoreCommand;
 /// What the sheet edits.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Mode {
-    /// A new booking type.
+    /// A new entry type.
     New,
-    /// This booking type's name and striping.
-    Edit(BookingType),
+    /// This entry type's name and striping.
+    Edit(EntryType),
 }
 
 /// An open sheet: what it edits, the text typed so far and the checkbox.
@@ -24,7 +24,7 @@ pub(crate) enum Mode {
 pub(super) struct TypeSheet {
     mode: Mode,
     text: String,
-    /// Whether the type's bookings are drawn striped: off for a new type, the type's when editing; stored only on Save.
+    /// Whether the type's entries are drawn striped: off for a new type, the type's when editing; stored only on Save.
     striped: bool,
     /// Set until the first frame asked for the keyboard focus.
     focus_pending: bool,
@@ -48,8 +48,8 @@ impl TypeSheet {
     }
 
     /// Draws the sheet as a modal over everything and reports whether the user closed it. `types` are the confirmed
-    /// booking types, for the check that no other has the same name.
-    pub(super) fn show(&mut self, ctx: &Context, types: &[BookingType]) -> Step {
+    /// entry types, for the check that no other has the same name.
+    pub(super) fn show(&mut self, ctx: &Context, types: &[EntryType]) -> Step {
         let width = WIDTH.min(ctx.content_rect().width() - 2.0 * WINDOW_GAP);
         let frame = egui::Frame::popup(&ctx.global_style()).inner_margin(PADDING);
         let mut step = Step::Open;
@@ -63,7 +63,7 @@ impl TypeSheet {
         step
     }
 
-    fn content(&mut self, ui: &mut egui::Ui, types: &[BookingType]) -> Step {
+    fn content(&mut self, ui: &mut egui::Ui, types: &[EntryType]) -> Step {
         let title = match self.mode {
             Mode::New => t!("type.new_title"),
             Mode::Edit(_) => t!("type.edit_title"),
@@ -144,8 +144,8 @@ pub(crate) enum SaveOutcome {
     Send(StoreCommand),
 }
 
-/// The outcome of saving `text` and `striped` in `mode`, with `types` the confirmed booking types.
-pub(crate) fn save_outcome(mode: &Mode, text: &str, striped: bool, types: &[BookingType]) -> SaveOutcome {
+/// The outcome of saving `text` and `striped` in `mode`, with `types` the confirmed entry types.
+pub(crate) fn save_outcome(mode: &Mode, text: &str, striped: bool, types: &[EntryType]) -> SaveOutcome {
     let name = match TypeName::parse(text) {
         Ok(name) => name,
         Err(NameError::Empty) => return SaveOutcome::Invalid(Problem::Empty),
@@ -175,7 +175,7 @@ mod tests {
     use crate::test_support::{kind, type_id, type_name};
     use rstest::rstest;
 
-    fn types() -> Vec<BookingType> {
+    fn types() -> Vec<EntryType> {
         vec![kind(1, "Ärger", false), kind(2, "Shooting", true)]
     }
 

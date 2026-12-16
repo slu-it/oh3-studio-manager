@@ -1,4 +1,4 @@
-//! Window test of the calendar: a booking today from 10:00 to 12:00 is painted in its studio's colour on the Overview,
+//! Window test of the calendar: an entry today from 10:00 to 12:00 is painted in its studio's colour on the Overview,
 //! in both themes. Needs `DISPLAY` (Xvfb) and `xdotool`; run with `.claude/scripts/verify.sh --ui`.
 #![cfg(target_os = "linux")]
 // Test helpers: a failed expect is a test failure with its message.
@@ -10,7 +10,7 @@ use std::time::Instant;
 
 use common::{POLL, WINDOW_DEADLINE, WindowCapture, start_app, wait_for_window};
 use jiff::Timestamp;
-use oh3_core::{BookingDetails, NewBooking, Quarter, StudioColor, StudioName, TimeRange, at, local};
+use oh3_core::{EntryDetails, NewEntry, Quarter, StudioColor, StudioName, TimeRange, at, local};
 use oh3_storage::Database;
 
 /// An x in the single studio column of the combined Day view at 1200 × 800, right of the block's text.
@@ -25,7 +25,7 @@ const BLOCK_PIXELS: std::ops::RangeInclusive<usize> = 60..=120;
 #[case::dark("dark", (0x30, 0xD1, 0x58))]
 #[case::light("light", (0x34, 0xC7, 0x59))]
 #[ignore = "needs an X display; run via .claude/scripts/verify.sh --ui"]
-fn a_booking_today_is_painted_in_its_studios_colour_on_the_overview(#[case] theme: &str, #[case] green: (u8, u8, u8)) {
+fn an_entry_today_is_painted_in_its_studios_colour_on_the_overview(#[case] theme: &str, #[case] green: (u8, u8, u8)) {
     assert!(
         std::env::var_os("DISPLAY").is_some(),
         "DISPLAY is not set; use verify.sh --ui"
@@ -40,11 +40,11 @@ fn a_booking_today_is_painted_in_its_studios_colour_on_the_overview(#[case] them
     // Today on the Berlin wall clock, as the app reads it.
     let today = local(Timestamp::now()).0;
     let quarter = |hour| Quarter::from_hm(hour, 0).unwrap();
-    db.add_booking(&NewBooking {
+    db.add_entry(&NewEntry {
         studio: studio.id,
         kind: None,
         time: TimeRange::new(at(today, quarter(10)), at(today, quarter(12))).unwrap(),
-        details: BookingDetails::default(),
+        details: EntryDetails::default(),
     })
     .unwrap();
     drop(db);
@@ -58,7 +58,7 @@ fn a_booking_today_is_painted_in_its_studios_colour_on_the_overview(#[case] them
     let window = wait_for_window(&mut app).expect("the window comes up");
     let capture = WindowCapture::new(window);
 
-    // The bookings arrive from the storage worker a few frames after the window: poll.
+    // The entries arrive from the storage worker a few frames after the window: poll.
     let start = Instant::now();
     let mut found = 0;
     while start.elapsed() < WINDOW_DEADLINE {

@@ -50,23 +50,20 @@ fn a_click_in_a_studios_column_of_the_combined_day_reports_that_studio() {
 }
 
 #[test]
-fn a_click_on_a_block_opens_the_booking_and_starts_no_new_one() {
+fn a_click_on_a_block_opens_the_entry_and_starts_no_new_one() {
     let mut harness = Fixture::new()
-        .bookings(vec![booking(7, 1, TODAY, "10:00", "12:00", "Shooting", None)])
+        .entries(vec![entry(7, 1, TODAY, "10:00", "12:00", "Shooting", None)])
         .harness("de");
 
     let actions = click_slot(&mut harness, "Mo 14.12.", 11.0 * 60.0);
 
-    assert_eq!(
-        actions,
-        [CalendarAction::OpenBooking(BookingId(uuid::Uuid::from_u128(7)))]
-    );
+    assert_eq!(actions, [CalendarAction::OpenEntry(EntryId(uuid::Uuid::from_u128(7)))]);
 }
 
 #[test]
-fn a_click_beside_a_block_in_the_same_column_starts_a_new_booking() {
+fn a_click_beside_a_block_in_the_same_column_starts_a_new_entry() {
     let mut harness = Fixture::new()
-        .bookings(vec![booking(7, 1, TODAY, "10:00", "12:00", "Shooting", None)])
+        .entries(vec![entry(7, 1, TODAY, "10:00", "12:00", "Shooting", None)])
         .harness("de");
 
     let actions = click_slot(&mut harness, "Mo 14.12.", 12.0 * 60.0 + 20.0);

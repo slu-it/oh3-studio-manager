@@ -144,11 +144,11 @@ fn a_hidden_studio_loses_its_column_in_the_combined_day_view() {
 }
 
 #[test]
-fn a_hidden_studios_bookings_vanish_in_the_week_and_come_back() {
+fn a_hidden_studios_entries_vanish_in_the_week_and_come_back() {
     let mut harness = Fixture::new()
-        .bookings(vec![
-            booking(1, 1, TODAY, "10:00", "12:00", "Of A", None),
-            booking(2, 2, TODAY, "10:00", "12:00", "Of B", None),
+        .entries(vec![
+            entry(1, 1, TODAY, "10:00", "12:00", "Of A", None),
+            entry(2, 2, TODAY, "10:00", "12:00", "Of B", None),
         ])
         .harness("de");
 
@@ -161,12 +161,12 @@ fn a_hidden_studios_bookings_vanish_in_the_week_and_come_back() {
 }
 
 #[test]
-fn a_hidden_studios_bookings_vanish_in_the_month() {
+fn a_hidden_studios_entries_vanish_in_the_month() {
     let mut harness = Fixture::new()
         .mode(CalendarMode::Month)
-        .bookings(vec![
-            booking(1, 1, TODAY, "10:00", "12:00", "Of A", None),
-            booking(2, 2, TODAY, "10:00", "12:00", "Of B", None),
+        .entries(vec![
+            entry(1, 1, TODAY, "10:00", "12:00", "Of A", None),
+            entry(2, 2, TODAY, "10:00", "12:00", "Of B", None),
         ])
         .harness("de");
     harness.get_by_role_and_label(Role::Button, "Montag, 14. Dezember 2026, 2 Termine");

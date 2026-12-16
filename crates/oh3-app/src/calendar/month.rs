@@ -3,12 +3,12 @@
 use egui::accesskit::Role;
 use egui::{Align2, Rect, Sense, TextStyle, TextWrapMode, WidgetInfo, WidgetText, pos2, vec2};
 use jiff::civil::Date;
-use oh3_core::{Booking, BookingId, CalendarView, MonthWeeks, Studio, StudioId};
+use oh3_core::{CalendarEntry, CalendarView, EntryId, MonthWeeks, Studio, StudioId};
 use rust_i18n::t;
 
 use super::block;
 use super::day_blocks::studio_and_kind;
-use super::grid::{Column, column_bookings};
+use super::grid::{Column, column_entries};
 use super::{CalendarData, format};
 use crate::studio_colors::{self, contrast_mark};
 use crate::style::{
@@ -84,13 +84,13 @@ pub(crate) fn is_other_month(date: Date, month: (i16, i8)) -> bool {
     (date.year(), date.month()) != month
 }
 
-/// A booking touching a day with the minutes of the day it covers.
-pub(crate) type Touching<'a> = (&'a Booking, u16, u16);
+/// An entry touching a day with the minutes of the day it covers.
+pub(crate) type Touching<'a> = (&'a CalendarEntry, u16, u16);
 
 /// Orders a day's chips: by start (on this day), then the studio's place in the sidebar, then id.
 pub(crate) fn sort_chips(chips: &mut [Touching<'_>], studios: &[Studio]) {
-    let place = |booking: &Booking| studios.iter().position(|studio| studio.id == booking.studio);
-    chips.sort_by_key(|&(booking, start, _)| (start, place(booking), booking.id));
+    let place = |entry: &CalendarEntry| studios.iter().position(|studio| studio.id == entry.studio);
+    chips.sort_by_key(|&(entry, start, _)| (start, place(entry), entry.id));
 }
 
 /// What the month view draws in a frame.
@@ -99,7 +99,7 @@ pub(crate) struct MonthGrid<'a> {
     pub(crate) view: CalendarView,
     pub(crate) weeks: MonthWeeks,
     pub(crate) data: &'a CalendarData<'a>,
-    /// The studio whose bookings are shown; `None`: every studio's.
+    /// The studio whose entries are shown; `None`: every studio's.
     pub(crate) studio: Option<StudioId>,
     pub(crate) today: Date,
     /// What the body says instead of the chips: there is no studio, or none is selected.
@@ -111,8 +111,8 @@ pub(crate) struct MonthGrid<'a> {
 /// What the month view reports after a frame.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub(crate) struct MonthOutput {
-    /// The booking whose chip was clicked.
-    pub(crate) clicked: Option<BookingId>,
+    /// The entry whose chip was clicked.
+    pub(crate) clicked: Option<EntryId>,
     /// The day whose cell, or whose "+N" line, was clicked.
     pub(crate) day: Option<Date>,
 }
@@ -164,7 +164,7 @@ fn weekday_header(ui: &mut egui::Ui) {
 
 /// One day's cell: a button of its own with the day number and the chips on top of it.
 fn cell_at(ui: &egui::Ui, grid: &MonthGrid<'_>, date: Date, cell: Rect, output: &mut MonthOutput) {
-    let mut chips = column_bookings(
+    let mut chips = column_entries(
         Column {
             date,
             studio: grid.studio,
@@ -209,9 +209,9 @@ fn cell_at(ui: &egui::Ui, grid: &MonthGrid<'_>, date: Date, cell: Rect, output: 
         is_other_month(date, grid.view.month()),
     );
     let Fit { shown, more } = fit(chips.len(), cell.height());
-    for (line, &(booking, start, end)) in chips.iter().enumerate().take(shown) {
+    for (line, &(entry, start, end)) in chips.iter().enumerate().take(shown) {
         let rect = line_rect(cell, line);
-        if let Some(id) = chip(ui, rect, date, grid, booking, (start, end)) {
+        if let Some(id) = chip(ui, rect, date, grid, entry, (start, end)) {
             output.clicked = Some(id);
         }
     }
@@ -304,23 +304,19 @@ fn paint_number(ui: &egui::Ui, painter: &egui::Painter, date: Date, cell: Rect, 
     );
 }
 
-/// One booking's chip in `rect`: a button with the studio's colour, the stripes of a striped type, and "10:00 Title"
-/// in one row of small text. Returns the booking when it was clicked.
+/// One entry's chip in `rect`: a button with the studio's colour, the stripes of a striped type, and "10:00 Title"
+/// in one row of small text. Returns the entry when it was clicked.
 fn chip(
     ui: &egui::Ui,
     rect: Rect,
     date: Date,
     grid: &MonthGrid<'_>,
-    booking: &Booking,
+    entry: &CalendarEntry,
     (start, end): (u16, u16),
-) -> Option<BookingId> {
-    let (studio, kind) = studio_and_kind(grid.data, booking)?;
-    let main = block::main_text(&booking.details);
-    let response = ui.interact(
-        rect,
-        ui.scope_id().with(("month chip", booking.id, date)),
-        Sense::click(),
-    );
+) -> Option<EntryId> {
+    let (studio, kind) = studio_and_kind(grid.data, entry)?;
+    let main = block::main_text(&entry.details);
+    let response = ui.interact(rect, ui.scope_id().with(("month chip", entry.id, date)), Sense::click());
     response.widget_info(|| {
         let label = block::accessible_label(
             main,
@@ -355,7 +351,7 @@ fn chip(
             egui::StrokeKind::Outside,
         );
     }
-    response.clicked().then_some(booking.id)
+    response.clicked().then_some(entry.id)
 }
 
 /// A chip's text: the start and the title, else the customer's name, else the start alone.

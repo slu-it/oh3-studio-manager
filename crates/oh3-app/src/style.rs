@@ -47,9 +47,9 @@ pub(crate) const DAY_EDGE: f32 = 8.0;
 pub(crate) const MIN_HOUR_HEIGHT: f32 = 18.0;
 /// Narrowest a studio's column gets in the combined Day view; more studios than fit scroll sideways.
 pub(crate) const MIN_STUDIO_COLUMN: f32 = 120.0;
-/// Gap between a booking block and its lane's edges, on every side.
+/// Gap between an entry block and its lane's edges, on every side.
 pub(crate) const BLOCK_INSET: f32 = 1.0;
-/// Corner radius of a booking block.
+/// Corner radius of an entry block.
 pub(crate) const BLOCK_CORNER: f32 = 4.0;
 /// Distance between two stripes of a striped block, measured across them.
 pub(crate) const STRIPE_SPACING: f32 = 8.0;
@@ -69,7 +69,7 @@ pub(crate) const MONTH_NUMBER_ROW: f32 = 28.0;
 pub(crate) const MONTH_NUMBER_CIRCLE: f32 = 24.0;
 /// Space between a month cell's edges and its day number and chips.
 pub(crate) const MONTH_CELL_PADDING: f32 = 4.0;
-/// Height of a booking chip in a month cell, and the gap between two chips.
+/// Height of an entry chip in a month cell, and the gap between two chips.
 pub(crate) const MONTH_CHIP_HEIGHT: f32 = 20.0;
 pub(crate) const MONTH_CHIP_GAP: f32 = 2.0;
 /// Height of a studio filter chip on the Overview: a touch target.
@@ -80,12 +80,12 @@ pub(crate) const FILTER_CHIP_GAP: f32 = 8.0;
 pub(crate) const FILTER_CHIP_PADDING: f32 = 14.0;
 /// Widest a filter chip's name gets before it is truncated.
 pub(crate) const FILTER_CHIP_MAX_TEXT: f32 = 240.0;
-/// Height of the zones at the top and the bottom of a booking block that a drag changes its start or end by; at most a
+/// Height of the zones at the top and the bottom of an entry block that a drag changes its start or end by; at most a
 /// quarter of the block, so every block keeps a middle to move it by.
 pub(crate) const RESIZE_HANDLE: f32 = 8.0;
 /// How opaque the accent tint of a range being selected in the grid is.
 const SELECTION_OPACITY: f32 = 0.3;
-/// How opaque a booking's block at its old place is while it is dragged.
+/// How opaque an entry's block at its old place is while it is dragged.
 pub(crate) const FADED_OPACITY: f32 = 0.4;
 /// How far the calendar's hours outside the core hours move from the light panel colour toward the text colour.
 const OFF_HOURS_TINT: f32 = 0.04;

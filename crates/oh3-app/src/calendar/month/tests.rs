@@ -1,7 +1,7 @@
 //! Tests of the month view's geometry and ordering.
 
 use super::*;
-use crate::calendar::tests::{TODAY, booking};
+use crate::calendar::tests::{TODAY, entry};
 use crate::style::{MONTH_CELL_PADDING, MONTH_CHIP_GAP, MONTH_CHIP_HEIGHT, MONTH_NUMBER_ROW};
 use crate::test_support::studio;
 use egui::{pos2, vec2};
@@ -81,14 +81,14 @@ fn days_of_other_months_are_told_apart(#[case] day: Date, #[case] other: bool) {
 fn chips_are_ordered_by_start_then_sidebar_place_then_id() {
     // Sidebar order: 2, 1, 3.
     let studios = [studio(2, "B"), studio(1, "A"), studio(3, "C")];
-    let late = booking(1, 2, TODAY, "14:00", "15:00", "late", None);
-    let same_studio_b = booking(5, 2, TODAY, "10:00", "11:00", "same B, higher id", None);
-    let studio_b = booking(4, 2, TODAY, "10:00", "11:00", "B", None);
-    let studio_a = booking(9, 1, TODAY, "10:00", "11:00", "A", None);
-    let early_c = booking(8, 3, TODAY, "09:00", "10:00", "C", None);
+    let late = entry(1, 2, TODAY, "14:00", "15:00", "late", None);
+    let same_studio_b = entry(5, 2, TODAY, "10:00", "11:00", "same B, higher id", None);
+    let studio_b = entry(4, 2, TODAY, "10:00", "11:00", "B", None);
+    let studio_a = entry(9, 1, TODAY, "10:00", "11:00", "A", None);
+    let early_c = entry(8, 3, TODAY, "09:00", "10:00", "C", None);
     let mut chips: Vec<Touching<'_>> = [&late, &studio_a, &same_studio_b, &early_c, &studio_b]
         .into_iter()
-        .map(|booking| (booking, 0, 0))
+        .map(|entry| (entry, 0, 0))
         .collect();
     for (chip, start) in chips.iter_mut().zip([840, 600, 600, 540, 600]) {
         chip.1 = start;
@@ -96,7 +96,7 @@ fn chips_are_ordered_by_start_then_sidebar_place_then_id() {
 
     sort_chips(&mut chips, &studios);
 
-    let titles: Vec<_> = chips.iter().map(|(booking, ..)| booking.id).collect();
+    let titles: Vec<_> = chips.iter().map(|(entry, ..)| entry.id).collect();
     assert_eq!(
         titles,
         [early_c.id, studio_b.id, same_studio_b.id, studio_a.id, late.id]

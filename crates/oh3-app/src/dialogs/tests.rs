@@ -14,14 +14,14 @@ pub(super) struct Fixture {
     pub(super) sent: Vec<StoreCommand>,
     /// What the dialogs asked the worker to count, in order.
     pub(super) counted: Vec<CountOf>,
-    /// The booking count the app last reported.
+    /// The entry count the app last reported.
     pub(super) count: Option<(CountOf, u64)>,
-    /// The booking types the app confirmed.
-    pub(super) types: Vec<BookingType>,
+    /// The entry types the app confirmed.
+    pub(super) types: Vec<EntryType>,
     /// The studios the app confirmed.
     pub(super) studios: Vec<Studio>,
-    /// The bookings of the app's watch.
-    pub(super) bookings: Vec<Booking>,
+    /// The entries of the app's watch.
+    pub(super) entries: Vec<CalendarEntry>,
 }
 
 // nextest runs every test in its own process, so setting the global locale here cannot leak into other tests.
@@ -54,7 +54,7 @@ pub(super) fn harness_with(
         count: None,
         types: Vec::new(),
         studios: Vec::new(),
-        bookings: Vec::new(),
+        entries: Vec::new(),
     };
     setup(&mut fixture);
     let mut harness = Harness::builder()
@@ -69,16 +69,16 @@ pub(super) fn harness_with(
                     count,
                     types,
                     studios,
-                    bookings,
+                    entries,
                 } = fixture;
                 let known = Known {
                     studios,
-                    booking_types: types,
-                    bookings,
+                    entry_types: types,
+                    entries,
                     today: jiff::civil::date(2026, 12, 14),
                 };
                 dialogs.show(ui.ctx(), *count, &known, |command| match command {
-                    StoreCommand::CountBookings(of) => counted.push(of),
+                    StoreCommand::CountEntries(of) => counted.push(of),
                     other => sent.push(other),
                 });
             },
@@ -100,8 +100,8 @@ pub(super) fn field_text(harness: &Harness<'static, Fixture>) -> String {
     harness.get_by_role(Role::TextInput).value().unwrap_or_default()
 }
 
-/// Opens one sheet or dialog on the dialogs, given a studio and a booking type to open it for.
-type Opener = fn(&mut Dialogs, &Studio, &BookingType);
+/// Opens one sheet or dialog on the dialogs, given a studio and an entry type to open it for.
+type Opener = fn(&mut Dialogs, &Studio, &EntryType);
 
 #[test]
 fn dialogs_are_open_from_the_moment_any_sheet_or_dialog_is_asked_for() {
@@ -112,19 +112,19 @@ fn dialogs_are_open_from_the_moment_any_sheet_or_dialog_is_asked_for() {
         ("new type sheet", |d, _, _| d.open_new_type()),
         ("delete studio dialog", |d, studio, _| d.ask_delete(studio)),
         ("delete type dialog", |d, _, kind| d.ask_delete_type(kind)),
-        ("new booking sheet", |d, _, _| {
-            d.open_new_booking(BookingDraft::new_at(
+        ("new entry sheet", |d, _, _| {
+            d.open_new_entry(EntryDraft::new_at(
                 None,
                 jiff::civil::date(2026, 12, 14),
                 oh3_core::Quarter::END_OF_DAY,
             ));
         }),
-        ("edit booking sheet", |d, _, _| {
-            d.open_edit_booking(&booking_sheet::tests::booking(1, 1, "10:00", "11:00", "Shooting"));
+        ("edit entry sheet", |d, _, _| {
+            d.open_edit_entry(&entry_sheet::tests::entry(1, 1, "10:00", "11:00", "Shooting"));
         }),
-        ("delete booking dialog", |d, _, _| {
-            d.ask_delete_booking(booking_sheet::DeleteRequest {
-                id: booking_sheet::tests::booking(1, 1, "10:00", "11:00", "").id,
+        ("delete entry dialog", |d, _, _| {
+            d.ask_delete_entry(entry_sheet::DeleteRequest {
+                id: entry_sheet::tests::entry(1, 1, "10:00", "11:00", "").id,
                 label: "Shooting".to_owned(),
                 date: jiff::civil::date(2026, 12, 14),
             });

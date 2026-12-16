@@ -32,10 +32,10 @@ fn the_chevron_points_down_while_expanded(#[case] expanded: bool, #[case] icon: 
     Some(Section::Configuration),
     Row::Tab(ConfigTab::Display)
 )]
-#[case::booking_types_tab(
-    Page::Configuration(ConfigTab::BookingTypes),
+#[case::entry_types_tab(
+    Page::Configuration(ConfigTab::EntryTypes),
     Some(Section::Configuration),
-    Row::Tab(ConfigTab::BookingTypes)
+    Row::Tab(ConfigTab::EntryTypes)
 )]
 #[case::tab_collapsed(Page::Configuration(ConfigTab::Display), None, Row::Configuration)]
 #[case::tab_other_open(Page::Configuration(ConfigTab::Display), Some(Section::Studios), Row::Configuration)]
@@ -194,7 +194,7 @@ fn the_display_row_opens_the_configuration_page_and_is_selected() {
 }
 
 #[test]
-fn the_configuration_submenu_lists_display_then_booking_types() {
+fn the_configuration_submenu_lists_display_then_entry_types() {
     let (mut harness, _worker) = harness("de");
 
     click_sidebar(&mut harness, "Einstellungen aufklappen");
@@ -206,7 +206,7 @@ fn the_configuration_submenu_lists_display_then_booking_types() {
 }
 
 #[test]
-fn the_booking_types_row_opens_that_tab_and_is_the_only_selected_row() {
+fn the_entry_types_row_opens_that_tab_and_is_the_only_selected_row() {
     let (mut harness, _worker) = harness("de");
     click_sidebar(&mut harness, "Einstellungen aufklappen");
 
@@ -221,11 +221,11 @@ fn the_booking_types_row_opens_that_tab_and_is_the_only_selected_row() {
 }
 
 #[test]
-fn the_booking_types_row_is_in_english() {
+fn the_entry_types_row_is_in_english() {
     let (mut harness, _worker) = harness("en");
     click_sidebar(&mut harness, "Expand Configuration");
 
-    assert!(has_button(&harness, "Booking types"));
+    assert!(has_button(&harness, "Entry types"));
 }
 
 #[test]

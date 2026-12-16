@@ -1,4 +1,4 @@
-//! Tests of overlap lanes and of clipping a booking to one day.
+//! Tests of overlap lanes and of clipping an entry to one day.
 
 use jiff::Timestamp;
 use jiff::civil::{Date, date};
@@ -77,7 +77,7 @@ const H: i64 = 3600;
     Some((165, 165))
 )]
 #[case::the_whole_fall_back_day(range(OCTOBER_25, OCTOBER_26), date(2026, 10, 25), Some((0, 1440)))]
-fn bookings_clip_to_the_wall_clock_minutes_of_a_day(
+fn entries_clip_to_the_wall_clock_minutes_of_a_day(
     #[case] time: TimeRange,
     #[case] day: Date,
     #[case] minutes: Option<(u16, u16)>,

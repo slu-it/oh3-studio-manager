@@ -1,8 +1,8 @@
-//! Dragging in the day and week grid: a range on empty space, a booking to another time or day, its edges; in the
+//! Dragging in the day and week grid: a range on empty space, an entry to another time or day, its edges; in the
 //! calendar alone (what it reports and paints) and in the app (the sheet, the command, the new place at once).
 
 use super::app::app;
-use super::booking_sheet::{expect, sheet};
+use super::entry_sheet::{expect, sheet};
 use super::grid::y_of;
 use super::*;
 use crate::app::OH3App;
@@ -44,7 +44,7 @@ pub(super) fn scroll_bar<S: HasCalendar>(harness: &Harness<'static, S>) -> Pos2 
     )
 }
 
-/// Whether anything is shown being dragged: a booking (its old place faded) or a selected range.
+/// Whether anything is shown being dragged: an entry (its old place faded) or a selected range.
 pub(super) fn dragging<S>(harness: &Harness<'static, S>) -> bool {
     let visuals = harness.ctx.global_style().visuals.clone();
     let blue = crate::studio_colors::fill(StudioColor::Blue, visuals.dark_mode);
@@ -123,13 +123,13 @@ fn a_press_that_moves_less_than_the_threshold_stays_a_click() {
 
 #[rstest::rstest]
 #[case::empty_space("Mi 16.12.", CalendarAction::NewAt { studio: None, date: date(2026, 12, 16), start: quarter("11:00") })]
-#[case::a_booking("Mo 14.12.", CalendarAction::OpenBooking(BookingId(uuid::Uuid::from_u128(7))))]
+#[case::an_entry("Mo 14.12.", CalendarAction::OpenEntry(EntryId(uuid::Uuid::from_u128(7))))]
 fn a_press_of_the_mouse_that_stays_put_is_a_click_however_long_it_lasts(
     #[case] header: &str,
     #[case] expected: CalendarAction,
 ) {
     let mut harness = Fixture::new()
-        .bookings(vec![booking(7, 1, TODAY, "10:00", "12:00", "Shooting", None)])
+        .entries(vec![entry(7, 1, TODAY, "10:00", "12:00", "Shooting", None)])
         .harness("de");
     let pos = point(&harness, header, "11:05");
     harness.hover_at(pos);

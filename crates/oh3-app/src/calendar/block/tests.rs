@@ -4,8 +4,8 @@ use super::*;
 use oh3_core::RawDetails;
 use rstest::rstest;
 
-fn details(title: &str, customer: &str) -> BookingDetails {
-    BookingDetails::parse(&RawDetails {
+fn details(title: &str, customer: &str) -> EntryDetails {
+    EntryDetails::parse(&RawDetails {
         title: title.to_owned(),
         customer_name: customer.to_owned(),
         ..RawDetails::default()
@@ -29,7 +29,7 @@ fn the_main_text_is_the_title_else_the_customer(
 #[case::typed("de", Some("Shooting"), Some("Event"), "Shooting, 10:00–12:00, Studio A, Event")]
 #[case::untyped("de", Some("Anna"), None, "Anna, 10:00–12:00, Studio A")]
 #[case::german_without_text("de", None, None, "Termin, 10:00–12:00, Studio A")]
-#[case::english_without_text("en", None, Some("Event"), "Booking, 10:00–12:00, Studio A, Event")]
+#[case::english_without_text("en", None, Some("Event"), "Entry, 10:00–12:00, Studio A, Event")]
 fn the_accessible_name_lists_text_time_studio_and_type(
     #[case] locale: &str,
     #[case] main: Option<&str>,

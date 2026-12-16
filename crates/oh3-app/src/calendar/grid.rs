@@ -5,7 +5,7 @@ use egui::accesskit::Role;
 use egui::{Align2, Pos2, Rect, Sense, Stroke, TextStyle, TextWrapMode, Vec2, WidgetInfo, WidgetText, pos2, vec2};
 use jiff::civil::Date;
 use oh3_core::{
-    Booking, CORE_HOURS, CalendarMode, CalendarView, HourSpan, Quarter, StudioId, clip_to_range, day_range,
+    CORE_HOURS, CalendarEntry, CalendarMode, CalendarView, HourSpan, Quarter, StudioId, clip_to_range, day_range,
     floor_quarter,
 };
 
@@ -119,7 +119,7 @@ impl Geometry {
         let left = column.left() + lane_width * as_f32(lane);
         Rect::from_min_max(
             pos2(left, self.y_at(f32::from(start))),
-            // A zero-length booking (the fall-back day's repeated hour) is drawn a minute long, as `lanes` places it.
+            // A zero-length entry (the fall-back day's repeated hour) is drawn a minute long, as `lanes` places it.
             pos2(left + lane_width, self.y_at(f32::from(end.max(start + 1)))),
         )
         .shrink(BLOCK_INSET)
@@ -185,7 +185,7 @@ fn as_f32(n: usize) -> f32 {
     f32::from(u16::try_from(n).unwrap_or(u16::MAX))
 }
 
-/// One column of the grid: a day, and the studio whose bookings it holds (`None`: every studio's).
+/// One column of the grid: a day, and the studio whose entries it holds (`None`: every studio's).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Column {
     pub(crate) date: Date,
@@ -218,17 +218,17 @@ pub(crate) fn columns(scope: Scope, view: CalendarView, data: &CalendarData<'_>)
     }
 }
 
-/// The bookings `column` holds, with the minutes of its day they cover: those of its studio (or of every studio
-/// known), touching its day. Bookings of studios not in the list are left out.
-pub(crate) fn column_bookings<'a>(column: Column, data: &CalendarData<'a>) -> Vec<(&'a Booking, u16, u16)> {
-    // The day's edges are converted once for the column, not once per booking.
+/// The entries `column` holds, with the minutes of its day they cover: those of its studio (or of every studio
+/// known), touching its day. Entries of studios not in the list are left out.
+pub(crate) fn column_entries<'a>(column: Column, data: &CalendarData<'a>) -> Vec<(&'a CalendarEntry, u16, u16)> {
+    // The day's edges are converted once for the column, not once per entry.
     let day = day_range(column.date);
-    data.bookings
+    data.entries
         .iter()
-        .filter(|booking| column.studio.is_none_or(|studio| studio == booking.studio))
-        .filter(|booking| !data.is_hidden(booking.studio))
-        .filter(|booking| data.studios.iter().any(|studio| studio.id == booking.studio))
-        .filter_map(|booking| clip_to_range(&booking.time, &day).map(|(start, end)| (booking, start, end)))
+        .filter(|entry| column.studio.is_none_or(|studio| studio == entry.studio))
+        .filter(|entry| !data.is_hidden(entry.studio))
+        .filter(|entry| data.studios.iter().any(|studio| studio.id == entry.studio))
+        .filter_map(|entry| clip_to_range(&entry.time, &day).map(|(start, end)| (entry, start, end)))
         .collect()
 }
 
@@ -326,7 +326,7 @@ pub(crate) fn show(ui: &mut egui::Ui, grid: &Grid<'_>, scroll_to: Option<f32>, p
 }
 
 /// The empty space of `body` (the visible part of the columns on the screen): a click or a drag on it starts a new
-/// booking. Not focusable: the keyboard has New booking.
+/// entry. Not focusable: the keyboard has New entry.
 fn slots(ui: &egui::Ui, body: Rect) -> egui::Response {
     ui.interact(body, ui.scope_id().with("calendar slots"), Sense::CLICK | Sense::DRAG)
 }

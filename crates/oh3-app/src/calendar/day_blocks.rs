@@ -1,12 +1,12 @@
-//! What lies on the day and week grid's columns: the booking blocks, and the drag that selects a range or
-//! moves or resizes a booking.
+//! What lies on the day and week grid's columns: the entry blocks, and the drag that selects a range or
+//! moves or resizes an entry.
 
 use egui::{Color32, CursorIcon, Pos2, Rect, Response, TextStyle, WidgetText, style::ScrollAnimation, vec2};
-use oh3_core::{Booking, BookingId, BookingType, Studio, lanes};
+use oh3_core::{CalendarEntry, EntryId, EntryType, Studio, lanes};
 
 use super::block::{self, Block, TEXT_PADDING};
 use super::drag::{self, Drag, End, Gesture, Part, Press, Pressed, Target};
-use super::grid::{Grid, column_bookings};
+use super::grid::{Grid, column_entries};
 use super::{CalendarAction, CalendarData, format};
 use crate::studio_colors::{self, contrast_mark};
 use crate::style::{BLOCK_CORNER, CALENDAR_HEADER_HEIGHT, TIME_AXIS_WIDTH, selection_fill};
@@ -14,9 +14,9 @@ use crate::style::{BLOCK_CORNER, CALENDAR_HEADER_HEIGHT, TIME_AXIS_WIDTH, select
 /// What the pointer or the keyboard did to the blocks in a frame.
 #[derive(Debug, Default)]
 pub(super) struct Blocks {
-    /// The booking whose block was clicked, as egui sees it.
-    pub(super) clicked: Option<BookingId>,
-    /// The booking whose block is the topmost at the point pressed.
+    /// The entry whose block was clicked, as egui sees it.
+    pub(super) clicked: Option<EntryId>,
+    /// The entry whose block is the topmost at the point pressed.
     pub(super) pressed: Option<Pressed>,
 }
 
@@ -32,15 +32,15 @@ pub(super) fn blocks(
     let mut out = Blocks::default();
     for (index, column) in grid.columns.iter().enumerate() {
         let column_rect = grid.geometry.column_rect(index);
-        let items = column_bookings(*column, grid.data);
+        let items = column_entries(*column, grid.data);
         let keyed: Vec<(usize, u16, u16)> = items
             .iter()
             .enumerate()
             .map(|(key, &(_, start, end))| (key, start, end))
             .collect();
         for placement in lanes(&keyed) {
-            let (booking, start, end) = items[placement.key];
-            let Some((studio, kind)) = studio_and_kind(grid.data, booking) else {
+            let (entry, start, end) = items[placement.key];
+            let Some((studio, kind)) = studio_and_kind(grid.data, entry) else {
                 continue;
             };
             let rect = grid
@@ -51,30 +51,30 @@ pub(super) fn blocks(
                 fill: studio_colors::fill(studio.color, ui.visuals().dark_mode),
                 striped: kind.is_some_and(|kind| kind.striped),
                 kind: kind.map(|kind| kind.name.as_str()),
-                main: block::main_text(&booking.details),
+                main: block::main_text(&entry.details),
                 time: format::time_span(start, end),
                 studio: studio.name.as_str(),
-                faded: drag.is_some_and(|drag| drag.booking() == Some(booking.id)),
+                faded: drag.is_some_and(|drag| drag.entry() == Some(entry.id)),
             };
-            let id = ui.scope_id().with(("calendar block", booking.id, column.date));
+            let id = ui.scope_id().with(("calendar block", entry.id, column.date));
             let response = block::show(ui, id, &block);
             keep_block_in_view(ui, &response);
             if response.clicked() {
-                out.clicked = Some(booking.id);
+                out.clicked = Some(entry.id);
             }
             let part_at = |pos: Pos2| drag::part_at(block.rect.y_range(), pos.y);
             let hovered = ui.input(|input| input.pointer.hover_pos()).and_then(part_at);
-            if response.hovered() && matches!(hovered, Some(Part::Start | Part::End)) && drag::is_draggable(booking) {
+            if response.hovered() && matches!(hovered, Some(Part::Start | Part::End)) && drag::is_draggable(entry) {
                 ui.ctx().set_cursor_icon(CursorIcon::ResizeVertical);
             }
             if let Some(pos) = pressed.filter(|pos| block.rect.contains(*pos))
                 && let Some(part) = part_at(pos)
             {
                 let minutes = grid.geometry.minutes_at(pos.y - origin.y);
-                out.pressed = Some(Pressed::Booking {
-                    id: booking.id,
-                    time: booking.time,
-                    drag: Drag::of_booking(booking, *column, part, minutes),
+                out.pressed = Some(Pressed::Entry {
+                    id: entry.id,
+                    time: entry.time,
+                    drag: Drag::of_entry(entry, *column, part, minutes),
                 });
             }
         }
@@ -82,15 +82,15 @@ pub(super) fn blocks(
     out
 }
 
-/// The studio and the known type of `booking`; `None` when its studio is unknown.
+/// The studio and the known type of `entry`; `None` when its studio is unknown.
 pub(super) fn studio_and_kind<'a>(
     data: &CalendarData<'a>,
-    booking: &Booking,
-) -> Option<(&'a Studio, Option<&'a BookingType>)> {
-    let studio = data.studios.iter().find(|studio| studio.id == booking.studio)?;
-    let kind = booking
+    entry: &CalendarEntry,
+) -> Option<(&'a Studio, Option<&'a EntryType>)> {
+    let studio = data.studios.iter().find(|studio| studio.id == entry.studio)?;
+    let kind = entry
         .kind
-        .and_then(|kind| data.booking_types.iter().find(|known| known.id == kind));
+        .and_then(|kind| data.entry_types.iter().find(|known| known.id == kind));
     Some((studio, kind))
 }
 
@@ -114,28 +114,28 @@ pub(super) fn begin(ui: &egui::Ui, grid: &Grid<'_>, slots: &Response, press: &mu
         return;
     };
     let touch_held = press.finger.map(|since| ui.input(|input| input.time) - since);
-    press.gesture = drag::gesture(touch_held, on.drag(grid.data.bookings));
+    press.gesture = drag::gesture(touch_held, on.drag(grid.data.entries));
     if press.gesture.is_some() {
         ui.ctx().set_dragged_id(slots.id);
     }
 }
 
-/// What a click on the grid in this frame asks for: a block opens its booking, the empty space `slots` a new one. The
+/// What a click on the grid in this frame asks for: a block opens its entry, the empty space `slots` a new one. The
 /// pointer's click counts for what was pressed, the keyboard's and the screen reader's for the block `clicked`.
 pub(super) fn click(
     ui: &egui::Ui,
     slots: &Response,
-    clicked: Option<BookingId>,
+    clicked: Option<EntryId>,
     press: &Press,
 ) -> Option<CalendarAction> {
     if !ui.input(|input| input.pointer.primary_clicked()) {
-        return clicked.map(CalendarAction::OpenBooking);
+        return clicked.map(CalendarAction::OpenEntry);
     }
     if clicked.is_none() && !slots.clicked() {
         return None;
     }
     press.on.map(|on| match on {
-        Pressed::Booking { id, .. } => CalendarAction::OpenBooking(id),
+        Pressed::Entry { id, .. } => CalendarAction::OpenEntry(id),
         Pressed::Slot(column, start) => CalendarAction::NewAt {
             studio: column.studio,
             date: column.date,
@@ -166,7 +166,7 @@ pub(super) fn slot(grid: &Grid<'_>, pos: Pos2) -> Option<Pressed> {
 
 /// Moves the drag in progress with the pointer, if there is one: paints what it stands for over the blocks of the grid
 /// (its content at `origin`), and on the release ends it and returns what it asks for. A drag that can go on no longer
-/// (given up, the press barred, its booking or column gone, the hint instead of the columns) ends without an action.
+/// (given up, the press barred, its entry or column gone, the hint instead of the columns) ends without an action.
 pub(super) fn follow(ui: &egui::Ui, grid: &Grid<'_>, origin: Pos2, press: &mut Press) -> Option<CalendarAction> {
     let drag = press.drag()?;
     let (end, pos) = ui.input(|input| (drag::end(&input.events), input.pointer.interact_pos()));
@@ -185,11 +185,11 @@ pub(super) fn follow(ui: &egui::Ui, grid: &Grid<'_>, origin: Pos2, press: &mut P
     // Without a release egui would keep its drag of the slots, and the next press could drag nothing else. (After a drop
     // it has none.) The rest of this press drags nothing either: egui picks what to drag only on a press.
     ui.ctx().stop_dragging();
-    let (target, booking) = shown?;
+    let (target, entry) = shown?;
     let column = grid.columns.get(target.column)?;
-    match booking {
-        Some(booking) => drag::new_time(booking, column.date, target.start, target.end)
-            .map(|time| CalendarAction::Reschedule { id: booking.id, time }),
+    match entry {
+        Some(entry) => drag::new_time(entry, column.date, target.start, target.end)
+            .map(|time| CalendarAction::Reschedule { id: entry.id, time }),
         None => Some(CalendarAction::NewRange {
             studio: column.studio,
             date: column.date,
@@ -199,15 +199,15 @@ pub(super) fn follow(ui: &egui::Ui, grid: &Grid<'_>, origin: Pos2, press: &mut P
     }
 }
 
-/// Paints what `drag` stands for with the pointer at `pos` (on the screen) and returns it with the booking dragged, if
-/// it is no selection; `None` when its booking, studio or column is gone.
+/// Paints what `drag` stands for with the pointer at `pos` (on the screen) and returns it with the entry dragged, if
+/// it is no selection; `None` when its entry, studio or column is gone.
 fn show_target<'a>(
     ui: &egui::Ui,
     grid: &Grid<'a>,
     origin: Pos2,
     drag: &Drag,
     pos: Pos2,
-) -> Option<(Target, Option<&'a Booking>)> {
+) -> Option<(Target, Option<&'a CalendarEntry>)> {
     let pos = pos - origin.to_vec2();
     let under = grid.geometry.nearest_column(pos.x)?;
     let target = drag.target(grid.columns, under, grid.geometry.minutes_at(pos.y))?;
@@ -217,12 +217,12 @@ fn show_target<'a>(
         .geometry
         .block_rect(column, start, end, 0, 1)
         .translate(origin.to_vec2());
-    let (booking, tag) = if let Some(id) = drag.booking() {
-        let booking = grid.data.bookings.iter().find(|booking| booking.id == id)?;
-        let (studio, kind) = studio_and_kind(grid.data, booking)?;
+    let (entry, tag) = if let Some(id) = drag.entry() {
+        let entry = grid.data.entries.iter().find(|entry| entry.id == id)?;
+        let (studio, kind) = studio_and_kind(grid.data, entry)?;
         let fill = studio_colors::fill(studio.color, ui.visuals().dark_mode);
         block::paint_fill(ui.painter(), rect, fill, kind.is_some_and(|kind| kind.striped));
-        (Some(booking), fill)
+        (Some(entry), fill)
     } else {
         ui.painter()
             .rect_filled(rect, BLOCK_CORNER, selection_fill(ui.visuals()));
@@ -232,10 +232,10 @@ fn show_target<'a>(
     if let Some(cursor) = drag.cursor() {
         ui.ctx().set_cursor_icon(cursor);
     }
-    Some((target, booking))
+    Some((target, entry))
 }
 
-/// The time of a dragged range or booking at the top left of its `rect`, on a tag filled `fill`: readable where the
+/// The time of a dragged range or entry at the top left of its `rect`, on a tag filled `fill`: readable where the
 /// rect is shorter than a line of text. It stays inside the visible part of the grid when the rect reaches out of it.
 fn time_tag(ui: &egui::Ui, rect: Rect, fill: Color32, text: &str) {
     let galley = WidgetText::from(text).into_galley(ui, None, f32::INFINITY, TextStyle::Small);

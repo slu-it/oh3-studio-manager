@@ -1,5 +1,5 @@
 //! The month picker: a header with the month and its two arrows, the weekday row and six weeks of days. It serves the
-//! booking sheet's date and the calendar toolbar's go-to-date; both show it in a popup below a button (`popup`).
+//! entry sheet's date and the calendar toolbar's go-to-date; both show it in a popup below a button (`popup`).
 
 use egui::accesskit::Role;
 use egui::{Align2, Button, Label, Popup, PopupCloseBehavior, Rect, Response, RichText, Sense, Stroke, TextStyle, Ui};

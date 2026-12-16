@@ -128,7 +128,7 @@ pub(crate) fn single_line(input: &str) -> String {
     spaced.trim().to_owned()
 }
 
-/// `input` on one line ([`single_line`]), if that is 1 to `max` characters: the rule of studio and booking type names.
+/// `input` on one line ([`single_line`]), if that is 1 to `max` characters: the rule of studio and entry type names.
 pub(crate) fn parse_name(input: &str, max: usize) -> Result<String, NameError> {
     let name = single_line(input);
     if name.is_empty() {
@@ -142,7 +142,7 @@ pub(crate) fn parse_name(input: &str, max: usize) -> Result<String, NameError> {
 
 /// `order` with the item at index `from` moved so that it is at index `to` of the result; the others keep their
 /// relative order. A `to` past the end moves the item to the end; a `from` past the end returns `order` unchanged.
-/// Used for the ids of studios and of booking types.
+/// Used for the ids of studios and of entry types.
 pub fn moved<T: Copy>(order: &[T], from: usize, to: usize) -> Vec<T> {
     let mut result = order.to_vec();
     if from >= result.len() {

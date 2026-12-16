@@ -7,8 +7,8 @@ use crate::{Studio, StudioId};
 pub enum ConfigTab {
     /// Language and theme.
     Display,
-    /// The booking types: their names and which are drawn striped.
-    BookingTypes,
+    /// The entry types: their names and which are drawn striped.
+    EntryTypes,
 }
 
 /// A page of the content area.
@@ -128,10 +128,10 @@ mod tests {
     #[case::studio(None, Page::Studio(id(4)), Some(Section::Studios))]
     #[case::studio_from_configuration(Some(Section::Configuration), Page::Studio(id(4)), Some(Section::Studios))]
     #[case::configuration(None, Page::Configuration(ConfigTab::Display), Some(Section::Configuration))]
-    #[case::booking_types(None, Page::Configuration(ConfigTab::BookingTypes), Some(Section::Configuration))]
-    #[case::booking_types_from_studios(
+    #[case::entry_types(None, Page::Configuration(ConfigTab::EntryTypes), Some(Section::Configuration))]
+    #[case::entry_types_from_studios(
         Some(Section::Studios),
-        Page::Configuration(ConfigTab::BookingTypes),
+        Page::Configuration(ConfigTab::EntryTypes),
         Some(Section::Configuration)
     )]
     #[case::configuration_from_studios(

@@ -15,7 +15,7 @@ overview = { de = "Übersicht", en = "Overview" }
 studios = { de = "Studios", en = "Studios" }
 configuration = { de = "Einstellungen", en = "Configuration" }
 display = { de = "Darstellung", en = "Display" }
-booking_types = { de = "Terminarten", en = "Booking types" }
+entry_types = { de = "Terminarten", en = "Entry types" }
 # Accessible names of the chevron buttons; %{name} is the section's label.
 expand = { de = "%{name} aufklappen", en = "Expand %{name}" }
 collapse = { de = "%{name} zuklappen", en = "Collapse %{name}" }
@@ -52,18 +52,18 @@ name_hint = { de = "Bitte einen Namen eingeben", en = "Please enter a name" }
 color = { de = "Farbe", en = "Colour" }
 delete_title = { de = "Studio löschen?", en = "Delete studio?" }
 delete_text = { de = "„%{name}“ wird endgültig gelöscht. Das kann nicht rückgängig gemacht werden.", en = "\"%{name}\" will be deleted permanently. This cannot be undone." }
-# Second line of the delete dialog: what else the deletion takes along (0 bookings: no line).
-delete_count_one = { de = "Sein 1 Termin wird mit gelöscht.", en = "Its 1 booking will be deleted too." }
-delete_count_many = { de = "Seine %{count} Termine werden mit gelöscht.", en = "Its %{count} bookings will be deleted too." }
+# Second line of the delete dialog: what else the deletion takes along (0 entries: no line).
+delete_count_one = { de = "Sein 1 Termin wird mit gelöscht.", en = "Its 1 entry will be deleted too." }
+delete_count_many = { de = "Seine %{count} Termine werden mit gelöscht.", en = "Its %{count} entries will be deleted too." }
 
-# Adding, editing and deleting booking types.
+# Adding, editing and deleting entry types.
 [type]
-add = { de = "Terminart hinzufügen", en = "Add booking type" }
-new_title = { de = "Neue Terminart", en = "New booking type" }
-edit_title = { de = "Terminart bearbeiten", en = "Edit booking type" }
+add = { de = "Terminart hinzufügen", en = "Add entry type" }
+new_title = { de = "Neue Terminart", en = "New entry type" }
+edit_title = { de = "Terminart bearbeiten", en = "Edit entry type" }
 name = { de = "Name", en = "Name" }
-empty = { de = "Noch keine Terminarten", en = "No booking types yet" }
-# Accessible names of a booking type row's icon buttons and drag grip.
+empty = { de = "Noch keine Terminarten", en = "No entry types yet" }
+# Accessible names of an entry type row's icon buttons and drag grip.
 edit_label = { de = "%{name} bearbeiten", en = "Edit %{name}" }
 delete_label = { de = "%{name} löschen", en = "Delete %{name}" }
 move_label = { de = "%{name} verschieben", en = "Move %{name}" }
@@ -73,23 +73,23 @@ striped_option = { de = "Gestreift darstellen", en = "Show striped" }
 # The sheet's hints while Save is disabled.
 name_hint = { de = "Bitte einen Namen eingeben", en = "Please enter a name" }
 name_too_long = { de = "Der Name darf höchstens %{max} Zeichen lang sein", en = "The name may have at most %{max} characters" }
-name_taken = { de = "Diese Terminart gibt es schon", en = "This booking type already exists" }
-delete_title = { de = "Terminart löschen?", en = "Delete booking type?" }
+name_taken = { de = "Diese Terminart gibt es schon", en = "This entry type already exists" }
+delete_title = { de = "Terminart löschen?", en = "Delete entry type?" }
 delete_text = { de = "„%{name}“ wird endgültig gelöscht.", en = "\"%{name}\" will be deleted permanently." }
-# Second line of the delete dialog, from the count of bookings of the type.
-delete_count_none = { de = "Kein Termin nutzt diese Terminart.", en = "No booking uses this booking type." }
-delete_count_one = { de = "1 Termin verliert seine Terminart.", en = "1 booking will lose its booking type." }
-delete_count_many = { de = "%{count} Termine verlieren ihre Terminart.", en = "%{count} bookings will lose their booking type." }
+# Second line of the delete dialog, from the count of entries of the type.
+delete_count_none = { de = "Kein Termin nutzt diese Terminart.", en = "No entry uses this entry type." }
+delete_count_one = { de = "1 Termin verliert seine Terminart.", en = "1 entry will lose its entry type." }
+delete_count_many = { de = "%{count} Termine verlieren ihre Terminart.", en = "%{count} entries will lose their entry type." }
 
-# Adding, editing and deleting bookings: the sheet (ADR 0013) and its delete dialog.
-[booking]
-new_title = { de = "Neuer Termin", en = "New booking" }
-edit_title = { de = "Termin bearbeiten", en = "Edit booking" }
+# Adding, editing and deleting entries: the sheet (ADR 0013) and its delete dialog.
+[entry]
+new_title = { de = "Neuer Termin", en = "New entry" }
+edit_title = { de = "Termin bearbeiten", en = "Edit entry" }
 studio = { de = "Studio", en = "Studio" }
 # The studio dropdown while no studio is picked.
 studio_none = { de = "–", en = "–" }
-kind = { de = "Terminart", en = "Booking type" }
-kind_none = { de = "Ohne Terminart", en = "No booking type" }
+kind = { de = "Terminart", en = "Entry type" }
+kind_none = { de = "Ohne Terminart", en = "No entry type" }
 date = { de = "Datum", en = "Date" }
 # The date button's accessible name: the field and the long date; the button shows the date alone.
 date_button = { de = "Datum, %{day}", en = "Date, %{day}" }
@@ -113,10 +113,10 @@ error_people = { de = "Eine ganze Zahl von 1 bis 999", en = "A whole number from
 # Above the buttons while the worker has not yet answered a save for half a second.
 saving = { de = "Wird gespeichert …", en = "Saving …" }
 # Above the buttons when the save failed; the technical text follows below it.
-save_failed = { de = "Der Termin konnte nicht gespeichert werden.", en = "The booking could not be saved." }
-# The warning above the buttons while another booking of the studio shares time with this one.
+save_failed = { de = "Der Termin konnte nicht gespeichert werden.", en = "The entry could not be saved." }
+# The warning above the buttons while another entry of the studio shares time with this one.
 overlap = { de = "Überschneidet sich mit:", en = "Overlaps with:" }
-delete_title = { de = "Termin löschen?", en = "Delete booking?" }
+delete_title = { de = "Termin löschen?", en = "Delete entry?" }
 delete_text = { de = "„%{label}“ am %{date} wird endgültig gelöscht.", en = "\"%{label}\" on %{date} will be deleted permanently." }
 
 # The names of the studio colours (ADR 0012): the swatches' accessible names.
@@ -147,15 +147,15 @@ week = { de = "Woche", en = "Week" }
 month_mode = { de = "Monat", en = "Month" }
 zoom_out = { de = "Verkleinern", en = "Zoom out" }
 zoom_in = { de = "Vergrößern", en = "Zoom in" }
-new_booking = { de = "Neuer Termin", en = "New booking" }
+new_entry = { de = "Neuer Termin", en = "New entry" }
 # The month picker's arrows (accessible names).
 previous_month = { de = "Vorheriger Monat", en = "Previous month" }
 next_month = { de = "Nächster Monat", en = "Next month" }
 no_studios = { de = "Lege zuerst ein Studio an", en = "Add a studio first" }
 # The grid's text when the filter has hidden every studio.
 none_selected = { de = "Keine Studios ausgewählt", en = "No studios selected" }
-# A block's main text when the booking has neither a title nor a customer name (accessible name only).
-booking = { de = "Termin", en = "Booking" }
+# A block's main text when the entry has neither a title nor a customer name (accessible name only).
+entry = { de = "Termin", en = "Entry" }
 # The toolbar's label in the Day view: "Montag, 14. Dezember 2026" / "Monday 14 December 2026".
 day_long = { de = "%{weekday}, %{day}. %{month} %{year}", en = "%{weekday} %{day} %{month} %{year}" }
 # The toolbar's label in the Week view (ISO week of the Monday), by whether the week stays in one month and year.
@@ -165,13 +165,13 @@ week_two_months = { de = "KW %{week} · %{first}. %{first_month} – %{last}. %{
 day_header = { de = "%{weekday} %{day}.%{month}.", en = "%{weekday} %{day} %{month_name}" }
 # The toolbar's label in the Month view: "Dezember 2026" / "December 2026".
 month_label = { de = "%{month} %{year}", en = "%{month} %{year}" }
-# A month cell's accessible name: the long day label and how many bookings touch it.
-cell_one = { de = "%{day}, 1 Termin", en = "%{day}, 1 booking" }
-cell = { de = "%{day}, %{count} Termine", en = "%{day}, %{count} bookings" }
-cell_empty = { de = "%{day}, keine Termine", en = "%{day}, no bookings" }
+# A month cell's accessible name: the long day label and how many entries touch it.
+cell_one = { de = "%{day}, 1 Termin", en = "%{day}, 1 entry" }
+cell = { de = "%{day}, %{count} Termine", en = "%{day}, %{count} entries" }
+cell_empty = { de = "%{day}, keine Termine", en = "%{day}, no entries" }
 # The last line of a crowded month cell.
 more = { de = "+%{count} weitere", en = "+%{count} more" }
-# A block's accessible name: main text, time, studio and, for a typed booking, the type.
+# A block's accessible name: main text, time, studio and, for a typed entry, the type.
 block = { de = "%{text}, %{time}, %{studio}", en = "%{text}, %{time}, %{studio}" }
 block_typed = { de = "%{text}, %{time}, %{studio}, %{kind}", en = "%{text}, %{time}, %{studio}, %{kind}" }
 

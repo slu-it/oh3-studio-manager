@@ -1,6 +1,6 @@
 //! The Configuration page: a tab control and the open tab.
 
-use oh3_core::{BookingType, BookingTypeId, ConfigTab, LanguageChoice, Navigation, Page, ThemeChoice};
+use oh3_core::{ConfigTab, EntryType, EntryTypeId, LanguageChoice, Navigation, Page, ThemeChoice};
 use rust_i18n::t;
 
 use crate::dialogs::Dialogs;
@@ -8,26 +8,26 @@ use crate::settings::Settings;
 use crate::widgets::segmented;
 
 /// The tabs in the order the sidebar's submenu and the tab control list them.
-pub(crate) const TABS: [ConfigTab; 2] = [ConfigTab::Display, ConfigTab::BookingTypes];
+pub(crate) const TABS: [ConfigTab; 2] = [ConfigTab::Display, ConfigTab::EntryTypes];
 
 /// The label of `tab`: its sidebar row and its segment.
 pub(crate) fn tab_label(tab: ConfigTab) -> String {
     match tab {
         ConfigTab::Display => t!("nav.display"),
-        ConfigTab::BookingTypes => t!("nav.booking_types"),
+        ConfigTab::EntryTypes => t!("nav.entry_types"),
     }
     .into_owned()
 }
 
-/// Draws the page; returns the new order of all booking type ids when the user dropped a type in a new place.
+/// Draws the page; returns the new order of all entry type ids when the user dropped a type in a new place.
 pub(crate) fn show(
     ui: &mut egui::Ui,
     tab: ConfigTab,
     nav: &mut Navigation,
     settings: &mut Settings,
-    types: &[BookingType],
+    types: &[EntryType],
     dialogs: &mut Dialogs,
-) -> Option<Vec<BookingTypeId>> {
+) -> Option<Vec<EntryTypeId>> {
     super::header(ui, &t!("nav.configuration"), None, |_| {});
     let mut shown = tab;
     let tabs = TABS.map(|tab| (tab, tab_label(tab)));
@@ -41,7 +41,7 @@ pub(crate) fn show(
             display(ui, settings);
             None
         }
-        ConfigTab::BookingTypes => super::booking_types::show(ui, types, dialogs),
+        ConfigTab::EntryTypes => super::entry_types::show(ui, types, dialogs),
     }
 }
 
@@ -118,7 +118,7 @@ mod tests {
     }
 
     #[test]
-    fn clicking_the_booking_types_segment_opens_that_tab() {
+    fn clicking_the_entry_types_segment_opens_that_tab() {
         let mut harness = on_configuration(Settings::default(), Language::German);
 
         nth_content_button(&harness, "Terminarten", 0).click();

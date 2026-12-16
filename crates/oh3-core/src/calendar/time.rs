@@ -64,12 +64,12 @@ impl Quarter {
         u16::from(self.0) * 15
     }
 
-    /// Every quarter a booking can start at: 00:00 to 23:45.
+    /// Every quarter an entry can start at: 00:00 to 23:45.
     pub fn all_starts() -> impl Iterator<Item = Quarter> {
         (0..Quarter::END_OF_DAY.0).map(Quarter)
     }
 
-    /// Every quarter a booking can end at: 00:15 to 24:00.
+    /// Every quarter an entry can end at: 00:15 to 24:00.
     pub fn all_ends() -> impl Iterator<Item = Quarter> {
         (1..=Quarter::END_OF_DAY.0).map(Quarter)
     }

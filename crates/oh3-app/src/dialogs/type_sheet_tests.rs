@@ -1,4 +1,4 @@
-//! View tests of the booking type sheet, on a bare [`Dialogs`] with a recording `send` (the harness is in `tests.rs`).
+//! View tests of the entry type sheet, on a bare [`Dialogs`] with a recording `send` (the harness is in `tests.rs`).
 
 use super::tests::{Fixture, harness, harness_sized, is_open};
 use super::*;
@@ -10,7 +10,7 @@ use egui_kittest::kittest::{NodeT as _, Queryable};
 const NEW_TITLE: &str = "Neue Terminart";
 const EDIT_TITLE: &str = "Terminart bearbeiten";
 
-fn types() -> Vec<BookingType> {
+fn types() -> Vec<EntryType> {
     vec![kind(1, "Ärger", false), kind(2, "Shooting", true)]
 }
 
@@ -215,8 +215,8 @@ fn the_sheet_speaks_english() {
     harness.state_mut().types = types();
     type_text(&mut harness, "Shooting");
 
-    harness.get_by_label("New booking type");
-    harness.get_by_label("This booking type already exists");
+    harness.get_by_label("New entry type");
+    harness.get_by_label("This entry type already exists");
     harness.get_by_role_and_label(Role::CheckBox, "Show striped");
 }
 

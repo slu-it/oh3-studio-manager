@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use oh3_core::{BookingId, BookingTypeId, NameError, StudioId};
+use oh3_core::{EntryId, EntryTypeId, NameError, StudioId};
 
 /// Everything that can go wrong while locating or opening the database, or
 /// querying and changing its data.
@@ -62,27 +62,27 @@ pub enum StorageError {
     #[error("studio {id} has an unknown colour in the database: {key:?}")]
     InvalidStudioColor { id: StudioId, key: String },
 
-    /// Another booking type already has this name, ignoring case; nothing was written.
-    #[error("a booking type named {name:?} exists already (ignoring case)")]
+    /// Another entry type already has this name, ignoring case; nothing was written.
+    #[error("an entry type named {name:?} exists already (ignoring case)")]
     DuplicateTypeName { name: String },
 
-    /// No booking type has this id (it may have been deleted); nothing was changed.
-    #[error("there is no booking type with id {id}")]
-    BookingTypeNotFound { id: BookingTypeId },
+    /// No entry type has this id (it may have been deleted); nothing was changed.
+    #[error("there is no entry type with id {id}")]
+    EntryTypeNotFound { id: EntryTypeId },
 
-    /// A new booking type order does not list every stored type exactly once; the order was left unchanged.
-    #[error("the new booking type order does not list every booking type exactly once")]
+    /// A new entry type order does not list every stored type exactly once; the order was left unchanged.
+    #[error("the new entry type order does not list every entry type exactly once")]
     TypeReorderMismatch,
 
-    /// A stored booking type name breaks the name rule (the file was changed outside the app).
-    #[error("booking type {id} has an invalid name in the database: {reason}")]
-    InvalidTypeName { id: BookingTypeId, reason: NameError },
+    /// A stored entry type name breaks the name rule (the file was changed outside the app).
+    #[error("entry type {id} has an invalid name in the database: {reason}")]
+    InvalidTypeName { id: EntryTypeId, reason: NameError },
 
-    /// No booking has this id (it may have been deleted); nothing was changed.
-    #[error("there is no booking with id {id}")]
-    BookingNotFound { id: BookingId },
+    /// No entry has this id (it may have been deleted); nothing was changed.
+    #[error("there is no entry with id {id}")]
+    EntryNotFound { id: EntryId },
 
-    /// A stored booking breaks the booking rules (the file was changed outside the app).
-    #[error("booking {id} has invalid data in the database: {reason}")]
-    InvalidBooking { id: BookingId, reason: String },
+    /// A stored entry breaks the entry rules (the file was changed outside the app).
+    #[error("entry {id} has invalid data in the database: {reason}")]
+    InvalidEntry { id: EntryId, reason: String },
 }

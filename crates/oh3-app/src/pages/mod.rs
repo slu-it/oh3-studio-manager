@@ -1,14 +1,14 @@
 //! The pages of the content area, one module each, and the header every page starts with.
 
-pub(crate) mod booking_types;
 pub(crate) mod configuration;
+pub(crate) mod entry_types;
 pub(crate) mod overview;
 pub(crate) mod studio_detail;
 pub(crate) mod studios;
 
 use egui::accesskit::Role;
 use jiff::Timestamp;
-use oh3_core::{Booking, BookingType, BookingTypeId, Navigation, Page, Studio, StudioId};
+use oh3_core::{CalendarEntry, EntryType, EntryTypeId, Navigation, Page, Studio, StudioId};
 
 use crate::app::calendar_wiring::Calendars;
 use crate::calendar::{self, CalendarData, CalendarOutput};
@@ -20,10 +20,10 @@ use crate::settings::Settings;
 pub(crate) struct PageContext<'a> {
     /// All studios in the user's order.
     pub(crate) studios: &'a [Studio],
-    /// All booking types in the user's order.
-    pub(crate) booking_types: &'a [BookingType],
-    /// The bookings of the current watch.
-    pub(crate) bookings: &'a [Booking],
+    /// All entry types in the user's order.
+    pub(crate) entry_types: &'a [EntryType],
+    /// The entries of the current watch.
+    pub(crate) entries: &'a [CalendarEntry],
     /// Where the user is; a page changes it to open another.
     pub(crate) navigation: &'a mut Navigation,
     /// The display settings the Configuration page edits.
@@ -34,9 +34,9 @@ pub(crate) struct PageContext<'a> {
     // here because `studios` is borrowed immutably by the page while it draws.
     /// Set by the Studios page when the user dropped a studio in a new place: the new order of all studio ids.
     pub(crate) reordered: Option<Vec<StudioId>>,
-    /// Set by the Configuration page's booking types tab when the user dropped a type in a new place: the new order of
-    /// all booking type ids.
-    pub(crate) reordered_types: Option<Vec<BookingTypeId>>,
+    /// Set by the Configuration page's entry types tab when the user dropped a type in a new place: the new order of
+    /// all entry type ids.
+    pub(crate) reordered_types: Option<Vec<EntryTypeId>>,
     /// The calendars of the Overview and of the studio pages; each page draws its own.
     pub(crate) calendars: &'a mut Calendars,
     /// The time the calendar is drawn at.
@@ -50,8 +50,8 @@ impl<'a> PageContext<'a> {
     pub(crate) fn calendar_data(&self) -> CalendarData<'a> {
         CalendarData {
             studios: self.studios,
-            booking_types: self.booking_types,
-            bookings: self.bookings,
+            entry_types: self.entry_types,
+            entries: self.entries,
             hidden: None,
         }
     }
@@ -78,7 +78,7 @@ pub(crate) fn show(ui: &mut egui::Ui, cx: &mut PageContext<'_>) {
             }
         }
         Page::Configuration(tab) => {
-            cx.reordered_types = configuration::show(ui, tab, cx.navigation, cx.settings, cx.booking_types, cx.dialogs);
+            cx.reordered_types = configuration::show(ui, tab, cx.navigation, cx.settings, cx.entry_types, cx.dialogs);
         }
     }
 }

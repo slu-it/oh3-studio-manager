@@ -66,13 +66,13 @@ fn lift(harness: &mut Harness<'static, Fixture>, pos: Pos2) {
     }
 }
 
-fn shooting() -> Booking {
-    booking(7, 1, TODAY, "12:00", "14:00", "Shooting", None)
+fn shooting() -> CalendarEntry {
+    entry(7, 1, TODAY, "12:00", "14:00", "Shooting", None)
 }
 
-/// The Week with "Shooting" on Monday from 12:00 to 14:00 and a booking across midnight on Tuesday from 12:00.
+/// The Week with "Shooting" on Monday from 12:00 to 14:00 and an entry across midnight on Tuesday from 12:00.
 fn week() -> Harness<'static, Fixture> {
-    let across = booking_between(
+    let across = entry_between(
         8,
         1,
         (date(2026, 12, 15), "12:00"),
@@ -80,14 +80,14 @@ fn week() -> Harness<'static, Fixture> {
         "Nacht",
         None,
     );
-    Fixture::new().bookings(vec![shooting(), across]).harness("de")
+    Fixture::new().entries(vec![shooting(), across]).harness("de")
 }
 
 #[rstest::rstest]
-#[case::on_a_booking("Mo 14.12.", "13:00", 0.0)]
+#[case::on_an_entry("Mo 14.12.", "13:00", 0.0)]
 #[case::on_empty_space("Mi 16.12.", "13:00", 0.0)]
 #[case::on_empty_space_after_a_short_press("Mi 16.12.", "13:00", 0.3)]
-#[case::on_a_booking_that_cannot_be_dragged_however_long("Di 15.12.", "14:00", 0.5)]
+#[case::on_an_entry_that_cannot_be_dragged_however_long("Di 15.12.", "14:00", 0.5)]
 fn a_swipe_scrolls_the_grid_and_changes_nothing(#[case] header: &str, #[case] time: &str, #[case] held: f64) {
     let mut harness = week();
     let before = harness.state().state.offset();
@@ -129,7 +129,7 @@ fn a_swipe_scrolls_sideways_too() {
 #[rstest::rstest]
 #[case::just_long_enough(0.42)]
 #[case::longer_than_egui_s_default_for_a_click(1.2)]
-fn a_held_press_then_moves_the_booking_and_selects_on_empty_space(#[case] held: f64) {
+fn a_held_press_then_moves_the_entry_and_selects_on_empty_space(#[case] held: f64) {
     let mut harness = week();
     let offset = harness.state().state.offset();
     let (from, to) = (
@@ -189,14 +189,11 @@ fn a_tap_of_any_length_is_a_click(#[case] held: f64) {
         date: date(2026, 12, 16),
         start: quarter("13:00"),
     };
-    assert_eq!(
-        harness.state().actions,
-        [CalendarAction::OpenBooking(shooting().id), new]
-    );
+    assert_eq!(harness.state().actions, [CalendarAction::OpenEntry(shooting().id), new]);
 }
 
 #[rstest::rstest]
-#[case::a_moved_booking("Mo 14.12.", 0.5)]
+#[case::a_moved_entry("Mo 14.12.", 0.5)]
 #[case::a_selected_range("Mi 16.12.", 0.5)]
 #[case::a_swipe("Mi 16.12.", 0.0)]
 fn a_second_finger_ends_the_gesture_and_the_rest_of_the_press_does_nothing(#[case] header: &str, #[case] held: f64) {
@@ -241,7 +238,7 @@ fn a_flick_of_a_finger_lifted_in_the_next_frame_does_nothing() {
 }
 
 #[test]
-fn a_pinch_that_begins_slowly_drags_no_booking() {
+fn a_pinch_that_begins_slowly_drags_no_entry() {
     let mut harness = week();
     let from = point(&harness, "Mo 14.12.", "13:00");
     let second = from + vec2(0.0, 100.0);

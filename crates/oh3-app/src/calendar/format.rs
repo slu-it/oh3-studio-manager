@@ -1,4 +1,4 @@
-//! The calendar's labels, in the current language: the toolbar's range, the column headers, the hours and a booking's
+//! The calendar's labels, in the current language: the toolbar's range, the column headers, the hours and an entry's
 //! time. Written out from the `calendar.*` keys, no locale library; 24 hours, British English.
 
 use jiff::civil::{Date, Weekday};
@@ -80,7 +80,7 @@ pub(crate) fn hour_label(hour: u8) -> String {
     format!("{hour:02}:00")
 }
 
-/// A booking's time from `start` to `end` minutes since midnight: "10:00–12:00"; the end of the day is "24:00".
+/// An entry's time from `start` to `end` minutes since midnight: "10:00–12:00"; the end of the day is "24:00".
 pub(crate) fn time_span(start: u16, end: u16) -> String {
     format!("{}–{}", clock(start), clock(end))
 }

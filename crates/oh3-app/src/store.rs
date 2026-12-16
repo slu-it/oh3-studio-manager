@@ -1,5 +1,5 @@
-//! The storage worker: one thread owns the [`Database`], executes the commands for studios, booking types and bookings
-//! and sends the lists, the watched bookings and the counts back, so the UI thread never touches SQLite (ADR 0008).
+//! The storage worker: one thread owns the [`Database`], executes the commands for studios, entry types and entries
+//! and sends the lists, the watched entries and the counts back, so the UI thread never touches SQLite (ADR 0008).
 
 use std::cell::Cell;
 use std::io;
@@ -7,12 +7,12 @@ use std::sync::mpsc;
 use std::thread::JoinHandle;
 
 use oh3_core::{
-    Booking, BookingId, BookingType, BookingTypeId, NewBooking, Studio, StudioColor, StudioId, StudioName, TimeRange,
+    CalendarEntry, EntryId, EntryType, EntryTypeId, NewEntry, Studio, StudioColor, StudioId, StudioName, TimeRange,
     TypeName,
 };
 use oh3_storage::{Database, StorageError};
 
-/// One attempt to save a booking from the booking sheet; the worker's answer carries it back, so the sheet knows which
+/// One attempt to save an entry from the entry sheet; the worker's answer carries it back, so the sheet knows which
 /// attempt was answered.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) struct SaveId(pub(crate) u64);
@@ -25,40 +25,40 @@ pub(crate) enum StoreCommand {
     Update(StudioId, StudioName, StudioColor),
     Delete(StudioId),
     Reorder(Vec<StudioId>),
-    /// A new booking type: its name and whether its bookings are drawn striped.
+    /// A new entry type: its name and whether its entries are drawn striped.
     AddType(TypeName, bool),
-    UpdateType(BookingTypeId, TypeName, bool),
-    DeleteType(BookingTypeId),
-    ReorderTypes(Vec<BookingTypeId>),
-    // Boxed: a `NewBooking` (its details are six strings) would make every command, and the dialogs' enums holding
+    UpdateType(EntryTypeId, TypeName, bool),
+    DeleteType(EntryTypeId),
+    ReorderTypes(Vec<EntryTypeId>),
+    // Boxed: a `NewEntry` (its details are six strings) would make every command, and the dialogs' enums holding
     // one, over 200 bytes (clippy::large_enum_variant).
-    /// The booking sheet's Save: adds a booking, or replaces `editing`; the worker answers with
-    /// [`StoreEvent::BookingSaved`] for `save`.
-    SaveBooking {
+    /// The entry sheet's Save: adds an entry, or replaces `editing`; the worker answers with
+    /// [`StoreEvent::EntrySaved`] for `save`.
+    SaveEntry {
         save: SaveId,
-        editing: Option<BookingId>,
-        booking: Box<NewBooking>,
+        editing: Option<EntryId>,
+        entry: Box<NewEntry>,
     },
-    UpdateBooking(BookingId, Box<NewBooking>),
-    DeleteBooking(BookingId),
-    /// Which bookings the UI shows; the worker answers with them and sends them again after every change.
+    UpdateEntry(EntryId, Box<NewEntry>),
+    DeleteEntry(EntryId),
+    /// Which entries the UI shows; the worker answers with them and sends them again after every change.
     Watch(Watch),
-    /// Asks how many bookings a studio or type has (for the delete dialogs).
-    CountBookings(CountOf),
+    /// Asks how many entries a studio or type has (for the delete dialogs).
+    CountEntries(CountOf),
 }
 
-/// The time ranges whose bookings the UI shows: the calendar's visible range and the sheet's day. `None` is nothing.
+/// The time ranges whose entries the UI shows: the calendar's visible range and the sheet's day. `None` is nothing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub(crate) struct Watch {
     pub(crate) calendar: Option<TimeRange>,
     pub(crate) sheet_day: Option<TimeRange>,
 }
 
-/// What [`StoreCommand::CountBookings`] counts the bookings of.
+/// What [`StoreCommand::CountEntries`] counts the entries of.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) enum CountOf {
     Studio(StudioId),
-    Type(BookingTypeId),
+    Type(EntryTypeId),
 }
 
 /// What the worker reports back.
@@ -66,15 +66,15 @@ pub(crate) enum CountOf {
 pub(crate) enum StoreEvent {
     /// All studios in the user's order, as the database holds them now.
     Studios(Vec<Studio>),
-    /// All booking types in the user's order.
-    BookingTypes(Vec<BookingType>),
-    /// The bookings meeting either range of that watch, each once, ordered by start then id.
-    Bookings(Watch, Vec<Booking>),
-    /// The answer to [`StoreCommand::CountBookings`].
-    BookingCount(CountOf, u64),
-    /// The answer to [`StoreCommand::SaveBooking`], sent before the lists: whether that attempt worked.
-    BookingSaved(SaveId, Result<(), Failure>),
-    /// A command failed, or reading a list (studios, types, bookings) or a count failed.
+    /// All entry types in the user's order.
+    EntryTypes(Vec<EntryType>),
+    /// The entries meeting either range of that watch, each once, ordered by start then id.
+    Entries(Watch, Vec<CalendarEntry>),
+    /// The answer to [`StoreCommand::CountEntries`].
+    EntryCount(CountOf, u64),
+    /// The answer to [`StoreCommand::SaveEntry`], sent before the lists: whether that attempt worked.
+    EntrySaved(SaveId, Result<(), Failure>),
+    /// A command failed, or reading a list (studios, types, entries) or a count failed.
     Failed(Failure),
 }
 
@@ -84,7 +84,7 @@ pub(crate) enum FailureKind {
     /// A list or count could not be read (at start, after a command, or on request), or the worker could not be
     /// started.
     Load,
-    /// A command (add, update, delete, reorder of studios, types or bookings) failed.
+    /// A command (add, update, delete, reorder of studios, types or entries) failed.
     Save,
 }
 
@@ -116,7 +116,7 @@ pub(crate) struct Store {
 }
 
 impl Store {
-    /// Spawns the worker thread (name "oh3-storage"), which owns `db`. It first sends the current studios and booking
+    /// Spawns the worker thread (name "oh3-storage"), which owns `db`. It first sends the current studios and entry
     /// types. After every event it calls `notify` (the app passes `request_repaint`).
     pub(crate) fn start(db: Database, notify: impl Fn() + Send + 'static) -> Store {
         Self::start_with(db, notify, spawn_worker)
@@ -253,8 +253,8 @@ fn spawn_worker(work: Box<dyn FnOnce() + Send>) -> io::Result<JoinHandle<()>> {
     std::thread::Builder::new().name("oh3-storage".to_owned()).spawn(work)
 }
 
-/// The worker's loop: sends the studios and the booking types, then executes commands until the [`Store`] closes the
-/// channel. After a changing command it sends everything again (studios, types and the bookings of the last watch);
+/// The worker's loop: sends the studios and the entry types, then executes commands until the [`Store`] closes the
+/// channel. After a changing command it sends everything again (studios, types and the entries of the last watch);
 /// the watch and the counts only read.
 fn run(db: &Database, commands: &mpsc::Receiver<StoreCommand>, events: &mpsc::Sender<StoreEvent>, notify: &dyn Fn()) {
     let emit = |event| {
@@ -264,15 +264,15 @@ fn run(db: &Database, commands: &mpsc::Receiver<StoreCommand>, events: &mpsc::Se
     };
     let load_failed = |err: StorageError| StoreEvent::Failed(Failure::new(FailureKind::Load, err));
     let send_studios = || emit(db.studios().map_or_else(load_failed, StoreEvent::Studios));
-    let send_types = || emit(db.booking_types().map_or_else(load_failed, StoreEvent::BookingTypes));
-    let send_bookings = |watch: Watch| {
-        emit(watched_bookings(db, watch).map_or_else(load_failed, |bookings| StoreEvent::Bookings(watch, bookings)));
+    let send_types = || emit(db.entry_types().map_or_else(load_failed, StoreEvent::EntryTypes));
+    let send_entries = |watch: Watch| {
+        emit(watched_entries(db, watch).map_or_else(load_failed, |entries| StoreEvent::Entries(watch, entries)));
     };
     let send_lists = |watch: Watch| {
         send_studios();
         send_types();
         if watch != Watch::default() {
-            send_bookings(watch);
+            send_entries(watch);
         }
     };
     let mut watch = Watch::default();
@@ -282,14 +282,14 @@ fn run(db: &Database, commands: &mpsc::Receiver<StoreCommand>, events: &mpsc::Se
         match execute(db, command) {
             Executed::Read(Read::Watch(new)) => {
                 watch = new;
-                send_bookings(watch);
+                send_entries(watch);
             }
             Executed::Read(Read::Count(of)) => emit(match count(db, of) {
-                Ok(n) => StoreEvent::BookingCount(of, n),
+                Ok(n) => StoreEvent::EntryCount(of, n),
                 Err(err) => load_failed(err),
             }),
             Executed::Saved(save, result) => {
-                emit(StoreEvent::BookingSaved(
+                emit(StoreEvent::EntrySaved(
                     save,
                     result.map_err(|err| Failure::new(FailureKind::Save, err)),
                 ));
@@ -305,29 +305,29 @@ fn run(db: &Database, commands: &mpsc::Receiver<StoreCommand>, events: &mpsc::Se
     }
 }
 
-/// The bookings meeting either range of `watch`, each once, ordered by start then id. An empty watch reads nothing.
-fn watched_bookings(db: &Database, watch: Watch) -> Result<Vec<Booking>, StorageError> {
-    let mut bookings = Vec::new();
+/// The entries meeting either range of `watch`, each once, ordered by start then id. An empty watch reads nothing.
+fn watched_entries(db: &Database, watch: Watch) -> Result<Vec<CalendarEntry>, StorageError> {
+    let mut entries = Vec::new();
     for range in [watch.calendar, watch.sheet_day].into_iter().flatten() {
-        bookings.extend(db.bookings_in(&range)?);
+        entries.extend(db.entries_in(&range)?);
     }
-    bookings.sort_by_key(|booking| (booking.time.start(), booking.id));
-    bookings.dedup_by_key(|booking| booking.id);
-    Ok(bookings)
+    entries.sort_by_key(|entry| (entry.time.start(), entry.id));
+    entries.dedup_by_key(|entry| entry.id);
+    Ok(entries)
 }
 
-/// How many bookings `of` has.
+/// How many entries `of` has.
 fn count(db: &Database, of: CountOf) -> Result<u64, StorageError> {
     match of {
-        CountOf::Studio(id) => db.booking_count_for_studio(id),
-        CountOf::Type(id) => db.booking_count_for_type(id),
+        CountOf::Studio(id) => db.entry_count_for_studio(id),
+        CountOf::Type(id) => db.entry_count_for_type(id),
     }
 }
 
 /// What a command was: a change, done now with its result, or a read the loop answers itself.
 enum Executed {
     Changed(Result<(), StorageError>),
-    /// A booking save of the sheet: its attempt and result, which the loop answers before the lists.
+    /// An entry save of the sheet: its attempt and result, which the loop answers before the lists.
     Saved(SaveId, Result<(), StorageError>),
     Read(Read),
 }
@@ -341,30 +341,30 @@ enum Read {
 /// Runs a changing command on the database; hands a read back untouched.
 fn execute(db: &Database, command: StoreCommand) -> Executed {
     let result = match command {
-        StoreCommand::SaveBooking { save, editing, booking } => {
+        StoreCommand::SaveEntry { save, editing, entry } => {
             let result = match editing {
-                Some(id) => db.update_booking(id, &booking),
-                None => db.add_booking(&booking).map(drop),
+                Some(id) => db.update_entry(id, &entry),
+                None => db.add_entry(&entry).map(drop),
             };
             return Executed::Saved(save, result);
         }
         StoreCommand::Watch(watch) => return Executed::Read(Read::Watch(watch)),
-        StoreCommand::CountBookings(of) => return Executed::Read(Read::Count(of)),
+        StoreCommand::CountEntries(of) => return Executed::Read(Read::Count(of)),
         StoreCommand::Add(name, color) => db.add_studio(&name, color).map(drop),
         StoreCommand::Update(id, name, color) => db.update_studio(id, &name, color),
         StoreCommand::Delete(id) => db.delete_studio(id),
         StoreCommand::Reorder(order) => db.reorder_studios(&order),
-        StoreCommand::AddType(name, striped) => db.add_booking_type(&name, striped).map(drop),
-        StoreCommand::UpdateType(id, name, striped) => db.update_booking_type(id, &name, striped),
-        StoreCommand::DeleteType(id) => db.delete_booking_type(id),
-        StoreCommand::ReorderTypes(order) => db.reorder_booking_types(&order),
-        StoreCommand::UpdateBooking(id, booking) => db.update_booking(id, &booking),
-        StoreCommand::DeleteBooking(id) => db.delete_booking(id),
+        StoreCommand::AddType(name, striped) => db.add_entry_type(&name, striped).map(drop),
+        StoreCommand::UpdateType(id, name, striped) => db.update_entry_type(id, &name, striped),
+        StoreCommand::DeleteType(id) => db.delete_entry_type(id),
+        StoreCommand::ReorderTypes(order) => db.reorder_entry_types(&order),
+        StoreCommand::UpdateEntry(id, entry) => db.update_entry(id, &entry),
+        StoreCommand::DeleteEntry(id) => db.delete_entry(id),
     };
     Executed::Changed(result)
 }
 
 #[cfg(test)]
-mod booking_tests;
+mod entry_tests;
 #[cfg(test)]
 mod tests;

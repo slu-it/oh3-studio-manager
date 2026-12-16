@@ -25,7 +25,7 @@ const TOOLBAR_EN: [&str; 9] = [
     "Month",
     "Zoom out",
     "Zoom in",
-    "New booking",
+    "New entry",
 ];
 
 #[test]
@@ -55,7 +55,7 @@ fn the_toolbar_shows_its_buttons_as_touch_targets_in_one_row_and_the_range() {
         (rects[2].left() - rects[1].right() - toolbar::ARROW_GAP).abs() < 0.5,
         "{rects:?}"
     );
-    // New booking sits at the right end.
+    // New entry sits at the right end.
     assert!(SIZE.x - rects[8].right() < 20.0, "{:?}", rects[8]);
 }
 
@@ -91,8 +91,8 @@ fn the_toolbar_fits_one_row_in_the_default_window_with_the_longest_label(
             |ui, fixture: &mut Fixture| {
                 let data = CalendarData {
                     studios: &fixture.studios,
-                    booking_types: &fixture.types,
-                    bookings: &fixture.bookings,
+                    entry_types: &fixture.types,
+                    entries: &fixture.entries,
                     hidden: None,
                 };
                 show(ui, &mut fixture.state, fixture.scope, &data, fixture.now, true);
@@ -132,8 +132,8 @@ fn the_toolbar_wraps_when_narrow_and_keeps_every_button() {
             |ui, fixture: &mut Fixture| {
                 let data = CalendarData {
                     studios: &fixture.studios,
-                    booking_types: &fixture.types,
-                    bookings: &fixture.bookings,
+                    entry_types: &fixture.types,
+                    entries: &fixture.entries,
                     hidden: None,
                 };
                 show(ui, &mut fixture.state, fixture.scope, &data, fixture.now, true);
@@ -147,7 +147,7 @@ fn the_toolbar_wraps_when_narrow_and_keeps_every_button() {
     for rect in &rects {
         assert!(rect.right() <= 500.0, "{rect:?}");
     }
-    // The mode control no longer fits beside Today and the arrows; New booking stays in the first row.
+    // The mode control no longer fits beside Today and the arrows; New entry stays in the first row.
     assert!(rects[3].top() > rects[0].bottom(), "no second row: {rects:?}");
     assert!((rects[8].center().y - rects[0].center().y).abs() < 1.0, "{rects:?}");
 }
@@ -302,7 +302,7 @@ fn a_narrow_toolbar_puts_the_label_in_a_row_of_its_own_centred_and_moves_no_butt
         assert!((label.center().x - width / 2.0).abs() < 0.5, "{label:?} not centred");
         assert!(
             (rects[8].right() - (width - 8.0)).abs() < 0.5,
-            "New booking not at the right: {:?}",
+            "New entry not at the right: {:?}",
             rects[8]
         );
         if let Some(first) = &first {

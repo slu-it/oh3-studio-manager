@@ -1,20 +1,20 @@
 //! What ends a drag in the day and week grid without an action, what starts none, and what else the calendar does
 //! meanwhile.
 
-use super::booking_sheet::{answer, week_watch};
 use super::drag::{button, dragging, point, scroll_bar};
-use super::drag_booking::app_showing;
+use super::drag_entry::app_showing;
+use super::entry_sheet::{answer, week_watch};
 use super::*;
 use crate::test_support::quarter;
 use crate::test_support::{drag, move_to, pointer_button, press, press_and_move};
 
-fn shooting() -> Booking {
-    booking(7, 1, TODAY, "10:00", "12:00", "Shooting", None)
+fn shooting() -> CalendarEntry {
+    entry(7, 1, TODAY, "10:00", "12:00", "Shooting", None)
 }
 
-/// The fixture with a booking on Monday, pressed at `time` on Monday and dragged some way down.
+/// The fixture with an entry on Monday, pressed at `time` on Monday and dragged some way down.
 fn dragged(time: &str) -> Harness<'static, Fixture> {
-    let mut harness = Fixture::new().bookings(vec![shooting()]).harness("de");
+    let mut harness = Fixture::new().entries(vec![shooting()]).harness("de");
     let from = point(&harness, "Mo 14.12.", time);
     press_and_move(&mut harness, from, from + vec2(0.0, 60.0));
     assert!(dragging(&harness), "no drag to cancel");
@@ -80,7 +80,7 @@ fn a_press_that_ends_before_it_has_moved_does_nothing_either(
     #[values("11:00", "14:00")] press_at: &str,
     #[values(0.0, 60.0)] moved: f32,
 ) {
-    let mut harness = Fixture::new().bookings(vec![shooting()]).harness("de");
+    let mut harness = Fixture::new().entries(vec![shooting()]).harness("de");
     let from = point(&harness, "Mo 14.12.", press_at);
     harness.hover_at(from);
     harness.run();
@@ -120,7 +120,7 @@ fn a_drag_ends_when_a_dialog_opens_over_it() {
 }
 
 #[test]
-fn a_drag_of_a_booking_that_leaves_the_list_sends_nothing_and_opens_no_sheet() {
+fn a_drag_of_an_entry_that_leaves_the_list_sends_nothing_and_opens_no_sheet() {
     let (mut harness, worker) = app_showing(vec![shooting()]);
     let (from, to) = (
         point(&harness, "Mo 14.12.", "11:00"),
@@ -181,7 +181,7 @@ fn after_a_lost_release_the_next_press_drags_the_scroll_bar_too() {
 
 #[test]
 fn a_press_whose_window_lost_the_focus_starts_no_drag() {
-    let mut harness = Fixture::new().bookings(vec![shooting()]).harness("de");
+    let mut harness = Fixture::new().entries(vec![shooting()]).harness("de");
     let from = point(&harness, "Mo 14.12.", "11:00");
     harness.hover_at(from);
     harness.run();
@@ -196,11 +196,11 @@ fn a_press_whose_window_lost_the_focus_starts_no_drag() {
 
 #[rstest::rstest]
 #[case::empty_space("17:00")]
-#[case::a_booking("11:00")]
+#[case::an_entry("11:00")]
 fn a_press_that_closes_the_month_picker_starts_no_drag_however_far_it_moves(#[case] time: &str) {
     let week = "KW 51 · 14.–20. Dez. 2026";
     let mut fixture = Fixture::new();
-    fixture.bookings = vec![booking(7, 1, date(2026, 12, 20), "10:00", "12:00", "Shooting", None)];
+    fixture.entries = vec![entry(7, 1, date(2026, 12, 20), "10:00", "12:00", "Shooting", None)];
     let mut harness = fixture.harness("de");
     click(&mut harness, week);
     let from = point(&harness, "So 20.12.", time);
@@ -222,7 +222,7 @@ fn a_press_that_closes_the_month_picker_starts_no_drag_however_far_it_moves(#[ca
 #[test]
 fn no_drag_starts_while_a_dialog_is_open() {
     let mut harness = Fixture::new()
-        .bookings(vec![shooting()])
+        .entries(vec![shooting()])
         .without_shortcuts()
         .harness("de");
     let from = point(&harness, "Mo 14.12.", "11:00");
@@ -269,7 +269,7 @@ fn the_shortcuts_the_zoom_keys_and_a_pinch_do_nothing_during_a_drag() {
 
 #[test]
 fn the_wheel_scrolls_during_a_drag_and_the_preview_follows_the_content_under_the_pointer() {
-    let mut harness = Fixture::new().bookings(vec![shooting()]).harness("de");
+    let mut harness = Fixture::new().entries(vec![shooting()]).harness("de");
     let hour = harness.state().state.hour_height();
     let from = point(&harness, "Mo 14.12.", "11:00");
     let to = point(&harness, "Mo 14.12.", "14:00");

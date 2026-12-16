@@ -89,12 +89,12 @@ fn command_zoom_steps_the_weeks_in_the_month(#[case] key: Key, #[case] weeks: u8
 }
 
 #[test]
-fn command_n_asks_for_a_new_booking() {
+fn command_n_asks_for_a_new_entry() {
     let mut harness = Fixture::new().harness("de");
 
     press_with(&mut harness, Modifiers::COMMAND, Key::N);
 
-    assert_eq!(harness.state().actions, [CalendarAction::NewBooking]);
+    assert_eq!(harness.state().actions, [CalendarAction::NewEntry]);
 }
 
 #[test]

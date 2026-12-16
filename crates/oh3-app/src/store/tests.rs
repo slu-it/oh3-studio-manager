@@ -1,7 +1,7 @@
-use super::booking_tests::everything;
+use super::entry_tests::everything;
 use super::*;
 use crate::test_support::{id, name};
-use oh3_core::{NameError, SEED_BOOKING_TYPES};
+use oh3_core::{NameError, SEED_ENTRY_TYPES};
 use rstest::rstest;
 use std::sync::mpsc::Receiver;
 use std::time::Duration;
@@ -25,7 +25,7 @@ pub(super) fn events(store: &Store, signals: &Receiver<()>, count: usize) -> Vec
 }
 
 #[test]
-fn start_sends_the_studios_then_the_booking_types_and_no_bookings() {
+fn start_sends_the_studios_then_the_entry_types_and_no_entries() {
     let tmp = tempfile::tempdir().unwrap();
     let db = Database::open_in(tmp.path()).unwrap();
     let a = db.add_studio(&name("A"), StudioColor::Blue).unwrap();
@@ -34,18 +34,18 @@ fn start_sends_the_studios_then_the_booking_types_and_no_bookings() {
     let (store, signals) = start(db);
 
     let received = events(&store, &signals, 2);
-    let [StoreEvent::Studios(studios), StoreEvent::BookingTypes(types)] = received.as_slice() else {
+    let [StoreEvent::Studios(studios), StoreEvent::EntryTypes(types)] = received.as_slice() else {
         panic!("expected the studios, then the types");
     };
     assert_eq!(studios, &[a, b]);
-    let ids: Vec<BookingTypeId> = types.iter().map(|kind| kind.id).collect();
-    assert_eq!(ids, SEED_BOOKING_TYPES.map(|(id, _)| id));
-    // The next answer is the count's: the worker sent no bookings after the types.
-    store.send(StoreCommand::CountBookings(CountOf::Studio(id(1))));
+    let ids: Vec<EntryTypeId> = types.iter().map(|kind| kind.id).collect();
+    assert_eq!(ids, SEED_ENTRY_TYPES.map(|(id, _)| id));
+    // The next answer is the count's: the worker sent no entries after the types.
+    store.send(StoreCommand::CountEntries(CountOf::Studio(id(1))));
     assert_eq!(
         events(&store, &signals, 1),
-        vec![StoreEvent::BookingCount(CountOf::Studio(id(1)), 0)],
-        "no bookings before a watch"
+        vec![StoreEvent::EntryCount(CountOf::Studio(id(1)), 0)],
+        "no entries before a watch"
     );
 }
 
@@ -73,7 +73,7 @@ fn each_command_is_executed_and_the_new_list_sent(
     store.send(command(&stored));
 
     let events = events(&store, &signals, 2);
-    let [StoreEvent::Studios(studios), StoreEvent::BookingTypes(_)] = events.as_slice() else {
+    let [StoreEvent::Studios(studios), StoreEvent::EntryTypes(_)] = events.as_slice() else {
         panic!("expected the studios and the types, got {events:?}");
     };
     let listed: Vec<(&str, StudioColor)> = studios.iter().map(|s| (s.name.as_str(), s.color)).collect();
@@ -85,7 +85,7 @@ fn a_failing_command_sends_the_failure_then_the_unchanged_lists() {
     let tmp = tempfile::tempdir().unwrap();
     let db = Database::open_in(tmp.path()).unwrap();
     let a = db.add_studio(&name("A"), StudioColor::Blue).unwrap();
-    let types = db.booking_types().unwrap();
+    let types = db.entry_types().unwrap();
     let (store, signals) = start(db);
     events(&store, &signals, 2);
     let unknown = StudioId::new();
@@ -98,7 +98,7 @@ fn a_failing_command_sends_the_failure_then_the_unchanged_lists() {
         vec![
             StoreEvent::Failed(Failure::new(FailureKind::Save, failure)),
             StoreEvent::Studios(vec![a]),
-            StoreEvent::BookingTypes(types),
+            StoreEvent::EntryTypes(types),
         ]
     );
 }
@@ -112,7 +112,7 @@ pub(super) fn raw(dir: &tempfile::TempDir) -> rusqlite::Connection {
 fn a_list_that_cannot_be_read_after_a_command_sends_the_failure_instead_of_the_list() {
     let tmp = tempfile::tempdir().unwrap();
     let db = Database::open_in(tmp.path()).unwrap();
-    let types = db.booking_types().unwrap();
+    let types = db.entry_types().unwrap();
     let (store, signals) = start(db);
     events(&store, &signals, 2);
     // Passes the table's CHECK, but is no valid StudioName, so reading the list fails.
@@ -135,7 +135,7 @@ fn a_list_that_cannot_be_read_after_a_command_sends_the_failure_instead_of_the_l
         events(&store, &signals, 2),
         vec![
             StoreEvent::Failed(Failure::new(FailureKind::Load, failure)),
-            StoreEvent::BookingTypes(types),
+            StoreEvent::EntryTypes(types),
         ]
     );
     drop(store);
@@ -156,7 +156,7 @@ fn a_list_that_cannot_be_read_at_start_is_a_load_failure() {
     let (store, signals) = start(db);
 
     let events = events(&store, &signals, 2);
-    let [StoreEvent::Failed(failure), StoreEvent::BookingTypes(_)] = events.as_slice() else {
+    let [StoreEvent::Failed(failure), StoreEvent::EntryTypes(_)] = events.as_slice() else {
         panic!("expected the failure, then the types, got {events:?}");
     };
     assert_eq!(failure.kind, FailureKind::Load);
@@ -173,7 +173,7 @@ fn when_command_and_list_both_fail_both_failures_are_sent_and_no_studio_list() {
     store.send(StoreCommand::Delete(id(1)));
 
     let events = events(&store, &signals, 3);
-    let [first, second, StoreEvent::BookingTypes(_)] = events.as_slice() else {
+    let [first, second, StoreEvent::EntryTypes(_)] = events.as_slice() else {
         panic!("expected two failures, then the types, got {events:?}");
     };
     let failures: Vec<&Failure> = [first, second]
@@ -187,7 +187,7 @@ fn when_command_and_list_both_fail_both_failures_are_sent_and_no_studio_list() {
     assert_eq!(kinds, [FailureKind::Save, FailureKind::Load]);
     let texts: Vec<&str> = failures.iter().map(|failure| failure.detail.as_str()).collect();
     assert_eq!(texts.len(), 2, "{events:?}");
-    // With foreign keys on, `delete_studio` first deletes the studio's bookings, and SQLite then names the missing
+    // With foreign keys on, `delete_studio` first deletes the studio's entries, and SQLite then names the missing
     // parent `main.studios`.
     assert!(texts[0].contains("no such table: main.studios"), "{texts:?}");
     assert!(texts[1].contains("no such table: studios"), "{texts:?}");
@@ -266,14 +266,14 @@ fn notify_is_called_once_per_event() {
     let tmp = tempfile::tempdir().unwrap();
     let (store, signals) = start(Database::open_in(tmp.path()).unwrap());
     // Two events at start, one for a watch, one for a count, four for a failing command (failure, studios, types,
-    // bookings).
+    // entries).
     let mut received = events(&store, &signals, 2);
     store.send(StoreCommand::Watch(Watch {
         calendar: Some(everything()),
         sheet_day: None,
     }));
     received.extend(events(&store, &signals, 1));
-    store.send(StoreCommand::CountBookings(CountOf::Studio(id(1))));
+    store.send(StoreCommand::CountEntries(CountOf::Studio(id(1))));
     received.extend(events(&store, &signals, 1));
     store.send(StoreCommand::Delete(id(1)));
     received.extend(events(&store, &signals, 4));

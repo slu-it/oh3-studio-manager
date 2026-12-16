@@ -1,7 +1,7 @@
 //! The main window.
 
 use jiff::Timestamp;
-use oh3_core::{Booking, BookingType, BookingTypeId, Language, Navigation, Studio, StudioId};
+use oh3_core::{CalendarEntry, EntryType, EntryTypeId, Language, Navigation, Studio, StudioId};
 use oh3_storage::StorageError;
 use rust_i18n::t;
 
@@ -16,23 +16,23 @@ use crate::{pages, sidebar, style};
 /// How often the window looks again while a save waits, to notice a worker that ended without a word.
 const SAVE_POLL: std::time::Duration = std::time::Duration::from_secs(1);
 
-/// The application: holds the storage worker's handle and the studios, booking types and bookings it last confirmed,
+/// The application: holds the storage worker's handle and the studios, entry types and entries it last confirmed,
 /// and draws the main window.
 #[derive(Debug)]
 pub(crate) struct OH3App {
     state: State,
     /// All studios in the user's order, as the storage worker last reported them.
     studios: Vec<Studio>,
-    /// All booking types in the user's order, as the storage worker last reported them.
-    booking_types: Vec<BookingType>,
-    /// The bookings of the current watch, as the storage worker last reported them; empty until it has answered.
-    bookings: Vec<Booking>,
+    /// All entry types in the user's order, as the storage worker last reported them.
+    entry_types: Vec<EntryType>,
+    /// The entries of the current watch, as the storage worker last reported them; empty until it has answered.
+    entries: Vec<CalendarEntry>,
     /// The time ranges the views asked for.
     watch: Watch,
-    /// The booking the sheet's pending edit replaced in the list, for putting it back if the save fails.
-    unsaved: Option<(SaveId, Booking)>,
-    /// The last booking count the worker reported, and what it counted.
-    booking_count: Option<(CountOf, u64)>,
+    /// The entry the sheet's pending edit replaced in the list, for putting it back if the save fails.
+    unsaved: Option<(SaveId, CalendarEntry)>,
+    /// The last entry count the worker reported, and what it counted.
+    entry_count: Option<(CountOf, u64)>,
     /// The last failure the storage worker reported, shown in the error banner until dismissed.
     last_error: Option<Failure>,
     /// The open sheet and confirmation dialog.
@@ -101,11 +101,11 @@ impl OH3App {
         Self {
             state,
             studios: Vec::new(),
-            booking_types: Vec::new(),
-            bookings: Vec::new(),
+            entry_types: Vec::new(),
+            entries: Vec::new(),
             watch: Watch::default(),
             unsaved: None,
-            booking_count: None,
+            entry_count: None,
             last_error: None,
             dialogs: Dialogs::default(),
             navigation: Navigation::default(),
@@ -128,32 +128,32 @@ impl OH3App {
         &self.studios
     }
 
-    /// All booking types in the user's order, as last confirmed by the storage worker.
+    /// All entry types in the user's order, as last confirmed by the storage worker.
     #[cfg(test)]
-    pub(crate) fn booking_types(&self) -> &[BookingType] {
-        &self.booking_types
+    pub(crate) fn entry_types(&self) -> &[EntryType] {
+        &self.entry_types
     }
 
-    /// The bookings of the current watch, as last confirmed by the storage worker.
+    /// The entries of the current watch, as last confirmed by the storage worker.
     #[cfg(test)]
-    pub(crate) fn bookings(&self) -> &[Booking] {
-        &self.bookings
+    pub(crate) fn entries(&self) -> &[CalendarEntry] {
+        &self.entries
     }
 
-    /// The last booking count the storage worker reported.
+    /// The last entry count the storage worker reported.
     #[cfg(test)]
-    pub(crate) fn booking_count(&self) -> Option<(CountOf, u64)> {
-        self.booking_count
+    pub(crate) fn entry_count(&self) -> Option<(CountOf, u64)> {
+        self.entry_count
     }
 
-    /// Asks for the bookings in `watch`. A different watch than the current one is sent to the worker; a new calendar
-    /// range clears the bookings (none is confirmed for it yet), while another sheet day alone keeps them until the
+    /// Asks for the entries in `watch`. A different watch than the current one is sent to the worker; a new calendar
+    /// range clears the entries (none is confirmed for it yet), while another sheet day alone keeps them until the
     /// answer arrives (the calendar behind the sheet stays as it was). The same watch does nothing, so views call
     /// this every frame.
     pub(crate) fn watch(&mut self, watch: Watch) {
         if watch != self.watch {
             if watch.calendar != self.watch.calendar {
-                self.bookings.clear();
+                self.entries.clear();
             }
             self.watch = watch;
             self.send(StoreCommand::Watch(watch));
@@ -200,8 +200,8 @@ impl OH3App {
                         }
                         let mut cx = PageContext {
                             studios: &self.studios,
-                            booking_types: &self.booking_types,
-                            bookings: &self.bookings,
+                            entry_types: &self.entry_types,
+                            entries: &self.entries,
                             navigation: &mut self.navigation,
                             settings: &mut self.settings,
                             dialogs: &mut self.dialogs,
@@ -241,11 +241,11 @@ impl OH3App {
         self.send(StoreCommand::Reorder(order));
     }
 
-    /// Shows the booking types in `order` at once and asks the worker to store it; `order` is a permutation of the
-    /// current booking type ids (the types tab builds it from this list). The worker's next list replaces this
+    /// Shows the entry types in `order` at once and asks the worker to store it; `order` is a permutation of the
+    /// current entry type ids (the types tab builds it from this list). The worker's next list replaces this
     /// optimistic one (the old order, after a failure).
-    fn reorder_types(&mut self, order: Vec<BookingTypeId>) {
-        self.booking_types
+    fn reorder_types(&mut self, order: Vec<EntryTypeId>) {
+        self.entry_types
             .sort_by_key(|kind| order.iter().position(|id| *id == kind.id));
         self.send(StoreCommand::ReorderTypes(order));
     }
@@ -254,16 +254,16 @@ impl OH3App {
     fn show_dialogs(&mut self, ctx: &egui::Context) {
         self.fail_save_of_a_gone_worker();
         if self.dialogs.counting() {
-            self.booking_count = None;
+            self.entry_count = None;
         }
         let mut commands = Vec::new();
         let known = Known {
             studios: &self.studios,
-            booking_types: &self.booking_types,
-            bookings: &self.bookings,
+            entry_types: &self.entry_types,
+            entries: &self.entries,
             today: oh3_core::local((self.clock)()).0,
         };
-        self.dialogs.show(ctx, self.booking_count, &known, |command| {
+        self.dialogs.show(ctx, self.entry_count, &known, |command| {
             commands.push(command);
         });
         for command in commands {
@@ -331,7 +331,7 @@ pub(crate) mod calendar_wiring;
 mod store_events;
 
 #[cfg(test)]
-mod booking_tests;
+mod entry_tests;
 #[cfg(test)]
 mod studio_tests;
 

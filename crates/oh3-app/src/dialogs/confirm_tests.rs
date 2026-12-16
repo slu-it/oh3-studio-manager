@@ -33,7 +33,7 @@ fn the_dialog_names_the_studio_and_warns_it_cannot_be_undone() {
 }
 
 #[test]
-fn opening_the_dialog_asks_for_the_studios_booking_count_once() {
+fn opening_the_dialog_asks_for_the_studios_entry_count_once() {
     let mut harness = asking();
 
     harness.run();
@@ -54,7 +54,7 @@ fn with_count(count: Option<(CountOf, u64)>) -> Harness<'static, Fixture> {
 #[case::one(1, Some("Sein 1 Termin wird mit gelöscht."))]
 #[case::many(12, Some("Seine 12 Termine werden mit gelöscht."))]
 #[case::none(0, None)]
-fn the_dialog_says_how_many_bookings_go_with_the_studio(#[case] n: u64, #[case] line: Option<&str>) {
+fn the_dialog_says_how_many_entries_go_with_the_studio(#[case] n: u64, #[case] line: Option<&str>) {
     let harness = with_count(Some((CountOf::Studio(id(7)), n)));
 
     for text in [
@@ -66,14 +66,14 @@ fn the_dialog_says_how_many_bookings_go_with_the_studio(#[case] n: u64, #[case] 
     if line.is_none() {
         assert!(
             harness.query_by_label_contains("Termin").is_none(),
-            "a line for no bookings"
+            "a line for no entries"
         );
     }
 }
 
 #[rstest::rstest]
 #[case::another_studio(CountOf::Studio(id(8)))]
-#[case::a_type_with_the_same_number(CountOf::Type(oh3_core::BookingTypeId(uuid::Uuid::from_u128(7))))]
+#[case::a_type_with_the_same_number(CountOf::Type(oh3_core::EntryTypeId(uuid::Uuid::from_u128(7))))]
 fn a_count_of_something_else_is_ignored(#[case] of: CountOf) {
     let harness = with_count(Some((of, 5)));
 
@@ -86,7 +86,7 @@ fn the_count_line_is_in_english() {
     harness.state_mut().count = Some((CountOf::Studio(id(7)), 1));
     harness.run();
 
-    harness.get_by_label("Its 1 booking will be deleted too.");
+    harness.get_by_label("Its 1 entry will be deleted too.");
 }
 
 #[test]
@@ -274,7 +274,7 @@ fn buttons_wider_than_the_row_overflow_to_the_right_not_the_left() {
     assert!((cancel.left() - 8.0).abs() < 1.0, "Cancel {cancel:?} left of the row");
 }
 
-// The booking type dialog.
+// The entry type dialog.
 
 const TYPE_TITLE: &str = "Terminart löschen?";
 
@@ -304,7 +304,7 @@ fn the_type_dialog_names_the_type_and_asks_for_its_count_once() {
 #[case::none(0, "Kein Termin nutzt diese Terminart.")]
 #[case::one(1, "1 Termin verliert seine Terminart.")]
 #[case::many(12, "12 Termine verlieren ihre Terminart.")]
-fn the_type_dialog_says_how_many_bookings_lose_the_type(#[case] n: u64, #[case] line: &str) {
+fn the_type_dialog_says_how_many_entries_lose_the_type(#[case] n: u64, #[case] line: &str) {
     let harness = type_with_count(Some((CountOf::Type(type_id(7)), n)));
 
     harness.get_by_label(line);
@@ -350,15 +350,15 @@ fn the_type_dialog_speaks_english() {
     harness.state_mut().count = Some((CountOf::Type(type_id(7)), 1));
     harness.run();
 
-    harness.get_by_label("Delete booking type?");
+    harness.get_by_label("Delete entry type?");
     harness.get_by_label("\"Ärger\" will be deleted permanently.");
-    harness.get_by_label("1 booking will lose its booking type.");
+    harness.get_by_label("1 entry will lose its entry type.");
 }
 
 #[rstest::rstest]
-#[case::studio_with_bookings(false, 3)]
+#[case::studio_with_entries(false, 3)]
 #[case::type_with_none(true, 0)]
-#[case::type_with_bookings(true, 3)]
+#[case::type_with_entries(true, 3)]
 fn the_buttons_do_not_move_when_the_count_line_arrives(#[case] of_type: bool, #[case] n: u64) {
     let (mut harness, of) = if of_type {
         (asking_type(), CountOf::Type(type_id(7)))

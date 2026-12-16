@@ -85,16 +85,16 @@ fn the_overview_watches_the_shown_week_and_after_next_the_following_week() {
 }
 
 #[test]
-fn the_overview_draws_the_watched_bookings() {
+fn the_overview_draws_the_watched_entries() {
     let (mut harness, worker) = app();
     let watch = Watch {
         calendar: Some(week_of(TODAY)),
         sheet_day: None,
     };
 
-    worker.emit(StoreEvent::Bookings(
+    worker.emit(StoreEvent::Entries(
         watch,
-        vec![booking(1, 2, TODAY, "10:00", "12:00", "Shooting", None)],
+        vec![entry(1, 2, TODAY, "10:00", "12:00", "Shooting", None)],
     ));
     harness.run();
 
@@ -102,17 +102,17 @@ fn the_overview_draws_the_watched_bookings() {
 }
 
 #[test]
-fn a_studio_page_shows_its_header_and_only_its_bookings() {
+fn a_studio_page_shows_its_header_and_only_its_entries() {
     let (mut harness, worker) = app();
     let watch = Watch {
         calendar: Some(week_of(TODAY)),
         sheet_day: None,
     };
-    worker.emit(StoreEvent::Bookings(
+    worker.emit(StoreEvent::Entries(
         watch,
         vec![
-            booking(1, 1, TODAY, "10:00", "12:00", "Of A", None),
-            booking(2, 2, TODAY, "10:00", "12:00", "Of B", None),
+            entry(1, 1, TODAY, "10:00", "12:00", "Of A", None),
+            entry(2, 2, TODAY, "10:00", "12:00", "Of B", None),
         ],
     ));
     click_sidebar(&mut harness, "Studios");

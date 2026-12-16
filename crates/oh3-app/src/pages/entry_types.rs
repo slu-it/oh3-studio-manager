@@ -1,0 +1,48 @@
+//! The entry types tab of the Configuration page: the shared [`ordered_list`] with one row per entry type in the
+//! confirmed order and an add row last. A pencil edits a type, a trash deletes it, dragging its grip moves it. A row's
+//! name is no button: there is no page of a type to open.
+
+use oh3_core::{EntryType, EntryTypeId};
+use rust_i18n::t;
+
+use crate::dialogs::Dialogs;
+use crate::widgets::ordered_list::{self, Row, RowAction};
+
+/// Draws the tab; returns the new order of all entry type ids when the user dropped a type in a new place.
+pub(crate) fn show(ui: &mut egui::Ui, types: &[EntryType], dialogs: &mut Dialogs) -> Option<Vec<EntryTypeId>> {
+    let striped = t!("type.striped");
+    let rows: Vec<Row<'_, EntryTypeId>> = types
+        .iter()
+        .map(|kind| {
+            let name = kind.name.as_str();
+            Row {
+                id: kind.id,
+                label: name,
+                dot: None,
+                secondary: kind.striped.then_some(&*striped),
+                opens: false,
+                edit_label: t!("type.edit_label", name = name).into_owned(),
+                delete_label: t!("type.delete_label", name = name).into_owned(),
+                move_label: t!("type.move_label", name = name).into_owned(),
+            }
+        })
+        .collect();
+    let outcome = ordered_list::show(ui, &rows, &t!("type.add"), &t!("type.empty"), |_| {});
+    if let Some((id, action)) = outcome.action
+        && let Some(kind) = types.iter().find(|kind| kind.id == id)
+    {
+        match action {
+            RowAction::Edit => dialogs.open_edit_type(kind),
+            RowAction::Delete => dialogs.ask_delete_type(kind),
+            // The names of this tab's rows are no buttons.
+            RowAction::Open => {}
+        }
+    }
+    if outcome.add {
+        dialogs.open_new_type();
+    }
+    outcome.reordered
+}
+
+#[cfg(test)]
+mod tests;

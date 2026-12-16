@@ -1,5 +1,5 @@
 //! The calendar's toolbar: Today, back and forward and the mode at the left, the range label in the middle, the zoom
-//! and New booking at the right.
+//! and New entry at the right.
 
 use egui::accesskit::Role;
 use egui::{Button, Rect, RichText, WidgetInfo, WidgetText, pos2, vec2};
@@ -21,7 +21,7 @@ pub(super) enum ToolbarAction {
     Mode(CalendarMode),
     ZoomOut,
     ZoomIn,
-    NewBooking,
+    NewEntry,
     /// A day picked in the month picker the range label opens.
     GoTo(Date),
 }
@@ -51,9 +51,9 @@ pub(super) fn label_width(ui: &egui::Ui, text: &str) -> f32 {
         .x
 }
 
-/// Draws the toolbar for `view` on `today`; New booking is enabled when `can_add`. Returns what was clicked.
+/// Draws the toolbar for `view` on `today`; New entry is enabled when `can_add`. Returns what was clicked.
 ///
-/// The left group (Today, back, forward, the mode) sits at the left edge, the right group (zoom, New booking) at the
+/// The left group (Today, back, forward, the mode) sits at the left edge, the right group (zoom, New entry) at the
 /// right edge and the range label in the middle of the space between them, so no button moves when the label's width
 /// changes. Where that space is smaller than [`LABEL_ROOM`] (and the spacing on both sides) the label gets a row of its
 /// own under the buttons, centred. The right group's width is measured from its texts before anything is drawn; the
@@ -123,9 +123,9 @@ fn left_group_width(ui: &egui::Ui) -> f32 {
     today + SPACING + MIN_TOUCH + ARROW_GAP + MIN_TOUCH + SPACING + 3.0 * (widest + 2.0 * MODE_PADDING)
 }
 
-/// The width of the right group: the two zoom buttons and New booking.
+/// The width of the right group: the two zoom buttons and New entry.
 fn right_group_width(ui: &egui::Ui) -> f32 {
-    2.0 * (MIN_TOUCH + SPACING) + text_button_width(ui, &new_booking_text())
+    2.0 * (MIN_TOUCH + SPACING) + text_button_width(ui, &new_entry_text())
 }
 
 /// The width of a [`text_button`] with `text`.
@@ -146,9 +146,9 @@ fn text_width(ui: &egui::Ui, text: &str) -> f32 {
         .x
 }
 
-/// The text of the New booking button.
-fn new_booking_text() -> String {
-    format!("{PLUS} {}", t!("calendar.new_booking"))
+/// The text of the New entry button.
+fn new_entry_text() -> String {
+    format!("{PLUS} {}", t!("calendar.new_entry"))
 }
 
 fn mode_options() -> [(CalendarMode, String); 3] {
@@ -190,7 +190,7 @@ fn range_label(ui: &mut egui::Ui, view: CalendarView, today: Date, rect: Rect) -
     month_picker::popup(ui, &range, view.anchor, today).map(ToolbarAction::GoTo)
 }
 
-/// The zoom buttons and New booking.
+/// The zoom buttons and New entry.
 fn right_group(ui: &mut egui::Ui, can_add: bool) -> Option<ToolbarAction> {
     let mut action = None;
     ui.spacing_mut().item_spacing.x = SPACING;
@@ -200,12 +200,12 @@ fn right_group(ui: &mut egui::Ui, can_add: bool) -> Option<ToolbarAction> {
     if icon_button(ui, MAGNIFYING_GLASS_PLUS, &t!("calendar.zoom_in")) {
         action = Some(ToolbarAction::ZoomIn);
     }
-    let text = t!("calendar.new_booking");
-    let response = ui.add_enabled(can_add, text_button(&new_booking_text()));
+    let text = t!("calendar.new_entry");
+    let response = ui.add_enabled(can_add, text_button(&new_entry_text()));
     // The accessible name is the text alone.
     response.widget_info(|| WidgetInfo::labeled(Role::Button, response.enabled(), &text));
     if response.clicked() {
-        action = Some(ToolbarAction::NewBooking);
+        action = Some(ToolbarAction::NewEntry);
     }
     action
 }

@@ -231,7 +231,7 @@ fn delete_asks_first_and_cancelling_sends_only_the_count_request() {
     assert!(has(&harness, "Studio löschen?"), "Enter closed it");
     press(&mut harness, egui::Key::Escape);
     assert!(!has(&harness, "Studio löschen?"), "Escape left it open");
-    assert_eq!(worker.commands(), [StoreCommand::CountBookings(CountOf::Studio(id(1)))]);
+    assert_eq!(worker.commands(), [StoreCommand::CountEntries(CountOf::Studio(id(1)))]);
 }
 
 #[test]
@@ -247,7 +247,7 @@ fn confirming_the_delete_sends_it_and_the_new_list_shows_the_studios_page() {
     assert_eq!(
         worker.commands(),
         [
-            StoreCommand::CountBookings(CountOf::Studio(id(1))),
+            StoreCommand::CountEntries(CountOf::Studio(id(1))),
             StoreCommand::Delete(id(1))
         ]
     );
@@ -324,7 +324,7 @@ fn a_load_failure_without_any_command_shows_the_load_wording(
     harness.get_by_label(load_text);
     harness.get_by_label("no such table: studios");
     assert!(!has(&harness, save_text), "save wording shown for a load failure");
-    // Only the Overview's calendar asked for something: its week's bookings.
+    // Only the Overview's calendar asked for something: its week's entries.
     let (watches, others): (Vec<_>, Vec<_>) = worker
         .commands()
         .into_iter()

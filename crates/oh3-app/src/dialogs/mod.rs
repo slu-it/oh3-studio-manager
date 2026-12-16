@@ -1,12 +1,12 @@
-//! The modal sheets that add a studio, a booking type or a booking or edit one, and the dialog that confirms deleting
+//! The modal sheets that add a studio, an entry type or an entry or edit one, and the dialog that confirms deleting
 //! one (ADR 0009, ADR 0013).
 
-mod booking_sheet;
 mod buttons;
 mod confirm;
 #[cfg(test)]
 mod confirm_tests;
 mod enter;
+mod entry_sheet;
 mod name_field;
 mod sheet;
 #[cfg(test)]
@@ -21,9 +21,9 @@ mod type_sheet;
 #[cfg(test)]
 mod type_sheet_tests;
 
-use self::booking_sheet::SaveRequest;
+use self::entry_sheet::SaveRequest;
 use jiff::civil::Date;
-use oh3_core::{Booking, BookingDraft, BookingType, Studio, TimeRange};
+use oh3_core::{CalendarEntry, EntryDraft, EntryType, Studio, TimeRange};
 
 use crate::store::{CountOf, Failure, SaveId, StoreCommand};
 
@@ -36,13 +36,13 @@ enum Step {
     Close(Option<StoreCommand>),
 }
 
-/// What the app last confirmed, for the sheets to draw from: the studios and booking types in the user's order and the
-/// bookings of the current watch (the booking sheet's overlap warning looks for the draft's day in them), and today.
+/// What the app last confirmed, for the sheets to draw from: the studios and entry types in the user's order and the
+/// entries of the current watch (the entry sheet's overlap warning looks for the draft's day in them), and today.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Known<'a> {
     pub(crate) studios: &'a [Studio],
-    pub(crate) booking_types: &'a [BookingType],
-    pub(crate) bookings: &'a [Booking],
+    pub(crate) entry_types: &'a [EntryType],
+    pub(crate) entries: &'a [CalendarEntry],
     pub(crate) today: Date,
 }
 
@@ -51,13 +51,13 @@ pub(crate) struct Known<'a> {
 pub(crate) struct Dialogs {
     sheet: Option<sheet::Sheet>,
     type_sheet: Option<type_sheet::TypeSheet>,
-    booking_sheet: Option<booking_sheet::BookingSheet>,
+    entry_sheet: Option<entry_sheet::EntrySheet>,
     confirm: Option<confirm::ConfirmDelete>,
     /// What the dialogs opened since the last frame want counted; `show` asks the worker.
     count_requests: Vec<CountOf>,
     /// How many sheets were opened so far.
     openings: u64,
-    /// How many booking saves were attempted so far: the last one's number is the last attempt's [`SaveId`].
+    /// How many entry saves were attempted so far: the last one's number is the last attempt's [`SaveId`].
     saves: u64,
 }
 
@@ -77,13 +77,13 @@ impl Dialogs {
         self.sheet = Some(sheet::Sheet::new(mode, self.openings));
     }
 
-    /// Opens the sheet for a new booking type.
+    /// Opens the sheet for a new entry type.
     pub(crate) fn open_new_type(&mut self) {
         self.open_type(type_sheet::Mode::New);
     }
 
-    /// Opens the sheet for editing the booking type `kind`.
-    pub(crate) fn open_edit_type(&mut self, kind: &BookingType) {
+    /// Opens the sheet for editing the entry type `kind`.
+    pub(crate) fn open_edit_type(&mut self, kind: &EntryType) {
         self.open_type(type_sheet::Mode::Edit(kind.clone()));
     }
 
@@ -92,61 +92,55 @@ impl Dialogs {
         self.type_sheet = Some(type_sheet::TypeSheet::new(mode, self.openings));
     }
 
-    /// Opens the sheet for a new booking, filled in as `draft`.
-    pub(crate) fn open_new_booking(&mut self, draft: BookingDraft) {
-        self.open_booking(None, None, draft);
+    /// Opens the sheet for a new entry, filled in as `draft`.
+    pub(crate) fn open_new_entry(&mut self, draft: EntryDraft) {
+        self.open_entry(None, None, draft);
     }
 
-    /// Opens the sheet to edit `booking`.
-    pub(crate) fn open_edit_booking(&mut self, booking: &Booking) {
-        self.open_booking(
-            Some(booking.id),
-            Some(booking.time),
-            BookingDraft::from_booking(booking),
-        );
+    /// Opens the sheet to edit `entry`.
+    pub(crate) fn open_edit_entry(&mut self, entry: &CalendarEntry) {
+        self.open_entry(Some(entry.id), Some(entry.time), EntryDraft::from_entry(entry));
     }
 
-    fn open_booking(
+    fn open_entry(
         &mut self,
-        editing: Option<oh3_core::BookingId>,
+        editing: Option<oh3_core::EntryId>,
         stored: Option<oh3_core::TimeRange>,
-        draft: BookingDraft,
+        draft: EntryDraft,
     ) {
         self.openings += 1;
-        self.booking_sheet = Some(booking_sheet::BookingSheet::new(editing, stored, draft, self.openings));
+        self.entry_sheet = Some(entry_sheet::EntrySheet::new(editing, stored, draft, self.openings));
     }
 
-    /// The worker's answer to the booking save `save`.
+    /// The worker's answer to the entry save `save`.
     /// The sheet that waits for it closes on success and shows the failure otherwise; an answer to any other attempt
     /// (an earlier one, or of a sheet that is gone) changes nothing.
-    pub(crate) fn booking_saved(&mut self, save: SaveId, result: Result<(), Failure>) {
-        let Some(sheet) = &mut self.booking_sheet else {
+    pub(crate) fn entry_saved(&mut self, save: SaveId, result: Result<(), Failure>) {
+        let Some(sheet) = &mut self.entry_sheet else {
             return;
         };
         if sheet.saving_id() != Some(save) {
             return;
         }
         match result {
-            Ok(()) => self.booking_sheet = None,
+            Ok(()) => self.entry_sheet = None,
             Err(failure) => sheet.failed(failure),
         }
     }
 
-    /// The booking save that waits for its answer, if any.
+    /// The entry save that waits for its answer, if any.
     pub(crate) fn pending_save(&self) -> Option<SaveId> {
-        self.booking_sheet
-            .as_ref()
-            .and_then(booking_sheet::BookingSheet::saving_id)
+        self.entry_sheet.as_ref().and_then(entry_sheet::EntrySheet::saving_id)
     }
 
-    /// The day the open booking sheet is on: the app watches its bookings for the overlap warning.
+    /// The day the open entry sheet is on: the app watches its entries for the overlap warning.
     pub(crate) fn sheet_day(&self) -> Option<TimeRange> {
-        self.booking_sheet.as_ref().map(booking_sheet::BookingSheet::day)
+        self.entry_sheet.as_ref().map(entry_sheet::EntrySheet::day)
     }
 
-    /// Asks whether to delete the booking the open sheet is editing; the dialog names it as the sheet opened with it.
-    fn ask_delete_booking(&mut self, request: booking_sheet::DeleteRequest) {
-        self.confirm = Some(confirm::ConfirmDelete::new(confirm::Target::Booking {
+    /// Asks whether to delete the entry the open sheet is editing; the dialog names it as the sheet opened with it.
+    fn ask_delete_entry(&mut self, request: entry_sheet::DeleteRequest) {
+        self.confirm = Some(confirm::ConfirmDelete::new(confirm::Target::Entry {
             id: request.id,
             label: request.label,
             date: crate::calendar::format::day_label(request.date),
@@ -159,15 +153,15 @@ impl Dialogs {
         self.count_requests.push(CountOf::Studio(studio.id));
     }
 
-    /// Asks whether to delete the booking type `kind`; the dialog names it as it is now.
-    pub(crate) fn ask_delete_type(&mut self, kind: &BookingType) {
+    /// Asks whether to delete the entry type `kind`; the dialog names it as it is now.
+    pub(crate) fn ask_delete_type(&mut self, kind: &EntryType) {
         self.confirm = Some(confirm::ConfirmDelete::new(confirm::Target::Type(kind.clone())));
         self.count_requests.push(CountOf::Type(kind.id));
     }
 
     /// Whether any sheet or dialog is open: the keyboard belongs to it.
     pub(crate) fn is_open(&self) -> bool {
-        self.sheet.is_some() || self.type_sheet.is_some() || self.booking_sheet.is_some() || self.confirm.is_some()
+        self.sheet.is_some() || self.type_sheet.is_some() || self.entry_sheet.is_some() || self.confirm.is_some()
     }
 
     /// Whether a dialog opened since the last frame, so that `show` asks for a count: the app's last count is an older
@@ -176,17 +170,17 @@ impl Dialogs {
         !self.count_requests.is_empty()
     }
 
-    /// Draws whatever is open and hands the commands the user confirmed to `send`. `booking_count` is the app's last
-    /// booking count, `known` what it last confirmed.
+    /// Draws whatever is open and hands the commands the user confirmed to `send`. `entry_count` is the app's last
+    /// entry count, `known` what it last confirmed.
     pub(crate) fn show(
         &mut self,
         ctx: &egui::Context,
-        booking_count: Option<(CountOf, u64)>,
+        entry_count: Option<(CountOf, u64)>,
         known: &Known<'_>,
         mut send: impl FnMut(StoreCommand),
     ) {
         for of in self.count_requests.drain(..) {
-            send(StoreCommand::CountBookings(of));
+            send(StoreCommand::CountEntries(of));
         }
         if let Some(sheet) = &mut self.sheet
             && let Step::Close(command) = sheet.show(ctx)
@@ -197,43 +191,43 @@ impl Dialogs {
             }
         }
         if let Some(sheet) = &mut self.type_sheet
-            && let Step::Close(command) = sheet.show(ctx, known.booking_types)
+            && let Step::Close(command) = sheet.show(ctx, known.entry_types)
         {
             self.type_sheet = None;
             if let Some(command) = command {
                 send(command);
             }
         }
-        if let Some(sheet) = &mut self.booking_sheet {
+        if let Some(sheet) = &mut self.entry_sheet {
             let step = sheet.show(ctx, known, self.confirm.is_some());
             let request = sheet.take_delete();
             let save = sheet.take_save();
             if let Step::Close(command) = step {
-                self.booking_sheet = None;
+                self.entry_sheet = None;
                 if let Some(command) = command {
                     send(command);
                 }
-            } else if let Some(SaveRequest { editing, booking }) = save {
+            } else if let Some(SaveRequest { editing, entry }) = save {
                 // The sheet stays open and locked until the worker answers this attempt.
                 self.saves += 1;
                 let save = SaveId(self.saves);
                 sheet.start_saving(save, ctx.input(|input| input.time));
                 // A dropdown or the month picker is a popup of its own: it would stay usable over the locked sheet.
                 egui::Popup::close_all(ctx);
-                send(StoreCommand::SaveBooking { save, editing, booking });
+                send(StoreCommand::SaveEntry { save, editing, entry });
             }
             if let Some(request) = request {
-                self.ask_delete_booking(request);
+                self.ask_delete_entry(request);
             }
         }
         if let Some(confirm) = &mut self.confirm
-            && let Step::Close(command) = confirm.show(ctx, counted(booking_count, confirm.of()))
+            && let Step::Close(command) = confirm.show(ctx, counted(entry_count, confirm.of()))
         {
             self.confirm = None;
             if let Some(command) = command {
-                // Deleting the booking closes the sheet it was asked from.
-                if matches!(command, StoreCommand::DeleteBooking(_)) {
-                    self.booking_sheet = None;
+                // Deleting the entry closes the sheet it was asked from.
+                if matches!(command, StoreCommand::DeleteEntry(_)) {
+                    self.entry_sheet = None;
                 }
                 send(command);
             }
@@ -241,7 +235,7 @@ impl Dialogs {
     }
 }
 
-/// The number of bookings in `count` if it counted `of`; a count of something else is an older one.
+/// The number of entries in `count` if it counted `of`; a count of something else is an older one.
 fn counted(count: Option<(CountOf, u64)>, of: Option<CountOf>) -> Option<u64> {
     let of = of?;
     count.filter(|(counted, _)| *counted == of).map(|(_, n)| n)

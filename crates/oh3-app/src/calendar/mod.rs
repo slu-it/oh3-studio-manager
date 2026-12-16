@@ -1,6 +1,6 @@
-//! The calendar of the Overview (all studios) and of a studio's page: toolbar, day and week grid, booking blocks.
-//! Reports what the user asked for (`CalendarAction`: New booking, a click on an empty slot, a block or a chip, a range
-//! dragged, a booking moved or resized); the app opens the booking sheet, or stores the booking's new time.
+//! The calendar of the Overview (all studios) and of a studio's page: toolbar, day and week grid, entry blocks.
+//! Reports what the user asked for (`CalendarAction`: New entry, a click on an empty slot, a block or a chip, a range
+//! dragged, an entry moved or resized); the app opens the entry sheet, or stores the entry's new time.
 
 pub(crate) mod block;
 mod day_blocks;
@@ -20,7 +20,7 @@ use std::time::Duration;
 use jiff::Timestamp;
 use jiff::civil::Date;
 use oh3_core::{
-    Booking, BookingId, BookingType, CalendarMode, CalendarView, DEFAULT_TOP_HOUR, HourSpan, MonthWeeks, Quarter,
+    CalendarEntry, CalendarMode, CalendarView, DEFAULT_TOP_HOUR, EntryId, EntryType, HourSpan, MonthWeeks, Quarter,
     Studio, StudioId, TimeRange,
 };
 
@@ -32,7 +32,7 @@ use toolbar::ToolbarAction;
 use crate::settings::CalendarSettings;
 use crate::style::{CALENDAR_HEADER_HEIGHT, DAY_EDGE, MIN_HOUR_HEIGHT, MIN_STUDIO_COLUMN};
 
-/// Whose bookings the calendar shows.
+/// Whose entries the calendar shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Scope {
     /// All studios (the Overview): in the Day view one column per studio, in the Week view all in each day.
@@ -46,11 +46,11 @@ pub(crate) enum Scope {
 pub(crate) struct CalendarData<'a> {
     /// All studios in the user's order.
     pub(crate) studios: &'a [Studio],
-    /// All booking types.
-    pub(crate) booking_types: &'a [BookingType],
-    /// The bookings of the current watch.
-    pub(crate) bookings: &'a [Booking],
-    /// The studios the Overview's filter hides: no column and no booking of theirs is drawn. `None`: none.
+    /// All entry types.
+    pub(crate) entry_types: &'a [EntryType],
+    /// The entries of the current watch.
+    pub(crate) entries: &'a [CalendarEntry],
+    /// The studios the Overview's filter hides: no column and no entry of theirs is drawn. `None`: none.
     pub(crate) hidden: Option<&'a HashSet<StudioId>>,
 }
 
@@ -64,8 +64,8 @@ impl CalendarData<'_> {
 /// What the user asked the calendar for; the app handles it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum CalendarAction {
-    /// The toolbar's New booking.
-    NewBooking,
+    /// The toolbar's New entry.
+    NewEntry,
     /// A click on an empty quarter hour of the Day or Week grid: `studio` is the column's (`None` in the combined
     /// Week).
     NewAt {
@@ -80,16 +80,16 @@ pub(crate) enum CalendarAction {
         start: Quarter,
         end: Quarter,
     },
-    /// A booking dropped at another time.
-    Reschedule { id: BookingId, time: TimeRange },
-    /// A click on a booking's block or chip.
-    OpenBooking(BookingId),
+    /// An entry dropped at another time.
+    Reschedule { id: EntryId, time: TimeRange },
+    /// A click on an entry's block or chip.
+    OpenEntry(EntryId),
 }
 
 /// What the calendar reports each frame.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct CalendarOutput {
-    /// The time the shown days cover: the app watches its bookings.
+    /// The time the shown days cover: the app watches its entries.
     pub(crate) range: TimeRange,
     /// What the user asked for in this frame, if anything.
     pub(crate) action: Option<CalendarAction>,
@@ -313,7 +313,7 @@ impl State {
             ToolbarAction::ZoomOut => self.zoom(HourSpan::zoom_out),
             ToolbarAction::ZoomIn => self.zoom(HourSpan::zoom_in),
             ToolbarAction::GoTo(date) => self.view.go_to(date),
-            ToolbarAction::NewBooking => return Some(CalendarAction::NewBooking),
+            ToolbarAction::NewEntry => return Some(CalendarAction::NewEntry),
         }
         None
     }
@@ -458,7 +458,7 @@ fn filtered_studios(
     Rc::clone(&state.hidden)
 }
 
-/// The month view below the toolbar: a click on a day opens it in the Day view, a click on a chip reports its booking.
+/// The month view below the toolbar: a click on a day opens it in the Day view, a click on a chip reports its entry.
 fn show_month(
     ui: &mut egui::Ui,
     state: &mut State,
@@ -498,7 +498,7 @@ fn show_month(
     }
     CalendarOutput {
         range: state.view.range(),
-        action: shown.clicked.map(CalendarAction::OpenBooking).or(action),
+        action: shown.clicked.map(CalendarAction::OpenEntry).or(action),
     }
 }
 

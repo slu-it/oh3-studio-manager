@@ -78,16 +78,16 @@ impl Database {
         found(changed, id)
     }
 
-    /// Deletes studio `id` and all its bookings; the studios after it move up, so positions stay 0..n-1.
+    /// Deletes studio `id` and all its entries; the studios after it move up, so positions stay 0..n-1.
     ///
     /// # Errors
     /// [`StorageError::StudioNotFound`] (nothing changed), [`StorageError::Query`].
     pub fn delete_studio(&self, id: StudioId) -> Result<(), StorageError> {
         let tx = self.write_transaction()?;
-        // The reference has no ON DELETE action (see `MIGRATIONS`), so the bookings go first.
+        // The reference has no ON DELETE action (see `MIGRATIONS`), so the entries go first.
         tx.execute("DELETE FROM bookings WHERE studio_id = ?1", [id.0])
             .map_err(query)?;
-        // Dropping the transaction rolls it back, with the bookings' delete (which found none anyway).
+        // Dropping the transaction rolls it back, with the entries' delete (which found none anyway).
         if !delete_ordered(&tx, "studios", id.0)? {
             return Err(StorageError::StudioNotFound { id });
         }

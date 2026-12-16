@@ -1,5 +1,5 @@
 //! An inset-grouped list (ADR 0009) of rows in the user's order with an add row last, shared by the Studios page and
-//! the booking types tab. A row's pencil edits it, its trash deletes it, dragging its grip moves it; a row can also
+//! the entry types tab. A row's pencil edits it, its trash deletes it, dragging its grip moves it; a row can also
 //! open its item by a click on its name. The whole list, its header included, scrolls.
 
 use egui::accesskit::Role;

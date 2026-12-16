@@ -29,9 +29,9 @@ fn clicking_an_empty_cell_opens_that_day_scrolled_to_nine() {
 }
 
 #[test]
-fn clicking_the_free_area_of_a_cell_with_chips_opens_the_day_and_no_booking() {
+fn clicking_the_free_area_of_a_cell_with_chips_opens_the_day_and_no_entry() {
     let mut harness = month()
-        .bookings(vec![booking(1, 1, date(2026, 12, 16), "10:00", "11:00", "One", None)])
+        .entries(vec![entry(1, 1, date(2026, 12, 16), "10:00", "11:00", "One", None)])
         .harness("de");
     let cell = rect_of(&harness, Role::Button, "Mittwoch, 16. Dezember 2026, 1 Termin");
 
@@ -58,16 +58,16 @@ fn clicking_the_plus_n_line_opens_that_day() {
 }
 
 #[test]
-fn clicking_a_chip_opens_its_booking_and_stays_in_the_month() {
+fn clicking_a_chip_opens_its_entry_and_stays_in_the_month() {
     let mut harness = month()
-        .bookings(vec![booking(7, 1, TODAY, "10:00", "12:00", "Shooting", None)])
+        .entries(vec![entry(7, 1, TODAY, "10:00", "12:00", "Shooting", None)])
         .harness("de");
 
     click(&mut harness, "Shooting, 10:00–12:00, A");
 
     assert_eq!(
         harness.state().actions,
-        [CalendarAction::OpenBooking(BookingId(uuid::Uuid::from_u128(7)))]
+        [CalendarAction::OpenEntry(EntryId(uuid::Uuid::from_u128(7)))]
     );
     assert_eq!(harness.state().state.mode(), CalendarMode::Month);
 }
@@ -76,10 +76,10 @@ fn clicking_a_chip_opens_its_booking_and_stays_in_the_month() {
 fn a_studio_page_shows_only_its_studios_chips() {
     let harness = month()
         .scope(Scope::Studio(id(2)))
-        .bookings(vec![
-            booking(1, 1, TODAY, "10:00", "11:00", "Of A", None),
-            booking(2, 2, TODAY, "10:00", "11:00", "Of B", None),
-            booking(3, 9, TODAY, "10:00", "11:00", "Gone", None),
+        .entries(vec![
+            entry(1, 1, TODAY, "10:00", "11:00", "Of A", None),
+            entry(2, 2, TODAY, "10:00", "11:00", "Of B", None),
+            entry(3, 9, TODAY, "10:00", "11:00", "Gone", None),
         ])
         .harness("de");
 

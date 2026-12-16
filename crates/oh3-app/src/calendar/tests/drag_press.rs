@@ -27,26 +27,26 @@ fn primary(pos: Pos2, pressed: bool) -> Event {
 /// "Erster" on Monday and "Zweiter" on Tuesday, both from 10:00 to 12:00, and "Dritter" right after the first.
 fn week() -> Harness<'static, Fixture> {
     Fixture::new()
-        .bookings(vec![
-            booking(7, 1, TODAY, "10:00", "12:00", "Erster", None),
-            booking(8, 1, TUESDAY, "10:00", "12:00", "Zweiter", None),
-            booking(9, 1, TODAY, "12:00", "14:00", "Dritter", None),
+        .entries(vec![
+            entry(7, 1, TODAY, "10:00", "12:00", "Erster", None),
+            entry(8, 1, TUESDAY, "10:00", "12:00", "Zweiter", None),
+            entry(9, 1, TODAY, "12:00", "14:00", "Dritter", None),
         ])
         .harness("de")
 }
 
 fn moved(n: u128, day: Date, start: &str, end: &str) -> CalendarAction {
     CalendarAction::Reschedule {
-        id: BookingId(uuid::Uuid::from_u128(n)),
+        id: EntryId(uuid::Uuid::from_u128(n)),
         time: TimeRange::new(at(day, quarter(start)), at(day, quarter(end))).unwrap(),
     }
 }
 
 #[rstest::rstest]
-#[case::a_booking_onto_another(("Mo 14.12.", "11:00"), ("Di 15.12.", "11:30"), moved(7, TUESDAY, "10:30", "12:30"))]
-#[case::empty_space_onto_a_booking(("Di 15.12.", "09:40"), ("Di 15.12.", "11:00"), new_range(None, TUESDAY, "09:30", "11:15"))]
-#[case::a_top_edge_off_the_booking(("Di 15.12.", "10:03"), ("Di 15.12.", "08:33"), moved(8, TUESDAY, "08:30", "12:00"))]
-#[case::a_bottom_edge_off_the_booking(("Di 15.12.", "11:57"), ("Di 15.12.", "13:12"), moved(8, TUESDAY, "10:00", "13:15"))]
+#[case::an_entry_onto_another(("Mo 14.12.", "11:00"), ("Di 15.12.", "11:30"), moved(7, TUESDAY, "10:30", "12:30"))]
+#[case::empty_space_onto_an_entry(("Di 15.12.", "09:40"), ("Di 15.12.", "11:00"), new_range(None, TUESDAY, "09:30", "11:15"))]
+#[case::a_top_edge_off_the_entry(("Di 15.12.", "10:03"), ("Di 15.12.", "08:33"), moved(8, TUESDAY, "08:30", "12:00"))]
+#[case::a_bottom_edge_off_the_entry(("Di 15.12.", "11:57"), ("Di 15.12.", "13:12"), moved(8, TUESDAY, "10:00", "13:15"))]
 fn a_flick_within_one_frame_drags_what_was_pressed(
     #[case] (from_day, from): (&str, &str),
     #[case] (to_day, to): (&str, &str),
@@ -72,7 +72,7 @@ fn a_flick_within_one_frame_drags_what_was_pressed(
 }
 
 #[test]
-fn a_press_before_the_wheel_scrolls_keeps_its_booking_and_its_grab_point() {
+fn a_press_before_the_wheel_scrolls_keeps_its_entry_and_its_grab_point() {
     let mut harness = week();
     let hour = harness.state().state.hour_height();
     let from = point(&harness, "Di 15.12.", "10:40");
@@ -93,10 +93,10 @@ fn a_press_before_the_wheel_scrolls_keeps_its_booking_and_its_grab_point() {
 
 #[rstest::rstest]
 #[case::given_another_time(|fixture: &mut Fixture| {
-    fixture.bookings = vec![booking(8, 1, TUESDAY, "10:30", "12:30", "Zweiter", None)];
+    fixture.entries = vec![entry(8, 1, TUESDAY, "10:30", "12:30", "Zweiter", None)];
 })]
-#[case::deleted(|fixture: &mut Fixture| fixture.bookings.clear())]
-fn a_booking_that_changes_between_the_press_and_the_threshold_is_not_dragged(#[case] change: fn(&mut Fixture)) {
+#[case::deleted(|fixture: &mut Fixture| fixture.entries.clear())]
+fn an_entry_that_changes_between_the_press_and_the_threshold_is_not_dragged(#[case] change: fn(&mut Fixture)) {
     let mut harness = week();
     let from = point(&harness, "Di 15.12.", "11:00");
     harness.hover_at(from);
@@ -114,9 +114,9 @@ fn a_booking_that_changes_between_the_press_and_the_threshold_is_not_dragged(#[c
 }
 
 #[rstest::rstest]
-#[case::a_booking_onto_the_next(-2.0, CalendarAction::OpenBooking(BookingId(uuid::Uuid::from_u128(7))))]
-#[case::a_booking_onto_the_one_before(2.0, CalendarAction::OpenBooking(BookingId(uuid::Uuid::from_u128(9))))]
-fn a_click_that_slips_onto_another_booking_opens_the_one_pressed(
+#[case::an_entry_onto_the_next(-2.0, CalendarAction::OpenEntry(EntryId(uuid::Uuid::from_u128(7))))]
+#[case::an_entry_onto_the_one_before(2.0, CalendarAction::OpenEntry(EntryId(uuid::Uuid::from_u128(9))))]
+fn a_click_that_slips_onto_another_entry_opens_the_one_pressed(
     #[case] from: f32,
     #[case] expected: CalendarAction,
     #[values(false, true)] in_one_frame: bool,
@@ -141,9 +141,9 @@ fn a_click_that_slips_onto_another_booking_opens_the_one_pressed(
 }
 
 #[rstest::rstest]
-#[case::empty_space_onto_a_booking(-3.0, CalendarAction::NewAt { studio: None, date: TUESDAY, start: quarter("09:45") })]
-#[case::a_booking_onto_empty_space(3.0, CalendarAction::OpenBooking(BookingId(uuid::Uuid::from_u128(8))))]
-fn a_click_that_slips_over_a_booking_s_edge_in_one_frame_does_what_was_pressed(
+#[case::empty_space_onto_an_entry(-3.0, CalendarAction::NewAt { studio: None, date: TUESDAY, start: quarter("09:45") })]
+#[case::an_entry_onto_empty_space(3.0, CalendarAction::OpenEntry(EntryId(uuid::Uuid::from_u128(8))))]
+fn a_click_that_slips_over_an_entry_s_edge_in_one_frame_does_what_was_pressed(
     #[case] from: f32,
     #[case] expected: CalendarAction,
 ) {
@@ -196,7 +196,7 @@ fn a_flick_onto_the_scroll_bar_selects_and_does_not_go_on_scrolling() {
 
 #[test]
 fn a_drag_in_a_sheet_over_the_grid_stays_the_sheet_s() {
-    let (mut harness, _worker) = super::drag_booking::app_showing(Vec::new());
+    let (mut harness, _worker) = super::drag_entry::app_showing(Vec::new());
     click(&mut harness, "Neuer Termin");
     let title = |harness: &Harness<'static, crate::app::OH3App>| {
         let node = harness.get_by_role_and_label(Role::TextInput, "Titel");

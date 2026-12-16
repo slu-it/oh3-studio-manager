@@ -19,7 +19,7 @@ fn dark(harness: &Harness<'static, Fixture>) -> bool {
     harness.ctx.global_style().visuals.dark_mode
 }
 
-/// The cell of `day` (German) with no bookings.
+/// The cell of `day` (German) with no entries.
 pub(super) fn empty_cell(day: &str) -> String {
     format!("{day}, keine Termine")
 }
@@ -95,8 +95,8 @@ fn the_english_cells_and_headers_are_named_in_english() {
 
     harness.get_by_role_and_label(Role::Label, "Mon");
     harness.get_by_role_and_label(Role::Label, "Sun");
-    harness.get_by_role_and_label(Role::Button, "Monday 14 December 2026, no bookings");
-    assert_eq!(harness.query_all_by_label_contains("no bookings").count(), 42);
+    harness.get_by_role_and_label(Role::Button, "Monday 14 December 2026, no entries");
+    assert_eq!(harness.query_all_by_label_contains("no entries").count(), 42);
 }
 
 #[test]
@@ -138,9 +138,9 @@ fn day_numbers_sit_top_left_in_weak_colour_outside_the_month_and_today_on_an_acc
 #[test]
 fn a_chip_shows_time_and_title_in_the_studio_colour_inside_its_cell() {
     let harness = month()
-        .bookings(vec![
-            booking(1, 1, TODAY, "10:00", "12:00", "Shooting", Some(1)),
-            booking(2, 2, TODAY, "14:30", "15:30", "Other", None),
+        .entries(vec![
+            entry(1, 1, TODAY, "10:00", "12:00", "Shooting", Some(1)),
+            entry(2, 2, TODAY, "14:30", "15:30", "Other", None),
         ])
         .harness("de");
     let blue = fill(StudioColor::Blue, dark(&harness));
@@ -165,15 +165,15 @@ fn a_chip_shows_time_and_title_in_the_studio_colour_inside_its_cell() {
 
 #[test]
 fn a_chip_without_a_title_shows_the_customer_then_only_the_time() {
-    let mut named = booking(1, 1, TODAY, "10:00", "11:00", "", None);
-    named.details = BookingDetails::parse(&RawDetails {
+    let mut named = entry(1, 1, TODAY, "10:00", "11:00", "", None);
+    named.details = EntryDetails::parse(&RawDetails {
         customer_name: "Anna".to_owned(),
         ..RawDetails::default()
     })
     .unwrap();
-    let bare = booking(2, 1, date(2026, 12, 15), "10:00", "11:00", "", None);
+    let bare = entry(2, 1, date(2026, 12, 15), "10:00", "11:00", "", None);
 
-    let harness = month().bookings(vec![named, bare]).harness("de");
+    let harness = month().entries(vec![named, bare]).harness("de");
 
     painted_one(&harness, "10:00 Anna");
     harness.get_by_role_and_label(Role::Button, "Anna, 10:00–11:00, A");
@@ -183,20 +183,20 @@ fn a_chip_without_a_title_shows_the_customer_then_only_the_time() {
 
 #[rstest::rstest]
 #[case::german("de", "Termin, 10:00–12:00, A, Event")]
-#[case::english("en", "Booking, 10:00–12:00, A, Event")]
+#[case::english("en", "Entry, 10:00–12:00, A, Event")]
 fn an_untitled_chip_is_named_like_a_block_with_its_type_last(#[case] locale: &str, #[case] name: &str) {
     let harness = month()
-        .bookings(vec![booking(1, 1, TODAY, "10:00", "12:00", "", Some(1))])
+        .entries(vec![entry(1, 1, TODAY, "10:00", "12:00", "", Some(1))])
         .harness(locale);
 
     harness.get_by_role_and_label(Role::Button, name);
 }
 
 #[test]
-fn a_booking_over_midnight_has_a_chip_on_each_day_it_touches() {
-    let long = booking_between(1, 1, (TODAY, "22:00"), (date(2026, 12, 16), "10:00"), "Gala", None);
+fn an_entry_over_midnight_has_a_chip_on_each_day_it_touches() {
+    let long = entry_between(1, 1, (TODAY, "22:00"), (date(2026, 12, 16), "10:00"), "Gala", None);
 
-    let harness = month().bookings(vec![long]).harness("de");
+    let harness = month().entries(vec![long]).harness("de");
 
     harness.get_by_role_and_label(Role::Button, "Gala, 22:00–24:00, A");
     harness.get_by_role_and_label(Role::Button, "Gala, 00:00–24:00, A");
@@ -207,31 +207,31 @@ fn a_booking_over_midnight_has_a_chip_on_each_day_it_touches() {
 }
 
 #[test]
-fn a_cell_with_one_booking_says_booking_in_the_singular() {
+fn a_cell_with_one_entry_says_entry_in_the_singular() {
     let harness = month()
-        .bookings(vec![booking(1, 1, TODAY, "10:00", "11:00", "One", None)])
+        .entries(vec![entry(1, 1, TODAY, "10:00", "11:00", "One", None)])
         .harness("en");
 
-    harness.get_by_role_and_label(Role::Button, "Monday 14 December 2026, 1 booking");
+    harness.get_by_role_and_label(Role::Button, "Monday 14 December 2026, 1 entry");
 }
 
 #[test]
-fn a_cell_names_how_many_bookings_it_holds() {
+fn a_cell_names_how_many_entries_it_holds() {
     let harness = month()
-        .bookings(vec![
-            booking(1, 1, TODAY, "10:00", "11:00", "One", None),
-            booking(2, 1, TODAY, "12:00", "13:00", "Two", None),
+        .entries(vec![
+            entry(1, 1, TODAY, "10:00", "11:00", "One", None),
+            entry(2, 1, TODAY, "12:00", "13:00", "Two", None),
         ])
         .harness("en");
 
-    harness.get_by_role_and_label(Role::Button, "Monday 14 December 2026, 2 bookings");
+    harness.get_by_role_and_label(Role::Button, "Monday 14 December 2026, 2 entries");
 }
 
 #[test]
 fn a_long_title_is_truncated_with_an_ellipsis_inside_the_chip() {
     let title = "A title far too long to fit into one seventh of the window";
     let harness = month()
-        .bookings(vec![booking(1, 1, TODAY, "10:00", "11:00", title, None)])
+        .entries(vec![entry(1, 1, TODAY, "10:00", "11:00", title, None)])
         .harness("de");
     let chip = rect_of(&harness, Role::Button, &format!("{title}, 10:00–11:00, A"));
 
@@ -253,7 +253,7 @@ fn a_long_title_is_truncated_with_an_ellipsis_inside_the_chip() {
 fn a_striped_type_paints_stripes_on_its_chip_and_a_plain_one_does_not() {
     let striped = |kind, name: &str| {
         let harness = month()
-            .bookings(vec![booking(1, 1, TODAY, "10:00", "12:00", "Closed", Some(kind))])
+            .entries(vec![entry(1, 1, TODAY, "10:00", "12:00", "Closed", Some(kind))])
             .harness("de");
         let blue = fill(StudioColor::Blue, dark(&harness));
         let stripe = crate::calendar::block::stripe_color(blue, contrast_mark(blue));
@@ -281,12 +281,12 @@ fn a_striped_type_paints_stripes_on_its_chip_and_a_plain_one_does_not() {
     assert_eq!(striped(1, "Event").1, []);
 }
 
-/// Five bookings on the 14th, more than a cell has room for.
+/// Five entries on the 14th, more than a cell has room for.
 pub(super) fn crowded() -> Fixture {
-    month().bookings(
+    month().entries(
         (0..5)
             .map(|n| {
-                booking(
+                entry(
                     n + 1,
                     1,
                     TODAY,
@@ -309,7 +309,7 @@ fn a_crowded_cell_shows_the_chips_that_fit_then_a_plus_n_line_in_the_accent_colo
 ) {
     let harness = crowded().harness(locale);
     let cell = harness
-        .query_all_by_label_contains(if locale == "de" { "5 Termine" } else { "5 bookings" })
+        .query_all_by_label_contains(if locale == "de" { "5 Termine" } else { "5 entries" })
         .next()
         .unwrap()
         .rect();
@@ -338,7 +338,7 @@ fn a_crowded_cell_shows_the_chips_that_fit_then_a_plus_n_line_in_the_accent_colo
 #[test]
 fn a_cell_with_room_for_all_its_chips_has_no_more_line() {
     let harness = month()
-        .bookings(vec![booking(1, 1, TODAY, "10:00", "11:00", "One", None)])
+        .entries(vec![entry(1, 1, TODAY, "10:00", "11:00", "One", None)])
         .harness("de");
 
     assert!(harness.query_by_label_contains("weitere").is_none());
@@ -347,9 +347,9 @@ fn a_cell_with_room_for_all_its_chips_has_no_more_line() {
 #[test]
 fn chips_are_inset_by_the_padding_start_below_the_number_row_and_stack_with_a_gap() {
     let harness = month()
-        .bookings(vec![
-            booking(1, 1, TODAY, "10:00", "11:00", "One", None),
-            booking(2, 1, TODAY, "12:00", "13:00", "Two", None),
+        .entries(vec![
+            entry(1, 1, TODAY, "10:00", "11:00", "One", None),
+            entry(2, 1, TODAY, "12:00", "13:00", "Two", None),
         ])
         .harness("de");
     let cell = rect_of(&harness, Role::Button, "Montag, 14. Dezember 2026, 2 Termine");

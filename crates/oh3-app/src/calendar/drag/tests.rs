@@ -3,7 +3,7 @@
 use super::*;
 use crate::test_support::quarter;
 use jiff::civil::{Date, date};
-use oh3_core::{BookingDetails, StudioId, at};
+use oh3_core::{EntryDetails, StudioId, at};
 use rstest::rstest;
 
 const MONDAY: Date = date(2026, 12, 14);
@@ -69,16 +69,16 @@ fn a_selection_stands_for_nothing_once_its_column_is_gone() {
     assert_eq!(drag.target(&columns[..2], 0, 600.0), None);
 }
 
-/// A booking from `start` to `end`, each a day of December 2026 and "HH:MM", `seconds` later than these.
-fn booking(start: (i8, &str), end: (i8, &str), seconds: i64) -> Booking {
+/// An entry from `start` to `end`, each a day of December 2026 and "HH:MM", `seconds` later than these.
+fn entry(start: (i8, &str), end: (i8, &str), seconds: i64) -> CalendarEntry {
     let instant =
         |(day, text): (i8, &str)| at(date(2026, 12, day), quarter(text)) + jiff::SignedDuration::from_secs(seconds);
-    Booking {
-        id: BookingId(uuid::Uuid::from_u128(7)),
+    CalendarEntry {
+        id: EntryId(uuid::Uuid::from_u128(7)),
         studio: StudioId(uuid::Uuid::from_u128(1)),
         kind: None,
         time: TimeRange::new(instant(start), instant(end)).unwrap(),
-        details: BookingDetails::default(),
+        details: EntryDetails::default(),
     }
 }
 
@@ -90,26 +90,26 @@ fn booking(start: (i8, &str), end: (i8, &str), seconds: i64) -> Booking {
 #[case::across_midnight((14, "22:00"), (15, "01:00"), 0, false)]
 #[case::five_minutes_off((14, "10:00"), (14, "12:00"), 300, false)]
 #[case::a_second_off((14, "10:00"), (14, "12:00"), 1, false)]
-fn only_a_booking_on_the_quarters_of_one_day_can_be_dragged(
+fn only_an_entry_on_the_quarters_of_one_day_can_be_dragged(
     #[case] start: (i8, &str),
     #[case] end: (i8, &str),
     #[case] seconds: i64,
     #[case] expected: bool,
 ) {
-    let booking = booking(start, end, seconds);
+    let entry = entry(start, end, seconds);
 
-    assert_eq!(is_draggable(&booking), expected);
+    assert_eq!(is_draggable(&entry), expected);
     assert_eq!(
-        Drag::of_booking(&booking, week()[0], Part::Middle, 660.0).is_some(),
+        Drag::of_entry(&entry, week()[0], Part::Middle, 660.0).is_some(),
         expected
     );
 }
 
-/// What a booking in column `own` of `columns`, 10:00 to 12:00 and pressed at 10:40, becomes with the pointer over
+/// What an entry in column `own` of `columns`, 10:00 to 12:00 and pressed at 10:40, becomes with the pointer over
 /// column `under` at `pointer`.
 fn moved(columns: &[Column], own: usize, under: usize, pointer: &str) -> Option<Target> {
-    let booking = booking((14, "10:00"), (14, "12:00"), 0);
-    Drag::of_booking(&booking, columns[own], Part::Middle, minutes("10:40"))?.target(columns, under, minutes(pointer))
+    let entry = entry((14, "10:00"), (14, "12:00"), 0);
+    Drag::of_entry(&entry, columns[own], Part::Middle, minutes("10:40"))?.target(columns, under, minutes(pointer))
 }
 
 fn target(column: usize, start: &str, end: &str) -> Target {
@@ -130,7 +130,7 @@ fn target(column: usize, start: &str, end: &str) -> Target {
 #[case::stops_at_midnight_above_the_day("-1:00", "00:00", "02:00")]
 #[case::stops_at_24("23:30", "22:00", "24:00")]
 #[case::stops_at_24_below_the_day("25:00", "22:00", "24:00")]
-fn a_moved_booking_keeps_its_duration_and_its_grab_point_inside_the_day(
+fn a_moved_entry_keeps_its_duration_and_its_grab_point_inside_the_day(
     #[case] pointer: &str,
     #[case] start: &str,
     #[case] end: &str,
@@ -139,15 +139,15 @@ fn a_moved_booking_keeps_its_duration_and_its_grab_point_inside_the_day(
 }
 
 #[test]
-fn a_booking_of_the_whole_day_stays_where_it_is() {
-    let booking = booking((14, "00:00"), (14, "24:00"), 0);
-    let drag = Drag::of_booking(&booking, week()[0], Part::Middle, 600.0).unwrap();
+fn an_entry_of_the_whole_day_stays_where_it_is() {
+    let entry = entry((14, "00:00"), (14, "24:00"), 0);
+    let drag = Drag::of_entry(&entry, week()[0], Part::Middle, 600.0).unwrap();
 
     assert_eq!(drag.target(&week(), 0, 900.0), Some(target(0, "00:00", "24:00")));
 }
 
 #[test]
-fn a_booking_moves_to_the_day_under_the_pointer_but_never_to_another_studio() {
+fn an_entry_moves_to_the_day_under_the_pointer_but_never_to_another_studio() {
     assert_eq!(moved(&week(), 0, 3, "11:40"), Some(target(3, "11:00", "13:00")), "week");
     assert_eq!(
         moved(&day(), 1, 2, "11:40"),
@@ -157,12 +157,12 @@ fn a_booking_moves_to_the_day_under_the_pointer_but_never_to_another_studio() {
 }
 
 #[rstest]
-fn a_dragged_booking_stands_for_nothing_once_its_column_is_gone(
+fn a_dragged_entry_stands_for_nothing_once_its_column_is_gone(
     #[values(Part::Middle, Part::Start, Part::End)] part: Part,
 ) {
     let columns = day();
-    let booking = booking((14, "10:00"), (14, "12:00"), 0);
-    let drag = Drag::of_booking(&booking, columns[2], part, 600.0).unwrap();
+    let entry = entry((14, "10:00"), (14, "12:00"), 0);
+    let drag = Drag::of_entry(&entry, columns[2], part, 600.0).unwrap();
 
     assert_eq!(drag.target(&columns[..2], 0, 600.0), None);
 }
@@ -172,7 +172,7 @@ fn a_dragged_booking_stands_for_nothing_once_its_column_is_gone(
 #[case::another_day(date(2026, 12, 15), "10:00", "12:00", Some(("2026-12-15T09:00:00Z", "2026-12-15T11:00:00Z")))]
 #[case::its_own_time(date(2026, 12, 14), "10:00", "12:00", None)]
 #[case::in_the_spring_forward_gap(date(2026, 3, 29), "02:00", "03:00", None)]
-// 02:30 is 03:30 that day: the booking would be shown somewhere else than it was dropped.
+// 02:30 is 03:30 that day: the entry would be shown somewhere else than it was dropped.
 #[case::from_the_spring_forward_gap(date(2026, 3, 29), "02:30", "04:00", None)]
 #[case::into_the_spring_forward_gap(date(2026, 3, 29), "01:00", "02:30", None)]
 #[case::across_the_spring_forward_gap(date(2026, 3, 29), "01:00", "04:00", Some(("2026-03-29T00:00:00Z", "2026-03-29T02:00:00Z")))]
@@ -182,9 +182,9 @@ fn a_drop_gives_a_new_time_unless_it_is_the_old_one_or_none_on_that_day(
     #[case] end: &str,
     #[case] expected: Option<(&str, &str)>,
 ) {
-    let booking = booking((14, "10:00"), (14, "12:00"), 0);
+    let entry = entry((14, "10:00"), (14, "12:00"), 0);
 
-    let time = new_time(&booking, day, quarter(start), quarter(end));
+    let time = new_time(&entry, day, quarter(start), quarter(end));
 
     let expected = expected.map(|(start, end)| TimeRange::new(start.parse().unwrap(), end.parse().unwrap()).unwrap());
     assert_eq!(time, expected);
@@ -217,10 +217,10 @@ fn a_point_above_or_below_a_block_is_on_no_part_of_it(#[case] y: f32) {
     assert_eq!(part_at(Rangef::new(100.0, 200.0), y), None);
 }
 
-/// What a booking from 10:00 to 12:00 becomes when `part` is dragged from `pressed` to `pointer`, over another day.
+/// What an entry from 10:00 to 12:00 becomes when `part` is dragged from `pressed` to `pointer`, over another day.
 fn resized(part: Part, pressed: &str, pointer: &str) -> Option<Target> {
-    let booking = booking((14, "10:00"), (14, "12:00"), 0);
-    Drag::of_booking(&booking, week()[1], part, minutes(pressed))?.target(&week(), 4, minutes(pointer))
+    let entry = entry((14, "10:00"), (14, "12:00"), 0);
+    Drag::of_entry(&entry, week()[1], part, minutes(pressed))?.target(&week(), 4, minutes(pointer))
 }
 
 #[rstest]

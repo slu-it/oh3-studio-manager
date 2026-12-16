@@ -3,13 +3,13 @@
 
 mod app;
 mod blocks;
-mod booking_save;
-mod booking_sheet;
 mod drag;
-mod drag_booking;
 mod drag_cancel;
+mod drag_entry;
 mod drag_press;
 mod drag_touch;
+mod entry_save;
+mod entry_sheet;
 mod filter;
 mod go_to;
 mod grid;
@@ -32,7 +32,7 @@ use egui::{Color32, Pos2, Rect, pos2, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable};
 use jiff::civil::date;
-use oh3_core::{BookingDetails, BookingTypeId, Quarter, RawDetails, StudioColor, at};
+use oh3_core::{EntryDetails, EntryTypeId, Quarter, RawDetails, StudioColor, at};
 
 /// 2026-12-14 11:30 in Berlin (CET, UTC+1), a Monday.
 pub(super) fn now() -> Timestamp {
@@ -50,8 +50,8 @@ pub(super) struct Fixture {
     pub(super) state: State,
     pub(super) scope: Scope,
     pub(super) studios: Vec<Studio>,
-    pub(super) types: Vec<BookingType>,
-    pub(super) bookings: Vec<Booking>,
+    pub(super) types: Vec<EntryType>,
+    pub(super) entries: Vec<CalendarEntry>,
     pub(super) now: Timestamp,
     /// Whether the shortcuts are enabled: no dialog is open.
     pub(super) shortcuts: bool,
@@ -62,7 +62,7 @@ pub(super) struct Fixture {
 }
 
 impl Fixture {
-    /// The Week view of all studios, A (blue) and B (orange), with the type "Event" and no bookings.
+    /// The Week view of all studios, A (blue) and B (orange), with the type "Event" and no entries.
     pub(super) fn new() -> Fixture {
         Fixture {
             state: State::new(CalendarMode::Week, HourSpan::default(), MonthWeeks::default(), TODAY),
@@ -72,7 +72,7 @@ impl Fixture {
                 coloured(2, "B", StudioColor::Orange),
             ],
             types: vec![kind(1, "Event", false), kind(2, "Blockiert", true)],
-            bookings: Vec::new(),
+            entries: Vec::new(),
             now: now(),
             shortcuts: true,
             field: None,
@@ -130,8 +130,8 @@ impl Fixture {
         self
     }
 
-    pub(super) fn bookings(mut self, bookings: Vec<Booking>) -> Fixture {
-        self.bookings = bookings;
+    pub(super) fn entries(mut self, entries: Vec<CalendarEntry>) -> Fixture {
+        self.entries = entries;
         self
     }
 
@@ -158,8 +158,8 @@ impl Fixture {
                 |ui, fixture: &mut Fixture| {
                     let data = CalendarData {
                         studios: &fixture.studios,
-                        booking_types: &fixture.types,
-                        bookings: &fixture.bookings,
+                        entry_types: &fixture.types,
+                        entries: &fixture.entries,
                         hidden: None,
                     };
                     if let Some(text) = &mut fixture.field {
@@ -181,9 +181,9 @@ impl Fixture {
     }
 }
 
-/// Booking `n` of studio `studio` on `day` from `start` to `end` ("HH:MM", on the quarter), titled `title`, of type
+/// Entry `n` of studio `studio` on `day` from `start` to `end` ("HH:MM", on the quarter), titled `title`, of type
 /// `kind`.
-pub(super) fn booking(
+pub(super) fn entry(
     n: u128,
     studio: u128,
     day: Date,
@@ -191,19 +191,19 @@ pub(super) fn booking(
     end: &str,
     title: &str,
     kind: Option<u128>,
-) -> Booking {
-    booking_between(n, studio, (day, start), (day, end), title, kind)
+) -> CalendarEntry {
+    entry_between(n, studio, (day, start), (day, end), title, kind)
 }
 
-/// [`booking`] from `start` to `end`, each a day and "HH:MM".
-pub(super) fn booking_between(
+/// [`entry`] from `start` to `end`, each a day and "HH:MM".
+pub(super) fn entry_between(
     n: u128,
     studio: u128,
     start: (Date, &str),
     end: (Date, &str),
     title: &str,
     kind: Option<u128>,
-) -> Booking {
+) -> CalendarEntry {
     let at_text = |(day, text): (Date, &str)| {
         let (hour, minute) = text.split_once(':').unwrap();
         at(
@@ -211,12 +211,12 @@ pub(super) fn booking_between(
             Quarter::from_hm(hour.parse().unwrap(), minute.parse().unwrap()).unwrap(),
         )
     };
-    Booking {
-        id: BookingId(uuid::Uuid::from_u128(n)),
+    CalendarEntry {
+        id: EntryId(uuid::Uuid::from_u128(n)),
         studio: id(studio),
-        kind: kind.map(|n| BookingTypeId(uuid::Uuid::from_u128(n))),
+        kind: kind.map(|n| EntryTypeId(uuid::Uuid::from_u128(n))),
         time: TimeRange::new(at_text(start), at_text(end)).unwrap(),
-        details: BookingDetails::parse(&RawDetails {
+        details: EntryDetails::parse(&RawDetails {
             title: title.to_owned(),
             ..RawDetails::default()
         })
@@ -374,16 +374,16 @@ fn the_mode_control_switches_between_day_and_week() {
 }
 
 #[test]
-fn new_booking_reports_its_action() {
+fn new_entry_reports_its_action() {
     let mut harness = Fixture::new().harness("de");
 
     click(&mut harness, "Neuer Termin");
 
-    assert_eq!(harness.state().actions, [CalendarAction::NewBooking]);
+    assert_eq!(harness.state().actions, [CalendarAction::NewEntry]);
 }
 
 #[test]
-fn without_studios_the_body_says_to_add_one_and_new_booking_is_disabled() {
+fn without_studios_the_body_says_to_add_one_and_new_entry_is_disabled() {
     let harness = Fixture::new().studios(Vec::new()).harness("de");
 
     let hint = harness.get_by_label("Lege zuerst ein Studio an").rect();
@@ -399,7 +399,7 @@ fn without_studios_the_body_says_to_add_one_and_new_booking_is_disabled() {
 }
 
 #[test]
-fn without_studios_new_booking_reports_nothing() {
+fn without_studios_new_entry_reports_nothing() {
     let mut harness = Fixture::new().studios(Vec::new()).harness("de");
 
     click(&mut harness, "Neuer Termin");
