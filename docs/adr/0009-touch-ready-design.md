@@ -62,7 +62,8 @@ touch device.
   name weak) and a 2-pt line in the accent colour marks the drop place; Escape, a focus loss or a new press cancels.
   A page with grips uses egui's solid scroll bar, as the sidebar does: the floating one lies over the grips (measured
   with kittest, 40 studios). The solid bar is 6 pt wide with a 4 pt inner margin (egui's `ScrollStyle::solid()`), far below
-  44 pt, and invisible until the area is hovered or scrolled (its dormant opacity is 0), so it is no touch target; on a touch screen the page scrolls by dragging. Known limit.
+  44 pt, so it is no touch target; it shows whenever the content overflows (egui 0.38 uses the dormant opacities only for
+  floating bars). On a touch screen the page scrolls by dragging. Known limit.
 - **Destructive red:** Delete buttons, the dialog's Delete and the error banner (fill, stroke, icon) use
   `style::destructive`, a hard-coded iOS-like system red with a dark value (#FF453A) and a light one (#FF3B30), chosen by
   `visuals.dark_mode`. egui's own `error_fg_color` is pure red, harsh and low-contrast on the dark grey buttons.

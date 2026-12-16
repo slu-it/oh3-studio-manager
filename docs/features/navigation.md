@@ -2,8 +2,8 @@
 
 ## Behaviour
 - With an open database the window shows a sidebar (left, 280 pt, a shade apart from the content's background,
-  scrolls when taller than the window; a strip right of the rows is kept for the scroll bar, which shows when the
-  pointer comes near and never covers a chevron) and the open page (right, 24 pt margin left and right, 20 pt top
+  scrolls when taller than the window; a strip right of the rows is kept for the scroll bar, which shows while
+  the rows overflow and never covers a chevron) and the open page (right, 24 pt margin left and right, 20 pt top
   and bottom). With a failed startup only the error screen shows
   (`main-window.md`).
 - Sidebar entries, top to bottom: "Übersicht"/"Overview", "Studios", "Einstellungen"/"Configuration". Top-level rows
