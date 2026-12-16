@@ -209,7 +209,7 @@ pub(crate) fn show(ui: &mut egui::Ui, cx: &mut PageContext<'_>) {
     let (state, dialogs) = (&mut *cx.bookings, &mut *cx.dialogs);
     let mut new_booking = table_page::keys(ui, dialogs, search_id());
     super::header(ui, &t!("nav.bookings"), None, |ui| {
-        new_booking |= table_page::new_button(ui, true, &t!("booking.new"));
+        new_booking |= table_page::new_button(ui, &t!("booking.new"));
     });
     // Today follows the clock: a frame a minute at the latest, so that the lists move on at midnight.
     ui.ctx().request_repaint_after(until_next_minute(now));

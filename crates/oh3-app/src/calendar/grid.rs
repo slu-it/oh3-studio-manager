@@ -258,6 +258,8 @@ pub(crate) struct GridOutput {
     pub(crate) action: Option<CalendarAction>,
     /// The vertical scroll offset the grid was drawn at.
     pub(crate) offset: f32,
+    /// Whether a block has just gained the keyboard focus.
+    pub(crate) focused: bool,
 }
 
 /// Space between a header cell's or the time axis's edge and its text.
@@ -322,6 +324,7 @@ pub(crate) fn show(ui: &mut egui::Ui, grid: &Grid<'_>, scroll_to: Option<f32>, p
         GridOutput {
             action: dropped.or(clicked),
             offset: viewport.min.y,
+            focused: blocks.focused,
         }
     })
     .inner

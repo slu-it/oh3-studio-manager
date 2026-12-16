@@ -9,7 +9,7 @@ use oh3_core::{CalendarMode, CalendarView};
 use rust_i18n::t;
 
 use super::format;
-use crate::style::MIN_TOUCH;
+use crate::style::{MIN_TOUCH, keep_focus_in_view};
 use crate::widgets::{month_picker, segmented};
 
 /// What a click in the toolbar asks for.
@@ -90,7 +90,9 @@ pub(super) fn show_zoom(ui: &mut egui::Ui, note: Option<&str>) -> Option<Toolbar
             let shown = ui.new_child(left).add(egui::Label::new(note).wrap()).rect;
             bottom = bottom.max(shown.bottom());
         }
+        // An id of its own: the note before it would change a counted one, and take the focus from the buttons.
         let zoom = egui::UiBuilder::new()
+            .scope_id(ui.scope_id().with("zoom"))
             .max_rect(zoom)
             .layout(egui::Layout::left_to_right(egui::Align::Center));
         let action = zoom_buttons(&mut ui.new_child(zoom));
@@ -259,5 +261,6 @@ fn text_button(text: &str) -> Button<'_> {
 fn icon_button(ui: &mut egui::Ui, icon: &str, label: &str) -> bool {
     let response = ui.add(text_button(icon));
     response.widget_info(|| WidgetInfo::labeled(Role::Button, ui.is_enabled(), label));
+    keep_focus_in_view(&response);
     response.clicked()
 }

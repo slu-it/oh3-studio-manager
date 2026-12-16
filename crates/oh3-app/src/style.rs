@@ -159,6 +159,17 @@ pub(crate) fn plus(ui: &egui::Ui, center: egui::Pos2, color: egui::Color32) {
         .text(center, egui::Align2::CENTER_CENTER, PLUS, font, color);
 }
 
+/// The width of a button with the text `text`.
+pub(crate) fn button_width(ui: &egui::Ui, text: &str) -> f32 {
+    let text = egui::WidgetText::from(text).into_galley(
+        ui,
+        Some(egui::TextWrapMode::Extend),
+        f32::INFINITY,
+        TextStyle::Button,
+    );
+    text.size().x + 2.0 * ui.spacing().button_padding.x
+}
+
 /// Scrolls the enclosing scroll area to `response`'s widget when it has just gained keyboard focus, so Tab never
 /// moves the focus out of view.
 pub(crate) fn keep_focus_in_view(response: &egui::Response) {

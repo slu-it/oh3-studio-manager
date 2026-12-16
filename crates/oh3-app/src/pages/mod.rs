@@ -23,7 +23,7 @@ use crate::app::directory::Directory;
 use crate::calendar::{self, CalendarData, CalendarOutput};
 use crate::dialogs::Dialogs;
 use crate::settings::Settings;
-use crate::style::MIN_TOUCH;
+use crate::style::{MIN_TOUCH, button_width, keep_focus_in_view};
 
 /// What the user changed on a booking's page without a sheet; the app sends it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -175,9 +175,23 @@ pub(crate) fn action(ui: &mut egui::Ui, icon: &str, text: &str, color: Option<eg
     if let Some(color) = color {
         label = label.color(color);
     }
-    let response = ui.add(egui::Button::new(label).min_size(egui::vec2(0.0, MIN_TOUCH)));
+    let button = egui::Button::new(label).wrap_mode(egui::TextWrapMode::Extend);
+    let response = ui.add(button.min_size(egui::vec2(0.0, MIN_TOUCH)));
     response.widget_info(|| egui::WidgetInfo::labeled(Role::Button, ui.is_enabled(), text));
+    keep_focus_in_view(&response);
     response
+}
+
+/// [`action`] in a row that wraps, under the id `id`, which can be clicked while `enabled`. egui counts up the ids of a
+/// row's widgets: without its own, the focus would jump to the next button when one more widget comes before it.
+pub(crate) fn placed_action(ui: &mut egui::Ui, id: egui::Id, enabled: bool, icon: &str, text: &str) -> egui::Response {
+    let width = button_width(ui, &format!("{icon} {text}"));
+    let (_, rect) = ui.allocate_space(egui::vec2(width, MIN_TOUCH));
+    let mut place = ui.new_child(egui::UiBuilder::new().scope_id(id).max_rect(rect));
+    if !enabled {
+        place.disable();
+    }
+    action(&mut place, icon, text, None)
 }
 
 /// The button "‹ `page`" above the title of a record's page, which leads back to the page `page` lists the records on;
@@ -186,6 +200,7 @@ pub(crate) fn back_button(ui: &mut egui::Ui, page: &str) -> bool {
     let button = egui::Button::new(format!("{CARET_LEFT} {page}")).min_size(egui::Vec2::splat(MIN_TOUCH));
     let response = ui.add(button);
     response.widget_info(|| egui::WidgetInfo::labeled(Role::Button, ui.is_enabled(), t!("nav.back", page = page)));
+    keep_focus_in_view(&response);
     response.clicked()
 }
 

@@ -219,6 +219,10 @@ pub(crate) fn show(
             )
         })
         .inner;
+    if shown.focused {
+        // The grid scrolls the block into its own view; a page that scrolls too shows the grid.
+        ui.scroll_to_rect(screen, None);
+    }
     state.last_offset = shown.offset;
     state.last_hour_height = geometry.hour_height;
     state.last_body_height = body;

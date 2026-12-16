@@ -11,7 +11,7 @@ use rust_i18n::t;
 
 use crate::calendar::block::main_text;
 use crate::calendar::format;
-use crate::pages::{PageContext, action};
+use crate::pages::{PageContext, placed_action};
 use crate::style::{HIGHLIGHT_INSET, MIN_TOUCH, keep_focus_in_view};
 use crate::widgets::customer_picker::name_of;
 use crate::widgets::list_row::{highlight, two_lines};
@@ -53,10 +53,11 @@ fn texts(entry: &CalendarEntry, booking: &Booking, cx: &PageContext<'_>) -> (Str
     (text, so_far)
 }
 
-/// Draws the button, which opens and closes the list below it. A click on an entry, Escape and a click beside it close it.
+/// Draws the button under the id `id`, which opens and closes the list below it. A click on an entry, Escape and a click
+/// beside it close it.
 /// Returns the entry the user picked this frame.
-pub(super) fn button(ui: &mut Ui, cx: &PageContext<'_>, booking: &Booking) -> Option<EntryId> {
-    let button = action(ui, LINK_SIMPLE, &t!("booking.link_entry"), None);
+pub(super) fn button(ui: &mut Ui, id: Id, cx: &PageContext<'_>, booking: &Booking) -> Option<EntryId> {
+    let button = placed_action(ui, id, true, LINK_SIMPLE, &t!("booking.link_entry"));
     let id = Popup::default_response_id(&button);
     let was_open = Popup::is_id_open(ui.ctx(), id);
     let found = candidates(cx.entries, booking.day);
@@ -136,4 +137,52 @@ fn list(
         }
     });
     picked
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::test_support::{booking_id, customer_id, entry_id, id, quarter};
+    use jiff::civil::date;
+    use oh3_core::{EntryDetails, TimeRange, at};
+
+    const DAY: Date = date(2026, 12, 18);
+    const EVE: Date = date(2026, 12, 17);
+    const ALONE: EntryLink = EntryLink::Standalone(None);
+
+    fn entry(n: u128, start: (Date, &str), end: (Date, &str), link: EntryLink) -> CalendarEntry {
+        let time = TimeRange::new(at(start.0, quarter(start.1)), at(end.0, quarter(end.1)));
+        CalendarEntry {
+            id: entry_id(n),
+            studio: id(1),
+            kind: None,
+            time: time.unwrap(),
+            link,
+            details: EntryDetails::default(),
+        }
+    }
+
+    #[rstest::rstest]
+    #[case::for_nobody(entry(1, (DAY, "10:00"), (DAY, "11:00"), ALONE), true)]
+    #[case::for_a_customer(
+        entry(1, (DAY, "10:00"), (DAY, "11:00"), EntryLink::Standalone(Some(customer_id(1)))),
+        true,
+    )]
+    #[case::of_a_booking(entry(1, (DAY, "10:00"), (DAY, "11:00"), EntryLink::Booking(booking_id(1))), false)]
+    #[case::from_midnight(entry(1, (DAY, "00:00"), (DAY, "01:00"), ALONE), true)]
+    #[case::begun_the_day_before(entry(1, (EVE, "23:00"), (DAY, "01:00"), ALONE), false)]
+    #[case::of_the_day_before(entry(1, (EVE, "10:00"), (EVE, "11:00"), ALONE), false)]
+    fn an_entry_on_its_own_that_begins_on_the_day_can_be_linked(#[case] entry: CalendarEntry, #[case] can: bool) {
+        assert_eq!(candidates(&[entry], DAY).len(), usize::from(can));
+    }
+
+    #[test]
+    fn they_come_by_start_then_id() {
+        let at = |n, start| entry(n, (DAY, start), (DAY, "20:00"), ALONE);
+        let entries = [at(3, "12:00"), at(2, "09:00"), at(1, "12:00")];
+
+        let found: Vec<EntryId> = candidates(&entries, DAY).iter().map(|entry| entry.id).collect();
+
+        assert_eq!(found, [entry_id(2), entry_id(1), entry_id(3)]);
+    }
 }

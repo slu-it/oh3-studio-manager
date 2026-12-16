@@ -3,8 +3,8 @@
 
 use egui::accesskit::Role;
 use egui::{
-    Align, AtomExt as _, Atoms, Button, ComboBox, Id, IdSalt, Layout, Rect, Response, RichText, Sense, TextStyle,
-    TextWrapMode, Ui, UiBuilder, WidgetInfo, WidgetText, style::ScrollAnimation, vec2,
+    Align, AtomExt as _, Atoms, Button, ComboBox, Id, IdSalt, Layout, Rect, Response, RichText, Sense, Ui, UiBuilder,
+    WidgetInfo, style::ScrollAnimation, vec2,
 };
 use jiff::civil::Date;
 use oh3_core::{Booking, BookingId, BookingStatus, CustomerId, EntryLink};
@@ -17,7 +17,7 @@ use crate::booking_status;
 use crate::booking_text::people;
 use crate::dialogs::Known;
 use crate::dialogs::booking_sheet::Preset;
-use crate::style::{MIN_TOUCH, keep_focus_in_view};
+use crate::style::{MIN_TOUCH, button_width, keep_focus_in_view};
 
 /// Height of the open list: six items without scrolling, each a touch target with the gap below it.
 const LIST_HEIGHT: f32 = 6.0 * (MIN_TOUCH + 10.0);
@@ -272,12 +272,6 @@ impl Form {
             self.draft.link = EntryLink::Standalone(after_unlinking(directory, customer, before));
         }
     }
-}
-
-/// The width of a button with the text `text`.
-fn button_width(ui: &Ui, text: &str) -> f32 {
-    let text = WidgetText::from(text).into_galley(ui, Some(TextWrapMode::Extend), f32::INFINITY, TextStyle::Button);
-    text.size().x + 2.0 * ui.spacing().button_padding.x
 }
 
 #[cfg(test)]

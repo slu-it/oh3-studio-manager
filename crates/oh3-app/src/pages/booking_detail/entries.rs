@@ -5,9 +5,9 @@ use std::sync::Arc;
 use egui::accesskit::Role;
 use egui::text::{LayoutJob, TextFormat};
 use egui::{
-    Galley, Rect, Response, Sense, StrokeKind, TextStyle, TextWrapMode, Ui, WidgetInfo, WidgetText, pos2, vec2,
+    Galley, Id, Rect, Response, Sense, StrokeKind, TextStyle, TextWrapMode, Ui, WidgetInfo, WidgetText, pos2, vec2,
 };
-use egui_phosphor::regular::CALENDAR_BLANK;
+use egui_phosphor::regular::{CALENDAR_BLANK, PLUS};
 use jiff::civil::Date;
 use oh3_core::{BookingSummary, CalendarEntry, Studio, clip_to_day, local};
 use rust_i18n::t;
@@ -15,7 +15,7 @@ use rust_i18n::t;
 use super::link;
 use crate::app::booking_entries::entries_linked_to;
 use crate::calendar::format;
-use crate::pages::{BookingChange, PageContext, action, table_page};
+use crate::pages::{BookingChange, PageContext, placed_action};
 use crate::studio_colors;
 use crate::style::{CALENDAR_DOT, FILTER_CHIP_GAP, FILTER_CHIP_PADDING, MIN_TOUCH, keep_focus_in_view};
 
@@ -36,6 +36,7 @@ pub(super) fn show(ui: &mut Ui, cx: &mut PageContext<'_>, summary: &BookingSumma
     // An entry is always on its booking's day: one on another is from a list read before the booking moved.
     own.retain(|entry| local(entry.time.start()).0 == day);
     let row = ui.available_width();
+    let id = |name: &str| Id::unique(("booking page", summary.booking.id, name));
     let mut asked = None;
     ui.horizontal_wrapped(|ui| {
         for entry in &own {
@@ -47,13 +48,14 @@ pub(super) fn show(ui: &mut Ui, cx: &mut PageContext<'_>, summary: &BookingSumma
         if own.is_empty() && summary.entries.is_empty() {
             ui.label(t!("booking.no_entries"));
         }
-        if table_page::new_button(ui, !cx.studios.is_empty(), &t!("calendar.new_entry")) {
+        let can_add = !cx.studios.is_empty();
+        if placed_action(ui, id("new"), can_add, PLUS, &t!("calendar.new_entry")).clicked() {
             asked = Some(Asked::NewEntry);
         }
-        if let Some(entry) = link::button(ui, cx, &summary.booking) {
+        if let Some(entry) = link::button(ui, id("link"), cx, &summary.booking) {
             cx.booking_change = Some(BookingChange::Link(entry, summary.booking.id));
         }
-        if action(ui, CALENDAR_BLANK, &t!("booking.show_in_calendar"), None).clicked() {
+        if placed_action(ui, id("show"), true, CALENDAR_BLANK, &t!("booking.show_in_calendar")).clicked() {
             asked = Some(Asked::Calendar);
         }
     });

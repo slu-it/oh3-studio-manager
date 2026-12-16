@@ -22,6 +22,8 @@ use rstest::rstest;
 
 mod entries;
 mod facts;
+mod focus;
+mod layout;
 mod link;
 mod navigation;
 mod status;

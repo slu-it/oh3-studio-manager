@@ -23,3 +23,43 @@ pub(super) fn note(booking: BookingId, directory: &Directory) -> Option<String> 
     let cancelled = !directory.booking(booking)?.booking.status.occupies();
     cancelled.then(|| t!("calendar.booking_cancelled").into_owned())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::test_support::{booking, booking_id, with_entry};
+    use jiff::civil::date;
+    use oh3_core::{BookingSummary, moved_to_day};
+
+    /// The booking 1 with entries from and to these hours.
+    fn with(entries: &[(u8, u8)]) -> BookingSummary {
+        let booking = booking(1, 1, date(2026, 12, 18));
+        entries
+            .iter()
+            .fold(booking, |booking, &(from, to)| with_entry(booking, 1, from, to))
+    }
+
+    #[rstest::rstest]
+    #[case::the_earliest_whatever_the_order(&[(16, 17), (13, 14), (18, 20)], Some(1), 12.0)]
+    #[case::before_midnight_is_left_to_the_scroll_range(&[(0, 1)], Some(1), -1.0)]
+    #[case::no_entry(&[], Some(1), 9.0)]
+    #[case::a_booking_still_to_come(&[(13, 14)], Some(2), 9.0)]
+    #[case::no_booking(&[(13, 14)], None, 9.0)]
+    fn the_top_hour_is_one_before_the_bookings_first_entry(
+        #[case] entries: &[(u8, u8)],
+        #[case] page: Option<u128>,
+        #[case] hour: f32,
+    ) {
+        let directory = Directory::of(vec![], vec![with(entries)]);
+
+        assert!((top_hour(page.map(booking_id), &directory) - hour).abs() < 1e-6);
+    }
+
+    #[test]
+    fn an_entry_off_the_bookings_day_does_not_count() {
+        let mut summary = with(&[(8, 9), (13, 14)]);
+        summary.entries[0].time = moved_to_day(&summary.entries[0].time, date(2026, 12, 17)).unwrap();
+
+        assert!((top_hour(Some(booking_id(1)), &Directory::of(vec![], vec![summary])) - 12.0).abs() < 1e-6);
+    }
+}

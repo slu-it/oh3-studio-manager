@@ -18,6 +18,8 @@ pub(super) struct Blocks {
     pub(super) clicked: Option<EntryId>,
     /// The entry whose block is the topmost at the point pressed.
     pub(super) pressed: Option<Pressed>,
+    /// Whether a block has just gained the keyboard focus.
+    pub(super) focused: bool,
 }
 
 /// Every column's blocks, side by side where they overlap (the content is at `origin`); `pressed` is where the pointer
@@ -59,6 +61,7 @@ pub(super) fn blocks(
             let id = ui.scope_id().with(("calendar block", entry.id, column.date));
             let response = block::show(ui, id, &block);
             keep_block_in_view(ui, &response);
+            out.focused |= response.gained_focus();
             if response.clicked() {
                 out.clicked = Some(entry.id);
             }

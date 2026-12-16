@@ -236,10 +236,14 @@ impl OH3App {
                 let (reordered, reordered_types, booking_change, shown) = egui::CentralPanel::default()
                     .frame(egui::Frame::central_panel(ui.style()).inner_margin(style::CONTENT_MARGIN))
                     .show(ui, |ui| {
-                        if let Some(failure) = &self.last_error
-                            && banner::show(ui, failure)
-                        {
-                            self.last_error = None;
+                        if let Some(failure) = &self.last_error {
+                            // A scope counts for one id, as the line below does without a banner: the page's widgets keep
+                            // theirs, and the focus, when the banner comes or goes.
+                            if ui.scope(|ui| banner::show(ui, failure)).inner {
+                                self.last_error = None;
+                            }
+                        } else {
+                            ui.skip_ahead_auto_ids(1);
                         }
                         let mut cx = PageContext {
                             studios: &self.studios,

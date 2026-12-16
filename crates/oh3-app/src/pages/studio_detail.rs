@@ -22,8 +22,9 @@ pub(crate) fn show(ui: &mut egui::Ui, studio: &Studio, dialogs: &mut Dialogs) {
 
 #[cfg(test)]
 mod tests {
+    use crate::store::{Failure, FailureKind, StoreEvent};
     use crate::style::SIDEBAR_WIDTH;
-    use crate::test_support::{click_sidebar, coloured, filled_circles, harness_with};
+    use crate::test_support::{click_sidebar, coloured, filled_circles, focused_name, harness_with};
     use egui::accesskit::Role;
     use egui_kittest::kittest::Queryable;
     use oh3_core::StudioColor;
@@ -45,5 +46,19 @@ mod tests {
         let (centre, diameter) = dots[0];
         assert_eq!(diameter, 20.0);
         assert!(centre.x < heading.left(), "{centre:?} not left of {heading:?}");
+    }
+
+    #[test]
+    fn the_focus_stays_on_edit_when_the_banner_comes() {
+        let (mut harness, worker) = harness_with("de", vec![coloured(1, "A", StudioColor::Orange)]);
+        click_sidebar(&mut harness, "Studios");
+        click_sidebar(&mut harness, "A");
+        harness.get_by_role_and_label(Role::Button, "Bearbeiten").focus();
+        harness.run();
+
+        worker.emit(StoreEvent::Failed(Failure::new(FailureKind::Load, "disk I/O error")));
+        harness.run();
+
+        assert_eq!(focused_name(&harness).as_deref(), Some("Bearbeiten"));
     }
 }
