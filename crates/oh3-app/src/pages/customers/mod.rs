@@ -5,7 +5,8 @@ use oh3_core::Customer;
 use rust_i18n::t;
 
 use crate::app::directory::Directory;
-use crate::widgets::list_row::hashed;
+use crate::dialogs::Dialogs;
+use crate::widgets::list_row::{RowAction, hashed};
 use crate::widgets::search_field;
 use crate::widgets::table::{self, Cell, Direction, RowLabels, Sort, Table, Width};
 
@@ -81,7 +82,7 @@ fn columns() -> [table::Column<Column>; 3] {
 }
 
 /// Draws the page.
-pub(crate) fn show(ui: &mut egui::Ui, state: &mut CustomersState, directory: &Directory) {
+pub(crate) fn show(ui: &mut egui::Ui, state: &mut CustomersState, directory: &Directory, dialogs: &mut Dialogs) {
     super::header(ui, &t!("nav.customers"), None, |_| {});
     let CustomersState { query, sort, cache } = state;
     if ui.input_mut(|input| input.consume_key(egui::Modifiers::COMMAND, egui::Key::F)) {
@@ -130,6 +131,9 @@ pub(crate) fn show(ui: &mut egui::Ui, state: &mut CustomersState, directory: &Di
     );
     if let Some(next) = outcome.sort {
         *sort = next;
+    }
+    if let Some((row, RowAction::Delete)) = outcome.action {
+        dialogs.ask_delete_customer(customer(row));
     }
 }
 

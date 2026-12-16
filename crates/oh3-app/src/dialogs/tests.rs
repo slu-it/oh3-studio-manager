@@ -22,7 +22,16 @@ pub(super) struct Fixture {
     pub(super) studios: Vec<Studio>,
     /// The entries of the app's watch.
     pub(super) entries: Vec<CalendarEntry>,
+    /// The customers the app confirmed.
+    pub(super) directory: Directory,
+    /// What the app last heard a customer still has from today on.
+    pub(super) upcoming: Option<(CustomerId, Upcoming)>,
+    /// The customers the dialogs asked the worker to check, with the day.
+    pub(super) checked: Vec<(CustomerId, Date)>,
 }
+
+/// The fixture's clock: Monday 14 December 2026, 13:00 in Berlin.
+pub(super) const NOW: &str = "2026-12-14T12:00:00Z";
 
 // nextest runs every test in its own process, so setting the global locale here cannot leak into other tests.
 pub(super) fn harness(locale: &str, open: impl FnOnce(&mut Dialogs)) -> Harness<'static, Fixture> {
@@ -55,6 +64,9 @@ pub(super) fn harness_with(
         types: Vec::new(),
         studios: Vec::new(),
         entries: Vec::new(),
+        directory: Directory::default(),
+        upcoming: None,
+        checked: Vec::new(),
     };
     setup(&mut fixture);
     let mut harness = Harness::builder()
@@ -70,16 +82,22 @@ pub(super) fn harness_with(
                     types,
                     studios,
                     entries,
+                    directory,
+                    upcoming,
+                    checked,
                 } = fixture;
                 let known = Known {
                     studios,
                     entry_types: types,
                     entries,
-                    directory: &Directory::default(),
+                    directory,
+                    customer_upcoming: *upcoming,
                     today: jiff::civil::date(2026, 12, 14),
+                    now: NOW.parse().unwrap(),
                 };
                 dialogs.show(ui.ctx(), *count, &known, |command| match command {
                     StoreCommand::CountEntries(of) => counted.push(of),
+                    StoreCommand::CheckCustomer(id, day) => checked.push((id, day)),
                     other => sent.push(other),
                 });
             },
@@ -107,7 +125,7 @@ type Opener = fn(&mut Dialogs, &Studio, &EntryType);
 #[test]
 fn dialogs_are_open_from_the_moment_any_sheet_or_dialog_is_asked_for() {
     let kind = crate::test_support::kind(1, "Event", false);
-    let openers: [(&str, Opener); 8] = [
+    let openers: [(&str, Opener); 9] = [
         ("new studio sheet", |d, _, _| d.open_new()),
         ("edit studio sheet", |d, studio, _| d.open_edit(studio)),
         ("new type sheet", |d, _, _| d.open_new_type()),
@@ -122,6 +140,9 @@ fn dialogs_are_open_from_the_moment_any_sheet_or_dialog_is_asked_for() {
         }),
         ("edit entry sheet", |d, _, _| {
             d.open_edit_entry(&entry_sheet::tests::entry(1, 1, "10:00", "11:00", "Shooting"));
+        }),
+        ("delete customer dialog", |d, _, _| {
+            d.ask_delete_customer(&crate::test_support::customer(1, "Anna", "", ""));
         }),
         ("delete entry dialog", |d, _, _| {
             d.ask_delete_entry(entry_sheet::DeleteRequest {

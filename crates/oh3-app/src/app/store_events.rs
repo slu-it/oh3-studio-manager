@@ -38,6 +38,11 @@ impl OH3App {
                 StoreEvent::CustomerUpcoming(id, upcoming) => self.customer_upcoming = Some((id, upcoming)),
                 StoreEvent::Failed(failure) => {
                     tracing::warn!(?failure, "storage failed");
+                    // A failed check of a customer arrives like any failed read, without naming the customer: a
+                    // delete dialog that waits for the answer must not wait for good.
+                    if failure.kind == FailureKind::Load {
+                        self.dialogs.check_failed();
+                    }
                     self.last_error = Some(failure);
                 }
             }

@@ -285,13 +285,19 @@ impl OH3App {
         if self.dialogs.counting() {
             self.entry_count = None;
         }
+        if self.dialogs.checking() {
+            self.customer_upcoming = None;
+        }
         let mut commands = Vec::new();
+        let now = (self.clock)();
         let known = Known {
             studios: &self.studios,
             entry_types: &self.entry_types,
             entries: &self.entries,
             directory: &self.directory,
-            today: oh3_core::local((self.clock)()).0,
+            customer_upcoming: self.customer_upcoming,
+            today: oh3_core::local(now).0,
+            now,
         };
         self.dialogs.show(ctx, self.entry_count, &known, |command| {
             commands.push(command);
@@ -364,6 +370,8 @@ mod store_events;
 
 #[cfg(test)]
 mod booking_tests;
+#[cfg(test)]
+mod customer_tests;
 #[cfg(test)]
 mod entry_tests;
 #[cfg(test)]

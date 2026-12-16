@@ -35,6 +35,7 @@ cancel = { de = "Abbrechen", en = "Cancel" }
 save = { de = "Speichern", en = "Save" }
 edit = { de = "Bearbeiten", en = "Edit" }
 delete = { de = "Löschen", en = "Delete" }
+close = { de = "Schließen", en = "Close" }
 
 # Adding, renaming and deleting studios.
 [studio]
@@ -128,6 +129,18 @@ no_match = { de = "Keine Treffer", en = "No matches" }
 # Accessible names of a customer row's icon buttons.
 edit_label = { de = "%{name} bearbeiten", en = "Edit %{name}" }
 delete_label = { de = "%{name} löschen", en = "Delete %{name}" }
+delete_title = { de = "Kunde löschen?", en = "Delete customer?" }
+delete_text = { de = "„%{name}“ wird aus der Kundenliste entfernt. Bisherige Buchungen und Termine behalten den Namen.", en = "\"%{name}\" will be removed from the customer list. Past bookings and entries keep the name." }
+# The delete dialog when the customer still has bookings or entries from today on: %{items} is the list below.
+blocked_title = { de = "Kunde kann nicht gelöscht werden", en = "Customer cannot be deleted" }
+blocked_text = { de = "„%{name}“ hat ab heute noch %{items}.", en = "\"%{name}\" still has %{items} from today on." }
+items_bookings_one = { de = "1 Buchung", en = "1 booking" }
+items_bookings_many = { de = "%{count} Buchungen", en = "%{count} bookings" }
+items_entries_one = { de = "1 Termin", en = "1 entry" }
+items_entries_many = { de = "%{count} Termine", en = "%{count} entries" }
+items_and = { de = " und ", en = " and " }
+# The delete dialog when the worker could not say whether the customer still has bookings.
+check_failed = { de = "Konnte nicht geprüft werden, ob der Kunde noch Buchungen hat.", en = "Could not check whether the customer still has bookings." }
 
 # The names of the studio colours (ADR 0012): the swatches' accessible names.
 [color]

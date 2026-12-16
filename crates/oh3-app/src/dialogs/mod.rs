@@ -4,6 +4,8 @@
 mod buttons;
 mod confirm;
 #[cfg(test)]
+mod confirm_customer_tests;
+#[cfg(test)]
 mod confirm_tests;
 mod enter;
 mod entry_sheet;
@@ -28,8 +30,10 @@ use self::entry_sheet::SaveRequest;
 #[cfg(test)]
 use self::saving::SaveState;
 use self::saving::{WaitingSheet as _, answer, pending};
+use jiff::Timestamp;
 use jiff::civil::Date;
-use oh3_core::{CalendarEntry, EntryDraft, EntryType, Studio, TimeRange};
+use oh3_core::{CalendarEntry, Customer, CustomerId, EntryDraft, EntryType, Studio, TimeRange};
+use oh3_storage::Upcoming;
 
 use crate::app::directory::Directory;
 use crate::store::{CountOf, Failure, SaveId, SavedId, StoreCommand};
@@ -53,7 +57,11 @@ pub(crate) struct Known<'a> {
     /// All customers and bookings, found by id.
     #[expect(dead_code, reason = "the sheets' pickers, which read it, follow")]
     pub(crate) directory: &'a Directory,
+    /// What the customer last checked still has from today on, for the delete dialog.
+    pub(crate) customer_upcoming: Option<(CustomerId, Upcoming)>,
     pub(crate) today: Date,
+    /// Now, for the commands that stamp the time (archiving).
+    pub(crate) now: Timestamp,
 }
 
 /// Which modals are open. At most one of each; the window draws them above everything else.
@@ -65,6 +73,8 @@ pub(crate) struct Dialogs {
     confirm: Option<confirm::ConfirmDelete>,
     /// What the dialogs opened since the last frame want counted; `show` asks the worker.
     count_requests: Vec<CountOf>,
+    /// The customers the dialogs opened since the last frame want checked; `show` asks the worker.
+    check_requests: Vec<CustomerId>,
     /// How many sheets were opened so far.
     openings: u64,
     /// How many saves were attempted so far, by any sheet: the last one's number is the last attempt's [`SaveId`].
@@ -189,6 +199,23 @@ impl Dialogs {
         self.count_requests.push(CountOf::Type(kind.id));
     }
 
+    /// Asks whether to delete `customer`; the dialog names them as they are now and asks the worker what they still have
+    /// from today on.
+    pub(crate) fn ask_delete_customer(&mut self, customer: &Customer) {
+        self.confirm = Some(confirm::ConfirmDelete::new(confirm::Target::Customer {
+            id: customer.id,
+            name: customer.details.name().to_owned(),
+        }));
+        self.check_requests.push(customer.id);
+    }
+
+    /// The worker could not say what a customer still has: the open delete dialog stops waiting for the answer.
+    pub(crate) fn check_failed(&mut self) {
+        if let Some(confirm) = &mut self.confirm {
+            confirm.check_failed();
+        }
+    }
+
     /// Whether any sheet or dialog is open: the keyboard belongs to it.
     pub(crate) fn is_open(&self) -> bool {
         self.sheet.is_some() || self.type_sheet.is_some() || self.entry_sheet.is_some() || self.confirm.is_some()
@@ -198,6 +225,12 @@ impl Dialogs {
     /// one, which the dialog must not show.
     pub(crate) fn counting(&self) -> bool {
         !self.count_requests.is_empty()
+    }
+
+    /// Whether a dialog opened since the last frame that asks for a customer's upcoming items, so that `show` asks the
+    /// worker: the app's last answer is an older one, which the dialog must not show.
+    pub(crate) fn checking(&self) -> bool {
+        !self.check_requests.is_empty()
     }
 
     /// Draws whatever is open and hands the commands the user confirmed to `send`. `entry_count` is the app's last
@@ -211,6 +244,9 @@ impl Dialogs {
     ) {
         for of in self.count_requests.drain(..) {
             send(StoreCommand::CountEntries(of));
+        }
+        for id in self.check_requests.drain(..) {
+            send(StoreCommand::CheckCustomer(id, known.today));
         }
         if let Some(sheet) = &mut self.sheet
             && let Step::Close(command) = sheet.show(ctx)
@@ -250,7 +286,7 @@ impl Dialogs {
             }
         }
         if let Some(confirm) = &mut self.confirm
-            && let Step::Close(command) = confirm.show(ctx, counted(entry_count, confirm.of()))
+            && let Step::Close(command) = confirm.show(ctx, counted(entry_count, confirm.of()), known)
         {
             self.confirm = None;
             if let Some(command) = command {

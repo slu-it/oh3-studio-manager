@@ -69,7 +69,7 @@ impl<'a> PageContext<'a> {
 pub(crate) fn show(ui: &mut egui::Ui, cx: &mut PageContext<'_>) {
     match cx.navigation.page() {
         Page::Overview => overview::show(ui, cx),
-        Page::Customers => customers::show(ui, cx.customers, cx.directory),
+        Page::Customers => customers::show(ui, cx.customers, cx.directory, cx.dialogs),
         Page::Studios => cx.reordered = self::studios::show(ui, cx.studios, cx.navigation, cx.dialogs),
         Page::Studio(id) => {
             if let Some(studio) = cx.studios.iter().find(|studio| studio.id == id) {

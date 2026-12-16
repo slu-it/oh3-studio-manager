@@ -50,6 +50,14 @@ pub(super) fn button_row(ui: &mut Ui, cancel: &Choice, action: &Choice) -> (Resp
     (cancel, action)
 }
 
+/// One button `choice` right-aligned in a row, for a dialog that offers a single answer.
+pub(super) fn button_alone(ui: &mut Ui, choice: &Choice) -> Response {
+    let width = width(ui, choice);
+    let row = vec2(ui.available_width(), MIN_TOUCH);
+    ui.allocate_ui_with_layout(row, Layout::right_to_left(Align::Center), |ui| add(ui, choice, width))
+        .inner
+}
+
 /// [`button_row`] with a button `leading` at the row's left edge (first in the Tab order): returns its response too.
 pub(super) fn button_row_with(
     ui: &mut Ui,
