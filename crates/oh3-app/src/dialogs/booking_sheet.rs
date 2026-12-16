@@ -32,7 +32,7 @@ use jiff::civil::Date;
 use oh3_core::{BookingDraft, BookingId, DetailErrors, DraftErrors, NewBooking, Quarter, TimeRange, day_range};
 use rust_i18n::t;
 
-use self::ids::{Field, Ids};
+use self::ids::{Field, Ids, Line};
 use self::logic::{Outcome, end_after_moving_start, outcome, overlap_line, overlaps};
 use super::buttons::{Choice, Look, button_row_with};
 use super::enter::{enter_pressed, enter_saves};
@@ -380,41 +380,35 @@ impl BookingSheet {
 
     /// The title and the customer's group.
     fn texts(&mut self, ui: &mut Ui, ids: &Ids, errors: &DetailErrors, show: (bool, bool)) {
-        self.line(
-            ui,
-            ids.title,
-            (Field::Title, t!("booking.title").as_ref()),
-            errors,
-            show,
-        );
+        self.line(ui, ids.title, (Line::Title, t!("booking.title").as_ref()), errors, show);
         ui.label(RichText::new(t!("booking.customer")).strong());
         egui::Frame::group(ui.style()).show(ui, |ui| {
             ui.set_width(ui.available_width());
             self.line(
                 ui,
                 ids.name,
-                (Field::CustomerName, t!("booking.customer_name").as_ref()),
+                (Line::CustomerName, t!("booking.customer_name").as_ref()),
                 errors,
                 (false, false),
             );
             self.line(
                 ui,
                 ids.phone,
-                (Field::Phone, t!("booking.phone").as_ref()),
+                (Line::Phone, t!("booking.phone").as_ref()),
                 errors,
                 (false, false),
             );
             self.line(
                 ui,
                 ids.email,
-                (Field::Email, t!("booking.email").as_ref()),
+                (Line::Email, t!("booking.email").as_ref()),
                 errors,
                 (false, false),
             );
             self.line(
                 ui,
                 ids.people,
-                (Field::People, t!("booking.people").as_ref()),
+                (Line::People, t!("booking.people").as_ref()),
                 errors,
                 (false, false),
             );
@@ -422,9 +416,10 @@ impl BookingSheet {
     }
 
     /// One single-line text field of the details with its error line; `focus` is (take the keyboard focus, scroll into view).
-    fn line(&mut self, ui: &mut Ui, id: Id, (field, label): (Field, &str), errors: &DetailErrors, focus: (bool, bool)) {
-        let width = (field == Field::People).then_some(PEOPLE_WIDTH);
-        let text = field.text(&mut self.draft.details);
+    fn line(&mut self, ui: &mut Ui, id: Id, (line, label): (Line, &str), errors: &DetailErrors, focus: (bool, bool)) {
+        let field = line.field();
+        let width = (line == Line::People).then_some(PEOPLE_WIDTH);
+        let text = line.text(&mut self.draft.details);
         let response = fields::text_line(ui, id, label, text, width, focus);
         self.touch(field, response.changed());
         let shown = self.shows(field);

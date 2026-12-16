@@ -16,8 +16,18 @@ pub(super) enum Field {
     Note,
 }
 
-impl Field {
-    /// The text of this details field in `raw`.
+/// A single-line text field of the details: the ones Enter saves from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Line {
+    Title,
+    CustomerName,
+    Phone,
+    Email,
+    People,
+}
+
+impl Line {
+    /// The text of this field in `raw`.
     pub(super) fn text(self, raw: &mut RawDetails) -> &mut String {
         match self {
             Self::Title => &mut raw.title,
@@ -25,10 +35,22 @@ impl Field {
             Self::Phone => &mut raw.customer_phone,
             Self::Email => &mut raw.customer_email,
             Self::People => &mut raw.people,
-            Self::Note | Self::Studio | Self::Time => unreachable!("not a single-line text field"),
         }
     }
 
+    /// The field it is, for its errors.
+    pub(super) fn field(self) -> Field {
+        match self {
+            Self::Title => Field::Title,
+            Self::CustomerName => Field::CustomerName,
+            Self::Phone => Field::Phone,
+            Self::Email => Field::Email,
+            Self::People => Field::People,
+        }
+    }
+}
+
+impl Field {
     /// What is wrong with this details field.
     pub(super) fn error(self, errors: &DetailErrors) -> Option<FieldError> {
         match self {
