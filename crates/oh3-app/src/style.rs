@@ -159,9 +159,13 @@ pub(crate) fn keep_focus_in_view(response: &egui::Response) {
 }
 
 /// Applies the touch-ready style to both themes, installs the Phosphor icon font and switches off egui's zoom of the
-/// whole UI by Cmd +/-/0 (the calendar zooms with those keys). Called once at startup; view tests call it the same way.
+/// whole UI by Cmd +/-/0 (the calendar zooms with those keys) and its limit on how long a click may take: only moving
+/// makes a press a drag, and there is no long touch. Called once at startup; view tests call it the same way.
 pub(crate) fn apply(ctx: &egui::Context) {
-    ctx.options_mut(|options| options.zoom_with_keyboard = false);
+    ctx.options_mut(|options| {
+        options.zoom_with_keyboard = false;
+        options.input_options.max_click_duration = f64::INFINITY;
+    });
     ctx.all_styles_mut(|style| {
         style.text_styles = [
             (TextStyle::Body, FontId::proportional(BODY)),
@@ -220,6 +224,18 @@ mod tests {
         apply(&ctx);
 
         assert!(!ctx.options(|options| options.zoom_with_keyboard));
+    }
+
+    #[test]
+    fn apply_lets_a_press_of_any_length_be_a_click() {
+        let ctx = egui::Context::default();
+
+        apply(&ctx);
+
+        assert_eq!(
+            ctx.options(|options| options.input_options.max_click_duration),
+            f64::INFINITY
+        );
     }
 
     #[test]

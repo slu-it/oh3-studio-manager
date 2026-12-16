@@ -1,38 +1,122 @@
 //! Dragging in the day and week grid, without its widgets: what a press that has become a drag holds on to, and the
 //! quarter hours it stands for wherever the pointer goes.
 
-use egui::{CursorIcon, Event, Key, PointerButton, Pos2, Rangef};
+use egui::{CursorIcon, Event, InputState, Key, PointerButton, Pos2, Rangef, TouchPhase};
 use jiff::civil::Date;
 use oh3_core::{Booking, BookingDraft, BookingId, Quarter, TimeRange, floor_quarter, snap};
 
 use super::grid::{Column, LAST_START_MINUTES};
 use crate::style::RESIZE_HANDLE;
 
+/// How long a finger rests before it drags instead of scrolling, in seconds.
+pub(crate) const TOUCH_HOLD: f64 = 0.4;
+
 /// The pointer's press on the day and week grid, across frames.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub(crate) struct Press {
-    /// The drag it has become.
-    pub(crate) drag: Option<Drag>,
+    /// Where it began, in the frame it did: the grid looks up what lies there.
+    pub(crate) origin: Option<Pos2>,
+    /// What it is on; `None` once it is a gesture, or can be neither a click nor a drag any more.
+    pub(crate) on: Option<Pressed>,
+    /// When the finger went down, in egui's input time; `None`: a mouse or trackpad.
+    pub(crate) finger: Option<f64>,
+    /// What it has become; `None`: it may still be a click.
+    pub(crate) gesture: Option<Gesture>,
     /// Whether it can be no drag: a dialog or a popup was open, or the window lost the focus, since it began.
     pub(crate) barred: bool,
 }
 
+/// What lay under the pointer when it was pressed. Decided in that frame and kept: until the pointer has moved far
+/// enough for a drag, the content may scroll and the bookings may change, and egui gives the press to whatever is under
+/// the pointer at the end of a frame.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) enum Pressed {
+    /// A quarter of a column's empty space.
+    Slot(Column, Quarter),
+    /// A booking's block.
+    Booking {
+        id: BookingId,
+        time: TimeRange,
+        /// The drag it starts; `None` when the booking cannot be dragged.
+        drag: Option<Drag>,
+    },
+}
+
+impl Pressed {
+    /// The drag it starts with the `bookings` there are now: none when its booking is gone or has another time.
+    pub(crate) fn drag(self, bookings: &[Booking]) -> Option<Drag> {
+        match self {
+            Pressed::Slot(column, pressed) => Some(Drag::Select { column, pressed }),
+            Pressed::Booking { id, time, drag } => {
+                drag.filter(|_| bookings.iter().any(|booking| booking.id == id && booking.time == time))
+            }
+        }
+    }
+}
+
+/// What a press that moves on the grid becomes.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) enum Gesture {
+    Drag(Drag),
+    /// A finger scrolls the grid.
+    Swipe,
+}
+
+/// What a press becomes when it has moved too far for a click: the `drag` it would start (`None` when nothing can be
+/// dragged there), but a finger down for only `touch_held` seconds swipes (`None`: a mouse or trackpad).
+pub(crate) fn gesture(touch_held: Option<f64>, drag: Option<Drag>) -> Option<Gesture> {
+    let rested = touch_held.is_none_or(|held| held >= TOUCH_HOLD);
+    match drag.filter(|_| rested) {
+        Some(drag) => Some(Gesture::Drag(drag)),
+        None => touch_held.map(|_| Gesture::Swipe),
+    }
+}
+
 impl Press {
-    /// Takes in the `events` of a frame in which the calendar was `covered` by a dialog or a popup, or not.
-    pub(crate) fn note(&mut self, events: &[Event], covered: bool) {
-        for event in events {
+    /// The drag in progress.
+    pub(crate) fn drag(&self) -> Option<Drag> {
+        match self.gesture {
+            Some(Gesture::Drag(drag)) => Some(drag),
+            Some(Gesture::Swipe) | None => None,
+        }
+    }
+
+    /// Takes in the `input` of a frame in which the calendar was `covered` by a dialog or a popup, or not.
+    pub(crate) fn note(&mut self, input: &InputState, covered: bool) {
+        self.origin = None;
+        for event in &input.events {
             match event {
                 Event::PointerButton {
+                    pos,
                     button: PointerButton::Primary,
                     pressed: true,
                     ..
-                } => self.barred = false,
+                } => {
+                    // During a gesture its release was lost: the press only ends it.
+                    self.origin = self.gesture.is_none().then_some(*pos);
+                    self.on = None;
+                    self.finger = input.any_touches().then_some(input.time);
+                    self.barred = false;
+                }
                 // The release may go to another window: then the button only seems to be down when the pointer is back.
                 Event::WindowFocused(false) => self.barred = true,
                 _ => {}
             }
         }
         self.barred |= covered;
+    }
+
+    /// Forgets what the press is on when the frame's `events` after it ended it, so it can become nothing any more.
+    pub(crate) fn settle(&mut self, events: &[Event]) {
+        let pressed = events.iter().rposition(is_press).map_or(0, |index| index + 1);
+        if end(&events[pressed..]).is_some() {
+            self.on = None;
+        }
+    }
+
+    /// Drops the gesture and what the press is on: the rest of the press does nothing.
+    pub(crate) fn let_go(&mut self) {
+        (self.origin, self.on, self.gesture) = (None, None, None);
     }
 }
 
@@ -60,16 +144,19 @@ pub(crate) enum Part {
     End,
 }
 
-/// The part of a block from `block.min` down to `block.max` at `y`.
-pub(crate) fn part_at(block: Rangef, y: f32) -> Part {
+/// The part of a block from `block.min` down to `block.max` at `y`; `None` above and below it.
+pub(crate) fn part_at(block: Rangef, y: f32) -> Option<Part> {
+    if !block.contains(y) {
+        return None;
+    }
     let handle = RESIZE_HANDLE.min(block.span() / 4.0);
-    if y < block.min + handle {
+    Some(if y < block.min + handle {
         Part::Start
     } else if y > block.max - handle {
         Part::End
     } else {
         Part::Middle
-    }
+    })
 }
 
 /// The booking a drag holds, as it was when pressed.
@@ -203,6 +290,18 @@ fn quarter(index: u8) -> Quarter {
     Quarter::new(index).unwrap_or(Quarter::END_OF_DAY)
 }
 
+/// Whether `event` presses the primary button.
+fn is_press(event: &Event) -> bool {
+    matches!(
+        event,
+        Event::PointerButton {
+            button: PointerButton::Primary,
+            pressed: true,
+            ..
+        }
+    )
+}
+
 /// How a drag ended.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) enum End {
@@ -223,8 +322,13 @@ pub(crate) fn end(events: &[Event]) -> Option<End> {
             ..
         } => Some(End::Drop(*pos)),
         // A press while the button is down: its release was lost. egui ends a drag with the release of any button.
+        // A finger put down during a gesture is a second one: a pinch.
         Event::PointerButton { .. }
         | Event::PointerGone
+        | Event::Touch {
+            phase: TouchPhase::Start,
+            ..
+        }
         | Event::Key {
             key: Key::Escape,
             pressed: true,

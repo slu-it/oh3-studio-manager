@@ -2,25 +2,13 @@
 //! meanwhile.
 
 use super::booking_sheet::{answer, week_watch};
-use super::drag::{button, point, quarter};
+use super::drag::{button, dragging, point, quarter, scroll_bar};
 use super::drag_booking::app_showing;
 use super::*;
-use crate::test_support::{drag, filled_rects, move_to, pointer_button, press, press_and_move};
+use crate::test_support::{drag, move_to, pointer_button, press, press_and_move};
 
 fn shooting() -> Booking {
     booking(7, 1, TODAY, "10:00", "12:00", "Shooting", None)
-}
-
-/// Whether anything is shown being dragged: a booking (its old place faded) or a selected range.
-fn dragging<S>(harness: &Harness<'static, S>) -> bool {
-    let visuals = harness.ctx.global_style().visuals.clone();
-    let blue = crate::studio_colors::fill(StudioColor::Blue, visuals.dark_mode);
-    [
-        blue.gamma_multiply(crate::style::FADED_OPACITY),
-        crate::style::selection_fill(&visuals),
-    ]
-    .iter()
-    .any(|&fill| !filled_rects(harness, fill).is_empty())
 }
 
 /// The fixture with a booking on Monday, pressed at `time` on Monday and dragged some way down.
@@ -82,6 +70,43 @@ fn a_drag_ends_when_the_calendar_shows_something_else(
     assert_press_is_spent(&mut harness);
 }
 
+#[rstest::rstest]
+#[case::range(|harness: &mut Harness<'static, Fixture>| harness.state_mut().state.view.next())]
+#[case::escape(|harness: &mut Harness<'static, Fixture>| press(harness, egui::Key::Escape))]
+#[case::pointer_gone(|harness: &mut Harness<'static, Fixture>| harness.event(egui::Event::PointerGone))]
+fn a_press_that_ends_before_it_has_moved_does_nothing_either(
+    #[case] end: fn(&mut Harness<'static, Fixture>),
+    #[values("11:00", "14:00")] press_at: &str,
+    #[values(0.0, 60.0)] moved: f32,
+) {
+    let mut harness = Fixture::new().bookings(vec![shooting()]).harness("de");
+    let from = point(&harness, "Mo 14.12.", press_at);
+    harness.hover_at(from);
+    harness.run();
+    button(&mut harness, from, true);
+
+    end(&mut harness);
+    harness.run();
+    let to = from + vec2(0.0, moved);
+    move_to(&mut harness, to);
+    assert!(!dragging(&harness), "a drag");
+    pointer_button(&mut harness, to, false);
+
+    assert_eq!(harness.state().actions, []);
+}
+
+#[test]
+fn a_press_during_a_drag_whose_release_was_lost_only_ends_it() {
+    let mut harness = dragged("11:00");
+    let from = point(&harness, "Mi 16.12.", "14:00");
+
+    drag(&mut harness, from, from + vec2(0.0, 60.0));
+    assert_eq!(harness.state().actions, []);
+
+    drag(&mut harness, from, from);
+    assert_eq!(harness.state().actions.len(), 1, "the next press");
+}
+
 #[test]
 fn a_drag_ends_when_a_dialog_opens_over_it() {
     let mut harness = dragged("14:00");
@@ -137,6 +162,20 @@ fn after_a_lost_release_the_next_press_drags_what_it_is_on() {
             end: quarter("15:15"),
         }]
     );
+}
+
+#[test]
+fn after_a_lost_release_the_next_press_drags_the_scroll_bar_too() {
+    let mut harness = dragged("11:00");
+    harness.event(egui::Event::WindowFocused(false));
+    harness.run();
+    let before = harness.state().state.offset();
+
+    let bar = scroll_bar(&harness);
+    drag(&mut harness, bar, bar + vec2(0.0, 60.0));
+
+    assert!(harness.state().state.offset() > before + 20.0, "it did not scroll");
+    assert_eq!(harness.state().actions, []);
 }
 
 #[test]

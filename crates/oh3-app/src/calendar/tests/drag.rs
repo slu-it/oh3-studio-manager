@@ -36,12 +36,32 @@ pub(super) fn point<S: HasCalendar>(harness: &Harness<'static, S>, header: &str,
     )
 }
 
+/// A point of the Week's vertical scroll bar, which lies over the right edge of the body: at 15:00.
+pub(super) fn scroll_bar<S: HasCalendar>(harness: &Harness<'static, S>) -> Pos2 {
+    pos2(
+        harness.ctx.content_rect().right() - 12.0,
+        point(harness, "So 20.12.", "15:00").y,
+    )
+}
+
 pub(super) fn quarter(text: &str) -> Quarter {
     let (hour, minute) = text.split_once(':').unwrap();
     Quarter::from_hm(hour.parse().unwrap(), minute.parse().unwrap()).unwrap()
 }
 
-fn new_range(studio: Option<u128>, date: Date, start: &str, end: &str) -> CalendarAction {
+/// Whether anything is shown being dragged: a booking (its old place faded) or a selected range.
+pub(super) fn dragging<S>(harness: &Harness<'static, S>) -> bool {
+    let visuals = harness.ctx.global_style().visuals.clone();
+    let blue = crate::studio_colors::fill(StudioColor::Blue, visuals.dark_mode);
+    [
+        blue.gamma_multiply(crate::style::FADED_OPACITY),
+        crate::style::selection_fill(&visuals),
+    ]
+    .iter()
+    .any(|&fill| !crate::test_support::filled_rects(harness, fill).is_empty())
+}
+
+pub(super) fn new_range(studio: Option<u128>, date: Date, start: &str, end: &str) -> CalendarAction {
     CalendarAction::NewRange {
         studio: studio.map(id),
         date,
@@ -86,7 +106,7 @@ fn a_press_that_moves_less_than_the_threshold_stays_a_click() {
     let mut harness = Fixture::new().harness("de");
     let from = point(&harness, "Mi 16.12.", "12:14");
 
-    // Over the quarter's edge, but under egui's 6 points; stepwise, because a press of 0.8 s is no click either.
+    // Over the quarter's edge, but under egui's 6 points: the quarter pressed counts, as it does for a drag.
     let to = from + vec2(0.0, 4.0);
     harness.hover_at(from);
     harness.run();
@@ -101,9 +121,34 @@ fn a_press_that_moves_less_than_the_threshold_stays_a_click() {
         [CalendarAction::NewAt {
             studio: None,
             date: date(2026, 12, 16),
-            start: quarter("12:15")
+            start: quarter("12:00")
         }]
     );
+}
+
+#[rstest::rstest]
+#[case::empty_space("Mi 16.12.", CalendarAction::NewAt { studio: None, date: date(2026, 12, 16), start: quarter("11:00") })]
+#[case::a_booking("Mo 14.12.", CalendarAction::OpenBooking(BookingId(uuid::Uuid::from_u128(7))))]
+fn a_press_of_the_mouse_that_stays_put_is_a_click_however_long_it_lasts(
+    #[case] header: &str,
+    #[case] expected: CalendarAction,
+) {
+    let mut harness = Fixture::new()
+        .bookings(vec![booking(7, 1, TODAY, "10:00", "12:00", "Shooting", None)])
+        .harness("de");
+    let pos = point(&harness, header, "11:05");
+    harness.hover_at(pos);
+    harness.run();
+    button(&mut harness, pos, true);
+    let pressed = harness.ctx.input(|input| input.time);
+    while harness.ctx.input(|input| input.time) < pressed + 1.2 {
+        harness.step();
+        assert!(!dragging(&harness), "a drag");
+    }
+    button(&mut harness, pos, false);
+    harness.run();
+
+    assert_eq!(harness.state().actions, [expected]);
 }
 
 #[test]

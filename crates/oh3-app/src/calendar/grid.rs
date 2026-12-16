@@ -5,8 +5,8 @@ use egui::accesskit::Role;
 use egui::{Align2, Pos2, Rect, Sense, Stroke, TextStyle, TextWrapMode, Vec2, WidgetInfo, WidgetText, pos2, vec2};
 use jiff::civil::Date;
 use oh3_core::{
-    Booking, BookingId, CORE_HOURS, CalendarMode, CalendarView, DEFAULT_TOP_HOUR, HourSpan, Quarter, StudioId,
-    clip_to_day, floor_quarter,
+    Booking, CORE_HOURS, CalendarMode, CalendarView, DEFAULT_TOP_HOUR, HourSpan, Quarter, StudioId, clip_to_day,
+    floor_quarter,
 };
 
 use super::drag::Press;
@@ -255,12 +255,8 @@ pub(crate) struct Grid<'a> {
 /// What the grid reports after a frame.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct GridOutput {
-    /// The booking whose block was clicked.
-    pub(crate) clicked: Option<BookingId>,
-    /// The column and the quarter of a click on the body where no block is.
-    pub(crate) slot: Option<(Column, Quarter)>,
-    /// What a drag dropped in this frame asks for.
-    pub(crate) dropped: Option<CalendarAction>,
+    /// What a click on a block or an empty slot, or a drag dropped in this frame, asks for.
+    pub(crate) action: Option<CalendarAction>,
     /// The vertical scroll offset the grid was drawn at.
     pub(crate) offset: f32,
 }
@@ -274,7 +270,16 @@ const HALF_HOUR_OPACITY: f32 = 0.5;
 /// only, with the header row and the time axis kept at the viewport's top and left edges. `press` is the
 /// pointer's press across frames.
 pub(crate) fn show(ui: &mut egui::Ui, grid: &Grid<'_>, scroll_to: Option<f32>, press: &mut Press) -> GridOutput {
-    let mut area = egui::ScrollArea::both().id_salt("calendar grid").auto_shrink(false);
+    const SALT: &str = "calendar grid";
+    let mut area = egui::ScrollArea::both().id_salt(SALT).auto_shrink(false);
+    // The scroll area names its bars (which lie over the body's edges) by the axis.
+    let area_id = ui.make_persistent_id(egui::IdSalt::new(SALT));
+    let on_a_bar = |ctx: &egui::Context, pos: Pos2| {
+        [0usize, 1]
+            .iter()
+            .filter_map(|axis| ctx.read_response(area_id.with(axis)))
+            .any(|bar| bar.interact_rect.contains(pos))
+    };
     if let Some(offset) = scroll_to {
         area = area.vertical_scroll_offset(offset);
     }
@@ -294,13 +299,21 @@ pub(crate) fn show(ui: &mut egui::Ui, grid: &Grid<'_>, scroll_to: Option<f32>, p
         paint_body(&body_ui, grid, origin);
         // Before the blocks, so a block above a slot takes the press.
         let slots = slots(&body_ui, body);
-        let slot = slot_click(&slots, grid, origin);
-        if press.drag.is_none() && day_blocks::is_dragged(&body_ui, &slots) {
-            press.drag = day_blocks::select(&body_ui, grid, origin);
+        day_blocks::begin(&body_ui, grid, &slots, press);
+        let pressed = press
+            .origin
+            .filter(|pos| body_ui.clip_rect().contains(*pos) && !on_a_bar(ui.ctx(), *pos));
+        let blocks = day_blocks::blocks(&body_ui, grid, origin, pressed, press.drag());
+        if let Some(pos) = pressed {
+            press.on = blocks
+                .pressed
+                .or_else(|| day_blocks::slot(grid, pos - origin.to_vec2()));
         }
-        let clicked = day_blocks::blocks(&body_ui, grid, origin, press);
+        let clicked = day_blocks::click(&body_ui, &slots, blocks.clicked, press);
         paint_now_line(&body_ui, grid, &to_screen);
+        day_blocks::swipe(&body_ui, press);
         let dropped = day_blocks::follow(&body_ui, grid, origin, press);
+        ui.input(|input| press.settle(&input.events));
         header_row(ui, grid, screen, &to_screen);
         time_axis(ui, grid, screen, origin);
         if let Some(hint) = grid.hint {
@@ -308,9 +321,7 @@ pub(crate) fn show(ui: &mut egui::Ui, grid: &Grid<'_>, scroll_to: Option<f32>, p
             body_ui.put(body, egui::Label::new(text));
         }
         GridOutput {
-            clicked,
-            slot,
-            dropped,
+            action: dropped.or(clicked),
             offset: viewport.min.y,
         }
     })
@@ -321,14 +332,6 @@ pub(crate) fn show(ui: &mut egui::Ui, grid: &Grid<'_>, scroll_to: Option<f32>, p
 /// booking. Not focusable: the keyboard has New booking.
 fn slots(ui: &egui::Ui, body: Rect) -> egui::Response {
     ui.interact(body, ui.scope_id().with("calendar slots"), Sense::CLICK | Sense::DRAG)
-}
-
-/// The slot of a click on the empty space `slots` of the content at `origin`: the column's date and studio and the
-/// quarter clicked.
-fn slot_click(slots: &egui::Response, grid: &Grid<'_>, origin: Pos2) -> Option<(Column, Quarter)> {
-    let pos = slots.clicked().then(|| slots.interact_pointer_pos()).flatten()?;
-    let (index, start) = grid.geometry.slot_at(pos - origin.to_vec2())?;
-    Some((*grid.columns.get(index)?, start))
 }
 
 /// The shade outside the core hours, the hour and half-hour lines and the column separators.

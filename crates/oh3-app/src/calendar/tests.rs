@@ -7,6 +7,8 @@ mod booking_sheet;
 mod drag;
 mod drag_booking;
 mod drag_cancel;
+mod drag_press;
+mod drag_touch;
 mod filter;
 mod go_to;
 mod grid;

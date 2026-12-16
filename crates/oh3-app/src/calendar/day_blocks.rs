@@ -1,20 +1,35 @@
 //! What lies on the day and week grid's columns: the booking blocks, and the drag that selects a range or
 //! moves or resizes a booking.
 
-use egui::{Color32, CursorIcon, PointerButton, Pos2, Rect, Response, TextStyle, WidgetText, vec2};
+use egui::{Color32, CursorIcon, Pos2, Rect, Response, TextStyle, WidgetText, style::ScrollAnimation, vec2};
 use oh3_core::{Booking, BookingId, BookingType, Studio, lanes};
 
 use super::block::{self, Block, TEXT_PADDING};
-use super::drag::{self, Drag, End, Part, Press, Target};
+use super::drag::{self, Drag, End, Gesture, Part, Press, Pressed, Target};
 use super::grid::{Grid, column_bookings};
 use super::{CalendarAction, format};
 use crate::studio_colors::{self, contrast_mark};
 use crate::style::{BLOCK_CORNER, CALENDAR_HEADER_HEIGHT, TIME_AXIS_WIDTH, selection_fill};
 
-/// Every column's blocks, side by side where they overlap (the content is at `origin`); returns the booking whose
-/// block was clicked. A block that a press drags starts a drag, unless there is one.
-pub(super) fn blocks(ui: &egui::Ui, grid: &Grid<'_>, origin: Pos2, press: &mut Press) -> Option<BookingId> {
-    let mut clicked = None;
+/// What the pointer or the keyboard did to the blocks in a frame.
+#[derive(Debug, Default)]
+pub(super) struct Blocks {
+    /// The booking whose block was clicked, as egui sees it.
+    pub(super) clicked: Option<BookingId>,
+    /// The booking whose block is the topmost at the point pressed.
+    pub(super) pressed: Option<Pressed>,
+}
+
+/// Every column's blocks, side by side where they overlap (the content is at `origin`); `pressed` is where the pointer
+/// was pressed in this frame and `drag` the drag in progress.
+pub(super) fn blocks(
+    ui: &egui::Ui,
+    grid: &Grid<'_>,
+    origin: Pos2,
+    pressed: Option<Pos2>,
+    drag: Option<Drag>,
+) -> Blocks {
+    let mut out = Blocks::default();
     for (index, column) in grid.columns.iter().enumerate() {
         let column_rect = grid.geometry.column_rect(index);
         let items = column_bookings(*column, grid.data);
@@ -39,30 +54,32 @@ pub(super) fn blocks(ui: &egui::Ui, grid: &Grid<'_>, origin: Pos2, press: &mut P
                 main: block::main_text(&booking.details),
                 time: format::time_span(start, end),
                 studio: studio.name.as_str(),
-                faded: press.drag.is_some_and(|drag| drag.booking() == Some(booking.id)),
+                faded: drag.is_some_and(|drag| drag.booking() == Some(booking.id)),
             };
             let id = ui.scope_id().with(("calendar block", booking.id, column.date));
             let response = block::show(ui, id, &block);
             keep_block_in_view(ui, &response);
             if response.clicked() {
-                clicked = Some(booking.id);
+                out.clicked = Some(booking.id);
             }
-            let over_edge = ui
-                .input(|input| input.pointer.hover_pos())
-                .is_some_and(|pos| drag::part_at(block.rect.y_range(), pos.y) != Part::Middle);
-            if response.hovered() && over_edge && drag::is_draggable(booking) {
+            let part_at = |pos: Pos2| drag::part_at(block.rect.y_range(), pos.y);
+            let hovered = ui.input(|input| input.pointer.hover_pos()).and_then(part_at);
+            if response.hovered() && matches!(hovered, Some(Part::Start | Part::End)) && drag::is_draggable(booking) {
                 ui.ctx().set_cursor_icon(CursorIcon::ResizeVertical);
             }
-            if press.drag.is_none() && is_dragged(ui, &response) {
-                let pressed = ui.input(|input| input.pointer.press_origin());
-                press.drag = pressed.and_then(|pressed| {
-                    let part = drag::part_at(block.rect.y_range(), pressed.y);
-                    Drag::of_booking(booking, *column, part, grid.geometry.minutes_at(pressed.y - origin.y))
+            if let Some(pos) = pressed.filter(|pos| block.rect.contains(*pos))
+                && let Some(part) = part_at(pos)
+            {
+                let minutes = grid.geometry.minutes_at(pos.y - origin.y);
+                out.pressed = Some(Pressed::Booking {
+                    id: booking.id,
+                    time: booking.time,
+                    drag: Drag::of_booking(booking, *column, part, minutes),
                 });
             }
         }
     }
-    clicked
+    out
 }
 
 /// The studio and the known type of `booking`; `None` when its studio is unknown.
@@ -83,25 +100,72 @@ fn keep_block_in_view(ui: &egui::Ui, response: &egui::Response) {
     }
 }
 
-/// Whether the press on `response` has just become, or still is, a drag: it can no longer end in a click. egui starts
-/// the drag of a thin widget as soon as the pointer leaves it, which a release may still turn into a click.
-pub(super) fn is_dragged(ui: &egui::Ui, response: &Response) -> bool {
-    response.dragged_by(PointerButton::Primary) && ui.input(|input| input.pointer.is_decidedly_dragging())
+/// Makes the press a gesture once the pointer has moved too far for a click, whichever widget egui gave the press to.
+/// From then on it goes by the events alone; to egui it is a drag of `slots`, so nothing else is hovered or dragged.
+pub(super) fn begin(ui: &egui::Ui, grid: &Grid<'_>, slots: &Response, press: &mut Press) {
+    // A barred press may be one on a dialog or a popup over the grid: that keeps its drag.
+    if press.barred || !ui.input(|input| input.pointer.is_decidedly_dragging()) {
+        return;
+    }
+    let Some(on) = press.on.take() else {
+        return;
+    };
+    let touch_held = press.finger.map(|since| ui.input(|input| input.time) - since);
+    press.gesture = drag::gesture(touch_held, on.drag(grid.data.bookings));
+    if press.gesture.is_some() {
+        ui.ctx().set_dragged_id(slots.id);
+    }
 }
 
-/// The drag a press on the empty space of the grid (its content at `origin`) starts: a range from the quarter pressed.
-pub(super) fn select(ui: &egui::Ui, grid: &Grid<'_>, origin: Pos2) -> Option<Drag> {
-    let pressed = ui.input(|input| input.pointer.press_origin())?;
-    let (index, pressed) = grid.geometry.slot_at(pressed - origin.to_vec2())?;
-    let column = *grid.columns.get(index)?;
-    Some(Drag::Select { column, pressed })
+/// What a click on the grid in this frame asks for: a block opens its booking, the empty space `slots` a new one. The
+/// pointer's click counts for what was pressed, the keyboard's and the screen reader's for the block `clicked`.
+pub(super) fn click(
+    ui: &egui::Ui,
+    slots: &Response,
+    clicked: Option<BookingId>,
+    press: &Press,
+) -> Option<CalendarAction> {
+    if !ui.input(|input| input.pointer.primary_clicked()) {
+        return clicked.map(CalendarAction::OpenBooking);
+    }
+    if clicked.is_none() && !slots.clicked() {
+        return None;
+    }
+    press.on.map(|on| match on {
+        Pressed::Booking { id, .. } => CalendarAction::OpenBooking(id),
+        Pressed::Slot(column, start) => CalendarAction::NewAt {
+            studio: column.studio,
+            date: column.date,
+            start,
+        },
+    })
+}
+
+/// Scrolls the grid with a finger that swipes, until it is lifted or the press is barred.
+pub(super) fn swipe(ui: &egui::Ui, press: &mut Press) {
+    if press.gesture != Some(Gesture::Swipe) {
+        return;
+    }
+    let (end, delta) = ui.input(|input| (drag::end(&input.events), input.pointer.delta()));
+    ui.scroll_with_delta_animation(delta, ScrollAnimation::none());
+    if end.is_some() || press.barred {
+        press.gesture = None;
+        // As in `follow`.
+        ui.ctx().stop_dragging();
+    }
+}
+
+/// The slot at `pos` in the grid's content.
+pub(super) fn slot(grid: &Grid<'_>, pos: Pos2) -> Option<Pressed> {
+    let (index, start) = grid.geometry.slot_at(pos)?;
+    Some(Pressed::Slot(*grid.columns.get(index)?, start))
 }
 
 /// Moves the drag in progress with the pointer, if there is one: paints what it stands for over the blocks of the grid
 /// (its content at `origin`), and on the release ends it and returns what it asks for. A drag that can go on no longer
 /// (given up, the press barred, its booking or column gone, the hint instead of the columns) ends without an action.
 pub(super) fn follow(ui: &egui::Ui, grid: &Grid<'_>, origin: Pos2, press: &mut Press) -> Option<CalendarAction> {
-    let drag = press.drag?;
+    let drag = press.drag()?;
     let (end, pos) = ui.input(|input| (drag::end(&input.events), input.pointer.interact_pos()));
     let pos = match end {
         Some(End::Drop(pos)) => Some(pos),
@@ -114,8 +178,9 @@ pub(super) fn follow(ui: &egui::Ui, grid: &Grid<'_>, origin: Pos2, press: &mut P
     if shown.is_some() && end.is_none() {
         return None;
     }
-    press.drag = None;
-    // Else egui goes on with it: until the release, or, when that is lost, into the next press.
+    press.gesture = None;
+    // Without a release egui would keep its drag of the slots, and the next press could drag nothing else. (After a drop
+    // it has none.) The rest of this press drags nothing either: egui picks what to drag only on a press.
     ui.ctx().stop_dragging();
     let (target, booking) = shown?;
     let column = grid.columns.get(target.column)?;

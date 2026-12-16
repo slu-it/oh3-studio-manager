@@ -240,6 +240,33 @@ fn tab_to(harness: &mut Harness<'static, Fixture>, label: &str) {
     harness.run();
 }
 
+#[rstest::rstest]
+#[case::enter(|harness: &mut Harness<'static, Fixture>, label: &str| {
+    tab_to(harness, label);
+    harness.key_press(egui::Key::Enter);
+})]
+#[case::space(|harness: &mut Harness<'static, Fixture>, label: &str| {
+    tab_to(harness, label);
+    harness.key_press(egui::Key::Space);
+})]
+#[case::screen_reader(|harness: &mut Harness<'static, Fixture>, label: &str| {
+    harness.get_by_role_and_label(Role::Button, label).click_accesskit();
+})]
+fn a_block_opens_its_booking_without_a_pointer(#[case] activate: fn(&mut Harness<'static, Fixture>, &str)) {
+    let mut harness = Fixture::new()
+        .bookings(vec![
+            booking(1, 1, TODAY, "10:00", "12:00", "Erster", None),
+            booking(2, 1, TODAY, "14:00", "16:00", "Zweiter", None),
+        ])
+        .harness("de");
+
+    activate(&mut harness, "Zweiter, 14:00–16:00, A");
+    harness.run();
+
+    let second = BookingId(uuid::Uuid::from_u128(2));
+    assert_eq!(harness.state().actions, [CalendarAction::OpenBooking(second)]);
+}
+
 #[test]
 fn tabbing_to_a_block_above_the_view_scrolls_it_below_the_header_and_outlines_it() {
     let mut harness = Fixture::new()

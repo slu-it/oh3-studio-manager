@@ -203,15 +203,22 @@ fn a_drop_gives_a_new_time_unless_it_is_the_old_one_or_none_on_that_day(
 #[case::short_keeps_a_middle(100.0, 112.0, 103.1, Part::Middle)]
 #[case::short_keeps_a_middle_to_its_end(100.0, 112.0, 108.9, Part::Middle)]
 #[case::short_bottom(100.0, 112.0, 109.1, Part::End)]
-#[case::a_little_above(100.0, 200.0, 99.0, Part::Start)]
-#[case::a_little_below(100.0, 200.0, 201.0, Part::End)]
+#[case::its_top(100.0, 200.0, 100.0, Part::Start)]
+#[case::its_bottom(100.0, 200.0, 200.0, Part::End)]
 fn the_handles_are_eight_points_but_at_most_a_quarter_of_the_block(
     #[case] top: f32,
     #[case] bottom: f32,
     #[case] y: f32,
     #[case] expected: Part,
 ) {
-    assert_eq!(part_at(Rangef::new(top, bottom), y), expected);
+    assert_eq!(part_at(Rangef::new(top, bottom), y), Some(expected));
+}
+
+#[rstest]
+#[case::a_little_above(99.9)]
+#[case::a_little_below(200.1)]
+fn a_point_above_or_below_a_block_is_on_no_part_of_it(#[case] y: f32) {
+    assert_eq!(part_at(Rangef::new(100.0, 200.0), y), None);
 }
 
 /// What a booking from 10:00 to 12:00 becomes when `part` is dragged from `pressed` to `pointer`, over another day.
@@ -251,6 +258,16 @@ fn button(button: PointerButton, pressed: bool) -> Event {
     }
 }
 
+fn finger(phase: egui::TouchPhase) -> Event {
+    Event::Touch {
+        device_id: egui::TouchDeviceId(1),
+        id: egui::TouchId::from(1u64),
+        phase,
+        pos: HERE,
+        force: None,
+    }
+}
+
 fn escape(pressed: bool) -> Event {
     Event::Key {
         key: egui::Key::Escape,
@@ -273,10 +290,37 @@ fn escape(pressed: bool) -> Event {
 #[case::escape_let_go(vec![escape(false)], None)]
 #[case::another_press(vec![button(PointerButton::Primary, true)], Some(End::Cancel))]
 #[case::another_button(vec![button(PointerButton::Secondary, true)], Some(End::Cancel))]
+#[case::another_finger(vec![finger(egui::TouchPhase::Start)], Some(End::Cancel))]
+#[case::the_finger_moves(vec![finger(egui::TouchPhase::Move)], None)]
+#[case::the_finger_lifts(vec![finger(egui::TouchPhase::End), button(PointerButton::Primary, false)], Some(End::Drop(HERE)))]
 #[case::another_button_let_go(vec![button(PointerButton::Secondary, false)], Some(End::Cancel))]
 fn the_first_event_that_ends_a_drag_decides_whether_it_drops(
     #[case] events: Vec<Event>,
     #[case] expected: Option<End>,
 ) {
     assert_eq!(end(&events), expected);
+}
+
+#[rstest]
+#[case::mouse(None, true, Some(true))]
+#[case::mouse_on_what_cannot_be_dragged(None, false, None)]
+#[case::finger_at_once(Some(0.0), true, Some(false))]
+#[case::finger_just_too_short(Some(0.39), true, Some(false))]
+#[case::finger_just_long_enough(Some(TOUCH_HOLD), true, Some(true))]
+#[case::finger_on_what_cannot_be_dragged(Some(1.0), false, Some(false))]
+fn a_finger_swipes_until_it_has_rested_and_a_mouse_never_does(
+    #[case] touch_held: Option<f64>,
+    #[case] can_drag: bool,
+    #[case] drags: Option<bool>,
+) {
+    let drag = Drag::Select {
+        column: Column {
+            date: date(2026, 12, 14),
+            studio: None,
+        },
+        pressed: quarter("10:00"),
+    };
+    let expected = drags.map(|drags| if drags { Gesture::Drag(drag) } else { Gesture::Swipe });
+
+    assert_eq!(gesture(touch_held, can_drag.then_some(drag)), expected);
 }

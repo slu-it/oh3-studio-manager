@@ -132,7 +132,7 @@ pub(crate) struct State {
     last_offset: f32,
     last_hour_height: f32,
     last_body_height: f32,
-    /// The pointer's press on the day and week grid, and the drag it has become.
+    /// The pointer's press on the day and week grid, and the drag or swipe it has become.
     press: Press,
 }
 
@@ -224,14 +224,13 @@ impl State {
     }
 
     /// Notes what `scope` shows now; a change since the last frame (or a first frame) scrolls to the top hour.
-    /// A drag begun on what was shown before is over, for `ctx` too.
-    fn note_shown(&mut self, scope: Scope, ctx: &egui::Context) {
+    /// A press on what was shown before does nothing any more, and its drag is over.
+    fn note_shown(&mut self, scope: Scope) {
         let shown = (scope, self.view.mode, self.view.anchor);
         if self.last_shown != Some(shown) {
             self.last_shown = Some(shown);
             self.scroll = Some(ScrollTo::Top(f32::from(DEFAULT_TOP_HOUR)));
-            self.press.drag = None;
-            ctx.stop_dragging();
+            self.press.let_go();
         }
     }
 
@@ -264,9 +263,9 @@ pub(crate) fn show(
     // A click outside the month picker closes it; it is no click on what lies under it. Read before the toolbar closes it.
     let picker_open = egui::Popup::is_any_open(ui.ctx());
     let covered = picker_open || !shortcuts;
-    ui.input(|input| state.press.note(&input.events, covered));
+    ui.input(|input| state.press.note(input, covered));
     let mut action = toolbar::show(ui, state.view, today, can_add).and_then(|clicked| state.apply(clicked, today));
-    let dragging = state.press.drag.is_some();
+    let dragging = state.press.drag().is_some();
     if !covered && !dragging && !ui.ctx().text_edit_focused() {
         let focused = ui.ctx().memory(|memory| memory.focused().is_some());
         let pressed = ui.input_mut(|input| keys::pressed(input, can_add, focused));
@@ -285,7 +284,7 @@ pub(crate) fn show(
         None
     };
     let data = filtered.as_ref().unwrap_or(data);
-    state.note_shown(scope, ui.ctx());
+    state.note_shown(scope);
     let screen = ui.available_rect_before_wrap();
     // `rect_contains_pointer`, not a position test: a sheet or dialog over the calendar takes the pointer.
     let pointer = (!dragging && ui.rect_contains_pointer(screen))
@@ -357,28 +356,13 @@ pub(crate) fn show(
     state.last_hour_height = geometry.hour_height;
     state.last_body_height = body;
     if !picker_open {
-        action = grid_action(&shown).or(action);
+        action = shown.action.or(action);
     }
     ui.ctx().request_repaint_after(until_next_minute(now));
     CalendarOutput {
         range: state.view.range(),
         action,
     }
-}
-
-/// What a drop or a click in the grid asks for: a block opens its booking, an empty slot starts a new one.
-fn grid_action(shown: &grid::GridOutput) -> Option<CalendarAction> {
-    if shown.dropped.is_some() {
-        return shown.dropped;
-    }
-    if let Some(id) = shown.clicked {
-        return Some(CalendarAction::OpenBooking(id));
-    }
-    shown.slot.map(|(column, start)| CalendarAction::NewAt {
-        studio: column.studio,
-        date: column.date,
-        start,
-    })
 }
 
 /// On the Overview, the filter's row of chips under the toolbar, after dropping studios that are gone from what it
