@@ -5,7 +5,6 @@ use crate::app::OH3App;
 use crate::settings::Settings;
 use crate::settings::tests::MemoryStorage;
 use crate::store::{FakeWorker, Store, StoreCommand, StoreEvent, Watch};
-use crate::style::MIN_HOUR_HEIGHT;
 use crate::test_support::{click_sidebar, heading};
 use eframe::{App as _, Storage as _};
 use oh3_core::Language;
@@ -161,7 +160,6 @@ fn the_grid_settles_at_nine_when_the_hour_height_changes_with_the_page() {
     harness.set_size(harness.ctx.content_rect().size() + vec2(0.0, 50.0));
     harness.run();
     let overview = harness.state().calendar().hour_height();
-    assert!(overview >= MIN_HOUR_HEIGHT);
 
     click_sidebar(&mut harness, "Studios");
     click_sidebar(&mut harness, "B");

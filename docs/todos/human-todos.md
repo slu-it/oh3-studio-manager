@@ -19,6 +19,8 @@ Tick a box when done, or write a note under the item; notes become bug reports f
 
 ## 2026-12-14 — Calendar round (look)
 
+- [ ] Drag the window's edge to make it lower and taller, day and week: the hour at the top stays there without flicker,
+      and in a very low window the hours stay readable and scroll.
 - [ ] On Retina, both themes: black block text and the black swatch check on all eight studio colours (5.1:1 at the
       lowest, light purple), and the striped type's light stripes, which are faint on yellow (1.2:1 against the fill
       in light, 1.1:1 in dark). If too faint: stripes may move toward the text where the text keeps 4.5:1 on them.

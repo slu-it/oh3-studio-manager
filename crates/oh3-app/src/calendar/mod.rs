@@ -29,7 +29,7 @@ use grid::{Geometry, Grid};
 use rust_i18n::t;
 use toolbar::ToolbarAction;
 
-use crate::style::{CALENDAR_HEADER_HEIGHT, DAY_EDGE, MIN_STUDIO_COLUMN};
+use crate::style::{CALENDAR_HEADER_HEIGHT, DAY_EDGE, MIN_HOUR_HEIGHT, MIN_STUDIO_COLUMN};
 
 /// Whose bookings the calendar shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -180,8 +180,24 @@ impl State {
         self.hidden.contains(&studio)
     }
 
-    /// Zooms to `span`, keeping the hour in the middle of the body where it is.
-    fn zoom(&mut self, span: HourSpan) {
+    /// The zoom `change` makes of the hours that show, or `None` if they stay. In a low body fewer hours show than
+    /// `span` says (an hour has its lowest height), and no more can: the zoom starts from them and stops there.
+    fn zoomed(&self, change: impl Fn(HourSpan) -> HourSpan) -> Option<HourSpan> {
+        let most = if self.last_body_height > 0.0 {
+            (self.last_body_height - 2.0 * DAY_EDGE) / MIN_HOUR_HEIGHT
+        } else {
+            f32::INFINITY
+        };
+        let shown = |span: HourSpan| HourSpan::from_stored(span.hours().min(most));
+        let (now, then) = (shown(self.span), shown(change(shown(self.span))));
+        (then != now).then_some(then)
+    }
+
+    /// Zooms by `change`, keeping the hour in the middle of the body where it is.
+    fn zoom(&mut self, change: impl Fn(HourSpan) -> HourSpan) {
+        let Some(span) = self.zoomed(change) else {
+            return;
+        };
         let middle = grid::centre_hour(self.last_offset, self.last_hour_height, self.last_body_height);
         self.span = span;
         self.scroll = Some(ScrollTo::CentreAfterZoom(middle));
@@ -194,20 +210,22 @@ impl State {
             (self.month_zoom, self.weeks) = zoom::step_weeks(self.month_zoom, self.weeks, delta);
             return;
         }
-        let span = self.span.scaled(delta);
-        if span == self.span {
+        let Some(span) = self.zoomed(|span| span.scaled(delta)) else {
             return;
-        }
-        // An anchor not yet applied (the zoom goes on over several frames) is the hour to keep, not the last frame's.
+        };
+        // An anchor not yet applied (the zoom goes on over several frames, or the window has just changed) says where
+        // the hours belong, not the last frame: the hour under the pointer follows from it.
         let hour = match self.scroll {
-            Some(ScrollTo::Zoomed { hour, .. } | ScrollTo::Anchor { hour, .. }) => hour,
+            Some(ScrollTo::Zoomed { hour, from_top: kept } | ScrollTo::Anchor { hour, from_top: kept }) => {
+                hour + (from_top - kept) / self.last_hour_height
+            }
             _ => zoom::hour_at(self.last_offset, self.last_hour_height, from_top),
         };
         self.span = span;
         self.scroll = Some(ScrollTo::Zoomed { hour, from_top });
     }
 
-    /// The hour height changed without a zoom (the window, or the rows above the grid): keeps the hour at the body's top
+    /// The body's height changed (the window, or the rows above the grid): keeps the hour at the body's top
     /// there, or the hour an earlier change is still keeping. Any other target decides by itself.
     fn keep_hour(&mut self) {
         // `DAY_EDGE` below the top, where the default scroll puts its hour's line.
@@ -225,7 +243,9 @@ impl State {
     fn scroll_offset(&mut self, ctx: &egui::Context, geometry: &Geometry, body: f32) -> Option<f32> {
         // The scroll area bounds an offset by the last frame's content: after a change of the hour height (the rows above
         // the grid changed, or another page) a target waits a frame, or the area springs back from it.
-        let height_changed = grid::hour_height_changed(self.last_hour_height, geometry.hour_height);
+        // A body of another height bounds it too, also when the hours stay at their lowest.
+        let height_changed = grid::height_changed(self.last_hour_height, geometry.hour_height)
+            || grid::height_changed(self.last_body_height, body);
         if height_changed {
             self.keep_hour();
         }
@@ -265,8 +285,8 @@ impl State {
             ToolbarAction::Mode(mode) => self.view.set_mode(mode),
             ToolbarAction::ZoomOut if self.view.mode == CalendarMode::Month => self.weeks = self.weeks.zoom_out(),
             ToolbarAction::ZoomIn if self.view.mode == CalendarMode::Month => self.weeks = self.weeks.zoom_in(),
-            ToolbarAction::ZoomOut => self.zoom(self.span.zoom_out()),
-            ToolbarAction::ZoomIn => self.zoom(self.span.zoom_in()),
+            ToolbarAction::ZoomOut => self.zoom(HourSpan::zoom_out),
+            ToolbarAction::ZoomIn => self.zoom(HourSpan::zoom_in),
             ToolbarAction::GoTo(date) => self.view.go_to(date),
             ToolbarAction::NewBooking => return Some(CalendarAction::NewBooking),
         }

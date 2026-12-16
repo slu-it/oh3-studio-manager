@@ -54,7 +54,8 @@ below). Time rules (Berlin wall clock, quarters, DST) are in ADR 0013; the booki
   (top hour, centre) waits one frame. Without one, the hour at the top of the body stays there in every frame of the
   change (`State::keep_hour`), as far as the scroll range allows.
 - **Low window:** an hour is at least 18 pt high (`style::MIN_HOUR_HEIGHT`, its axis label's row), so in a low window the
-  body shows fewer hours than the zoom says and scrolls; zooming out further changes nothing there.
+  body shows fewer hours than the stored zoom and scrolls. Zooming starts from the hours that show and stops where an
+  hour is at its lowest (`State::zoomed`), so every step is seen; the stored zoom stays until a step changes it.
 - **Month view:** below the toolbar a weekday header row (Mo…So / Mon…Sun, labels for screen readers) and the 42 days
   of `CalendarView::days()` (six weeks from the Monday on or before the 1st) in a vertically scrolling area, seven
   columns of equal width. The rows share the body height by the month zoom: `MonthWeeks` weeks fill it (default 6 =

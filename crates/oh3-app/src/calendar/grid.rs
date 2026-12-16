@@ -50,7 +50,7 @@ impl Geometry {
         };
         Geometry {
             hour_height: span
-                .hour_height((body_height(viewport.y) - 2.0 * DAY_EDGE).max(0.0))
+                .hour_height(body_height(viewport.y) - 2.0 * DAY_EDGE)
                 .max(MIN_HOUR_HEIGHT),
             column_width,
             columns,
@@ -171,9 +171,9 @@ pub(crate) fn offset_for_anchor(hour: f32, from_top: f32, hour_height: f32, body
     clamp_offset(hour * hour_height + DAY_EDGE - from_top, hour_height, body_height)
 }
 
-/// Whether the hour height `now` differs from the `last` frame's by more than rounding; a first frame (no last height
-/// yet) is not a change.
-pub(crate) fn hour_height_changed(last: f32, now: f32) -> bool {
+/// Whether the height `now` (an hour's or the body's) differs from the `last` frame's by more than rounding; a first
+/// frame (no last height yet) is not a change.
+pub(crate) fn height_changed(last: f32, now: f32) -> bool {
     last > 0.0 && (now - last).abs() > 0.01
 }
 

@@ -203,12 +203,12 @@ fn zooming_in_keeps_the_hour_in_the_middle_of_the_body() {
 #[case::exactly_the_tolerance(0.01, 0.02, false)]
 #[case::taller(20.0, 20.5, true)]
 #[case::shorter(20.5, 20.0, true)]
-fn a_change_of_the_hour_height_is_one_the_first_frame_does_not_have(
+fn a_change_of_a_height_is_one_the_first_frame_does_not_have(
     #[case] last: f32,
     #[case] now: f32,
     #[case] changed: bool,
 ) {
-    assert_eq!(hour_height_changed(last, now), changed);
+    assert_eq!(height_changed(last, now), changed);
 }
 
 #[rstest]
