@@ -54,20 +54,44 @@ fn the_main_text_is_the_title_else_the_bookings_title_else_the_name_of_the_custo
 }
 
 #[rstest]
-#[case::typed("de", Some("Shooting"), Some("Event"), "Shooting, 10:00–12:00, Studio A, Event")]
-#[case::untyped("de", Some("Anna"), None, "Anna, 10:00–12:00, Studio A")]
-#[case::german_without_text("de", None, None, "Termin, 10:00–12:00, Studio A")]
-#[case::english_without_text("en", None, Some("Event"), "Entry, 10:00–12:00, Studio A, Event")]
-fn the_accessible_name_lists_text_time_studio_and_type(
+#[case::typed(
+    "de",
+    Some("Shooting"),
+    Some("Event"),
+    None,
+    "Shooting, 10:00–12:00, Studio A, Event"
+)]
+#[case::untyped("de", Some("Anna"), None, None, "Anna, 10:00–12:00, Studio A")]
+#[case::german_without_text("de", None, None, None, "Termin, 10:00–12:00, Studio A")]
+#[case::english_without_text("en", None, Some("Event"), None, "Entry, 10:00–12:00, Studio A, Event")]
+#[case::in_a_booking(
+    "de",
+    Some("Anna"),
+    None,
+    Some(BookingStatus::Confirmed),
+    "Anna, 10:00–12:00, Studio A, Buchung bestätigt"
+)]
+#[case::typed_in_a_booking(
+    "en",
+    None,
+    Some("Event"),
+    Some(BookingStatus::Requested),
+    "Entry, 10:00–12:00, Studio A, Event, booking requested"
+)]
+fn the_accessible_name_lists_text_time_studio_type_and_the_bookings_status(
     #[case] locale: &str,
     #[case] main: Option<&str>,
     #[case] kind: Option<&str>,
+    #[case] status: Option<BookingStatus>,
     #[case] expected: &str,
 ) {
     // nextest runs every test in its own process, so setting the global locale here cannot leak into other tests.
     rust_i18n::set_locale(locale);
 
-    assert_eq!(accessible_label(main, "10:00–12:00", "Studio A", kind), expected);
+    assert_eq!(
+        accessible_label(main, "10:00–12:00", "Studio A", kind, status),
+        expected
+    );
 }
 
 /// Whether `point` lies in `rect` with corners rounded by `radius`: within `radius` of the rect shrunk by it.
@@ -134,17 +158,98 @@ fn the_stripe_colour_moves_away_from_the_mark(#[case] mark: Color32, #[case] exp
     assert_eq!(stripe_color(Color32::from_rgb(0, 100, 200), mark), expected);
 }
 
-// Text crosses the stripes, so it has to reach WCAG AA's 4.5:1 on them as on the fill.
+const THEMES: [fn() -> egui::Visuals; 2] = [egui::Visuals::light, egui::Visuals::dark];
+
+#[rstest]
+fn an_entry_of_a_requested_booking_is_paler_with_an_outline_and_the_themes_text_colour(
+    #[values(true, false)] striped: bool,
+) {
+    // 45 % of the way from the panel (27 and 248) to the blue, per channel.
+    let expected = [
+        (egui::Visuals::dark(), Color32::from_rgb(19, 74, 130), Color32::WHITE),
+        (egui::Visuals::light(), Color32::from_rgb(136, 191, 251), Color32::BLACK),
+    ];
+    for (visuals, fill, mark) in expected {
+        let look = Look::new(StudioColor::Blue, striped, Some(BookingStatus::Requested), &visuals);
+
+        let outline = Some(studio_colors::fill(StudioColor::Blue, visuals.dark_mode));
+        assert_eq!(
+            look,
+            Look {
+                fill,
+                mark,
+                outline,
+                striped
+            }
+        );
+    }
+}
+
+#[rstest]
+fn every_other_entry_has_its_studios_full_colour_without_an_outline(
+    #[values(
+        None,
+        Some(BookingStatus::Confirmed),
+        Some(BookingStatus::Paid),
+        Some(BookingStatus::Done),
+        Some(BookingStatus::Cancelled)
+    )]
+    status: Option<BookingStatus>,
+) {
+    for visuals in THEMES.map(|visuals| visuals()) {
+        let fill = studio_colors::fill(StudioColor::Teal, visuals.dark_mode);
+        let expected = Look {
+            fill,
+            mark: contrast_mark(fill),
+            outline: None,
+            striped: true,
+        };
+        assert_eq!(Look::new(StudioColor::Teal, true, status, &visuals), expected);
+    }
+}
+
+// The text lies on the fill and crosses the stripes: WCAG AA's 4.5:1 for small text on both, in every look.
 #[test]
-fn the_text_on_every_studio_colours_stripes_reaches_the_contrast_for_small_text() {
-    for dark in [false, true] {
-        for color in oh3_core::StudioColor::ALL {
-            let fill = crate::studio_colors::fill(color, dark);
-            let mark = contrast_mark(fill);
-            let ratio = crate::studio_colors::contrast_ratio(mark, stripe_color(fill, mark));
-            assert!(ratio >= 4.5, "{ratio:.2} on {color:?}'s stripes, dark: {dark}");
+fn the_text_of_every_look_reaches_the_contrast_for_small_text_on_its_fill_and_its_stripes() {
+    for visuals in THEMES.map(|visuals| visuals()) {
+        for color in StudioColor::ALL {
+            for status in [None, Some(BookingStatus::Requested)] {
+                let look = Look::new(color, true, status, &visuals);
+                for under in [look.fill, stripe_color(look.fill, look.mark)] {
+                    let ratio = studio_colors::contrast_ratio(look.mark, under);
+                    let dark = visuals.dark_mode;
+                    assert!(
+                        ratio >= 4.5,
+                        "{ratio:.2} on {under:?}: {color:?}, {status:?}, dark: {dark}"
+                    );
+                }
+            }
         }
     }
+}
+
+// An icon 12 wide and the gap of 4; the text's least is as wide as its first character and the "…".
+#[rstest]
+#[case::room_for_both(24.0, 8.0, Some(Place::Beside))]
+#[case::room_for_the_text_alone(23.9, 8.0, None)]
+#[case::the_text_just_fits(20.0, 20.0, None)]
+#[case::the_text_would_be_dots(19.9, 20.0, Some(Place::Alone))]
+#[case::the_icon_just_fits(12.0, 20.0, Some(Place::Alone))]
+#[case::not_even_the_icon(11.9, 20.0, None)]
+fn the_icon_is_beside_the_text_or_stands_for_one_that_would_be_dots(
+    #[case] room: f32,
+    #[case] least: f32,
+    #[case] expected: Option<Place>,
+) {
+    assert_eq!(place(room, 12.0, least), expected);
+}
+
+#[rstest]
+#[case::cut_after_its_first_character("Event", "E…")]
+#[case::a_single_character("E", "E")]
+#[case::nothing("", "")]
+fn the_least_of_a_text_is_its_first_character(#[case] text: &str, #[case] least: &str) {
+    assert_eq!(least_of(text), least);
 }
 
 #[test]

@@ -95,6 +95,7 @@ fn the_toolbar_fits_one_row_in_the_default_window_with_the_longest_label(
                     entries: &fixture.entries,
                     directory: &crate::app::directory::Directory::default(),
                     hidden: None,
+                    booking: None,
                 };
                 show(ui, &mut fixture.state, fixture.scope, &data, fixture.now, true);
             },
@@ -137,6 +138,7 @@ fn the_toolbar_wraps_when_narrow_and_keeps_every_button() {
                     entries: &fixture.entries,
                     directory: &crate::app::directory::Directory::default(),
                     hidden: None,
+                    booking: None,
                 };
                 show(ui, &mut fixture.state, fixture.scope, &data, fixture.now, true);
             },

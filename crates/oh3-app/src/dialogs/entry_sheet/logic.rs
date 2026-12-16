@@ -44,21 +44,25 @@ pub(super) fn end_after_moving_start(start: Quarter, end: Quarter, moved: Quarte
 }
 
 /// The entries of the draft's studio sharing time with it (`kept`, the stored time, instead of the draft's), leaving
-/// out `editing`; none while the draft has no studio or no valid time.
+/// out `editing` and those of cancelled bookings, also on such a booking's page; none while the draft has no studio or no
+/// valid time.
 pub(super) fn overlaps<'a>(
     editing: Option<EntryId>,
     draft: &EntryDraft,
     kept: Option<TimeRange>,
     entries: &'a [CalendarEntry],
+    directory: &Directory,
 ) -> Vec<&'a CalendarEntry> {
     let time = kept.map_or_else(|| draft.time(), Ok);
     let (Some(studio), Ok(time)) = (draft.studio, time) else {
         return Vec::new();
     };
-    overlapping(&time, studio, editing, entries)
+    let mut found = overlapping(&time, studio, editing, entries);
+    found.retain(|entry| directory.shows(entry.link, None));
+    found
 }
 
-/// "10:00–12:00 Title" for the warning: the entry's part of `day`; the title, else the customer's name, else "Entry".
+/// "10:00–12:00 Title" for the warning: the entry's part of `day`; its main text, else "Entry".
 pub(super) fn overlap_line(entry: &CalendarEntry, day: Date, directory: &Directory) -> String {
     let (start, end) = oh3_core::clip_to_day(&entry.time, day).unwrap_or((0, 0));
     let text = block::main_text(entry.details.title(), entry.link, directory)

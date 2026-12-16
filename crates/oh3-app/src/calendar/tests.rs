@@ -3,6 +3,7 @@
 
 mod app;
 mod blocks;
+mod booking_look;
 mod drag;
 mod drag_booking;
 mod drag_cancel;
@@ -54,6 +55,8 @@ pub(super) struct Fixture {
     pub(super) types: Vec<EntryType>,
     pub(super) entries: Vec<CalendarEntry>,
     pub(super) directory: Directory,
+    /// The booking whose page the calendar is on.
+    pub(super) booking: Option<oh3_core::BookingId>,
     pub(super) now: Timestamp,
     /// Whether the shortcuts are enabled: no dialog is open.
     pub(super) shortcuts: bool,
@@ -76,6 +79,7 @@ impl Fixture {
             types: vec![kind(1, "Event", false), kind(2, "Blockiert", true)],
             entries: Vec::new(),
             directory: Directory::default(),
+            booking: None,
             now: now(),
             shortcuts: true,
             field: None,
@@ -165,6 +169,7 @@ impl Fixture {
                         entries: &fixture.entries,
                         directory: &fixture.directory,
                         hidden: None,
+                        booking: fixture.booking,
                     };
                     if let Some(text) = &mut fixture.field {
                         ui.add(egui::TextEdit::singleline(text).hint_text("Notiz"));

@@ -20,8 +20,8 @@ use std::time::Duration;
 use jiff::Timestamp;
 use jiff::civil::Date;
 use oh3_core::{
-    CalendarEntry, CalendarMode, CalendarView, DEFAULT_TOP_HOUR, EntryId, EntryType, HourSpan, MonthWeeks, Quarter,
-    Studio, StudioId, TimeRange,
+    BookingId, CalendarEntry, CalendarMode, CalendarView, DEFAULT_TOP_HOUR, EntryId, EntryType, HourSpan, MonthWeeks,
+    Quarter, Studio, StudioId, TimeRange,
 };
 
 use drag::Press;
@@ -55,9 +55,16 @@ pub(crate) struct CalendarData<'a> {
     pub(crate) directory: &'a Directory,
     /// The studios the Overview's filter hides: no column and no entry of theirs is drawn. `None`: none.
     pub(crate) hidden: Option<&'a HashSet<StudioId>>,
+    /// The booking whose page shows this calendar: its entries are drawn also while it is cancelled. `None`: no such page.
+    pub(crate) booking: Option<BookingId>,
 }
 
 impl CalendarData<'_> {
+    /// Whether this calendar draws `entry`, as far as its booking decides ([`Directory::shows`]).
+    pub(crate) fn shows(&self, entry: &CalendarEntry) -> bool {
+        self.directory.shows(entry.link, self.booking)
+    }
+
     /// Whether the filter hides `studio`.
     pub(crate) fn is_hidden(&self, studio: StudioId) -> bool {
         self.hidden.is_some_and(|hidden| hidden.contains(&studio))

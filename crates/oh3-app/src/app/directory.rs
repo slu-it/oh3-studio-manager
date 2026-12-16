@@ -97,6 +97,14 @@ impl Directory {
         }
     }
 
+    /// Whether an entry with `link` counts where entries are shown: not while its booking is cancelled, but for the page of
+    /// that booking (`page`: the booking whose page asks, `None` for everything else). The worker leaves those entries out of
+    /// the calendar's list too, but that list comes after the booking's new status, or not at all if reading it fails.
+    pub(crate) fn shows(&self, link: EntryLink, page: Option<BookingId>) -> bool {
+        self.booking_of(link)
+            .is_none_or(|booking| booking.status.occupies() || page == Some(booking.id))
+    }
+
     /// All bookings as the worker sent them, cancelled ones included, archived ones not.
     pub(crate) fn bookings(&self) -> &[BookingSummary] {
         &self.bookings

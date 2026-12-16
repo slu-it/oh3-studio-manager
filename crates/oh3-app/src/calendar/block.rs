@@ -1,12 +1,17 @@
 //! One entry block: its text, its stripes, how a screen reader names it, and painting it as a button of its own.
 
+use std::sync::Arc;
+
 use egui::accesskit::Role;
-use egui::{Color32, Id, Pos2, Rect, Sense, Stroke, StrokeKind, TextStyle, TextWrapMode, WidgetInfo, WidgetText, pos2};
-use oh3_core::EntryLink;
+use egui::{
+    Color32, Galley, Id, Pos2, Rect, Sense, Stroke, StrokeKind, TextStyle, TextWrapMode, WidgetInfo, WidgetText, pos2,
+};
+use oh3_core::{BookingStatus, EntryLink, StudioColor};
 use rust_i18n::t;
 
 use crate::app::directory::Directory;
-use crate::studio_colors::contrast_mark;
+use crate::booking_status;
+use crate::studio_colors::{self, contrast_mark};
 use crate::style::{BLOCK_CORNER, FADED_OPACITY, STRIPE_SPACING, STRIPE_WIDTH};
 
 /// Space between a block's edges and its text.
@@ -17,10 +22,10 @@ pub(crate) const TEXT_PADDING: egui::Vec2 = egui::vec2(4.0, 2.0);
 pub(crate) struct Block<'a> {
     /// Where it goes on the screen.
     pub(crate) rect: Rect,
-    /// Its studio's colour.
-    pub(crate) fill: Color32,
-    /// Whether its type is drawn striped.
-    pub(crate) striped: bool,
+    /// Its colours, and whether it is striped.
+    pub(crate) look: Look,
+    /// Its booking's status, if it is part of one the app knows.
+    pub(crate) status: Option<BookingStatus>,
     /// Its type's name, if it has a known type.
     pub(crate) kind: Option<&'a str>,
     /// Its [`main_text`].
@@ -35,15 +40,16 @@ pub(crate) struct Block<'a> {
 
 /// Draws `block` as a button of its own (`id`), clipped to `ui`'s clip rect: the fill with rounded corners, the
 /// stripes, then the type (small), the main text and, if it fits whole, the time (small), each one line, in the colour
-/// readable on the fill. A focused block gets the selection stroke around it. It senses drags whether it can be dragged
-/// or not: a drag on it is none of the slots or the scroll area under it.
+/// readable on the fill, with the icon of its booking's status ([`paint_lines`]). A focused block gets the selection stroke
+/// around it. It senses drags whether it can be dragged or not: a drag on it is none of the slots or the scroll area
+/// under it.
 pub(crate) fn show(ui: &egui::Ui, id: Id, block: &Block<'_>) -> egui::Response {
     let response = ui.interact(block.rect, id, Sense::click_and_drag());
     response.widget_info(|| {
         WidgetInfo::labeled(
             Role::Button,
             ui.is_enabled(),
-            accessible_label(block.main, &block.time, block.studio, block.kind),
+            accessible_label(block.main, &block.time, block.studio, block.kind, block.status),
         )
     });
     if !ui.is_rect_visible(block.rect) {
@@ -53,33 +59,8 @@ pub(crate) fn show(ui: &egui::Ui, id: Id, block: &Block<'_>) -> egui::Response {
     if block.faded {
         painter.multiply_opacity(FADED_OPACITY);
     }
-    paint_fill(&painter, block.rect, block.fill, block.striped);
-    let mark = contrast_mark(block.fill);
-    let text_painter = painter.with_clip_rect(block.rect.intersect(painter.clip_rect()));
-    let text_rect = block.rect.shrink2(TEXT_PADDING);
-    let (left, width) = (text_rect.left(), text_rect.width().max(0.0));
-    let mut top = text_rect.top();
-    let lines = [(block.kind, TextStyle::Small), (block.main, TextStyle::Body)];
-    for (text, style) in lines {
-        let Some(text) = text else { continue };
-        if top >= block.rect.bottom() {
-            break;
-        }
-        let galley = WidgetText::from(text).into_galley(ui, Some(TextWrapMode::Truncate), width, style);
-        let height = galley.size().y;
-        text_painter.galley(pos2(left, top), galley, mark);
-        top += height;
-    }
-    // One row of small text: laid out only when it fits whole.
-    if top + ui.text_style_height(&TextStyle::Small) <= text_rect.bottom() {
-        let time = WidgetText::from(block.time.as_str()).into_galley(
-            ui,
-            Some(TextWrapMode::Truncate),
-            width,
-            TextStyle::Small,
-        );
-        text_painter.galley(pos2(left, top), time, mark);
-    }
+    block.look.paint(&painter, block.rect);
+    paint_lines(ui, &painter, block);
     if response.has_focus() {
         painter.rect_stroke(
             block.rect,
@@ -91,15 +72,167 @@ pub(crate) fn show(ui: &egui::Ui, id: Id, block: &Block<'_>) -> egui::Response {
     response
 }
 
-/// Fills `rect` with `fill`, its corners rounded, and stripes it when `striped`.
-pub(crate) fn paint_fill(painter: &egui::Painter, rect: Rect, fill: Color32, striped: bool) {
-    painter.rect_filled(rect, BLOCK_CORNER, fill);
-    if striped {
-        let clip = stripe_clip(rect, BLOCK_CORNER, STRIPE_WIDTH);
-        let painter = painter.with_clip_rect(clip.intersect(painter.clip_rect()));
-        let stroke = Stroke::new(STRIPE_WIDTH, stripe_color(fill, contrast_mark(fill)));
-        for segment in stripes(clip, STRIPE_SPACING) {
-            painter.line_segment(segment, stroke);
+/// The lines of `block` and the icon of its status: at the top right beside the first line, or in the middle of the top
+/// instead of all lines where the first would be nothing but dots.
+fn paint_lines(ui: &egui::Ui, painter: &egui::Painter, block: &Block<'_>) {
+    let mark = block.look.mark;
+    let text_painter = painter.with_clip_rect(block.rect.intersect(painter.clip_rect()));
+    let text_rect = block.rect.shrink2(TEXT_PADDING);
+    let width = text_rect.width().max(0.0);
+    let mut lines = [(block.kind, TextStyle::Small), (block.main, TextStyle::Body)]
+        .into_iter()
+        .filter_map(|(text, style)| Some((text?, style)))
+        .chain([(block.time.as_str(), TextStyle::Small)])
+        .peekable();
+    let icon = lines
+        .peek()
+        .and_then(|(text, style)| status_icon(ui, block.status, width, text, style))
+        .filter(|(icon, _)| text_rect.top() + icon.size().y <= block.rect.bottom());
+    // Only the first line is beside the icon: that is no taller than a line of small text.
+    let mut beside = 0.0;
+    match icon {
+        Some((icon, Place::Alone)) => {
+            let at = pos2(text_rect.center().x - icon.size().x / 2.0, text_rect.top());
+            text_painter.galley(at, icon, mark);
+            return;
+        }
+        Some((icon, Place::Beside)) => {
+            beside = room_of(&icon);
+            let at = pos2(text_rect.right() - icon.size().x, text_rect.top());
+            text_painter.galley(at, icon, mark);
+        }
+        None => {}
+    }
+    let mut top = text_rect.top();
+    while let Some((text, style)) = lines.next() {
+        // The time, the last line, is laid out only when it fits whole; the others are cut off at the block's end.
+        let whole = top + ui.text_style_height(&style) <= text_rect.bottom();
+        let last = lines.peek().is_none();
+        if last && !whole || top >= block.rect.bottom() {
+            break;
+        }
+        let room = (width - std::mem::take(&mut beside)).max(0.0);
+        let galley = WidgetText::from(text).into_galley(ui, Some(TextWrapMode::Truncate), room, style);
+        let height = galley.size().y;
+        text_painter.galley(pos2(text_rect.left(), top), galley, mark);
+        top += height;
+    }
+}
+
+/// How much of the studio's colour the fill of a requested booking's entry has; the rest is the panel.
+const REQUESTED_OPACITY: f32 = 0.45;
+/// Width of the outline around a requested booking's entry.
+const REQUESTED_OUTLINE: f32 = 1.5;
+/// Space between a status icon and the text beside it.
+const ICON_GAP: f32 = 4.0;
+
+/// Where the icon of a booking's status goes in a line.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Place {
+    /// Beside the text.
+    Beside,
+    /// In place of the text, of which nothing but the "…" would be left.
+    Alone,
+}
+
+/// Where an icon `icon` wide goes in a line `room` wide whose text needs `least` to show its first character; `None`:
+/// nowhere, for want of room.
+fn place(room: f32, icon: f32, least: f32) -> Option<Place> {
+    if icon + ICON_GAP + least <= room {
+        Some(Place::Beside)
+    } else if least > room && icon <= room {
+        Some(Place::Alone)
+    } else {
+        None
+    }
+}
+
+/// The icon of the booking's `status` in small text, for a line `room` wide that also shows `text` in `style`, and where it
+/// goes ([`place`]); `None` without a status, and when the line has no room for it.
+pub(crate) fn status_icon(
+    ui: &egui::Ui,
+    status: Option<BookingStatus>,
+    room: f32,
+    text: &str,
+    style: &TextStyle,
+) -> Option<(Arc<Galley>, Place)> {
+    let whole = |text: &str, style: TextStyle| {
+        WidgetText::from(text).into_galley(ui, Some(TextWrapMode::Extend), f32::INFINITY, style)
+    };
+    let icon = whole(booking_status::glyph(status?), TextStyle::Small);
+    let least = whole(&least_of(text), style.clone());
+    let place = place(room, icon.size().x, least.size().x)?;
+    Some((icon, place))
+}
+
+/// How much of its line `icon` takes from the text beside it.
+pub(crate) fn room_of(icon: &Galley) -> f32 {
+    icon.size().x + ICON_GAP
+}
+
+/// What is left of `text` at the least when it is cut: its first character, with the "…" that says so.
+fn least_of(text: &str) -> String {
+    let mut characters = text.chars();
+    let first: String = characters.next().into_iter().collect();
+    if characters.next().is_some() {
+        first + "…"
+    } else {
+        first
+    }
+}
+
+/// The colours an entry's block, chip and preview are drawn in.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Look {
+    fill: Color32,
+    /// The colour of its text and its icon: readable on the fill and on the stripes.
+    pub(crate) mark: Color32,
+    outline: Option<Color32>,
+    striped: bool,
+}
+
+impl Look {
+    /// The look of an entry in a studio of `color`, of a `striped` type or not, whose booking has `status`: in the
+    /// studio's colour, or, as long as the booking is only requested, paler with an outline in that colour.
+    pub(crate) fn new(
+        color: StudioColor,
+        striped: bool,
+        status: Option<BookingStatus>,
+        visuals: &egui::Visuals,
+    ) -> Look {
+        let full = studio_colors::fill(color, visuals.dark_mode);
+        if status == Some(BookingStatus::Requested) {
+            return Look {
+                // Opaque, so it looks the same over the shaded hours.
+                fill: visuals.panel_fill.lerp_to_gamma(full, REQUESTED_OPACITY),
+                // The theme's strongest text: its normal one has too little contrast on most of the fills.
+                mark: visuals.strong_text_color(),
+                outline: Some(full),
+                striped,
+            };
+        }
+        Look {
+            fill: full,
+            mark: contrast_mark(full),
+            outline: None,
+            striped,
+        }
+    }
+
+    /// Fills `rect`, its corners rounded, with the stripes of a striped type, and outlines it inside its edge.
+    pub(crate) fn paint(&self, painter: &egui::Painter, rect: Rect) {
+        painter.rect_filled(rect, BLOCK_CORNER, self.fill);
+        if self.striped {
+            let clip = stripe_clip(rect, BLOCK_CORNER, STRIPE_WIDTH);
+            let painter = painter.with_clip_rect(clip.intersect(painter.clip_rect()));
+            let stroke = Stroke::new(STRIPE_WIDTH, stripe_color(self.fill, self.mark));
+            for segment in stripes(clip, STRIPE_SPACING) {
+                painter.line_segment(segment, stroke);
+            }
+        }
+        if let Some(outline) = self.outline {
+            let stroke = Stroke::new(REQUESTED_OUTLINE, outline);
+            painter.rect_stroke(rect, BLOCK_CORNER, stroke, StrokeKind::Inside);
         }
     }
 }
@@ -116,11 +249,17 @@ pub(crate) fn main_text<'a>(title: &'a str, link: EntryLink, directory: &'a Dire
         .or_else(of_customer)
 }
 
-/// The block's accessible name: `<main text>, 10:00–12:00, <studio>`, and `, <type>` when typed; without a main text,
-/// "Termin" / "Entry".
-pub(crate) fn accessible_label(main: Option<&str>, time: &str, studio: &str, kind: Option<&str>) -> String {
+/// The block's accessible name: `<main text>, 10:00–12:00, <studio>`, then `, <type>` when typed and `, booking confirmed`
+/// when part of a booking with a known `status`; without a main text, "Termin" / "Entry".
+pub(crate) fn accessible_label(
+    main: Option<&str>,
+    time: &str,
+    studio: &str,
+    kind: Option<&str>,
+    status: Option<BookingStatus>,
+) -> String {
     let text = main.map_or_else(|| t!("calendar.entry").into_owned(), str::to_owned);
-    let label = if let Some(kind) = kind {
+    let mut label = if let Some(kind) = kind {
         t!(
             "calendar.block_typed",
             text = text,
@@ -130,8 +269,13 @@ pub(crate) fn accessible_label(main: Option<&str>, time: &str, studio: &str, kin
         )
     } else {
         t!("calendar.block", text = text, time = time, studio = studio)
-    };
-    label.into_owned()
+    }
+    .into_owned();
+    if let Some(status) = status {
+        label.push_str(", ");
+        label.push_str(&booking_status::of_booking(status));
+    }
+    label
 }
 
 /// Where a striped block's stripes may go: `rect` shrunk so that the rect's corners stay inside its rounded corners of

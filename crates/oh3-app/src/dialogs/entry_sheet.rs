@@ -169,10 +169,16 @@ impl Contents for Form {
 
     /// The entries of the draft's studio that share time with it.
     fn warning(&self, known: &Known<'_>) -> Option<Warning> {
-        let lines: Vec<String> = overlaps(self.editing, &self.draft, self.kept_time(), known.entries)
-            .into_iter()
-            .map(|entry| overlap_line(entry, self.draft.date, known.directory))
-            .collect();
+        let lines: Vec<String> = overlaps(
+            self.editing,
+            &self.draft,
+            self.kept_time(),
+            known.entries,
+            known.directory,
+        )
+        .into_iter()
+        .map(|entry| overlap_line(entry, self.draft.date, known.directory))
+        .collect();
         (!lines.is_empty()).then(|| Warning {
             title: t!("entry.overlap").into_owned(),
             lines,

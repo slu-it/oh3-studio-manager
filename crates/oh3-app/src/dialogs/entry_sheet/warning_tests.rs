@@ -4,6 +4,7 @@ use super::tests::*;
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable};
+use oh3_core::{BookingId, BookingStatus, EntryLink};
 
 use super::super::sheet::{PADDING, WINDOW_GAP};
 use super::super::tests::Fixture;
@@ -122,4 +123,23 @@ fn the_focused_title_is_in_view_when_the_overlap_warning_is_known_at_opening() {
         title.top() >= heading.bottom() && title.bottom() <= warning.top(),
         "{title:?} not between {heading:?} and {warning:?}"
     );
+}
+
+#[rstest::rstest]
+#[case::cancelled(BookingStatus::Cancelled, false)]
+#[case::requested(BookingStatus::Requested, true)]
+fn an_entry_of_a_cancelled_booking_overlaps_nothing(#[case] status: BookingStatus, #[case] warns: bool) {
+    // The app's list still has it: the worker's next one, which leaves it out, is yet to come.
+    let other = oh3_core::CalendarEntry {
+        link: EntryLink::Booking(BookingId(uuid::Uuid::from_u128(5))),
+        ..entry(10, 1, "12:00", "13:00", "Andere")
+    };
+    let mut harness = new_sheet("de", new_draft());
+    harness.state_mut().entries = vec![other];
+    let booking = crate::test_support::booked(5, 1, DAY, status, "", "");
+    harness.state_mut().directory.replace_bookings(vec![booking]);
+    harness.run_steps(8);
+
+    assert_eq!(has_text(&harness, "12:00–13:00 Andere"), warns);
+    assert_eq!(has_text(&harness, "Überschneidet sich mit:"), warns);
 }

@@ -219,7 +219,8 @@ pub(crate) fn columns(scope: Scope, view: CalendarView, data: &CalendarData<'_>)
 }
 
 /// The entries `column` holds, with the minutes of its day they cover: those of its studio (or of every studio
-/// known), touching its day. Entries of studios not in the list are left out.
+/// known), touching its day. Entries of studios not in the list are left out, and those of a cancelled booking
+/// ([`CalendarData::shows`]).
 pub(crate) fn column_entries<'a>(column: Column, data: &CalendarData<'a>) -> Vec<(&'a CalendarEntry, u16, u16)> {
     // The day's edges are converted once for the column, not once per entry.
     let day = day_range(column.date);
@@ -228,6 +229,7 @@ pub(crate) fn column_entries<'a>(column: Column, data: &CalendarData<'a>) -> Vec
         .filter(|entry| column.studio.is_none_or(|studio| studio == entry.studio))
         .filter(|entry| !data.is_hidden(entry.studio))
         .filter(|entry| data.studios.iter().any(|studio| studio.id == entry.studio))
+        .filter(|entry| data.shows(entry))
         .filter_map(|entry| clip_to_range(&entry.time, &day).map(|(start, end)| (entry, start, end)))
         .collect()
 }

@@ -1,0 +1,386 @@
+//! What an entry shows of its booking in the calendar: the status as an icon and in the name, the paler look of a
+//! requested one, and nothing at all of a cancelled one.
+
+use super::drag::point;
+use super::*;
+use crate::calendar::block::{Look, TEXT_PADDING, stripe_color};
+use crate::style::STRIPE_WIDTH;
+use crate::test_support::{booked, customer, filled_rects, press_and_move, shapes};
+use crate::{booking_status, studio_colors};
+use oh3_core::{BookingId, BookingStatus, EntryLink};
+use rstest::rstest;
+
+const fn link(n: u128) -> EntryLink {
+    EntryLink::Booking(BookingId(uuid::Uuid::from_u128(n)))
+}
+
+/// Entry `n`, "Shooting" in studio A on Monday from `start` to `end`, of type `kind`, in the booking 5.
+fn in_booking(n: u128, start: &str, end: &str, kind: Option<u128>) -> CalendarEntry {
+    CalendarEntry {
+        link: link(5),
+        ..entry(n, 1, TODAY, start, end, "Shooting", kind)
+    }
+}
+
+/// The calendar in `mode` with `entries`, the booking 5 being Anna's and having `status`.
+fn calendar(mode: CalendarMode, status: BookingStatus, entries: Vec<CalendarEntry>) -> Fixture {
+    Fixture {
+        directory: Directory::of(
+            vec![customer(1, "Anna", "", "")],
+            vec![booked(5, 1, TODAY, status, "", "")],
+        ),
+        ..Fixture::new().mode(mode).entries(entries)
+    }
+}
+
+/// The places the icon of `status` was painted at.
+fn icons(harness: &Harness<'static, Fixture>, status: BookingStatus) -> Vec<(Rect, Color32)> {
+    let found = painted(harness, booking_status::glyph(status));
+    found.into_iter().map(|(rect, color, _)| (rect, color)).collect()
+}
+
+/// The button of the entry whose name starts with "Shooting, ": its name and its rect.
+fn shooting(harness: &Harness<'static, Fixture>) -> (String, Rect) {
+    let mut found = harness.query_all_by_label_contains("Shooting, ");
+    let node = found.next().expect("no entry");
+    (node.accesskit_node().label().unwrap_or_default(), node.rect())
+}
+
+fn look_of(harness: &Harness<'static, Fixture>, striped: bool, status: BookingStatus) -> Look {
+    let visuals = harness.ctx.global_style().visuals.clone();
+    Look::new(StudioColor::Blue, striped, Some(status), &visuals)
+}
+
+#[rstest]
+fn a_block_shows_its_bookings_status_at_its_top_right_and_says_it(
+    #[values(
+        (BookingStatus::Requested, "Buchung angefragt"),
+        (BookingStatus::Confirmed, "Buchung bestätigt"),
+        (BookingStatus::Paid, "Buchung bezahlt"),
+        (BookingStatus::Done, "Buchung abgeschlossen")
+    )]
+    (status, said): (BookingStatus, &str),
+    #[values((None, "Shooting"), (Some(1), "Event"))] (kind, first_line): (Option<u128>, &str),
+) {
+    let entries = vec![in_booking(1, "10:00", "13:00", kind)];
+    let harness = calendar(CalendarMode::Week, status, entries).harness("de");
+
+    let (name, block) = shooting(&harness);
+    assert!(name.ends_with(&format!(", {said}")), "{name}");
+    let icons = icons(&harness, status);
+    let [(icon, color)] = icons[..] else {
+        panic!("{icons:?}")
+    };
+    let inside = block.shrink2(TEXT_PADDING);
+    assert!((icon.right() - inside.right()).abs() < 0.5, "{icon:?} {inside:?}");
+    assert!((icon.top() - inside.top()).abs() < 0.5, "{icon:?} {inside:?}");
+    assert!(icon.height() < crate::style::BODY, "not small: {icon:?}");
+    assert_eq!(color, look_of(&harness, false, status).mark);
+    for text in [first_line, "Shooting", "10:00–13:00"] {
+        let (rect, text_color, _) = painted_one(&harness, text);
+        assert!(!rect.intersects(icon), "{text} {rect:?} under {icon:?}");
+        assert_eq!(text_color, color);
+    }
+}
+
+#[rstest]
+fn a_long_title_is_cut_before_the_icon_beside_it_and_not_below_it(
+    #[values(CalendarMode::Week, CalendarMode::Month)] mode: CalendarMode,
+) {
+    // Narrow letters, so the cut lands within a few points of the room.
+    let title = "Illi, Lili, Lilli, Ilil, Lill, Illi, Lili, Lilli, Ilil, Lill, Illi, Lili, Lilli";
+    let long = |n, day, kind| CalendarEntry {
+        link: link(5),
+        ..entry(n, 1, day, "10:00", "13:00", title, kind)
+    };
+    let typed_day = date(2026, 12, 16);
+    let entries = vec![long(1, TODAY, None), long(2, typed_day, Some(1))];
+    let harness = calendar(mode, BookingStatus::Done, entries).harness("de");
+
+    let mut icons = icons(&harness, BookingStatus::Done);
+    let text = if mode == CalendarMode::Month {
+        format!("10:00 {title}")
+    } else {
+        title.to_owned()
+    };
+    let mut texts = painted(&harness, &text);
+    icons.sort_by(|a, b| a.0.left().total_cmp(&b.0.left()));
+    texts.sort_by(|a, b| a.0.left().total_cmp(&b.0.left()));
+    assert_eq!((icons.len(), texts.len()), (2, 2));
+    for (day, ((icon, _), (text, ..))) in icons.iter().zip(&texts).enumerate() {
+        // The title under the type's line begins where the icon ends.
+        assert!(!text.intersects(icon.shrink(0.1)), "{text:?} under {icon:?}");
+        if mode == CalendarMode::Week {
+            // Under the type's line the title has the block's whole width.
+            let gap = icon.left() - text.right();
+            assert_eq!(gap < 0.0, day == 1, "{text:?} {icon:?}");
+            assert!(day == 1 || gap < 12.0, "cut too early: {text:?} {icon:?}");
+        }
+    }
+}
+
+#[rstest]
+#[case::on_its_own(EntryLink::Standalone(None))]
+#[case::in_a_booking_still_to_come(link(9))]
+fn an_entry_without_a_known_booking_has_no_icon_and_says_no_status(
+    #[case] link: EntryLink,
+    #[values(CalendarMode::Week, CalendarMode::Month)] mode: CalendarMode,
+) {
+    let alone = CalendarEntry {
+        link,
+        ..in_booking(1, "10:00", "13:00", None)
+    };
+    let harness = calendar(mode, BookingStatus::Confirmed, vec![alone]).harness("de");
+
+    for status in BookingStatus::ALL {
+        assert_eq!(icons(&harness, status), []);
+    }
+    assert_eq!(shooting(&harness).0, "Shooting, 10:00–13:00, A");
+}
+
+/// The first lines of the blocks of "Shooting", in studio A on Monday beside `others` entries of studio B: what is left of
+/// the type or the title in the block's row.
+fn cut_lines(harness: &Harness<'static, Fixture>, text: &str) -> Vec<String> {
+    let rows = |shape| match shape {
+        egui::Shape::Text(shape) if shape.galley.text() == text => Some(shape.galley.rows[0].text()),
+        _ => None,
+    };
+    shapes(harness).into_iter().filter_map(rows).collect()
+}
+
+/// How many lanes Monday is split into: how narrow its blocks are, and what the first line shows there.
+#[rstest]
+#[case::wide(1, "Shooting", true)]
+#[case::too_narrow_for_both(3, "S…", false)]
+#[case::dots_alone(4, "…", true)]
+#[case::dots_alone_in_a_narrower_one(5, "…", true)]
+#[case::too_narrow_for_the_icon(6, "…", false)]
+fn in_a_block_too_narrow_for_both_the_text_wins_over_the_icon_and_the_icon_over_dots(
+    #[case] lanes: u128,
+    #[case] left: &str,
+    #[case] icon: bool,
+) {
+    let status = BookingStatus::Paid;
+    let week = |link| {
+        let mut entries = vec![CalendarEntry {
+            link,
+            ..in_booking(1, "10:00", "13:00", None)
+        }];
+        entries.extend((2..=lanes).map(|n| entry(n, 2, TODAY, "10:00", "13:00", "Other", None)));
+        calendar(CalendarMode::Week, status, entries).harness("de")
+    };
+    // Without a known booking a block shows its text, however little is left of it.
+    let unknown = week(link(9));
+    assert_eq!(cut_lines(&unknown, "Shooting"), [left]);
+    assert_eq!(icons(&unknown, status), []);
+
+    let harness = week(link(5));
+
+    let icons = icons(&harness, status);
+    assert_eq!(icons.len(), usize::from(icon));
+    let (name, block) = shooting(&harness);
+    assert!(name.ends_with(", Buchung bezahlt"));
+    let alone = icon && left == "…";
+    if alone {
+        let icon = icons[0].0;
+        assert!((icon.center().x - block.center().x).abs() < 0.5, "{icon:?} {block:?}");
+        assert!(
+            (icon.top() - block.top() - TEXT_PADDING.y).abs() < 0.5,
+            "{icon:?} {block:?}"
+        );
+        assert!(block.x_range().contains(icon.left()) && block.x_range().contains(icon.right()));
+    }
+    let lines = if alone { vec![] } else { vec![left.to_owned()] };
+    assert_eq!(cut_lines(&harness, "Shooting"), lines);
+    // "10:00–13:00" is one of "Other" in each of the other lanes too.
+    let times = painted(&harness, "10:00–13:00").into_iter();
+    let own = times.filter(|(rect, ..)| block.contains(rect.left_top())).count();
+    assert_eq!(own, usize::from(!alone), "the time");
+}
+
+/// The block is an hour tall at a zoom that makes it `room` points taller than the icon under the top padding needs.
+#[rstest]
+#[case::fits(0.5, true)]
+#[case::would_be_cut(-0.5, false)]
+fn a_block_too_low_for_the_icon_leaves_it_out(#[case] room: f32, #[case] shown: bool) {
+    let status = BookingStatus::Paid;
+    let week = |hours| {
+        let entries = vec![in_booking(1, "10:00", "11:00", None)];
+        let fixture = calendar(CalendarMode::Week, status, entries).span(hours);
+        // Low enough that the day's 24 hours need not be taller than the icon.
+        fixture.harness_sized("de", vec2(1000.0, 480.0))
+    };
+    let tall = week(6.0);
+    let body = tall.state().state.hour_height() * 6.0;
+    let hour_height = icons(&tall, status)[0].0.height() + TEXT_PADDING.y + room + 2.0 * crate::style::BLOCK_INSET;
+
+    let harness = week(body / hour_height);
+
+    let lacking = harness.state().state.hour_height() - hour_height;
+    assert!(lacking.abs() < 0.1, "setup: {lacking}");
+    assert_eq!(icons(&harness, status).len(), usize::from(shown));
+    assert_eq!(painted(&harness, "Shooting").len(), 1);
+}
+
+#[rstest]
+fn a_chip_shows_its_bookings_status_before_the_time_and_says_it(
+    #[values(
+        (BookingStatus::Requested, "Buchung angefragt"),
+        (BookingStatus::Confirmed, "Buchung bestätigt"),
+        (BookingStatus::Paid, "Buchung bezahlt"),
+        (BookingStatus::Done, "Buchung abgeschlossen")
+    )]
+    (status, said): (BookingStatus, &str),
+) {
+    let entries = vec![in_booking(1, "10:00", "13:00", Some(1))];
+    let harness = calendar(CalendarMode::Month, status, entries).harness("de");
+
+    let (name, chip) = shooting(&harness);
+    assert_eq!(name, format!("Shooting, 10:00–13:00, A, Event, {said}"));
+    let icons = icons(&harness, status);
+    let [(icon, color)] = icons[..] else {
+        panic!("{icons:?}")
+    };
+    let (text, text_color, _) = painted_one(&harness, "10:00 Shooting");
+    assert!(
+        (icon.left() - chip.left() - TEXT_PADDING.x).abs() < 0.5,
+        "{icon:?} {chip:?}"
+    );
+    assert!((icon.center().y - chip.center().y).abs() < 1.0, "{icon:?} {chip:?}");
+    assert!((text.left() - icon.right() - 4.0).abs() < 0.5, "{text:?} {icon:?}");
+    assert!(chip.contains_rect(text), "{text:?} out of {chip:?}");
+    assert_eq!(elided(&harness, "10:00 Shooting"), [false], "cut though it fits");
+    let mark = look_of(&harness, false, status).mark;
+    assert_eq!((color, text_color), (mark, mark));
+}
+
+#[rstest]
+#[case::a_character_is_left(308.0, "1…")]
+#[case::only_dots_are_left(233.0, "…")]
+fn a_chip_too_narrow_for_the_icon_and_a_character_shows_the_text_alone(#[case] window: f32, #[case] left: &str) {
+    let entries = vec![in_booking(1, "10:00", "13:00", None)];
+    let fixture = calendar(CalendarMode::Month, BookingStatus::Paid, entries);
+    let harness = fixture.harness_sized("de", vec2(window, 700.0));
+
+    assert_eq!(icons(&harness, BookingStatus::Paid), []);
+    assert_eq!(cut_lines(&harness, "10:00 Shooting"), [left]);
+}
+
+/// The outlines painted in `color`: their rects and widths.
+fn outlines(harness: &Harness<'static, Fixture>, color: Color32) -> Vec<(Rect, f32)> {
+    let outline = |shape| match shape {
+        egui::Shape::Rect(rect) if rect.stroke.color == color => Some((rect.rect, rect.stroke.width)),
+        _ => None,
+    };
+    shapes(harness).into_iter().filter_map(outline).collect()
+}
+
+#[rstest]
+fn an_entry_of_a_requested_booking_is_drawn_paler_with_an_outline_over_its_stripes(
+    #[values(CalendarMode::Week, CalendarMode::Month)] mode: CalendarMode,
+) {
+    let status = BookingStatus::Requested;
+    let harness = calendar(mode, status, vec![in_booking(1, "10:00", "13:00", Some(2))]).harness("de");
+
+    let (_, rect) = shooting(&harness);
+    let visuals = harness.ctx.global_style().visuals.clone();
+    let full = studio_colors::fill(StudioColor::Blue, visuals.dark_mode);
+    let pale = visuals.panel_fill.lerp_to_gamma(full, 0.45);
+    assert_eq!(filled_rects(&harness, pale), [rect]);
+    assert_eq!(outlines(&harness, full), [(rect, 1.5)]);
+    let stripe = stripe_color(pale, visuals.strong_text_color());
+    let shapes = shapes(&harness);
+    let last_stripe = shapes.iter().rposition(|shape| {
+        matches!(shape, egui::Shape::LineSegment { stroke, .. } if stroke.color == stripe && stroke.width == STRIPE_WIDTH)
+    });
+    let outline = shapes
+        .iter()
+        .position(|shape| matches!(shape, egui::Shape::Rect(rect) if rect.stroke.color == full));
+    assert!(last_stripe.is_some(), "no stripes");
+    assert!(last_stripe < outline, "the stripes cover the outline");
+}
+
+#[test]
+fn a_requested_bookings_entry_keeps_its_look_at_the_place_it_is_dragged_to() {
+    let status = BookingStatus::Requested;
+    let entries = vec![in_booking(1, "10:00", "12:00", None)];
+    let mut harness = calendar(CalendarMode::Week, status, entries).harness("de");
+    let full = studio_colors::fill(StudioColor::Blue, harness.ctx.global_style().visuals.dark_mode);
+    let (from, to) = (
+        point(&harness, "Mo 14.12.", "11:00"),
+        point(&harness, "Mo 14.12.", "15:00"),
+    );
+
+    press_and_move(&mut harness, from, to);
+
+    let preview = outlines(&harness, full);
+    assert_eq!(preview.len(), 1, "{preview:?}");
+    assert!(preview[0].0.contains(to), "{preview:?} not at {to:?}");
+}
+
+#[rstest]
+fn a_cancelled_bookings_entries_are_in_no_calendar(
+    #[values(CalendarMode::Day, CalendarMode::Week, CalendarMode::Month)] mode: CalendarMode,
+    #[values(Scope::Combined, Scope::Studio(id(1)))] scope: Scope,
+) {
+    // The list of entries still has it: the worker's next one, which leaves it out, is yet to come.
+    let other = entry(2, 1, TODAY, "14:00", "15:00", "Other", None);
+    let entries = vec![in_booking(1, "10:00", "13:00", None), other];
+    let harness = calendar(mode, BookingStatus::Cancelled, entries)
+        .scope(scope)
+        .harness("de");
+
+    harness.get_by_role_and_label(Role::Button, "Other, 14:00–15:00, A");
+    assert_eq!(harness.query_all_by_label_contains("Shooting").count(), 0);
+    if mode == CalendarMode::Month {
+        harness.get_by_role_and_label(Role::Button, "Montag, 14. Dezember 2026, 1 Termin");
+    }
+}
+
+#[rstest]
+#[case::its_own_page(5, 1)]
+#[case::another_bookings_page(6, 0)]
+fn a_cancelled_bookings_entries_are_in_the_calendar_of_its_own_page_only(#[case] page: u128, #[case] shown: usize) {
+    let entries = vec![in_booking(1, "10:00", "13:00", None)];
+    for mode in [CalendarMode::Day, CalendarMode::Month] {
+        let mut fixture = calendar(mode, BookingStatus::Cancelled, entries.clone());
+        fixture.booking = Some(BookingId(uuid::Uuid::from_u128(page)));
+        let harness = fixture.harness("de");
+
+        let found = harness.query_all_by_label_contains("Shooting, 10:00–13:00, A, Buchung storniert");
+        assert_eq!(found.count(), shown, "{mode:?}");
+    }
+}
+
+#[rstest]
+#[case::cancelled_elsewhere(None, false)]
+#[case::on_the_bookings_page(Some(5), true)]
+fn a_booking_cancelled_during_a_drag_ends_it(#[case] page: Option<u128>, #[case] drops: bool) {
+    let entries = vec![in_booking(1, "10:00", "12:00", None)];
+    let mut fixture = calendar(CalendarMode::Week, BookingStatus::Confirmed, entries);
+    fixture.booking = page.map(|n| BookingId(uuid::Uuid::from_u128(n)));
+    let mut harness = fixture.harness("de");
+    let (from, to) = (
+        point(&harness, "Mo 14.12.", "11:00"),
+        point(&harness, "Mo 14.12.", "15:00"),
+    );
+    press_and_move(&mut harness, from, to);
+    assert_eq!(painted(&harness, "14:00–16:00").len(), 1, "setup: no preview");
+
+    let cancelled = booked(5, 1, TODAY, BookingStatus::Cancelled, "", "");
+    harness.state_mut().directory.replace_bookings(vec![cancelled]);
+    harness.run();
+
+    assert_eq!(
+        painted(&harness, "14:00–16:00").len(),
+        usize::from(drops),
+        "the preview"
+    );
+    crate::test_support::pointer_button(&mut harness, to, false);
+    assert_eq!(
+        harness.state().actions.len(),
+        usize::from(drops),
+        "{:?}",
+        harness.state().actions
+    );
+}

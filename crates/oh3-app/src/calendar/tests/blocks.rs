@@ -140,7 +140,10 @@ pub(super) fn for_customers(fixture: Fixture) -> Fixture {
 fn a_block_without_a_title_shows_and_is_named_by_its_customer() {
     let harness = for_customers(Fixture::new()).harness("de");
 
-    for (name, text) in [("Anna, 10:00–13:00, A", "Anna"), ("Berta, 14:00–17:00, A", "Berta")] {
+    for (name, text) in [
+        ("Anna, 10:00–13:00, A", "Anna"),
+        ("Berta, 14:00–17:00, A, Buchung bestätigt", "Berta"),
+    ] {
         assert!(
             block(&harness, name).contains_rect(painted_one(&harness, text).0),
             "{name}"

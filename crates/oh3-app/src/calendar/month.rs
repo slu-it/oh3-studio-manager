@@ -1,16 +1,16 @@
 //! The month view: where its cells and chips go (pure geometry and ordering), and painting it.
 
+use std::sync::Arc;
+
 use egui::accesskit::Role;
-use egui::{Align2, Rect, Sense, TextStyle, TextWrapMode, WidgetInfo, WidgetText, pos2, vec2};
+use egui::{Align2, Galley, Rect, Sense, TextStyle, TextWrapMode, WidgetInfo, WidgetText, pos2, vec2};
 use jiff::civil::Date;
 use oh3_core::{CalendarEntry, CalendarView, EntryId, MonthWeeks, Studio, StudioId};
 use rust_i18n::t;
 
-use super::block;
-use super::day_blocks::studio_and_kind;
+use super::block::Place;
 use super::grid::{Column, column_entries};
-use super::{CalendarData, format};
-use crate::studio_colors::{self, contrast_mark};
+use super::{CalendarData, block, day_blocks, format};
 use crate::style::{
     BLOCK_CORNER, MONTH_CELL_PADDING, MONTH_CHIP_GAP, MONTH_CHIP_HEIGHT, MONTH_HEADER_HEIGHT, MONTH_NUMBER_CIRCLE,
     MONTH_NUMBER_ROW, keep_focus_in_view,
@@ -304,8 +304,8 @@ fn paint_number(ui: &egui::Ui, painter: &egui::Painter, date: Date, cell: Rect, 
     );
 }
 
-/// One entry's chip in `rect`: a button with the studio's colour, the stripes of a striped type, and "10:00 Title"
-/// in one row of small text. Returns the entry when it was clicked.
+/// One entry's chip in `rect`: a button in the entry's look, and the icon of its booking's status and "10:00 Title" in
+/// one row of small text. Returns the entry when it was clicked.
 fn chip(
     ui: &egui::Ui,
     rect: Rect,
@@ -314,7 +314,8 @@ fn chip(
     entry: &CalendarEntry,
     (start, end): (u16, u16),
 ) -> Option<EntryId> {
-    let (studio, kind) = studio_and_kind(grid.data, entry)?;
+    let (studio, kind) = day_blocks::studio_and_kind(grid.data, entry)?;
+    let status = day_blocks::status(grid.data, entry);
     let main = block::main_text(entry.details.title(), entry.link, grid.data.directory);
     let response = ui.interact(rect, ui.scope_id().with(("month chip", entry.id, date)), Sense::click());
     response.widget_info(|| {
@@ -323,28 +324,32 @@ fn chip(
             &format::time_span(start, end),
             studio.name.as_str(),
             kind.map(|kind| kind.name.as_str()),
+            status,
         );
         WidgetInfo::labeled(Role::Button, ui.is_enabled(), &label)
     });
     keep_focus_in_view(&response);
-    let fill = studio_colors::fill(studio.color, ui.visuals().dark_mode);
-    let mark = contrast_mark(fill);
+    let look = day_blocks::look(ui, grid.data, entry, studio, kind);
     let painter = ui.painter();
-    block::paint_fill(painter, rect, fill, kind.is_some_and(|kind| kind.striped));
+    look.paint(painter, rect);
     let text = chip_text(start, main);
     let inner = rect.shrink2(block::TEXT_PADDING);
-    let galley = WidgetText::from(text).into_galley(
-        ui,
-        Some(TextWrapMode::Truncate),
-        inner.width().max(0.0),
-        TextStyle::Small,
-    );
-    let at = pos2(inner.left(), rect.center().y - galley.size().y / 2.0);
-    painter
-        .with_clip_rect(rect.intersect(painter.clip_rect()))
-        .galley(at, galley, mark);
+    let painter = painter.with_clip_rect(rect.intersect(painter.clip_rect()));
+    // In the middle of the chip's height, starting at `left`.
+    let paint = |left: f32, galley: Arc<Galley>| {
+        painter.galley(pos2(left, rect.center().y - galley.size().y / 2.0), galley, look.mark);
+    };
+    let mut left = inner.left();
+    if let Some((icon, Place::Beside)) = block::status_icon(ui, status, inner.width(), &text, &TextStyle::Small) {
+        let room = block::room_of(&icon);
+        paint(left, icon);
+        left += room;
+    }
+    let room = (inner.right() - left).max(0.0);
+    let galley = WidgetText::from(text).into_galley(ui, Some(TextWrapMode::Truncate), room, TextStyle::Small);
+    paint(left, galley);
     if response.has_focus() {
-        painter.rect_stroke(
+        ui.painter().rect_stroke(
             rect,
             BLOCK_CORNER,
             ui.visuals().selection.stroke,

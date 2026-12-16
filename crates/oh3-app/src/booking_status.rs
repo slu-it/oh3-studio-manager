@@ -1,5 +1,5 @@
-//! How a booking's status looks: its icon and its name. The bookings page and the booking sheet use them, and so will
-//! the calendar's blocks (ADR 0014).
+//! How a booking's status looks: its icon and its name. The bookings page, the sheets and the calendar's blocks and chips
+//! use them (ADR 0014).
 
 use egui_phosphor::regular::{CHECK, CURRENCY_EUR, FLAG_CHECKERED, PROHIBIT, QUESTION};
 use oh3_core::BookingStatus;
@@ -28,6 +28,18 @@ pub(crate) fn name(status: BookingStatus) -> String {
     .into_owned()
 }
 
+/// The status of a booking as a screen reader says it for one of its entries: "booking confirmed".
+pub(crate) fn of_booking(status: BookingStatus) -> String {
+    match status {
+        BookingStatus::Requested => t!("booking.has_status.requested"),
+        BookingStatus::Confirmed => t!("booking.has_status.confirmed"),
+        BookingStatus::Paid => t!("booking.has_status.paid"),
+        BookingStatus::Done => t!("booking.has_status.done"),
+        BookingStatus::Cancelled => t!("booking.has_status.cancelled"),
+    }
+    .into_owned()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -41,6 +53,23 @@ mod tests {
     #[case::cancelled(BookingStatus::Cancelled, PROHIBIT)]
     fn each_status_has_its_icon(#[case] status: BookingStatus, #[case] icon: &str) {
         assert_eq!(glyph(status), icon);
+    }
+
+    #[rstest]
+    fn an_entry_says_the_status_of_its_booking_in_both_languages(
+        #[values(
+            BookingStatus::Requested,
+            BookingStatus::Confirmed,
+            BookingStatus::Paid,
+            BookingStatus::Done,
+            BookingStatus::Cancelled
+        )]
+        status: BookingStatus,
+    ) {
+        for (locale, booking) in [("de", "Buchung"), ("en", "booking")] {
+            rust_i18n::set_locale(locale);
+            assert_eq!(of_booking(status), format!("{booking} {}", name(status).to_lowercase()));
+        }
     }
 
     #[rstest]

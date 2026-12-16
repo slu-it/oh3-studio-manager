@@ -2,9 +2,9 @@
 //! moves or resizes an entry.
 
 use egui::{Color32, CursorIcon, Pos2, Rect, Response, TextStyle, WidgetText, style::ScrollAnimation, vec2};
-use oh3_core::{CalendarEntry, EntryId, EntryType, Studio, lanes};
+use oh3_core::{BookingStatus, CalendarEntry, EntryId, EntryType, Studio, lanes};
 
-use super::block::{self, Block, TEXT_PADDING};
+use super::block::{self, Block, Look, TEXT_PADDING};
 use super::drag::{self, Drag, End, Gesture, Part, Press, Pressed, Target};
 use super::grid::{Grid, column_entries};
 use super::{CalendarAction, CalendarData, format};
@@ -48,8 +48,8 @@ pub(super) fn blocks(
                 .block_rect(column_rect, start, end, placement.lane, placement.lanes);
             let block = Block {
                 rect: rect.translate(origin.to_vec2()),
-                fill: studio_colors::fill(studio.color, ui.visuals().dark_mode),
-                striped: kind.is_some_and(|kind| kind.striped),
+                look: look(ui, grid.data, entry, studio, kind),
+                status: status(grid.data, entry),
                 kind: kind.map(|kind| kind.name.as_str()),
                 main: block::main_text(entry.details.title(), entry.link, grid.data.directory),
                 time: format::time_span(start, end),
@@ -92,6 +92,24 @@ pub(super) fn studio_and_kind<'a>(
         .kind
         .and_then(|kind| data.entry_types.iter().find(|known| known.id == kind));
     Some((studio, kind))
+}
+
+/// The status of the booking `entry` is part of; `None` for an entry on its own and while the app does not know the
+/// booking.
+pub(super) fn status(data: &CalendarData<'_>, entry: &CalendarEntry) -> Option<BookingStatus> {
+    data.directory.booking_of(entry.link).map(|booking| booking.status)
+}
+
+/// How `entry`, of `studio` and of the type `kind`, looks.
+pub(super) fn look(
+    ui: &egui::Ui,
+    data: &CalendarData<'_>,
+    entry: &CalendarEntry,
+    studio: &Studio,
+    kind: Option<&EntryType>,
+) -> Look {
+    let striped = kind.is_some_and(|kind| kind.striped);
+    Look::new(studio.color, striped, status(data, entry), ui.visuals())
 }
 
 /// Scrolls a block that has just gained keyboard focus into view below the header row and right of the time axis,
@@ -200,7 +218,7 @@ pub(super) fn follow(ui: &egui::Ui, grid: &Grid<'_>, origin: Pos2, press: &mut P
 }
 
 /// Paints what `drag` stands for with the pointer at `pos` (on the screen) and returns it with the entry dragged, if
-/// it is no selection; `None` when its entry, studio or column is gone.
+/// it is no selection; `None` when its entry, studio or column is gone, or its booking was cancelled.
 fn show_target<'a>(
     ui: &egui::Ui,
     grid: &Grid<'a>,
@@ -219,10 +237,12 @@ fn show_target<'a>(
         .translate(origin.to_vec2());
     let (entry, tag) = if let Some(id) = drag.entry() {
         let entry = grid.data.entries.iter().find(|entry| entry.id == id)?;
+        if !grid.data.shows(entry) {
+            return None;
+        }
         let (studio, kind) = studio_and_kind(grid.data, entry)?;
-        let fill = studio_colors::fill(studio.color, ui.visuals().dark_mode);
-        block::paint_fill(ui.painter(), rect, fill, kind.is_some_and(|kind| kind.striped));
-        (Some(entry), fill)
+        look(ui, grid.data, entry, studio, kind).paint(ui.painter(), rect);
+        (Some(entry), studio_colors::fill(studio.color, ui.visuals().dark_mode))
     } else {
         ui.painter()
             .rect_filled(rect, BLOCK_CORNER, selection_fill(ui.visuals()));

@@ -215,6 +215,14 @@ paid = { de = "Bezahlt", en = "Paid" }
 done = { de = "Abgeschlossen", en = "Done" }
 cancelled = { de = "Storniert", en = "Cancelled" }
 
+# The end of the accessible name of a booking's entry in the calendar: "Shooting, 10:00–12:00, Studio A, booking confirmed".
+[booking.has_status]
+requested = { de = "Buchung angefragt", en = "booking requested" }
+confirmed = { de = "Buchung bestätigt", en = "booking confirmed" }
+paid = { de = "Buchung bezahlt", en = "booking paid" }
+done = { de = "Buchung abgeschlossen", en = "booking done" }
+cancelled = { de = "Buchung storniert", en = "booking cancelled" }
+
 # The names of the studio colours (ADR 0012): the swatches' accessible names.
 [color]
 red = { de = "Rot", en = "Red" }

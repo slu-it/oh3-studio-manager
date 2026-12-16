@@ -466,7 +466,7 @@ fn a_chip_without_a_title_shows_and_is_named_by_its_customer() {
 
     for (name, text) in [
         ("Anna, 10:00–13:00, A", "10:00 Anna"),
-        ("Berta, 14:00–17:00, A", "14:00 Berta"),
+        ("Berta, 14:00–17:00, A, Buchung bestätigt", "14:00 Berta"),
     ] {
         let chip = rect_of(&harness, Role::Button, name);
         assert!(chip.contains_rect(painted_one(&harness, text).0), "{name}");

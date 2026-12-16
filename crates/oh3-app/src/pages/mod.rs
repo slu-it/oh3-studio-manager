@@ -64,6 +64,7 @@ impl<'a> PageContext<'a> {
             entries: self.entries,
             directory: self.directory,
             hidden: None,
+            booking: None,
         }
     }
 }
