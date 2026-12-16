@@ -441,6 +441,8 @@ impl BookingSheet {
                 .labelled_by(label.id)
             })
             .inner;
+        // After the note's own area, so the fields' area scrolls.
+        keep_focus_in_view(&field);
         self.touch(Field::Note, field.changed());
         let shown = self.shows(Field::Note);
         fields::error_line(ui, Field::Note.error(errors).filter(|_| shown).map(fields::field_error));

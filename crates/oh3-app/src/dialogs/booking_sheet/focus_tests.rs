@@ -6,6 +6,7 @@
 )]
 
 use super::tests::*;
+use super::warning_tests::crowded;
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable};
@@ -20,11 +21,14 @@ fn short_sheet() -> Harness<'static, Fixture> {
     harness
 }
 
-/// The rows the fields show: between the heading and the buttons.
+/// The rows the fields show: between the heading and the overlap warning, or the buttons without one.
 fn visible_band(harness: &Harness<'static, Fixture>) -> (f32, f32) {
     let heading = harness.get_by_role_and_label(Role::Label, "Neuer Termin").rect();
-    let save = harness.get_by_role_and_label(Role::Button, "Speichern").rect();
-    (heading.bottom(), save.top())
+    let below = harness.query_by_label("Überschneidet sich mit:").map_or_else(
+        || harness.get_by_role_and_label(Role::Button, "Speichern").rect(),
+        |warning| warning.rect(),
+    );
+    (heading.bottom(), below.top())
 }
 
 fn focused_rect(harness: &Harness<'static, Fixture>) -> Option<egui::Rect> {
@@ -44,9 +48,11 @@ fn the_focused_title_is_in_view_when_the_sheet_opens_in_a_short_window() {
     );
 }
 
-#[test]
-fn tab_never_lands_on_a_control_outside_the_visible_fields() {
-    let mut harness = short_sheet();
+/// With the warning the next text field is wholly hidden, and egui scrolls to the cursor only of a field that shows.
+#[rstest::rstest]
+#[case::without_a_warning(short_sheet())]
+#[case::with_an_overlap_warning(crowded(WINDOW, 1))]
+fn tab_never_lands_on_a_control_outside_the_visible_fields(#[case] mut harness: Harness<'static, Fixture>) {
     let mut roles = std::collections::HashSet::new();
 
     for step in 1..=16 {
@@ -59,7 +65,9 @@ fn tab_never_lands_on_a_control_outside_the_visible_fields() {
                 .query_by(|node| node.is_focused())
                 .map(|node| node.accesskit_node().role()),
         );
-        let footer = rect.top() >= bottom;
+        // The buttons by their row, not as anything below the fields: that would also pass a hidden field.
+        let buttons = harness.get_by_role_and_label(Role::Button, "Speichern").rect().top();
+        let footer = (rect.top() - buttons).abs() < 1.0;
         assert!(
             footer || (rect.top() >= top && rect.bottom() <= bottom),
             "Tab {step}: {rect:?} outside {top}..{bottom}"

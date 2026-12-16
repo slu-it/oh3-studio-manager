@@ -39,6 +39,8 @@ pub(super) fn text_line(
         // The short window shows the fields from their top: bring the focused one into view.
         field.scroll_to_me(None);
     }
+    // egui scrolls to the cursor only of a field that shows at least in part.
+    keep_focus_in_view(&field);
     field
 }
 

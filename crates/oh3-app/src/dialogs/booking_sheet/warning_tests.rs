@@ -11,7 +11,7 @@ const WINDOW: egui::Vec2 = egui::vec2(800.0, 500.0);
 
 /// The sheet of a new booking at 12:00 to 13:00 in a window of `size`, with `count` bookings of the same hour in
 /// studio A with a title of 100 characters each.
-fn crowded(size: egui::Vec2, count: u128) -> Harness<'static, Fixture> {
+pub(super) fn crowded(size: egui::Vec2, count: u128) -> Harness<'static, Fixture> {
     let bookings = (1..=count)
         .map(|n| booking(n + 10, 1, "12:00", "13:00", &"x".repeat(100)))
         .collect();
