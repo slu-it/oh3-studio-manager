@@ -5,10 +5,12 @@ deleting, which archives (ADR 0014). A sheet picks a customer with the customer 
 then). Customers are never erased: past bookings and entries keep the name.
 
 ## Behaviour
-- **Sidebar and page:** the row "Kunden"/"Customers" sits between the Overview and Studios, has no chevron and no
+- **Sidebar and page:** the row "Kunden"/"Customers" sits between Bookings and Studios, has no chevron and no
   submenu; opening it collapses any open one (`navigation.md`). The page starts with the header "Kunden"/"Customers" and
   its action "Neuer Kunde"/"New customer" (plus icon and text; the accessible name is the text). Below it the search
   field, below that the table.
+- **Shared with Bookings:** the "new" button and the keys are in `pages/table_page.rs`; the search field's clear button
+  and the "Keine Treffer" text are the strings `table.search_clear` and `table.no_match` (`bookings.md`).
 - **Search field** (`widgets/search_field.rs`): full width, a magnifier at its left, the hint "Name, Telefon oder E-Mail
   suchen"/"Search name, phone or email" while empty, and, while it has text, an ✕ at its right end named "Suche
   leeren"/"Clear search" that clears it and keeps the focus in the field. Escape in the field clears the text and stays;

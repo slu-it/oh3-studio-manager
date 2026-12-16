@@ -3,6 +3,20 @@
 Checks and decisions only the user can do (macOS, packaging, signing, real hardware). Newest section first.
 Tick a box when done, or write a note under the item; notes become bug reports for the next round.
 
+## 2026-12-16 — Bookings page, booking sheet, delete (customers and bookings round, P7)
+
+- [ ] The Bookings page on the Mac at 1200 × 800 and at 800 × 500, German and English, both themes: the sidebar row between
+      Overview and Customers; the controls row (period control, status dropdown; in a narrow window the dropdown wraps
+      below the control); the table's six columns (status as an icon alone under its centred title, its name as hover
+      text; date never cut; "Änne Özdemir" and long studio names at 1200 × 800), which drop first (People, Title,
+      Entries) at a narrow width; cancelled rows weak.
+- [ ] The status dropdown's open list: all five statuses with icons, whole inside the window, in the sheet as well.
+- [ ] The booking sheet: field order, the hint under the date while a booking with entries changes its day, the error
+      under the customer for a deleted one, Delete left of Cancel, the stacked customer sheet and delete dialog.
+- [ ] Keys: Cmd+N on the page, Cmd+F; Enter in People and Title saves, in the Note it adds a line; Escape per layer.
+- [ ] VoiceOver: the rows ("Bestätigt, Mi., 16.12.2026, Anna Weber, …"), the status dropdown, the pencil and bin names.
+- [ ] Leave the page open past midnight: the Upcoming list moves on by itself.
+
 ## 2026-12-16 — Customer picker, customer names in the calendar (customers and bookings round, P6)
 
 - [ ] The entry sheet on the Mac at 1200 × 800, German and English, both themes: the field "Kunde" between the times and the

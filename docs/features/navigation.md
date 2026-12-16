@@ -6,11 +6,12 @@
   the rows overflow and never covers a chevron) and the open page (right, 24 pt margin left and right, 20 pt top
   and bottom). With a failed startup only the error screen shows
   (`main-window.md`).
-- Sidebar entries, top to bottom: "Übersicht"/"Overview", "Kunden"/"Customers", "Studios",
+- Sidebar entries, top to bottom: "Übersicht"/"Overview", "Buchungen"/"Bookings", "Kunden"/"Customers", "Studios",
   "Einstellungen"/"Configuration". Top-level rows are 48 pt tall.
 - **Accordion:** at most one submenu is open.
-  - Clicking a top-level label opens its page and expands its submenu, collapsing the other. Overview and Customers have
-    no submenu and no chevron; clicking either collapses any open one (`Page::Customers` belongs to no section).
+  - Clicking a top-level label opens its page and expands its submenu, collapsing the other. Overview, Bookings and Customers
+    have no submenu and no chevron; clicking any collapses any open one (`Page::Bookings` and `Page::Customers` belong to no
+    section).
   - Studios and Configuration have a chevron at the right end (own 48 × 48 hit area). It only toggles the submenu
     (opening it collapses the other) and never changes the page. It points right when collapsed, down when expanded;
     its accessible name is "Studios aufklappen"/"Expand Studios", "… zuklappen"/"Collapse …".
@@ -28,8 +29,9 @@
   Rows highlight on hover; AccessKit sees each row as a button with its selected state.
 - **Pages:** each starts with a header: the title (28 pt, wraps) on the left, page actions right-aligned (a studio's
   page: Edit and Delete). Overview: "Übersicht"/"Overview", then the calendar of all studios (`calendar.md`). Studios:
-  "Studios" (the list of all studios with open, edit, delete and add, `studios.md`). Customers:
-  "Kunden"/"Customers" with "Neuer Kunde"/"New customer" (the search field and the table, `customers.md`). Studio
+  "Studios" (the list of all studios with open, edit, delete and add, `studios.md`). Bookings:
+  "Buchungen"/"Bookings" with "Neue Buchung"/"New booking" (the controls, the search field and the table, `bookings.md`).
+  Customers: "Kunden"/"Customers" with "Neuer Kunde"/"New customer" (the search field and the table, `customers.md`). Studio
   detail: the studio's name, after a dot in its colour, then the studio's calendar (`calendar.md`); both calendars share
   their date; each keeps its own mode and zoom.
   Configuration: "Einstellungen"/"Configuration" (its tab control switches between the tabs, `configuration.md`).

@@ -34,6 +34,9 @@
 - Columns: `Width::Fixed` for texts of a known length (date, phone), `Width::Share` for names and the like. A width holds
   the cells' padding, 8 pt on each side. The table never scrolls sideways: in a narrow window the column with the highest
   `rank` is dropped first, the later one on a tie. Rank 0, what tells the rows apart, is never dropped.
+- A cell may be an icon alone (`Cell` with an icon and no text): it stands in the middle of its cell, its `name` is its
+  hover text, and a column marked `centered` puts its title (and caret) in the middle too. A column of such cells is
+  `Fixed` to its title's width with the padding and the caret.
 - Each table has its own `id`: its scroll position is kept by it while another page is shown. A new order or a new
   `listing` starts at the top. `listing` is `list_row::hashed` of everything that picks the records: search text, filters,
   period. When only the number of rows changes (a record was added or deleted), the position stays.
