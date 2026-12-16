@@ -6,7 +6,7 @@ use crate::test_support::studio;
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable};
-use oh3_core::StudioColor;
+use oh3_core::{EntryDraft, StudioColor};
 
 pub(super) struct Fixture {
     pub(super) dialogs: Dialogs,

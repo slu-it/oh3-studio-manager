@@ -8,6 +8,7 @@ use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable};
 use jiff::civil::date;
+use oh3_core::Customer;
 use rstest::rstest;
 
 const TITLE: &str = "Kunde löschen?";

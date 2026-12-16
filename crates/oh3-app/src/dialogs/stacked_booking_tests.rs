@@ -12,7 +12,7 @@ use crate::test_support::{booked, click_button, customer, customer_id, press};
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable};
-use oh3_core::{BookingStatus, EntryLink};
+use oh3_core::{BookingStatus, Customer, EntryLink};
 use rstest::rstest;
 
 pub(super) const ADD: &str = "Neue Buchung …";
