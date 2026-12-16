@@ -195,6 +195,28 @@ pub(crate) fn filled_rects<S>(harness: &Harness<'static, S>, fill: egui::Color32
     filled(harness, fill).into_iter().map(|(rect, _)| rect).collect()
 }
 
+/// The opacity the text `text` was painted with in the last frame: the largest alpha of its glyphs' vertices (egui
+/// scales the colours of what a disabled `Ui` paints).
+pub(crate) fn opacity_of<S>(harness: &Harness<'static, S>, text: &str) -> f32 {
+    let shapes: Vec<_> = harness
+        .output()
+        .shapes
+        .iter()
+        .filter_map(|clipped| match &clipped.shape {
+            egui::Shape::Text(shape) if shape.galley.text() == text => shape
+                .galley
+                .rows
+                .iter()
+                .flat_map(|row| row.row.visuals.mesh.vertices.iter().map(|vertex| vertex.color.a()))
+                .max()
+                .map(|alpha| f32::from(alpha) / 255.0),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(shapes.len(), 1, "{text:?} painted {shapes:?}");
+    shapes[0]
+}
+
 /// Clicks the only button labelled `label` (anywhere in the window) and runs a frame.
 pub(crate) fn click_button<S>(harness: &mut Harness<'static, S>, label: &str) {
     harness.get_by_role_and_label(Role::Button, label).click();

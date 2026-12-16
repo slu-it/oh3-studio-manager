@@ -2,6 +2,8 @@
 //! errors from [`CustomerDetails::parse`] and for an email another customer has, a warning (not an error) for similar
 //! customers, and Delete when editing.
 
+#[cfg(test)]
+mod guard_tests;
 mod ids;
 mod logic;
 #[cfg(test)]

@@ -82,3 +82,6 @@ fn clear_button(ui: &Ui, id: Id, field: &Response, label: &str) -> bool {
     }
     response.clicked()
 }
+
+#[cfg(test)]
+mod tests;

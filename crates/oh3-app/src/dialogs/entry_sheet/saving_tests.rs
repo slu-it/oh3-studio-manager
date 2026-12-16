@@ -7,7 +7,7 @@ use super::flow_tests::{edit_sheet, is_open, save_of, sent};
 use super::tests::*;
 use super::warning_tests::crowded;
 use crate::store::{Failure, FailureKind, SaveId, SavedId};
-use crate::test_support::{click_button, press, save_is_disabled};
+use crate::test_support::{click_button, opacity_of, press, save_is_disabled};
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable};
@@ -314,28 +314,6 @@ fn an_idle_sheet_asks_for_no_repaint() {
     let delay = harness.output().viewport_output[&egui::ViewportId::ROOT].repaint_delay;
 
     assert_eq!(delay, std::time::Duration::MAX);
-}
-
-/// The opacity the text `text` was painted with in the last frame: the largest alpha of its glyphs' vertices (egui
-/// scales the colours of what a disabled `Ui` paints).
-fn opacity_of(harness: &Harness<'static, Fixture>, text: &str) -> f32 {
-    let shapes: Vec<_> = harness
-        .output()
-        .shapes
-        .iter()
-        .filter_map(|clipped| match &clipped.shape {
-            egui::Shape::Text(shape) if shape.galley.text() == text => shape
-                .galley
-                .rows
-                .iter()
-                .flat_map(|row| row.row.visuals.mesh.vertices.iter().map(|vertex| vertex.color.a()))
-                .max()
-                .map(|alpha| f32::from(alpha) / 255.0),
-            _ => None,
-        })
-        .collect();
-    assert_eq!(shapes.len(), 1, "{text:?} painted {shapes:?}");
-    shapes[0]
 }
 
 #[test]
