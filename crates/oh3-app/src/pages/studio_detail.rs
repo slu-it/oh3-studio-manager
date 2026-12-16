@@ -11,10 +11,10 @@ pub(crate) fn show(ui: &mut egui::Ui, studio: &Studio, dialogs: &mut Dialogs) {
     super::header(ui, studio.name.as_str(), Some(dot), |ui| {
         // Right to left: the first button added is the rightmost.
         let error = crate::style::destructive(ui.visuals());
-        if super::action(ui, TRASH, &t!("action.delete"), Some(error)) {
+        if super::action(ui, TRASH, &t!("action.delete"), Some(error)).clicked() {
             dialogs.ask_delete(studio);
         }
-        if super::action(ui, PENCIL_SIMPLE, &t!("action.edit"), None) {
+        if super::action(ui, PENCIL_SIMPLE, &t!("action.edit"), None).clicked() {
             dialogs.open_edit(studio);
         }
     });

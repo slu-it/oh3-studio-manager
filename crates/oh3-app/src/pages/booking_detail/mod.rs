@@ -3,8 +3,9 @@
 
 mod entries;
 mod facts;
+mod link;
 
-use egui::{Rect, ScrollArea, Ui, UiBuilder, vec2};
+use egui::{Popup, Rect, ScrollArea, Ui, UiBuilder, vec2};
 use oh3_core::{Booking, BookingId, Page};
 use rust_i18n::t;
 
@@ -24,6 +25,8 @@ pub(crate) fn show(ui: &mut Ui, cx: &mut PageContext<'_>, id: BookingId) {
         return;
     };
     let booking = &summary.booking;
+    // A click beside an open list closes it and is none on the day view under it. Read before that closes the list.
+    let list_open = Popup::is_any_open(ui.ctx());
     let room = ui.available_height();
     // A solid scroll bar takes its own room right of the page; egui's default floating one lies over the day view's.
     let floating = std::mem::replace(&mut ui.spacing_mut().scroll, egui::style::ScrollStyle::solid());
@@ -39,6 +42,9 @@ pub(crate) fn show(ui: &mut Ui, cx: &mut PageContext<'_>, id: BookingId) {
         let asked = entries::show(ui, cx, summary);
         let left = room - (ui.cursor().top() - top);
         let mut shown = day_view(ui, cx, booking, left);
+        if list_open {
+            shown.action = None;
+        }
         match asked {
             Some(Asked::NewEntry) => shown.action = Some(CalendarAction::NewEntry),
             Some(Asked::Calendar) => {

@@ -13,7 +13,7 @@ mod table_page;
 use egui::accesskit::Role;
 use egui_phosphor::regular::CARET_LEFT;
 use jiff::Timestamp;
-use oh3_core::{CalendarEntry, EntryType, EntryTypeId, Navigation, Page, Studio, StudioId};
+use oh3_core::{BookingId, CalendarEntry, EntryId, EntryType, EntryTypeId, Navigation, Page, Studio, StudioId};
 use rust_i18n::t;
 
 use crate::app::calendar_wiring::Calendars;
@@ -22,6 +22,13 @@ use crate::calendar::{self, CalendarData, CalendarOutput};
 use crate::dialogs::Dialogs;
 use crate::settings::Settings;
 use crate::style::MIN_TOUCH;
+
+/// What the user changed on a booking's page without a sheet; the app sends it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum BookingChange {
+    /// This standalone entry becomes part of the booking, for whose customer it is then.
+    Link(EntryId, BookingId),
+}
 
 /// What the pages read and change; the app builds it every frame. Pages that need more get a field here.
 #[derive(Debug)]
@@ -32,6 +39,8 @@ pub(crate) struct PageContext<'a> {
     pub(crate) entry_types: &'a [EntryType],
     /// The entries of the current watch.
     pub(crate) entries: &'a [CalendarEntry],
+    /// Whether `entries` are the worker's answer for the ranges shown: until then none does not mean that there are none.
+    pub(crate) entries_known: bool,
     /// The entries of the watched booking, whatever its status.
     pub(crate) booking_entries: &'a [CalendarEntry],
     /// All customers and bookings, found by id.
@@ -49,6 +58,8 @@ pub(crate) struct PageContext<'a> {
     /// Set by the Configuration page's entry types tab when the user dropped a type in a new place: the new order of
     /// all entry type ids.
     pub(crate) reordered_types: Option<Vec<EntryTypeId>>,
+    /// Set by a booking's page when the user changed something without a sheet.
+    pub(crate) booking_change: Option<BookingChange>,
     /// What the Bookings page keeps while another page is shown.
     pub(crate) bookings: &'a mut bookings::BookingsState,
     /// What the Customers page keeps while another page is shown.
@@ -133,16 +144,16 @@ pub(crate) fn header(ui: &mut egui::Ui, title: &str, dot: Option<egui::Color32>,
     ui.add_space(ui.spacing().item_spacing.y);
 }
 
-/// A button of a page with an icon before its text (in `color` when given); returns whether it was clicked. The accessible
-/// name is the text alone.
-pub(crate) fn action(ui: &mut egui::Ui, icon: &str, text: &str, color: Option<egui::Color32>) -> bool {
+/// A button of a page with an icon before its text (in `color` when given); the accessible name is the text
+/// alone.
+pub(crate) fn action(ui: &mut egui::Ui, icon: &str, text: &str, color: Option<egui::Color32>) -> egui::Response {
     let mut label = egui::RichText::new(format!("{icon} {text}"));
     if let Some(color) = color {
         label = label.color(color);
     }
     let response = ui.add(egui::Button::new(label).min_size(egui::vec2(0.0, MIN_TOUCH)));
     response.widget_info(|| egui::WidgetInfo::labeled(Role::Button, ui.is_enabled(), text));
-    response.clicked()
+    response
 }
 
 /// The button "‹ `page`" above the title of a record's page, which leads back to the page `page` lists the records on;

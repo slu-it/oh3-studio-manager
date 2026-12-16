@@ -12,9 +12,10 @@ use jiff::civil::Date;
 use oh3_core::{BookingSummary, CalendarEntry, Studio, clip_to_day, local};
 use rust_i18n::t;
 
+use super::link;
 use crate::app::booking_entries::entries_linked_to;
 use crate::calendar::format;
-use crate::pages::{PageContext, action, table_page};
+use crate::pages::{BookingChange, PageContext, action, table_page};
 use crate::studio_colors;
 use crate::style::{CALENDAR_DOT, FILTER_CHIP_GAP, FILTER_CHIP_PADDING, MIN_TOUCH, keep_focus_in_view};
 
@@ -49,7 +50,9 @@ pub(super) fn show(ui: &mut Ui, cx: &mut PageContext<'_>, summary: &BookingSumma
         if table_page::new_button(ui, !cx.studios.is_empty(), &t!("calendar.new_entry")) {
             asked = Some(Asked::NewEntry);
         }
-        if action(ui, CALENDAR_BLANK, &t!("booking.show_in_calendar"), None) {
+        cx.booking_change =
+            link::button(ui, cx, &summary.booking).map(|id| BookingChange::Link(id, summary.booking.id));
+        if action(ui, CALENDAR_BLANK, &t!("booking.show_in_calendar"), None).clicked() {
             asked = Some(Asked::Calendar);
         }
     });

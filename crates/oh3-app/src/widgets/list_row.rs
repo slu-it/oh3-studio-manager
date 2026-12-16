@@ -134,6 +134,24 @@ pub(crate) fn chosen_fill(ui: &egui::Ui, rect: Rect) -> Color32 {
     selection.stroke.color
 }
 
+/// `text` and, unless it is empty, the `small` one below it, each with its colour, centred on the height of `rect` and cut
+/// with "…" where they do not fit.
+pub(crate) fn two_lines(ui: &egui::Ui, rect: Rect, text: (&str, Color32), small: (&str, Color32)) {
+    let width = rect.width() - 2.0 * TEXT_INDENT;
+    let lines = [(text, TextStyle::Button), (small, TextStyle::Small)].map(|((text, color), style)| {
+        let galley = WidgetText::from(text).into_galley(ui, Some(TextWrapMode::Truncate), width, style);
+        (galley, color)
+    });
+    let shown = if small.0.is_empty() { 1 } else { 2 };
+    let height: f32 = lines[..shown].iter().map(|(galley, _)| galley.size().y).sum();
+    let mut top = rect.center().y - height / 2.0;
+    for (galley, color) in lines.into_iter().take(shown) {
+        let next = top + galley.size().y;
+        ui.painter().galley(pos2(rect.left() + TEXT_INDENT, top), galley, color);
+        top = next;
+    }
+}
+
 /// The last row of a list, over `row`, that adds something: a button with a plus and `text` in the accent colour, or
 /// filled when it is the one Enter takes (`chosen`).
 pub(crate) fn add_row(ui: &egui::Ui, id: Id, row: Rect, text: &str, chosen: bool) -> Response {

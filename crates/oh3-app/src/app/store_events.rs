@@ -22,6 +22,7 @@ impl OH3App {
                 StoreEvent::Entries(watch, entries) => {
                     if watch.same_ranges(&self.watch) {
                         self.entries = entries;
+                        self.entries_known = true;
                     }
                 }
                 StoreEvent::EntryCount(of, count) => self.entry_count = Some((of, count)),
@@ -125,6 +126,6 @@ impl OH3App {
 }
 
 /// The failure of a save whose worker is not running.
-fn gone() -> Failure {
+pub(super) fn gone() -> Failure {
     Failure::new(FailureKind::Save, "the storage worker is not running")
 }

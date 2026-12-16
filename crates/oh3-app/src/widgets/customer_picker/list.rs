@@ -7,15 +7,12 @@ use egui::accesskit::Role;
 use egui::containers::scroll_area::{ScrollBarVisibility, State as ScrollState};
 use egui::style::ScrollStyle;
 use egui::{Align, Layout, RichText, StrokeKind, pos2, vec2};
-use egui::{
-    Color32, EventFilter, Id, IdSalt, Rangef, Rect, Sense, TextStyle, TextWrapMode, Ui, UiBuilder, WidgetInfo,
-    WidgetText,
-};
+use egui::{EventFilter, Id, IdSalt, Rangef, Rect, Sense, Ui, UiBuilder, WidgetInfo};
 use oh3_core::{Customer, CustomerId};
 use rust_i18n::t;
 
 use crate::style::{HIGHLIGHT_CORNER, HIGHLIGHT_INSET, MIN_TOUCH};
-use crate::widgets::list_row::{TEXT_INDENT, as_f32, chosen_fill, highlight};
+use crate::widgets::list_row::{TEXT_INDENT, as_f32, chosen_fill, highlight, two_lines};
 
 /// The most rows in view; the others are scrolled to.
 const MAX_ROWS: usize = 6;
@@ -204,7 +201,7 @@ impl List<'_> {
                 let color = ui.style().interact(&response).text_color();
                 (color, ui.visuals().weak_text_color())
             };
-            paint_lines(ui, rect, (&name, color), (contact, weak));
+            two_lines(ui, rect, (&name, color), (contact, weak));
         }
         response.clicked()
     }
@@ -236,24 +233,6 @@ fn visible(shown: Rangef, rows: usize) -> Range<usize> {
         (shown.max / MIN_TOUCH).ceil() as usize,
     );
     first..end.min(rows)
-}
-
-/// `name` and, unless it is empty, the small `contact` below it, each with its colour, centred on the height of `rect`
-/// and cut with "…" where they do not fit.
-fn paint_lines(ui: &Ui, rect: Rect, name: (&str, Color32), contact: (&str, Color32)) {
-    let width = rect.width() - 2.0 * TEXT_INDENT;
-    let lines = [(name, TextStyle::Button), (contact, TextStyle::Small)].map(|((text, color), style)| {
-        let galley = WidgetText::from(text).into_galley(ui, Some(TextWrapMode::Truncate), width, style);
-        (galley, color)
-    });
-    let shown = if contact.0.is_empty() { 1 } else { 2 };
-    let height: f32 = lines[..shown].iter().map(|(galley, _)| galley.size().y).sum();
-    let mut top = rect.center().y - height / 2.0;
-    for (galley, color) in lines.into_iter().take(shown) {
-        let next = top + galley.size().y;
-        ui.painter().galley(pos2(rect.left() + TEXT_INDENT, top), galley, color);
-        top = next;
-    }
 }
 
 #[cfg(test)]

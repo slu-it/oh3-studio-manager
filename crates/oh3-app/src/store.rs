@@ -25,13 +25,6 @@ pub(crate) struct SaveId(pub(crate) u64);
 
 /// A change the UI asks the worker to make.
 #[derive(Debug, Clone, PartialEq)]
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "the booking sheet and the pages of bookings, which send the booking commands, follow"
-    )
-)]
 pub(crate) enum StoreCommand {
     Add(StudioName, StudioColor),
     /// Sets the name and the colour of a studio together.

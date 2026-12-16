@@ -33,6 +33,8 @@ pub(crate) struct OH3App {
     /// answered. Whose entry it is, its link says, never the list that holds it: an edit that changes the link stays in
     /// the lists the entry was in until the worker answers.
     entries: Vec<CalendarEntry>,
+    /// Whether `entries` are the worker's answer for the calendar's range of the current watch.
+    entries_known: bool,
     /// The entries of the watched booking, whatever its status; empty until the worker has answered. Apart from
     /// `entries`, which the calendars draw: a cancelled booking's entries are only here. Whoever draws the watched
     /// booking's entries takes them from both lists by their link (`booking_entries::entries_linked_to`).
@@ -120,6 +122,7 @@ impl OH3App {
             entry_types: Vec::new(),
             directory: Directory::default(),
             entries: Vec::new(),
+            entries_known: false,
             booking_entries: Vec::new(),
             watch: Watch::default(),
             unsaved: None,
@@ -187,6 +190,7 @@ impl OH3App {
         if watch != self.watch {
             if watch.calendar != self.watch.calendar {
                 self.entries.clear();
+                self.entries_known = false;
             }
             if watch.booking != self.watch.booking {
                 self.booking_entries.clear();
@@ -226,7 +230,7 @@ impl OH3App {
                         sidebar::show(ui, &mut self.navigation, &self.studios, &mut self.dialogs);
                     });
                 let before = self.settings;
-                let (reordered, reordered_types, shown) = egui::CentralPanel::default()
+                let (reordered, reordered_types, booking_change, shown) = egui::CentralPanel::default()
                     .frame(egui::Frame::central_panel(ui.style()).inner_margin(style::CONTENT_MARGIN))
                     .show(ui, |ui| {
                         if let Some(failure) = &self.last_error
@@ -238,6 +242,7 @@ impl OH3App {
                             studios: &self.studios,
                             entry_types: &self.entry_types,
                             entries: &self.entries,
+                            entries_known: self.entries_known,
                             booking_entries: &self.booking_entries,
                             directory: &self.directory,
                             navigation: &mut self.navigation,
@@ -245,6 +250,7 @@ impl OH3App {
                             dialogs: &mut self.dialogs,
                             reordered: None,
                             reordered_types: None,
+                            booking_change: None,
                             bookings: &mut self.bookings_state,
                             customers: &mut self.customers_state,
                             calendars: &mut self.calendars,
@@ -252,7 +258,7 @@ impl OH3App {
                             calendar_output: None,
                         };
                         pages::show(ui, &mut cx);
-                        (cx.reordered, cx.reordered_types, cx.calendar_output)
+                        (cx.reordered, cx.reordered_types, cx.booking_change, cx.calendar_output)
                     })
                     .inner;
                 if let Some(order) = reordered {
@@ -260,6 +266,9 @@ impl OH3App {
                 }
                 if let Some(order) = reordered_types {
                     self.reorder_types(order);
+                }
+                if let Some(change) = booking_change {
+                    self.change_booking(change);
                 }
                 self.calendar_shown(shown);
                 self.apply_settings_change(ui.ctx(), before);
@@ -350,6 +359,7 @@ impl eframe::App for OH3App {
     }
 }
 
+mod booking_changes;
 pub(crate) mod booking_entries;
 pub(crate) mod calendar_wiring;
 pub(crate) mod directory;

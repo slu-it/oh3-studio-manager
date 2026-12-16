@@ -2,7 +2,7 @@
 
 use crate::app::OH3App;
 use crate::settings::Settings;
-use crate::store::{FakeWorker, Store, StoreEvent, Watch};
+use crate::store::{FakeWorker, Store, StoreCommand, StoreEvent, Watch};
 use crate::test_support::{
     booked, booking_id, click_sidebar, coloured, customer, entry_id, heading, id, kind, quarter, sidebar_button,
     type_id, with_entry,
@@ -22,6 +22,7 @@ use rstest::rstest;
 
 mod entries;
 mod facts;
+mod link;
 mod navigation;
 
 /// The default window.

@@ -194,6 +194,12 @@ people = { de = "Personen", en = "People" }
 entries = { de = "Termine", en = "Entries" }
 no_entries = { de = "Noch keine Termine", en = "No entries yet" }
 # On the booking's page, after its entries.
+link_entry = { de = "Termin zuordnen", en = "Link entry" }
+# The list that button opens: what it says without an entry to link, or while the day's entries are not known; under an entry
+# of another customer than the booking's, whom it loses.
+link_none = { de = "Keine freien Termine an diesem Tag", en = "No unassigned entries on this day" }
+link_unknown = { de = "Die Termine des Tages sind noch nicht geladen", en = "The day's entries are not loaded yet" }
+link_so_far = { de = "bisher %{name}", en = "so far %{name}" }
 show_in_calendar = { de = "Im Kalender zeigen", en = "Show in calendar" }
 # What the table says when there are no rows (with a search text or a status, `table.no_match` is said instead).
 empty_upcoming = { de = "Keine anstehenden Buchungen", en = "No upcoming bookings" }
