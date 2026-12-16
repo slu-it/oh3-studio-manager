@@ -11,7 +11,7 @@ use egui_kittest::kittest::{NodeT as _, Queryable};
 use oh3_core::Customer;
 
 /// A window wide enough for all three columns.
-const WIDE: egui::Vec2 = vec2(1280.0, 800.0);
+pub(super) const WIDE: egui::Vec2 = vec2(1280.0, 800.0);
 
 pub(super) const ANNA: &str = "Anna Weber, anna@example.com, 0170 111";
 pub(super) const BERT: &str = "Bert Braun, bert@example.org";
@@ -73,7 +73,7 @@ pub(super) fn shown(harness: &Harness<'static, OH3App>, labels: &[&str]) -> Vec<
 /// All five rows' names, to ask which of them show.
 pub(super) const ALL: [&str; 5] = [ANNA, BERT, CLEO, AERZTE, GONE];
 
-fn search<'h>(harness: &'h Harness<'static, OH3App>) -> egui_kittest::Node<'h> {
+pub(super) fn search<'h>(harness: &'h Harness<'static, OH3App>) -> egui_kittest::Node<'h> {
     harness.get_by_role(Role::TextInput)
 }
 
@@ -93,7 +93,7 @@ fn hint(harness: &Harness<'static, OH3App>) -> Option<String> {
     search(harness).accesskit_node().placeholder().map(str::to_owned)
 }
 
-fn has_text(harness: &Harness<'static, OH3App>, text: &str) -> bool {
+pub(super) fn has_text(harness: &Harness<'static, OH3App>, text: &str) -> bool {
     harness.query_by_label(text).is_some()
 }
 

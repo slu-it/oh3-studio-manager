@@ -14,6 +14,7 @@ const TITLE: &str = "Kunde löschen?";
 const TEXT: &str =
     "„Anna Weber“ wird aus der Kundenliste entfernt. Bisherige Buchungen und Termine behalten den Namen.";
 const BLOCKED_TITLE: &str = "Kunde kann nicht gelöscht werden";
+const CHECK_FAILED: &str = "Es konnte nicht geprüft werden, ob der Kunde noch Buchungen hat.";
 
 fn anna() -> Customer {
     customer(7, "Anna Weber", "", "")
@@ -80,22 +81,42 @@ fn a_customer_with_nothing_upcoming_is_archived_with_todays_date_and_now() {
     assert!(!has(&harness, TITLE), "still open");
 }
 
-#[rstest]
-#[case::nothing_upcoming(false)]
-#[case::the_check_failed(true)]
-fn the_buttons_do_not_move_when_the_answer_or_the_failure_arrives(#[case] failed: bool) {
+#[test]
+fn the_buttons_do_not_move_when_the_answer_frees_the_customer() {
     let mut harness = asking("de");
     let before = button(&harness, "Löschen").map(|node| node.rect());
     assert!(before.is_some(), "setup");
 
-    if failed {
-        harness.state_mut().dialogs.check_failed();
-        harness.run();
-    } else {
-        answer(&mut harness, 7, 0, 0);
-    }
+    answer(&mut harness, 7, 0, 0);
 
     assert_eq!(button(&harness, "Löschen").map(|node| node.rect()), before);
+}
+
+/// The space between the text `text` and the dialog's buttons.
+fn gap_below(harness: &Harness<'static, Fixture>, text: &str) -> f32 {
+    button(harness, "Löschen").unwrap().rect().top() - harness.get_by_label(text).rect().bottom()
+}
+
+#[test]
+fn no_line_is_reserved_between_the_text_and_the_buttons_before_or_after_a_failed_check() {
+    let entry = harness("de", |d| {
+        d.ask_delete_entry(entry_sheet::DeleteRequest {
+            id: oh3_core::EntryId(uuid::Uuid::from_u128(1)),
+            label: "Shooting".to_owned(),
+            date: date(2026, 12, 14),
+        });
+    });
+    let plain = gap_below(
+        &entry,
+        "„Shooting“ am Montag, 14. Dezember 2026 wird endgültig gelöscht.",
+    );
+
+    let mut harness = asking("de");
+    assert!((gap_below(&harness, TEXT) - plain).abs() < 0.5, "waiting");
+    harness.state_mut().dialogs.check_failed();
+    harness.run();
+
+    assert!((gap_below(&harness, CHECK_FAILED) - plain).abs() < 0.5, "failed");
 }
 
 #[test]
@@ -190,15 +211,13 @@ fn an_answer_for_another_customer_is_ignored() {
 }
 
 #[test]
-fn a_failed_check_says_so_and_leaves_only_cancel_as_the_way_out() {
+fn a_failed_check_says_so_instead_of_the_text_and_leaves_only_cancel_as_the_way_out() {
     let mut harness = asking("de");
     harness.state_mut().dialogs.check_failed();
     harness.run();
 
-    assert!(has(
-        &harness,
-        "Konnte nicht geprüft werden, ob der Kunde noch Buchungen hat."
-    ));
+    assert!(has(&harness, TITLE) && has(&harness, CHECK_FAILED));
+    assert!(!has(&harness, TEXT), "says that the customer will be removed");
     assert_eq!(
         (enabled(&harness, "Löschen"), enabled(&harness, "Abbrechen")),
         (false, true)
@@ -230,10 +249,18 @@ fn an_answer_that_comes_after_the_failure_decides() {
     answer(&mut harness, 7, 0, 0);
 
     assert!(enabled(&harness, "Löschen"));
-    assert!(!has(
-        &harness,
-        "Konnte nicht geprüft werden, ob der Kunde noch Buchungen hat."
-    ));
+    assert!(!has(&harness, CHECK_FAILED));
+}
+
+#[test]
+fn a_failure_from_before_the_question_was_sent_is_not_the_dialogs() {
+    let harness = harness("de", |d| {
+        d.ask_delete_customer(&anna());
+        d.check_failed();
+    });
+
+    assert!(has(&harness, TEXT), "still waiting");
+    assert!(!has(&harness, CHECK_FAILED));
 }
 
 #[test]
@@ -243,8 +270,5 @@ fn a_failure_without_a_customer_dialog_changes_nothing() {
     harness.state_mut().dialogs.check_failed();
     harness.run();
 
-    assert!(!has(
-        &harness,
-        "Konnte nicht geprüft werden, ob der Kunde noch Buchungen hat."
-    ));
+    assert!(!has(&harness, CHECK_FAILED));
 }

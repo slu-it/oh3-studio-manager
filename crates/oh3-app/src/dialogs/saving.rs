@@ -167,18 +167,6 @@ pub(super) fn answer(sheet: &mut Option<impl WaitingSheet>, result: Result<Saved
     }
 }
 
-/// The stand-in for a second sheet in tests ([`super::Dialogs`]): nothing but its save.
-#[cfg(test)]
-impl WaitingSheet for SaveState {
-    fn saving(&self) -> &SaveState {
-        self
-    }
-
-    fn saving_mut(&mut self) -> &mut SaveState {
-        self
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

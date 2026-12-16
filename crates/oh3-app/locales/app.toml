@@ -131,6 +131,17 @@ edit_label = { de = "%{name} bearbeiten", en = "Edit %{name}" }
 delete_label = { de = "%{name} löschen", en = "Delete %{name}" }
 delete_title = { de = "Kunde löschen?", en = "Delete customer?" }
 delete_text = { de = "„%{name}“ wird aus der Kundenliste entfernt. Bisherige Buchungen und Termine behalten den Namen.", en = "\"%{name}\" will be removed from the customer list. Past bookings and entries keep the name." }
+# The sheet.
+new_title = { de = "Neuer Kunde", en = "New customer" }
+edit_title = { de = "Kunde bearbeiten", en = "Edit customer" }
+notes = { de = "Notizen", en = "Notes" }
+error_name = { de = "Bitte einen Namen eingeben", en = "Please enter a name" }
+# Under the email field when another customer has the address; %{name} is that customer.
+email_taken = { de = "Diese E-Mail-Adresse hat schon %{name}", en = "%{name} already has this email address" }
+# The warning above the buttons while other customers share the name or the phone number.
+similar = { de = "Ähnliche Kunden:", en = "Similar customers:" }
+# Above the buttons when the save failed; the technical text follows below it.
+save_failed = { de = "Der Kunde konnte nicht gespeichert werden.", en = "The customer could not be saved." }
 # The delete dialog when the customer still has bookings or entries from today on: %{items} is the list below.
 blocked_title = { de = "Kunde kann nicht gelöscht werden", en = "Customer cannot be deleted" }
 blocked_text = { de = "„%{name}“ hat ab heute noch %{items}.", en = "\"%{name}\" still has %{items} from today on." }
@@ -140,7 +151,7 @@ items_entries_one = { de = "1 Termin", en = "1 entry" }
 items_entries_many = { de = "%{count} Termine", en = "%{count} entries" }
 items_and = { de = " und ", en = " and " }
 # The delete dialog when the worker could not say whether the customer still has bookings.
-check_failed = { de = "Konnte nicht geprüft werden, ob der Kunde noch Buchungen hat.", en = "Could not check whether the customer still has bookings." }
+check_failed = { de = "Es konnte nicht geprüft werden, ob der Kunde noch Buchungen hat.", en = "Could not check whether the customer still has bookings." }
 
 # The names of the studio colours (ADR 0012): the swatches' accessible names.
 [color]

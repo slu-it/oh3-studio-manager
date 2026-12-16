@@ -32,6 +32,14 @@ impl Directory {
 }
 
 impl Directory {
+    /// A directory of `customers` and no bookings (view tests).
+    #[cfg(test)]
+    pub(crate) fn of_customers(customers: Vec<Customer>) -> Self {
+        let mut directory = Self::default();
+        directory.set_customers(customers);
+        directory
+    }
+
     /// All customers as the worker sent them, the archived ones included and flagged.
     pub(crate) fn customers(&self) -> &[Customer] {
         &self.customers

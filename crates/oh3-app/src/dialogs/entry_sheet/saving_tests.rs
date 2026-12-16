@@ -131,21 +131,21 @@ fn the_answer_closes_the_sheet() {
 #[test]
 fn with_two_sheets_waiting_an_answer_reaches_only_the_one_that_waits_for_it() {
     let mut harness = saving_sheet();
-    let second = harness.state_mut().dialogs.open_stand_in(0.0);
+    let second = harness.state_mut().dialogs.open_waiting_customer(0.0);
     assert_eq!(second, SaveId(2), "setup: numbered on from the first sheet's attempt");
 
     answer(&mut harness, 2, Err(refused()));
 
     assert!(!has_text(&harness, FAILED), "the entry sheet shows another's failure");
-    assert_eq!(harness.state().dialogs.stand_in_failure(), Some(&refused()));
+    assert_eq!(harness.state().dialogs.customer_sheet_failure(), Some(&refused()));
     let pending: Vec<SaveId> = harness.state().dialogs.pending_saves().collect();
     assert_eq!(pending, [SaveId(1)]);
 
     answer(&mut harness, 1, Ok(crate::test_support::saved_entry()));
 
-    assert!(!is_open(&harness));
+    assert!(!has_text(&harness, "Neuer Termin"), "the entry sheet is still open");
     assert_eq!(
-        harness.state().dialogs.stand_in_failure(),
+        harness.state().dialogs.customer_sheet_failure(),
         Some(&refused()),
         "the other sheet closed too"
     );

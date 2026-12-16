@@ -1,7 +1,9 @@
-//! The delete confirmation of a studio, an entry type or an entry: names what is lost and how many entries it
-//! concerns, and Cancel is the default (`docs/safety.md`).
+//! The delete confirmation of a studio, an entry type, an entry or a customer: names what is lost and how many entries
+//! it concerns, and Cancel is the default (`docs/safety.md`). A customer is archived, and only after the worker said that
+//! nothing is upcoming for them (ADR 0014).
 
 use egui::{Id, Modal, RichText, vec2};
+use jiff::civil::Date;
 use oh3_core::{CustomerId, EntryId, EntryType, Studio};
 use oh3_storage::Upcoming;
 use rust_i18n::t;
@@ -36,7 +38,7 @@ pub(super) enum Target {
 
 impl Target {
     /// What to count the entries of; an entry has nothing to count.
-    pub(super) fn of(&self) -> Option<CountOf> {
+    fn of(&self) -> Option<CountOf> {
         match self {
             Self::Studio(studio) => Some(CountOf::Studio(studio.id)),
             Self::Type(kind) => Some(CountOf::Type(kind.id)),
@@ -44,9 +46,9 @@ impl Target {
         }
     }
 
-    fn title(&self, blocked: Option<Upcoming>) -> String {
+    fn title(&self, phase: Option<Phase>) -> String {
         match self {
-            Self::Customer { .. } if blocked.is_some() => t!("customer.blocked_title"),
+            Self::Customer { .. } if let Some(Phase::Blocked(_)) = phase => t!("customer.blocked_title"),
             Self::Studio(_) => t!("studio.delete_title"),
             Self::Type(_) => t!("type.delete_title"),
             Self::Entry { .. } => t!("entry.delete_title"),
@@ -55,11 +57,12 @@ impl Target {
         .into_owned()
     }
 
-    fn text(&self, blocked: Option<Upcoming>) -> String {
+    fn text(&self, phase: Option<Phase>) -> String {
         match self {
-            Self::Customer { name, .. } if let Some(upcoming) = blocked => {
+            Self::Customer { name, .. } if let Some(Phase::Blocked(upcoming)) = phase => {
                 t!("customer.blocked_text", name = name, items = items(upcoming))
             }
+            Self::Customer { .. } if phase == Some(Phase::Failed) => t!("customer.check_failed"),
             Self::Studio(studio) => t!("studio.delete_text", name = studio.name.as_str()),
             Self::Type(kind) => t!("type.delete_text", name = kind.name.as_str()),
             Self::Entry { label, date, .. } => t!("entry.delete_text", label = label, date = date),
@@ -124,59 +127,98 @@ fn items(upcoming: Upcoming) -> String {
         .join(&t!("customer.items_and"))
 }
 
+/// Where the dialog's question to the worker is: how many entries the target has, or what is upcoming for it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Question {
+    /// Not sent, so whatever answer the app has is an older one.
+    Open,
+    Sent,
+    /// The worker could not answer.
+    Failed,
+}
+
 /// An open confirmation to delete `target`.
 #[derive(Debug)]
 pub(super) struct ConfirmDelete {
     target: Target,
-    /// Set when the worker could not check a customer's upcoming items: the dialog stops waiting for the answer.
-    check_failed: bool,
+    question: Question,
 }
 
 impl ConfirmDelete {
     pub(super) fn new(target: Target) -> Self {
         Self {
             target,
-            check_failed: false,
+            question: Question::Open,
         }
     }
 
-    /// Where the check of the customer stands, given what the app last heard; `None` for another target.
-    fn phase(&self, known: &Known<'_>) -> Option<Phase> {
+    /// Whether the question to the worker is still to be sent.
+    pub(super) fn asks(&self) -> bool {
+        self.question == Question::Open
+    }
+
+    /// The question to send to the worker, once, if the target has one. From now on an answer counts.
+    pub(super) fn ask(&mut self, today: Date) -> Option<StoreCommand> {
+        if !self.asks() {
+            return None;
+        }
+        self.question = Question::Sent;
+        match &self.target {
+            Target::Customer { id, .. } => Some(StoreCommand::CheckCustomer(*id, today)),
+            target => target.of().map(StoreCommand::CountEntries),
+        }
+    }
+
+    /// The app's last answer, unless it is from before this dialog's question was sent.
+    fn own<T>(&self, answer: Option<T>) -> Option<T> {
+        answer.filter(|_| !self.asks())
+    }
+
+    /// Where the check of the customer stands, given what the app last heard (`upcoming`); `None` for another target.
+    fn phase(&self, upcoming: Option<(CustomerId, Upcoming)>) -> Option<Phase> {
         let Target::Customer { id, .. } = &self.target else {
             return None;
         };
-        let answer = known.customer_upcoming.filter(|(answered, _)| answered == id);
+        let answer = self.own(upcoming).filter(|(answered, _)| answered == id);
         Some(match answer {
             Some((_, upcoming)) if upcoming.bookings + upcoming.entries > 0 => Phase::Blocked(upcoming),
             Some(_) => Phase::Free,
-            None if self.check_failed => Phase::Failed,
+            None if self.question == Question::Failed => Phase::Failed,
             None => Phase::Checking,
         })
     }
 
-    /// The worker could not check the customer's upcoming items.
+    /// Whether the dialog cannot go on before the worker answers, given what the app last heard (`upcoming`).
+    pub(super) fn waits(&self, upcoming: Option<(CustomerId, Upcoming)>) -> bool {
+        self.phase(upcoming) == Some(Phase::Checking)
+    }
+
+    /// The worker could not answer. A failure from before the question was sent is another one's.
     pub(super) fn check_failed(&mut self) {
-        self.check_failed = true;
+        if self.question == Question::Sent {
+            self.question = Question::Failed;
+        }
     }
 
-    pub(super) fn of(&self) -> Option<CountOf> {
-        self.target.of()
+    /// The number of entries the app last counted (`count`) if it answers this dialog's question.
+    fn counted(&self, count: Option<(CountOf, u64)>) -> Option<u64> {
+        let of = self.target.of()?;
+        self.own(count)
+            .filter(|(counted, _)| *counted == of)
+            .map(|(_, count)| count)
     }
 
-    /// Draws the dialog; `count` is the number of entries the app last counted for this target, if it has.
-    pub(super) fn show(&mut self, ctx: &egui::Context, count: Option<u64>, known: &Known<'_>) -> Step {
+    /// Draws the dialog; `count` is the app's last entry count.
+    pub(super) fn show(&mut self, ctx: &egui::Context, count: Option<(CountOf, u64)>, known: &Known<'_>) -> Step {
         let frame = egui::Frame::popup(&ctx.global_style()).inner_margin(PADDING);
-        let phase = self.phase(known);
+        let count = self.counted(count);
+        let phase = self.phase(known.customer_upcoming);
         let mut step = Step::Open;
         let response = Modal::new(Id::unique("confirm_delete")).frame(frame).show(ctx, |ui| {
             ui.set_width(WIDTH - 2.0 * PADDING);
-            let blocked = match phase {
-                Some(Phase::Blocked(upcoming)) => Some(upcoming),
-                _ => None,
-            };
-            ui.label(RichText::new(self.target.title(blocked)).heading().strong());
-            ui.label(self.target.text(blocked));
-            if blocked.is_some() {
+            ui.label(RichText::new(self.target.title(phase)).heading().strong());
+            ui.label(self.target.text(phase));
+            if matches!(phase, Some(Phase::Blocked(_))) {
                 ui.add_space(ui.spacing().item_spacing.y);
                 // The only answer: Enter and Escape press it too.
                 let close = Choice::new(t!("action.close"), Look::Emphasised);
@@ -186,16 +228,12 @@ impl ConfirmDelete {
                 return;
             }
             // The line's height is reserved until it arrives (or for good when there is none), so the buttons do not
-            // move; an entry has no such line. A customer's line is the failure to check, which may wrap.
-            let failed = t!("customer.check_failed");
-            if phase == Some(Phase::Failed) {
-                ui.label(&*failed);
-            } else if let Some(line) = count.and_then(|count| self.target.count_line(count)) {
+            // move; an entry and a customer have no such line.
+            if let Some(line) = count.and_then(|count| self.target.count_line(count)) {
                 ui.label(line);
-            } else if self.target.of().is_some() || phase.is_some() {
-                let reserve = if phase.is_some() { &*failed } else { " " };
+            } else if self.target.of().is_some() {
                 let blank =
-                    egui::WidgetText::from(reserve).into_galley(ui, None, ui.available_width(), egui::TextStyle::Body);
+                    egui::WidgetText::from(" ").into_galley(ui, None, ui.available_width(), egui::TextStyle::Body);
                 ui.allocate_space(vec2(0.0, blank.size().y));
             }
             ui.add_space(ui.spacing().item_spacing.y);

@@ -125,7 +125,7 @@ type Opener = fn(&mut Dialogs, &Studio, &EntryType);
 #[test]
 fn dialogs_are_open_from_the_moment_any_sheet_or_dialog_is_asked_for() {
     let kind = crate::test_support::kind(1, "Event", false);
-    let openers: [(&str, Opener); 9] = [
+    let openers: [(&str, Opener); 11] = [
         ("new studio sheet", |d, _, _| d.open_new()),
         ("edit studio sheet", |d, studio, _| d.open_edit(studio)),
         ("new type sheet", |d, _, _| d.open_new_type()),
@@ -140,6 +140,10 @@ fn dialogs_are_open_from_the_moment_any_sheet_or_dialog_is_asked_for() {
         }),
         ("edit entry sheet", |d, _, _| {
             d.open_edit_entry(&entry_sheet::tests::entry(1, 1, "10:00", "11:00", "Shooting"));
+        }),
+        ("new customer sheet", |d, _, _| d.open_new_customer()),
+        ("edit customer sheet", |d, _, _| {
+            d.open_edit_customer(&crate::test_support::customer(1, "Anna", "", ""));
         }),
         ("delete customer dialog", |d, _, _| {
             d.ask_delete_customer(&crate::test_support::customer(1, "Anna", "", ""));

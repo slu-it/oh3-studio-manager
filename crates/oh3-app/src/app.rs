@@ -15,8 +15,8 @@ use crate::store::{CountOf, Failure, SaveId, Store, StoreCommand, Watch};
 use crate::widgets::banner;
 use crate::{pages, sidebar, style};
 
-/// How often the window looks again while a save waits, to notice a worker that ended without a word.
-const SAVE_POLL: std::time::Duration = std::time::Duration::from_secs(1);
+/// How often the window looks again while a save or a check waits, to notice a worker that ended without a word.
+const ANSWER_POLL: std::time::Duration = std::time::Duration::from_secs(1);
 
 /// The application: holds the storage worker's handle and what it last confirmed (studios, entry types, customers,
 /// bookings and the watched entries), and draws the main window.
@@ -281,11 +281,9 @@ impl OH3App {
 
     /// Draws the open sheet or dialog over the window and sends what the user confirmed.
     fn show_dialogs(&mut self, ctx: &egui::Context) {
-        self.fail_saves_of_a_gone_worker();
-        if self.dialogs.counting() {
+        self.fail_what_waits_for_a_gone_worker();
+        if self.dialogs.asking() {
             self.entry_count = None;
-        }
-        if self.dialogs.checking() {
             self.customer_upcoming = None;
         }
         let mut commands = Vec::new();
@@ -305,9 +303,9 @@ impl OH3App {
         for command in commands {
             self.send_from_dialogs(command);
         }
-        if self.dialogs.pending_saves().next().is_some() {
+        if self.dialogs.pending_saves().next().is_some() || self.dialogs.waits_for_check(self.customer_upcoming) {
             // A worker that panics calls no `notify`, so nothing would wake the window to see it is gone.
-            ctx.request_repaint_after(SAVE_POLL);
+            ctx.request_repaint_after(ANSWER_POLL);
         }
         self.watch_sheet_day();
     }

@@ -50,8 +50,9 @@ impl OH3App {
     }
 
     /// Sends what a sheet or dialog confirmed. A save of an edited entry shows its values at once, keeping the entry it
-    /// replaced; a command that cannot be queued fails the save it carries.
+    /// replaced; a command that cannot be queued fails the save it carries, or the check of a customer it asks for.
     pub(super) fn send_from_dialogs(&mut self, command: StoreCommand) {
+        let check = matches!(command, StoreCommand::CheckCustomer(..));
         let save = match &command {
             StoreCommand::SaveEntry { save, .. }
             | StoreCommand::SaveCustomer { save, .. }
@@ -67,10 +68,14 @@ impl OH3App {
             self.keep_unsaved(*save, *id);
             self.show_update(*id, entry);
         }
-        if !self.send(command)
-            && let Some(save) = save
-        {
+        if self.send(command) {
+            return;
+        }
+        if let Some(save) = save {
             self.saved(save, Err(gone()));
+        }
+        if check {
+            self.dialogs.check_failed();
         }
     }
 
@@ -99,9 +104,9 @@ impl OH3App {
         self.dialogs.saved(save, result);
     }
 
-    /// Fails every pending save when the worker has ended. Called after the frame's events: an answer that came just
-    /// before the worker ended has closed its sheet already.
-    pub(super) fn fail_saves_of_a_gone_worker(&mut self) {
+    /// Fails every pending save and a delete dialog's check when the worker has ended. Called after the frame's events: an
+    /// answer that came just before the worker ended has closed its sheet already, and the dialog has its answer.
+    pub(super) fn fail_what_waits_for_a_gone_worker(&mut self) {
         let gone_worker = match &self.state {
             State::Ready(store) => store.worker_gone(),
             State::Failed(_) => true,
@@ -113,6 +118,7 @@ impl OH3App {
         for save in pending {
             self.saved(save, Err(gone()));
         }
+        self.dialogs.check_failed();
     }
 }
 

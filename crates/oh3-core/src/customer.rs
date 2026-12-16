@@ -149,16 +149,18 @@ pub fn email_owner<'a>(email: &str, except: Option<CustomerId>, customers: &'a [
     others(except, customers).find(|customer| customer.details.email.to_lowercase() == email)
 }
 
-/// The customers who may be the same person as `details`: the same name ignoring case, or the same digits in the phone
-/// number (a country code is not resolved: "+49 170 1" and "0170 1" differ). Archived ones and `except` (the customer
-/// being edited) are left out.
+/// The customers who may be the same person as one named `name` with the number `phone` (both cleaned as
+/// [`CustomerDetails::parse`] does): the same name ignoring case, or the same digits in the phone number (a country code is
+/// not resolved: "+49 170 1" and "0170 1" differ). An empty name or phone is like nobody's. Archived ones and `except`
+/// (the customer being edited) are left out.
 pub fn similar<'a>(
-    details: &CustomerDetails,
+    name: &str,
+    phone: &str,
     except: Option<CustomerId>,
     customers: &'a [Customer],
 ) -> Vec<&'a Customer> {
-    let name = details.name.to_lowercase();
-    let phone = digits(&details.phone);
+    let name = name.to_lowercase();
+    let phone = digits(phone);
     let same_phone = |other: &Customer| !phone.is_empty() && digits(&other.details.phone) == phone;
     others(except, customers)
         .filter(|customer| customer.details.name.to_lowercase() == name || same_phone(customer))

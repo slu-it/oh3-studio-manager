@@ -1,11 +1,14 @@
 //! The Customers page: a search field over a sortable table of the customers.
 
 use egui::Id;
+use egui::accesskit::Role;
+use egui_phosphor::regular::PLUS;
 use oh3_core::Customer;
 use rust_i18n::t;
 
 use crate::app::directory::Directory;
 use crate::dialogs::Dialogs;
+use crate::style::MIN_TOUCH;
 use crate::widgets::list_row::{RowAction, hashed};
 use crate::widgets::search_field;
 use crate::widgets::table::{self, Cell, Direction, RowLabels, Sort, Table, Width};
@@ -81,13 +84,32 @@ fn columns() -> [table::Column<Column>; 3] {
     ]
 }
 
+/// The "New customer" button; returns whether it was clicked. Its accessible name is the text alone.
+fn new_button(ui: &mut egui::Ui) -> bool {
+    let text = t!("customer.new");
+    let button = egui::Button::new(format!("{PLUS} {text}"))
+        .wrap_mode(egui::TextWrapMode::Extend)
+        .min_size(egui::vec2(MIN_TOUCH, MIN_TOUCH));
+    let response = ui.add(button);
+    response.widget_info(|| egui::WidgetInfo::labeled(Role::Button, response.enabled(), &*text));
+    response.clicked()
+}
+
 /// Draws the page.
 pub(crate) fn show(ui: &mut egui::Ui, state: &mut CustomersState, directory: &Directory, dialogs: &mut Dialogs) {
-    super::header(ui, &t!("nav.customers"), None, |_| {});
-    let CustomersState { query, sort, cache } = state;
-    if ui.input_mut(|input| input.consume_key(egui::Modifiers::COMMAND, egui::Key::F)) {
+    // The keys belong to the sheet or dialog or popup that is open.
+    let keys = !dialogs.is_open() && !egui::Popup::is_any_open(ui.ctx());
+    let mut new_customer = keys && ui.input_mut(|input| input.consume_key(egui::Modifiers::COMMAND, egui::Key::N));
+    if keys && ui.input_mut(|input| input.consume_key(egui::Modifiers::COMMAND, egui::Key::F)) {
         ui.memory_mut(|memory| memory.request_focus(search_id()));
     }
+    super::header(ui, &t!("nav.customers"), None, |ui| {
+        new_customer |= new_button(ui);
+    });
+    if new_customer {
+        dialogs.open_new_customer();
+    }
+    let CustomersState { query, sort, cache } = state;
     search_field::show(
         ui,
         search_id(),
@@ -132,10 +154,15 @@ pub(crate) fn show(ui: &mut egui::Ui, state: &mut CustomersState, directory: &Di
     if let Some(next) = outcome.sort {
         *sort = next;
     }
-    if let Some((row, RowAction::Delete)) = outcome.action {
-        dialogs.ask_delete_customer(customer(row));
+    match outcome.action {
+        // Until the customer's page exists (P10), a click on a row opens the edit sheet.
+        Some((row, RowAction::Open | RowAction::Edit)) => dialogs.open_edit_customer(customer(row)),
+        Some((row, RowAction::Delete)) => dialogs.ask_delete_customer(customer(row)),
+        None => {}
     }
 }
 
+#[cfg(test)]
+mod actions_tests;
 #[cfg(test)]
 mod tests;

@@ -164,3 +164,46 @@ fn opening_a_delete_dialog_forgets_the_last_count_until_its_own_arrives() {
     harness.run();
     harness.get_by_label("Seine 6 Termine werden mit gelöscht.");
 }
+
+#[rstest::rstest]
+#[case::studio(&["Studios"], "A löschen", "Studio löschen?", CountOf::Studio(id(1)))]
+#[case::entry_type(
+    &["Einstellungen", "Terminarten"],
+    "Event löschen",
+    "Terminart löschen?",
+    CountOf::Type(crate::test_support::type_id(1))
+)]
+fn the_enter_that_opens_a_delete_dialog_leaves_it_open_without_an_older_count(
+    #[case] page: &[&str],
+    #[case] trash: &str,
+    #[case] title: &str,
+    #[case] of: CountOf,
+) {
+    use crate::test_support::{click, has, kind, studio};
+    let (mut harness, worker) = crate::test_support::harness_with("de", vec![studio(1, "A")]);
+    worker.emit(StoreEvent::EntryTypes(vec![kind(1, "Event", false)]));
+    worker.emit(StoreEvent::EntryCount(of, 5));
+    harness.run();
+    for row in page {
+        click(&mut harness, row);
+    }
+    worker.commands();
+    harness
+        .get_by_role_and_label(egui::accesskit::Role::Button, trash)
+        .focus();
+    harness.run();
+
+    harness.key_press(egui::Key::Enter);
+
+    let frames: Vec<_> = (0..4)
+        .map(|_| {
+            harness.step();
+            (
+                has(&harness, title),
+                harness.query_by_label_contains("5 Termine").is_some(),
+            )
+        })
+        .collect();
+    assert_eq!(frames, [(true, false); 4], "(dialog open, old count shown)");
+    assert_eq!(worker.commands(), [StoreCommand::CountEntries(of)]);
+}

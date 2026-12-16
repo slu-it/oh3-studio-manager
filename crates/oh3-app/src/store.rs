@@ -29,7 +29,7 @@ pub(crate) struct SaveId(pub(crate) u64);
     not(test),
     expect(
         dead_code,
-        reason = "the sheets and dialogs of customers and bookings, which send the new commands, follow"
+        reason = "the booking sheet and the pages of bookings, which send the booking commands, follow"
     )
 )]
 pub(crate) enum StoreCommand {

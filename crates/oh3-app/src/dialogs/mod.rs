@@ -1,5 +1,5 @@
-//! The modal sheets that add a studio, an entry type or an entry or edit one, and the dialog that confirms deleting
-//! one (ADR 0009, ADR 0013).
+//! The modal sheets that add or edit a studio, an entry type, an entry or a customer, and the dialog that confirms
+//! deleting one (ADR 0009, ADR 0013, ADR 0014).
 
 mod buttons;
 mod confirm;
@@ -7,6 +7,7 @@ mod confirm;
 mod confirm_customer_tests;
 #[cfg(test)]
 mod confirm_tests;
+mod customer_sheet;
 mod enter;
 mod entry_sheet;
 mod fields;
@@ -27,8 +28,6 @@ mod type_sheet;
 mod type_sheet_tests;
 
 use self::entry_sheet::SaveRequest;
-#[cfg(test)]
-use self::saving::SaveState;
 use self::saving::{WaitingSheet as _, answer, pending};
 use jiff::Timestamp;
 use jiff::civil::Date;
@@ -55,7 +54,6 @@ pub(crate) struct Known<'a> {
     pub(crate) entry_types: &'a [EntryType],
     pub(crate) entries: &'a [CalendarEntry],
     /// All customers and bookings, found by id.
-    #[expect(dead_code, reason = "the sheets' pickers, which read it, follow")]
     pub(crate) directory: &'a Directory,
     /// What the customer last checked still has from today on, for the delete dialog.
     pub(crate) customer_upcoming: Option<(CustomerId, Upcoming)>,
@@ -70,20 +68,12 @@ pub(crate) struct Dialogs {
     sheet: Option<sheet::Sheet>,
     type_sheet: Option<type_sheet::TypeSheet>,
     entry_sheet: Option<entry_sheet::EntrySheet>,
+    customer_sheet: Option<customer_sheet::CustomerSheet>,
     confirm: Option<confirm::ConfirmDelete>,
-    /// What the dialogs opened since the last frame want counted; `show` asks the worker.
-    count_requests: Vec<CountOf>,
-    /// The customers the dialogs opened since the last frame want checked; `show` asks the worker.
-    check_requests: Vec<CustomerId>,
     /// How many sheets were opened so far.
     openings: u64,
     /// How many saves were attempted so far, by any sheet: the last one's number is the last attempt's [`SaveId`].
     saves: u64,
-    /// A second sheet that waits for its save, for tests of several pending saves.
-    // Until the customer and booking sheets exist only the entry sheet waits. It goes through the same `next_save`,
-    // `pending` and `answer` as the entry sheet; only its drawing is missing.
-    #[cfg(test)]
-    stand_in: Option<SaveState>,
 }
 
 impl Dialogs {
@@ -141,36 +131,54 @@ impl Dialogs {
     /// The sheet that waits for it closes on success and shows the failure otherwise; an answer to any other attempt
     /// (an earlier one, or of a sheet that is gone) changes nothing.
     pub(crate) fn saved(&mut self, save: SaveId, result: Result<SavedId, Failure>) {
-        #[cfg(test)]
-        if pending(self.stand_in.as_ref()) == Some(save) {
-            answer(&mut self.stand_in, result);
-            return;
-        }
-        if pending(self.entry_sheet.as_ref()) == Some(save) {
+        if pending(self.customer_sheet.as_ref()) == Some(save) {
+            answer(&mut self.customer_sheet, result);
+        } else if pending(self.entry_sheet.as_ref()) == Some(save) {
             answer(&mut self.entry_sheet, result);
         }
     }
 
     /// The saves that wait for their answers: at most one per open sheet.
     pub(crate) fn pending_saves(&self) -> impl Iterator<Item = SaveId> {
-        let saves = [pending(self.entry_sheet.as_ref())];
-        #[cfg(test)]
-        let saves = [saves[0], pending(self.stand_in.as_ref())];
-        saves.into_iter().flatten()
+        [
+            pending(self.entry_sheet.as_ref()),
+            pending(self.customer_sheet.as_ref()),
+        ]
+        .into_iter()
+        .flatten()
     }
 
-    /// Opens the stand-in for a second sheet, its save sent at `now`, and returns the attempt it waits for.
+    /// Opens the sheet for a new customer.
+    pub(crate) fn open_new_customer(&mut self) {
+        self.open_customer(None);
+    }
+
+    /// Opens the sheet to edit `customer`.
+    pub(crate) fn open_edit_customer(&mut self, customer: &Customer) {
+        self.open_customer(Some(customer.clone()));
+    }
+
+    fn open_customer(&mut self, editing: Option<Customer>) {
+        self.openings += 1;
+        self.customer_sheet = Some(customer_sheet::CustomerSheet::new(editing, self.openings));
+    }
+
+    /// Opens a customer sheet whose save, sent at `now`, waits for its answer, and returns the attempt: a second sheet
+    /// that waits, for tests of several pending saves.
     #[cfg(test)]
-    pub(crate) fn open_stand_in(&mut self, now: f64) -> SaveId {
+    pub(crate) fn open_waiting_customer(&mut self, now: f64) -> SaveId {
+        self.open_new_customer();
         let save = next_save(&mut self.saves);
-        self.stand_in.insert(SaveState::default()).start(save, now);
+        if let Some(sheet) = &mut self.customer_sheet {
+            sheet.saving_mut().start(save, now);
+        }
         save
     }
 
-    /// Why the stand-in's save failed; `None` while it waits or once it is closed.
+    /// Why the customer sheet's last save failed; `None` while it waits or once it is closed.
     #[cfg(test)]
-    pub(crate) fn stand_in_failure(&self) -> Option<&Failure> {
-        self.stand_in.as_ref().and_then(SaveState::failure)
+    pub(crate) fn customer_sheet_failure(&self) -> Option<&Failure> {
+        self.customer_sheet.as_ref().and_then(|sheet| sheet.saving().failure())
     }
 
     /// The day the open entry sheet is on: the app watches its entries for the overlap warning.
@@ -190,23 +198,21 @@ impl Dialogs {
     /// Asks whether to delete `studio`; the dialog names it as it is now.
     pub(crate) fn ask_delete(&mut self, studio: &Studio) {
         self.confirm = Some(confirm::ConfirmDelete::new(confirm::Target::Studio(studio.clone())));
-        self.count_requests.push(CountOf::Studio(studio.id));
     }
 
     /// Asks whether to delete the entry type `kind`; the dialog names it as it is now.
     pub(crate) fn ask_delete_type(&mut self, kind: &EntryType) {
         self.confirm = Some(confirm::ConfirmDelete::new(confirm::Target::Type(kind.clone())));
-        self.count_requests.push(CountOf::Type(kind.id));
     }
 
     /// Asks whether to delete `customer`; the dialog names them as they are now and asks the worker what they still have
     /// from today on.
     pub(crate) fn ask_delete_customer(&mut self, customer: &Customer) {
-        self.confirm = Some(confirm::ConfirmDelete::new(confirm::Target::Customer {
-            id: customer.id,
-            name: customer.details.name().to_owned(),
-        }));
-        self.check_requests.push(customer.id);
+        self.ask_delete_customer_named(customer.id, customer.details.name().to_owned());
+    }
+
+    fn ask_delete_customer_named(&mut self, id: CustomerId, name: String) {
+        self.confirm = Some(confirm::ConfirmDelete::new(confirm::Target::Customer { id, name }));
     }
 
     /// The worker could not say what a customer still has: the open delete dialog stops waiting for the answer.
@@ -218,19 +224,22 @@ impl Dialogs {
 
     /// Whether any sheet or dialog is open: the keyboard belongs to it.
     pub(crate) fn is_open(&self) -> bool {
-        self.sheet.is_some() || self.type_sheet.is_some() || self.entry_sheet.is_some() || self.confirm.is_some()
+        self.sheet.is_some()
+            || self.type_sheet.is_some()
+            || self.entry_sheet.is_some()
+            || self.customer_sheet.is_some()
+            || self.confirm.is_some()
     }
 
-    /// Whether a dialog opened since the last frame, so that `show` asks for a count: the app's last count is an older
-    /// one, which the dialog must not show.
-    pub(crate) fn counting(&self) -> bool {
-        !self.count_requests.is_empty()
+    /// Whether `show` will send a dialog's question to the worker (the target's entry count, a customer's upcoming
+    /// items): the app's last answers are older ones, which the dialog must not show.
+    pub(crate) fn asking(&self) -> bool {
+        self.confirm.as_ref().is_some_and(confirm::ConfirmDelete::asks)
     }
 
-    /// Whether a dialog opened since the last frame that asks for a customer's upcoming items, so that `show` asks the
-    /// worker: the app's last answer is an older one, which the dialog must not show.
-    pub(crate) fn checking(&self) -> bool {
-        !self.check_requests.is_empty()
+    /// Whether a dialog waits for the worker to check a customer; `upcoming` is the app's last answer.
+    pub(crate) fn waits_for_check(&self, upcoming: Option<(CustomerId, Upcoming)>) -> bool {
+        self.confirm.as_ref().is_some_and(|confirm| confirm.waits(upcoming))
     }
 
     /// Draws whatever is open and hands the commands the user confirmed to `send`. `entry_count` is the app's last
@@ -242,11 +251,9 @@ impl Dialogs {
         known: &Known<'_>,
         mut send: impl FnMut(StoreCommand),
     ) {
-        for of in self.count_requests.drain(..) {
-            send(StoreCommand::CountEntries(of));
-        }
-        for id in self.check_requests.drain(..) {
-            send(StoreCommand::CheckCustomer(id, known.today));
+        // Before the sheets: a dialog one of them opens below asks in the next frame, once the app forgot older answers.
+        if let Some(question) = self.confirm.as_mut().and_then(|confirm| confirm.ask(known.today)) {
+            send(question);
         }
         if let Some(sheet) = &mut self.sheet
             && let Step::Close(command) = sheet.show(ctx)
@@ -285,14 +292,39 @@ impl Dialogs {
                 self.ask_delete_entry(request);
             }
         }
+        if let Some(sheet) = &mut self.customer_sheet {
+            let step = sheet.show(ctx, known, self.confirm.is_some());
+            let request = sheet.take_delete();
+            let save = sheet.take_save();
+            if let Step::Close(command) = step {
+                self.customer_sheet = None;
+                if let Some(command) = command {
+                    send(command);
+                }
+            } else if let Some(customer_sheet::SaveRequest { editing, customer }) = save {
+                // The sheet stays open and locked until the worker answers this attempt.
+                let save = next_save(&mut self.saves);
+                sheet.saving_mut().start(save, ctx.input(|input| input.time));
+                send(StoreCommand::SaveCustomer {
+                    save,
+                    editing,
+                    customer,
+                });
+            }
+            if let Some(request) = request {
+                self.ask_delete_customer_named(request.id, request.name);
+            }
+        }
         if let Some(confirm) = &mut self.confirm
-            && let Step::Close(command) = confirm.show(ctx, counted(entry_count, confirm.of()), known)
+            && let Step::Close(command) = confirm.show(ctx, entry_count, known)
         {
             self.confirm = None;
             if let Some(command) = command {
-                // Deleting the entry closes the sheet it was asked from.
-                if matches!(command, StoreCommand::DeleteEntry(_)) {
-                    self.entry_sheet = None;
+                // Deleting the entry or archiving the customer closes the sheet it was asked from.
+                match command {
+                    StoreCommand::DeleteEntry(_) => self.entry_sheet = None,
+                    StoreCommand::ArchiveCustomer(..) => self.customer_sheet = None,
+                    _ => {}
                 }
                 send(command);
             }
@@ -304,12 +336,6 @@ impl Dialogs {
 fn next_save(saves: &mut u64) -> SaveId {
     *saves += 1;
     SaveId(*saves)
-}
-
-/// The number of entries in `count` if it counted `of`; a count of something else is an older one.
-fn counted(count: Option<(CountOf, u64)>, of: Option<CountOf>) -> Option<u64> {
-    let of = of?;
-    count.filter(|(counted, _)| *counted == of).map(|(_, n)| n)
 }
 
 /// Whether the user pressed Escape for this modal, which is the only way a modal closes besides its buttons: a click

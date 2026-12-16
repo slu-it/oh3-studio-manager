@@ -314,13 +314,13 @@ fn a_confirmed_edit_stays_in_both_lists_until_they_come() {
 })]
 fn a_save_that_cannot_be_queued_fails_at_once(#[case] command: fn(SaveId) -> StoreCommand) {
     let (mut harness, worker) = app();
-    let save = harness.state_mut().dialogs.open_stand_in(0.0);
+    let save = harness.state_mut().dialogs.open_waiting_customer(0.0);
     drop(worker);
 
     // No frame runs: the command itself is answered, not only the next frame's look at the worker.
     harness.state_mut().send_from_dialogs(command(save));
 
-    let failure = harness.state().dialogs.stand_in_failure().cloned();
+    let failure = harness.state().dialogs.customer_sheet_failure().cloned();
     assert_eq!(
         failure,
         Some(Failure::new(FailureKind::Save, "the storage worker is not running"))

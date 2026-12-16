@@ -100,7 +100,7 @@ fn a_dead_worker_fails_the_save_instead_of_leaving_the_sheet_locked() {
 #[test]
 fn a_dead_worker_fails_every_pending_save_in_the_same_frame() {
     let (mut harness, worker) = saving();
-    let second = harness.state_mut().dialogs_mut().open_stand_in(0.0);
+    let second = harness.state_mut().dialogs_mut().open_waiting_customer(0.0);
     let pending: Vec<SaveId> = harness.state_mut().dialogs_mut().pending_saves().collect();
     assert_eq!(pending, [SaveId(1), second], "setup: two sheets wait");
 
@@ -109,7 +109,7 @@ fn a_dead_worker_fails_every_pending_save_in_the_same_frame() {
 
     let pending: Vec<SaveId> = harness.state_mut().dialogs_mut().pending_saves().collect();
     assert_eq!(pending, [], "still waiting");
-    let failure = harness.state_mut().dialogs_mut().stand_in_failure().cloned();
+    let failure = harness.state_mut().dialogs_mut().customer_sheet_failure().cloned();
     assert_eq!(
         failure,
         Some(Failure::new(FailureKind::Save, "the storage worker is not running"))

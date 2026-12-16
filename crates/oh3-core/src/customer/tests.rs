@@ -341,6 +341,8 @@ fn an_email_belongs_to_the_customer_who_has_it(
 #[case::with_the_country_code("Otto", "+49 30 1234", None, &[])]
 // A phone without a digit says nothing; customer 3 has one too.
 #[case::phone_of_separators("Otto", "+", None, &[])]
+#[case::no_name("", "030 1234", None, &[2])]
+#[case::no_name_and_no_phone("", "", None, &[])]
 #[case::the_edited_customer("Anna Müller", "030 1234", Some(1), &[2])]
 #[case::an_archived_customers_name_and_phone("Old", "555", None, &[])]
 fn similar_customers_have_the_same_name_or_phone(
@@ -356,7 +358,7 @@ fn similar_customers_have_the_same_name_or_phone(
         archived(4, "Old", "", "555"),
     ];
 
-    let found = similar(&details(name, "", phone, ""), except.map(id), &customers);
+    let found = similar(name, phone, except.map(id), &customers);
 
     let found: Vec<u128> = found.iter().map(|customer| customer.id.0.as_u128()).collect();
     assert_eq!(found, expected);
