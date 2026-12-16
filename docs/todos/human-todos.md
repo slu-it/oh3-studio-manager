@@ -3,6 +3,16 @@
 Checks and decisions only the user can do (macOS, packaging, signing, real hardware). Newest section first.
 Tick a box when done, or write a note under the item; notes become bug reports for the next round.
 
+## 2026-12-16 — Calendar round: clean-up (P10)
+
+- [ ] An existing database on the Mac (copy the data folder first) opens after migration 3 with its studios kept and the
+      five booking types (Fotoshooting, Mietstudio, All-You-Can-Shoot, Blockiert, Event); no studio is lost.
+- [ ] The booking types tab: the list, the striped label, the sheet, reordering, and the booking count in the delete
+      dialogs of a type and of a studio.
+- [ ] The now line and the grid lines on Retina, both themes: the line's weight and the dot, the hour and half-hour lines.
+- [ ] VoiceOver: a block (text, time, studio, type), a month cell, a month chip (named like a block), the filter chips
+      and the booking sheet (the date button reads "Datum, ..." and the weekday).
+
 ## 2026-12-16 — Calendar round: dragging (P8)
 
 - [ ] Trackpad, day and week: drag over empty space (the sheet opens with the range), drag a booking to another time and
@@ -17,14 +27,6 @@ Tick a box when done, or write a note under the item; notes become bug reports f
 - [ ] If a touch device is at hand: a swipe scrolls (also from a block), a finger resting about half a second and then
       moving drags, a tap opens the sheet. Is 0.4 s right?
 
-## 2026-12-14 — Calendar round (look)
-
-- [ ] Drag the window's edge to make it lower and taller, day and week: the hour at the top stays there without flicker,
-      and in a very low window the hours stay readable and scroll.
-- [ ] On Retina, both themes: black block text and the black swatch check on all eight studio colours (5.1:1 at the
-      lowest, light purple), and the striped type's light stripes, which are faint on yellow (1.2:1 against the fill
-      in light, 1.1:1 in dark). If too faint: stripes may move toward the text where the text keeps 4.5:1 on them.
-
 ## 2026-12-16 — Calendar: booking sheet and month picker (P7)
 
 - [ ] The booking sheet in both themes on Retina, German and English: layout at 1200 × 800 and in a short window (the
@@ -37,6 +39,14 @@ Tick a box when done, or write a note under the item; notes become bug reports f
 - [ ] Keys in the sheet on a real keyboard: Tab through every field (a field scrolled out of view scrolls in), Enter
       saves from a text field but not from a dropdown, the date button or the note, holding Enter on "New booking"
       does not save, Escape closes a dropdown or the picker before the sheet.
+
+## 2026-12-14 — Calendar round (look)
+
+- [ ] Drag the window's edge to make it lower and taller, day and week: the hour at the top stays there without flicker,
+      and in a very low window the hours stay readable and scroll.
+- [ ] On Retina, both themes: black block text and the black swatch check on all eight studio colours (5.1:1 at the
+      lowest, light purple), and the striped type's light stripes, which are faint on yellow (1.2:1 against the fill
+      in light, 1.1:1 in dark). If too faint: stripes may move toward the text where the text keeps 4.5:1 on them.
 
 ## 2026-12-14 — Calendar: month view, zoom, shortcuts, filter (P6)
 

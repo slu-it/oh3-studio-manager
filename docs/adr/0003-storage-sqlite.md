@@ -49,7 +49,8 @@ id>`. `rusqlite_migration` 2.9 (the usual migration crate) required rusqlite 0.4
 
 ## Consequences
 
-Migration 1 creates the `studios` table (studio management), migration 2 adds its `color` column (ADR 0012); its methods
+Migration 1 creates the `studios` table (studio management), migration 2 adds its `color` column (ADR 0012), migration 3
+creates `booking_types` (with the five seed types) and `bookings` (ADR 0013); its methods
 live in `oh3-storage/src/studios.rs` as an `impl Database` block, one module per table. Writes that touch several rows
 (delete with renumbering, reorder) run in an `IMMEDIATE` transaction. `oh3-storage` now depends on `oh3-core` for the
 model types it stores and returns (`Studio`, `StudioColor`, `StudioId`, `StudioName`), and re-checks a stored name with
@@ -58,5 +59,5 @@ model types it stores and returns (`Studio`, `StudioColor`, `StudioId`, `StudioN
 when they come up). The macOS location is verified only by the user (human-todo).
 
 Studio ids are UUIDv7s the app makes, stored as 16-byte BLOBs, so a deleted studio's id is never handed out again
-and held ids (navigation, open sheet or dialog, future bookings) can never point at another studio: ADR 0011.
+and held ids (navigation, open sheet or dialog, bookings) can never point at another studio: ADR 0011.
 The append-only rule applies from the first release on; migration 1 was amended before it (nothing had shipped).

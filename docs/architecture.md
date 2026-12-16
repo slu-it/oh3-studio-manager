@@ -4,8 +4,8 @@
 
 | Crate | Kind | Responsibility | May depend on |
 |---|---|---|---|
-| `oh3-core` | lib | Toolkit-free model and logic: commands in, state out (studios, bookings, calendar time and view, language, settings choices, navigation). No egui, no SQLite; no file, network or database I/O; only the ids' `new()` (`StudioId`, `BookingId`, `BookingTypeId`) read the clock and OS randomness (ADR 0011); "now" and "today" are parameters (ADR 0013). | – |
-| `oh3-storage` | lib | Data directory resolution, SQLite connection, schema migrations, the tables (studios). | `oh3-core` (model types: used since the studios table) |
+| `oh3-core` | lib | Toolkit-free model and logic: commands in, state out (studios, booking types, bookings, calendar time and view, language, settings choices, navigation). No egui, no SQLite; no file, network or database I/O; only the ids' `new()` (`StudioId`, `BookingId`, `BookingTypeId`) read the clock and OS randomness (ADR 0011); "now" and "today" are parameters (ADR 0013). | – |
+| `oh3-storage` | lib | Data directory resolution, SQLite connection, schema migrations, the tables (studios, booking types, bookings). | `oh3-core` (model types: used since the studios table) |
 | `oh3-app` | bin `oh3-studio-manager` | egui views (thin adapters), i18n strings, wiring of core and storage, startup. | `oh3-core`, `oh3-storage` |
 
 Direction: `oh3-app` → (`oh3-core`, `oh3-storage`). Library crates never depend on `oh3-app` or on a GUI crate.
@@ -22,7 +22,7 @@ Every external dependency has a row here (versions live in the workspace `Cargo.
 |---|---|---|
 | `rstest` | all (dev) | Parameterized tests instead of copied tests. |
 | `rusqlite` (bundled, uuid) | `oh3-storage`, `oh3-app` (dev) | SQLite access; bundled SQLite gives every platform the same version (ADR 0003). The `uuid` feature stores a `Uuid` as a 16-byte BLOB (ADR 0011). In app tests: a second connection that breaks the file in ways the app never would. |
-| `jiff` (std, tzdb-bundle-always; no default features) | `oh3-core`, `oh3-storage`, `oh3-app` | Dates and instants for the calendar; Europe/Berlin from the tzdb compiled into the binary, so every OS uses the same rules and never reads its own zoneinfo (ADR 0013). `oh3-core` exposes `jiff::Timestamp`, `jiff::civil::Date` and, via `berlin()`, `&jiff::tz::TimeZone` in its API; the app names them in the calendar and reads the clock (`Timestamp::now`) in one place, `OH3App::clock`. |
+| `jiff` (std, tzdb-bundle-always; no default features) | `oh3-core`, `oh3-storage`, `oh3-app` | Dates and instants for the calendar; Europe/Berlin from the tzdb compiled into the binary, so every OS uses the same rules and never reads its own zoneinfo (ADR 0013). `oh3-core` exposes `jiff::Timestamp` and `jiff::civil::Date` in its API and keeps the zone (`berlin()`) to itself; the app names them in the calendar and reads the clock (`Timestamp::now`) in one place, `OH3App::clock`. |
 | `uuid` (v7) | `oh3-core`, `oh3-app` (dev) | Entity ids: `StudioId` wraps a UUIDv7 the app makes (ADR 0011). In app tests: fixed ids from small numbers. |
 | `dirs` | `oh3-storage` | The OS per-user data directory (`~/Library/Application Support`, `$XDG_DATA_HOME`). |
 | `thiserror` | `oh3-storage` | Typed errors in library crates. |

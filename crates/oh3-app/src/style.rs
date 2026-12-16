@@ -37,7 +37,7 @@ const SIDEBAR_TINT: f32 = 0.08;
 
 /// Width of the calendar's time axis, left of the columns.
 pub(crate) const TIME_AXIS_WIDTH: f32 = 56.0;
-/// Height of the calendar's header row above the columns: a touch target, for the later tap that opens a day.
+/// Height of the calendar's header row above the columns: a touch target.
 pub(crate) const CALENDAR_HEADER_HEIGHT: f32 = MIN_TOUCH;
 /// Space above 00:00 and below 24:00 in the day and week grid: half a Small text row (13 pt text, a row of 15 to 16 pt)
 /// rounded up, so an axis label centred on the first or last hour line shows whole at the body's edge.

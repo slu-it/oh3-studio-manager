@@ -45,7 +45,7 @@ does nothing. In the delete dialog Escape cancels and Enter does nothing. Row bu
 `crates/oh3-app/src/pages/booking_types.rs` (the tab; tests in `pages/booking_types/tests.rs`),
 `widgets/ordered_list.rs` (shared list), `dialogs/type_sheet.rs` (sheet and `save_outcome`; separate from
 `dialogs/sheet.rs` because its fields and checks differ; both use `dialogs/name_field.rs` for the name field, the Enter
-rules and the hint line), `dialogs/confirm.rs` (`Target::{Studio, Type}`),
+rules and the hint line), `dialogs/confirm.rs` (`Target::{Studio, Type, Booking}`),
 `dialogs/mod.rs` (`Dialogs`: `open_new_type`, `open_edit_type`, `ask_delete_type`; the count requests it sends first
 in `show`), `pages/configuration.rs` (tabs), `pages/mod.rs` (`PageContext::reordered_types`), `app.rs`
 (`reorder_types`, forgetting the count), `oh3_core::ConfigTab::BookingTypes`; strings `type.*` and

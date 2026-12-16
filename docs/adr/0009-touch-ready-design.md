@@ -64,6 +64,10 @@ touch device.
   `style::destructive`, a hard-coded iOS-like system red with a dark value (#FF453A) and a light one (#FF3B30), chosen by
   `visuals.dark_mode`. egui's own `error_fg_color` is pure red, harsh and low-contrast on the dark grey buttons.
 
+- **Exception, the calendar:** a month chip is 20 pt tall, a block's resize handles are at most 8 pt, and a block of
+  15 or 30 minutes is short. They are no 44 × 44 pt targets; the larger target is the booking sheet that a click
+  on them opens, or the day's cell in the month view, which is at least 44 pt. Known limit for touch.
+
 ## Consequences
 
 - Less fits on a screen; the minimum window size (800 × 500) still holds the 280-pt sidebar and a page.

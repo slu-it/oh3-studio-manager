@@ -37,7 +37,8 @@ below). Time rules (Berlin wall clock, quarters, DST) are in ADR 0013; the booki
     under the time axis. The combined Week: seven day columns, each with all studios' bookings.
   - Header cells: the day, "Mo 14.12." / "Mon 14 Dec" (in the Day view of a studio too: the long label is in the
     toolbar); in the combined Day the studio's colour dot (10 pt) and name, truncated with "…". Today's day cell is in
-    the accent colour (`visuals.hyperlink_color`). Each cell is a label for screen readers.
+    the accent colour (`visuals.hyperlink_color`). Each cell is a label for screen readers. Today is marked by that
+    header colour and the now line, not by a tinted column.
   - Hour lines (`widgets.noninteractive.bg_stroke`), half-hour lines at half opacity, a line between columns.
   - Core hours 10:00–22:00 (`CORE_HOURS`) unshaded; before and after, a shade per theme (`style::off_hours_fill`): dark, the
     panel colour a third of the way toward black (27 becomes 18, nine grey levels: night reads as night, darker than the
@@ -66,7 +67,7 @@ below). Time rules (Berlin wall clock, quarters, DST) are in ADR 0013; the booki
   (`clip_to_day`), sorted by start on that day, then studio sidebar order, then id. A chip: 20 pt tall, 4-pt corners,
   the studio colour, "10:00 Title" (title, else customer name, else just the time; the start is the day's part's) in
   `contrast_mark`, small, truncated with "…", striped types striped as blocks are (the same stripe functions); a
-  button named "10:00–12:00, Titel/Kunde/Termin, Studio". When not all fit, as many as leave one line free are drawn
+  button named like a block ("Titel/Kunde/Termin, 10:00–12:00, Studio, Terminart"). When not all fit, as many as leave one line free are drawn
   and the last line is "+N weitere" / "+N more" in the accent colour (`month::fit`; chips not drawn are not buttons).
   In a cell too short for any chip line, "+N" is right-aligned in the number row instead.
   A click on a chip reports `OpenBooking`; a click on the cell's free area or on "+N" opens the Day view of that date
@@ -108,7 +109,7 @@ below). Time rules (Berlin wall clock, quarters, DST) are in ADR 0013; the booki
 ## Creating, editing and deleting bookings
 The calendar reports what the user asked for (`CalendarAction`) and the app (`app/calendar_wiring.rs`) opens the booking
 sheet (`dialogs/booking_sheet.rs`, a modal like the studio sheet):
-- **New booking** (toolbar button, Cmd/Ctrl+N): today at the next full hour for one hour, but at the latest 23:00-24:00
+- **New booking** (toolbar button, Cmd/Ctrl+N): today at the next full hour for one hour, but at the latest 23:00–24:00
   (`next_full_hour`). The studio is the studio page's, else the first studio the Overview's filter shows, else (all
   hidden) the first studio.
 - **A click on an empty quarter hour** of the grid (`NewAt`): that day and quarter (where the press began; the minute is
@@ -116,8 +117,8 @@ sheet (`dialogs/booking_sheet.rs`, a modal like the studio sheet):
   column's studio (the page's studio on a studio page). A block is on top of the slot, so a click on a block edits it.
 - **A click on a block or a month chip** (`OpenBooking`): the edit sheet of that booking.
 
-The sheet has: Studio and Type dropdowns (type "none" allowed; studio with its colour dot), the date (a button naming the
-day that opens the month picker, `widgets/month_picker.rs`, the same widget the toolbar's range label opens to go to a
+The sheet has: Studio and Type dropdowns (type "none" allowed; studio with its colour dot), the date (a button showing the
+day, named "Datum, Montag, 14. Dezember 2026" for screen readers, that opens the month picker, `widgets/month_picker.rs`, the same widget the toolbar's range label opens to go to a
 date), Start and End dropdowns (every quarter hour; End up to 24:00; moving Start moves End along, keeping the
 duration, capped at 24:00), Title, the customer group (Name, Phone, E-mail, People) and a Note of four to eight rows.
 Errors (too long, invalid phone, e-mail or people, no studio, end not after start) show under a field once it was
@@ -125,7 +126,7 @@ edited or a save was tried (a time that is wrong when the sheet opens shows its 
 and sends nothing. A booking the sheet cannot show exactly (off the 15-minute grid, across midnight) keeps its stored
 time, and is checked for overlaps with it, while the date, the start and the end stay as they opened; changing one of
 them sends the times of the sheet (ADR 0013). When the draft overlaps another booking of the same studio (touching is no overlap; the edited
-booking never overlaps itself), a warning box lists them ("10:00-12:00 Title", else the customer, else "Booking"); it
+booking never overlaps itself), a warning box lists them ("10:00–12:00 Title", else the customer, else "Booking"); it
 only warns, Save still works. The box shows three lines of one row each (long titles are cut) and "+N weitere" for
 the rest; the footer's height is measured from the last frame, so the fields scroll and the buttons stay in the window. For this the app watches the sheet's day as well (`Watch.sheet_day`, set while the sheet is open
 and cleared on close; a change of only the sheet's day keeps the calendar's bookings on screen until the answer comes).

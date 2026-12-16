@@ -37,7 +37,7 @@ to 03:00 is ever missing or repeated.
   both bounds instead of walking the whole history before the range's end (a test checks the query plan). Reading
   turns the seconds back with `Timestamp::from_second` and checks the details again; a row that fails is
   `StorageError::InvalidBooking`.
-- The calendar's zone is Europe/Berlin, fixed, never the OS zone: `oh3_core::berlin()` from jiff's tzdb compiled into
+- The calendar's zone is Europe/Berlin, fixed, never the OS zone: `berlin()` (private to `oh3-core`; the rest of the app gets instants and dates, `at` and `local`) from jiff's tzdb compiled into
   the binary (features above), the same rules on every OS and in tests. Updating the rules means updating jiff.
 - The calendar is drawn on the Berlin wall clock with a 15-minute grid: `Quarter` 0..=96 (96 = 24:00, only as an end),
   `at(date, quarter)` and `local(ts)`. A wall-clock time in the spring-forward gap is read one hour later, one in the
