@@ -35,7 +35,7 @@ use egui::{Color32, Pos2, Rect, pos2, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable};
 use jiff::civil::date;
-use oh3_core::{EntryDetails, EntryTypeId, Quarter, RawDetails, StudioColor, at};
+use oh3_core::{CalendarView, EntryDetails, EntryTypeId, HourSpan, MonthWeeks, Quarter, RawDetails, StudioColor, at};
 
 /// 2026-12-14 11:30 in Berlin (CET, UTC+1), a Monday.
 pub(super) fn now() -> Timestamp {
