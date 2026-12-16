@@ -5,6 +5,7 @@ use crate::style::MIN_TOUCH;
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
+use rstest::rstest;
 
 use super::super::sheet::{PADDING, WINDOW_GAP};
 use super::super::tests::Fixture;
@@ -31,6 +32,67 @@ fn the_sheet_is_480_wide_or_narrower_in_a_narrow_window() {
     // 400 less 16 on each side, less the padding.
     assert!((title(&narrow).width() - 328.0).abs() < 1.0, "{:?}", title(&narrow));
     assert!((save(&narrow).right() - 364.0).abs() < 1.0, "{:?}", save(&narrow));
+}
+
+#[test]
+fn studio_and_type_share_a_row_in_two_equal_columns_like_start_and_end() {
+    let harness = sheet_of(egui::vec2(800.0, 1400.0));
+    let of = |label| rect(&harness, Role::ComboBox, label);
+
+    assert_eq!(of("Studio").y_range(), of("Terminart").y_range());
+    for (above, below) in [("Studio", "Beginn"), ("Terminart", "Ende")] {
+        assert_eq!(of(above).x_range(), of(below).x_range(), "{above} over {below}");
+    }
+}
+
+// The sheet is 32 points narrower than the window.
+#[rstest]
+#[case::wide_enough(392.0, true)]
+#[case::narrower(391.0, false)]
+fn below_360_points_studio_and_type_are_under_each_other(#[case] window: f32, #[case] beside: bool) {
+    let harness = sheet_of(egui::vec2(window, 1400.0));
+    let of = |label| rect(&harness, Role::ComboBox, label);
+
+    assert_eq!(of("Studio").top() == of("Terminart").top(), beside);
+    if !beside {
+        assert!(of("Studio").bottom() < of("Terminart").top());
+        assert_eq!(of("Studio").x_range(), of("Terminart").x_range());
+        assert_eq!(of("Studio").width(), rect(&harness, Role::TextInput, "Titel").width());
+    }
+}
+
+#[test]
+fn long_names_of_the_studio_and_the_type_are_cut_to_one_row_in_their_columns() {
+    let (studio, kind) = (
+        "Halle mit Tageslicht im Hinterhof",
+        "Besichtigung mit dem Eigentümer vor Ort",
+    );
+    let mut draft = new_draft();
+    draft.kind = Some(crate::test_support::type_id(3));
+    let mut harness = sheet_in("de", egui::vec2(800.0, 1400.0), |d| d.open_new_entry(draft), Vec::new());
+    harness.state_mut().studios[0].name = crate::test_support::name(studio);
+    let long = crate::test_support::kind(3, kind, false);
+    harness.state_mut().types.push(long);
+    harness.run_steps(5);
+
+    for (label, name) in [("Studio", studio), ("Terminart", kind)] {
+        let dropdown = harness.get_by_role_and_label(Role::ComboBox, label);
+        assert_eq!(dropdown.value().as_deref(), Some(name));
+        assert_eq!(dropdown.rect().size(), egui::vec2(214.0, MIN_TOUCH), "{label}");
+    }
+}
+
+#[test]
+fn the_sheet_of_a_new_entry_does_not_scroll_in_the_default_window() {
+    let harness = sheet_of(egui::vec2(1200.0, 800.0));
+
+    let heading = rect(&harness, Role::Label, "Neuer Termin");
+    let studio = rect(&harness, Role::Label, "Studio");
+    let note = rect(&harness, Role::MultilineTextInput, "Notiz");
+    let save = rect(&harness, Role::Button, "Speichern");
+    assert!(heading.bottom() <= studio.top(), "{heading:?} {studio:?}");
+    assert!(note.bottom() <= save.top(), "{note:?} {save:?}");
+    assert!(save.bottom() <= 800.0 - WINDOW_GAP - PADDING, "{save:?}");
 }
 
 #[test]

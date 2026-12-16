@@ -150,14 +150,18 @@ fn a_new_sheet_shows_its_title_and_its_fields_top_to_bottom_with_labels_above(
     let mut names = labels.to_vec();
     names.push(note);
     let tops = tops(&names);
-    // Start and End share a row; every other label is below the one before it.
-    let (start, end) = (tops[3], tops[4]);
-    assert!((start - end).abs() < 1.0, "Start and End in one row: {start} {end}");
+    // Studio and type share a row, and so do Start and End; every other label is below the one before it.
+    for (left, right) in [(0, 1), (3, 4)] {
+        assert!(
+            (tops[left] - tops[right]).abs() < 1.0,
+            "not in one row: {names:?} {tops:?}"
+        );
+    }
     let column: Vec<f32> = tops
         .iter()
         .copied()
         .enumerate()
-        .filter(|(i, _)| *i != 4)
+        .filter(|(i, _)| ![1, 4].contains(i))
         .map(|(_, y)| y)
         .collect();
     assert!(column.windows(2).all(|pair| pair[0] < pair[1]), "{names:?} {tops:?}");

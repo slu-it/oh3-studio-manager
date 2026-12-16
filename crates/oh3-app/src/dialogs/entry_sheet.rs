@@ -41,9 +41,13 @@ pub(super) use self::logic::DeleteRequest;
 use self::logic::{Outcome, end_after_moving_start, outcome, overlap_line, overlaps};
 use super::fields as common;
 use super::saving::{SaveState, WaitingSheet};
+use super::sheet::PADDING;
 use super::sheet_frame::{Answer, Contents, SheetFrame, Warning};
 use super::{Known, Step};
 use crate::widgets::customer_picker::{Choice, CustomerPicker, shown_name};
+
+/// The narrowest sheet, in points, with the studio and the type side by side.
+const SIDE_BY_SIDE: f32 = 360.0;
 
 /// The entry Save asks the dialogs to send: the one being edited, if any, and its checked values.
 #[derive(Debug)]
@@ -268,7 +272,20 @@ impl Form {
         self.attempted || self.touched.contains(&field)
     }
 
+    /// The studio and the type, side by side, or under each other in a narrow sheet.
     fn studio_and_kind(&mut self, ui: &mut Ui, known: &Known<'_>, ids: &Ids, errors: &DraftErrors) {
+        if ui.available_width() + 2.0 * PADDING >= SIDE_BY_SIDE {
+            ui.columns(2, |columns| {
+                self.studio(&mut columns[0], known, ids, errors);
+                self.kind(&mut columns[1], known, ids);
+            });
+        } else {
+            self.studio(ui, known, ids, errors);
+            self.kind(ui, known, ids);
+        }
+    }
+
+    fn studio(&mut self, ui: &mut Ui, known: &Known<'_>, ids: &Ids, errors: &DraftErrors) {
         let label = ui.label(t!("entry.studio"));
         if let Some(studio) =
             fields::studio_dropdown(ui, ids.combo("studio"), label.id, self.draft.studio, known.studios)
@@ -278,7 +295,9 @@ impl Form {
         }
         let shown = self.shows(Field::Studio);
         common::error_line(ui, errors.studio.filter(|_| shown).map(fields::studio_error));
+    }
 
+    fn kind(&mut self, ui: &mut Ui, known: &Known<'_>, ids: &Ids) {
         let label = ui.label(t!("entry.kind"));
         fields::kind_dropdown(ui, ids.combo("kind"), label.id, &mut self.draft.kind, known.entry_types);
     }

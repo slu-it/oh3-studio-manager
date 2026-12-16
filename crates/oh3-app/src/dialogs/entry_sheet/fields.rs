@@ -32,7 +32,7 @@ pub(super) fn studio_dropdown(
     };
     let current = studios.iter().find(|studio| Some(studio.id) == selected);
     let mut picked = None;
-    let combo = ComboBox::from_id_salt(id).width(ui.available_width());
+    let combo = ComboBox::from_id_salt(id).width(ui.available_width()).truncate();
     let combo = match current {
         Some(studio) => combo.selected_text(item(studio)),
         None => combo.selected_text(t!("entry.studio_none").into_owned()),
@@ -63,6 +63,7 @@ pub(super) fn kind_dropdown(ui: &mut Ui, id: Id, label: Id, selected: &mut Optio
     let mut chosen = *selected;
     let response = ComboBox::from_id_salt(id)
         .width(ui.available_width())
+        .truncate()
         .selected_text(current)
         .show_ui(ui, |ui| {
             if ui.selectable_label(selected.is_none(), &none).clicked() {
