@@ -2,10 +2,11 @@
 
 use super::*;
 use crate::test_support::{booking, customer, customer_id};
+use oh3_core::BookingStatus;
 use oh3_core::{BookingId, Customer, CustomerId};
 use rstest::rstest;
 
-/// Anna (1) and Carla (3), who was deleted, with the bookings 5, Anna's, and 6, Carla's.
+/// Anna (1) and Carla (3), who was deleted, with the bookings 5, Anna's, 6, Carla's, and 7, Anna's "Hochzeit".
 fn directory() -> Directory {
     let gone = Customer {
         archived: true,
@@ -14,7 +15,11 @@ fn directory() -> Directory {
     let day = jiff::civil::date(2026, 12, 14);
     Directory::of(
         vec![customer(1, "Anna Weber", "", ""), gone],
-        vec![booking(5, 1, day), booking(6, 3, day)],
+        vec![
+            booking(5, 1, day),
+            booking(6, 3, day),
+            crate::test_support::booked(7, 1, day, BookingStatus::Confirmed, "Hochzeit", ""),
+        ],
     )
 }
 
@@ -31,6 +36,8 @@ const NOBODY: EntryLink = EntryLink::Standalone(None::<CustomerId>);
 #[rstest]
 #[case::a_title("Shooting", NOBODY, Some("Shooting"))]
 #[case::a_title_before_the_customer("Shooting", own(1), Some("Shooting"))]
+#[case::a_title_before_the_bookings("Shooting", booked(7), Some("Shooting"))]
+#[case::the_bookings_title("", booked(7), Some("Hochzeit"))]
 #[case::the_customer("", own(1), Some("Anna Weber"))]
 #[case::the_bookings_customer("", booked(5), Some("Anna Weber"))]
 #[case::a_deleted_customer("", own(3), Some("Carla Alt"))]
@@ -38,7 +45,7 @@ const NOBODY: EntryLink = EntryLink::Standalone(None::<CustomerId>);
 #[case::nobody("", NOBODY, None)]
 #[case::a_customer_not_in_the_list("", own(9), None)]
 #[case::a_booking_not_in_the_list("", booked(9), None)]
-fn the_main_text_is_the_title_else_the_name_of_the_customer(
+fn the_main_text_is_the_title_else_the_bookings_title_else_the_name_of_the_customer(
     #[case] title: &str,
     #[case] link: EntryLink,
     #[case] expected: Option<&str>,

@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use oh3_core::{BookingId, BookingSummary, Customer, CustomerId, EntryLink};
+use oh3_core::{Booking, BookingId, BookingSummary, Customer, CustomerId, EntryLink};
 
 /// The customers and bookings, each list with the place of every id in it. The places are worked out once per list that
 /// arrives, not per frame, because these lists grow over the years.
@@ -84,9 +84,17 @@ impl Directory {
     pub(crate) fn customer_of(&self, link: EntryLink) -> Option<&Customer> {
         let id = match link {
             EntryLink::Standalone(customer) => customer?,
-            EntryLink::Booking(booking) => self.booking(booking)?.booking.customer,
+            EntryLink::Booking(_) => self.booking_of(link)?.customer,
         };
         self.customer(id)
+    }
+
+    /// The booking an entry with `link` is part of; `None` while the app does not know it.
+    pub(crate) fn booking_of(&self, link: EntryLink) -> Option<&Booking> {
+        match link {
+            EntryLink::Standalone(_) => None,
+            EntryLink::Booking(id) => self.booking(id).map(|summary| &summary.booking),
+        }
     }
 
     /// All bookings as the worker sent them, cancelled ones included, archived ones not.

@@ -104,13 +104,16 @@ pub(crate) fn paint_fill(painter: &egui::Painter, rect: Rect, fill: Color32, str
     }
 }
 
-/// The text that tells an entry with the title `title` and the link `link` from others: the title, else the name of the
-/// customer it is for (its own or its booking's, a deleted one's too), else nothing.
+/// The text that tells an entry with the title `title` and the link `link` from others: the title, else its booking's,
+/// else the name of the customer it is for (its own or its booking's, a deleted one's too), else nothing.
 pub(crate) fn main_text<'a>(title: &'a str, link: EntryLink, directory: &'a Directory) -> Option<&'a str> {
-    if !title.is_empty() {
-        return Some(title);
-    }
-    directory.customer_of(link).map(|customer| customer.details.name())
+    let of_booking = || directory.booking_of(link).map(|booking| booking.details.title());
+    let of_customer = || directory.customer_of(link).map(|customer| customer.details.name());
+    let filled = |text: &&str| !text.is_empty();
+    Some(title)
+        .filter(filled)
+        .or_else(|| of_booking().filter(filled))
+        .or_else(of_customer)
 }
 
 /// The block's accessible name: `<main text>, 10:00–12:00, <studio>`, and `, <type>` when typed; without a main text,
