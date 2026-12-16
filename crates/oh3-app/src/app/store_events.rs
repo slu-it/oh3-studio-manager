@@ -83,19 +83,21 @@ impl OH3App {
                 self.entries.sort_by_key(|entry| (entry.time.start(), entry.id));
             }
         }
-        self.dialogs.entry_saved(save, result);
+        self.dialogs.saved(save, result);
     }
 
-    /// Fails the pending save when its worker has ended. Called after the frame's events: an answer that came just
-    /// before the worker ended has closed the sheet already.
-    pub(super) fn fail_save_of_a_gone_worker(&mut self) {
+    /// Fails every pending save when the worker has ended. Called after the frame's events: an answer that came just
+    /// before the worker ended has closed its sheet already.
+    pub(super) fn fail_saves_of_a_gone_worker(&mut self) {
         let gone_worker = match &self.state {
             State::Ready(store) => store.worker_gone(),
             State::Failed(_) => true,
         };
-        if let Some(save) = self.dialogs.pending_save()
-            && gone_worker
-        {
+        if !gone_worker {
+            return;
+        }
+        let pending: Vec<SaveId> = self.dialogs.pending_saves().collect();
+        for save in pending {
             self.entry_saved(save, Err(gone()));
         }
     }

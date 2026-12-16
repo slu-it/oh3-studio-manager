@@ -17,7 +17,6 @@ mod ids;
 #[cfg(test)]
 mod layout_tests;
 mod logic;
-mod saving;
 #[cfg(test)]
 mod saving_tests;
 #[cfg(test)]
@@ -37,10 +36,9 @@ use rust_i18n::t;
 use self::ids::{Field, Ids};
 pub(super) use self::logic::DeleteRequest;
 use self::logic::{Outcome, end_after_moving_start, outcome, overlap_line, overlaps};
-pub(super) use self::saving::SaveRequest;
-use self::saving::SaveState;
 use super::buttons::{Choice, Look, button_row_with};
 use super::enter::{enter_pressed, enter_saves};
+use super::saving::{SaveState, WaitingSheet};
 use super::sheet::{PADDING, WIDTH, WINDOW_GAP};
 use super::{Known, Step};
 use crate::calendar::format;
@@ -49,6 +47,13 @@ use crate::widgets::month_picker;
 
 /// Least height the fields' scroll area keeps in a short window.
 const MIN_FIELDS_HEIGHT: f32 = 3.0 * MIN_TOUCH;
+
+/// The entry Save asks the dialogs to send: the one being edited, if any, and its checked values.
+#[derive(Debug)]
+pub(super) struct SaveRequest {
+    pub(super) editing: Option<EntryId>,
+    pub(super) entry: Box<NewEntry>,
+}
 
 /// An open entry sheet.
 #[derive(Debug)]
@@ -117,6 +122,11 @@ impl EntrySheet {
     /// The delete request Delete made since the last call, if any.
     pub(super) fn take_delete(&mut self) -> Option<DeleteRequest> {
         self.delete.take()
+    }
+
+    /// The save Save (or Enter) asked for since the last call, if any.
+    pub(super) fn take_save(&mut self) -> Option<SaveRequest> {
+        self.save.take()
     }
 
     /// Draws the sheet as a modal over everything and reports whether the user closed it. `blocked`: a dialog is
@@ -205,7 +215,7 @@ impl EntrySheet {
         if !lines.is_empty() {
             fields::overlap_box(ui, &lines);
         }
-        self.status(ui);
+        self.saving.status(ui, &t!("entry.save_failed"));
         let outcome = self.outcome();
         let step = self.buttons(
             ui,
@@ -427,5 +437,15 @@ impl EntrySheet {
         self.touch(Field::Note, field.changed());
         let shown = self.shows(Field::Note);
         fields::error_line(ui, errors.note.filter(|_| shown).map(fields::field_error));
+    }
+}
+
+impl WaitingSheet for EntrySheet {
+    fn saving(&self) -> &SaveState {
+        &self.saving
+    }
+
+    fn saving_mut(&mut self) -> &mut SaveState {
+        &mut self.saving
     }
 }

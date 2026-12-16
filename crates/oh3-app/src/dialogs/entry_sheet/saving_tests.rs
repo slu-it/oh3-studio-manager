@@ -32,7 +32,7 @@ fn saving_sheet() -> Harness<'static, Fixture> {
 
 /// The worker's answer to the attempt `attempt`, then the frames that follow.
 fn answer(harness: &mut Harness<'static, Fixture>, attempt: u64, result: Result<(), Failure>) {
-    harness.state_mut().dialogs.entry_saved(SaveId(attempt), result);
+    harness.state_mut().dialogs.saved(SaveId(attempt), result);
     harness.run();
 }
 
@@ -58,7 +58,7 @@ fn saving_sends_the_command_once_and_keeps_the_sheet_open_with_what_was_typed() 
     );
     assert!(is_open(&harness), "closed before the answer");
     assert_eq!(text_field(&harness, "Titel").value().as_deref(), Some("Shooting"));
-    assert!(harness.state().dialogs.pending_save().is_some());
+    assert!(harness.state().dialogs.pending_saves().next().is_some());
 }
 
 #[rstest]
@@ -125,7 +125,30 @@ fn the_answer_closes_the_sheet() {
     answer(&mut harness, 1, Ok(()));
 
     assert!(!is_open(&harness));
-    assert!(harness.state().dialogs.pending_save().is_none());
+    assert!(harness.state().dialogs.pending_saves().next().is_none());
+}
+
+#[test]
+fn with_two_sheets_waiting_an_answer_reaches_only_the_one_that_waits_for_it() {
+    let mut harness = saving_sheet();
+    let second = harness.state_mut().dialogs.open_stand_in(0.0);
+    assert_eq!(second, SaveId(2), "setup: numbered on from the first sheet's attempt");
+
+    answer(&mut harness, 2, Err(refused()));
+
+    assert!(!has_text(&harness, FAILED), "the entry sheet shows another's failure");
+    assert_eq!(harness.state().dialogs.stand_in_failure(), Some(&refused()));
+    let pending: Vec<SaveId> = harness.state().dialogs.pending_saves().collect();
+    assert_eq!(pending, [SaveId(1)]);
+
+    answer(&mut harness, 1, Ok(()));
+
+    assert!(!is_open(&harness));
+    assert_eq!(
+        harness.state().dialogs.stand_in_failure(),
+        Some(&refused()),
+        "the other sheet closed too"
+    );
 }
 
 #[rstest]
@@ -141,7 +164,7 @@ fn an_answer_to_another_attempt_changes_nothing(#[case] attempt: u64) {
     answer(&mut harness, attempt, Ok(()));
 
     assert!(is_open(&harness));
-    assert!(harness.state().dialogs.pending_save().is_some());
+    assert!(harness.state().dialogs.pending_saves().next().is_some());
 }
 
 #[test]
@@ -169,7 +192,7 @@ fn a_failure_keeps_every_field_unlocks_the_sheet_and_shows_both_texts() {
     assert!(has_text(&harness, "database is locked"));
     assert!(!disabled(&harness, Role::TextInput, "Titel"));
     assert!(!save_is_disabled(&harness));
-    assert!(harness.state().dialogs.pending_save().is_none());
+    assert!(harness.state().dialogs.pending_saves().next().is_none());
 }
 
 #[test]
@@ -360,7 +383,7 @@ fn a_popup_open_when_save_is_pressed_is_closed_and_takes_no_pick(
 #[case::enter(egui::Key::Enter)]
 fn the_frame_a_failure_arrives_in_ignores_escape_and_enter(#[case] key: egui::Key) {
     let mut harness = saving_sheet();
-    harness.state_mut().dialogs.entry_saved(SaveId(1), Err(refused()));
+    harness.state_mut().dialogs.saved(SaveId(1), Err(refused()));
 
     press(&mut harness, key);
 

@@ -98,6 +98,27 @@ fn a_dead_worker_fails_the_save_instead_of_leaving_the_sheet_locked() {
 }
 
 #[test]
+fn a_dead_worker_fails_every_pending_save_in_the_same_frame() {
+    let (mut harness, worker) = saving();
+    let second = harness.state_mut().dialogs_mut().open_stand_in(0.0);
+    let pending: Vec<SaveId> = harness.state_mut().dialogs_mut().pending_saves().collect();
+    assert_eq!(pending, [SaveId(1), second], "setup: two sheets wait");
+
+    drop(worker);
+    harness.step();
+
+    let pending: Vec<SaveId> = harness.state_mut().dialogs_mut().pending_saves().collect();
+    assert_eq!(pending, [], "still waiting");
+    let failure = harness.state_mut().dialogs_mut().stand_in_failure().cloned();
+    assert_eq!(
+        failure,
+        Some(Failure::new(FailureKind::Save, "the storage worker is not running"))
+    );
+    harness.run();
+    harness.get_by_label(FAILED);
+}
+
+#[test]
 fn saving_with_a_worker_that_is_already_gone_fails_at_once() {
     let (mut harness, worker) = app();
     click(&mut harness, "Neuer Termin");
@@ -107,7 +128,7 @@ fn saving_with_a_worker_that_is_already_gone_fails_at_once() {
     harness.get_by_role_and_label(Role::Button, "Speichern").click();
     harness.step();
     assert!(
-        harness.state_mut().dialogs_mut().pending_save().is_none(),
+        harness.state_mut().dialogs_mut().pending_saves().next().is_none(),
         "still waiting"
     );
 

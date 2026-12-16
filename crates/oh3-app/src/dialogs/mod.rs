@@ -8,6 +8,7 @@ mod confirm_tests;
 mod enter;
 mod entry_sheet;
 mod name_field;
+mod saving;
 mod sheet;
 #[cfg(test)]
 mod sheet_color_tests;
@@ -22,6 +23,9 @@ mod type_sheet;
 mod type_sheet_tests;
 
 use self::entry_sheet::SaveRequest;
+#[cfg(test)]
+use self::saving::SaveState;
+use self::saving::{WaitingSheet as _, answer, pending};
 use jiff::civil::Date;
 use oh3_core::{CalendarEntry, EntryDraft, EntryType, Studio, TimeRange};
 
@@ -57,8 +61,13 @@ pub(crate) struct Dialogs {
     count_requests: Vec<CountOf>,
     /// How many sheets were opened so far.
     openings: u64,
-    /// How many entry saves were attempted so far: the last one's number is the last attempt's [`SaveId`].
+    /// How many saves were attempted so far, by any sheet: the last one's number is the last attempt's [`SaveId`].
     saves: u64,
+    /// A second sheet that waits for its save, for tests of several pending saves.
+    // Until the customer and booking sheets exist only the entry sheet waits. It goes through the same `next_save`,
+    // `pending` and `answer` as the entry sheet; only its drawing is missing.
+    #[cfg(test)]
+    stand_in: Option<SaveState>,
 }
 
 impl Dialogs {
@@ -112,25 +121,40 @@ impl Dialogs {
         self.entry_sheet = Some(entry_sheet::EntrySheet::new(editing, stored, draft, self.openings));
     }
 
-    /// The worker's answer to the entry save `save`.
+    /// The worker's answer to the save `save`.
     /// The sheet that waits for it closes on success and shows the failure otherwise; an answer to any other attempt
     /// (an earlier one, or of a sheet that is gone) changes nothing.
-    pub(crate) fn entry_saved(&mut self, save: SaveId, result: Result<(), Failure>) {
-        let Some(sheet) = &mut self.entry_sheet else {
-            return;
-        };
-        if sheet.saving_id() != Some(save) {
+    pub(crate) fn saved(&mut self, save: SaveId, result: Result<(), Failure>) {
+        #[cfg(test)]
+        if pending(self.stand_in.as_ref()) == Some(save) {
+            answer(&mut self.stand_in, result);
             return;
         }
-        match result {
-            Ok(()) => self.entry_sheet = None,
-            Err(failure) => sheet.failed(failure),
+        if pending(self.entry_sheet.as_ref()) == Some(save) {
+            answer(&mut self.entry_sheet, result);
         }
     }
 
-    /// The entry save that waits for its answer, if any.
-    pub(crate) fn pending_save(&self) -> Option<SaveId> {
-        self.entry_sheet.as_ref().and_then(entry_sheet::EntrySheet::saving_id)
+    /// The saves that wait for their answers: at most one per open sheet.
+    pub(crate) fn pending_saves(&self) -> impl Iterator<Item = SaveId> {
+        let saves = [pending(self.entry_sheet.as_ref())];
+        #[cfg(test)]
+        let saves = [saves[0], pending(self.stand_in.as_ref())];
+        saves.into_iter().flatten()
+    }
+
+    /// Opens the stand-in for a second sheet, its save sent at `now`, and returns the attempt it waits for.
+    #[cfg(test)]
+    pub(crate) fn open_stand_in(&mut self, now: f64) -> SaveId {
+        let save = next_save(&mut self.saves);
+        self.stand_in.insert(SaveState::default()).start(save, now);
+        save
+    }
+
+    /// Why the stand-in's save failed; `None` while it waits or once it is closed.
+    #[cfg(test)]
+    pub(crate) fn stand_in_failure(&self) -> Option<&Failure> {
+        self.stand_in.as_ref().and_then(SaveState::failure)
     }
 
     /// The day the open entry sheet is on: the app watches its entries for the overlap warning.
@@ -209,9 +233,8 @@ impl Dialogs {
                 }
             } else if let Some(SaveRequest { editing, entry }) = save {
                 // The sheet stays open and locked until the worker answers this attempt.
-                self.saves += 1;
-                let save = SaveId(self.saves);
-                sheet.start_saving(save, ctx.input(|input| input.time));
+                let save = next_save(&mut self.saves);
+                sheet.saving_mut().start(save, ctx.input(|input| input.time));
                 // A dropdown or the month picker is a popup of its own: it would stay usable over the locked sheet.
                 egui::Popup::close_all(ctx);
                 send(StoreCommand::SaveEntry { save, editing, entry });
@@ -233,6 +256,12 @@ impl Dialogs {
             }
         }
     }
+}
+
+/// Counts one more attempt to save in `saves` and returns its id.
+fn next_save(saves: &mut u64) -> SaveId {
+    *saves += 1;
+    SaveId(*saves)
 }
 
 /// The number of entries in `count` if it counted `of`; a count of something else is an older one.

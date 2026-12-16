@@ -252,7 +252,7 @@ impl OH3App {
 
     /// Draws the open sheet or dialog over the window and sends what the user confirmed.
     fn show_dialogs(&mut self, ctx: &egui::Context) {
-        self.fail_save_of_a_gone_worker();
+        self.fail_saves_of_a_gone_worker();
         if self.dialogs.counting() {
             self.entry_count = None;
         }
@@ -269,7 +269,7 @@ impl OH3App {
         for command in commands {
             self.send_from_dialogs(command);
         }
-        if self.dialogs.pending_save().is_some() {
+        if self.dialogs.pending_saves().next().is_some() {
             // A worker that panics calls no `notify`, so nothing would wake the window to see it is gone.
             ctx.request_repaint_after(SAVE_POLL);
         }
