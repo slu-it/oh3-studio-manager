@@ -159,6 +159,44 @@ fn bookings_from_the_store_replace_the_list_and_are_found_by_id() {
     assert_eq!(directory.booking(booking_id(3)), Some(&booking(3, Cancelled)));
 }
 
+/// The table works its rows out again when the generation is another than the one it saw: none may come twice.
+#[test]
+fn a_booking_or_status_shown_before_its_list_is_a_generation_of_its_own_and_so_is_the_list() {
+    let list = || vec![booking(1, BookingStatus::Confirmed)];
+    let mut directory = Directory::of(Vec::new(), list());
+    let mut generations = vec![directory.bookings_generation()];
+
+    directory.set_booking(booking(1, BookingStatus::Paid).booking);
+    generations.push(directory.bookings_generation());
+    directory.set_bookings(list());
+    generations.push(directory.bookings_generation());
+    directory.set_status(booking_id(1), BookingStatus::Done);
+    generations.push(directory.bookings_generation());
+    directory.set_bookings(list());
+    generations.push(directory.bookings_generation());
+
+    assert_eq!(generations, [1, 2, 3, 4, 5]);
+}
+
+/// On the day the clock goes back 02:30 comes twice: at 00:30 and at 01:30 UTC.
+#[test]
+fn a_booking_changed_without_its_day_leaves_its_entries_times() {
+    let mut summary = booking(1, BookingStatus::Confirmed);
+    summary.booking.day = date(2026, 10, 25);
+    let second: Timestamp = "2026-10-25T01:30:00Z".parse().unwrap();
+    summary.entries.push(oh3_core::BookedEntry {
+        id: EntryId(Uuid::from_u128(1)),
+        studio: id(1),
+        time: TimeRange::new(second, second + jiff::SignedDuration::from_hours(1)).unwrap(),
+    });
+    let mut directory = Directory::of(Vec::new(), vec![summary.clone()]);
+
+    summary.booking.status = BookingStatus::Paid;
+    directory.set_booking(summary.booking.clone());
+
+    assert_eq!(directory.bookings(), [summary]);
+}
+
 #[test]
 fn what_a_checked_customer_still_has_is_kept_with_whom_it_is_about() {
     let (mut harness, worker) = app();

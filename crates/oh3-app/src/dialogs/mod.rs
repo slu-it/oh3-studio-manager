@@ -41,7 +41,7 @@ use self::entry_sheet::SaveRequest;
 use self::saving::{WaitingSheet as _, answer, pending};
 use jiff::Timestamp;
 use jiff::civil::Date;
-use oh3_core::{BookingId, CalendarEntry, CustomerId, EntryType, Studio, TimeRange};
+use oh3_core::{Booking, BookingId, CalendarEntry, CustomerId, EntryType, Studio, TimeRange};
 use oh3_storage::Upcoming;
 
 use crate::app::directory::Directory;
@@ -105,7 +105,9 @@ impl Dialogs {
     /// The worker's answer to the save `save`.
     /// The sheet that waits for it closes on success and shows the failure otherwise; an answer to any other attempt
     /// (an earlier one, or of a sheet that is gone) changes nothing.
-    pub(crate) fn saved(&mut self, save: SaveId, result: Result<SavedId, Failure>) {
+    /// Returns the booking that was saved, if it was one.
+    pub(crate) fn saved(&mut self, save: SaveId, result: Result<SavedId, Failure>) -> Option<Booking> {
+        let mut saved = None;
         if pending(self.customer_sheet.as_ref()) == Some(save) {
             let name = self.customer_sheet.as_ref().map(|sheet| sheet.saved_name().to_owned());
             if let (Ok(SavedId::Customer(id)), Some(name)) = (&result, name) {
@@ -114,12 +116,13 @@ impl Dialogs {
             answer(&mut self.customer_sheet, result);
         } else if pending(self.booking_sheet.as_ref()) == Some(save) {
             if let Ok(SavedId::Booking(id)) = &result {
-                self.booking_added(*id);
+                saved = self.booking_saved(*id);
             }
             answer(&mut self.booking_sheet, result);
         } else if pending(self.entry_sheet.as_ref()) == Some(save) {
             answer(&mut self.entry_sheet, result);
         }
+        saved
     }
 
     /// Hands the customer just saved as `id` with the name `name` to the sheet that asked for the customer sheet, if one did.
@@ -139,12 +142,18 @@ impl Dialogs {
         }
     }
 
-    /// Hands the booking just saved as `id` to the entry sheet, if that asked for the booking sheet.
-    fn booking_added(&mut self, id: BookingId) {
-        let saved = self.booking_sheet.as_ref().and_then(|sheet| sheet.saved_as(id));
-        if let (true, Some(sheet), Some((booking, customer))) = (self.booking_for_entry, &mut self.entry_sheet, saved) {
-            sheet.booking_added(booking, customer);
+    /// The booking the sheet just saved as `id`, which the entry sheet gets too, if that asked for the booking sheet.
+    fn booking_saved(&mut self, id: BookingId) -> Option<Booking> {
+        let (booking, customer) = self.booking_sheet.as_ref()?.saved_as(id)?;
+        if let (true, Some(sheet)) = (self.booking_for_entry, &mut self.entry_sheet) {
+            sheet.booking_added(booking.clone(), customer);
         }
+        Some(booking)
+    }
+
+    /// The id of a save that no sheet makes: no sheet's attempt has it.
+    pub(crate) fn next_save(&mut self) -> SaveId {
+        next_save(&mut self.saves)
     }
 
     /// The saves that wait for their answers: at most one per open sheet.

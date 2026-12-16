@@ -50,8 +50,9 @@ pub(super) fn show(ui: &mut Ui, cx: &mut PageContext<'_>, summary: &BookingSumma
         if table_page::new_button(ui, !cx.studios.is_empty(), &t!("calendar.new_entry")) {
             asked = Some(Asked::NewEntry);
         }
-        cx.booking_change =
-            link::button(ui, cx, &summary.booking).map(|id| BookingChange::Link(id, summary.booking.id));
+        if let Some(entry) = link::button(ui, cx, &summary.booking) {
+            cx.booking_change = Some(BookingChange::Link(entry, summary.booking.id));
+        }
         if action(ui, CALENDAR_BLANK, &t!("booking.show_in_calendar"), None).clicked() {
             asked = Some(Asked::Calendar);
         }

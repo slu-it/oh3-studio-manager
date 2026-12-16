@@ -16,8 +16,6 @@ use rows::{Column, Listing, Period, RowCache};
 
 /// Space left and right of the text of a period's segment.
 const SEGMENT_PADDING: f32 = 16.0;
-/// Width of the status filter: "Abgeschlossen" with its icon and the arrow.
-const STATUS_FILTER_WIDTH: f32 = 220.0;
 
 mod rows;
 mod widths;
@@ -194,7 +192,7 @@ fn controls(ui: &mut egui::Ui, listing: &mut Listing, sort: &mut Sort<Column>) {
             listing.period = period;
             *sort = period.sort();
         }
-        let filter = (Id::unique("bookings_status"), STATUS_FILTER_WIDTH);
+        let filter = (Id::unique("bookings_status"), status_dropdown::WIDTH);
         if let Some(status) = status_dropdown::show(ui, filter, None, listing.status, Some(&t!("booking.all_statuses")))
         {
             listing.status = match status {

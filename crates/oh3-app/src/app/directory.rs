@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use oh3_core::{Booking, BookingId, BookingSummary, Customer, CustomerId, EntryLink};
+use oh3_core::{Booking, BookingId, BookingStatus, BookingSummary, Customer, CustomerId, EntryLink, moved_to_day};
 
 /// The customers and bookings, each list with the place of every id in it. The places are worked out once per list that
 /// arrives, not per frame, because these lists grow over the years.
@@ -13,7 +13,8 @@ pub(crate) struct Directory {
     customers_generation: u64,
     customer_at: HashMap<CustomerId, usize>,
     bookings: Vec<BookingSummary>,
-    /// How many booking lists arrived, as `customers_generation` counts.
+    /// How often the bookings changed: with every list that arrived, as `customers_generation` counts, and with every
+    /// booking or status shown before its list.
     bookings_generation: u64,
     booking_at: HashMap<BookingId, usize>,
 }
@@ -31,6 +32,37 @@ impl Directory {
         self.booking_at = places(bookings.iter().map(|summary| summary.booking.id));
         self.bookings = bookings;
         self.bookings_generation += 1;
+    }
+}
+
+impl Directory {
+    /// Replaces the booking with the id of `booking` by it until the next list comes, with its entries on its day, as storage
+    /// moves them; nothing for one it does not have.
+    pub(super) fn set_booking(&mut self, booking: Booking) {
+        let summary = self
+            .booking_at
+            .get(&booking.id)
+            .and_then(|at| self.bookings.get_mut(*at));
+        if let Some(summary) = summary {
+            // Not onto the day they are on: that would change a time in the hour that happens twice.
+            if summary.booking.day != booking.day {
+                for entry in &mut summary.entries {
+                    // Storage saves no booking whose entries cannot all move.
+                    entry.time = moved_to_day(&entry.time, booking.day).unwrap_or(entry.time);
+                }
+            }
+            summary.booking = booking;
+            self.bookings_generation += 1;
+        }
+    }
+
+    /// Gives the booking `id` the status `status` until the next list comes; nothing for one it does not have.
+    pub(super) fn set_status(&mut self, id: BookingId, status: BookingStatus) {
+        let summary = self.booking_at.get(&id).and_then(|at| self.bookings.get_mut(*at));
+        if let Some(summary) = summary {
+            summary.booking.status = status;
+            self.bookings_generation += 1;
+        }
     }
 }
 

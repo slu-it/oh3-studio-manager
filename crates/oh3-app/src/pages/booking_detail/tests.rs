@@ -24,6 +24,7 @@ mod entries;
 mod facts;
 mod link;
 mod navigation;
+mod status;
 
 /// The default window.
 const SIZE: egui::Vec2 = vec2(1200.0, 800.0);

@@ -13,7 +13,9 @@ mod table_page;
 use egui::accesskit::Role;
 use egui_phosphor::regular::CARET_LEFT;
 use jiff::Timestamp;
-use oh3_core::{BookingId, CalendarEntry, EntryId, EntryType, EntryTypeId, Navigation, Page, Studio, StudioId};
+use oh3_core::{
+    BookingId, BookingStatus, CalendarEntry, EntryId, EntryType, EntryTypeId, Navigation, Page, Studio, StudioId,
+};
 use rust_i18n::t;
 
 use crate::app::calendar_wiring::Calendars;
@@ -28,6 +30,8 @@ use crate::style::MIN_TOUCH;
 pub(crate) enum BookingChange {
     /// This standalone entry becomes part of the booking, for whose customer it is then.
     Link(EntryId, BookingId),
+    /// The booking gets this status, and nothing else of it changes.
+    Status(BookingId, BookingStatus),
 }
 
 /// What the pages read and change; the app builds it every frame. Pages that need more get a field here.
@@ -121,27 +125,47 @@ const TITLE_DOT: f32 = 20.0;
 /// A page's header: its title (large, wrapping) on the left, after a dot in `dot`'s colour when given (a studio's
 /// colour), and the page's `actions` (buttons) right-aligned.
 pub(crate) fn header(ui: &mut egui::Ui, title: &str, dot: Option<egui::Color32>, actions: impl FnOnce(&mut egui::Ui)) {
+    header_with(ui, title, dot, (0.0, |_: &mut egui::Ui| {}), actions);
+}
+
+/// [`header`] with what `beside` draws next to the title, which leaves it the width it names, the gap between them included.
+pub(crate) fn header_with(
+    ui: &mut egui::Ui,
+    title: &str,
+    dot: Option<egui::Color32>,
+    (width, beside): (f32, impl FnOnce(&mut egui::Ui)),
+    actions: impl FnOnce(&mut egui::Ui),
+) {
     egui::Sides::new().shrink_left().wrap().show(
         ui,
         |ui| {
-            let dot_space = dot.map(|_| {
-                ui.allocate_exact_size(egui::Vec2::splat(TITLE_DOT), egui::Sense::hover())
-                    .0
+            ui.scope(|ui| {
+                ui.set_max_width(ui.available_width() - width);
+                title_label(ui, title, dot);
             });
-            let text = egui::RichText::new(title).text_style(egui::TextStyle::Heading).strong();
-            let response = ui.add(egui::Label::new(text).wrap());
-            // A screen reader lists headings; the label's own node would read as plain text.
-            response.widget_info(|| egui::WidgetInfo::labeled(Role::Heading, ui.is_enabled(), title));
-            if let (Some(fill), Some(space)) = (dot, dot_space) {
-                // Centred on the title's first line, also when the title wraps.
-                let first_line = ui.text_style_height(&egui::TextStyle::Heading);
-                let centre = egui::pos2(space.center().x, response.rect.top() + first_line / 2.0);
-                crate::studio_colors::dot(ui.painter(), centre, TITLE_DOT, fill);
-            }
+            beside(ui);
         },
         actions,
     );
     ui.add_space(ui.spacing().item_spacing.y);
+}
+
+/// The title of a page's header, wrapping, after the `dot` if it has one.
+fn title_label(ui: &mut egui::Ui, title: &str, dot: Option<egui::Color32>) {
+    let dot_space = dot.map(|_| {
+        ui.allocate_exact_size(egui::Vec2::splat(TITLE_DOT), egui::Sense::hover())
+            .0
+    });
+    let text = egui::RichText::new(title).text_style(egui::TextStyle::Heading).strong();
+    let response = ui.add(egui::Label::new(text).wrap());
+    // A screen reader lists headings; the label's own node would read as plain text.
+    response.widget_info(|| egui::WidgetInfo::labeled(Role::Heading, ui.is_enabled(), title));
+    if let (Some(fill), Some(space)) = (dot, dot_space) {
+        // Centred on the title's first line, also when the title wraps.
+        let first_line = ui.text_style_height(&egui::TextStyle::Heading);
+        let centre = egui::pos2(space.center().x, response.rect.top() + first_line / 2.0);
+        crate::studio_colors::dot(ui.painter(), centre, TITLE_DOT, fill);
+    }
 }
 
 /// A button of a page with an icon before its text (in `color` when given); the accessible name is the text

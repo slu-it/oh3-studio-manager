@@ -10,6 +10,9 @@ use crate::style::{MIN_TOUCH, keep_focus_in_view};
 /// Height of the open list: all six items without scrolling (each is a touch target tall, with the gap between them).
 const LIST_HEIGHT: f32 = 6.0 * (MIN_TOUCH + 8.0);
 
+/// Width of a dropdown that does not fill a sheet: "Abgeschlossen" with its icon and the arrow.
+pub(crate) const WIDTH: f32 = 220.0;
+
 /// What the user picked in the dropdown.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Choice {

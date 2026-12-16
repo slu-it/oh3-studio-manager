@@ -9,7 +9,7 @@ use super::*;
 use crate::app::OH3App;
 use crate::settings::Settings;
 use crate::settings::tests::MemoryStorage;
-use crate::store::{FakeWorker, StoreCommand, StoreEvent, Watch};
+use crate::store::{Failure, FailureKind, FakeWorker, SaveId, SavedId, StoreCommand, StoreEvent, Watch};
 use crate::test_support::{booked, booking_id, customer, drag, heading, id, with_entry};
 use eframe::App as _;
 use oh3_core::{BookingId, BookingStatus, BookingSummary, EntryLink, Page};
@@ -366,6 +366,40 @@ fn another_day_of_the_booking_is_followed_with_the_next_lists() {
     harness.get_by_role_and_label(Role::Button, OWN);
     assert!(harness.query_by_label_contains("Miete").is_none(), "of the day before");
     assert_eq!(harness.state().booking_calendar().date(), thursday);
+}
+
+/// The save is answered before the list with the moved entries comes, or that list cannot be read.
+#[rstest]
+#[case::then_the_list(StoreEvent::Bookings(vec![booking(BookingStatus::Confirmed, date(2026, 12, 17), (14, 16))]))]
+#[case::the_list_cannot_be_read(StoreEvent::Failed(Failure::new(FailureKind::Load, "disk I/O error")))]
+fn another_day_picked_in_the_sheet_keeps_the_hour_before_the_first_entry_at_the_top(#[case] then: StoreEvent) {
+    let (mut harness, worker) = confirmed();
+    // Three hours show.
+    for _ in 0..7 {
+        click(&mut harness, "Vergrößern");
+    }
+    click(&mut harness, "Bearbeiten");
+    click(&mut harness, DATE);
+    click(&mut harness, "Donnerstag, 17. Dezember 2026");
+    click(&mut harness, "Speichern");
+    let top = |harness: &Harness<'static, OH3App>| {
+        let calendar = harness.state().booking_calendar();
+        assert_eq!(calendar.date(), date(2026, 12, 17), "setup");
+        calendar.offset() / calendar.hour_height()
+    };
+
+    worker.emit(StoreEvent::Saved(SaveId(1), Ok(SavedId::Booking(BOOKING))));
+    harness.run();
+    let before = top(&harness);
+    worker.emit(then);
+    harness.run();
+
+    for top in [before, top(&harness)] {
+        assert!((top - 13.0).abs() < 0.05, "{top}");
+    }
+    click(&mut harness, "Zurück zu Buchungen");
+    let row = "Bestätigt, Do., 17.12.2026, Anna, Hochzeit, A 14:00–16:00";
+    harness.get_by_role_and_label(Role::Button, row);
 }
 
 #[test]

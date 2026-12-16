@@ -43,6 +43,8 @@ pub(crate) struct OH3App {
     watch: Watch,
     /// The entry the sheet's pending edit replaced in the lists, for putting it back if the save fails.
     unsaved: Option<(SaveId, CalendarEntry)>,
+    /// The statuses picked on bookings' pages whose saves wait, in the order they were sent.
+    status_saves: Vec<booking_changes::StatusSave>,
     /// The last entry count the worker reported, and what it counted.
     entry_count: Option<(CountOf, u64)>,
     /// What the customer last checked still has from today on, for the delete dialog.
@@ -126,6 +128,7 @@ impl OH3App {
             booking_entries: Vec::new(),
             watch: Watch::default(),
             unsaved: None,
+            status_saves: Vec::new(),
             entry_count: None,
             customer_upcoming: None,
             last_error: None,
@@ -324,7 +327,8 @@ impl OH3App {
             self.send_from_dialogs(command);
         }
         self.open_booking();
-        if self.dialogs.pending_saves().next().is_some() || self.dialogs.waits_for_check(self.customer_upcoming) {
+        let saving = self.dialogs.pending_saves().next().is_some() || !self.status_saves.is_empty();
+        if saving || self.dialogs.waits_for_check(self.customer_upcoming) {
             // A worker that panics calls no `notify`, so nothing would wake the window to see it is gone.
             ctx.request_repaint_after(ANSWER_POLL);
         }

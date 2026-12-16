@@ -134,6 +134,11 @@ impl BookingSheet {
         }
     }
 
+    /// Picks `status`, as the user could in its dropdown.
+    pub(super) fn pick_status(&mut self, status: BookingStatus) {
+        self.form.draft.status = status;
+    }
+
     /// The booking Save sent last, stored as `id`, and the name of its customer.
     pub(super) fn saved_as(&self, id: BookingId) -> Option<(Booking, String)> {
         let (sent, customer) = self.sent.clone()?;

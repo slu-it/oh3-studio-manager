@@ -26,12 +26,18 @@ impl OH3App {
                     }
                 }
                 StoreEvent::EntryCount(of, count) => self.entry_count = Some((of, count)),
-                // The sheet that sent the save shows its failure itself, so it is not the banner's.
-                StoreEvent::Saved(save, result) => self.saved(save, result),
+                // The sheet that sent the save shows its failure itself, so it is not the banner's; a status picked on a
+                // booking's page has no sheet.
+                StoreEvent::Saved(save, result) => {
+                    if !self.status_saved(save, result.as_ref().err().cloned()) {
+                        self.saved(save, result);
+                    }
+                }
                 StoreEvent::Customers(customers) => self.directory.set_customers(customers),
                 StoreEvent::Bookings(bookings) => {
                     self.navigation.bookings_changed(&bookings);
                     self.directory.set_bookings(bookings);
+                    self.show_picked_statuses();
                 }
                 // Another booking's page was open when these were read.
                 StoreEvent::BookingEntries(booking, entries) => {
@@ -49,6 +55,13 @@ impl OH3App {
                     }
                     self.last_error = Some(failure);
                 }
+            }
+        }
+        // Before the page is drawn, which shows the status.
+        if self.worker_gone() {
+            let picked: Vec<SaveId> = self.status_saves.iter().map(|waiting| waiting.save).collect();
+            for save in picked {
+                self.status_saved(save, Some(gone()));
             }
         }
     }
@@ -92,7 +105,9 @@ impl OH3App {
 
     /// The worker's answer (or, when it is gone, ours) to the save `save`: the sheet closes or shows the failure. A
     /// refused edit is taken back, where no list may follow to do it (the worker is gone, or reading the list failed):
-    /// the old entry comes back in each list that still has it.
+    /// the old entry comes back in each list that still has it. A booking saved counts from now on, as its list may not
+    /// follow: a status picked next is sent with all its data. No status of it waits by then: the worker answers in the order
+    /// of the saves, and none can be picked under the sheet.
     pub(super) fn saved(&mut self, save: SaveId, result: Result<SavedId, Failure>) {
         let old = self
             .unsaved
@@ -104,17 +119,23 @@ impl OH3App {
                 self.show_entry(&old);
             }
         }
-        self.dialogs.saved(save, result);
+        if let Some(booking) = self.dialogs.saved(save, result) {
+            self.directory.set_booking(booking);
+        }
+    }
+
+    /// Whether there is no worker to answer (any more), as far as the last events or command told.
+    fn worker_gone(&self) -> bool {
+        match &self.state {
+            State::Ready(store) => store.worker_gone(),
+            State::Failed(_) => true,
+        }
     }
 
     /// Fails every pending save and a delete dialog's check when the worker has ended. Called after the frame's events: an
     /// answer that came just before the worker ended has closed its sheet already, and the dialog has its answer.
     pub(super) fn fail_what_waits_for_a_gone_worker(&mut self) {
-        let gone_worker = match &self.state {
-            State::Ready(store) => store.worker_gone(),
-            State::Failed(_) => true,
-        };
-        if !gone_worker {
+        if !self.worker_gone() {
             return;
         }
         let pending: Vec<SaveId> = self.dialogs.pending_saves().collect();

@@ -5,17 +5,23 @@ mod entries;
 mod facts;
 mod link;
 
-use egui::{Popup, Rect, ScrollArea, Ui, UiBuilder, vec2};
-use oh3_core::{Booking, BookingId, Page};
+use egui::{Id, Popup, Rect, ScrollArea, Sides, Ui, UiBuilder, vec2};
+use egui_phosphor::regular::{PENCIL_SIMPLE, TRASH};
+use oh3_core::{Booking, BookingId, BookingSummary, Page};
 use rust_i18n::t;
 
 use self::entries::Asked;
-use super::PageContext;
+use super::{BookingChange, PageContext, action};
 use crate::app::booking_entries::around_booking;
 use crate::app::directory::Directory;
 use crate::calendar::{self, CalendarAction, CalendarData, CalendarOutput, Scope};
-use crate::style::{MIN_DAY_VIEW, MIN_TOUCH};
+use crate::style::{MIN_DAY_VIEW, MIN_TOUCH, destructive};
 use crate::widgets::customer_picker::name_of;
+use crate::widgets::list_row::RowAction;
+use crate::widgets::status_dropdown::{self, Choice};
+
+/// The narrowest page, in points, with the title, at least 200 wide, the status, Edit and Delete in one row, in German.
+const ONE_ROW: f32 = 724.0;
 
 /// Draws the page of the booking `id`; nothing if it is not in the app's list. That cannot happen, because the app calls
 /// [`oh3_core::Navigation::bookings_changed`] with every new list and opens no other.
@@ -34,10 +40,7 @@ pub(crate) fn show(ui: &mut Ui, cx: &mut PageContext<'_>, id: BookingId) {
     area.show(ui, |ui| {
         ui.spacing_mut().scroll = floating;
         let top = ui.cursor().top();
-        if super::back_button(ui, &t!("nav.bookings")) {
-            cx.navigation.go(Page::Bookings);
-        }
-        super::header(ui, &title(booking, directory), None, |_| {});
+        header(ui, cx, summary);
         facts::show(ui, booking, directory, cx.dialogs);
         let asked = entries::show(ui, cx, summary);
         let left = room - (ui.cursor().top() - top);
@@ -55,6 +58,55 @@ pub(crate) fn show(ui: &mut Ui, cx: &mut PageContext<'_>, id: BookingId) {
         }
         cx.calendar_output = Some(shown);
     });
+}
+
+/// The way back to the table; then the title, beside it the status, which is saved as soon as another one is picked, and Edit
+/// and Delete. In a window too narrow for all of them these two are in the row of the way back.
+fn header(ui: &mut Ui, cx: &mut PageContext<'_>, summary: &BookingSummary) {
+    let booking = &summary.booking;
+    let today = oh3_core::local(cx.now).0;
+    let mut asked = None;
+    let mut actions = |ui: &mut Ui| {
+        // Right to left: the first button added is the rightmost.
+        let red = destructive(ui.visuals());
+        if action(ui, TRASH, &t!("action.delete"), Some(red)).clicked() {
+            asked = Some(RowAction::Delete);
+        }
+        if action(ui, PENCIL_SIMPLE, &t!("action.edit"), None).clicked() {
+            asked = Some(RowAction::Edit);
+        }
+    };
+    let back = |ui: &mut Ui| super::back_button(ui, &t!("nav.bookings"));
+    let mut picked = None;
+    let width = status_dropdown::WIDTH + ui.spacing().item_spacing.x;
+    let status = |ui: &mut Ui| {
+        let id = Id::unique(("booking status", booking.id));
+        picked = status_dropdown::show(ui, (id, status_dropdown::WIDTH), None, Some(booking.status), None);
+    };
+    let title = title(booking, cx.directory);
+    let leave = if ui.available_width() < ONE_ROW {
+        let (leave, ()) = Sides::new().show(ui, back, actions);
+        super::header_with(ui, &title, None, (width, status), |_| {});
+        leave
+    } else {
+        let leave = back(ui);
+        super::header_with(ui, &title, None, (width, status), &mut actions);
+        leave
+    };
+    if leave {
+        cx.navigation.go(Page::Bookings);
+    }
+    match asked {
+        Some(RowAction::Edit) => cx.dialogs.open_edit_booking(summary, today, cx.directory),
+        Some(RowAction::Delete) => cx.dialogs.ask_delete_booking(summary, cx.directory),
+        Some(RowAction::Open) | None => {}
+    }
+    if let Some(Choice::Status(status)) = picked
+        && status != booking.status
+        && !cx.dialogs.open_refused_status(summary, status, today, cx.directory)
+    {
+        cx.booking_change = Some(BookingChange::Status(booking.id, status));
+    }
 }
 
 /// The day view of all studios on the day of `booking`, with the zoom above it, `height` tall but with a grid of at least
