@@ -284,8 +284,7 @@ fn show_month(
         shown
     };
     if let Some(day) = shown.day {
-        state.view.go_to(day);
-        state.view.set_mode(CalendarMode::Day);
+        state.show_day(day);
     }
     CalendarOutput {
         scope,

@@ -8,13 +8,13 @@ use egui_phosphor::regular::PLUS;
 use crate::dialogs::Dialogs;
 use crate::style::MIN_TOUCH;
 
-/// The header's "new" button with a plus and `text`; returns whether it was clicked. Its accessible name is the text
-/// alone.
-pub(super) fn new_button(ui: &mut Ui, text: &str) -> bool {
+/// The "new" button with a plus and `text`, which can be clicked while `enabled`; returns whether it was. Its accessible
+/// name is the text alone.
+pub(super) fn new_button(ui: &mut Ui, enabled: bool, text: &str) -> bool {
     let button = egui::Button::new(format!("{PLUS} {text}"))
         .wrap_mode(egui::TextWrapMode::Extend)
         .min_size(egui::vec2(MIN_TOUCH, MIN_TOUCH));
-    let response = ui.add(button);
+    let response = ui.add_enabled(enabled, button);
     response.widget_info(|| egui::WidgetInfo::labeled(Role::Button, response.enabled(), text));
     response.clicked()
 }

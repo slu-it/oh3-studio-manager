@@ -2,9 +2,10 @@
 
 use crate::app::OH3App;
 use crate::settings::Settings;
-use crate::store::{FakeWorker, Store, StoreEvent};
+use crate::store::{FakeWorker, Store, StoreEvent, Watch};
 use crate::test_support::{
-    booked, booking_id, click_sidebar, coloured, customer, heading, kind, sidebar_button, with_entry,
+    booked, booking_id, click_sidebar, coloured, customer, entry_id, heading, id, kind, quarter, sidebar_button,
+    type_id, with_entry,
 };
 use egui::accesskit::{Role, Toggled};
 use egui::{Pos2, Rect, vec2};
@@ -12,15 +13,21 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable};
 use jiff::Timestamp;
 use jiff::civil::{Date, date};
-use oh3_core::BookingStatus::{Confirmed, Requested};
-use oh3_core::{BookingInfo, BookingSummary, Customer, Language, Page, RawBooking, StudioColor};
+use oh3_core::BookingStatus::{Cancelled, Confirmed, Requested};
+use oh3_core::{
+    BookingInfo, BookingStatus, BookingSummary, CalendarEntry, Customer, EntryDetails, EntryLink, Language, Page,
+    RawBooking, RawDetails, StudioColor, TimeRange,
+};
 use rstest::rstest;
 
+mod entries;
 mod facts;
 mod navigation;
 
 /// The default window.
 const SIZE: egui::Vec2 = vec2(1200.0, 800.0);
+/// Where the page ends in it: above the margin around the page and the one around the app in a harness.
+const BOTTOM: f32 = 800.0 - 20.0 - 8.0;
 /// The day of the booking 1, in two days.
 const FRIDAY: Date = date(2026, 12, 18);
 
@@ -75,6 +82,66 @@ fn page_at(locale: &str, size: egui::Vec2, booking: BookingSummary) -> (Harness<
     harness.state_mut().go(Page::Booking(booking_id(1)));
     harness.run();
     (harness, worker)
+}
+
+/// The page of booking 1, which is `booking`, in German and the default window, after the worker answered with `entries` for
+/// its day and `booking_entries` for the booking; the commands so far are drained.
+fn showing(
+    booking: BookingSummary,
+    entries: Vec<CalendarEntry>,
+    booking_entries: Vec<CalendarEntry>,
+) -> (Harness<'static, OH3App>, FakeWorker) {
+    let (mut harness, worker) = page_at("de", SIZE, booking);
+    answer(&mut harness, &worker, entries, booking_entries);
+    worker.commands();
+    (harness, worker)
+}
+
+/// The worker's answer to the watch of the page.
+fn answer(
+    harness: &mut Harness<'static, OH3App>,
+    worker: &FakeWorker,
+    entries: Vec<CalendarEntry>,
+    booking_entries: Vec<CalendarEntry>,
+) {
+    let watch = Watch {
+        calendar: Some(oh3_core::day_range(FRIDAY)),
+        sheet_day: None,
+        booking: Some(booking_id(1)),
+    };
+    worker.emit(StoreEvent::Entries(watch, entries));
+    worker.emit(StoreEvent::BookingEntries(booking_id(1), booking_entries));
+    harness.run();
+}
+
+/// Entry `n` of studio `studio` on [`FRIDAY`] from `start` to `end`, on its own, titled `title`, of the type `kind`.
+fn entry(n: u128, studio: u128, start: &str, end: &str, title: &str, kind: Option<u128>) -> CalendarEntry {
+    let at = |text| oh3_core::at(FRIDAY, quarter(text));
+    let raw = RawDetails {
+        title: title.to_owned(),
+        ..RawDetails::default()
+    };
+    CalendarEntry {
+        id: entry_id(n),
+        studio: id(studio),
+        kind: kind.map(type_id),
+        time: TimeRange::new(at(start), at(end)).unwrap(),
+        link: EntryLink::Standalone(None),
+        details: EntryDetails::parse(&raw).unwrap(),
+    }
+}
+
+/// `entry` as part of booking 1.
+fn own(entry: CalendarEntry) -> CalendarEntry {
+    CalendarEntry {
+        link: EntryLink::Booking(booking_id(1)),
+        ..entry
+    }
+}
+
+/// The rect of the button named `label`.
+fn button(harness: &Harness<'static, OH3App>, label: &str) -> Rect {
+    harness.get_by_role_and_label(Role::Button, label).rect()
 }
 
 /// `booking` with the note `note`.

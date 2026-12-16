@@ -193,6 +193,8 @@ title = { de = "Titel", en = "Title" }
 people = { de = "Personen", en = "People" }
 entries = { de = "Termine", en = "Entries" }
 no_entries = { de = "Noch keine Termine", en = "No entries yet" }
+# On the booking's page, after its entries.
+show_in_calendar = { de = "Im Kalender zeigen", en = "Show in calendar" }
 # What the table says when there are no rows (with a search text or a status, `table.no_match` is said instead).
 empty_upcoming = { de = "Keine anstehenden Buchungen", en = "No upcoming bookings" }
 empty_past = { de = "Keine vergangenen Buchungen", en = "No past bookings" }

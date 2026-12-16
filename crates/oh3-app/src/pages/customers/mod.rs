@@ -81,7 +81,7 @@ fn columns() -> [table::Column<Column>; 3] {
 pub(crate) fn show(ui: &mut egui::Ui, state: &mut CustomersState, directory: &Directory, dialogs: &mut Dialogs) {
     let mut new_customer = table_page::keys(ui, dialogs, search_id());
     super::header(ui, &t!("nav.customers"), None, |ui| {
-        new_customer |= table_page::new_button(ui, &t!("customer.new"));
+        new_customer |= table_page::new_button(ui, true, &t!("customer.new"));
     });
     if new_customer {
         dialogs.open_new_customer();

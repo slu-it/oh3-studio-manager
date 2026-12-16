@@ -1,16 +1,18 @@
 //! A booking's page: its data, its entries, and the day view of all studios around them. The whole page scrolls where the
 //! window is too low for it.
 
+mod entries;
 mod facts;
 
 use egui::{Rect, ScrollArea, Ui, UiBuilder, vec2};
 use oh3_core::{Booking, BookingId, Page};
 use rust_i18n::t;
 
+use self::entries::Asked;
 use super::PageContext;
 use crate::app::booking_entries::around_booking;
 use crate::app::directory::Directory;
-use crate::calendar::{self, CalendarData, Scope};
+use crate::calendar::{self, CalendarAction, CalendarData, CalendarOutput, Scope};
 use crate::style::{MIN_DAY_VIEW, MIN_TOUCH};
 use crate::widgets::customer_picker::name_of;
 
@@ -34,14 +36,24 @@ pub(crate) fn show(ui: &mut Ui, cx: &mut PageContext<'_>, id: BookingId) {
         }
         super::header(ui, &title(booking, directory), None, |_| {});
         facts::show(ui, booking, directory, cx.dialogs);
+        let asked = entries::show(ui, cx, summary);
         let left = room - (ui.cursor().top() - top);
-        day_view(ui, cx, booking, left);
+        let mut shown = day_view(ui, cx, booking, left);
+        match asked {
+            Some(Asked::NewEntry) => shown.action = Some(CalendarAction::NewEntry),
+            Some(Asked::Calendar) => {
+                cx.calendars.overview.show_day(booking.day);
+                cx.navigation.go(Page::Overview);
+            }
+            None => {}
+        }
+        cx.calendar_output = Some(shown);
     });
 }
 
 /// The day view of all studios on the day of `booking`, with the zoom above it, `height` tall but with a grid of at least
-/// [`MIN_DAY_VIEW`].
-fn day_view(ui: &mut Ui, cx: &mut PageContext<'_>, booking: &Booking, height: f32) {
+/// [`MIN_DAY_VIEW`]. Returns what it showed and what the user asked of it.
+fn day_view(ui: &mut Ui, cx: &mut PageContext<'_>, booking: &Booking, height: f32) -> CalendarOutput {
     let least = MIN_TOUCH + ui.spacing().item_spacing.y + MIN_DAY_VIEW;
     let rect = Rect::from_min_size(ui.cursor().min, vec2(ui.available_width(), height.max(least)));
     let entries = around_booking(booking.id, cx.entries, cx.booking_entries);
@@ -56,7 +68,7 @@ fn day_view(ui: &mut Ui, cx: &mut PageContext<'_>, booking: &Booking, height: f3
     let shown = ui.scope_builder(UiBuilder::new().max_rect(rect), |ui| {
         calendar::show(ui, state, Scope::Booking(booking.id), &data, cx.now, shortcuts)
     });
-    cx.calendar_output = Some(shown.inner);
+    shown.inner
 }
 
 /// What the page is called: the booking's title, else the name of its customer.

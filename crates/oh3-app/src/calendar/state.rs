@@ -112,6 +112,12 @@ impl State {
         self.view.go_to(date);
     }
 
+    /// Shows `date` in the Day mode, which stays as if the user had picked it.
+    pub(crate) fn show_day(&mut self, date: Date) {
+        self.view.go_to(date);
+        self.view.set_mode(CalendarMode::Day);
+    }
+
     /// This calendar was not drawn in this frame: the next frame it is drawn in scrolls to the top hour again and a
     /// press on it is over.
     pub(crate) fn hidden(&mut self) {
