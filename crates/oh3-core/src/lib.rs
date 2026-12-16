@@ -5,6 +5,7 @@
 //! and "today" are always parameters.
 
 mod calendar;
+mod customer;
 mod entry;
 mod language;
 mod navigation;
@@ -16,6 +17,7 @@ pub use calendar::{
     CORE_HOURS, CalendarMode, CalendarView, DEFAULT_TOP_HOUR, HourSpan, MonthWeeks, Placement, Quarter, TimeRange, at,
     clip_to_day, clip_to_range, day_range, floor_quarter, iso_week, lanes, local, snap,
 };
+pub use customer::{Customer, CustomerDetails, CustomerErrors, CustomerId, RawCustomer, email_owner, similar};
 pub use entry::{
     CalendarEntry, DetailErrors, DraftErrors, EntryDetails, EntryDraft, EntryId, EntryType, EntryTypeId,
     MAX_TYPE_NAME_CHARS, NewEntry, RawDetails, SEED_ENTRY_TYPES, StudioError, TimeError, TypeName, overlapping,
