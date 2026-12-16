@@ -3,7 +3,7 @@
 
 use egui::{CursorIcon, Event, InputState, Key, PointerButton, Pos2, Rangef, TouchPhase};
 use jiff::civil::Date;
-use oh3_core::{CalendarEntry, EntryDraft, EntryId, Quarter, TimeRange, floor_quarter, snap};
+use oh3_core::{CalendarEntry, EntryDraft, EntryId, EntryLink, Quarter, TimeRange, floor_quarter, snap};
 
 use super::grid::{Column, LAST_START_MINUTES};
 use crate::style::RESIZE_HANDLE;
@@ -43,12 +43,17 @@ pub(crate) enum Pressed {
 }
 
 impl Pressed {
-    /// The drag it starts with the `entries` there are now: none when its entry is gone or has another time.
+    /// The drag it starts with the `entries` there are now: none when its entry is gone or has another time. An entry that
+    /// is part of a booking by now is moved within its column only: it stays on the booking's day (ADR 0014).
     pub(crate) fn drag(self, entries: &[CalendarEntry]) -> Option<Drag> {
         match self {
             Pressed::Slot(column, pressed) => Some(Drag::Select { column, pressed }),
             Pressed::Entry { id, time, drag } => {
-                drag.filter(|_| entries.iter().any(|entry| entry.id == id && entry.time == time))
+                let entry = entries.iter().find(|entry| entry.id == id && entry.time == time)?;
+                Some(match (drag?, entry.link) {
+                    (Drag::Move(held), EntryLink::Booking(_)) => Drag::MoveInColumn(held),
+                    (drag, _) => drag,
+                })
             }
         }
     }
@@ -127,6 +132,8 @@ pub(crate) enum Drag {
     Select { column: Column, pressed: Quarter },
     /// An entry to another time or day, its duration kept.
     Move(Held),
+    /// An entry to another time in its column, its duration kept.
+    MoveInColumn(Held),
     /// An entry's start, its end kept.
     ResizeStart(Held),
     /// An entry's end, its start kept.
@@ -228,7 +235,9 @@ impl Drag {
     pub(crate) fn entry(&self) -> Option<EntryId> {
         match self {
             Drag::Select { .. } => None,
-            Drag::Move(held) | Drag::ResizeStart(held) | Drag::ResizeEnd(held) => Some(held.id),
+            Drag::Move(held) | Drag::MoveInColumn(held) | Drag::ResizeStart(held) | Drag::ResizeEnd(held) => {
+                Some(held.id)
+            }
         }
     }
 
@@ -236,7 +245,7 @@ impl Drag {
     pub(crate) fn cursor(&self) -> Option<CursorIcon> {
         match self {
             Drag::Select { .. } => None,
-            Drag::Move(_) => Some(CursorIcon::Grabbing),
+            Drag::Move(_) | Drag::MoveInColumn(_) => Some(CursorIcon::Grabbing),
             Drag::ResizeStart(_) | Drag::ResizeEnd(_) => Some(CursorIcon::ResizeVertical),
         }
     }
@@ -254,16 +263,17 @@ impl Drag {
                     end: quarter(under.max(*pressed).index() + 1),
                 })
             }
-            Drag::Move(held) => {
+            Drag::Move(held) | Drag::MoveInColumn(held) => {
                 let own = index_of(&held.column)?;
                 // Another day, but never another studio: in the combined Day every column is another studio's.
                 let same_studio = columns.get(under)?.studio == held.column.studio;
+                let moves = same_studio && matches!(self, Drag::Move(_));
                 let duration = held.end.index() - held.start.index();
                 let start = snap(minutes - held.grab)
                     .index()
                     .min(Quarter::END_OF_DAY.index() - duration);
                 Some(Target {
-                    column: if same_studio { under } else { own },
+                    column: if moves { under } else { own },
                     start: quarter(start),
                     end: quarter(start + duration),
                 })

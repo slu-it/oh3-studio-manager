@@ -41,7 +41,7 @@ fn button(pos: Pos2, pressed: bool) -> Event {
 // The events of a finger here and below are the ones egui-winit 0.38 emits for it (`State::on_touch`): the touch and,
 // for the first finger, the pointer events of a mouse, with `PointerGone` right after the release.
 /// Puts a finger down at `pos` and keeps it there for `held` seconds.
-fn put_down(harness: &mut Harness<'static, Fixture>, pos: Pos2, held: f64) {
+pub(super) fn put_down(harness: &mut Harness<'static, Fixture>, pos: Pos2, held: f64) {
     let start = touch(1, TouchPhase::Start, pos);
     frame(harness, vec![start, Event::PointerMoved(pos), button(pos, true)]);
     let pressed = harness.ctx.input(|input| input.time);
@@ -51,14 +51,14 @@ fn put_down(harness: &mut Harness<'static, Fixture>, pos: Pos2, held: f64) {
 }
 
 /// Moves the finger from `from` to `to` in ten frames.
-fn slide(harness: &mut Harness<'static, Fixture>, from: Pos2, to: Pos2) {
+pub(super) fn slide(harness: &mut Harness<'static, Fixture>, from: Pos2, to: Pos2) {
     for step in 1..=10u8 {
         let pos = from.lerp(to, f32::from(step) / 10.0);
         frame(harness, vec![touch(1, TouchPhase::Move, pos), Event::PointerMoved(pos)]);
     }
 }
 
-fn lift(harness: &mut Harness<'static, Fixture>, pos: Pos2) {
+pub(super) fn lift(harness: &mut Harness<'static, Fixture>, pos: Pos2) {
     let end = touch(1, TouchPhase::End, pos);
     frame(harness, vec![end, button(pos, false), Event::PointerGone]);
     for _ in 0..3 {

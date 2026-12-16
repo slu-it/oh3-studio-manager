@@ -3,7 +3,7 @@
 use super::*;
 use crate::test_support::quarter;
 use jiff::civil::{Date, date};
-use oh3_core::{EntryDetails, StudioId, at};
+use oh3_core::{EntryDetails, EntryLink, StudioId, at};
 use rstest::rstest;
 
 const MONDAY: Date = date(2026, 12, 14);
@@ -155,6 +155,36 @@ fn an_entry_moves_to_the_day_under_the_pointer_but_never_to_another_studio() {
         Some(target(1, "11:00", "13:00")),
         "combined day"
     );
+}
+
+#[rstest]
+#[case::of_a_booking(EntryLink::Booking(oh3_core::BookingId(uuid::Uuid::from_u128(5))), 0)]
+#[case::on_its_own(EntryLink::Standalone(None), 3)]
+fn an_entry_of_a_booking_keeps_its_column_and_another_takes_the_one_under_the_pointer(
+    #[case] link: EntryLink,
+    #[case] column: usize,
+) {
+    let columns = week();
+    let entry = entry((14, "10:00"), (14, "12:00"), 0);
+    let pressed = Pressed::Entry {
+        id: entry.id,
+        time: entry.time,
+        drag: Drag::of_entry(&entry, columns[0], Part::Middle, minutes("10:40")),
+    };
+
+    // The link it has when the press becomes a drag.
+    let drag = pressed.drag(&[CalendarEntry { link, ..entry }]).unwrap();
+
+    assert_eq!(
+        drag.target(&columns, 3, minutes("11:40")),
+        Some(target(column, "11:00", "13:00"))
+    );
+    assert_eq!(
+        drag.target(&columns[1..], 2, minutes("11:40")),
+        None,
+        "its column is gone"
+    );
+    assert_eq!(drag.cursor(), Some(CursorIcon::Grabbing));
 }
 
 #[rstest]

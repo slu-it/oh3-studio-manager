@@ -8,7 +8,7 @@ use crate::app::OH3App;
 use crate::store::{FakeWorker, StoreCommand, StoreEvent, Watch};
 use crate::test_support::{content_buttons, drag, filled_rects, pointer_button, press_and_move};
 use crate::test_support::{cursor, quarter};
-use oh3_core::{BookingId, EntryLink, NewEntry};
+use oh3_core::{EntryLink, NewEntry};
 
 fn entry_id(n: u128) -> EntryId {
     EntryId(uuid::Uuid::from_u128(n))
@@ -18,7 +18,7 @@ pub(super) fn range(day: Date, start: &str, end: &str) -> TimeRange {
     TimeRange::new(at(day, quarter(start)), at(day, quarter(end))).unwrap()
 }
 
-/// "Shooting" of studio B on Monday from 10:00 to 12:00, part of a booking and with every detail filled in.
+/// "Shooting" of studio B on Monday from 10:00 to 12:00, for a customer and with every detail filled in.
 pub(super) fn shooting() -> CalendarEntry {
     let mut stored = entry(7, 2, TODAY, "10:00", "12:00", "Shooting", Some(1));
     stored.details = EntryDetails::parse(&RawDetails {
@@ -26,7 +26,7 @@ pub(super) fn shooting() -> CalendarEntry {
         note: "Nebelmaschine".to_owned(),
     })
     .unwrap();
-    stored.link = EntryLink::Booking(BookingId(uuid::Uuid::from_u128(5)));
+    stored.link = EntryLink::Standalone(Some(crate::test_support::customer_id(5)));
     stored
 }
 
@@ -41,7 +41,11 @@ pub(super) fn app_showing(entries: Vec<CalendarEntry>) -> (Harness<'static, OH3A
 
 /// The update that gives [`shooting`] another time and changes nothing else.
 fn update(time: TimeRange) -> StoreCommand {
-    let stored = shooting();
+    update_of(shooting(), time)
+}
+
+/// The update that gives `stored` the time `time` and changes nothing else.
+pub(super) fn update_of(stored: CalendarEntry, time: TimeRange) -> StoreCommand {
     StoreCommand::UpdateEntry(
         stored.id,
         Box::new(NewEntry {
