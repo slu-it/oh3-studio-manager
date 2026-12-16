@@ -3,6 +3,17 @@
 Checks and decisions only the user can do (macOS, packaging, signing, real hardware). Newest section first.
 Tick a box when done, or write a note under the item; notes become bug reports for the next round.
 
+## 2026-12-16 — Calendar split: own mode and zoom per page, a toolbar that stays put
+
+- [ ] On the Mac at the default window size (1200 × 800), German and English, both themes: the calendar toolbar is one
+      row (Today ‹ › Day|Week|Month at the left, zoom − +, New booking at the right) and the label sits in the free
+      space between; switch Day, Week and Month and walk the date across a long label ("Donnerstag, 30. September
+      2027", the week over the year end): no button moves, the label stays centred. In a narrow window (about 800 pt)
+      the label gets its own centred row below the buttons.
+- [ ] Set the Overview to Day and a studio page to Week (and another zoom on each), switch pages, quit and start
+      again: each page comes back in its own mode and zoom, the date shows today; a day reached on one page is the day
+      on the other.
+
 ## 2026-12-16 — Calendar round: the booking sheet waits for the save (P9)
 
 - [ ] The failure message of the booking sheet in both themes on Retina (German and English): the warning icon and the

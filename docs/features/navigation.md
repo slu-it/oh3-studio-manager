@@ -29,7 +29,8 @@
 - **Pages:** each starts with a header: the title (28 pt, wraps) on the left, page actions right-aligned (a studio's
   page: Edit and Delete). Overview: "Übersicht"/"Overview", then the calendar of all studios (`calendar.md`). Studios:
   "Studios" (the list of all studios with open, edit, delete and add, `studios.md`). Studio detail: the studio's name,
-  after a dot in its colour, then the studio's calendar (`calendar.md`); both calendars share their date and mode.
+  after a dot in its colour, then the studio's calendar (`calendar.md`); both calendars share their date;
+  each keeps its own mode and zoom.
   Configuration: "Einstellungen"/"Configuration" (its tab control switches between the tabs, `configuration.md`).
 - **Deleted studio:** when the confirmed studio list no longer contains the open studio, the Studios page opens.
 - **Startup:** Overview, all submenus collapsed. Navigation is not persisted.

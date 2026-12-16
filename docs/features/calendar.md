@@ -7,12 +7,24 @@ below). Time rules (Berlin wall clock, quarters, DST) are in ADR 0013; the booki
 ## Behaviour
 - **Pages:** the Overview: its header "Übersicht"/"Overview", below it the toolbar, below that the grid filling the
   rest of the content area. A studio's page: its header (name, Edit, Delete) unchanged, then toolbar and grid with
-  only that studio's bookings. Both pages share one calendar state: switching pages keeps the date and the mode.
-- **Toolbar** (one row at the default window size, wrapping when narrower; every target at least 44 × 44 pt):
-  "Heute"/"Today" · ‹ ("Zurück"/"Previous") · › ("Weiter"/"Next") · the range label · a segmented control "Tag"/"Day"
-  | "Woche"/"Week" | "Monat"/"Month" · zoom − ("Verkleinern"/"Zoom out") and + ("Vergrößern"/"Zoom in") as icon buttons · right-aligned
-  "Neuer Termin"/"New booking" (plus icon and text; disabled without studios). The icon buttons carry their names for
-  screen readers. To fit one row at 1200 × 800 with the longest day label ("Donnerstag, 30. September 2027") the toolbar
+  only that studio's bookings. The Overview and the studio pages each keep their own mode and zoom (all studio pages
+  share one set; first start: Overview Day, studios Week); the date is shared: switching pages keeps the day (the app
+  copies the shown calendar's date to the other one after each frame). Opening a page scrolls to 9:00 and ends a
+  press on the page left, also when its mode and date are as it left them (the app calls `State::hidden()` on every
+  calendar a frame did not draw). Each page has its own scroll area memory. The studio filter stays the Overview's.
+- **Toolbar** (one row at the default window size; every target at least 44 × 44 pt). Left group at the left edge:
+  "Heute"/"Today" · ‹ ("Zurück"/"Previous") · › ("Weiter"/"Next") · a segmented control "Tag"/"Day" | "Woche"/"Week" |
+  "Monat"/"Month". Right group at the right edge: zoom − ("Verkleinern"/"Zoom out") and + ("Vergrößern"/"Zoom in") as
+  icon buttons · "Neuer Termin"/"New booking" (plus icon and text; disabled without studios). The range label is
+  centred in the space between the groups, so a change of mode or date moves no button and not the label's centre.
+  Tab order follows the picture: Today … Month, label, −, +, New booking. The right group's width is measured from
+  its texts and paddings before anything is drawn (no last-frame width), the groups and the label are drawn into
+  computed rects in that order. When the space between the groups is smaller than `toolbar::LABEL_ROOM` (260 pt: the
+  smallest round width holding every label of two years in both languages, the longest 250.8 pt) plus 6 pt on both
+  sides, the label gets a row of its own below the buttons, centred in the width; the buttons wrap as needed and New
+  booking stays at the right. The choice depends on the window and the language only, never on the label, the mode or
+  the date. At 1200 × 800 the left group is 357 pt, the right 240 pt (German), 872 pt content: 274 pt free. The icon
+  buttons carry their names for screen readers. To fit one row at 1200 × 800 with the longest day label ("Donnerstag, 30. September 2027") the toolbar
   is tighter than a page: 6 pt between controls, 8 pt button padding, 2 pt between ‹ and ›. The mode control is sized from
   its measured labels (`segmented::show_fitted`: equal segments, each the widest label plus 6 pt either side), so no
   label is ever cut ("Woche"/"Monat" and "Week"/"Month" were at a fixed 60 pt a segment).
@@ -24,8 +36,8 @@ below). Time rules (Berlin wall clock, quarters, DST) are in ADR 0013; the booki
   2026" (`calendar.month_label`, the full month names). German short months: Jan., Feb.,
   März, Apr., Mai, Juni, Juli, Aug., Sept., Okt., Nov., Dez.
 - **Navigation:** ‹ and › move a day, a week or a month (`CalendarView::prev/next`), Today goes back to today, the
-  mode control switches Day, Week and Month keeping the date. Every start shows today; a stored `calendar_mode =
-  "month"` opens the Month.
+  mode control switches Day, Week and Month keeping the date. Every start shows today; a stored `overview_mode =
+  "month"` opens the Overview in the Month.
 - **Grid:** one scroll area (both directions); the header row stays at the top and the time axis ("00:00" to "23:00"
   centred on the hour lines) at the left while the body scrolls under them. The content is 24 hours tall plus an edge
   (`style::DAY_EDGE`, 8 pt: half a Small text row rounded up) above 00:00 and below 24:00, so the axis label at the
@@ -185,10 +197,11 @@ the month picker never becomes one, however far it moves).
   where it scrolls. A tap is a click, however long. A second finger ends the drag or the swipe, and two never start one.
 
 ## Persistence
-`settings.ron` keys `calendar_mode` (`day|week|month`, `CalendarMode::key`), `calendar_hours` (the hours as a decimal
-number, "14", "11.2") and `calendar_weeks` (the month view's weeks, 2 to 6, "6"); missing or unknown values give
-Week, 14 and 6 (`configuration.md`). The date and the studio filter are not stored. The toolbar's −/+ buttons act
-on the current mode's zoom (hours, or weeks in the Month).
+`settings.ron` keys, once for the Overview (`overview_`) and once for the studio pages (`studio_`): `*_mode`
+(`day|week|month`, `CalendarMode::key`), `*_hours` (the hours as a decimal number, "14", "11.2") and `*_weeks` (the
+month view's weeks, 2 to 6, "6"); each missing or unknown value gives that page's default on its own: Day for the
+Overview, Week for the studios, 14 and 6 (`configuration.md`). The old `calendar_*` keys are not read. The date and the studio
+filter are not stored. The toolbar's −/+ buttons act on the current mode's zoom (hours, or weeks in the Month).
 
 ## Key bindings
 Active while a calendar page is shown, no sheet or dialog is open (`Dialogs::is_open`, which includes the booking sheet and its delete confirm; a new modal must add itself to it and to the
@@ -231,8 +244,8 @@ Dragging: `drag.rs` (pure: `Press`, `Pressed`, `Gesture`, `Drag`, `part_at`, `Dr
 (a moved or edited booking shown at once); tests in `calendar/drag/tests.rs` and
 `calendar/tests/{drag,drag_booking,drag_cancel,drag_press,drag_touch}.rs`.
 Wiring: `app.rs`
-(`clock`, the calendar state) and `app/calendar_wiring.rs` (the state from settings and clock, the watch, saving mode
-and zoom), `pages/{overview,mod}.rs` (`PageContext::{calendar, now, calendar_output}`; the pages pass `!dialogs.is_open()` as the
-shortcuts flag), sizes in `style.rs`, strings
+(`clock`, `calendars`) and `app/calendar_wiring.rs` (`Calendars { overview, studio }` from settings and clock, the date
+copy and `hidden()` calls, the watch, saving mode and zoom), `pages/{overview,mod}.rs`
+(`PageContext::{calendars, now, calendar_output}`; the pages pass `!dialogs.is_open()` as the shortcuts flag), sizes in `style.rs`, strings
 `calendar.*` in `crates/oh3-app/locales/app.toml`. Core: `oh3_core::{CalendarView, HourSpan, lanes, clip_to_day, local,
 iso_week}`.

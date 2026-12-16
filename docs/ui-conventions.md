@@ -29,6 +29,6 @@
   last confirmed list; only the storage worker thread touches SQLite.
 
 ## Storing state
-- Domain data goes into the SQLite database (`oh3-storage`). Preferences (language, theme, the calendar's mode, its
-  hours and its weeks) and window geometry go through eframe persistence into `settings.ron` in the data folder
-  (ADR 0010).
+- Domain data goes into the SQLite database (`oh3-storage`). Preferences (language, theme, the mode, hours and weeks of the
+  Overview's calendar and of the studio pages) and window geometry go through eframe persistence into `settings.ron`
+  in the data folder (ADR 0010).

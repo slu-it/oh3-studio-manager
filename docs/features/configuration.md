@@ -17,10 +17,12 @@
 
 ## Persistence
 - The choices are saved by eframe (on exit and every 30 s) as strings `language` (`system|de|en`) and `theme`
-  (`system|light|dark`) in `settings.ron`, together with the calendar's `calendar_mode` (`day|week|month`) and
-  `calendar_hours` (the zoom's hours as a decimal number, "14") and `calendar_weeks` (the month view's weeks, whole
-  number 2 to 6, "6"; [calendar](calendar.md)) and the window size and
-  position (key `window`, eframe's). Nothing else is in the file: egui's memory is not persisted (ADR 0010).
+  (`system|light|dark`) in `settings.ron`, together with the calendars' mode and zoom, once for the Overview and
+  once for the studio pages: `overview_mode`/`studio_mode` (`day|week|month`), `*_hours` (the zoom's hours as a
+  decimal number, "14") and `*_weeks` (the month view's weeks, whole number 2 to 6, "6"; defaults Overview Day,
+  studios Week; [calendar](calendar.md); the old `calendar_*` keys are not read) and the window size and position
+  (key `window`, eframe's). Nothing else is written: egui's memory is not persisted (ADR 0010); a file from before
+  the split keeps its old, unread `calendar_*` keys, which eframe writes back.
 - The file is in the data folder, next to the database ([data storage](data-storage.md)): macOS
   `~/Library/Application Support/de.oh3-studios.manager/settings.ron`, Linux
   `~/.local/share/oh3-studio-manager/settings.ron`; `OH3_DATA_DIR` replaces the folder.
