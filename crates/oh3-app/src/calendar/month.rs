@@ -2,7 +2,7 @@
 
 use egui::accesskit::Role;
 use egui::{Align2, Rect, Sense, TextStyle, TextWrapMode, WidgetInfo, WidgetText, pos2, vec2};
-use jiff::civil::{Date, Weekday};
+use jiff::civil::Date;
 use oh3_core::{Booking, BookingId, CalendarView, MonthWeeks, Studio, StudioId};
 use rust_i18n::t;
 
@@ -147,16 +147,7 @@ pub(crate) fn show(ui: &mut egui::Ui, grid: &MonthGrid<'_>) -> MonthOutput {
 fn weekday_header(ui: &mut egui::Ui) {
     let (strip, _) = ui.allocate_exact_size(vec2(ui.available_width(), MONTH_HEADER_HEIGHT), Sense::hover());
     let color = ui.visuals().widgets.inactive.text_color();
-    let week = [
-        Weekday::Monday,
-        Weekday::Tuesday,
-        Weekday::Wednesday,
-        Weekday::Thursday,
-        Weekday::Friday,
-        Weekday::Saturday,
-        Weekday::Sunday,
-    ];
-    for (column, day) in week.into_iter().enumerate() {
+    for (column, day) in format::WEEKDAYS.into_iter().enumerate() {
         let cell = cell_rect(column, strip.width(), strip.height()).translate(strip.min.to_vec2());
         let text = format::weekday_short(day);
         let response = ui.interact(cell, ui.scope_id().with(("month weekday", column)), Sense::hover());

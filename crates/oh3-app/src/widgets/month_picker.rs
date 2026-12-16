@@ -6,7 +6,7 @@ use egui::{Align2, Button, Label, Popup, PopupCloseBehavior, Rect, Response, Ric
 use egui::{WidgetInfo, pos2, vec2};
 use egui_phosphor::regular::{CARET_LEFT, CARET_RIGHT};
 use jiff::ToSpan as _;
-use jiff::civil::{Date, Weekday};
+use jiff::civil::Date;
 use oh3_core::{CalendarMode, CalendarView};
 use rust_i18n::t;
 
@@ -17,16 +17,6 @@ use crate::style::MIN_TOUCH;
 const COLUMNS: u8 = 7;
 /// Week rows: `CalendarView::days` of the month mode gives 42 days.
 const ROWS: u8 = 6;
-/// The weekdays in the order of the columns.
-const WEEKDAYS: [Weekday; 7] = [
-    Weekday::Monday,
-    Weekday::Tuesday,
-    Weekday::Wednesday,
-    Weekday::Thursday,
-    Weekday::Friday,
-    Weekday::Saturday,
-    Weekday::Sunday,
-];
 /// Space between the days.
 const GAP: f32 = 2.0;
 /// Width of the picker: seven touch targets and the gaps between them.
@@ -114,7 +104,7 @@ fn weekdays(ui: &mut Ui) {
         vec2(WIDTH, ui.text_style_height(&TextStyle::Small) + GAP),
         Sense::hover(),
     );
-    for (index, weekday) in WEEKDAYS.into_iter().enumerate() {
+    for (index, weekday) in format::WEEKDAYS.into_iter().enumerate() {
         let cell = Rect::from_min_size(
             pos2(
                 row.left() + (MIN_TOUCH + GAP) * f32::from(u8::try_from(index).unwrap_or(0)),

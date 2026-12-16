@@ -90,6 +90,17 @@ pub(crate) fn clock(minutes: u16) -> String {
     format!("{:02}:{:02}", minutes / 60, minutes % 60)
 }
 
+/// The weekdays in the order of the calendar's columns, Monday first.
+pub(crate) const WEEKDAYS: [Weekday; 7] = [
+    Weekday::Monday,
+    Weekday::Tuesday,
+    Weekday::Wednesday,
+    Weekday::Thursday,
+    Weekday::Friday,
+    Weekday::Saturday,
+    Weekday::Sunday,
+];
+
 /// The weekday's name: "Montag" / "Monday".
 pub(crate) fn weekday_long(weekday: Weekday) -> String {
     // Literal keys, so the locale file's keys can be found by searching the code.
