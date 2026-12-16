@@ -3,6 +3,15 @@
 Checks and decisions only the user can do (macOS, packaging, signing, real hardware). Newest section first.
 Tick a box when done, or write a note under the item; notes become bug reports for the next round.
 
+## 2026-12-16 — Calendar round: the booking sheet waits for the save (P9)
+
+- [ ] The failure message of the booking sheet in both themes on Retina (German and English): the warning icon and the
+      text in the destructive red above the buttons, the technical text below it small and cut with "…", with and
+      without the overlap warning in a short window; and the greyed look of the locked sheet while it saves (a fast
+      save must not flash). To see a failure: lock the database with `BEGIN IMMEDIATE` from a second
+      connection (`sqlite3`) on a copy of the data folder, and start the app on that same copy with `OH3_DATA_DIR`
+      pointing to it; then press Save. The failure comes after the 5 s busy timeout.
+
 ## 2026-12-16 — Calendar round: clean-up (P10)
 
 - [ ] An existing database on the Mac (copy the data folder first) opens after migration 3 with its studios kept and the

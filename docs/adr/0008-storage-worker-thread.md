@@ -1,6 +1,6 @@
 # 0008. Storage worker thread: one thread owns the database, the UI holds the last confirmed list
 
-- **Status:** Accepted; amended 2026-12-13 (bookings)
+- **Status:** Accepted; amended 2026-12-13 (bookings); amended 2026-12-16 (the booking sheet waits for the save)
 - **Date:** 2026-12-13
 
 ## Context
@@ -50,7 +50,7 @@ rows will need a narrower event (an ADR amendment when it comes).
 
 Booking types and bookings (ADR 0013) add commands and events; the rules above stay.
 
-- Commands: `AddType`, `UpdateType`, `DeleteType`, `ReorderTypes`, `AddBooking`, `UpdateBooking`, `DeleteBooking`,
+- Commands: `AddType`, `UpdateType`, `DeleteType`, `ReorderTypes`, `SaveBooking`, `UpdateBooking`, `DeleteBooking`,
   `Watch` and `CountBookings`. The booking commands carry their `NewBooking` boxed (clippy's large-variant lint).
 - At start the worker sends `Studios`, then `BookingTypes` (each, or its `Failed(Load)`), and no bookings until the UI
   has said which it shows. After every changing command (studio, type or booking) it sends, on an error first
@@ -70,7 +70,31 @@ Booking types and bookings (ADR 0013) add commands and events; the rules above s
 - Counts: `CountBookings(CountOf::Studio | Type)` is answered with `BookingCount(of, n)` (the delete dialogs show it);
   a read error is a `Failed(Load)`. It changes nothing, so it is not followed by the lists.
 - An edited booking is shown optimistically like the reorder above, whether the booking sheet saved it or a drag moved
-  or resized it: with every `UpdateBooking` it sends, the app gives the booking in its list the new values at once
-  (`OH3App::show_update`) and keeps the list in the worker's order. A drag sends all of a booking's values, so a drop
-  right after a save would otherwise send the old details and undo the save. The worker's next `Bookings` replaces the
-  list (the old values, with the banner, after a failure).
+  or resized it: with every `UpdateBooking` or `SaveBooking` of an edit it sends, the app gives the booking in its list
+  the new values at once (`OH3App::show_update`) and keeps the list in the worker's order. A drag sends all of a
+  booking's values, so a drop right after a save would otherwise send the old details and undo the save. The worker's
+  next `Bookings` replaces the list (the old values, with the banner, after a failed drag). For a refused save of the
+  sheet the app does not wait for that list: it keeps the booking the edit replaced and puts it back on any failed
+  answer (the worker's, or its own when the worker is gone), if the booking is still in the list; on success it drops it.
+
+## Amendment: the booking sheet waits for its save (2026-12-16)
+
+The general gap above ("a sheet closes at once and a failure only shows in the banner") no longer holds for bookings:
+a refused save used to lose the typed text. The studio and booking type sheets, deleting and dragging still close or
+save at once and show a failure in the banner.
+
+- `StoreCommand::SaveBooking { save, editing, booking }` replaces `AddBooking`: it adds a booking, or replaces
+  `editing`. `save` is a `SaveId`, one per attempt, counted up by `Dialogs` (not by a sheet, so an answer to a sheet
+  that is gone cannot match the next one). `UpdateBooking` stays for the drag.
+- The worker answers it with `StoreEvent::BookingSaved(SaveId, Result<(), Failure>)` first, then the lists as after
+  every change. A failed save is that `Err` and no `Failed(Save)`, so the banner does not show it as well; a failed
+  read of a list stays `Failed(Load)`, because the save itself worked.
+- `Dialogs` hands the answer to the open booking sheet and ignores one whose id is not the sheet's current attempt.
+  The sheet stays open and locked from Save to the answer: success closes it, a failure unlocks it with everything
+  typed and shows the message above the buttons (the next attempt clears it). After half a second without an answer
+  (a locked database waits up to 5 s) it adds "Saving …". The optimistic update of an edit stays (applied when the sheet
+  sends it, and undone on a failed answer); the sheet's own draft never follows that list.
+- The worker is gone (it panicked, or never started) when `Store::send` finds the command channel closed, or
+  `try_events` finds the event channel disconnected once it is drained. The app turns that into a failed answer for the
+  pending attempt, so the sheet is never locked for good. A panicking worker calls no `notify`, so while a save is
+  pending the app asks for a repaint about once a second, and otherwise not.

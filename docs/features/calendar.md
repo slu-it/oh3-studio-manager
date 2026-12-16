@@ -123,15 +123,22 @@ date), Start and End dropdowns (every quarter hour; End up to 24:00; moving Star
 duration, capped at 24:00), Title, the customer group (Name, Phone, E-mail, People) and a Note of four to eight rows.
 Errors (too long, invalid phone, e-mail or people, no studio, end not after start) show under a field once it was
 edited or a save was tried (a time that is wrong when the sheet opens shows its error at once); Save is disabled while a draft is invalid. Saving an edit without a change closes the sheet
-and sends nothing. A booking the sheet cannot show exactly (off the 15-minute grid, across midnight) keeps its stored
-time, and is checked for overlaps with it, while the date, the start and the end stay as they opened; changing one of
-them sends the times of the sheet (ADR 0013). When the draft overlaps another booking of the same studio (touching is no overlap; the edited
-booking never overlaps itself), a warning box lists them ("10:00–12:00 Title", else the customer, else "Booking"); it
-only warns, Save still works. The box shows three lines of one row each (long titles are cut) and "+N weitere" for
-the rest; the footer's height is measured from the last frame, so the fields scroll and the buttons stay in the window. For this the app watches the sheet's day as well (`Watch.sheet_day`, set while the sheet is open
-and cleared on close; a change of only the sheet's day keeps the calendar's bookings on screen until the answer comes).
-Edit has Delete on the left, which opens the booking delete confirm (title, customer or time, and the day; no count
-line, `docs/safety.md`); confirming sends `DeleteBooking` and closes both.
+and sends nothing. Any other Save sends one `SaveBooking` and keeps the sheet open and locked (fields, dropdowns, the date
+button and all buttons disabled; Enter and Escape do nothing) until the worker's answer: success closes it, after half a
+second a line "Saving …" shows above the buttons, and a failure unlocks it with everything typed and shows "The booking
+could not be saved." with the technical text below it in destructive red (the page's banner stays out of it); the focus
+goes back to what had it, scrolled fully into view above the failure text once; the next Save is a new attempt and
+Cancel or Escape close the sheet as usual (ADR 0008). A booking the sheet cannot show exactly (off the 15-minute grid,
+across midnight) keeps its stored time, and is checked for overlaps with it, while the date, the start and the end stay
+as they opened; changing one of them sends the times of the sheet (ADR 0013). When the draft overlaps another booking of
+the same studio (touching is no overlap; the edited booking never overlaps itself), a warning box lists them
+("10:00–12:00 Title", else the customer, else "Booking"); it only warns, Save still works. The box shows three lines of
+one row each (long titles are cut) and "+N weitere" for the rest; the footer's height is measured from the last frame,
+so the fields scroll and the buttons stay in the window. For this the app watches the sheet's day as well
+(`Watch.sheet_day`, set while the sheet is open and cleared on close; a change of only the sheet's day keeps the
+calendar's bookings on screen until the answer comes). Edit has Delete on the left, which opens the booking delete
+confirm (title, customer or time, and the day; no count line, `docs/safety.md`); confirming sends `DeleteBooking` and
+closes both.
 
 Keys in the sheet: Enter saves when the focus was in a text field or nowhere at the start of the frame (`enter_saves`,
 shared with the studio and booking type sheets; only a first press counts, not the repeat of a held key, so holding

@@ -51,6 +51,7 @@ Grep this file for your task's words; open only matching docs. Row format:
 |---|---|---|---|
 | [Calendar extras](ideas/calendar-extras.md) | Recurring bookings, customer list, drag between studios, all-day, search, export, undo (not decided) | calendar, booking, recurring, customer, drag, autoscroll, edge, all-day, search, export, ical, undo | calendar |
 | [Dialog accessibility](ideas/dialog-accessibility.md) | Dialog or AlertDialog role named by the title for all sheets and the delete dialogs; egui Modal has none (not decided) | dialog, modal, sheet, accessibility, accesskit, screen reader, role | ADR 0009, studios |
+| [Sheets wait for the save](ideas/sheet-waits-for-save.md) | The studio and booking type sheets stay open until the worker confirms, as the booking sheet does (not decided) | sheet, save, failure, locked, saving, answer, studio, booking type | ADR 0008, calendar |
 | [Studio details](ideas/studio-details.md) | More fields per studio: size in m², hourly price, description, photo (not decided) | studio, fields, size, price, description, photo | studios |
 | [Studio list extras](ideas/studio-list-extras.md) | Reorder studios by keyboard, autoscroll while dragging, reorder in the sidebar (not decided) | studio, reorder, drag, keyboard, autoscroll, sidebar, grip | studios |
 | [Sync readiness](ideas/sync-readiness.md) | What UUIDs leave open for syncing/merging: deletes, shared order, change tracking, conflict rules (not decided) | sync, merge, multi-client, tombstone, delete, order, position, conflict, timestamps, change log | ADR 0011 |
