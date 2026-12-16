@@ -14,50 +14,98 @@ pub(crate) const FILE_NAME: &str = "settings.ron";
 const LANGUAGE_KEY: &str = "language";
 /// Storage key of the theme choice.
 const THEME_KEY: &str = "theme";
-/// Storage key of the calendar's mode (`CalendarMode::key`).
-const CALENDAR_MODE_KEY: &str = "calendar_mode";
-/// Storage key of the hours the calendar's day and week views show in their height, as a decimal number.
-const CALENDAR_HOURS_KEY: &str = "calendar_hours";
-/// Storage key of the weeks the calendar's month view shows in its height, as a whole number.
-const CALENDAR_WEEKS_KEY: &str = "calendar_weeks";
 
-/// What the user picked on the Display tab, and how the calendar was left: its mode and zoom.
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
-pub(crate) struct Settings {
-    pub(crate) language: LanguageChoice,
-    pub(crate) theme: ThemeChoice,
-    pub(crate) calendar_mode: CalendarMode,
-    pub(crate) calendar_span: HourSpan,
-    pub(crate) calendar_weeks: MonthWeeks,
+/// The mode and zoom one page (the Overview or the studio pages) keeps for its calendar.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct CalendarSettings {
+    pub(crate) mode: CalendarMode,
+    /// The hours the day and week views show in their height.
+    pub(crate) span: HourSpan,
+    /// The weeks the month view shows in its height.
+    pub(crate) weeks: MonthWeeks,
 }
 
-impl Settings {
-    /// Reads the stored choices; missing storage, missing keys and unknown values give System, the Week view and 14
-    /// hours (6 weeks in the month view).
-    pub(crate) fn load(storage: Option<&dyn eframe::Storage>) -> Self {
-        let read = |key| storage.and_then(|storage| storage.get_string(key));
+impl CalendarSettings {
+    /// `mode` with the default zoom.
+    fn in_mode(mode: CalendarMode) -> Self {
         Self {
-            language: read(LANGUAGE_KEY).map_or_else(Default::default, |code| LanguageChoice::from_code(&code)),
-            theme: read(THEME_KEY).map_or_else(Default::default, |code| ThemeChoice::from_code(&code)),
-            calendar_mode: read(CALENDAR_MODE_KEY)
-                .and_then(|key| CalendarMode::from_key(&key))
-                .unwrap_or_default(),
-            calendar_span: read(CALENDAR_HOURS_KEY)
-                .and_then(|hours| hours.parse().ok())
-                .map_or_else(HourSpan::default, HourSpan::from_stored),
-            calendar_weeks: read(CALENDAR_WEEKS_KEY)
-                .and_then(|weeks| weeks.parse().ok())
-                .map_or_else(MonthWeeks::default, MonthWeeks::from_stored),
+            mode,
+            span: HourSpan::default(),
+            weeks: MonthWeeks::default(),
         }
     }
 
-    /// Writes the choices and the calendar's mode and zoom; eframe flushes them to the file.
+    /// Reads the set stored under `<prefix>_mode`, `<prefix>_hours` (a decimal number) and `<prefix>_weeks` (a whole
+    /// number); each missing or bad value gives `default`'s.
+    fn read(read: &impl Fn(&str) -> Option<String>, prefix: &str, default: Self) -> Self {
+        Self {
+            mode: read(&format!("{prefix}_mode"))
+                .and_then(|key| CalendarMode::from_key(&key))
+                .unwrap_or(default.mode),
+            span: read(&format!("{prefix}_hours"))
+                .and_then(|hours| hours.parse().ok())
+                .map_or(default.span, HourSpan::from_stored),
+            weeks: read(&format!("{prefix}_weeks"))
+                .and_then(|weeks| weeks.parse().ok())
+                .map_or(default.weeks, MonthWeeks::from_stored),
+        }
+    }
+
+    /// Writes the set under the keys [`Self::read`] reads.
+    fn write(self, storage: &mut dyn eframe::Storage, prefix: &str) {
+        storage.set_string(&format!("{prefix}_mode"), self.mode.key().to_owned());
+        storage.set_string(&format!("{prefix}_hours"), self.span.hours().to_string());
+        storage.set_string(&format!("{prefix}_weeks"), self.weeks.weeks().to_string());
+    }
+}
+
+/// Key prefix of the Overview's calendar set.
+const OVERVIEW_PREFIX: &str = "overview";
+/// Key prefix of the studio pages' calendar set.
+const STUDIO_PREFIX: &str = "studio";
+
+/// What the user picked on the Display tab, and how the calendars were left: the Overview's and the studio pages' mode
+/// and zoom.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Settings {
+    pub(crate) language: LanguageChoice,
+    pub(crate) theme: ThemeChoice,
+    pub(crate) overview: CalendarSettings,
+    pub(crate) studio: CalendarSettings,
+}
+
+impl Default for Settings {
+    /// System language and theme; the Overview in the Day view, the studio pages in the Week view.
+    fn default() -> Self {
+        Self {
+            language: LanguageChoice::default(),
+            theme: ThemeChoice::default(),
+            overview: CalendarSettings::in_mode(CalendarMode::Day),
+            studio: CalendarSettings::in_mode(CalendarMode::Week),
+        }
+    }
+}
+
+impl Settings {
+    /// Reads the stored choices; missing storage, missing keys and unknown values give the defaults, each value on its
+    /// own.
+    pub(crate) fn load(storage: Option<&dyn eframe::Storage>) -> Self {
+        let read = |key: &str| storage.and_then(|storage| storage.get_string(key));
+        let default = Self::default();
+        Self {
+            language: read(LANGUAGE_KEY).map_or_else(Default::default, |code| LanguageChoice::from_code(&code)),
+            theme: read(THEME_KEY).map_or_else(Default::default, |code| ThemeChoice::from_code(&code)),
+            overview: CalendarSettings::read(&read, OVERVIEW_PREFIX, default.overview),
+            studio: CalendarSettings::read(&read, STUDIO_PREFIX, default.studio),
+        }
+    }
+
+    /// Writes the choices and both calendars' mode and zoom; eframe flushes them to the file.
     pub(crate) fn save(self, storage: &mut dyn eframe::Storage) {
         storage.set_string(LANGUAGE_KEY, self.language.code().to_owned());
         storage.set_string(THEME_KEY, self.theme.code().to_owned());
-        storage.set_string(CALENDAR_MODE_KEY, self.calendar_mode.key().to_owned());
-        storage.set_string(CALENDAR_HOURS_KEY, self.calendar_span.hours().to_string());
-        storage.set_string(CALENDAR_WEEKS_KEY, self.calendar_weeks.weeks().to_string());
+        self.overview.write(storage, OVERVIEW_PREFIX);
+        self.studio.write(storage, STUDIO_PREFIX);
     }
 }
 
@@ -116,11 +164,17 @@ pub(crate) mod tests {
         storage
     }
 
-    fn stored_calendar(mode: &str, hours: &str) -> MemoryStorage {
+    /// A storage with one calendar set under `prefix` (`overview` or `studio`).
+    fn stored_calendar(prefix: &str, mode: &str, hours: &str, weeks: &str) -> MemoryStorage {
         let mut storage = MemoryStorage::default();
-        storage.set_string(CALENDAR_MODE_KEY, mode.to_owned());
-        storage.set_string(CALENDAR_HOURS_KEY, hours.to_owned());
+        storage.set_string(&format!("{prefix}_mode"), mode.to_owned());
+        storage.set_string(&format!("{prefix}_hours"), hours.to_owned());
+        storage.set_string(&format!("{prefix}_weeks"), weeks.to_owned());
         storage
+    }
+
+    fn page(settings: Settings, studio: bool) -> CalendarSettings {
+        if studio { settings.studio } else { settings.overview }
     }
 
     #[rstest]
@@ -130,37 +184,31 @@ pub(crate) mod tests {
     #[case::garbage("many", 6)]
     #[case::negative("-3", 6)]
     #[case::empty("", 6)]
-    fn the_stored_month_weeks_are_loaded_and_clamped(#[case] weeks: &str, #[case] expected: u8) {
-        let mut storage = MemoryStorage::default();
-        storage.set_string(CALENDAR_WEEKS_KEY, weeks.to_owned());
+    fn the_stored_month_weeks_are_loaded_and_clamped(
+        #[values("overview", "studio")] prefix: &str,
+        #[case] weeks: &str,
+        #[case] expected: u8,
+    ) {
+        let storage = stored_calendar(prefix, "week", "14", weeks);
 
         let settings = Settings::load(Some(&storage));
 
-        assert_eq!(settings.calendar_weeks.weeks(), expected);
+        assert_eq!(page(settings, prefix == "studio").weeks.weeks(), expected);
     }
 
     #[test]
-    fn the_month_weeks_are_saved_as_a_number_and_default_to_six() {
-        let settings = Settings {
-            calendar_weeks: MonthWeeks::default().zoom_in().zoom_in(),
-            ..Settings::default()
-        };
-        let mut storage = MemoryStorage::default();
+    fn no_storage_gives_the_defaults_of_each_page() {
+        let settings = Settings::load(None);
 
-        settings.save(&mut storage);
-
-        assert_eq!(storage.get_string("calendar_weeks").as_deref(), Some("4"));
-        assert_eq!(Settings::load(Some(&storage)), settings);
-        assert_eq!(Settings::default().calendar_weeks.weeks(), 6);
-    }
-
-    #[test]
-    fn no_storage_gives_the_defaults() {
-        assert_eq!(Settings::load(None), Settings::default());
-        assert_eq!(Settings::default().language, LanguageChoice::System);
-        assert_eq!(Settings::default().theme, ThemeChoice::System);
-        assert_eq!(Settings::default().calendar_mode, CalendarMode::Week);
-        assert_eq!(Settings::default().calendar_span.hours(), 14.0);
+        assert_eq!(settings, Settings::default());
+        assert_eq!(settings.language, LanguageChoice::System);
+        assert_eq!(settings.theme, ThemeChoice::System);
+        assert_eq!(settings.overview.mode, CalendarMode::Day);
+        assert_eq!(settings.studio.mode, CalendarMode::Week);
+        for set in [settings.overview, settings.studio] {
+            assert_eq!(set.span.hours(), 14.0);
+            assert_eq!(set.weeks.weeks(), 6);
+        }
     }
 
     #[test]
@@ -186,53 +234,103 @@ pub(crate) mod tests {
     #[case::month("month", "24", CalendarMode::Month, 24.0)]
     #[case::clamped_to_the_whole_day("week", "99", CalendarMode::Week, 24.0)]
     #[case::clamped_to_three_hours("week", "1", CalendarMode::Week, 3.0)]
-    fn the_stored_calendar_mode_and_hours_are_loaded(
+    fn the_stored_mode_and_hours_are_loaded_for_each_page(
+        #[values("overview", "studio")] prefix: &str,
         #[case] mode: &str,
         #[case] hours: &str,
         #[case] expected_mode: CalendarMode,
         #[case] expected_hours: f32,
     ) {
-        let settings = Settings::load(Some(&stored_calendar(mode, hours)));
+        let settings = Settings::load(Some(&stored_calendar(prefix, mode, hours, "6")));
 
-        assert_eq!(settings.calendar_mode, expected_mode);
-        assert_eq!(settings.calendar_span.hours(), expected_hours);
+        let set = page(settings, prefix == "studio");
+        assert_eq!(set.mode, expected_mode);
+        assert_eq!(set.span.hours(), expected_hours);
     }
 
     #[rstest]
     #[case::unknown("year", "many")]
     #[case::wrong_case("Day", "NaN")]
     #[case::empty("", "")]
-    fn unknown_calendar_values_give_the_week_and_14_hours(#[case] mode: &str, #[case] hours: &str) {
-        let mut storage = stored_calendar("day", "8");
-        storage.set_string(CALENDAR_MODE_KEY, mode.to_owned());
-        storage.set_string(CALENDAR_HOURS_KEY, hours.to_owned());
+    fn a_bad_value_gives_that_pages_default_and_leaves_the_other_page(
+        #[values("overview", "studio")] prefix: &str,
+        #[case] mode: &str,
+        #[case] hours: &str,
+    ) {
+        let other = if prefix == "studio" { "overview" } else { "studio" };
+        let mut storage = stored_calendar(other, "month", "8", "3");
+        for (key, value) in [("mode", mode), ("hours", hours), ("weeks", "x")] {
+            storage.set_string(&format!("{prefix}_{key}"), value.to_owned());
+        }
 
         let settings = Settings::load(Some(&storage));
 
-        assert_eq!(settings.calendar_mode, CalendarMode::Week);
-        assert_eq!(settings.calendar_span, HourSpan::default());
+        let defaults = Settings::default();
+        assert_eq!(page(settings, prefix == "studio"), page(defaults, prefix == "studio"));
+        let kept = page(settings, prefix != "studio");
+        assert_eq!(
+            (kept.mode, kept.span.hours(), kept.weeks.weeks()),
+            (CalendarMode::Month, 8.0, 3)
+        );
     }
 
     #[rstest]
-    #[case(CalendarMode::Day, HourSpan::default(), "day", "14")]
-    #[case(CalendarMode::Week, HourSpan::default().zoom_in(), "week", "11.2")]
-    fn the_calendar_mode_and_hours_are_saved_as_text(
+    #[case::mode("mode", CalendarMode::Week, 8.0, 3)]
+    #[case::hours("hours", CalendarMode::Month, 14.0, 3)]
+    #[case::weeks("weeks", CalendarMode::Month, 8.0, 6)]
+    fn a_bad_key_gives_its_own_default_and_leaves_the_other_keys_of_its_page(
+        #[values("overview", "studio")] prefix: &str,
+        #[case] bad: &str,
         #[case] mode: CalendarMode,
-        #[case] span: HourSpan,
-        #[case] mode_text: &str,
-        #[case] hours_text: &str,
+        #[case] hours: f32,
+        #[case] weeks: u8,
     ) {
+        let mut storage = stored_calendar(prefix, "month", "8", "3");
+        storage.set_string(&format!("{prefix}_{bad}"), "garbage".to_owned());
+        let default_mode = page(Settings::default(), prefix == "studio").mode;
+
+        let set = page(Settings::load(Some(&storage)), prefix == "studio");
+
+        let expected_mode = if bad == "mode" { default_mode } else { mode };
+        assert_eq!(
+            (set.mode, set.span.hours(), set.weeks.weeks()),
+            (expected_mode, hours, weeks)
+        );
+    }
+
+    #[test]
+    fn the_old_calendar_keys_are_not_read() {
+        let storage = stored_calendar("calendar", "month", "8", "3");
+
+        assert_eq!(Settings::load(Some(&storage)), Settings::default());
+    }
+
+    #[test]
+    fn both_sets_are_saved_under_their_own_keys_and_load_again() {
         let settings = Settings {
-            calendar_mode: mode,
-            calendar_span: span,
+            overview: CalendarSettings {
+                mode: CalendarMode::Month,
+                span: HourSpan::default().zoom_in(),
+                weeks: MonthWeeks::default().zoom_in().zoom_in(),
+            },
+            studio: CalendarSettings {
+                mode: CalendarMode::Day,
+                span: HourSpan::default(),
+                weeks: MonthWeeks::default().zoom_in(),
+            },
             ..Settings::default()
         };
         let mut storage = MemoryStorage::default();
 
         settings.save(&mut storage);
 
-        assert_eq!(storage.get_string("calendar_mode").as_deref(), Some(mode_text));
-        assert_eq!(storage.get_string("calendar_hours").as_deref(), Some(hours_text));
+        let get = |key: &str| storage.get_string(key);
+        assert_eq!(get("overview_mode").as_deref(), Some("month"));
+        assert_eq!(get("overview_hours").as_deref(), Some("11.2"));
+        assert_eq!(get("overview_weeks").as_deref(), Some("4"));
+        assert_eq!(get("studio_mode").as_deref(), Some("day"));
+        assert_eq!(get("studio_hours").as_deref(), Some("14"));
+        assert_eq!(get("studio_weeks").as_deref(), Some("5"));
         assert_eq!(Settings::load(Some(&storage)), settings);
     }
 

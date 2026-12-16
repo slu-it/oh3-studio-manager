@@ -29,7 +29,7 @@ pub(super) fn app_with(settings: Settings) -> (Harness<'static, OH3App>, FakeWor
 }
 
 pub(super) fn app() -> (Harness<'static, OH3App>, FakeWorker) {
-    app_with(Settings::default())
+    app_with(crate::test_support::week_settings())
 }
 
 /// The calendar ranges the app asked the worker to watch, in order.
@@ -127,24 +127,6 @@ fn a_studio_page_shows_its_header_and_only_its_bookings() {
 }
 
 #[test]
-fn coming_back_to_the_overview_scrolls_to_nine_again() {
-    let (mut harness, _worker) = app();
-    let monday = rect_of(&harness, Role::Label, "Mo 14.12.");
-    wheel(&mut harness, monday.center() + vec2(0.0, 200.0), -600.0);
-    let nine = 9.0 * harness.state().calendar().hour_height();
-    assert!(harness.state().calendar().offset() < nine - 50.0);
-
-    click_sidebar(&mut harness, "Studios");
-    click_sidebar(&mut harness, "Übersicht");
-
-    assert!(
-        (harness.state().calendar().offset() - nine).abs() < 0.5,
-        "{}",
-        harness.state().calendar().offset()
-    );
-}
-
-#[test]
 fn the_grid_settles_at_nine_when_the_hour_height_changes_with_the_page() {
     // The Overview's filter row is above its grid; a studio's page has none, so the hours are taller there. The scroll
     // area would spring back from a nine o'clock offset set against the Overview's shorter content for many frames,
@@ -164,7 +146,7 @@ fn the_grid_settles_at_nine_when_the_hour_height_changes_with_the_page() {
     click_sidebar(&mut harness, "Studios");
     click_sidebar(&mut harness, "B");
 
-    let calendar = harness.state().calendar();
+    let calendar = harness.state().studio_calendar();
     assert!(
         calendar.hour_height() > overview + 1.0,
         "{} {overview}",
@@ -186,8 +168,8 @@ fn the_mode_and_zoom_are_saved() {
 
     harness.state_mut().save(&mut storage);
 
-    assert_eq!(storage.get_string("calendar_mode").as_deref(), Some("day"));
-    assert_eq!(storage.get_string("calendar_hours").as_deref(), Some("11.2"));
+    assert_eq!(storage.get_string("overview_mode").as_deref(), Some("day"));
+    assert_eq!(storage.get_string("overview_hours").as_deref(), Some("11.2"));
 }
 
 #[test]
@@ -278,9 +260,9 @@ fn the_month_weeks_are_saved_and_a_stored_month_and_weeks_open_the_month() {
 
     harness.state_mut().save(&mut storage);
 
-    assert_eq!(storage.get_string("calendar_mode").as_deref(), Some("month"));
-    assert_eq!(storage.get_string("calendar_weeks").as_deref(), Some("4"));
-    assert_eq!(storage.get_string("calendar_hours").as_deref(), Some("14"));
+    assert_eq!(storage.get_string("overview_mode").as_deref(), Some("month"));
+    assert_eq!(storage.get_string("overview_weeks").as_deref(), Some("4"));
+    assert_eq!(storage.get_string("overview_hours").as_deref(), Some("14"));
 
     let (harness, _worker) = app_with(Settings::load(Some(&storage)));
 
@@ -290,7 +272,7 @@ fn the_month_weeks_are_saved_and_a_stored_month_and_weeks_open_the_month() {
 
 #[rstest::rstest]
 #[case::stored("day", "8", "Montag, 14. Dezember 2026", 8.0)]
-#[case::garbage("fortnight", "lots", "KW 51 · 14.–20. Dez. 2026", 14.0)]
+#[case::garbage("fortnight", "lots", "Montag, 14. Dezember 2026", 14.0)]
 fn stored_settings_open_the_calendar_in_their_mode_and_zoom(
     #[case] mode: &str,
     #[case] hours: &str,
@@ -298,8 +280,8 @@ fn stored_settings_open_the_calendar_in_their_mode_and_zoom(
     #[case] span: f32,
 ) {
     let mut storage = MemoryStorage::default();
-    storage.set_string("calendar_mode", mode.to_owned());
-    storage.set_string("calendar_hours", hours.to_owned());
+    storage.set_string("overview_mode", mode.to_owned());
+    storage.set_string("overview_hours", hours.to_owned());
 
     let (harness, _worker) = app_with(Settings::load(Some(&storage)));
 

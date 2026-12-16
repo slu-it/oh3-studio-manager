@@ -51,7 +51,7 @@ fn a_booking_today_is_painted_in_its_studios_colour_on_the_overview(#[case] them
     // The Day view: the one studio's column spans the content area. The format eframe writes (`window_settings.rs`).
     std::fs::write(
         data.join("settings.ron"),
-        format!("{{\n    \"theme\": \"{theme}\",\n    \"calendar_mode\": \"day\",\n}}"),
+        format!("{{\n    \"theme\": \"{theme}\",\n    \"overview_mode\": \"day\",\n}}"),
     )
     .unwrap();
     let mut app = start_app(home.path(), Some(&data));

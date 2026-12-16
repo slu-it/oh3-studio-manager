@@ -6,7 +6,7 @@ use oh3_core::{Booking, BookingDraft, BookingId, NewBooking, Page, Quarter, Stud
 
 use super::OH3App;
 use crate::calendar::{CalendarAction, CalendarOutput, State};
-use crate::settings::Settings;
+use crate::settings::{CalendarSettings, Settings};
 use crate::store::{StoreCommand, Watch};
 
 impl OH3App {
@@ -14,14 +14,35 @@ impl OH3App {
     #[cfg(test)]
     pub(crate) fn with_clock(mut self, clock: fn() -> Timestamp) -> Self {
         self.clock = clock;
-        self.calendar = state(self.settings, clock);
+        self.calendars = Calendars::new(self.settings, clock);
         self
     }
 
-    /// The calendar's state.
+    /// The Overview's calendar.
     #[cfg(test)]
     pub(crate) fn calendar(&self) -> &State {
-        &self.calendar
+        &self.calendars.overview
+    }
+
+    /// The calendar of the page that is open: the studio pages' on a studio's page, else the Overview's.
+    #[cfg(test)]
+    pub(crate) fn shown_calendar(&self) -> &State {
+        match self.navigation.page() {
+            Page::Studio(_) => &self.calendars.studio,
+            _ => &self.calendars.overview,
+        }
+    }
+
+    /// The studio pages' calendar.
+    #[cfg(test)]
+    pub(crate) fn studio_calendar(&self) -> &State {
+        &self.calendars.studio
+    }
+
+    /// Opens `page` as a click in the sidebar would, without a pointer (view tests).
+    #[cfg(test)]
+    pub(crate) fn go(&mut self, page: Page) {
+        self.navigation.go(page);
     }
 
     /// The open sheet and dialog (view tests open one).
@@ -30,20 +51,26 @@ impl OH3App {
         &mut self.dialogs
     }
 
-    /// Watches the range the calendar showed, if the page showed one, and does what the user asked of it; else tells
-    /// the calendar it was hidden.
+    /// Watches the range the calendar showed, if the page showed one, and does what the user asked of it. The date
+    /// goes on to the other calendar, and every calendar this frame did not draw is told it was hidden: coming back
+    /// to its page scrolls to the top hour again and ends a press.
     pub(super) fn calendar_shown(&mut self, shown: Option<CalendarOutput>) {
-        match shown {
-            Some(output) => {
-                self.watch(Watch {
-                    calendar: Some(output.range),
-                    ..self.watch
-                });
-                if let Some(action) = output.action {
-                    self.calendar_action(action);
-                }
+        // The page that was drawn: the pages that show a calendar never navigate, so it is still the open one.
+        let on_studio = matches!(self.navigation.page(), Page::Studio(_));
+        if let Some(output) = shown {
+            let (this, other) = self.calendars.pair(on_studio);
+            other.set_date(this.date());
+            other.hidden();
+            self.watch(Watch {
+                calendar: Some(output.range),
+                ..self.watch
+            });
+            if let Some(action) = output.action {
+                self.calendar_action(action);
             }
-            None => self.calendar.hidden(),
+        } else {
+            self.calendars.overview.hidden();
+            self.calendars.studio.hidden();
         }
     }
 
@@ -132,18 +159,17 @@ impl OH3App {
         clicked.or(page).or_else(|| {
             self.studios
                 .iter()
-                .find(|studio| !self.calendar.hides(studio.id))
+                .find(|studio| !self.calendars.overview.hides(studio.id))
                 .or(self.studios.first())
                 .map(|studio| studio.id)
         })
     }
 
-    /// The display settings and how the calendar was left: its mode and zoom.
+    /// The display settings and how the calendars were left: their mode and zoom.
     pub(super) fn settings_to_save(&self) -> Settings {
         Settings {
-            calendar_mode: self.calendar.mode(),
-            calendar_span: self.calendar.span(),
-            calendar_weeks: self.calendar.weeks(),
+            overview: self.calendars.overview.settings(),
+            studio: self.calendars.studio.settings(),
             ..self.settings
         }
     }
@@ -156,14 +182,33 @@ fn next_full_hour(minutes: u16) -> Quarter {
     Quarter::from_hm(u8::try_from(hour).unwrap_or(23), 0).unwrap_or(Quarter::END_OF_DAY)
 }
 
-/// The calendar in the stored mode and zoom, on today of `clock`.
-pub(super) fn state(settings: Settings, clock: fn() -> Timestamp) -> State {
-    State::new(
-        settings.calendar_mode,
-        settings.calendar_span,
-        settings.calendar_weeks,
-        oh3_core::local(clock()).0,
-    )
+/// The calendar of the Overview and the one of the studio pages. Each keeps its own mode and zoom; the date is
+/// copied from the one shown to the other.
+#[derive(Debug)]
+pub(crate) struct Calendars {
+    pub(crate) overview: State,
+    pub(crate) studio: State,
+}
+
+impl Calendars {
+    /// Both in their stored mode and zoom, on today of `clock`.
+    pub(super) fn new(settings: Settings, clock: fn() -> Timestamp) -> Self {
+        let today = oh3_core::local(clock()).0;
+        let make = |set: CalendarSettings| State::new(set.mode, set.span, set.weeks, today);
+        Self {
+            overview: make(settings.overview),
+            studio: make(settings.studio),
+        }
+    }
+
+    /// The calendar drawn (the studio pages' if `studio`) and the other one.
+    fn pair(&mut self, studio: bool) -> (&State, &mut State) {
+        if studio {
+            (&self.studio, &mut self.overview)
+        } else {
+            (&self.overview, &mut self.studio)
+        }
+    }
 }
 
 #[cfg(test)]

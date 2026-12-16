@@ -5,7 +5,6 @@ use oh3_core::{Booking, BookingType, BookingTypeId, Language, Navigation, Studio
 use oh3_storage::StorageError;
 use rust_i18n::t;
 
-use crate::calendar;
 use crate::dialogs::{Dialogs, Known};
 use crate::pages::PageContext;
 use crate::settings::{self, Settings};
@@ -44,8 +43,8 @@ pub(crate) struct OH3App {
     settings: Settings,
     /// The OS language, resolved once at startup: what the language choice "System" means.
     os_language: Language,
-    /// The calendar's mode, date and zoom, shared by the Overview and the studio pages.
-    calendar: calendar::State,
+    /// The Overview's calendar and the studio pages' (one for all), sharing only the date.
+    calendars: calendar_wiring::Calendars,
     /// The only clock the calendar reads ("now" and "today"); tests fix it.
     clock: fn() -> Timestamp,
 }
@@ -93,7 +92,7 @@ impl OH3App {
     pub(crate) fn with_settings(mut self, settings: Settings, os_language: Language) -> Self {
         self.settings = settings;
         self.os_language = os_language;
-        self.calendar = calendar_wiring::state(settings, self.clock);
+        self.calendars = calendar_wiring::Calendars::new(settings, self.clock);
         self
     }
 
@@ -112,7 +111,7 @@ impl OH3App {
             navigation: Navigation::default(),
             settings,
             os_language,
-            calendar: calendar_wiring::state(settings, clock),
+            calendars: calendar_wiring::Calendars::new(settings, clock),
             clock,
         }
     }
@@ -208,7 +207,7 @@ impl OH3App {
                             dialogs: &mut self.dialogs,
                             reordered: None,
                             reordered_types: None,
-                            calendar: &mut self.calendar,
+                            calendars: &mut self.calendars,
                             now,
                             calendar_output: None,
                         };
@@ -294,7 +293,7 @@ impl eframe::App for OH3App {
         self.show(ui);
     }
 
-    /// The display settings and how the calendar was left: its mode and zoom.
+    /// The display settings and how the calendars were left: their mode and zoom.
     fn save(&mut self, storage: &mut dyn eframe::Storage) {
         self.settings_to_save().save(storage);
     }
@@ -328,7 +327,7 @@ fn show_startup_error(ui: &mut egui::Ui, err: &StorageError) {
     });
 }
 
-mod calendar_wiring;
+pub(crate) mod calendar_wiring;
 mod store_events;
 
 #[cfg(test)]

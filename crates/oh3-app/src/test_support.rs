@@ -107,12 +107,20 @@ pub(crate) fn test_harness(app: OH3App) -> Harness<'static, OH3App> {
         .build_ui_state(|ui, app: &mut OH3App| app.show(ui), app)
 }
 
+/// The default settings with the Overview in the Week view, as most tests were written for it.
+pub(crate) fn week_settings() -> crate::settings::Settings {
+    let mut settings = crate::settings::Settings::default();
+    settings.overview.mode = oh3_core::CalendarMode::Week;
+    settings
+}
+
 // nextest runs every test in its own process, so setting the global locale here cannot leak into other tests.
 /// The app with the touch style as `main` applies it, and `studios` confirmed.
 pub(crate) fn harness_with(locale: &str, studios: Vec<Studio>) -> (Harness<'static, OH3App>, FakeWorker) {
     rust_i18n::set_locale(locale);
     let (store, worker) = Store::fake();
-    let mut harness = test_harness(OH3App::with_store(store));
+    let app = OH3App::with_store(store).with_settings(week_settings(), oh3_core::Language::German);
+    let mut harness = test_harness(app);
     worker.emit(StoreEvent::Studios(studios));
     harness.run();
     // The Overview's calendar asked for its week's bookings; tests count only the commands they cause.

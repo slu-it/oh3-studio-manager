@@ -4,7 +4,6 @@
 use super::app::{app, watched, week_of};
 use super::*;
 use crate::app::OH3App;
-use crate::settings::Settings;
 use crate::store::{FakeWorker, Store, StoreCommand, StoreEvent, Watch};
 use crate::test_support::{click_sidebar, press};
 use oh3_core::{Language, NewBooking};
@@ -25,7 +24,7 @@ fn app_at(clock: fn() -> Timestamp) -> (Harness<'static, OH3App>, FakeWorker) {
     let (store, worker) = Store::fake();
     let app = OH3App::with_store(store)
         .with_clock(clock)
-        .with_settings(Settings::default(), Language::German);
+        .with_settings(crate::test_support::week_settings(), Language::German);
     let mut harness = Harness::builder()
         .with_size(vec2(1200.0, 800.0))
         .with_context_setup(crate::style::apply)
@@ -141,7 +140,7 @@ fn command_n_opens_the_sheet() {
 /// Clicks the slot of `minutes` after midnight in the column headed `header`.
 fn click_slot(harness: &mut Harness<'static, OH3App>, header: &str, minutes: f32) {
     let column = rect_of(harness, Role::Label, header);
-    let state = harness.state().calendar();
+    let state = harness.state().shown_calendar();
     let y = column.bottom() + crate::style::DAY_EDGE + minutes / 60.0 * state.hour_height() - state.offset();
     click_at_app(harness, pos2(column.center().x, y));
 }

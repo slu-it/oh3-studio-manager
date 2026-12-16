@@ -21,7 +21,7 @@ impl HasCalendar for Fixture {
 
 impl HasCalendar for OH3App {
     fn calendar_state(&self) -> &State {
-        self.calendar()
+        self.shown_calendar()
     }
 }
 

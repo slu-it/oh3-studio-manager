@@ -10,6 +10,7 @@ use egui::accesskit::Role;
 use jiff::Timestamp;
 use oh3_core::{Booking, BookingType, BookingTypeId, Navigation, Page, Studio, StudioId};
 
+use crate::app::calendar_wiring::Calendars;
 use crate::calendar::{self, CalendarData, CalendarOutput};
 use crate::dialogs::Dialogs;
 use crate::settings::Settings;
@@ -36,8 +37,8 @@ pub(crate) struct PageContext<'a> {
     /// Set by the Configuration page's booking types tab when the user dropped a type in a new place: the new order of
     /// all booking type ids.
     pub(crate) reordered_types: Option<Vec<BookingTypeId>>,
-    /// The calendar's state, shared by the pages that show it.
-    pub(crate) calendar: &'a mut calendar::State,
+    /// The calendars of the Overview and of the studio pages; each page draws its own.
+    pub(crate) calendars: &'a mut Calendars,
     /// The time the calendar is drawn at.
     pub(crate) now: Timestamp,
     /// Set by a page that showed the calendar: its range and what the user asked of it.
@@ -68,7 +69,7 @@ pub(crate) fn show(ui: &mut egui::Ui, cx: &mut PageContext<'_>) {
                 let data = cx.calendar_data();
                 cx.calendar_output = Some(calendar::show(
                     ui,
-                    cx.calendar,
+                    &mut cx.calendars.studio,
                     calendar::Scope::Studio(id),
                     &data,
                     cx.now,

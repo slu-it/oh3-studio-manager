@@ -29,6 +29,7 @@ use grid::{Geometry, Grid};
 use rust_i18n::t;
 use toolbar::ToolbarAction;
 
+use crate::settings::CalendarSettings;
 use crate::style::{CALENDAR_HEADER_HEIGHT, DAY_EDGE, MIN_HOUR_HEIGHT, MIN_STUDIO_COLUMN};
 
 /// Whose bookings the calendar shows.
@@ -112,7 +113,8 @@ enum ScrollTo {
     CentreAfterZoom(f32),
 }
 
-/// The calendar's state across frames, shared by the Overview and the studio pages: switching pages keeps the date.
+/// The calendar's state across frames. The Overview and the studio pages each have one (the app copies the date from
+/// the one shown to the other, so switching pages keeps the day).
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct State {
     /// The mode and the date shown.
@@ -155,22 +157,45 @@ impl State {
         }
     }
 
-    /// The mode shown, for the settings file.
+    /// The mode shown.
+    #[cfg(test)]
     pub(crate) fn mode(&self) -> CalendarMode {
         self.view.mode
     }
 
-    /// The zoom, for the settings file.
+    /// The zoom.
+    #[cfg(test)]
     pub(crate) fn span(&self) -> HourSpan {
         self.span
     }
 
-    /// The month view's zoom, for the settings file.
+    /// The month view's zoom.
+    #[cfg(test)]
     pub(crate) fn weeks(&self) -> MonthWeeks {
         self.weeks
     }
 
-    /// The page shows no calendar in this frame: the next one it shows scrolls to the top hour again.
+    /// The mode and zoom, for the settings file.
+    pub(crate) fn settings(&self) -> CalendarSettings {
+        CalendarSettings {
+            mode: self.view.mode,
+            span: self.span,
+            weeks: self.weeks,
+        }
+    }
+
+    /// The day shown (the anchor of the range).
+    pub(crate) fn date(&self) -> Date {
+        self.view.anchor
+    }
+
+    /// Shows the range of the mode that holds `date`.
+    pub(crate) fn set_date(&mut self, date: Date) {
+        self.view.go_to(date);
+    }
+
+    /// This calendar was not drawn in this frame: the next frame it is drawn in scrolls to the top hour again and a
+    /// press on it is over.
     pub(crate) fn hidden(&mut self) {
         self.last_shown = None;
     }
@@ -372,6 +397,9 @@ pub(crate) fn show(
     }
     // In every mode: the now line moves, and at midnight "today" changes.
     ui.ctx().request_repaint_after(until_next_minute(now));
+    // The Overview's grid and the studio pages' keep their own scroll memory, as each has its own state: the scroll
+    // area bounds an offset by the content it drew last, and this state's last heights are about its own page.
+    let on_studio_page = matches!(scope, Scope::Studio(_));
     if state.view.mode == CalendarMode::Month {
         return show_month(ui, state, scope, data, (today, picker_open), hint.as_deref(), action);
     }
@@ -382,21 +410,25 @@ pub(crate) fn show(
     let geometry = Geometry::new(viewport, columns.len(), min_column, state.span);
     let body = grid::body_height(viewport.y);
     let scroll_to = state.scroll_offset(ui.ctx(), &geometry, body);
-    let shown = grid::show(
-        ui,
-        &Grid {
-            geometry,
-            columns: &columns,
-            studio_headers,
-            data,
-            today,
-            now_minutes,
-            screen,
-            hint: hint.as_deref(),
-        },
-        scroll_to,
-        &mut state.press,
-    );
+    let shown = ui
+        .push_id(on_studio_page, |ui| {
+            grid::show(
+                ui,
+                &Grid {
+                    geometry,
+                    columns: &columns,
+                    studio_headers,
+                    data,
+                    today,
+                    now_minutes,
+                    screen,
+                    hint: hint.as_deref(),
+                },
+                scroll_to,
+                &mut state.press,
+            )
+        })
+        .inner;
     state.last_offset = shown.offset;
     state.last_hour_height = geometry.hour_height;
     state.last_body_height = body;

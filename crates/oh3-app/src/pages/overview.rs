@@ -10,7 +10,7 @@ pub(crate) fn show(ui: &mut egui::Ui, cx: &mut PageContext<'_>) {
     let data = cx.calendar_data();
     cx.calendar_output = Some(calendar::show(
         ui,
-        cx.calendar,
+        &mut cx.calendars.overview,
         Scope::Combined,
         &data,
         cx.now,
