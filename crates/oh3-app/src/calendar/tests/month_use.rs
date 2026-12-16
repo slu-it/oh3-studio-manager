@@ -63,7 +63,7 @@ fn clicking_a_chip_opens_its_booking_and_stays_in_the_month() {
         .bookings(vec![booking(7, 1, TODAY, "10:00", "12:00", "Shooting", None)])
         .harness("de");
 
-    click(&mut harness, "10:00–12:00, Shooting, A");
+    click(&mut harness, "Shooting, 10:00–12:00, A");
 
     assert_eq!(
         harness.state().actions,
@@ -83,7 +83,7 @@ fn a_studio_page_shows_only_its_studios_chips() {
         ])
         .harness("de");
 
-    harness.get_by_role_and_label(Role::Button, "10:00–11:00, Of B, B");
+    harness.get_by_role_and_label(Role::Button, "Of B, 10:00–11:00, B");
     assert!(harness.query_by_label_contains("Of A").is_none());
     assert!(harness.query_by_label_contains("Gone").is_none());
     harness.get_by_role_and_label(Role::Button, "Montag, 14. Dezember 2026, 1 Termin");

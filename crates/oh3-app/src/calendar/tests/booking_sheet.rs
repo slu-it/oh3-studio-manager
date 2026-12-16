@@ -261,7 +261,7 @@ fn a_click_on_a_month_chip_opens_the_edit_sheet_of_that_booking() {
         vec![booking(7, 1, TODAY, "10:00", "12:00", "Shooting", None)],
     );
 
-    click(&mut harness, "10:00–12:00, Shooting, A");
+    click(&mut harness, "Shooting, 10:00–12:00, A");
 
     harness.get_by_role_and_label(Role::Label, "Termin bearbeiten");
 }

@@ -7,7 +7,7 @@ use oh3_core::{Booking, BookingId, BookingType, Studio, lanes};
 use super::block::{self, Block, TEXT_PADDING};
 use super::drag::{self, Drag, End, Gesture, Part, Press, Pressed, Target};
 use super::grid::{Grid, column_bookings};
-use super::{CalendarAction, format};
+use super::{CalendarAction, CalendarData, format};
 use crate::studio_colors::{self, contrast_mark};
 use crate::style::{BLOCK_CORNER, CALENDAR_HEADER_HEIGHT, TIME_AXIS_WIDTH, selection_fill};
 
@@ -40,7 +40,7 @@ pub(super) fn blocks(
             .collect();
         for placement in lanes(&keyed) {
             let (booking, start, end) = items[placement.key];
-            let Some((studio, kind)) = studio_and_kind(grid, booking) else {
+            let Some((studio, kind)) = studio_and_kind(grid.data, booking) else {
                 continue;
             };
             let rect = grid
@@ -83,11 +83,14 @@ pub(super) fn blocks(
 }
 
 /// The studio and the known type of `booking`; `None` when its studio is unknown.
-fn studio_and_kind<'a>(grid: &Grid<'a>, booking: &Booking) -> Option<(&'a Studio, Option<&'a BookingType>)> {
-    let studio = grid.data.studios.iter().find(|studio| studio.id == booking.studio)?;
+pub(super) fn studio_and_kind<'a>(
+    data: &CalendarData<'a>,
+    booking: &Booking,
+) -> Option<(&'a Studio, Option<&'a BookingType>)> {
+    let studio = data.studios.iter().find(|studio| studio.id == booking.studio)?;
     let kind = booking
         .kind
-        .and_then(|kind| grid.data.booking_types.iter().find(|known| known.id == kind));
+        .and_then(|kind| data.booking_types.iter().find(|known| known.id == kind));
     Some((studio, kind))
 }
 
@@ -216,7 +219,7 @@ fn show_target<'a>(
         .translate(origin.to_vec2());
     let (booking, tag) = if let Some(id) = drag.booking() {
         let booking = grid.data.bookings.iter().find(|booking| booking.id == id)?;
-        let (studio, kind) = studio_and_kind(grid, booking)?;
+        let (studio, kind) = studio_and_kind(grid.data, booking)?;
         let fill = studio_colors::fill(studio.color, ui.visuals().dark_mode);
         block::paint_fill(ui.painter(), rect, fill, kind.is_some_and(|kind| kind.striped));
         (Some(booking), fill)

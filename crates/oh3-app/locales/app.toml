@@ -159,8 +159,6 @@ week_two_months = { de = "KW %{week} · %{first}. %{first_month} – %{last}. %{
 day_header = { de = "%{weekday} %{day}.%{month}.", en = "%{weekday} %{day} %{month_name}" }
 # The toolbar's label in the Month view: "Dezember 2026" / "December 2026".
 month_label = { de = "%{month} %{year}", en = "%{month} %{year}" }
-# A month chip's accessible name: time, main text (or "Termin"), studio.
-month_chip = { de = "%{time}, %{text}, %{studio}", en = "%{time}, %{text}, %{studio}" }
 # A month cell's accessible name: the long day label and how many bookings touch it.
 cell_one = { de = "%{day}, 1 Termin", en = "%{day}, 1 booking" }
 cell = { de = "%{day}, %{count} Termine", en = "%{day}, %{count} bookings" }

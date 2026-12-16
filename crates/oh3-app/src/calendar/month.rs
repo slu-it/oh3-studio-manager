@@ -1,18 +1,19 @@
 //! The month view: where its cells and chips go (pure geometry and ordering), and painting it.
 
 use egui::accesskit::Role;
-use egui::{Align2, Rect, Sense, Stroke, TextStyle, TextWrapMode, WidgetInfo, WidgetText, pos2, vec2};
+use egui::{Align2, Rect, Sense, TextStyle, TextWrapMode, WidgetInfo, WidgetText, pos2, vec2};
 use jiff::civil::{Date, Weekday};
 use oh3_core::{Booking, BookingId, CalendarView, MonthWeeks, Studio, StudioId};
 use rust_i18n::t;
 
-use super::block::{self, stripe_clip, stripe_color, stripes};
+use super::block;
+use super::day_blocks::studio_and_kind;
 use super::grid::{Column, column_bookings};
 use super::{CalendarData, format};
 use crate::studio_colors::{self, contrast_mark};
 use crate::style::{
     BLOCK_CORNER, MONTH_CELL_PADDING, MONTH_CHIP_GAP, MONTH_CHIP_HEIGHT, MONTH_HEADER_HEIGHT, MONTH_NUMBER_CIRCLE,
-    MONTH_NUMBER_ROW, STRIPE_SPACING, STRIPE_WIDTH, keep_focus_in_view,
+    MONTH_NUMBER_ROW, keep_focus_in_view,
 };
 
 /// Days in a row of the grid.
@@ -309,10 +310,7 @@ fn chip(
     booking: &Booking,
     (start, end): (u16, u16),
 ) -> Option<BookingId> {
-    let studio = grid.data.studios.iter().find(|studio| studio.id == booking.studio)?;
-    let kind = booking
-        .kind
-        .and_then(|kind| grid.data.booking_types.iter().find(|known| known.id == kind));
+    let (studio, kind) = studio_and_kind(grid.data, booking)?;
     let main = block::main_text(&booking.details);
     let response = ui.interact(
         rect,
@@ -320,11 +318,11 @@ fn chip(
         Sense::click(),
     );
     response.widget_info(|| {
-        let label = t!(
-            "calendar.month_chip",
-            time = format::time_span(start, end),
-            text = main.map_or_else(|| t!("calendar.booking").into_owned(), str::to_owned),
-            studio = studio.name.as_str()
+        let label = block::accessible_label(
+            main,
+            &format::time_span(start, end),
+            studio.name.as_str(),
+            kind.map(|kind| kind.name.as_str()),
         );
         WidgetInfo::labeled(Role::Button, ui.is_enabled(), &label)
     });
@@ -332,15 +330,7 @@ fn chip(
     let fill = studio_colors::fill(studio.color, ui.visuals().dark_mode);
     let mark = contrast_mark(fill);
     let painter = ui.painter();
-    painter.rect_filled(rect, BLOCK_CORNER, fill);
-    if kind.is_some_and(|kind| kind.striped) {
-        let clip = stripe_clip(rect, BLOCK_CORNER, STRIPE_WIDTH);
-        let stripes_painter = painter.with_clip_rect(clip.intersect(painter.clip_rect()));
-        let stroke = Stroke::new(STRIPE_WIDTH, stripe_color(fill, mark));
-        for segment in stripes(clip, STRIPE_SPACING) {
-            stripes_painter.line_segment(segment, stroke);
-        }
-    }
+    block::paint_fill(painter, rect, fill, kind.is_some_and(|kind| kind.striped));
     let text = chip_text(start, main);
     let inner = rect.shrink2(block::TEXT_PADDING);
     let galley = WidgetText::from(text).into_galley(

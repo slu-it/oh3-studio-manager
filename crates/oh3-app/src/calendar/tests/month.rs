@@ -146,7 +146,7 @@ fn a_chip_shows_time_and_title_in_the_studio_colour_inside_its_cell() {
     let blue = fill(StudioColor::Blue, dark(&harness));
     let cell = rect_of(&harness, Role::Button, "Montag, 14. Dezember 2026, 2 Termine");
 
-    let chip = rect_of(&harness, Role::Button, "10:00–12:00, Shooting, A");
+    let chip = rect_of(&harness, Role::Button, "Shooting, 10:00–12:00, A, Event");
     let (text, color, _) = painted_one(&harness, "10:00 Shooting");
 
     assert!(cell.contains_rect(chip), "{chip:?} not in {cell:?}");
@@ -158,7 +158,7 @@ fn a_chip_shows_time_and_title_in_the_studio_colour_inside_its_cell() {
     assert_eq!(color, contrast_mark(blue));
     assert!(chip.contains_rect(text), "{text:?} not in {chip:?}");
     assert!(text.height() < crate::style::BODY, "Small text: {text:?}");
-    let second = rect_of(&harness, Role::Button, "14:30–15:30, Other, B");
+    let second = rect_of(&harness, Role::Button, "Other, 14:30–15:30, B");
     assert!(chip.bottom() <= second.top(), "sorted by start: {chip:?} {second:?}");
     painted_one(&harness, "14:30 Other");
 }
@@ -176,9 +176,20 @@ fn a_chip_without_a_title_shows_the_customer_then_only_the_time() {
     let harness = month().bookings(vec![named, bare]).harness("de");
 
     painted_one(&harness, "10:00 Anna");
-    harness.get_by_role_and_label(Role::Button, "10:00–11:00, Anna, A");
+    harness.get_by_role_and_label(Role::Button, "Anna, 10:00–11:00, A");
     painted_one(&harness, "10:00");
-    harness.get_by_role_and_label(Role::Button, "10:00–11:00, Termin, A");
+    harness.get_by_role_and_label(Role::Button, "Termin, 10:00–11:00, A");
+}
+
+#[rstest::rstest]
+#[case::german("de", "Termin, 10:00–12:00, A, Event")]
+#[case::english("en", "Booking, 10:00–12:00, A, Event")]
+fn an_untitled_chip_is_named_like_a_block_with_its_type_last(#[case] locale: &str, #[case] name: &str) {
+    let harness = month()
+        .bookings(vec![booking(1, 1, TODAY, "10:00", "12:00", "", Some(1))])
+        .harness(locale);
+
+    harness.get_by_role_and_label(Role::Button, name);
 }
 
 #[test]
@@ -187,9 +198,9 @@ fn a_booking_over_midnight_has_a_chip_on_each_day_it_touches() {
 
     let harness = month().bookings(vec![long]).harness("de");
 
-    harness.get_by_role_and_label(Role::Button, "22:00–24:00, Gala, A");
-    harness.get_by_role_and_label(Role::Button, "00:00–24:00, Gala, A");
-    harness.get_by_role_and_label(Role::Button, "00:00–10:00, Gala, A");
+    harness.get_by_role_and_label(Role::Button, "Gala, 22:00–24:00, A");
+    harness.get_by_role_and_label(Role::Button, "Gala, 00:00–24:00, A");
+    harness.get_by_role_and_label(Role::Button, "Gala, 00:00–10:00, A");
     painted_one(&harness, "22:00 Gala");
     assert_eq!(painted(&harness, "00:00 Gala").len(), 2);
     harness.get_by_role_and_label(Role::Button, "Dienstag, 15. Dezember 2026, 1 Termin");
@@ -222,7 +233,7 @@ fn a_long_title_is_truncated_with_an_ellipsis_inside_the_chip() {
     let harness = month()
         .bookings(vec![booking(1, 1, TODAY, "10:00", "11:00", title, None)])
         .harness("de");
-    let chip = rect_of(&harness, Role::Button, &format!("10:00–11:00, {title}, A"));
+    let chip = rect_of(&harness, Role::Button, &format!("{title}, 10:00–11:00, A"));
 
     let texts: Vec<_> = shapes(&harness)
         .into_iter()
@@ -240,13 +251,13 @@ fn a_long_title_is_truncated_with_an_ellipsis_inside_the_chip() {
 
 #[test]
 fn a_striped_type_paints_stripes_on_its_chip_and_a_plain_one_does_not() {
-    let striped = |kind| {
+    let striped = |kind, name: &str| {
         let harness = month()
             .bookings(vec![booking(1, 1, TODAY, "10:00", "12:00", "Closed", Some(kind))])
             .harness("de");
         let blue = fill(StudioColor::Blue, dark(&harness));
         let stripe = crate::calendar::block::stripe_color(blue, contrast_mark(blue));
-        let chip = rect_of(&harness, Role::Button, "10:00–12:00, Closed, A");
+        let chip = rect_of(&harness, Role::Button, &format!("Closed, 10:00–12:00, A, {name}"));
         let clips: Vec<Rect> = harness
             .output()
             .shapes
@@ -261,13 +272,13 @@ fn a_striped_type_paints_stripes_on_its_chip_and_a_plain_one_does_not() {
         (chip, clips)
     };
 
-    let (chip, clips) = striped(2);
+    let (chip, clips) = striped(2, "Blockiert");
     assert_ne!(clips, []);
     let inside = crate::calendar::block::stripe_clip(chip, BLOCK_CORNER, STRIPE_WIDTH);
     for clip in clips {
         assert!(inside.contains_rect(clip), "{clip:?} outside {inside:?}");
     }
-    assert_eq!(striped(1).1, []);
+    assert_eq!(striped(1, "Event").1, []);
 }
 
 /// Five bookings on the 14th, more than a cell has room for.
@@ -308,7 +319,7 @@ fn a_crowded_cell_shows_the_chips_that_fit_then_a_plus_n_line_in_the_accent_colo
     let chips = (0..5)
         .filter(|n| {
             harness
-                .query_by_label_contains(&format!(", T{n}, A"))
+                .query_by_label_contains(&format!("T{n}, "))
                 .is_some_and(|node| cell.contains_rect(node.rect()))
         })
         .count();
@@ -343,8 +354,8 @@ fn chips_are_inset_by_the_padding_start_below_the_number_row_and_stack_with_a_ga
         .harness("de");
     let cell = rect_of(&harness, Role::Button, "Montag, 14. Dezember 2026, 2 Termine");
 
-    let first = rect_of(&harness, Role::Button, "10:00–11:00, One, A");
-    let second = rect_of(&harness, Role::Button, "12:00–13:00, Two, A");
+    let first = rect_of(&harness, Role::Button, "One, 10:00–11:00, A");
+    let second = rect_of(&harness, Role::Button, "Two, 12:00–13:00, A");
 
     let expected = Rect::from_min_max(
         egui::pos2(cell.left() + MONTH_CELL_PADDING, cell.top() + MONTH_NUMBER_ROW),

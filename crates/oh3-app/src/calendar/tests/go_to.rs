@@ -106,7 +106,7 @@ fn a_click_outside_the_picker_only_closes_it_whatever_is_under_the_pointer(
             )
         }
         Under::Block => rect_of(&harness, Role::Button, "Shooting, 17:00–18:00, A").center(),
-        Under::Chip => rect_of(&harness, Role::Button, "14:00–16:00, Later, A").center(),
+        Under::Chip => rect_of(&harness, Role::Button, "Later, 14:00–16:00, A").center(),
         Under::MonthDay => {
             let cell = rect_of(&harness, Role::Button, "Mittwoch, 30. Dezember 2026, 1 Termin");
             cell.left_bottom() + vec2(10.0, -6.0)
