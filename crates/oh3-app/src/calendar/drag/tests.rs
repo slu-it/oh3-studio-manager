@@ -239,3 +239,44 @@ fn dragging_the_top_edge_changes_the_start(#[case] pointer: &str, #[case] start:
 fn dragging_the_bottom_edge_changes_the_end(#[case] pointer: &str, #[case] end: &str) {
     assert_eq!(resized(Part::End, "11:55", pointer), Some(target(1, "10:00", end)));
 }
+
+const HERE: Pos2 = Pos2::new(300.0, 400.0);
+
+fn button(button: PointerButton, pressed: bool) -> Event {
+    Event::PointerButton {
+        pos: HERE,
+        button,
+        pressed,
+        modifiers: egui::Modifiers::NONE,
+    }
+}
+
+fn escape(pressed: bool) -> Event {
+    Event::Key {
+        key: egui::Key::Escape,
+        physical_key: None,
+        pressed,
+        repeat: false,
+        modifiers: egui::Modifiers::NONE,
+    }
+}
+
+#[rstest]
+#[case::moved(vec![Event::PointerMoved(HERE)], None)]
+#[case::released(vec![Event::PointerMoved(HERE), button(PointerButton::Primary, false)], Some(End::Drop(HERE)))]
+// egui-winit's events for a lifted finger: a drop, although the pointer is gone.
+#[case::finger_lifted(vec![button(PointerButton::Primary, false), Event::PointerGone], Some(End::Drop(HERE)))]
+#[case::pointer_gone(vec![Event::PointerGone], Some(End::Cancel))]
+#[case::gone_before_the_release(vec![Event::PointerGone, button(PointerButton::Primary, false)], Some(End::Cancel))]
+#[case::escape(vec![escape(true)], Some(End::Cancel))]
+#[case::escape_before_the_release(vec![escape(true), button(PointerButton::Primary, false)], Some(End::Cancel))]
+#[case::escape_let_go(vec![escape(false)], None)]
+#[case::another_press(vec![button(PointerButton::Primary, true)], Some(End::Cancel))]
+#[case::another_button(vec![button(PointerButton::Secondary, true)], Some(End::Cancel))]
+#[case::another_button_let_go(vec![button(PointerButton::Secondary, false)], Some(End::Cancel))]
+fn the_first_event_that_ends_a_drag_decides_whether_it_drops(
+    #[case] events: Vec<Event>,
+    #[case] expected: Option<End>,
+) {
+    assert_eq!(end(&events), expected);
+}

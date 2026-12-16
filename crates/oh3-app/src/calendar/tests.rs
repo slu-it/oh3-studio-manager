@@ -6,6 +6,7 @@ mod blocks;
 mod booking_sheet;
 mod drag;
 mod drag_booking;
+mod drag_cancel;
 mod filter;
 mod go_to;
 mod grid;

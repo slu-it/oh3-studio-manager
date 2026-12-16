@@ -24,7 +24,7 @@ use oh3_core::{
     Studio, StudioId, TimeRange,
 };
 
-use drag::Drag;
+use drag::Press;
 use grid::{Geometry, Grid};
 use rust_i18n::t;
 use toolbar::ToolbarAction;
@@ -132,8 +132,8 @@ pub(crate) struct State {
     last_offset: f32,
     last_hour_height: f32,
     last_body_height: f32,
-    /// The drag in progress in the day and week grid.
-    drag: Option<Drag>,
+    /// The pointer's press on the day and week grid, and the drag it has become.
+    press: Press,
 }
 
 impl State {
@@ -150,7 +150,7 @@ impl State {
             last_offset: 0.0,
             last_hour_height: 0.0,
             last_body_height: 0.0,
-            drag: None,
+            press: Press::default(),
         }
     }
 
@@ -224,11 +224,14 @@ impl State {
     }
 
     /// Notes what `scope` shows now; a change since the last frame (or a first frame) scrolls to the top hour.
-    fn note_shown(&mut self, scope: Scope) {
+    /// A drag begun on what was shown before is over, for `ctx` too.
+    fn note_shown(&mut self, scope: Scope, ctx: &egui::Context) {
         let shown = (scope, self.view.mode, self.view.anchor);
         if self.last_shown != Some(shown) {
             self.last_shown = Some(shown);
             self.scroll = Some(ScrollTo::Top(f32::from(DEFAULT_TOP_HOUR)));
+            self.press.drag = None;
+            ctx.stop_dragging();
         }
     }
 
@@ -260,8 +263,11 @@ pub(crate) fn show(
     let can_add = !data.studios.is_empty();
     // A click outside the month picker closes it; it is no click on what lies under it. Read before the toolbar closes it.
     let picker_open = egui::Popup::is_any_open(ui.ctx());
+    let covered = picker_open || !shortcuts;
+    ui.input(|input| state.press.note(&input.events, covered));
     let mut action = toolbar::show(ui, state.view, today, can_add).and_then(|clicked| state.apply(clicked, today));
-    if shortcuts && !ui.ctx().text_edit_focused() && !picker_open {
+    let dragging = state.press.drag.is_some();
+    if !covered && !dragging && !ui.ctx().text_edit_focused() {
         let focused = ui.ctx().memory(|memory| memory.focused().is_some());
         let pressed = ui.input_mut(|input| keys::pressed(input, can_add, focused));
         action = action.or_else(|| pressed.and_then(|pressed| state.apply(pressed, today)));
@@ -279,11 +285,10 @@ pub(crate) fn show(
         None
     };
     let data = filtered.as_ref().unwrap_or(data);
-    state.note_shown(scope);
+    state.note_shown(scope, ui.ctx());
     let screen = ui.available_rect_before_wrap();
     // `rect_contains_pointer`, not a position test: a sheet or dialog over the calendar takes the pointer.
-    let pointer = ui
-        .rect_contains_pointer(screen)
+    let pointer = (!dragging && ui.rect_contains_pointer(screen))
         .then(|| ui.input(|input| input.pointer.hover_pos()))
         .flatten();
     if let Some(pointer) = pointer {
@@ -346,7 +351,7 @@ pub(crate) fn show(
             hint: hint.as_deref(),
         },
         scroll_to,
-        &mut state.drag,
+        &mut state.press,
     );
     state.last_offset = shown.offset;
     state.last_hour_height = geometry.hour_height;

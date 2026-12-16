@@ -1,12 +1,40 @@
 //! Dragging in the day and week grid, without its widgets: what a press that has become a drag holds on to, and the
 //! quarter hours it stands for wherever the pointer goes.
 
-use egui::{CursorIcon, Event, PointerButton, Pos2, Rangef};
+use egui::{CursorIcon, Event, Key, PointerButton, Pos2, Rangef};
 use jiff::civil::Date;
 use oh3_core::{Booking, BookingDraft, BookingId, Quarter, TimeRange, floor_quarter, snap};
 
 use super::grid::{Column, LAST_START_MINUTES};
 use crate::style::RESIZE_HANDLE;
+
+/// The pointer's press on the day and week grid, across frames.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub(crate) struct Press {
+    /// The drag it has become.
+    pub(crate) drag: Option<Drag>,
+    /// Whether it can be no drag: a dialog or a popup was open, or the window lost the focus, since it began.
+    pub(crate) barred: bool,
+}
+
+impl Press {
+    /// Takes in the `events` of a frame in which the calendar was `covered` by a dialog or a popup, or not.
+    pub(crate) fn note(&mut self, events: &[Event], covered: bool) {
+        for event in events {
+            match event {
+                Event::PointerButton {
+                    button: PointerButton::Primary,
+                    pressed: true,
+                    ..
+                } => self.barred = false,
+                // The release may go to another window: then the button only seems to be down when the pointer is back.
+                Event::WindowFocused(false) => self.barred = true,
+                _ => {}
+            }
+        }
+        self.barred |= covered;
+    }
+}
 
 /// A drag in progress.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -180,9 +208,12 @@ fn quarter(index: u8) -> Quarter {
 pub(crate) enum End {
     /// The button was released here.
     Drop(Pos2),
+    /// It was given up, or its release will never arrive.
+    Cancel,
 }
 
-/// How the events of a frame end a drag; `None`: it goes on.
+/// How the events of a frame end a drag: the first of them that does decides, so a lifted finger (the release, then
+/// `PointerGone`) drops. `None`: it goes on. (The lost window focus bars the press, see [`Press::note`].)
 pub(crate) fn end(events: &[Event]) -> Option<End> {
     events.iter().find_map(|event| match event {
         Event::PointerButton {
@@ -191,6 +222,14 @@ pub(crate) fn end(events: &[Event]) -> Option<End> {
             pressed: false,
             ..
         } => Some(End::Drop(*pos)),
+        // A press while the button is down: its release was lost. egui ends a drag with the release of any button.
+        Event::PointerButton { .. }
+        | Event::PointerGone
+        | Event::Key {
+            key: Key::Escape,
+            pressed: true,
+            ..
+        } => Some(End::Cancel),
         _ => None,
     })
 }

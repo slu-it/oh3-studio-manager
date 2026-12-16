@@ -9,7 +9,7 @@ use oh3_core::{
     clip_to_day, floor_quarter,
 };
 
-use super::drag::Drag;
+use super::drag::Press;
 use super::{CalendarAction, CalendarData, Scope, day_blocks, format};
 use crate::studio_colors;
 use crate::style::{
@@ -271,9 +271,9 @@ pub(super) const TEXT_GAP: f32 = 6.0;
 const HALF_HOUR_OPACITY: f32 = 0.5;
 
 /// Draws `grid` filling the rest of `ui` in a scroll area, scrolled to `scroll_to` (a vertical offset) in this frame
-/// only, with the header row and the time axis kept at the viewport's top and left edges. `drag` is the drag in
-/// progress across frames.
-pub(crate) fn show(ui: &mut egui::Ui, grid: &Grid<'_>, scroll_to: Option<f32>, drag: &mut Option<Drag>) -> GridOutput {
+/// only, with the header row and the time axis kept at the viewport's top and left edges. `press` is the
+/// pointer's press across frames.
+pub(crate) fn show(ui: &mut egui::Ui, grid: &Grid<'_>, scroll_to: Option<f32>, press: &mut Press) -> GridOutput {
     let mut area = egui::ScrollArea::both().id_salt("calendar grid").auto_shrink(false);
     if let Some(offset) = scroll_to {
         area = area.vertical_scroll_offset(offset);
@@ -295,12 +295,12 @@ pub(crate) fn show(ui: &mut egui::Ui, grid: &Grid<'_>, scroll_to: Option<f32>, d
         // Before the blocks, so a block above a slot takes the press.
         let slots = slots(&body_ui, body);
         let slot = slot_click(&slots, grid, origin);
-        if drag.is_none() && day_blocks::is_dragged(&body_ui, &slots) {
-            *drag = day_blocks::select(&body_ui, grid, origin);
+        if press.drag.is_none() && day_blocks::is_dragged(&body_ui, &slots) {
+            press.drag = day_blocks::select(&body_ui, grid, origin);
         }
-        let clicked = day_blocks::blocks(&body_ui, grid, origin, drag);
+        let clicked = day_blocks::blocks(&body_ui, grid, origin, press);
         paint_now_line(&body_ui, grid, &to_screen);
-        let dropped = day_blocks::follow(&body_ui, grid, origin, drag);
+        let dropped = day_blocks::follow(&body_ui, grid, origin, press);
         header_row(ui, grid, screen, &to_screen);
         time_axis(ui, grid, screen, origin);
         if let Some(hint) = grid.hint {
