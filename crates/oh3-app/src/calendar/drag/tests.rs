@@ -103,14 +103,17 @@ fn only_a_booking_on_the_quarters_of_one_day_can_be_dragged(
     let booking = booking(start, end, seconds);
 
     assert_eq!(is_draggable(&booking), expected);
-    assert_eq!(Drag::of_booking(&booking, week()[0], 660.0).is_some(), expected);
+    assert_eq!(
+        Drag::of_booking(&booking, week()[0], Part::Middle, 660.0).is_some(),
+        expected
+    );
 }
 
 /// What a booking in column `own` of `columns`, 10:00 to 12:00 and pressed at 10:40, becomes with the pointer over
 /// column `under` at `pointer`.
 fn moved(columns: &[Column], own: usize, under: usize, pointer: &str) -> Option<Target> {
     let booking = booking((14, "10:00"), (14, "12:00"), 0);
-    Drag::of_booking(&booking, columns[own], minutes("10:40"))?.target(columns, under, minutes(pointer))
+    Drag::of_booking(&booking, columns[own], Part::Middle, minutes("10:40"))?.target(columns, under, minutes(pointer))
 }
 
 fn target(column: usize, start: &str, end: &str) -> Target {
@@ -142,7 +145,7 @@ fn a_moved_booking_keeps_its_duration_and_its_grab_point_inside_the_day(
 #[test]
 fn a_booking_of_the_whole_day_stays_where_it_is() {
     let booking = booking((14, "00:00"), (14, "24:00"), 0);
-    let drag = Drag::of_booking(&booking, week()[0], 600.0).unwrap();
+    let drag = Drag::of_booking(&booking, week()[0], Part::Middle, 600.0).unwrap();
 
     assert_eq!(drag.target(&week(), 0, 900.0), Some(target(0, "00:00", "24:00")));
 }
@@ -157,11 +160,13 @@ fn a_booking_moves_to_the_day_under_the_pointer_but_never_to_another_studio() {
     );
 }
 
-#[test]
-fn a_moved_booking_stands_for_nothing_once_its_column_is_gone() {
+#[rstest]
+fn a_dragged_booking_stands_for_nothing_once_its_column_is_gone(
+    #[values(Part::Middle, Part::Start, Part::End)] part: Part,
+) {
     let columns = day();
     let booking = booking((14, "10:00"), (14, "12:00"), 0);
-    let drag = Drag::of_booking(&booking, columns[2], 600.0).unwrap();
+    let drag = Drag::of_booking(&booking, columns[2], part, 600.0).unwrap();
 
     assert_eq!(drag.target(&columns[..2], 0, 600.0), None);
 }
@@ -187,4 +192,50 @@ fn a_drop_gives_a_new_time_unless_it_is_the_old_one_or_none_on_that_day(
 
     let expected = expected.map(|(start, end)| TimeRange::new(start.parse().unwrap(), end.parse().unwrap()).unwrap());
     assert_eq!(time, expected);
+}
+
+#[rstest]
+#[case::tall_top(100.0, 200.0, 107.9, Part::Start)]
+#[case::tall_below_the_top_handle(100.0, 200.0, 108.1, Part::Middle)]
+#[case::tall_above_the_bottom_handle(100.0, 200.0, 191.9, Part::Middle)]
+#[case::tall_bottom(100.0, 200.0, 192.1, Part::End)]
+#[case::short_top(100.0, 112.0, 102.9, Part::Start)]
+#[case::short_keeps_a_middle(100.0, 112.0, 103.1, Part::Middle)]
+#[case::short_keeps_a_middle_to_its_end(100.0, 112.0, 108.9, Part::Middle)]
+#[case::short_bottom(100.0, 112.0, 109.1, Part::End)]
+#[case::a_little_above(100.0, 200.0, 99.0, Part::Start)]
+#[case::a_little_below(100.0, 200.0, 201.0, Part::End)]
+fn the_handles_are_eight_points_but_at_most_a_quarter_of_the_block(
+    #[case] top: f32,
+    #[case] bottom: f32,
+    #[case] y: f32,
+    #[case] expected: Part,
+) {
+    assert_eq!(part_at(Rangef::new(top, bottom), y), expected);
+}
+
+/// What a booking from 10:00 to 12:00 becomes when `part` is dragged from `pressed` to `pointer`, over another day.
+fn resized(part: Part, pressed: &str, pointer: &str) -> Option<Target> {
+    let booking = booking((14, "10:00"), (14, "12:00"), 0);
+    Drag::of_booking(&booking, week()[1], part, minutes(pressed))?.target(&week(), 4, minutes(pointer))
+}
+
+#[rstest]
+#[case::not_yet_moved("10:05", "10:00")]
+#[case::earlier("08:40", "08:30")]
+#[case::later("11:10", "11:00")]
+#[case::past_the_end_stops_a_quarter_before_it("15:00", "11:45")]
+#[case::above_midnight("-1:00", "00:00")]
+fn dragging_the_top_edge_changes_the_start(#[case] pointer: &str, #[case] start: &str) {
+    assert_eq!(resized(Part::Start, "10:05", pointer), Some(target(1, start, "12:00")));
+}
+
+#[rstest]
+#[case::not_yet_moved("11:55", "12:00")]
+#[case::earlier("10:40", "10:45")]
+#[case::later("14:10", "14:15")]
+#[case::past_the_start_stops_a_quarter_after_it("08:00", "10:15")]
+#[case::below_24("25:00", "24:00")]
+fn dragging_the_bottom_edge_changes_the_end(#[case] pointer: &str, #[case] end: &str) {
+    assert_eq!(resized(Part::End, "11:55", pointer), Some(target(1, "10:00", end)));
 }

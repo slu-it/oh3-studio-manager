@@ -1,11 +1,11 @@
 //! What lies on the day and week grid's columns: the booking blocks, and the drag that selects a range or
-//! moves a booking.
+//! moves or resizes a booking.
 
-use egui::{Color32, PointerButton, Pos2, Rect, Response, TextStyle, WidgetText, vec2};
+use egui::{Color32, CursorIcon, PointerButton, Pos2, Rect, Response, TextStyle, WidgetText, vec2};
 use oh3_core::{Booking, BookingId, BookingType, Studio, lanes};
 
 use super::block::{self, Block, TEXT_PADDING};
-use super::drag::{self, Drag, End};
+use super::drag::{self, Drag, End, Part};
 use super::grid::{Grid, column_bookings};
 use super::{CalendarAction, format};
 use crate::studio_colors::{self, contrast_mark};
@@ -47,10 +47,17 @@ pub(super) fn blocks(ui: &egui::Ui, grid: &Grid<'_>, origin: Pos2, state: &mut O
             if response.clicked() {
                 clicked = Some(booking.id);
             }
+            let over_edge = ui
+                .input(|input| input.pointer.hover_pos())
+                .is_some_and(|pos| drag::part_at(block.rect.y_range(), pos.y) != Part::Middle);
+            if response.hovered() && over_edge && drag::is_draggable(booking) {
+                ui.ctx().set_cursor_icon(CursorIcon::ResizeVertical);
+            }
             if state.is_none() && is_dragged(ui, &response) {
                 let pressed = ui.input(|input| input.pointer.press_origin());
                 *state = pressed.and_then(|pressed| {
-                    Drag::of_booking(booking, *column, grid.geometry.minutes_at(pressed.y - origin.y))
+                    let part = drag::part_at(block.rect.y_range(), pressed.y);
+                    Drag::of_booking(booking, *column, part, grid.geometry.minutes_at(pressed.y - origin.y))
                 });
             }
         }
@@ -108,6 +115,9 @@ pub(super) fn follow(ui: &egui::Ui, grid: &Grid<'_>, origin: Pos2, state: &mut O
         *state = None;
         return None;
     };
+    if let Some(cursor) = drag.cursor() {
+        ui.ctx().set_cursor_icon(cursor);
+    }
     let rect = grid
         .geometry
         .block_rect(

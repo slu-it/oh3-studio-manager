@@ -1,11 +1,12 @@
 //! Dragging in the day and week grid, without its widgets: what a press that has become a drag holds on to, and the
 //! quarter hours it stands for wherever the pointer goes.
 
-use egui::{Event, PointerButton, Pos2};
+use egui::{CursorIcon, Event, PointerButton, Pos2, Rangef};
 use jiff::civil::Date;
 use oh3_core::{Booking, BookingDraft, BookingId, Quarter, TimeRange, floor_quarter, snap};
 
 use super::grid::{Column, LAST_START_MINUTES};
+use crate::style::RESIZE_HANDLE;
 
 /// A drag in progress.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -14,6 +15,33 @@ pub(crate) enum Drag {
     Select { column: Column, pressed: Quarter },
     /// A booking to another time or day, its duration kept.
     Move(Held),
+    /// A booking's start, its end kept.
+    ResizeStart(Held),
+    /// A booking's end, its start kept.
+    ResizeEnd(Held),
+}
+
+/// Where on a block the pointer is: what a drag from there changes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Part {
+    /// The handle at the top: the start.
+    Start,
+    /// Between the handles: the whole booking.
+    Middle,
+    /// The handle at the bottom: the end.
+    End,
+}
+
+/// The part of a block from `block.min` down to `block.max` at `y`.
+pub(crate) fn part_at(block: Rangef, y: f32) -> Part {
+    let handle = RESIZE_HANDLE.min(block.span() / 4.0);
+    if y < block.min + handle {
+        Part::Start
+    } else if y > block.max - handle {
+        Part::End
+    } else {
+        Part::Middle
+    }
 }
 
 /// The booking a drag holds, as it was when pressed.
@@ -66,16 +94,21 @@ pub(crate) struct Target {
 }
 
 impl Drag {
-    /// The drag that a press on the block of `booking` in `column`, at `pressed` minutes since midnight, starts; `None`
-    /// when it cannot be dragged.
-    pub(crate) fn of_booking(booking: &Booking, column: Column, pressed: f32) -> Option<Drag> {
+    /// The drag that a press on `part` of the block of `booking` in `column`, at `pressed` minutes since midnight,
+    /// starts; `None` when it cannot be dragged.
+    pub(crate) fn of_booking(booking: &Booking, column: Column, part: Part, pressed: f32) -> Option<Drag> {
         let draft = BookingDraft::from_booking(booking);
-        is_draggable(booking).then_some(Drag::Move(Held {
+        let (kind, edge): (fn(Held) -> Drag, _) = match part {
+            Part::Middle => (Drag::Move, draft.start),
+            Part::Start => (Drag::ResizeStart, draft.start),
+            Part::End => (Drag::ResizeEnd, draft.end),
+        };
+        is_draggable(booking).then_some(kind(Held {
             id: booking.id,
             column,
             start: draft.start,
             end: draft.end,
-            grab: pressed - f32::from(draft.start.minutes()),
+            grab: pressed - f32::from(edge.minutes()),
         }))
     }
 
@@ -83,7 +116,16 @@ impl Drag {
     pub(crate) fn booking(&self) -> Option<BookingId> {
         match self {
             Drag::Select { .. } => None,
-            Drag::Move(held) => Some(held.id),
+            Drag::Move(held) | Drag::ResizeStart(held) | Drag::ResizeEnd(held) => Some(held.id),
+        }
+    }
+
+    /// The cursor while dragging; `None`: the usual one.
+    pub(crate) fn cursor(&self) -> Option<CursorIcon> {
+        match self {
+            Drag::Select { .. } => None,
+            Drag::Move(_) => Some(CursorIcon::Grabbing),
+            Drag::ResizeStart(_) | Drag::ResizeEnd(_) => Some(CursorIcon::ResizeVertical),
         }
     }
 
@@ -114,6 +156,16 @@ impl Drag {
                     end: quarter(start + duration),
                 })
             }
+            Drag::ResizeStart(held) => Some(Target {
+                column: index_of(&held.column)?,
+                start: snap(minutes - held.grab).min(quarter(held.end.index() - 1)),
+                end: held.end,
+            }),
+            Drag::ResizeEnd(held) => Some(Target {
+                column: index_of(&held.column)?,
+                start: held.start,
+                end: snap(minutes - held.grab).max(quarter(held.start.index() + 1)),
+            }),
         }
     }
 }

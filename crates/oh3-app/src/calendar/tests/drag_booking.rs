@@ -339,3 +339,76 @@ fn a_press_on_a_thin_block_that_leaves_it_by_less_than_the_threshold_is_a_click(
 
     assert_eq!(harness.state().actions, [CalendarAction::OpenBooking(booking_id(7))]);
 }
+
+#[rstest::rstest]
+#[case::top("10:03", "08:33", "08:30", "12:00")]
+#[case::bottom("11:57", "13:12", "10:00", "13:15")]
+fn a_drag_on_an_edge_sends_the_new_start_or_end_and_nothing_else(
+    #[case] press: &str,
+    #[case] drop: &str,
+    #[case] start: &str,
+    #[case] end: &str,
+) {
+    let (mut harness, worker) = app_showing(vec![shooting()]);
+    let (from, to) = (point(&harness, "Mo 14.12.", press), point(&harness, "Do 17.12.", drop));
+
+    drag(&mut harness, from, to);
+
+    assert_eq!(worker.commands(), [update(range(TODAY, start, end))]);
+    let label = format!("Shooting, {start}–{end}, B, Event");
+    assert!(block_in(&harness, &label, "Mo 14.12."), "{label} not on Monday");
+}
+
+fn cursor<S>(harness: &Harness<'static, S>) -> egui::CursorIcon {
+    harness.output().platform_output.cursor_icon
+}
+
+#[test]
+fn the_cursor_is_a_vertical_resize_only_over_the_edges_of_a_booking_that_can_be_dragged() {
+    let across = booking_between(
+        2,
+        1,
+        (date(2026, 12, 16), "20:00"),
+        (date(2026, 12, 17), "02:00"),
+        "Nacht",
+        None,
+    );
+    let mut harness = Fixture::new()
+        .bookings(vec![booking(1, 1, TODAY, "10:00", "12:00", "Tag", None), across])
+        .harness("de");
+    let mut over = |label: &str, at: fn(Rect) -> Pos2| {
+        let pos = at(rect_of(&harness, Role::Button, label));
+        harness.hover_at(pos);
+        harness.run();
+        cursor(&harness)
+    };
+    let top = |rect: Rect| rect.center_top() + vec2(0.0, 2.0);
+    let bottom = |rect: Rect| rect.center_bottom() - vec2(0.0, 2.0);
+
+    assert_eq!(over("Tag, 10:00–12:00, A", top), egui::CursorIcon::ResizeVertical);
+    assert_eq!(
+        over("Tag, 10:00–12:00, A", |rect| rect.center()),
+        egui::CursorIcon::Default
+    );
+    assert_eq!(over("Tag, 10:00–12:00, A", bottom), egui::CursorIcon::ResizeVertical);
+    assert_eq!(over("Nacht, 20:00–24:00, A", top), egui::CursorIcon::Default);
+}
+
+#[rstest::rstest]
+#[case::moving("11:00", egui::CursorIcon::Grabbing)]
+#[case::the_start("10:03", egui::CursorIcon::ResizeVertical)]
+#[case::the_end("11:57", egui::CursorIcon::ResizeVertical)]
+#[case::selecting("13:00", egui::CursorIcon::Default)]
+fn the_cursor_tells_what_a_drag_does_wherever_it_goes(#[case] press: &str, #[case] expected: egui::CursorIcon) {
+    let mut harness = Fixture::new()
+        .bookings(vec![booking(1, 1, TODAY, "10:00", "12:00", "Tag", None)])
+        .harness("de");
+    let (from, to) = (
+        point(&harness, "Mo 14.12.", press),
+        point(&harness, "Mi 16.12.", "16:00"),
+    );
+
+    press_and_move(&mut harness, from, to);
+
+    assert_eq!(cursor(&harness), expected);
+}

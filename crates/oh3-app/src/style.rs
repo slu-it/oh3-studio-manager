@@ -77,6 +77,9 @@ pub(crate) const FILTER_CHIP_GAP: f32 = 8.0;
 pub(crate) const FILTER_CHIP_PADDING: f32 = 14.0;
 /// Widest a filter chip's name gets before it is truncated.
 pub(crate) const FILTER_CHIP_MAX_TEXT: f32 = 240.0;
+/// Height of the zones at the top and the bottom of a booking block that a drag changes its start or end by; at most a
+/// quarter of the block, so every block keeps a middle to move it by.
+pub(crate) const RESIZE_HANDLE: f32 = 8.0;
 /// How opaque the accent tint of a range being selected in the grid is.
 const SELECTION_OPACITY: f32 = 0.3;
 /// How opaque a booking's block at its old place is while it is dragged.
