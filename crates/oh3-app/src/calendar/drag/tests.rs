@@ -196,8 +196,8 @@ fn a_drop_gives_a_new_time_unless_it_is_the_old_one_or_none_on_that_day(
 
 #[rstest]
 #[case::tall_top(100.0, 200.0, 107.9, Part::Start)]
-#[case::tall_below_the_top_handle(100.0, 200.0, 108.1, Part::Middle)]
-#[case::tall_above_the_bottom_handle(100.0, 200.0, 191.9, Part::Middle)]
+#[case::tall_at_the_top_handle_s_end(100.0, 200.0, 108.0, Part::Middle)]
+#[case::tall_at_the_bottom_handle_s_start(100.0, 200.0, 192.0, Part::Middle)]
 #[case::tall_bottom(100.0, 200.0, 192.1, Part::End)]
 #[case::short_top(100.0, 112.0, 102.9, Part::Start)]
 #[case::short_keeps_a_middle(100.0, 112.0, 103.1, Part::Middle)]

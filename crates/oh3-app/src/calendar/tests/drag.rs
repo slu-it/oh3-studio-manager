@@ -209,6 +209,37 @@ fn the_selection_is_shown_with_its_time_at_the_columns_full_width_while_dragging
 }
 
 #[test]
+fn the_time_of_a_selection_is_on_a_tag_around_it_that_the_body_s_bottom_pushes_up() {
+    let mut harness = Fixture::new().harness("de");
+    let tag_around = |harness: &Harness<'static, Fixture>, time: &str| {
+        let accent = harness.ctx.global_style().visuals.hyperlink_color;
+        let (text, _, body) = painted_one(harness, time);
+        let tags = crate::test_support::filled_rects(harness, accent);
+        assert_eq!(tags.len(), 1, "{tags:?}");
+        let around = text.expand2(crate::calendar::block::TEXT_PADDING);
+        assert!((tags[0].min - around.min).length() < 1.0, "{tags:?} around {text}");
+        assert!((tags[0].max - around.max).length() < 1.0, "{tags:?} around {text}");
+        (tags[0], body)
+    };
+    let (from, to) = (
+        point(&harness, "Di 15.12.", "14:00"),
+        point(&harness, "Di 15.12.", "15:00"),
+    );
+    press_and_move(&mut harness, from, to);
+    let (tag, body) = tag_around(&harness, "14:00–15:15");
+    assert!((tag.top() - from.y).abs() < 2.0, "{tag} starts at {from}");
+    pointer_button(&mut harness, to, false);
+
+    // From a quarter of which less shows than the tag is tall.
+    let from = pos2(from.x, point(&harness, "Di 15.12.", "23:05").y);
+    assert!(body.bottom() - from.y < tag.height(), "{from} is too far up in {body}");
+    press_and_move(&mut harness, from, from + vec2(0.0, 40.0));
+
+    let (tag, body) = tag_around(&harness, "23:00–24:00");
+    assert!((tag.bottom() - body.bottom()).abs() < 1.0, "{tag} in {body}");
+}
+
+#[test]
 fn the_time_of_a_selection_that_starts_above_the_body_stays_in_view() {
     let mut harness = Fixture::new().harness("de");
     let column = rect_of(&harness, Role::Label, "Mi 16.12.");
