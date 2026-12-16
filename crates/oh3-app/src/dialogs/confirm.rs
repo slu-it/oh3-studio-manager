@@ -1,10 +1,10 @@
-//! The delete confirmation of a studio, an entry type, an entry or a customer: names what is lost and how many entries
-//! it concerns, and Cancel is the default (`docs/safety.md`). A customer is archived, and only after the worker said that
-//! nothing is upcoming for them (ADR 0014).
+//! The delete confirmation of a studio, an entry type, an entry, a customer or a booking: names what is lost and how many
+//! entries it concerns, and Cancel is the default (`docs/safety.md`). A customer and a booking are archived, a customer
+//! only after the worker said that nothing is upcoming for them (ADR 0014).
 
 use egui::{Id, Modal, RichText, vec2};
 use jiff::civil::Date;
-use oh3_core::{CustomerId, EntryId, EntryType, Studio};
+use oh3_core::{BookingId, CustomerId, EntryId, EntryType, Studio};
 use oh3_storage::Upcoming;
 use rust_i18n::t;
 
@@ -29,6 +29,15 @@ pub(super) enum Target {
         label: String,
         date: String,
     },
+    /// A booking, to be archived, named by its `customer` and `date` (the long day label); its `entries` go with it: out
+    /// of the calendar, or, if it is `cancelled` and they are not in it, deleted too.
+    Booking {
+        id: BookingId,
+        customer: String,
+        date: String,
+        cancelled: bool,
+        entries: usize,
+    },
     /// A customer, to be archived; what they still have from today on blocks it.
     Customer {
         id: CustomerId,
@@ -42,7 +51,7 @@ impl Target {
         match self {
             Self::Studio(studio) => Some(CountOf::Studio(studio.id)),
             Self::Type(kind) => Some(CountOf::Type(kind.id)),
-            Self::Entry { .. } | Self::Customer { .. } => None,
+            Self::Entry { .. } | Self::Booking { .. } | Self::Customer { .. } => None,
         }
     }
 
@@ -52,6 +61,7 @@ impl Target {
             Self::Studio(_) => t!("studio.delete_title"),
             Self::Type(_) => t!("type.delete_title"),
             Self::Entry { .. } => t!("entry.delete_title"),
+            Self::Booking { .. } => t!("booking.delete_title"),
             Self::Customer { .. } => t!("customer.delete_title"),
         }
         .into_owned()
@@ -66,6 +76,7 @@ impl Target {
             Self::Studio(studio) => t!("studio.delete_text", name = studio.name.as_str()),
             Self::Type(kind) => t!("type.delete_text", name = kind.name.as_str()),
             Self::Entry { label, date, .. } => t!("entry.delete_text", label = label, date = date),
+            Self::Booking { customer, date, .. } => t!("booking.delete_text", customer = customer, date = date),
             Self::Customer { name, .. } => t!("customer.delete_text", name = name),
         }
         .into_owned()
@@ -75,7 +86,9 @@ impl Target {
     /// the type.
     fn count_line(&self, count: u64) -> Option<String> {
         let line = match (self, count) {
-            (Self::Studio(_), 0) | (Self::Entry { .. } | Self::Customer { .. }, _) => return None,
+            (Self::Studio(_), 0) | (Self::Entry { .. } | Self::Booking { .. } | Self::Customer { .. }, _) => {
+                return None;
+            }
             (Self::Studio(_), 1) => t!("studio.delete_count_one"),
             (Self::Studio(_), n) => t!("studio.delete_count_many", count = n),
             (Self::Type(_), 0) => t!("type.delete_count_none"),
@@ -85,11 +98,26 @@ impl Target {
         Some(line.into_owned())
     }
 
+    /// The second line of a target that knows its entries itself, as a booking does: they disappear with it.
+    fn own_line(&self) -> Option<String> {
+        let Self::Booking { cancelled, entries, .. } = self else {
+            return None;
+        };
+        match (cancelled, entries) {
+            (_, 0) => None,
+            (false, 1) => Some(t!("booking.delete_count_one").into_owned()),
+            (false, n) => Some(t!("booking.delete_count_many", count = n).into_owned()),
+            (true, 1) => Some(t!("booking.delete_cancelled_one").into_owned()),
+            (true, n) => Some(t!("booking.delete_cancelled_many", count = n).into_owned()),
+        }
+    }
+
     fn command(&self, known: &Known<'_>) -> StoreCommand {
         match self {
             Self::Studio(studio) => StoreCommand::Delete(studio.id),
             Self::Type(kind) => StoreCommand::DeleteType(kind.id),
             Self::Entry { id, .. } => StoreCommand::DeleteEntry(*id),
+            Self::Booking { id, .. } => StoreCommand::ArchiveBooking(*id, known.now),
             Self::Customer { id, .. } => StoreCommand::ArchiveCustomer(*id, known.today, known.now),
         }
     }
@@ -228,8 +256,11 @@ impl ConfirmDelete {
                 return;
             }
             // The line's height is reserved until it arrives (or for good when there is none), so the buttons do not
-            // move; an entry and a customer have no such line.
-            if let Some(line) = count.and_then(|count| self.target.count_line(count)) {
+            // move; an entry and a customer have no such line, and a booking's is known when it is asked.
+            if let Some(line) = count
+                .and_then(|count| self.target.count_line(count))
+                .or_else(|| self.target.own_line())
+            {
                 ui.label(line);
             } else if self.target.of().is_some() {
                 let blank =

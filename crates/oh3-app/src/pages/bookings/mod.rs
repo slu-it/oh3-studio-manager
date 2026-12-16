@@ -10,7 +10,7 @@ use crate::app::directory::Directory;
 use crate::booking_status;
 use crate::calendar::{format, until_next_minute};
 use crate::dialogs::Dialogs;
-use crate::widgets::list_row::hashed;
+use crate::widgets::list_row::{RowAction, hashed};
 use crate::widgets::status_dropdown::{self, Choice};
 use crate::widgets::table::{self, Cell, Icon, RowLabels, Sort, Table, Width};
 use crate::widgets::{search_field, segmented};
@@ -216,10 +216,16 @@ pub(crate) fn show(
     dialogs: &mut Dialogs,
     now: Timestamp,
 ) {
-    table_page::keys(ui, dialogs, search_id());
+    let mut new_booking = table_page::keys(ui, dialogs, search_id());
     super::header(ui, &t!("nav.bookings"), None, |ui| {
-        table_page::new_button(ui, &t!("booking.new"));
+        new_booking |= table_page::new_button(ui, &t!("booking.new"));
     });
+    // Today follows the clock: a frame a minute at the latest, so that the lists move on at midnight.
+    ui.ctx().request_repaint_after(until_next_minute(now));
+    let today = oh3_core::local(now).0;
+    if new_booking {
+        dialogs.open_new_booking(today);
+    }
     let BookingsState { listing, sort, cache } = state;
     controls(ui, listing, sort);
     ui.add_space(ui.spacing().item_spacing.y);
@@ -231,9 +237,6 @@ pub(crate) fn show(
         &mut listing.query,
     );
     ui.add_space(ui.spacing().item_spacing.y);
-    // Today follows the clock: a frame a minute at the latest, so that the lists move on at midnight.
-    ui.ctx().request_repaint_after(until_next_minute(now));
-    let today = oh3_core::local(now).0;
     let bookings = directory.bookings();
     let rows = cache.rows(directory, today, listing, *sort);
     let booking = |row: usize| -> &BookingSummary { &bookings[rows[row]] };
@@ -256,6 +259,11 @@ pub(crate) fn show(
     );
     if let Some(next) = outcome.sort {
         *sort = next;
+    }
+    match outcome.action {
+        None => {}
+        Some((row, RowAction::Open | RowAction::Edit)) => dialogs.open_edit_booking(booking(row), today, directory),
+        Some((row, RowAction::Delete)) => dialogs.ask_delete_booking(booking(row), directory),
     }
 }
 

@@ -125,7 +125,7 @@ type Opener = fn(&mut Dialogs, &Studio, &EntryType);
 #[test]
 fn dialogs_are_open_from_the_moment_any_sheet_or_dialog_is_asked_for() {
     let kind = crate::test_support::kind(1, "Event", false);
-    let openers: [(&str, Opener); 11] = [
+    let openers: [(&str, Opener); 14] = [
         ("new studio sheet", |d, _, _| d.open_new()),
         ("edit studio sheet", |d, studio, _| d.open_edit(studio)),
         ("new type sheet", |d, _, _| d.open_new_type()),
@@ -147,6 +147,31 @@ fn dialogs_are_open_from_the_moment_any_sheet_or_dialog_is_asked_for() {
         }),
         ("delete customer dialog", |d, _, _| {
             d.ask_delete_customer(&crate::test_support::customer(1, "Anna", "", ""));
+        }),
+        ("new booking sheet", |d, _, _| {
+            d.open_new_booking(jiff::civil::date(2026, 12, 14));
+        }),
+        ("edit booking sheet", |d, _, _| {
+            let summary = crate::test_support::booked(
+                1,
+                1,
+                jiff::civil::date(2026, 12, 14),
+                oh3_core::BookingStatus::Confirmed,
+                "",
+                "",
+            );
+            d.open_edit_booking(&summary, jiff::civil::date(2026, 12, 14), &Directory::default());
+        }),
+        ("delete booking dialog", |d, _, _| {
+            let summary = crate::test_support::booked(
+                1,
+                1,
+                jiff::civil::date(2026, 12, 14),
+                oh3_core::BookingStatus::Confirmed,
+                "",
+                "",
+            );
+            d.ask_delete_booking(&summary, &Directory::default());
         }),
         ("delete entry dialog", |d, _, _| {
             d.ask_delete_entry(entry_sheet::DeleteRequest {

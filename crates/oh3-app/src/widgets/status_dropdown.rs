@@ -18,8 +18,8 @@ pub(crate) enum Choice {
     Status(BookingStatus),
 }
 
-/// The dropdown with the id `id`, `width` wide, over `selected`. With `any` (the text of "no filter") it has that first item, which
-/// picks `None`; without, a status is always picked. `label` is the label of the field, which names the control; without
+/// The dropdown with the id `id`, `width` wide, over `selected`. With `any` (the text of "no filter") it has that first
+/// item, which picks [`Choice::Any`]; without, a status is always picked. `label` is the label of the field, which names the control; without
 /// one the shown text does. Returns what the user picked this frame.
 pub(crate) fn show(
     ui: &mut Ui,

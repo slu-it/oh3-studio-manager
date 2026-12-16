@@ -1,5 +1,5 @@
-//! The frame of a sheet whose fields scroll (an entry, a customer): the modal with its title, the fields' scroll area,
-//! the warning and the save's status below it and the row of buttons; the wait for the worker's answer, and when Enter
+//! The frame of a sheet whose fields scroll (an entry, a customer, a booking): the modal with its title, the fields' scroll
+//! area, the warning and the save's status below it and the row of buttons; the wait for the worker's answer, and when Enter
 //! and Escape act. A sheet gives it its parts ([`Contents`]) and does what its [`Answer`] says.
 
 use egui::{Context, Id, Key, LayerId, Modal, Response, RichText, Ui};

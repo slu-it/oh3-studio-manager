@@ -1,6 +1,7 @@
-//! The modal sheets that add or edit a studio, an entry type, an entry or a customer, and the dialog that confirms
-//! deleting one (ADR 0009, ADR 0013, ADR 0014).
+//! The modal sheets that add or edit a studio, an entry type, an entry, a booking or a customer, and the dialog that
+//! confirms deleting one (ADR 0009, ADR 0013, ADR 0014).
 
+mod booking_sheet;
 mod buttons;
 mod confirm;
 #[cfg(test)]
@@ -35,7 +36,10 @@ use self::entry_sheet::SaveRequest;
 use self::saving::{WaitingSheet as _, answer, pending};
 use jiff::Timestamp;
 use jiff::civil::Date;
-use oh3_core::{CalendarEntry, Customer, CustomerId, EntryDraft, EntryType, Studio, TimeRange};
+use oh3_core::{
+    BookingDraft, BookingStatus, BookingSummary, CalendarEntry, Customer, CustomerId, EntryDraft, EntryType,
+    RawBooking, Studio, TimeRange,
+};
 use oh3_storage::Upcoming;
 
 use crate::app::directory::Directory;
@@ -70,6 +74,7 @@ pub(crate) struct Known<'a> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Asking {
     Entry,
+    Booking,
 }
 
 /// Which modals are open. At most one of each; the window draws them above everything else, in the order of `show`: a
@@ -79,6 +84,7 @@ pub(crate) struct Dialogs {
     sheet: Option<sheet::Sheet>,
     type_sheet: Option<type_sheet::TypeSheet>,
     entry_sheet: Option<entry_sheet::EntrySheet>,
+    booking_sheet: Option<booking_sheet::BookingSheet>,
     customer_sheet: Option<customer_sheet::CustomerSheet>,
     /// The sheet below that asked for the customer sheet and gets the customer saved; `None` for a page.
     customer_for: Option<Asking>,
@@ -150,6 +156,8 @@ impl Dialogs {
                 self.customer_added(*id, name);
             }
             answer(&mut self.customer_sheet, result);
+        } else if pending(self.booking_sheet.as_ref()) == Some(save) {
+            answer(&mut self.booking_sheet, result);
         } else if pending(self.entry_sheet.as_ref()) == Some(save) {
             answer(&mut self.entry_sheet, result);
         }
@@ -163,6 +171,11 @@ impl Dialogs {
                     sheet.customer_added(id, name);
                 }
             }
+            Some(Asking::Booking) => {
+                if let Some(sheet) = &mut self.booking_sheet {
+                    sheet.customer_added(id, name);
+                }
+            }
             None => {}
         }
     }
@@ -171,10 +184,35 @@ impl Dialogs {
     pub(crate) fn pending_saves(&self) -> impl Iterator<Item = SaveId> {
         [
             pending(self.entry_sheet.as_ref()),
+            pending(self.booking_sheet.as_ref()),
             pending(self.customer_sheet.as_ref()),
         ]
         .into_iter()
         .flatten()
+    }
+
+    /// Opens the sheet for a new booking on `today`: confirmed, for nobody yet.
+    pub(crate) fn open_new_booking(&mut self, today: Date) {
+        let draft = BookingDraft {
+            customer: None,
+            day: today,
+            status: BookingStatus::Confirmed,
+            text: RawBooking::default(),
+        };
+        self.openings += 1;
+        self.booking_sheet = Some(booking_sheet::BookingSheet::add(draft, self.openings));
+    }
+
+    /// Opens the sheet to edit the booking in `summary`; `today` and the customers in `directory` tell whether it may keep
+    /// a customer who was deleted.
+    pub(crate) fn open_edit_booking(&mut self, summary: &BookingSummary, today: Date, directory: &Directory) {
+        let booking = &summary.booking;
+        let deleted = directory
+            .customer(booking.customer)
+            .is_some_and(|customer| customer.archived);
+        let tolerated = booking_sheet::live_with_deleted_customer(deleted, booking.status, booking.day, today);
+        self.openings += 1;
+        self.booking_sheet = Some(booking_sheet::BookingSheet::edit(booking, tolerated, self.openings));
     }
 
     /// Opens the sheet for a new customer.
@@ -238,6 +276,27 @@ impl Dialogs {
         self.confirm = Some(confirm::ConfirmDelete::new(confirm::Target::Type(kind.clone())));
     }
 
+    /// Asks whether to delete the booking in `summary`; the dialog names it, and counts its entries, as they are now.
+    pub(crate) fn ask_delete_booking(&mut self, summary: &BookingSummary, directory: &Directory) {
+        let booking = &summary.booking;
+        let request = booking_sheet::DeleteRequest::new(
+            directory,
+            (booking.id, Some(booking.customer), booking.day, booking.status),
+            summary.entries.len(),
+        );
+        self.ask_delete_booking_named(request);
+    }
+
+    fn ask_delete_booking_named(&mut self, request: booking_sheet::DeleteRequest) {
+        self.confirm = Some(confirm::ConfirmDelete::new(confirm::Target::Booking {
+            id: request.id,
+            customer: request.customer,
+            date: crate::calendar::format::day_label(request.day),
+            cancelled: request.cancelled,
+            entries: request.entries,
+        }));
+    }
+
     /// Asks whether to delete `customer`; the dialog names them as they are now and asks the worker what they still have
     /// from today on.
     pub(crate) fn ask_delete_customer(&mut self, customer: &Customer) {
@@ -260,6 +319,7 @@ impl Dialogs {
         self.sheet.is_some()
             || self.type_sheet.is_some()
             || self.entry_sheet.is_some()
+            || self.booking_sheet.is_some()
             || self.customer_sheet.is_some()
             || self.confirm.is_some()
     }
@@ -331,6 +391,7 @@ impl Dialogs {
                 self.add_customer(name, Some(Asking::Entry));
             }
         }
+        self.show_booking_sheet(ctx, known, &mut send);
         if let Some(sheet) = &mut self.customer_sheet {
             let step = sheet.show(ctx, known, self.confirm.is_some());
             let request = sheet.take_delete();
@@ -362,11 +423,44 @@ impl Dialogs {
                 // Deleting the entry or archiving the customer closes the sheet it was asked from.
                 match command {
                     StoreCommand::DeleteEntry(_) => self.entry_sheet = None,
+                    StoreCommand::ArchiveBooking(..) => self.booking_sheet = None,
                     StoreCommand::ArchiveCustomer(..) => self.customer_sheet = None,
                     _ => {}
                 }
                 send(command);
             }
+        }
+    }
+
+    /// Draws the booking sheet, if open, and hands what it asks for to `send` and to the dialogs.
+    fn show_booking_sheet(&mut self, ctx: &egui::Context, known: &Known<'_>, send: &mut impl FnMut(StoreCommand)) {
+        let Some(sheet) = &mut self.booking_sheet else {
+            return;
+        };
+        // Every layer that can be above it counts.
+        let blocked = self.customer_sheet.is_some() || self.confirm.is_some();
+        let step = sheet.show(ctx, known, blocked);
+        let request = sheet.take_delete();
+        let save = sheet.take_save();
+        let new_customer = sheet.take_new_customer();
+        if let Step::Close(command) = step {
+            self.booking_sheet = None;
+            if let Some(command) = command {
+                send(command);
+            }
+        } else if let Some(booking_sheet::SaveRequest { editing, booking }) = save {
+            // The sheet stays open and locked until the worker answers this attempt.
+            let save = next_save(&mut self.saves);
+            sheet.saving_mut().start(save, ctx.input(|input| input.time));
+            // A dropdown or the month picker is a popup of its own: it would stay usable over the locked sheet.
+            egui::Popup::close_all(ctx);
+            send(StoreCommand::SaveBooking { save, editing, booking });
+        }
+        if let Some(request) = request {
+            self.ask_delete_booking_named(request);
+        }
+        if let Some(name) = new_customer {
+            self.add_customer(name, Some(Asking::Booking));
         }
     }
 }

@@ -187,6 +187,27 @@ empty = { de = "Noch keine Buchungen", en = "No bookings yet" }
 edit_label = { de = "Buchung von %{customer} am %{date} bearbeiten", en = "Edit booking of %{customer} on %{date}" }
 delete_label = { de = "Buchung von %{customer} am %{date} löschen", en = "Delete booking of %{customer} on %{date}" }
 
+# The booking sheet.
+new_title = { de = "Neue Buchung", en = "New booking" }
+edit_title = { de = "Buchung bearbeiten", en = "Edit booking" }
+note = { de = "Notiz", en = "Note" }
+# Above the buttons when the save failed; the technical text follows below it.
+save_failed = { de = "Die Buchung konnte nicht gespeichert werden.", en = "The booking could not be saved." }
+# Under the customer: nobody was picked yet; or the customer was deleted and the booking would be active and upcoming.
+error_customer = { de = "Bitte einen Kunden wählen", en = "Please choose a customer" }
+error_customer_deleted = { de = "Dieser Kunde ist gelöscht. Bitte einen anderen wählen.", en = "This customer is deleted. Please choose another." }
+# Under the date of a booking whose day changed: its entries move with it.
+moves_one = { de = "Der Termin der Buchung zieht mit um.", en = "The booking's entry moves along." }
+moves_many = { de = "Die %{count} Termine der Buchung ziehen mit um.", en = "The booking's %{count} entries move along." }
+# The dialog that deletes (archives) a booking; the second line counts its entries.
+delete_title = { de = "Buchung löschen?", en = "Delete booking?" }
+delete_text = { de = "Die Buchung von %{customer} am %{date} wird gelöscht.", en = "The booking of %{customer} on %{date} will be deleted." }
+delete_count_one = { de = "1 Termin verschwindet aus dem Kalender.", en = "1 entry disappears from the calendar." }
+delete_count_many = { de = "%{count} Termine verschwinden aus dem Kalender.", en = "%{count} entries disappear from the calendar." }
+# The same for a cancelled booking, whose entries are not in the calendar.
+delete_cancelled_one = { de = "Auch der Termin der Buchung wird gelöscht.", en = "Its 1 entry will be deleted too." }
+delete_cancelled_many = { de = "Auch die %{count} Termine der Buchung werden gelöscht.", en = "Its %{count} entries will be deleted too." }
+
 [booking.status]
 requested = { de = "Angefragt", en = "Requested" }
 confirmed = { de = "Bestätigt", en = "Confirmed" }

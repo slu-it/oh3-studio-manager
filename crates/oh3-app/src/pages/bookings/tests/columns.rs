@@ -102,6 +102,21 @@ fn the_date_column_fits_the_widest_date_of_the_language_and_is_no_wider_than_tha
     assert!(column <= widest + 16.0 + 1.0, "{column} for {widest}");
 }
 
+#[test]
+fn the_date_column_follows_a_change_of_the_language_on_the_open_page() {
+    let (mut harness, _worker) = page_at("de", DESKTOP, bookings());
+    let german = widths::date_width(&harness.ctx);
+
+    rust_i18n::set_locale("en");
+    harness.run();
+
+    let found = painted(&harness, "Wed 16 Dec 2026");
+    assert_eq!(found.len(), 1);
+    assert!(!found[0].1, "the date is cut");
+    let english = widths::date_width(&harness.ctx);
+    assert!(english > german, "{english} in English, {german} in German");
+}
+
 fn long_row_customers() -> Vec<oh3_core::Customer> {
     vec![customer(1, "Änne Özdemir", "", "")]
 }

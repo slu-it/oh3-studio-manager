@@ -4,3 +4,4 @@ crates/oh3-app/src/dialogs/sheet_frame.rs	replace > with >= in SheetFrame::butto
 crates/oh3-app/src/calendar/grid.rs	replace < with <= in Geometry::nearest_column	They differ only at x = TIME_AXIS_WIDTH, the left edge of column 0, where column_at finds column 0 and the fallback is not used.
 crates/oh3-app/src/calendar/grid.rs	replace | with ^ in slots	Sense::CLICK and Sense::DRAG are constants without a common bit, so | and ^ give the same flags.
 crates/oh3-app/src/widgets/table/layout.rs	replace > with >= in widths	They differ only when the least widths add up to exactly the room: both branches then give every column its least width.
+crates/oh3-app/src/widgets/status_dropdown.rs	replace + with *	The list height is a maximum; the six items are far shorter than 6 * (MIN_TOUCH * 8), so a larger maximum lays out identically and only a smaller one clips an item (which the status tests catch).

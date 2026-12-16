@@ -17,6 +17,7 @@ use oh3_core::{BookingSummary, Customer};
 mod columns;
 mod filter;
 mod page;
+mod sheets;
 mod state;
 
 /// A window wide enough for all six columns.

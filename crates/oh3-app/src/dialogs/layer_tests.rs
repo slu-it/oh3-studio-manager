@@ -35,6 +35,19 @@ fn entry_sheet() -> Harness<'static, Fixture> {
     )
 }
 
+/// The booking sheet editing a booking, its title changed.
+fn booking_sheet() -> Harness<'static, Fixture> {
+    use super::booking_sheet::tests::{edit_sheet, stored, type_into};
+    let mut harness = edit_sheet(&stored());
+    type_into(&mut harness, "Titel", " neu");
+    harness
+}
+
+/// [`booking_sheet`], asking whether to delete the booking.
+fn booking_asking() -> Harness<'static, Fixture> {
+    asking(booking_sheet())
+}
+
 /// `harness` after a click on the sheet's Delete: the dialog asks.
 fn asking(mut harness: Harness<'static, Fixture>) -> Harness<'static, Fixture> {
     click_button(&mut harness, "Löschen");
@@ -53,7 +66,9 @@ fn entry_asking() -> Harness<'static, Fixture> {
 }
 
 fn dialog_is_open(harness: &Harness<'static, Fixture>) -> bool {
-    harness.query_by_label("Kunde löschen?").is_some() || harness.query_by_label("Termin löschen?").is_some()
+    harness.query_by_label("Kunde löschen?").is_some()
+        || harness.query_by_label("Termin löschen?").is_some()
+        || harness.query_by_label("Buchung löschen?").is_some()
 }
 
 fn key_event(key: egui::Key, pressed: bool) -> egui::Event {
@@ -105,6 +120,7 @@ pub(super) fn open_layer_and_press(harness: &mut Harness<'static, Fixture>, name
 #[rstest]
 #[case::customer(customer_sheet, "Name")]
 #[case::entry(entry_sheet, "Titel")]
+#[case::booking(booking_sheet, "Titel")]
 fn a_key_while_the_delete_dialog_opens_is_not_for_the_sheet(
     #[case] sheet: fn() -> Harness<'static, Fixture>,
     #[case] field: &str,
@@ -135,6 +151,7 @@ type Opener = fn(&mut Dialogs);
 #[case::entry_type(|d: &mut Dialogs| d.open_new_type())]
 #[case::entry(|d: &mut Dialogs| d.open_new_entry(new_draft()))]
 #[case::customer(|d: &mut Dialogs| d.open_new_customer())]
+#[case::booking(|d: &mut Dialogs| d.open_new_booking(jiff::civil::date(2026, 12, 14)))]
 #[case::delete_dialog(|d: &mut Dialogs| d.ask_delete_customer(&customer(1, "Anna", "", "")))]
 fn only_a_first_press_of_escape_closes_a_modal(#[case] open: Opener) {
     let mut harness = harness_with("de", TALL, |_| {}, |fixture| confirm(fixture, Vec::new()));
@@ -250,7 +267,7 @@ fn an_enter_held_in_the_note_adds_lines_once_the_one_that_opened_the_sheet_was_r
 
 #[rstest]
 fn when_the_delete_dialog_closes_the_focus_is_on_the_sheets_delete(
-    #[values(customer_asking, entry_asking)] asking: fn() -> Harness<'static, Fixture>,
+    #[values(customer_asking, entry_asking, booking_asking)] asking: fn() -> Harness<'static, Fixture>,
     #[values(true, false)] escape: bool,
 ) {
     let mut harness = asking();
@@ -273,6 +290,7 @@ fn when_the_delete_dialog_closes_the_focus_is_on_the_sheets_delete(
 #[rstest]
 #[case::customer(customer_asking, "Name")]
 #[case::entry(entry_asking, "Titel")]
+#[case::booking(booking_asking, "Titel")]
 fn an_enter_or_escape_right_after_the_dialog_closed_is_not_for_the_sheet(
     #[case] asking: fn() -> Harness<'static, Fixture>,
     #[case] field: &str,
