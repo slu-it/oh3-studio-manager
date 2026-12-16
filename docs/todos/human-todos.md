@@ -3,6 +3,29 @@
 Checks and decisions only the user can do (macOS, packaging, signing, real hardware). Newest section first.
 Tick a box when done, or write a note under the item; notes become bug reports for the next round.
 
+## 2026-12-16 — Customers page, customer sheet, delete (customers and bookings round, P5)
+
+- [ ] The Customers page on the Mac at 1200 × 800 and at about 800 pt wide, German and English, both themes: the sidebar row
+      "Kunden" between Overview and Studios (highlight, hover, no chevron); the header with "+ Neuer Kunde"; the search
+      field (magnifier left, hint, ✕ right, full width); the table card (Name, E-Mail, Telefon; at 800 pt the phone column
+      is dropped), the sorted title's caret, the pencil and the trash in red; "Noch keine Kunden" and "Keine Treffer".
+- [ ] With some hundred customers (add them by hand or from a copy of real data): typing in the search filters at once
+      without lag; sorting by each column (empty emails and phones come last either way); scrolling, switching to
+      Studios and back keeps the position, search text and sort; a new search starts at the top.
+- [ ] Keys: Cmd+N opens the new customer sheet, Cmd+F focuses the search, Escape clears it and then leaves it; none of
+      them works while a sheet or dialog is open.
+- [ ] The customer sheet in both themes on Retina: the fields, the error under a field, the red "already has this email"
+      line, the warning box "Ähnliche Kunden:" (with three and with more than three lines), the failure text after a
+      locked database (see the entry sheet item above), the sheet in a window about 400 pt tall (fields scroll, buttons stay),
+      Tab through the fields and buttons, a long name (100 characters).
+- [ ] Deleting: a customer without bookings or entries from today on can be deleted (the row disappears; the booking
+      lists show the name afterwards, once they exist); one with a booking or an entry today or later shows "Kunde kann
+      nicht gelöscht werden" with the counts and only "Schließen"; the dialog looks the same in both themes and its
+      buttons do not jump when the answer arrives. Also from the sheet, with the keyboard (Tab to "Löschen", Enter): the dialog
+      stays open.
+- [ ] The text in the search field and in the one-line fields of all sheets (customer, entry, studio, entry type) is in
+      the middle of the field's height; the table's column titles read well in both themes.
+
 ## 2026-12-16 — Calendar split: own mode and zoom per page, a toolbar that stays put
 
 - [ ] On the Mac at the default window size (1200 × 800), German and English, both themes: the calendar toolbar is one

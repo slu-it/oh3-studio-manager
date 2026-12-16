@@ -40,6 +40,9 @@
 - Screen readers: a row is one button named by the cells shown, an icon by its `name`; a sorted title says its direction.
   Name the pencil and the trash with the record ("Edit Anna Weber"). Rows out of view are not in the accessibility tree,
   nor are dropped columns.
+- A table page has the search field of `widgets/search_field.rs` above it (magnifier, hint, ✕ that clears, Escape clears
+  and then leaves). The caller keeps the search text, the sort and a `RowCache`-like cache of the row order (recomputed
+  only when the list, the text or the sort changed) in a state struct that outlives the page (`CustomersState`).
 - Known limits: a row that leaves the rows drawn (scrolled away with the wheel, or moved by a new order or filter) loses
   the keyboard focus. While the column the rows are sorted by is dropped, nothing shows the order.
 

@@ -38,15 +38,16 @@ types and the worker's commands are in `data-storage.md` and ADR 0008.
 
 ## Key bindings
 In the sheet Enter saves when the name is valid and the field (or nothing) had the focus at the start of the frame (the
-frame the sheet opens in ignores Enter; the rule is `dialogs/enter.rs::enter_saves`, shared with the studio and entry sheets); with the checkbox focused Enter toggles it and does not save; Escape cancels; a click outside
-does nothing. In the delete dialog Escape cancels and Enter does nothing. Row buttons are Tab stops, the grip is not.
+frame the sheet opens in ignores Enter; the rule is `dialogs/enter.rs::enter_saves`, shared with the studio and entry
+sheets); with the checkbox focused Enter toggles it and does not save; Escape cancels; a click outside does nothing. In the delete dialog Escape cancels and Enter does nothing. Row buttons are Tab stops, the grip is not.
 
 ## Code
 `crates/oh3-app/src/pages/entry_types.rs` (the tab; tests in `pages/entry_types/tests.rs`),
 `widgets/ordered_list.rs` (shared list), `dialogs/type_sheet.rs` (sheet and `save_outcome`; separate from
 `dialogs/sheet.rs` because its fields and checks differ; both use `dialogs/name_field.rs` for the name field, the Enter
-rules and the hint line), `dialogs/confirm.rs` (`Target::{Studio, Type, Entry}`),
-`dialogs/mod.rs` (`Dialogs`: `open_new_type`, `open_edit_type`, `ask_delete_type`; the count requests it sends first
-in `show`), `pages/configuration.rs` (tabs), `pages/mod.rs` (`PageContext::reordered_types`), `app.rs`
+rules and the hint line), `dialogs/confirm.rs` (`Target::{Studio, Type, Entry, Customer}`),
+`dialogs/mod.rs` (`Dialogs`: `open_new_type`, `open_edit_type`, `ask_delete_type`; the question of
+an opened delete dialog, the count, which it sends first in `show`), `pages/configuration.rs` (tabs),
+`pages/mod.rs` (`PageContext::reordered_types`), `app.rs`
 (`reorder_types`, forgetting the count), `oh3_core::ConfigTab::EntryTypes`; strings `type.*` and
 `nav.entry_types` in `locales/app.toml`.
