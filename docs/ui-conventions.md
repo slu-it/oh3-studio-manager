@@ -26,7 +26,9 @@
 - Blocking I/O and heavy work never run in `ui()`. Run them on a worker thread and send results back via a
   channel, then `ctx.request_repaint()`.
 - Database access goes through the store (`crates/oh3-app/src/store.rs`, ADR 0008): views send commands and read the
-  last confirmed list; only the storage worker thread touches SQLite.
+  last confirmed list; only the storage worker thread touches SQLite. A new command names the lists it may change in
+  `store/lists.rs`.
+- A sheet that waits for its save uses `SaveState` and `WaitingSheet` (`crates/oh3-app/src/dialogs/saving.rs`).
 
 ## Storing state
 - Domain data goes into the SQLite database (`oh3-storage`). Preferences (language, theme, the mode, hours and weeks of the

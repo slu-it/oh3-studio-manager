@@ -1,7 +1,9 @@
 # 0008. Storage worker thread: one thread owns the database, the UI holds the last confirmed list
 
-- **Status:** Accepted; amended 2026-12-13 (bookings); amended 2026-12-16 (the booking sheet waits for the save)
-- Since 2026-12-16 the code calls a booking of this ADR a calendar entry (`CalendarEntry`).
+- **Status:** Accepted; amended 2026-12-13 (bookings); amended 2026-12-16 (the booking sheet waits for the save);
+  amended 2026-12-16 (customers and bookings: each command names its lists)
+- Since 2026-12-16 the code calls a booking of this ADR a calendar entry (`CalendarEntry`); only the last amendment
+  means the bookings of ADR 0014.
 - **Date:** 2026-12-13
 
 ## Context
@@ -13,13 +15,15 @@ timeout (ADR 0003) one write that waits for another connection's lock would free
 ## Decision
 
 - One worker thread, named `oh3-storage`, owns the `Database` once startup has opened it
-  (`crates/oh3-app/src/store.rs`). The UI thread holds a `Store`: it sends `StoreCommand`s (add, update (name and
-  colour), delete, reorder studios) and drains `StoreEvent`s once per frame, never blocking (`std::sync::mpsc`).
-- The worker sends the full studio list (`StoreEvent::Studios`) when it starts and after every command, read back
-  from the database (and more since the amendment below). A failing command first sends `StoreEvent::Failed` of kind
-  `Save` (the `StorageError`'s technical text), then the list as the database now holds it. If reading the list fails (at start or after a command), a
-  `Failed` of kind `Load` is sent instead of the list (so a command and a read that both fail send a `Save` and a
-  `Load` failure and no list). The kind decides the banner's wording: "could not be saved" or "could not be loaded".
+  (`crates/oh3-app/src/store.rs`, its loop in `store/worker.rs`). The UI thread holds a `Store`: it sends
+  `StoreCommand`s (add, update (name and colour), delete, reorder studios) and drains `StoreEvent`s once per frame,
+  never blocking (`std::sync::mpsc`).
+- The worker sends the full studio list (`StoreEvent::Studios`) when it starts and after every command that may have
+  changed it, read back from the database (the other lists and which command sends which: the last amendment). A
+  failing command first sends `StoreEvent::Failed` of kind `Save` (the `StorageError`'s technical text), then the list
+  as the database now holds it. If reading the list fails (at start or after a command), a `Failed` of kind `Load` is
+  sent instead of the list (so a command and a read that both fail send a `Save` and a `Load` failure and no list).
+  The kind decides the banner's wording: "could not be saved" or "could not be loaded".
 - After every event the worker calls a `notify` callback; the app passes `egui::Context::request_repaint`, so the UI
   wakes up without polling.
 - The worker ends when the `Store` is dropped: dropping closes the command channel, the worker finishes the commands
@@ -44,8 +48,8 @@ timeout (ADR 0003) one write that waits for another connection's lock would free
 Every new table gets its commands in `StoreCommand` and its results in `StoreEvent`; views never call `Database`.
 View tests use `Store::fake()`, which returns the worker's channel ends (`FakeWorker::emit`, `FakeWorker::commands`)
 instead of starting a thread. Store tests use a real database in a temp dir and wait on the `notify` signal, never a
-fixed sleep. Sending the whole list after every command is cheap for a studio's handful of rows; a table with many
-rows will need a narrower event (an ADR amendment when it comes).
+fixed sleep. Sending a whole list again is cheap for a studio's handful of rows; for the tables that grow, the last
+amendment sends only the lists a command may have changed, each still whole.
 
 ## Amendment: bookings (2026-12-13)
 
@@ -55,15 +59,15 @@ Booking types and bookings (ADR 0013) add commands and events; the rules above s
   `Watch` and `CountEntries`. The booking commands carry their `NewEntry` boxed (clippy's large-variant lint).
 - At start the worker sends `Studios`, then `EntryTypes` (each, or its `Failed(Load)`), and no bookings until the UI
   has said which it shows. After every changing command (studio, type or booking) it sends, on an error first
-  `Failed(Save)`, then, success or not, `Studios`, `EntryTypes` and, if the watch has a range, `Entries`. Everything
-  is sent, not only what the command touched: simpler to reason about, and a studio's handful of rows and an indexed
-  range query are cheap. The one-event-per-failed-read rule holds per list: a list that cannot be read is a
+  `Failed(Save)`, then, success or not, the lists (until the last amendment all of them, since then those the command
+  may have changed). The one-event-per-failed-read rule holds per list: a list that cannot be read is a
   `Failed(Load)` in its place.
 - The watch: the UI names up to two time ranges, the calendar's visible range and the booking sheet's day
-  (`Watch { calendar, sheet_day }`). The worker keeps the last one, answers `Watch` with `Entries(watch, list)`
-  (the bookings meeting either range, each once, ordered by start then id; an empty watch answers an empty list
-  without a query) and sends the list again after every changing command. The answer carries the watch it belongs to;
-  the app replaces its bookings only if that is its current watch and drops the answer of an earlier navigation. The
+  (`Watch { calendar, sheet_day }`; a third field since the last amendment). The worker keeps the last one, answers a
+  watch with other ranges with `Entries(watch, list)` (the bookings meeting either range, each once, ordered by start
+  then id; a watch without ranges answers an empty list without a query) and sends the list again after every command
+  that may have changed it. The answer carries the watch it belongs to; the app replaces its bookings only if that has
+  its current ranges and drops the answer of an earlier navigation. The
   app sends a different watch once and nothing for the same watch again, so views can ask every frame. It clears its
   bookings only when the `calendar` range changed (none is confirmed for the new range); a change of only `sheet_day`
   (the sheet opens, closes or moves to another date) keeps them until the answer arrives, so the calendar behind the
@@ -87,9 +91,10 @@ save at once and show a failure in the banner.
 - `StoreCommand::SaveEntry { save, editing, entry }` replaces `AddBooking`: it adds a booking, or replaces
   `editing`. `save` is a `SaveId`, one per attempt, counted up by `Dialogs` (not by a sheet, so an answer to a sheet
   that is gone cannot match the next one). `UpdateEntry` stays for the drag.
-- The worker answers it with `StoreEvent::EntrySaved(SaveId, Result<(), Failure>)` first, then the lists as after
-  every change. A failed save is that `Err` and no `Failed(Save)`, so the banner does not show it as well; a failed
-  read of a list stays `Failed(Load)`, because the save itself worked.
+- The worker answers it with `StoreEvent::Saved(SaveId, Result<SavedId, Failure>)` first (`EntrySaved` without an id
+  until the next amendment), then the lists as after every change. A failed save is that `Err` and no `Failed(Save)`,
+  so the banner does not show it as well; a failed read of a list stays `Failed(Load)`, because the save itself
+  worked.
 - `Dialogs` hands the answer to the open booking sheet and ignores one whose id is not the sheet's current attempt.
   The sheet stays open and locked from Save to the answer: success closes it, a failure unlocks it with everything
   typed and shows the message above the buttons (the next attempt clears it). After half a second without an answer
@@ -99,3 +104,54 @@ save at once and show a failure in the banner.
   `try_events` finds the event channel disconnected once it is drained. The app turns that into a failed answer for the
   pending attempt, so the sheet is never locked for good. A panicking worker calls no `notify`, so while a save is
   pending the app asks for a repaint about once a second, and otherwise not.
+
+## Amendment: customers and bookings, each command names its lists (2026-12-16)
+
+"Entry" is a calendar entry from here on, "booking" the booking of ADR 0014. Customers and bookings grow over the years,
+so sending every list after every command, as the first amendment did, would read and copy more with every year of use.
+
+- Commands: `SaveCustomer` and `SaveBooking { save, editing, … }` like `SaveEntry`; `ArchiveCustomer(id, today, now)`
+  and `ArchiveBooking(id, now)`, whose date and time come from the app's clock (the worker reads none);
+  `LinkEntry(entry, booking)`; `CheckCustomer(id, today)`, a read answered with `CustomerUpcoming(id, Upcoming)` for
+  the delete dialog.
+- Lists: `Customers` (archived ones included and flagged) and `Bookings` (those not archived, each with a summary of
+  its entries). At start the worker sends `Studios`, `EntryTypes`, `Customers`, `Bookings`. After a command,
+  successful or not, it sends only what `changes(&StoreCommand)` (`store/lists.rs`) names, in this order:
+
+  | Command | Lists |
+  | --- | --- |
+  | studio add, update, reorder | studios |
+  | studio delete | studios, bookings, entries |
+  | type add, update, reorder | types |
+  | type delete | types, entries |
+  | `SaveCustomer`, `ArchiveCustomer` | customers |
+  | `SaveBooking`, `ArchiveBooking` | bookings, entries |
+  | `SaveEntry`, `UpdateEntry`, `DeleteEntry`, `LinkEntry` | bookings, entries |
+
+  `changes` matches every command without a wildcard, so a new one does not compile until it names its lists. A list
+  too few leaves the UI on old data without an error: when a command starts to touch another table, its row changes.
+- The watched booking: `Watch.booking` names the booking whose page is open. Its entries come in an event of their
+  own, `BookingEntries(booking, list)`, whatever its status. `Entries` leaves out those of a cancelled booking, and
+  keeping the two apart means they cannot get into a calendar by mistake. "Entries" in the table means `Entries` if
+  the watch has a range, then `BookingEntries` if it names a booking.
+- A new watch is answered only with the parts that differ from the last one: other ranges with `Entries`, another
+  booking with `BookingEntries`, no booking any more with nothing. The app compares the ranges only: an `Entries`
+  answer asked for before the booking changed still counts, because no second one follows. It drops the
+  `BookingEntries` of another booking than the watched one, and clears its entries only when the calendar's range
+  changes and the booking's only when the booking does.
+- `Saved(SaveId, Result<SavedId, Failure>)` answers every sheet's save. `SavedId` is the entry, customer or booking
+  added or edited, so that a sheet opened from another can be answered with the new record. `Saved` can arrive a frame
+  before the list with that record, and the list is missing if its read fails: whoever selects the id must cope with a
+  lookup that finds nothing yet.
+- The waiting for a save is shared (`dialogs/saving.rs`: `SaveState` with the lock, the delay, the failure, the focus
+  and the status lines; a sheet implements `WaitingSheet`). Sheets can be stacked, each with at most one pending save;
+  `Dialogs::saved` hands an answer to the sheet that waits for that id, `Dialogs::pending_saves` names all of them,
+  and a gone worker fails every one in the same frame.
+- The app keeps customers and bookings in a `Directory` (`app/directory.rs`), whose lookups by id are rebuilt only
+  when a list arrives. An edited entry is shown at once in the calendar's entries and in the booking's, and a refused
+  edit is put back in each list that still has it.
+- An entry's `link` decides whose entry it is, never which list holds it. An edit that changes the link leaves the entry
+  in the lists it was in until the worker answers: one unlinked from the watched booking is still among the booking's,
+  one newly linked is not there yet. Whoever draws the watched booking's entries takes, from both lists, each entry
+  once by id whose link is that booking: `entries_linked_to` (`app/booking_entries.rs`), ordered by start then id. Of an
+  entry in both lists the one in `Entries` counts.

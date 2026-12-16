@@ -118,7 +118,8 @@ which leaves out those of cancelled and archived bookings (ADR 0014).
 - **No studios:** the grid without entries and the hint "Lege zuerst ein Studio an"/"Add a studio first" centred in
   the body (the month too); New entry disabled; no chips.
 - **Watch:** every frame the shown page reports the range of its days; the app watches it (`OH3App::watch`, only a
-  change is sent). Entries for a new range arrive a frame or more later; the grid is empty meanwhile.
+  change is sent). The entries of one watched booking arrive apart from these (`Watch.booking`, ADR 0008), so a cancelled
+  booking's entries never show here. Entries for a new range arrive a frame or more later; the grid is empty meanwhile.
 
 ## Creating, editing and deleting entries
 The calendar reports what the user asked for (`CalendarAction`) and the app (`app/calendar_wiring.rs`) opens the entry
@@ -230,8 +231,9 @@ into view below the header row and right of the time axis (which cover the viewp
 ## Code
 Entry sheet: `crates/oh3-app/src/dialogs/entry_sheet.rs` (`EntrySheet`, its layout, and the footer height measured
 from the last frame), `entry_sheet/logic.rs` (`Outcome`, `outcome`, `end_after_moving_start`, overlaps),
-`entry_sheet/ids.rs` (`Field`, `Ids`), `entry_sheet/fields.rs` (dropdowns, overlap box); tests in
-`entry_sheet/{tests,flow_tests,enter_tests,error_tests,stored_time_tests,layout_tests,warning_tests,focus_tests,dropdown_tests}.rs`;
+`entry_sheet/ids.rs` (`Field`, `Ids`), `entry_sheet/fields.rs` (dropdowns, overlap box), `dialogs/saving.rs` (`SaveState`: the
+wait for the worker's answer and its status lines, for every sheet that waits); tests in
+`entry_sheet/{tests,flow_tests,enter_tests,error_tests,stored_time_tests,layout_tests,warning_tests,focus_tests,dropdown_tests,saving_tests}.rs`;
 `dialogs/confirm.rs` (`Target::Entry`), `dialogs/enter.rs` (`enter_saves`, `enter_pressed`), `widgets/month_picker.rs`;
 app tests in `calendar/tests/{entry_sheet,go_to,slots}.rs`. A click outside the open month picker only closes it: the frame's
 grid and month clicks are dropped (`calendar::show` reads `Popup::is_any_open` before the toolbar).
