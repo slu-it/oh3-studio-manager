@@ -229,10 +229,11 @@ into view below the header row and right of the time axis (which cover the viewp
 `style::keep_focus_in_view` would leave it under them).
 
 ## Code
-Entry sheet: `crates/oh3-app/src/dialogs/entry_sheet.rs` (`EntrySheet`, its layout, and the footer height measured
-from the last frame), `entry_sheet/logic.rs` (`Outcome`, `outcome`, `end_after_moving_start`, overlaps),
-`entry_sheet/ids.rs` (`Field`, `Ids`), `entry_sheet/fields.rs` (dropdowns, overlap box), `dialogs/saving.rs` (`SaveState`: the
-wait for the worker's answer and its status lines, for every sheet that waits); tests in
+Entry sheet: `crates/oh3-app/src/dialogs/entry_sheet.rs` (`EntrySheet`, its `Form`), `dialogs/sheet_frame.rs` (`SheetFrame`:
+the layout with the footer height measured from the last frame, the Enter and Escape guards and the buttons, shared by every
+sheet whose fields scroll), `entry_sheet/logic.rs` (`Outcome`, `outcome`, `end_after_moving_start`, overlaps),
+`entry_sheet/ids.rs` (`Field`, `Ids`), `entry_sheet/fields.rs` (dropdowns), `dialogs/fields.rs` (text fields, error line,
+warning box), `dialogs/saving.rs` (`SaveState`: the wait for the worker's answer and its status lines); tests in
 `entry_sheet/{tests,flow_tests,enter_tests,error_tests,stored_time_tests,layout_tests,warning_tests,focus_tests,dropdown_tests,saving_tests}.rs`;
 `dialogs/confirm.rs` (`Target::Entry`), `dialogs/enter.rs` (`enter_saves`, `enter_pressed`), `widgets/month_picker.rs`;
 app tests in `calendar/tests/{entry_sheet,go_to,slots}.rs`. A click outside the open month picker only closes it: the frame's

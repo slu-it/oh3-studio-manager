@@ -6,6 +6,7 @@ use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 
+use super::super::sheet::{PADDING, WINDOW_GAP};
 use super::super::tests::Fixture;
 
 fn sheet_of(size: egui::Vec2) -> Harness<'static, Fixture> {

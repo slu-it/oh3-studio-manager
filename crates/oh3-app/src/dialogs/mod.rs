@@ -13,6 +13,7 @@ mod saving;
 mod sheet;
 #[cfg(test)]
 mod sheet_color_tests;
+mod sheet_frame;
 #[cfg(test)]
 mod sheet_layout_tests;
 #[cfg(test)]

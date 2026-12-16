@@ -51,6 +51,12 @@
   `store/lists.rs`.
 - A sheet that waits for its save uses `SaveState` and `WaitingSheet` (`crates/oh3-app/src/dialogs/saving.rs`).
 
+## Sheets
+- A new sheet with text fields uses the shared frame (`crates/oh3-app/src/dialogs/sheet_frame.rs`): it implements `Contents`
+  (title, fields, warning, which fields Enter saves from, whether it is valid) on the part that holds its draft, and
+  acts on the `Answer` of `SheetFrame::show`. The frame owns the modal, the scrolling fields, the Delete, Cancel and Save
+  buttons, the `SaveState`, and when Enter and Escape count. Fields come from `dialogs/fields.rs`.
+
 ## Storing state
 - Domain data goes into the SQLite database (`oh3-storage`). Preferences (language, theme, the mode, hours and weeks of the
   Overview's calendar and of the studio pages) and window geometry go through eframe persistence into `settings.ron`

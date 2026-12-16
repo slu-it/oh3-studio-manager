@@ -5,7 +5,7 @@ use jiff::civil::Date;
 use oh3_core::{CalendarEntry, DraftErrors, EntryDraft, EntryId, NewEntry, Quarter, TimeRange, overlapping};
 use rust_i18n::t;
 
-use super::EntrySheet;
+use super::Form;
 use crate::calendar::{block, format};
 
 /// What pressing Save (or Enter) does.
@@ -73,7 +73,7 @@ pub(in crate::dialogs) struct DeleteRequest {
     pub(in crate::dialogs) date: Date,
 }
 
-impl EntrySheet {
+impl Form {
     pub(super) fn delete_request(&self, id: EntryId) -> DeleteRequest {
         let title = &self.initial.details.title;
         let label = if title.is_empty() {

@@ -5,6 +5,7 @@ use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable};
 
+use super::super::sheet::{PADDING, WINDOW_GAP};
 use super::super::tests::Fixture;
 
 const WINDOW: egui::Vec2 = egui::vec2(800.0, 500.0);
@@ -68,7 +69,7 @@ fn the_buttons_stay_in_the_window_with_six_long_overlaps_in_a_short_window() {
     assert!(window.contains_rect(save), "{save:?} outside {window:?}");
     assert!(warning.bottom() < save.top(), "{warning:?} above {save:?}");
     assert!(
-        (save.bottom() - (WINDOW.y - super::WINDOW_GAP - super::PADDING)).abs() <= 1.0,
+        (save.bottom() - (WINDOW.y - WINDOW_GAP - PADDING)).abs() <= 1.0,
         "{save:?} is not at the sheet's bottom edge"
     );
 }

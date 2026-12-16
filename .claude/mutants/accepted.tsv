@@ -1,6 +1,6 @@
 # Accepted surviving mutants: <file>\t<mutation text>\t<reason naming the input that cannot tell it apart>
-crates/oh3-app/src/dialogs/entry_sheet.rs	replace > with >= in EntrySheet::content	The change of the fields height is compared with a half point tolerance; a difference of exactly 0.5 does not occur between two frames of laid-out text.
-crates/oh3-app/src/dialogs/entry_sheet.rs	replace > with >= in EntrySheet::buttons	The change of the footer height is compared with a half point tolerance; a difference of exactly 0.5 does not occur between two frames of laid-out buttons.
+crates/oh3-app/src/dialogs/sheet_frame.rs	replace > with >= in SheetFrame::content	The change of the fields height is compared with a half point tolerance; a difference of exactly 0.5 does not occur between two frames of laid-out text.
+crates/oh3-app/src/dialogs/sheet_frame.rs	replace > with >= in SheetFrame::buttons	The change of the footer height is compared with a half point tolerance; a difference of exactly 0.5 does not occur between two frames of laid-out buttons.
 crates/oh3-app/src/calendar/grid.rs	replace < with <= in Geometry::nearest_column	They differ only at x = TIME_AXIS_WIDTH, the left edge of column 0, where column_at finds column 0 and the fallback is not used.
 crates/oh3-app/src/calendar/grid.rs	replace | with ^ in slots	Sense::CLICK and Sense::DRAG are constants without a common bit, so | and ^ give the same flags.
 crates/oh3-app/src/widgets/table/layout.rs	replace > with >= in widths	They differ only when the least widths add up to exactly the room: both branches then give every column its least width.
