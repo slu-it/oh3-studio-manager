@@ -15,6 +15,7 @@ use super::ids::Ids;
 use crate::app::directory::Directory;
 use crate::booking_status;
 use crate::dialogs::Known;
+use crate::dialogs::booking_sheet::Preset;
 use crate::style::{MIN_TOUCH, keep_focus_in_view};
 
 /// Height of the open list: six items without scrolling, each a touch target with the gap below it.
@@ -199,23 +200,26 @@ impl Form {
             text: text(booking, &self.customer.name(booking.customer, directory)),
         };
         let selected = booking_in(self.draft.link);
-        let current = match (directory.booking_of(self.draft.link), selected) {
-            (Some(booking), _) => shown(booking),
-            (None, Some(_)) => Shown::plain(t!("customer.unknown")),
-            (None, None) => Shown::plain(t!("entry.booking_none")),
+        let current = match selected {
+            None => Shown::plain(t!("entry.booking_none")),
+            Some(id) => self
+                .known_booking(id, directory)
+                .map_or_else(|| Shown::plain(t!("customer.unknown")), shown),
         };
         let keep = [selected, booking_in(self.initial.link)];
-        let bookings: Vec<(BookingId, Shown)> = listed(directory, None, self.draft.date, &keep)
+        let bookings: Vec<(BookingId, Shown)> = listed(directory, self.added.as_ref(), self.draft.date, &keep)
             .into_iter()
             .map(|booking| (booking.id, shown(booking)))
             .collect();
         // A child with a fixed id: the hint under the date would change the dropdown's id, and the focus comes back by it.
         let mut ui = ui.new_child(UiBuilder::new().scope_id(id).max_rect(rect));
-        let (_, picked) = dropdown(&mut ui, label, (selected, &current), &bookings);
+        let (button, picked) = dropdown(&mut ui, label, (selected, &current), &bookings);
+        self.dropdown = Some(button.id);
         match picked {
             Some(Choice::Alone) => self.take_out_of_booking(directory),
             Some(Choice::Booking(id)) => self.draft.link = EntryLink::Booking(id),
-            Some(Choice::New) | None => {}
+            Some(Choice::New) => self.add_booking = true,
+            None => {}
         }
     }
 
@@ -246,10 +250,30 @@ impl Form {
         }
     }
 
+    /// The booking `id`, as far as the app knows it: from its list, or as it was just added from here.
+    pub(super) fn known_booking<'a>(&'a self, id: BookingId, directory: &'a Directory) -> Option<&'a Booking> {
+        let added = self.added.as_ref().filter(|booking| booking.id == id);
+        directory.booking(id).map(|summary| &summary.booking).or(added)
+    }
+
+    /// What a booking starts with that is added for the entry: its day, and the customer it is for, its own or its
+    /// booking's. Not a deleted one, who gets no new bookings.
+    pub(super) fn preset(&self, directory: &Directory) -> Preset {
+        let customer = match self.draft.link {
+            EntryLink::Standalone(customer) => customer,
+            EntryLink::Booking(id) => self.known_booking(id, directory).map(|booking| booking.customer),
+        };
+        let customer = after_unlinking(directory, customer, None);
+        Preset {
+            day: self.draft.date,
+            customer: customer.map(|id| (id, self.customer.name(id, directory))),
+        }
+    }
+
     /// Makes the entry one on its own, for the customer of the booking it was part of. Of one on its own it changes nothing.
     fn take_out_of_booking(&mut self, directory: &Directory) {
-        if let EntryLink::Booking(_) = self.draft.link {
-            let customer = directory.booking_of(self.draft.link).map(|booking| booking.customer);
+        if let EntryLink::Booking(id) = self.draft.link {
+            let customer = self.known_booking(id, directory).map(|booking| booking.customer);
             // Only a stored entry can be for a deleted customer.
             let stored = self.editing.and_then(|_| directory.customer_of(self.initial.link));
             let before = stored.map(|customer| customer.id);

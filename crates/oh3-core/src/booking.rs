@@ -170,6 +170,16 @@ pub struct NewBooking {
 }
 
 impl BookingDraft {
+    /// A draft for a new booking on `day`: confirmed, for nobody yet, without texts.
+    pub fn on(day: Date) -> BookingDraft {
+        BookingDraft {
+            customer: None,
+            day,
+            status: BookingStatus::default(),
+            text: RawBooking::default(),
+        }
+    }
+
     /// A draft to edit `booking`.
     pub fn from_booking(booking: &Booking) -> BookingDraft {
         BookingDraft {

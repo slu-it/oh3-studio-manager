@@ -37,8 +37,8 @@ use egui::{Context, Id, RichText, Ui};
 use std::collections::HashSet;
 
 use oh3_core::{
-    BookingId, CustomerId, DetailErrors, DraftErrors, EntryDraft, EntryId, EntryLink, NewEntry, Quarter, TimeRange,
-    day_range,
+    Booking, BookingId, CustomerId, DetailErrors, DraftErrors, EntryDraft, EntryId, EntryLink, NewEntry, Quarter,
+    TimeRange, day_range,
 };
 use rust_i18n::t;
 
@@ -46,6 +46,7 @@ use self::booking::booking_in;
 use self::ids::{Field, Ids};
 pub(super) use self::logic::DeleteRequest;
 use self::logic::{Outcome, end_after_moving_start, outcome, overlap_line, overlaps};
+use super::booking_sheet::Preset;
 use super::fields as common;
 use super::saving::{SaveState, WaitingSheet};
 use super::sheet::PADDING;
@@ -73,6 +74,8 @@ pub(super) struct EntrySheet {
     save: Option<SaveRequest>,
     /// The booking the sheet closed for, to open it.
     opened: Option<BookingId>,
+    /// The booking to add, asked for since the last call to [`EntrySheet::take_new_booking`].
+    new_booking: Option<Preset>,
 }
 
 impl EntrySheet {
@@ -84,6 +87,7 @@ impl EntrySheet {
             delete: None,
             save: None,
             opened: None,
+            new_booking: None,
         }
     }
 
@@ -107,6 +111,19 @@ impl EntrySheet {
         self.opened.take()
     }
 
+    /// What the booking starts with that the user asked to add since the last call, if they did.
+    pub(super) fn take_new_booking(&mut self) -> Option<Preset> {
+        self.new_booking.take()
+    }
+
+    /// The booking the user asked to add was saved as `booking`, its customer's name being `customer`: the entry is part of
+    /// it.
+    pub(super) fn booking_added(&mut self, booking: Booking, customer: String) {
+        self.form.draft.link = EntryLink::Booking(booking.id);
+        self.form.customer.added(booking.customer, customer);
+        self.form.added = Some(booking);
+    }
+
     /// The name of the customer the user asked to add since the last call, if they did: it may be empty.
     pub(super) fn take_new_customer(&mut self) -> Option<String> {
         self.form.new_customer.take()
@@ -124,6 +141,10 @@ impl EntrySheet {
         let answer = self.frame.show(ctx, known, blocked, &mut self.form);
         if self.form.new_customer.is_some() {
             self.frame.opens_another(self.form.customer.button());
+        }
+        if std::mem::take(&mut self.form.add_booking) {
+            self.frame.opens_another(self.form.dropdown);
+            self.new_booking = Some(self.form.preset(known.directory));
         }
         // Checked after the fields ran: what was typed in this frame is a change too.
         let open = self.form.open_booking.take();
@@ -174,6 +195,12 @@ struct Form {
     new_customer: Option<String>,
     /// The booking the user asked to open in this frame.
     open_booking: Option<BookingId>,
+    /// Whether the user asked to add a booking in this frame.
+    add_booking: bool,
+    /// The booking added last from here: the list of bookings may come later or not at all.
+    added: Option<Booking>,
+    /// The id of the booking's dropdown as it was last drawn.
+    dropdown: Option<Id>,
     /// The draft as the sheet opened with: an edit equal to it closes without a command.
     initial: EntryDraft,
     /// The fields the user changed since the sheet opened: their errors show once they did (or after a save attempt).
@@ -256,6 +283,9 @@ impl Form {
             customer: CustomerPicker::default(),
             new_customer: None,
             open_booking: None,
+            add_booking: false,
+            added: None,
+            dropdown: None,
             touched,
             attempted: false,
         }
@@ -381,8 +411,8 @@ impl Form {
         ui.label(t!("customer.field"));
         let customer = match self.draft.link {
             EntryLink::Standalone(customer) => customer,
-            EntryLink::Booking(_) => {
-                let text = known.directory.booking_of(self.draft.link).map(|booking| {
+            EntryLink::Booking(id) => {
+                let text = self.known_booking(id, known.directory).map(|booking| {
                     let name = self.customer.name(booking.customer, known.directory);
                     match booking.details.people() {
                         Some(count) => format!("{name} · {}", booking::people(count)),

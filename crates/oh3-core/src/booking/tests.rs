@@ -55,6 +55,16 @@ fn a_new_booking_is_confirmed() {
 }
 
 #[test]
+fn a_draft_on_a_day_is_confirmed_for_nobody_and_without_texts() {
+    let expected = BookingDraft {
+        status: BookingStatus::Confirmed,
+        ..draft(None, RawBooking::default())
+    };
+
+    assert_eq!(BookingDraft::on(expected.day), expected);
+}
+
+#[test]
 fn only_a_cancelled_booking_takes_up_no_time() {
     assert_eq!(
         BookingStatus::ALL.map(BookingStatus::occupies),

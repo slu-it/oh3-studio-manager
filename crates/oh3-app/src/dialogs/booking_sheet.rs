@@ -32,6 +32,15 @@ pub(super) struct SaveRequest {
     pub(super) booking: Box<NewBooking>,
 }
 
+/// What a booking starts with that is added from the sheet of an entry.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct Preset {
+    /// The entry's day, which the booking keeps.
+    pub(super) day: Date,
+    /// The customer and their name, for as long as the list of customers lacks them.
+    pub(super) customer: Option<(CustomerId, String)>,
+}
+
 /// What Delete asks the dialogs to confirm: the booking by its customer and day, with the entries that go with it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct DeleteRequest {
@@ -69,12 +78,29 @@ pub(super) struct BookingSheet {
     delete: Option<DeleteRequest>,
     /// What Save asked for since the last call to [`BookingSheet::take_save`].
     save: Option<SaveRequest>,
+    /// The booking Save asked for last, and the name of its customer.
+    sent: Option<(NewBooking, String)>,
 }
 
 impl BookingSheet {
     /// The sheet for a new booking, filled in as `draft`.
     pub(super) fn add(draft: BookingDraft, opening: u64) -> Self {
         Self::new(None, false, draft, opening)
+    }
+
+    /// The sheet for a new booking that an entry's sheet asks for: on the entry's day, which cannot be changed here.
+    pub(super) fn add_for_entry(preset: Preset, opening: u64) -> Self {
+        let Preset { day, customer } = preset;
+        let draft = BookingDraft {
+            customer: customer.as_ref().map(|(id, _)| *id),
+            ..BookingDraft::on(day)
+        };
+        let mut sheet = Self::add(draft, opening);
+        sheet.form.day_fixed = true;
+        if let Some((id, name)) = customer {
+            sheet.form.customer.added(id, name);
+        }
+        sheet
     }
 
     /// The sheet for editing `booking`; `tolerated`: it may keep its deleted customer, as it was live with them when it
@@ -94,6 +120,7 @@ impl BookingSheet {
             form: Form {
                 editing,
                 tolerated,
+                day_fixed: false,
                 initial: draft.clone(),
                 draft,
                 customer: CustomerPicker::default(),
@@ -103,7 +130,21 @@ impl BookingSheet {
             },
             delete: None,
             save: None,
+            sent: None,
         }
+    }
+
+    /// The booking Save sent last, stored as `id`, and the name of its customer.
+    pub(super) fn saved_as(&self, id: BookingId) -> Option<(Booking, String)> {
+        let (sent, customer) = self.sent.clone()?;
+        let booking = Booking {
+            id,
+            customer: sent.customer,
+            day: sent.day,
+            status: sent.status,
+            details: sent.details,
+        };
+        Some((booking, customer))
     }
 
     /// The delete request Delete made since the last call, if any.
@@ -152,6 +193,8 @@ impl BookingSheet {
                 }
                 Outcome::Unchanged => Step::Close(None),
                 Outcome::Send(booking) => {
+                    let customer = self.form.customer.name(booking.customer, known.directory);
+                    self.sent = Some(((*booking).clone(), customer));
                     self.save = Some(SaveRequest {
                         editing: self.form.editing,
                         booking,
@@ -170,6 +213,8 @@ struct Form {
     editing: Option<BookingId>,
     /// Whether the booking may keep a deleted customer: it was active and upcoming with them when the sheet opened.
     tolerated: bool,
+    /// Whether the day cannot be changed: it is the day of the entry the booking is added for.
+    day_fixed: bool,
     /// The draft as the sheet opened with: an edit equal to it closes without a command, and its day tells whether the
     /// entries move.
     initial: BookingDraft,
@@ -284,7 +329,7 @@ impl Form {
 
     /// The date, and under it the hint that the entries move along when the day is not the stored one.
     fn date(&mut self, ui: &mut Ui, known: &Known<'_>) {
-        if let Some(day) = common::date_field(ui, self.draft.day, known.today, false) {
+        if let Some(day) = common::date_field(ui, self.draft.day, known.today, self.day_fixed) {
             self.draft.day = day;
         }
         if self.draft.day != self.initial.day {

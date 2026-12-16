@@ -23,11 +23,15 @@ mod sheet_frame;
 #[cfg(test)]
 mod sheet_layout_tests;
 #[cfg(test)]
+mod stacked_booking_tests;
+#[cfg(test)]
 mod stacked_tests;
 #[cfg(test)]
 mod studio_sheet_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod three_sheets_tests;
 mod type_sheet;
 #[cfg(test)]
 mod type_sheet_tests;
@@ -37,8 +41,8 @@ use self::saving::{WaitingSheet as _, answer, pending};
 use jiff::Timestamp;
 use jiff::civil::Date;
 use oh3_core::{
-    BookingDraft, BookingId, BookingStatus, BookingSummary, CalendarEntry, Customer, CustomerId, EntryDraft, EntryType,
-    RawBooking, Studio, TimeRange,
+    BookingDraft, BookingId, BookingSummary, CalendarEntry, Customer, CustomerId, EntryDraft, EntryType, Studio,
+    TimeRange,
 };
 use oh3_storage::Upcoming;
 
@@ -88,6 +92,8 @@ pub(crate) struct Dialogs {
     customer_sheet: Option<customer_sheet::CustomerSheet>,
     /// The sheet below that asked for the customer sheet and gets the customer saved; `None` for a page.
     customer_for: Option<Asking>,
+    /// Whether the entry sheet below asked for the booking sheet and gets the booking saved.
+    booking_for_entry: bool,
     confirm: Option<confirm::ConfirmDelete>,
     /// The booking to open next, for the app to take.
     booking_to_open: Option<BookingId>,
@@ -159,6 +165,9 @@ impl Dialogs {
             }
             answer(&mut self.customer_sheet, result);
         } else if pending(self.booking_sheet.as_ref()) == Some(save) {
+            if let Ok(SavedId::Booking(id)) = &result {
+                self.booking_added(*id);
+            }
             answer(&mut self.booking_sheet, result);
         } else if pending(self.entry_sheet.as_ref()) == Some(save) {
             answer(&mut self.entry_sheet, result);
@@ -182,6 +191,14 @@ impl Dialogs {
         }
     }
 
+    /// Hands the booking just saved as `id` to the entry sheet, if that asked for the booking sheet.
+    fn booking_added(&mut self, id: BookingId) {
+        let saved = self.booking_sheet.as_ref().and_then(|sheet| sheet.saved_as(id));
+        if let (true, Some(sheet), Some((booking, customer))) = (self.booking_for_entry, &mut self.entry_sheet, saved) {
+            sheet.booking_added(booking, customer);
+        }
+    }
+
     /// The saves that wait for their answers: at most one per open sheet.
     pub(crate) fn pending_saves(&self) -> impl Iterator<Item = SaveId> {
         [
@@ -193,16 +210,19 @@ impl Dialogs {
         .flatten()
     }
 
-    /// Opens the sheet for a new booking on `today`: confirmed, for nobody yet.
+    /// Opens the sheet for a new booking on `today`, for nobody yet.
     pub(crate) fn open_new_booking(&mut self, today: Date) {
-        let draft = BookingDraft {
-            customer: None,
-            day: today,
-            status: BookingStatus::Confirmed,
-            text: RawBooking::default(),
-        };
         self.openings += 1;
+        self.booking_for_entry = false;
+        let draft = BookingDraft::on(today);
         self.booking_sheet = Some(booking_sheet::BookingSheet::add(draft, self.openings));
+    }
+
+    /// Opens the sheet for a new booking above the entry sheet, which asks for it and gets it.
+    fn add_booking(&mut self, preset: booking_sheet::Preset) {
+        self.openings += 1;
+        self.booking_for_entry = true;
+        self.booking_sheet = Some(booking_sheet::BookingSheet::add_for_entry(preset, self.openings));
     }
 
     /// Opens the sheet to edit the booking in `summary`; `today` and the customers in `directory` tell whether it may keep
@@ -214,6 +234,7 @@ impl Dialogs {
             .is_some_and(|customer| customer.archived);
         let tolerated = booking_sheet::live_with_deleted_customer(deleted, booking.status, booking.day, today);
         self.openings += 1;
+        self.booking_for_entry = false;
         self.booking_sheet = Some(booking_sheet::BookingSheet::edit(booking, tolerated, self.openings));
     }
 
@@ -373,11 +394,12 @@ impl Dialogs {
         }
         if let Some(sheet) = &mut self.entry_sheet {
             // Every layer that can be above it counts.
-            let blocked = self.customer_sheet.is_some() || self.confirm.is_some();
+            let blocked = self.booking_sheet.is_some() || self.customer_sheet.is_some() || self.confirm.is_some();
             let step = sheet.show(ctx, known, blocked);
             let request = sheet.take_delete();
             let save = sheet.take_save();
             let new_customer = sheet.take_new_customer();
+            let new_booking = sheet.take_new_booking();
             let opened = sheet.take_opened();
             if let Step::Close(command) = step {
                 self.entry_sheet = None;
@@ -398,6 +420,9 @@ impl Dialogs {
             }
             if let Some(name) = new_customer {
                 self.add_customer(name, Some(Asking::Entry));
+            }
+            if let Some(preset) = new_booking {
+                self.add_booking(preset);
             }
         }
         self.show_booking_sheet(ctx, known, &mut send);
