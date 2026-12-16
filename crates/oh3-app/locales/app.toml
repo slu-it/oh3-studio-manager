@@ -266,6 +266,8 @@ month_mode = { de = "Monat", en = "Month" }
 zoom_out = { de = "Verkleinern", en = "Zoom out" }
 zoom_in = { de = "Vergrößern", en = "Zoom in" }
 new_entry = { de = "Neuer Termin", en = "New entry" }
+# Above the day view on the page of a cancelled booking.
+booking_cancelled = { de = "Storniert: Die Termine stehen nicht im Kalender.", en = "Cancelled: the entries are not in the calendar." }
 # The month picker's arrows (accessible names).
 previous_month = { de = "Vorheriger Monat", en = "Previous month" }
 next_month = { de = "Nächster Monat", en = "Next month" }

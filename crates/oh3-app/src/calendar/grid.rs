@@ -196,7 +196,7 @@ pub(crate) struct Column {
 /// all studios' day, a studio per column in the user's order.
 pub(crate) fn columns(scope: Scope, view: CalendarView, data: &CalendarData<'_>) -> Vec<Column> {
     match (scope, view.mode) {
-        (Scope::Combined, CalendarMode::Day) => data
+        (Scope::Combined | Scope::Booking(_), CalendarMode::Day) => data
             .studios
             .iter()
             .filter(|studio| !data.is_hidden(studio.id))
@@ -205,7 +205,7 @@ pub(crate) fn columns(scope: Scope, view: CalendarView, data: &CalendarData<'_>)
                 studio: Some(studio.id),
             })
             .collect(),
-        (Scope::Combined, _) => view
+        (Scope::Combined | Scope::Booking(_), _) => view
             .days()
             .into_iter()
             .map(|date| Column { date, studio: None })

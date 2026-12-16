@@ -47,6 +47,8 @@ pub(crate) const DAY_EDGE: f32 = 8.0;
 pub(crate) const MIN_HOUR_HEIGHT: f32 = 18.0;
 /// Narrowest a studio's column gets in the combined Day view; more studios than fit scroll sideways.
 pub(crate) const MIN_STUDIO_COLUMN: f32 = 120.0;
+/// Lowest the day grid on a booking's page gets, however much is above it: the page scrolls instead.
+pub(crate) const MIN_DAY_VIEW: f32 = 300.0;
 /// Gap between an entry block and its lane's edges, on every side.
 pub(crate) const BLOCK_INSET: f32 = 1.0;
 /// Corner radius of an entry block.

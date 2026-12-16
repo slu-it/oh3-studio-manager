@@ -32,6 +32,8 @@ pub(crate) struct PageContext<'a> {
     pub(crate) entry_types: &'a [EntryType],
     /// The entries of the current watch.
     pub(crate) entries: &'a [CalendarEntry],
+    /// The entries of the watched booking, whatever its status.
+    pub(crate) booking_entries: &'a [CalendarEntry],
     /// All customers and bookings, found by id.
     pub(crate) directory: &'a Directory,
     /// Where the user is; a page changes it to open another.
@@ -51,7 +53,7 @@ pub(crate) struct PageContext<'a> {
     pub(crate) bookings: &'a mut bookings::BookingsState,
     /// What the Customers page keeps while another page is shown.
     pub(crate) customers: &'a mut customers::CustomersState,
-    /// The calendars of the Overview and of the studio pages; each page draws its own.
+    /// The calendars of the Overview, of the studio pages and of the bookings' pages; each page draws its own.
     pub(crate) calendars: &'a mut Calendars,
     /// The time the calendar is drawn at.
     pub(crate) now: Timestamp,

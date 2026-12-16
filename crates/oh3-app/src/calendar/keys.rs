@@ -25,9 +25,15 @@ const ZOOM: [(Key, ToolbarAction); 3] = [
 /// The shortcut pressed in this frame, if any, consumed so that egui does not act on it too: left and right for
 /// previous and next, T for today, D, W and M for the mode (all without Shift, Alt or Cmd/Ctrl held), Cmd/Ctrl with plus
 /// or equals and with minus to zoom, and Cmd/Ctrl+N for a new entry (consumed, but not reported, when `can_add` is not
-/// set). While `focused` (a widget has the keyboard focus) the arrows are left to egui, which moves the focus with
+/// set). Only the zoom and the new entry unless the calendar `navigates`: on a booking's page the day and the mode are fixed.
+/// While `focused` (a widget has the keyboard focus) the arrows are left to egui, which moves the focus with
 /// them.
-pub(super) fn pressed(input: &mut egui::InputState, can_add: bool, focused: bool) -> Option<ToolbarAction> {
+pub(super) fn pressed(
+    input: &mut egui::InputState,
+    can_add: bool,
+    focused: bool,
+    navigates: bool,
+) -> Option<ToolbarAction> {
     if input.consume_key(Modifiers::COMMAND, Key::N) {
         return can_add.then_some(ToolbarAction::NewEntry);
     }
@@ -37,7 +43,7 @@ pub(super) fn pressed(input: &mut egui::InputState, can_add: bool, focused: bool
     if let Some((_, action)) = zoom {
         return Some(action);
     }
-    if !input.modifiers.is_none() {
+    if !navigates || !input.modifiers.is_none() {
         return None;
     }
     PLAIN

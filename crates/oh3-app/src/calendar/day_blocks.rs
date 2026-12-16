@@ -64,7 +64,11 @@ pub(super) fn blocks(
             }
             let part_at = |pos: Pos2| drag::part_at(block.rect.y_range(), pos.y);
             let hovered = ui.input(|input| input.pointer.hover_pos()).and_then(part_at);
-            if response.hovered() && matches!(hovered, Some(Part::Start | Part::End)) && drag::is_draggable(entry) {
+            if response.hovered()
+                && matches!(hovered, Some(Part::Start | Part::End))
+                && grid.data.is_own(entry)
+                && drag::is_draggable(entry)
+            {
                 ui.ctx().set_cursor_icon(CursorIcon::ResizeVertical);
             }
             if let Some(pos) = pressed.filter(|pos| block.rect.contains(*pos))
@@ -100,7 +104,7 @@ pub(super) fn status(data: &CalendarData<'_>, entry: &CalendarEntry) -> Option<B
     data.directory.booking_of(entry.link).map(|booking| booking.status)
 }
 
-/// How `entry`, of `studio` and of the type `kind`, looks.
+/// How `entry`, of `studio` and of the type `kind`, looks: on a booking's page, those of others behind its own.
 pub(super) fn look(
     ui: &egui::Ui,
     data: &CalendarData<'_>,
@@ -109,7 +113,12 @@ pub(super) fn look(
     kind: Option<&EntryType>,
 ) -> Look {
     let striped = kind.is_some_and(|kind| kind.striped);
-    Look::new(studio.color, striped, status(data, entry), ui.visuals())
+    let look = Look::new(studio.color, striped, status(data, entry), ui.visuals());
+    if data.is_own(entry) {
+        look
+    } else {
+        look.behind(ui.visuals())
+    }
 }
 
 /// Scrolls a block that has just gained keyboard focus into view below the header row and right of the time axis,
@@ -132,7 +141,12 @@ pub(super) fn begin(ui: &egui::Ui, grid: &Grid<'_>, slots: &Response, press: &mu
         return;
     };
     let touch_held = press.finger.map(|since| ui.input(|input| input.time) - since);
-    press.gesture = drag::gesture(touch_held, on.drag(grid.data.entries));
+    let entries = grid.data.entries;
+    let drag = on.drag(entries).filter(|drag| {
+        let held = drag.entry().and_then(|id| entries.iter().find(|entry| entry.id == id));
+        held.is_none_or(|entry| grid.data.is_own(entry))
+    });
+    press.gesture = drag::gesture(touch_held, drag);
     if press.gesture.is_some() {
         ui.ctx().set_dragged_id(slots.id);
     }

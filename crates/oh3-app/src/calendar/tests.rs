@@ -3,7 +3,9 @@
 
 mod app;
 mod blocks;
+mod booking_day;
 mod booking_look;
+mod booking_page;
 mod drag;
 mod drag_booking;
 mod drag_cancel;
@@ -131,6 +133,13 @@ impl Fixture {
     pub(super) fn scope(mut self, scope: Scope) -> Fixture {
         self.scope = scope;
         self
+    }
+
+    /// The Day view on the page of the booking `n`.
+    pub(super) fn of_booking(mut self, n: u128) -> Fixture {
+        let booking = crate::test_support::booking_id(n);
+        self.booking = Some(booking);
+        self.mode(CalendarMode::Day).scope(Scope::Booking(booking))
     }
 
     pub(super) fn studios(mut self, studios: Vec<Studio>) -> Fixture {

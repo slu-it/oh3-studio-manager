@@ -4,7 +4,7 @@ use std::collections::HashSet;
 use std::rc::Rc;
 
 use jiff::civil::Date;
-use oh3_core::{CalendarMode, CalendarView, DEFAULT_TOP_HOUR, HourSpan, MonthWeeks, StudioId};
+use oh3_core::{CalendarMode, CalendarView, HourSpan, MonthWeeks, StudioId};
 
 use super::drag::Press;
 use super::grid::{self, Geometry};
@@ -31,8 +31,8 @@ pub(super) enum ScrollTo {
     CentreAfterZoom(f32),
 }
 
-/// The calendar's state across frames. The Overview and the studio pages each have one (the app copies the date from
-/// the one shown to the other, so switching pages keeps the day).
+/// The calendar's state across frames. The Overview, the studio pages and the bookings' pages each have one (the app copies
+/// the date from the one shown to the other of the first two, so switching between them keeps the day).
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct State {
     /// The mode and the date shown.
@@ -236,13 +236,13 @@ impl State {
         None
     }
 
-    /// Notes what `scope` shows now; a change since the last frame (or a first frame) scrolls to the top hour.
+    /// Notes what `scope` shows now; a change since the last frame (or a first frame) scrolls the hour `top` to the top.
     /// A press on what was shown before does nothing any more, and its drag is over.
-    pub(super) fn note_shown(&mut self, scope: Scope) {
+    pub(super) fn note_shown(&mut self, scope: Scope, top: f32) {
         let shown = (scope, self.view.mode, self.view.anchor);
         if self.last_shown != Some(shown) {
             self.last_shown = Some(shown);
-            self.scroll = Some(ScrollTo::Top(f32::from(DEFAULT_TOP_HOUR)));
+            self.scroll = Some(ScrollTo::Top(top));
             self.press.let_go();
         }
     }

@@ -59,7 +59,7 @@ pub(crate) struct OH3App {
     bookings_state: BookingsState,
     /// The Customers page's search text, order and rows, kept while another page is shown.
     customers_state: CustomersState,
-    /// The Overview's calendar and the studio pages' (one for all), sharing only the date.
+    /// The Overview's calendar and the studio pages' (one for all), sharing only the date, and the bookings' pages'.
     calendars: calendar_wiring::Calendars,
     /// The only clock the calendar reads ("now" and "today"); tests fix it.
     clock: fn() -> Timestamp,
@@ -238,6 +238,7 @@ impl OH3App {
                             studios: &self.studios,
                             entry_types: &self.entry_types,
                             entries: &self.entries,
+                            booking_entries: &self.booking_entries,
                             directory: &self.directory,
                             navigation: &mut self.navigation,
                             settings: &mut self.settings,
@@ -349,7 +350,7 @@ impl eframe::App for OH3App {
     }
 }
 
-mod booking_entries;
+pub(crate) mod booking_entries;
 pub(crate) mod calendar_wiring;
 pub(crate) mod directory;
 mod startup_error;

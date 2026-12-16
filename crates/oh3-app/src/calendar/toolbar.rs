@@ -33,6 +33,8 @@ const BUTTON_PADDING: f32 = 8.0;
 /// Space kept free left and right of a label in the mode control's segments.
 const MODE_PADDING: f32 = 6.0;
 pub(super) const ARROW_GAP: f32 = 2.0;
+/// Width of the two zoom buttons.
+const ZOOM_WIDTH: f32 = 2.0 * MIN_TOUCH + SPACING;
 /// Room for the range label's text between the two button groups: the smallest round width that holds every label in
 /// both languages (a test checks it against every label of two years). The label's button is 16 pt wider and may reach
 /// into the spacing. Narrower, the label gets a row of its own.
@@ -66,6 +68,36 @@ pub(super) fn show(ui: &mut egui::Ui, view: CalendarView, today: Date, can_add: 
         let mut bar = ui.new_child(egui::UiBuilder::new().max_rect(area));
         let action = toolbar(&mut bar, view, today, can_add);
         ui.allocate_rect(bar.min_rect(), egui::Sense::hover());
+        action
+    })
+    .inner
+}
+
+/// The toolbar of a booking's page: the zoom at the right edge and, left of it, the `note`, which wraps where it has too
+/// little room. Returns what was clicked.
+pub(super) fn show_zoom(ui: &mut egui::Ui, note: Option<&str>) -> Option<ToolbarAction> {
+    ui.scope(|ui| {
+        ui.spacing_mut().button_padding.x = BUTTON_PADDING;
+        ui.spacing_mut().item_spacing.x = SPACING;
+        let row = Rect::from_min_size(ui.cursor().min, vec2(ui.available_width(), MIN_TOUCH));
+        let zoom = Rect::from_min_max(pos2(row.right() - ZOOM_WIDTH, row.top()), row.max);
+        let mut bottom = row.bottom();
+        if let Some(note) = note {
+            let left = Rect::from_min_max(row.min, pos2(zoom.left() - SPACING, row.bottom()));
+            let left = egui::UiBuilder::new()
+                .max_rect(left)
+                .layout(egui::Layout::left_to_right(egui::Align::Center));
+            let shown = ui.new_child(left).add(egui::Label::new(note).wrap()).rect;
+            bottom = bottom.max(shown.bottom());
+        }
+        let zoom = egui::UiBuilder::new()
+            .max_rect(zoom)
+            .layout(egui::Layout::left_to_right(egui::Align::Center));
+        let action = zoom_buttons(&mut ui.new_child(zoom));
+        ui.allocate_rect(
+            Rect::from_min_max(row.min, pos2(row.right(), bottom)),
+            egui::Sense::hover(),
+        );
         action
     })
     .inner
@@ -125,7 +157,7 @@ fn left_group_width(ui: &egui::Ui) -> f32 {
 
 /// The width of the right group: the two zoom buttons and New entry.
 fn right_group_width(ui: &egui::Ui) -> f32 {
-    2.0 * (MIN_TOUCH + SPACING) + text_button_width(ui, &new_entry_text())
+    ZOOM_WIDTH + SPACING + text_button_width(ui, &new_entry_text())
 }
 
 /// The width of a [`text_button`] with `text`.
@@ -190,16 +222,22 @@ fn range_label(ui: &mut egui::Ui, view: CalendarView, today: Date, rect: Rect) -
     month_picker::popup(ui, &range, view.anchor, today).map(ToolbarAction::GoTo)
 }
 
-/// The zoom buttons and New entry.
-fn right_group(ui: &mut egui::Ui, can_add: bool) -> Option<ToolbarAction> {
+/// The zoom buttons.
+fn zoom_buttons(ui: &mut egui::Ui) -> Option<ToolbarAction> {
     let mut action = None;
-    ui.spacing_mut().item_spacing.x = SPACING;
     if icon_button(ui, MAGNIFYING_GLASS_MINUS, &t!("calendar.zoom_out")) {
         action = Some(ToolbarAction::ZoomOut);
     }
     if icon_button(ui, MAGNIFYING_GLASS_PLUS, &t!("calendar.zoom_in")) {
         action = Some(ToolbarAction::ZoomIn);
     }
+    action
+}
+
+/// The zoom buttons and New entry.
+fn right_group(ui: &mut egui::Ui, can_add: bool) -> Option<ToolbarAction> {
+    ui.spacing_mut().item_spacing.x = SPACING;
+    let mut action = zoom_buttons(ui);
     let text = t!("calendar.new_entry");
     let response = ui.add_enabled(can_add, text_button(&new_entry_text()));
     // The accessible name is the text alone.

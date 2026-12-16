@@ -2,10 +2,14 @@
 //! entry sheet its actions open, the entries it moves, and the mode and zoom it leaves in the settings.
 
 use jiff::Timestamp;
-use oh3_core::{CalendarEntry, EntryDraft, EntryId, NewEntry, Page, Quarter, StudioId, TimeRange};
+use jiff::civil::Date;
+use oh3_core::{
+    CORE_HOURS, CalendarEntry, CalendarMode, EntryDraft, EntryId, EntryLink, HourSpan, MonthWeeks, NewEntry, Page,
+    Quarter, StudioId, TimeRange,
+};
 
 use super::OH3App;
-use crate::calendar::{CalendarAction, CalendarOutput, State};
+use crate::calendar::{CalendarAction, CalendarOutput, Scope, State};
 use crate::settings::{CalendarSettings, Settings};
 use crate::store::{StoreCommand, Watch};
 
@@ -35,6 +39,7 @@ impl OH3App {
     pub(crate) fn shown_calendar(&self) -> &State {
         match self.navigation.page() {
             Page::Studio(_) => &self.calendars.studio,
+            Page::Booking(_) => &self.calendars.booking,
             _ => &self.calendars.overview,
         }
     }
@@ -43,6 +48,12 @@ impl OH3App {
     #[cfg(test)]
     pub(crate) fn studio_calendar(&self) -> &State {
         &self.calendars.studio
+    }
+
+    /// The calendar of the bookings' pages.
+    #[cfg(test)]
+    pub(crate) fn booking_calendar(&self) -> &State {
+        &self.calendars.booking
     }
 
     /// Opens `page` as a click in the sidebar would, without a pointer (view tests).
@@ -57,26 +68,41 @@ impl OH3App {
         &mut self.dialogs
     }
 
-    /// Watches the range the calendar showed, if the page showed one, and does what the user asked of it. The date
-    /// goes on to the other calendar, and every calendar this frame did not draw is told it was hidden: coming back
-    /// to its page scrolls to the top hour again and ends a press.
+    /// Watches the range the calendar showed, if the page showed one, and the booking whose page it was, and does what the
+    /// user asked of it. The date goes on between the Overview's calendar and the studio pages', never from or to the
+    /// bookings' pages', and every calendar this frame did not draw is told it was hidden: coming back to its page scrolls
+    /// to the top hour again and ends a press.
     pub(super) fn calendar_shown(&mut self, shown: Option<CalendarOutput>) {
-        // The page that was drawn: the pages that show a calendar never navigate, so it is still the open one.
-        let on_studio = matches!(self.navigation.page(), Page::Studio(_));
-        if let Some(output) = shown {
-            let (this, other) = self.calendars.pair(on_studio);
-            other.set_date(this.date());
-            other.hidden();
-            self.watch(Watch {
-                calendar: Some(output.range),
-                ..self.watch
-            });
-            if let Some(action) = output.action {
-                self.calendar_action(action);
-            }
-        } else {
-            self.calendars.overview.hidden();
-            self.calendars.studio.hidden();
+        let Calendars {
+            overview,
+            studio,
+            booking,
+        } = &mut self.calendars;
+        // The calendar says which one it was: the page may have led to another one in this frame.
+        let scope = shown.map(|output| output.scope);
+        match scope {
+            Some(Scope::Combined) => studio.set_date(overview.date()),
+            Some(Scope::Studio(_)) => overview.set_date(studio.date()),
+            Some(Scope::Booking(_)) | None => {}
+        }
+        if !matches!(scope, Some(Scope::Combined)) {
+            overview.hidden();
+        }
+        if !matches!(scope, Some(Scope::Studio(_))) {
+            studio.hidden();
+        }
+        if !matches!(scope, Some(Scope::Booking(_))) {
+            booking.hidden();
+        }
+        self.watch(Watch {
+            calendar: shown.map(|output| output.range).or(self.watch.calendar),
+            booking: scope.and_then(Scope::booking),
+            ..self.watch
+        });
+        if let Some(output) = shown
+            && let Some(action) = output.action
+        {
+            self.calendar_action(action, output.scope);
         }
     }
 
@@ -98,44 +124,56 @@ impl OH3App {
         }
     }
 
-    /// Does what `action` asks for: opens the entry sheet for a new entry (the next full hour today, at the slot
-    /// clicked or over the range dragged) or for the edit of an entry of the current watch; an entry dropped at
-    /// another time is stored without a sheet.
-    fn calendar_action(&mut self, action: CalendarAction) {
-        match action {
-            CalendarAction::NewEntry => {
-                let (today, minutes) = oh3_core::local((self.clock)());
-                let draft = EntryDraft::new_at(self.sheet_studio(None), today, next_full_hour(minutes));
-                self.dialogs.open_new_entry(draft);
-            }
-            CalendarAction::NewAt { studio, date, start } => {
-                let draft = EntryDraft::new_at(self.sheet_studio(studio), date, start);
-                self.dialogs.open_new_entry(draft);
-            }
+    /// Does what `action` on the calendar of `scope` asks for: opens the entry sheet for a new entry (without a place of its
+    /// own, at the slot clicked or over the range dragged; on a booking's page, one for that booking) or for the edit of an
+    /// entry the calendar shows; an entry dropped at another time is stored without a sheet.
+    fn calendar_action(&mut self, action: CalendarAction, scope: Scope) {
+        let (studio, (date, start), end) = match action {
+            CalendarAction::NewEntry => (None, self.new_start(scope), None),
+            CalendarAction::NewAt { studio, date, start } => (studio, (date, start), None),
             CalendarAction::NewRange {
                 studio,
                 date,
                 start,
                 end,
-            } => {
-                let draft = EntryDraft {
-                    end,
-                    ..EntryDraft::new_at(self.sheet_studio(studio), date, start)
-                };
-                self.dialogs.open_new_entry(draft);
-            }
-            CalendarAction::Reschedule { id, time } => self.reschedule(id, time),
+            } => (studio, (date, start), Some(end)),
+            CalendarAction::Reschedule { id, time } => return self.reschedule(id, time),
             CalendarAction::OpenEntry(id) => {
-                if let Some(entry) = self.entries.iter().find(|entry| entry.id == id) {
-                    self.dialogs.open_edit_entry(entry);
+                if let Some(entry) = self.shown_entry(id).cloned() {
+                    self.dialogs.open_edit_entry(&entry);
                 }
+                return;
             }
+        };
+        let mut draft = EntryDraft::new_at(self.sheet_studio(studio, scope), date, start);
+        draft.end = end.unwrap_or(draft.end);
+        if let Some(booking) = scope.booking() {
+            draft.link = EntryLink::Booking(booking);
         }
+        self.dialogs.open_new_entry(draft);
+    }
+
+    /// Where a new entry starts that was asked for without a place, on the calendar of `scope`: today at the next full
+    /// hour; on the page of a booking of another day, on that day when the core hours begin.
+    fn new_start(&self, scope: Scope) -> (Date, Quarter) {
+        let (today, minutes) = oh3_core::local((self.clock)());
+        let summary = scope.booking().and_then(|id| self.directory.booking(id));
+        match summary.map(|summary| summary.booking.day) {
+            Some(day) if day != today => (day, full_hour(CORE_HOURS.0)),
+            _ => (today, next_full_hour(minutes)),
+        }
+    }
+
+    /// The entry `id` as the calendars show it: from the watched ranges, or, as a cancelled booking's is only there, from
+    /// the watched booking's entries.
+    pub(super) fn shown_entry(&self, id: EntryId) -> Option<&CalendarEntry> {
+        let mut shown = self.entries.iter().chain(&self.booking_entries);
+        shown.find(|entry| entry.id == id)
     }
 
     /// Stores the entry `id` at `time` with nothing else changed, and shows it there at once.
     fn reschedule(&mut self, id: EntryId, time: TimeRange) {
-        let Some(entry) = self.entries.iter().find(|entry| entry.id == id) else {
+        let Some(entry) = self.shown_entry(id) else {
             return;
         };
         let update = NewEntry {
@@ -173,19 +211,17 @@ impl OH3App {
         }
     }
 
-    /// The studio a new entry starts with: the column's (`clicked`), else the page's studio, else the first studio
-    /// the Overview's filter shows, else the first.
-    fn sheet_studio(&self, clicked: Option<StudioId>) -> Option<StudioId> {
-        let page = match self.navigation.page() {
-            Page::Studio(id) => Some(id),
-            _ => None,
-        };
-        clicked.or(page).or_else(|| {
-            self.studios
-                .iter()
-                .find(|studio| !self.calendars.overview.hides(studio.id))
-                .or(self.studios.first())
-                .map(|studio| studio.id)
+    /// The studio a new entry starts with that is asked for on the calendar of `scope`: the column's (`clicked`), else the
+    /// page's studio, else the first one; on the Overview the first its filter shows, if any.
+    fn sheet_studio(&self, clicked: Option<StudioId>, scope: Scope) -> Option<StudioId> {
+        let first = self.studios.first().map(|studio| studio.id);
+        clicked.or_else(|| match scope {
+            Scope::Studio(id) => Some(id),
+            Scope::Booking(_) => first,
+            Scope::Combined => {
+                let mut studios = self.studios.iter().map(|studio| studio.id);
+                studios.find(|id| !self.calendars.overview.hides(*id)).or(first)
+            }
         })
     }
 
@@ -202,35 +238,33 @@ impl OH3App {
 /// The start of a new entry made without a click on the grid: the next full hour after `minutes` since midnight, but
 /// at the latest 23:00 so the hour fits in the day.
 fn next_full_hour(minutes: u16) -> Quarter {
-    let hour = (minutes / 60 + 1).min(23);
-    Quarter::from_hm(u8::try_from(hour).unwrap_or(23), 0).unwrap_or(Quarter::END_OF_DAY)
+    full_hour(u8::try_from(minutes / 60 + 1).unwrap_or(23).min(23))
 }
 
-/// The calendar of the Overview and the one of the studio pages. Each keeps its own mode and zoom; the date is
-/// copied from the one shown to the other.
+/// `hour` o'clock.
+fn full_hour(hour: u8) -> Quarter {
+    Quarter::from_hm(hour, 0).unwrap_or(Quarter::END_OF_DAY)
+}
+
+/// The calendar of the Overview, the one of the studio pages and the one of the bookings' pages. Each keeps its own mode
+/// and zoom; the date is copied from the one shown to the other of the first two.
 #[derive(Debug)]
 pub(crate) struct Calendars {
     pub(crate) overview: State,
     pub(crate) studio: State,
+    /// Always the Day, on the day of the booking whose page is open; its zoom is not stored.
+    pub(crate) booking: State,
 }
 
 impl Calendars {
-    /// Both in their stored mode and zoom, on today of `clock`.
+    /// The first two in their stored mode and zoom, that of the bookings' pages in the default zoom, on today of `clock`.
     pub(super) fn new(settings: Settings, clock: fn() -> Timestamp) -> Self {
         let today = oh3_core::local(clock()).0;
         let make = |set: CalendarSettings| State::new(set.mode, set.span, set.weeks, today);
         Self {
             overview: make(settings.overview),
             studio: make(settings.studio),
-        }
-    }
-
-    /// The calendar drawn (the studio pages' if `studio`) and the other one.
-    fn pair(&mut self, studio: bool) -> (&State, &mut State) {
-        if studio {
-            (&self.studio, &mut self.overview)
-        } else {
-            (&self.overview, &mut self.studio)
+            booking: State::new(CalendarMode::Day, HourSpan::default(), MonthWeeks::default(), today),
         }
     }
 }

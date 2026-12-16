@@ -182,7 +182,7 @@ fn an_entry_of_a_requested_booking_is_paler_with_an_outline_and_the_themes_text_
                 fill,
                 mark,
                 outline,
-                striped
+                stripe: striped.then(|| stripe_color(fill, mark)),
             }
         );
     }
@@ -211,7 +211,7 @@ fn an_entry_of_a_cancelled_booking_has_60_percent_of_its_colour_and_a_dashed_out
                 fill,
                 mark: contrast_mark(fill),
                 outline,
-                striped
+                stripe: striped.then(|| stripe_color(fill, contrast_mark(fill))),
             }
         );
     }
@@ -233,28 +233,63 @@ fn every_other_entry_has_its_studios_full_colour_without_an_outline(
             fill,
             mark: contrast_mark(fill),
             outline: None,
-            striped: true,
+            stripe: Some(stripe_color(fill, contrast_mark(fill))),
         };
         assert_eq!(Look::new(StudioColor::Teal, true, status, &visuals), expected);
     }
 }
 
+/// Every look a block can have, striped, with what it is of.
+fn looks(visuals: &egui::Visuals) -> Vec<(String, Look)> {
+    let statuses = [None, Some(BookingStatus::Requested), Some(BookingStatus::Cancelled)];
+    let of = |color: StudioColor| {
+        statuses.map(|status| {
+            let what = format!("{color:?}, {status:?}, dark: {}", visuals.dark_mode);
+            (what, Look::new(color, true, status, visuals))
+        })
+    };
+    StudioColor::ALL.into_iter().flat_map(of).collect()
+}
+
 // The text lies on the fill and crosses the stripes: WCAG AA's 4.5:1 for small text on both, in every look.
-#[test]
-fn the_text_of_every_look_reaches_the_contrast_for_small_text_on_its_fill_and_its_stripes() {
+#[rstest]
+#[case::as_it_is(false)]
+#[case::behind_those_of_a_booking(true)]
+fn the_text_of_every_look_reaches_the_contrast_for_small_text_on_its_fill_and_its_stripes(#[case] behind: bool) {
     for visuals in THEMES.map(|visuals| visuals()) {
-        for color in StudioColor::ALL {
-            for status in [None, Some(BookingStatus::Requested), Some(BookingStatus::Cancelled)] {
-                let look = Look::new(color, true, status, &visuals);
-                for under in [look.fill, stripe_color(look.fill, look.mark)] {
-                    let ratio = studio_colors::contrast_ratio(look.mark, under);
-                    let dark = visuals.dark_mode;
-                    assert!(
-                        ratio >= 4.5,
-                        "{ratio:.2} on {under:?}: {color:?}, {status:?}, dark: {dark}"
-                    );
-                }
+        for (what, look) in looks(&visuals) {
+            let look = if behind { look.behind(&visuals) } else { look };
+            for under in [look.fill, look.stripe.expect("not striped")] {
+                let ratio = studio_colors::contrast_ratio(look.mark, under);
+                assert!(ratio >= 4.5, "{ratio:.2} on {under:?}: {what}");
             }
+        }
+    }
+}
+
+#[test]
+fn a_look_behind_others_is_an_opaque_mix_of_40_percent_with_the_panel_in_all_its_parts() {
+    // 40 % of the way from the panel (27 and 248) to the blue, per channel.
+    let expected = [
+        (egui::Visuals::dark(), Color32::from_rgb(20, 69, 118), Color32::WHITE),
+        (egui::Visuals::light(), Color32::from_rgb(149, 198, 251), Color32::BLACK),
+    ];
+    for (visuals, fill, mark) in expected {
+        let look = Look::new(StudioColor::Blue, true, None, &visuals).behind(&visuals);
+        assert_eq!((look.fill, look.mark, look.outline), (fill, mark, None));
+    }
+    for visuals in THEMES.map(|visuals| visuals()) {
+        let mix = |color| visuals.panel_fill.lerp_to_gamma(color, 0.4);
+        for (what, look) in looks(&visuals) {
+            let behind = look.behind(&visuals);
+
+            assert_eq!(behind.fill, mix(look.fill), "{what}");
+            assert_eq!(behind.stripe, look.stripe.map(mix), "{what}");
+            let outline = look.outline.map(|outline| Outline {
+                color: mix(outline.color),
+                ..outline
+            });
+            assert_eq!(behind.outline, outline, "{what}");
         }
     }
 }

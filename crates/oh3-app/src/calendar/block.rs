@@ -194,7 +194,8 @@ pub(crate) struct Look {
     /// The colour of its text and its icon: readable on the fill and on the stripes.
     pub(crate) mark: Color32,
     outline: Option<Outline>,
-    striped: bool,
+    /// The colour of its stripes, if it has any.
+    stripe: Option<Color32>,
 }
 
 /// The outline inside an entry's edge.
@@ -206,7 +207,8 @@ struct Outline {
 
 impl Look {
     /// The look of an entry in a studio of `color`, of a `striped` type or not, whose booking has `status`: in the
-    /// studio's colour, or, as long as the booking is only requested, paler with an outline in that colour, or with a dashed one once the booking is cancelled.
+    /// studio's colour, or, as long as the booking is only requested, paler with an outline in that colour, or with a
+    /// dashed one once the booking is cancelled.
     pub(crate) fn new(
         color: StudioColor,
         striped: bool,
@@ -218,36 +220,54 @@ impl Look {
             Some(BookingStatus::Requested) => (REQUESTED_OPACITY, false),
             Some(BookingStatus::Cancelled) => (CANCELLED_OPACITY, true),
             Some(BookingStatus::Confirmed | BookingStatus::Paid | BookingStatus::Done) | None => {
+                let mark = contrast_mark(full);
                 return Look {
                     fill: full,
-                    mark: contrast_mark(full),
+                    mark,
                     outline: None,
-                    striped,
+                    stripe: striped.then(|| stripe_color(full, mark)),
                 };
             }
         };
         // Opaque, so it looks the same over the shaded hours.
         let paler = visuals.panel_fill.lerp_to_gamma(full, opacity);
+        let mark = if dashed {
+            contrast_mark(paler)
+        } else {
+            // The theme's strongest text: its normal one has too little contrast on most of the fills.
+            visuals.strong_text_color()
+        };
         Look {
             fill: paler,
-            mark: if dashed {
-                contrast_mark(paler)
-            } else {
-                // The theme's strongest text: its normal one has too little contrast on most of the fills.
-                visuals.strong_text_color()
-            },
+            mark,
             outline: Some(Outline { color: full, dashed }),
-            striped,
+            stripe: striped.then(|| stripe_color(paler, mark)),
+        }
+    }
+
+    /// This look for an entry that is none of the booking whose page it is on: every part of it mixed with the panel to the
+    /// strength of a faded block, but opaque, so no hour line runs through it, and with a mark that is readable on the mix.
+    pub(crate) fn behind(self, visuals: &egui::Visuals) -> Look {
+        let mix = |color| visuals.panel_fill.lerp_to_gamma(color, FADED_OPACITY);
+        let fill = mix(self.fill);
+        Look {
+            fill,
+            mark: contrast_mark(fill),
+            outline: self.outline.map(|outline| Outline {
+                color: mix(outline.color),
+                ..outline
+            }),
+            stripe: self.stripe.map(mix),
         }
     }
 
     /// Fills `rect`, its corners rounded, with the stripes of a striped type, and outlines it inside its edge.
     pub(crate) fn paint(&self, painter: &egui::Painter, rect: Rect) {
         painter.rect_filled(rect, BLOCK_CORNER, self.fill);
-        if self.striped {
+        if let Some(stripe) = self.stripe {
             let clip = stripe_clip(rect, BLOCK_CORNER, STRIPE_WIDTH);
             let painter = painter.with_clip_rect(clip.intersect(painter.clip_rect()));
-            let stroke = Stroke::new(STRIPE_WIDTH, stripe_color(self.fill, self.mark));
+            let stroke = Stroke::new(STRIPE_WIDTH, stripe);
             for segment in stripes(clip, STRIPE_SPACING) {
                 painter.line_segment(segment, stroke);
             }

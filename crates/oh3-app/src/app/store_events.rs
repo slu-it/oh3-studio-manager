@@ -85,8 +85,7 @@ impl OH3App {
     /// Remembers the entry `id` as it is, for the save `save` that is about to replace it in the lists: a cancelled
     /// booking's entry is only among the watched booking's.
     fn keep_unsaved(&mut self, save: SaveId, id: EntryId) {
-        let mut shown = self.entries.iter().chain(&self.booking_entries);
-        let old = shown.find(|entry| entry.id == id).cloned();
+        let old = self.shown_entry(id).cloned();
         self.unsaved = old.map(|old| (save, old));
     }
 

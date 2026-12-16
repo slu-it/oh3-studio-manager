@@ -1,12 +1,10 @@
-//! Dragging an entry that is part of a booking: it stays on the booking's day. And while its booking is watched too, it is
-//! in two of the app's lists.
+//! Dragging an entry that is part of a booking: it stays on the booking's day. (On the booking's page:
+//! `booking_page.rs`.)
 
 use super::drag::{button, point};
 use super::drag_entry::{app_showing, range, update_of};
 use super::drag_touch::{lift, put_down, slide};
-use super::entry_sheet::week_watch;
 use super::*;
-use crate::store::{StoreCommand, StoreEvent, Watch};
 use crate::test_support::{drag, filled_rects, pointer_button, press_and_move, quarter};
 use oh3_core::{BookingId, EntryLink};
 
@@ -143,37 +141,4 @@ fn the_link_counts_as_it_is_when_the_press_becomes_a_drag(
     pointer_button(&mut harness, to, false);
 
     assert_eq!(harness.state().actions, [moved(day, "14:00", "16:00")]);
-}
-
-#[test]
-fn a_dropped_entry_is_at_its_new_time_at_once_in_the_calendars_and_the_bookings_list() {
-    let booking = BOOKING;
-    let mut later = entry(8, 1, TODAY, "12:00", "13:00", "Abbau", None);
-    later.link = EntryLink::Booking(booking);
-    let both = vec![shooting(), later.clone()];
-    let (mut harness, worker) = app_showing(both.clone());
-    let watch = Watch {
-        booking: Some(booking),
-        ..week_watch()
-    };
-    harness.state_mut().watch(watch);
-    worker.emit(StoreEvent::BookingEntries(booking, both.clone()));
-    harness.run();
-    assert_eq!(worker.commands(), [StoreCommand::Watch(watch)], "setup");
-    assert_eq!(harness.state().booking_entries(), both, "setup");
-    let (from, to) = (
-        point(&harness, "Mo 14.12.", "10:40"),
-        point(&harness, "Mo 14.12.", "14:10"),
-    );
-
-    drag(&mut harness, from, to);
-
-    // The worker has not answered.
-    let moved = CalendarEntry {
-        time: range(TODAY, "13:30", "15:30"),
-        ..shooting()
-    };
-    let shown = [later, moved];
-    assert_eq!(harness.state().entries(), shown);
-    assert_eq!(harness.state().booking_entries(), shown);
 }

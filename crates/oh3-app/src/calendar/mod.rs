@@ -3,6 +3,7 @@
 //! dragged, an entry moved or resized); the app opens the entry sheet, or stores the entry's new time.
 
 pub(crate) mod block;
+mod booking_day;
 mod day_blocks;
 mod drag;
 mod filter;
@@ -20,7 +21,9 @@ use std::time::Duration;
 
 use jiff::Timestamp;
 use jiff::civil::Date;
-use oh3_core::{BookingId, CalendarEntry, CalendarMode, EntryId, EntryType, Quarter, Studio, StudioId, TimeRange};
+use oh3_core::{
+    BookingId, CalendarEntry, CalendarMode, EntryId, EntryLink, EntryType, Quarter, Studio, StudioId, TimeRange,
+};
 
 use grid::{Geometry, Grid};
 use rust_i18n::t;
@@ -36,6 +39,19 @@ pub(crate) enum Scope {
     Combined,
     /// One studio (its page).
     Studio(StudioId),
+    /// All studios on the day of one booking (its page): a column per studio, the booking's entries in front of
+    /// all others.
+    Booking(BookingId),
+}
+
+impl Scope {
+    /// The booking whose page the calendar is on.
+    pub(crate) fn booking(self) -> Option<BookingId> {
+        match self {
+            Scope::Booking(id) => Some(id),
+            Scope::Combined | Scope::Studio(_) => None,
+        }
+    }
 }
 
 /// What the calendar draws from: the app's lists, borrowed for the frame.
@@ -51,7 +67,8 @@ pub(crate) struct CalendarData<'a> {
     pub(crate) directory: &'a Directory,
     /// The studios the Overview's filter hides: no column and no entry of theirs is drawn. `None`: none.
     pub(crate) hidden: Option<&'a HashSet<StudioId>>,
-    /// The booking whose page shows this calendar: its entries are drawn also while it is cancelled. `None`: no such page.
+    /// The booking whose page shows this calendar, as [`Scope::Booking`] says too: its entries are drawn also while it is
+    /// cancelled, and only they can be dragged. `None`: no such page.
     pub(crate) booking: Option<BookingId>,
 }
 
@@ -59,6 +76,13 @@ impl CalendarData<'_> {
     /// Whether this calendar draws `entry`, as far as its booking decides ([`Directory::shows`]).
     pub(crate) fn shows(&self, entry: &CalendarEntry) -> bool {
         self.directory.shows(entry.link, self.booking)
+    }
+
+    /// Whether `entry` can be moved and resized here: on a booking's page only the booking's own, which the link says, can;
+    /// the others are drawn behind them ([`block::Look::behind`]).
+    pub(crate) fn is_own(&self, entry: &CalendarEntry) -> bool {
+        self.booking
+            .is_none_or(|booking| entry.link == EntryLink::Booking(booking))
     }
 
     /// Whether the filter hides `studio`.
@@ -95,6 +119,8 @@ pub(crate) enum CalendarAction {
 /// What the calendar reports each frame.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct CalendarOutput {
+    /// Whose entries it showed: which of the app's calendars was drawn.
+    pub(crate) scope: Scope,
     /// The time the shown days cover: the app watches its entries.
     pub(crate) range: TimeRange,
     /// What the user asked for in this frame, if anything.
@@ -118,11 +144,16 @@ pub(crate) fn show(
     let picker_open = egui::Popup::is_any_open(ui.ctx());
     let covered = picker_open || !shortcuts;
     ui.input(|input| state.press.note(input, covered));
-    let mut action = toolbar::show(ui, state.view, today, can_add).and_then(|clicked| state.apply(clicked, today));
+    let booking = scope.booking();
+    let clicked = match booking {
+        Some(id) => toolbar::show_zoom(ui, booking_day::note(id, data.directory).as_deref()),
+        None => toolbar::show(ui, state.view, today, can_add),
+    };
+    let mut action = clicked.and_then(|clicked| state.apply(clicked, today));
     let dragging = state.press.drag().is_some();
     if !covered && !dragging && !ui.ctx().text_edit_focused() {
         let focused = ui.ctx().memory(|memory| memory.focused().is_some());
-        let pressed = ui.input_mut(|input| keys::pressed(input, can_add, focused));
+        let pressed = ui.input_mut(|input| keys::pressed(input, can_add, focused, booking.is_none()));
         action = action.or_else(|| pressed.and_then(|pressed| state.apply(pressed, today)));
     }
     let hidden = filtered_studios(ui, state, scope, data);
@@ -138,7 +169,7 @@ pub(crate) fn show(
         None
     };
     let data = filtered.as_ref().unwrap_or(data);
-    state.note_shown(scope);
+    state.note_shown(scope, booking_day::top_hour(booking, data.directory));
     let screen = ui.available_rect_before_wrap();
     // `rect_contains_pointer`, not a position test: a sheet or dialog over the calendar takes the pointer.
     let pointer = (!dragging && ui.rect_contains_pointer(screen))
@@ -156,21 +187,21 @@ pub(crate) fn show(
     }
     // In every mode: the now line moves, and at midnight "today" changes.
     ui.ctx().request_repaint_after(until_next_minute(now));
-    // The Overview's grid and the studio pages' keep their own scroll memory, as each has its own state: the scroll
+    // The Overview's grid, the studio pages' and the bookings' pages' keep their own scroll memory, as each has its own state: the scroll
     // area bounds an offset by the content it drew last, and this state's last heights are about its own page.
-    let on_studio_page = matches!(scope, Scope::Studio(_));
+    let page = std::mem::discriminant(&scope);
     if state.view.mode == CalendarMode::Month {
         return show_month(ui, state, scope, data, (today, picker_open), hint.as_deref(), action);
     }
     let columns = grid::columns(scope, state.view, data);
-    let studio_headers = scope == Scope::Combined && state.view.mode == CalendarMode::Day;
+    let studio_headers = !matches!(scope, Scope::Studio(_)) && state.view.mode == CalendarMode::Day;
     let min_column = if studio_headers { MIN_STUDIO_COLUMN } else { 0.0 };
     let viewport = screen.size();
     let geometry = Geometry::new(viewport, columns.len(), min_column, state.span);
     let body = grid::body_height(viewport.y);
     let scroll_to = state.scroll_offset(ui.ctx(), &geometry, body);
     let shown = ui
-        .push_id(on_studio_page, |ui| {
+        .push_id(page, |ui| {
             grid::show(
                 ui,
                 &Grid {
@@ -195,6 +226,7 @@ pub(crate) fn show(
         action = shown.action.or(action);
     }
     CalendarOutput {
+        scope,
         range: state.view.range(),
         action,
     }
@@ -231,7 +263,7 @@ fn show_month(
     // change of the month, the mode or the scope, which show the month from its top.
     let to_top = state.scroll.take().is_some();
     let studio = match scope {
-        Scope::Combined => None,
+        Scope::Combined | Scope::Booking(_) => None,
         Scope::Studio(id) => Some(id),
     };
     let shown = month::show(
@@ -256,6 +288,7 @@ fn show_month(
         state.view.set_mode(CalendarMode::Day);
     }
     CalendarOutput {
+        scope,
         range: state.view.range(),
         action: shown.clicked.map(CalendarAction::OpenEntry).or(action),
     }

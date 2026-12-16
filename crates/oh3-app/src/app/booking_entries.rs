@@ -8,10 +8,6 @@ use oh3_core::{BookingId, CalendarEntry, EntryLink};
 /// An entry's link decides, never the list that holds it: an edit that changes the link is shown at once in the lists
 /// the entry is in already, and they follow only with the worker's answer. Of an entry in both lists the one in
 /// `entries` counts, also when that one is no longer linked to `booking`.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the booking's page, which draws them, follows")
-)]
 pub(crate) fn entries_linked_to<'a>(
     booking: BookingId,
     entries: &'a [CalendarEntry],
@@ -28,6 +24,21 @@ pub(crate) fn entries_linked_to<'a>(
         .collect();
     linked.sort_by_key(|entry| (entry.time.start(), entry.id));
     linked
+}
+
+/// What the day view on the page of `booking` draws: its own entries ([`entries_linked_to`]) and all others of the watched
+/// ranges, each once, ordered by start then id.
+pub(crate) fn around_booking(
+    booking: BookingId,
+    entries: &[CalendarEntry],
+    booking_entries: &[CalendarEntry],
+) -> Vec<CalendarEntry> {
+    let own = entries_linked_to(booking, entries, booking_entries);
+    let others = entries.iter().filter(|entry| entry.link != EntryLink::Booking(booking));
+    let mut all: Vec<CalendarEntry> = own.into_iter().chain(others).cloned().collect();
+    // As in the other calendars: the Tab key goes down a column.
+    all.sort_by_key(|entry| (entry.time.start(), entry.id));
+    all
 }
 
 #[cfg(test)]
@@ -79,5 +90,25 @@ mod tests {
         let found = entries_linked_to(BOOKING, entries, booking_entries);
 
         assert_eq!(found, expected.iter().collect::<Vec<_>>());
+    }
+
+    #[rstest::rstest]
+    #[case::by_start_then_id_whosever_they_are(
+        &[entry(1, 9, ALONE), entry(5, 10, ALONE), entry(2, 10, LINKED)],
+        &[entry(2, 10, LINKED), entry(3, 8, LINKED), entry(6, 10, LINKED)],
+        &[entry(3, 8, LINKED), entry(1, 9, ALONE), entry(2, 10, LINKED), entry(5, 10, ALONE), entry(6, 10, LINKED)],
+    )]
+    #[case::of_another_booking(
+        &[entry(1, 9, EntryLink::Booking(BookingId(Uuid::from_u128(2))))],
+        &[],
+        &[entry(1, 9, EntryLink::Booking(BookingId(Uuid::from_u128(2))))],
+    )]
+    #[case::taken_out_with_the_bookings_list_still_old(&[entry(1, 9, ALONE)], &[entry(1, 9, LINKED)], &[entry(1, 9, ALONE)])]
+    fn around_a_booking_is_every_entry_once(
+        #[case] entries: &[CalendarEntry],
+        #[case] booking_entries: &[CalendarEntry],
+        #[case] expected: &[CalendarEntry],
+    ) {
+        assert_eq!(around_booking(BOOKING, entries, booking_entries), expected);
     }
 }

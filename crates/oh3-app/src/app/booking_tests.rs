@@ -85,11 +85,15 @@ fn watch(booking: Option<u128>) -> Watch {
     }
 }
 
-/// The app watching 2026-03-30 and booking 1, which the worker answered with `entries` and `booking_entries`. The
-/// commands so far are drained.
+/// The app on the page of booking 1, so watching 2026-03-30 and the booking, which the worker answered with `entries` and
+/// `booking_entries`. The commands so far are drained.
 fn watching(entries: &[CalendarEntry], booking_entries: &[CalendarEntry]) -> (Harness<'static, OH3App>, FakeWorker) {
     let (mut harness, worker) = app();
-    harness.state_mut().watch(watch(Some(1)));
+    worker.emit(StoreEvent::Bookings(vec![booking(1, BookingStatus::Confirmed)]));
+    harness.run();
+    harness.state_mut().go(oh3_core::Page::Booking(booking_id(1)));
+    harness.run();
+    assert_eq!(harness.state().watch, watch(Some(1)), "setup");
     worker.emit(StoreEvent::Entries(watch(Some(1)), entries.to_vec()));
     worker.emit(StoreEvent::BookingEntries(booking_id(1), booking_entries.to_vec()));
     harness.run();
