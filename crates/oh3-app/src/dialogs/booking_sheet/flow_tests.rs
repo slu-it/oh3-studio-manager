@@ -64,7 +64,7 @@ pub(super) fn titled(n: u128, studio: u128, title: &str, name: &str) -> Booking 
 }
 
 #[test]
-fn saving_a_new_booking_sends_add_with_the_checked_values_and_closes_the_sheet() {
+fn saving_a_new_booking_sends_the_checked_values_and_waits_for_the_answer() {
     let mut harness = new_sheet("de", new_draft());
     type_into(&mut harness, "Titel", "  Shooting  ");
     type_into(&mut harness, "Name", "Anna");
@@ -78,11 +78,11 @@ fn saving_a_new_booking_sends_add_with_the_checked_values_and_closes_the_sheet()
         ..raw("Shooting", "Anna")
     };
     assert_eq!(sent(&harness), [save_of(1, None, checked(&expected))]);
-    assert!(!is_open(&harness), "still open");
+    assert!(is_open(&harness), "closed before the answer");
 }
 
 #[test]
-fn saving_a_changed_edit_sends_update_for_that_booking_with_the_new_values() {
+fn saving_a_changed_edit_sends_the_new_values_for_that_booking_and_waits_for_the_answer() {
     let stored = titled(7, 1, "Shooting", "");
     let mut harness = edit_sheet(&stored, Vec::new());
     pick(&mut harness, "Studio", "B");
@@ -94,7 +94,7 @@ fn saving_a_changed_edit_sends_update_for_that_booking_with_the_new_values() {
     expected.studio = Some(id(2));
     expected.details.title = "Shooting neu".to_owned();
     assert_eq!(sent(&harness), [save_of(1, Some(stored.id), checked(&expected))]);
-    assert!(!is_open(&harness));
+    assert!(is_open(&harness), "closed before the answer");
 }
 
 #[test]

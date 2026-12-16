@@ -25,7 +25,7 @@ use self::booking_sheet::SaveRequest;
 use jiff::civil::Date;
 use oh3_core::{Booking, BookingDraft, BookingType, Studio, TimeRange};
 
-use crate::store::{CountOf, SaveId, StoreCommand};
+use crate::store::{CountOf, Failure, SaveId, StoreCommand};
 
 /// What the user did with a modal this frame.
 #[derive(Debug, PartialEq)]
@@ -116,6 +116,29 @@ impl Dialogs {
         self.booking_sheet = Some(booking_sheet::BookingSheet::new(editing, stored, draft, self.openings));
     }
 
+    /// The worker's answer to the booking save `save`.
+    /// The sheet that waits for it closes on success and shows the failure otherwise; an answer to any other attempt
+    /// (an earlier one, or of a sheet that is gone) changes nothing.
+    pub(crate) fn booking_saved(&mut self, save: SaveId, result: Result<(), Failure>) {
+        let Some(sheet) = &mut self.booking_sheet else {
+            return;
+        };
+        if sheet.saving_id() != Some(save) {
+            return;
+        }
+        match result {
+            Ok(()) => self.booking_sheet = None,
+            Err(failure) => sheet.failed(failure),
+        }
+    }
+
+    /// The booking save that waits for its answer, if any.
+    pub(crate) fn pending_save(&self) -> Option<SaveId> {
+        self.booking_sheet
+            .as_ref()
+            .and_then(booking_sheet::BookingSheet::saving_id)
+    }
+
     /// The day the open booking sheet is on: the app watches its bookings for the overlap warning.
     pub(crate) fn sheet_day(&self) -> Option<TimeRange> {
         self.booking_sheet.as_ref().map(booking_sheet::BookingSheet::day)
@@ -190,14 +213,14 @@ impl Dialogs {
                 if let Some(command) = command {
                     send(command);
                 }
-            }
-            if let Some(SaveRequest { editing, booking }) = save {
+            } else if let Some(SaveRequest { editing, booking }) = save {
+                // The sheet stays open and locked until the worker answers this attempt.
                 self.saves += 1;
-                send(StoreCommand::SaveBooking {
-                    save: SaveId(self.saves),
-                    editing,
-                    booking,
-                });
+                let save = SaveId(self.saves);
+                sheet.start_saving(save, ctx.input(|input| input.time));
+                // A dropdown or the month picker is a popup of its own: it would stay usable over the locked sheet.
+                egui::Popup::close_all(ctx);
+                send(StoreCommand::SaveBooking { save, editing, booking });
             }
             if let Some(request) = request {
                 self.ask_delete_booking(request);

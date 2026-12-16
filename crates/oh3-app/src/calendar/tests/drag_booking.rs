@@ -162,8 +162,13 @@ fn a_drop_before_the_worker_sent_the_lists_after_a_save_keeps_what_the_sheet_cha
         time: range(TODAY, "13:30", "15:30"),
         details: edited,
     };
+    let commands: Vec<_> = worker
+        .commands()
+        .into_iter()
+        .filter(|command| !matches!(command, StoreCommand::Watch(_)))
+        .collect();
     assert_eq!(
-        worker.commands(),
+        commands,
         [StoreCommand::UpdateBooking(shooting().id, Box::new(expected))]
     );
 }
@@ -411,4 +416,79 @@ fn the_cursor_tells_what_a_drag_does_wherever_it_goes(#[case] press: &str, #[cas
     press_and_move(&mut harness, from, to);
 
     assert_eq!(cursor(&harness), expected);
+}
+
+/// The app with [`shooting`]'s edit sheet open, " im Freien" typed in the title and Save pressed: the calendar shows the
+/// edit while the save waits. The commands so far are drained.
+fn saving_an_edit() -> (Harness<'static, OH3App>, FakeWorker) {
+    let (mut harness, worker) = app_showing(vec![shooting()]);
+    content_buttons(&harness, "Shooting, 10:00–12:00, B, Event")[0].click();
+    harness.run();
+    let title = harness.get_by_role_and_label(Role::TextInput, "Titel");
+    title.focus();
+    title.type_text(" im Freien");
+    harness.run();
+    click(&mut harness, "Speichern");
+    worker.commands();
+    assert_eq!(
+        harness.state().bookings()[0].details.title(),
+        "Shooting im Freien",
+        "setup"
+    );
+    (harness, worker)
+}
+
+fn refused() -> crate::store::Failure {
+    crate::store::Failure::new(crate::store::FailureKind::Save, "database is locked")
+}
+
+#[test]
+fn an_edit_the_worker_never_answered_is_taken_back_when_the_worker_is_gone() {
+    let (mut harness, worker) = saving_an_edit();
+
+    drop(worker);
+    harness.run();
+    click(&mut harness, "Abbrechen");
+
+    assert_eq!(harness.state().bookings(), [shooting()]);
+}
+
+#[test]
+fn a_refused_edit_is_taken_back_even_when_no_list_follows() {
+    let (mut harness, worker) = saving_an_edit();
+
+    worker.emit(StoreEvent::BookingSaved(crate::store::SaveId(1), Err(refused())));
+    worker.emit(StoreEvent::Failed(crate::store::Failure::new(
+        crate::store::FailureKind::Load,
+        "cannot read",
+    )));
+    harness.run();
+    click(&mut harness, "Abbrechen");
+
+    assert_eq!(harness.state().bookings(), [shooting()]);
+}
+
+#[test]
+fn a_confirmed_edit_stays_shown_until_the_list_comes() {
+    let (mut harness, worker) = saving_an_edit();
+
+    worker.emit(StoreEvent::BookingSaved(crate::store::SaveId(1), Ok(())));
+    harness.run();
+
+    assert_eq!(harness.state().bookings()[0].details.title(), "Shooting im Freien");
+}
+
+#[test]
+fn a_refused_edit_of_a_booking_that_left_the_list_brings_nothing_back() {
+    let (mut harness, worker) = saving_an_edit();
+
+    let with_sheet_day = Watch {
+        sheet_day: Some(oh3_core::day_range(TODAY)),
+        ..week_watch()
+    };
+    answer(&mut harness, &worker, with_sheet_day, Vec::new());
+    worker.emit(StoreEvent::BookingSaved(crate::store::SaveId(1), Err(refused())));
+    harness.run();
+
+    assert_eq!(harness.state().bookings(), []);
 }

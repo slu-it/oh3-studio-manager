@@ -267,14 +267,13 @@ fn a_click_on_a_month_chip_opens_the_edit_sheet_of_that_booking() {
 }
 
 #[test]
-fn saving_a_new_booking_sends_it_to_the_worker() {
+fn saving_a_new_booking_sends_it_to_the_worker_and_keeps_the_sheet_until_the_answer() {
     let (mut harness, worker) = app();
     click(&mut harness, "Neuer Termin");
     let _ = worker.commands();
 
     click(&mut harness, "Speichern");
 
-    // Closing the sheet stops watching its day, which is the second command.
     let commands = worker.commands();
     let [
         StoreCommand::SaveBooking {
@@ -282,12 +281,10 @@ fn saving_a_new_booking_sends_it_to_the_worker() {
             booking: new,
             ..
         },
-        StoreCommand::Watch(closed),
     ] = &commands[..]
     else {
         panic!("{commands:?}")
     };
-    assert_eq!(*closed, week_watch());
     let NewBooking { studio, time, .. } = &**new;
     assert_eq!(*studio, id(1));
     assert_eq!(
@@ -298,6 +295,11 @@ fn saving_a_new_booking_sends_it_to_the_worker() {
         )
         .unwrap()
     );
+    assert!(harness.state_mut().dialogs_mut().is_open(), "closed before the answer");
+    // Closing the sheet stops watching its day.
+    worker.emit(StoreEvent::BookingSaved(crate::store::SaveId(1), Ok(())));
+    harness.run();
+    assert_eq!(worker.commands(), [StoreCommand::Watch(week_watch())]);
     assert!(!harness.state_mut().dialogs_mut().is_open(), "sheet still open");
 }
 

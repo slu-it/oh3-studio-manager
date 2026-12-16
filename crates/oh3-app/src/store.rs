@@ -162,10 +162,6 @@ impl Store {
     /// Whether the worker is known to be gone: a command could not be queued, or `try_events` found the event channel
     /// disconnected (after the events it had left) because the worker ended. Never blocks. A worker that stopped is
     /// seen by the next call of either.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the app asks it from the next commit on; only tests use it now")
-    )]
     pub(crate) fn worker_gone(&self) -> bool {
         self.gone.get()
     }

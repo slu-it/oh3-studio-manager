@@ -3,6 +3,7 @@
 
 mod app;
 mod blocks;
+mod booking_save;
 mod booking_sheet;
 mod drag;
 mod drag_booking;

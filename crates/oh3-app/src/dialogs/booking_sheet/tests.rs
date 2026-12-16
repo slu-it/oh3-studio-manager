@@ -10,7 +10,7 @@ use crate::test_support::{coloured, id, kind, save_is_disabled, type_id};
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
-use jiff::civil::date;
+use jiff::civil::{Date, date};
 use oh3_core::{Booking, BookingDetails, RawDetails, StudioColor, at};
 
 pub(super) const DAY: Date = date(2026, 12, 14);

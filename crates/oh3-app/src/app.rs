@@ -10,9 +10,12 @@ use crate::dialogs::{Dialogs, Known};
 use crate::pages::PageContext;
 use crate::settings::{self, Settings};
 use crate::startup::Startup;
-use crate::store::{CountOf, Failure, Store, StoreCommand, Watch};
+use crate::store::{CountOf, Failure, SaveId, Store, StoreCommand, Watch};
 use crate::widgets::banner;
 use crate::{pages, sidebar, style};
+
+/// How often the window looks again while a save waits, to notice a worker that ended without a word.
+const SAVE_POLL: std::time::Duration = std::time::Duration::from_secs(1);
 
 /// The application: holds the storage worker's handle and the studios, booking types and bookings it last confirmed,
 /// and draws the main window.
@@ -27,6 +30,8 @@ pub(crate) struct OH3App {
     bookings: Vec<Booking>,
     /// The time ranges the views asked for.
     watch: Watch,
+    /// The booking the sheet's pending edit replaced in the list, for putting it back if the save fails.
+    unsaved: Option<(SaveId, Booking)>,
     /// The last booking count the worker reported, and what it counted.
     booking_count: Option<(CountOf, u64)>,
     /// The last failure the storage worker reported, shown in the error banner until dismissed.
@@ -100,6 +105,7 @@ impl OH3App {
             booking_types: Vec::new(),
             bookings: Vec::new(),
             watch: Watch::default(),
+            unsaved: None,
             booking_count: None,
             last_error: None,
             dialogs: Dialogs::default(),
@@ -247,6 +253,7 @@ impl OH3App {
 
     /// Draws the open sheet or dialog over the window and sends what the user confirmed.
     fn show_dialogs(&mut self, ctx: &egui::Context) {
+        self.fail_save_of_a_gone_worker();
         if self.dialogs.counting() {
             self.booking_count = None;
         }
@@ -261,16 +268,11 @@ impl OH3App {
             commands.push(command);
         });
         for command in commands {
-            if let StoreCommand::UpdateBooking(id, update)
-            | StoreCommand::SaveBooking {
-                editing: Some(id),
-                booking: update,
-                ..
-            } = &command
-            {
-                self.show_update(*id, update);
-            }
-            self.send(command);
+            self.send_from_dialogs(command);
+        }
+        if self.dialogs.pending_save().is_some() {
+            // A worker that panics calls no `notify`, so nothing would wake the window to see it is gone.
+            ctx.request_repaint_after(SAVE_POLL);
         }
         self.watch_sheet_day();
     }

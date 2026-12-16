@@ -110,6 +110,10 @@ error_too_long = { de = "Höchstens %{max} Zeichen", en = "At most %{max} charac
 error_phone = { de = "Nur Ziffern, Leerzeichen und + - / ( )", en = "Only digits, spaces and + - / ( )" }
 error_email = { de = "Bitte eine E-Mail-Adresse wie name@beispiel.de eingeben", en = "Please enter an email address like name@example.com" }
 error_people = { de = "Eine ganze Zahl von 1 bis 999", en = "A whole number from 1 to 999" }
+# Above the buttons while the worker has not yet answered a save for half a second.
+saving = { de = "Wird gespeichert …", en = "Saving …" }
+# Above the buttons when the save failed; the technical text follows below it.
+save_failed = { de = "Der Termin konnte nicht gespeichert werden.", en = "The booking could not be saved." }
 # The warning above the buttons while another booking of the studio shares time with this one.
 overlap = { de = "Überschneidet sich mit:", en = "Overlaps with:" }
 delete_title = { de = "Termin löschen?", en = "Delete booking?" }

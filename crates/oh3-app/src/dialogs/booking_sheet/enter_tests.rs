@@ -37,7 +37,7 @@ fn enter_in_a_single_line_field_saves_a_valid_sheet(#[case] field: &str) {
     press(&mut harness, egui::Key::Enter);
 
     assert_eq!(sent(&harness), [save_of(1, None, checked(&new_draft()))]);
-    assert!(!is_open(&harness));
+    assert!(is_open(&harness), "closed before the answer");
 }
 
 #[test]

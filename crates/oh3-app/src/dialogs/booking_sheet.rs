@@ -17,6 +17,9 @@ mod ids;
 #[cfg(test)]
 mod layout_tests;
 mod logic;
+mod saving;
+#[cfg(test)]
+mod saving_tests;
 #[cfg(test)]
 mod stored_time_tests;
 #[cfg(test)]
@@ -28,12 +31,14 @@ use egui::accesskit::Role;
 use egui::{Context, Id, Modal, RichText, TextEdit, Ui, WidgetInfo, vec2};
 use std::collections::HashSet;
 
-use jiff::civil::Date;
 use oh3_core::{BookingDraft, BookingId, DetailErrors, DraftErrors, NewBooking, Quarter, TimeRange, day_range};
 use rust_i18n::t;
 
 use self::ids::{Field, Ids, Line};
+pub(super) use self::logic::DeleteRequest;
 use self::logic::{Outcome, end_after_moving_start, outcome, overlap_line, overlaps};
+pub(super) use self::saving::SaveRequest;
+use self::saving::SaveState;
 use super::buttons::{Choice, Look, button_row_with};
 use super::enter::{enter_pressed, enter_saves};
 use super::sheet::{PADDING, WIDTH, WINDOW_GAP};
@@ -46,15 +51,6 @@ use crate::widgets::month_picker;
 const PEOPLE_WIDTH: f32 = 120.0;
 /// Least height the fields' scroll area keeps in a short window.
 const MIN_FIELDS_HEIGHT: f32 = 3.0 * MIN_TOUCH;
-
-/// What Delete asks the dialogs to confirm: the booking as it was when the sheet opened.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct DeleteRequest {
-    pub(super) id: BookingId,
-    /// The title, else the customer's name, else the time range.
-    pub(super) label: String,
-    pub(super) date: Date,
-}
 
 /// An open booking sheet.
 #[derive(Debug)]
@@ -84,13 +80,8 @@ pub(super) struct BookingSheet {
     delete: Option<DeleteRequest>,
     /// What Save asked for since the last call to [`BookingSheet::take_save`].
     save: Option<SaveRequest>,
-}
-
-/// The booking Save asks the dialogs to send: the one being edited, if any, and its checked values.
-#[derive(Debug)]
-pub(super) struct SaveRequest {
-    pub(super) editing: Option<BookingId>,
-    pub(super) booking: Box<NewBooking>,
+    /// The save the sheet waits for, its failure and the focus around them.
+    saving: SaveState,
 }
 
 impl BookingSheet {
@@ -121,17 +112,13 @@ impl BookingSheet {
             footer_height: None,
             delete: None,
             save: None,
+            saving: SaveState::default(),
         }
     }
 
     /// The day the draft is on, whose bookings the sheet's overlap warning needs.
     pub(super) fn day(&self) -> TimeRange {
         day_range(self.draft.date)
-    }
-
-    /// The save Save (or Enter) asked for since the last call, if any.
-    pub(super) fn take_save(&mut self) -> Option<SaveRequest> {
-        self.save.take()
     }
 
     /// The delete request Delete made since the last call, if any.
@@ -144,25 +131,41 @@ impl BookingSheet {
     pub(super) fn show(&mut self, ctx: &Context, known: &Known<'_>, blocked: bool) -> Step {
         let width = WIDTH.min(ctx.content_rect().width() - 2.0 * WINDOW_GAP);
         let frame = egui::Frame::popup(&ctx.global_style()).inner_margin(PADDING);
+        let fresh = self.saving.take_fresh();
         let mut step = Step::Open;
         let response = Modal::new(Id::unique("booking_sheet")).frame(frame).show(ctx, |ui| {
             ui.set_width(width - 2.0 * PADDING);
-            step = self.content(ui, known, blocked);
+            step = self.content(ui, known, (blocked, fresh));
         });
-        if step == Step::Open && super::escape_pressed(ctx, &response) {
+        // Escape does nothing while the save waits (the sheet cannot be left with the answer still to come), nor in the
+        // frame that first shows a failure (an Escape meant for the wait would close it unseen).
+        if step == Step::Open && !self.saving.locked() && !fresh && super::escape_pressed(ctx, &response) {
             step = Step::Close(None);
         }
         step
     }
 
-    fn content(&mut self, ui: &mut Ui, known: &Known<'_>, blocked: bool) -> Step {
+    /// `blocked`: a dialog is open above the sheet; `fresh`: this frame first shows a failure.
+    fn content(&mut self, ui: &mut Ui, known: &Known<'_>, (blocked, fresh): (bool, bool)) -> Step {
+        let now = ui.input(|input| input.time);
+        // The lock shows only when the answer is slow: a save that takes milliseconds must not flash the sheet dim.
+        if self.saving.locked() && !self.saving.slow(now) {
+            ui.visuals_mut().disabled_alpha = 1.0;
+        }
+        if let Some(id) = self.saving.take_refocus() {
+            ui.memory_mut(|memory| memory.request_focus(id));
+        }
         // Read before any widget runs: Enter in a field ends its focus within this frame.
         let focused = ui.memory(egui::Memory::focused);
         // A dropdown or the month picker is open: its click left nothing focused, but Enter is not for the sheet.
         let popup_open = egui::Popup::is_any_open(ui.ctx());
+        let locked = self.saving.locked();
         let opening = std::mem::take(&mut self.focus_pending);
         let reveal = self.reveal_pending;
         self.reveal_pending = self.footer_height.is_none();
+        // The footer grew for a failure: the area is shorter now, and the field that has the focus must not be left
+        // below its edge. Only then: a user who scrolls later is not pulled back.
+        let reveal_focus = self.saving.take_reveal().then_some(focused).flatten();
         let ids = Ids::new(self.opening);
         let title = if self.editing.is_some() {
             t!("booking.edit_title")
@@ -191,7 +194,12 @@ impl BookingSheet {
             .show(ui, |ui| {
                 // The area's limit is for its viewport: the content, the note's own area included, is as tall as it is.
                 ui.set_max_height(f32::INFINITY);
-                self.fields(ui, known, &ids, (opening, reveal));
+                // Always wrapped, so that the layout is the same before and while saving.
+                ui.add_enabled_ui(!locked, |ui| self.fields(ui, known, &ids, (opening, reveal)));
+                // The rect of last frame: the fields' layout does not depend on the area's height.
+                if let Some(last) = reveal_focus.and_then(|id| ui.ctx().read_response(id)) {
+                    ui.scroll_to_rect(last.rect, None);
+                }
             });
         if self
             .fields_height
@@ -204,33 +212,45 @@ impl BookingSheet {
         if !lines.is_empty() {
             fields::overlap_box(ui, &lines);
         }
+        self.status(ui);
         let outcome = self.outcome();
-        self.buttons(
+        let step = self.buttons(
             ui,
             (&outcome, shown.inner_rect.bottom()),
             enter_saves(
                 focused,
                 &ids.enter_fields(),
-                opening || blocked || popup_open,
+                opening || blocked || popup_open || locked || fresh,
                 ui.input(enter_pressed),
             ),
-        )
+        );
+        if self.save.is_some() {
+            self.saving.asked(focused);
+        }
+        step
     }
 
     /// The Delete, Cancel and Save buttons, and what Save or Enter does.
     /// `below` is the bottom of the fields, to measure the footer (the warning and the buttons) from.
     fn buttons(&mut self, ui: &mut Ui, (outcome, below): (&Outcome, f32), enter: bool) -> Step {
         ui.add_space(ui.spacing().item_spacing.y);
+        let locked = self.saving.locked();
         let delete = self
             .editing
-            .map(|_| Choice::new(t!("action.delete"), Look::Destructive));
-        let cancel = Choice::new(t!("action.cancel"), Look::Plain);
-        let save = Choice::new(t!("action.save"), Look::Emphasised).enabled(*outcome != Outcome::Invalid);
-        let (delete, cancel, save) = button_row_with(ui, delete.as_ref(), &cancel, &save);
+            .map(|_| Choice::new(t!("action.delete"), Look::Destructive).enabled(!locked));
+        let cancel = Choice::new(t!("action.cancel"), Look::Plain).enabled(!locked);
+        let save = Choice::new(t!("action.save"), Look::Emphasised).enabled(!locked && *outcome != Outcome::Invalid);
+        // A scope of its own with a fixed id: the failure text and "Saving …" above the row add widgets, which would
+        // move the buttons' automatic ids, and the focus remembered for after a failure names one of them.
+        let row = egui::UiBuilder::new().scope_id(Id::unique(("booking_buttons", self.opening)));
+        let (delete, cancel, save) = ui
+            .scope_builder(row, |ui| button_row_with(ui, delete.as_ref(), &cancel, &save))
+            .inner;
         // The next frame leaves this much room below the fields.
         let footer = save.rect.bottom() - below;
         if self.footer_height.is_none_or(|last| (last - footer).abs() > 0.5) {
             self.footer_height = Some(footer);
+            self.saving.footer_changed();
             ui.ctx().request_repaint();
         }
         if cancel.clicked() {
@@ -257,22 +277,8 @@ impl BookingSheet {
                     editing: self.editing,
                     booking: booking.clone(),
                 });
-                Step::Close(None)
+                Step::Open
             }
-        }
-    }
-
-    fn delete_request(&self, id: BookingId) -> DeleteRequest {
-        let details = &self.initial.details;
-        let label = [&details.title, &details.customer_name]
-            .into_iter()
-            .find(|text| !text.is_empty())
-            .cloned()
-            .unwrap_or_else(|| format::time_span(self.initial.start.minutes(), self.initial.end.minutes()));
-        DeleteRequest {
-            id,
-            label,
-            date: self.initial.date,
         }
     }
 

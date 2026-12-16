@@ -195,6 +195,22 @@ pub(super) fn overlap_box(ui: &mut Ui, lines: &[String]) {
         });
 }
 
+/// The line shown while a save has waited long: "Saving …".
+pub(super) fn saving_line(ui: &mut Ui) {
+    ui.label(RichText::new(t!("booking.saving")).weak());
+}
+
+/// The failure of a save, above the buttons: the warning icon and the message in the destructive colour, below it the
+/// technical text in small type on one row, cut with "…".
+pub(super) fn save_failure(ui: &mut Ui, detail: &str) {
+    let color = destructive(ui.visuals());
+    ui.horizontal(|ui| {
+        ui.label(RichText::new(WARNING).color(color));
+        ui.label(RichText::new(t!("booking.save_failed")).color(color));
+    });
+    ui.add(egui::Label::new(RichText::new(detail).small().color(color)).truncate());
+}
+
 /// The error text of a details field.
 pub(super) fn field_error(error: FieldError) -> String {
     match error {

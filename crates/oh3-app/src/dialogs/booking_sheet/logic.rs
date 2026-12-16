@@ -5,6 +5,7 @@ use jiff::civil::Date;
 use oh3_core::{Booking, BookingDraft, BookingId, DraftErrors, NewBooking, Quarter, TimeRange, overlapping};
 use rust_i18n::t;
 
+use super::BookingSheet;
 use crate::calendar::{block, format};
 
 /// What pressing Save (or Enter) does.
@@ -65,4 +66,29 @@ pub(super) fn overlap_line(booking: &Booking, day: Date) -> String {
     let (start, end) = oh3_core::clip_to_day(&booking.time, day).unwrap_or((0, 0));
     let text = block::main_text(&booking.details).map_or_else(|| t!("calendar.booking").into_owned(), str::to_owned);
     format!("{} {text}", format::time_span(start, end))
+}
+
+/// What Delete asks the dialogs to confirm: the booking as it was when the sheet opened.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(in crate::dialogs) struct DeleteRequest {
+    pub(in crate::dialogs) id: BookingId,
+    /// The title, else the customer's name, else the time range.
+    pub(in crate::dialogs) label: String,
+    pub(in crate::dialogs) date: Date,
+}
+
+impl BookingSheet {
+    pub(super) fn delete_request(&self, id: BookingId) -> DeleteRequest {
+        let details = &self.initial.details;
+        let label = [&details.title, &details.customer_name]
+            .into_iter()
+            .find(|text| !text.is_empty())
+            .cloned()
+            .unwrap_or_else(|| format::time_span(self.initial.start.minutes(), self.initial.end.minutes()));
+        DeleteRequest {
+            id,
+            label,
+            date: self.initial.date,
+        }
+    }
 }
