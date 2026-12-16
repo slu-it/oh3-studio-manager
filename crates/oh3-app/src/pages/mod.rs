@@ -11,6 +11,7 @@ use jiff::Timestamp;
 use oh3_core::{CalendarEntry, EntryType, EntryTypeId, Navigation, Page, Studio, StudioId};
 
 use crate::app::calendar_wiring::Calendars;
+use crate::app::directory::Directory;
 use crate::calendar::{self, CalendarData, CalendarOutput};
 use crate::dialogs::Dialogs;
 use crate::settings::Settings;
@@ -24,6 +25,8 @@ pub(crate) struct PageContext<'a> {
     pub(crate) entry_types: &'a [EntryType],
     /// The entries of the current watch.
     pub(crate) entries: &'a [CalendarEntry],
+    /// All customers and bookings, found by id.
+    pub(crate) directory: &'a Directory,
     /// Where the user is; a page changes it to open another.
     pub(crate) navigation: &'a mut Navigation,
     /// The display settings the Configuration page edits.
@@ -52,6 +55,7 @@ impl<'a> PageContext<'a> {
             studios: self.studios,
             entry_types: self.entry_types,
             entries: self.entries,
+            directory: self.directory,
             hidden: None,
         }
     }

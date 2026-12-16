@@ -29,6 +29,7 @@ use self::saving::{WaitingSheet as _, answer, pending};
 use jiff::civil::Date;
 use oh3_core::{CalendarEntry, EntryDraft, EntryType, Studio, TimeRange};
 
+use crate::app::directory::Directory;
 use crate::store::{CountOf, Failure, SaveId, SavedId, StoreCommand};
 
 /// What the user did with a modal this frame.
@@ -47,6 +48,9 @@ pub(crate) struct Known<'a> {
     pub(crate) studios: &'a [Studio],
     pub(crate) entry_types: &'a [EntryType],
     pub(crate) entries: &'a [CalendarEntry],
+    /// All customers and bookings, found by id.
+    #[expect(dead_code, reason = "the sheets' pickers, which read it, follow")]
+    pub(crate) directory: &'a Directory,
     pub(crate) today: Date,
 }
 

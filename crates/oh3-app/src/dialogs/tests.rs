@@ -75,6 +75,7 @@ pub(super) fn harness_with(
                     studios,
                     entry_types: types,
                     entries,
+                    directory: &Directory::default(),
                     today: jiff::civil::date(2026, 12, 14),
                 };
                 dialogs.show(ui.ctx(), *count, &known, |command| match command {

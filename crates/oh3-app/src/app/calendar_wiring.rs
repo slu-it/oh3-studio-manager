@@ -24,6 +24,12 @@ impl OH3App {
         &self.calendars.overview
     }
 
+    /// The entries of the watched booking.
+    #[cfg(test)]
+    pub(crate) fn booking_entries(&self) -> &[CalendarEntry] {
+        &self.booking_entries
+    }
+
     /// The calendar of the page that is open: the studio pages' on a studio's page, else the Overview's.
     #[cfg(test)]
     pub(crate) fn shown_calendar(&self) -> &State {
@@ -134,21 +140,28 @@ impl OH3App {
         self.send(StoreCommand::UpdateEntry(id, Box::new(update)));
     }
 
-    /// Shows the entry `id` as `update` makes it before the worker has answered, in the order the worker sends: what
-    /// is done to it next builds on that. The worker's next list replaces this optimistic one (the old values, after a
-    /// failure).
+    /// Shows the entry `id` as `update` makes it before the worker has answered, in every list that has it and in the
+    /// order the worker sends: what is done to it next builds on that. The worker's next lists replace these optimistic
+    /// ones (the old values, after a failure).
     pub(super) fn show_update(&mut self, id: EntryId, update: &NewEntry) {
-        for entry in self.entries.iter_mut().filter(|entry| entry.id == id) {
-            *entry = CalendarEntry {
-                id,
-                studio: update.studio,
-                kind: update.kind,
-                time: update.time,
-                link: update.link,
-                details: update.details.clone(),
-            };
+        self.show_entry(&CalendarEntry {
+            id,
+            studio: update.studio,
+            kind: update.kind,
+            time: update.time,
+            link: update.link,
+            details: update.details.clone(),
+        });
+    }
+
+    /// Puts `entry` in the place of the one with its id in each list that has one; a list without it stays as it is.
+    pub(super) fn show_entry(&mut self, entry: &CalendarEntry) {
+        for entries in [&mut self.entries, &mut self.booking_entries] {
+            if let Some(shown) = entries.iter_mut().find(|shown| shown.id == entry.id) {
+                shown.clone_from(entry);
+                entries.sort_by_key(|entry| (entry.time.start(), entry.id));
+            }
         }
-        self.entries.sort_by_key(|entry| (entry.time.start(), entry.id));
     }
 
     /// The studio a new entry starts with: the column's (`clicked`), else the page's studio, else the first studio

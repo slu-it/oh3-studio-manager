@@ -29,6 +29,7 @@ use grid::{Geometry, Grid};
 use rust_i18n::t;
 use toolbar::ToolbarAction;
 
+use crate::app::directory::Directory;
 use crate::settings::CalendarSettings;
 use crate::style::{CALENDAR_HEADER_HEIGHT, DAY_EDGE, MIN_HOUR_HEIGHT, MIN_STUDIO_COLUMN};
 
@@ -50,6 +51,9 @@ pub(crate) struct CalendarData<'a> {
     pub(crate) entry_types: &'a [EntryType],
     /// The entries of the current watch.
     pub(crate) entries: &'a [CalendarEntry],
+    /// All customers and bookings, found by id: an entry names its own by id.
+    #[expect(dead_code, reason = "the blocks' texts and looks, which read it, follow")]
+    pub(crate) directory: &'a Directory,
     /// The studios the Overview's filter hides: no column and no entry of theirs is drawn. `None`: none.
     pub(crate) hidden: Option<&'a HashSet<StudioId>>,
 }

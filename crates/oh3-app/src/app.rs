@@ -1,10 +1,11 @@
 //! The main window.
 
 use jiff::Timestamp;
-use oh3_core::{CalendarEntry, EntryType, EntryTypeId, Language, Navigation, Studio, StudioId};
-use oh3_storage::StorageError;
+use oh3_core::{CalendarEntry, CustomerId, EntryType, EntryTypeId, Language, Navigation, Studio, StudioId};
+use oh3_storage::{StorageError, Upcoming};
 use rust_i18n::t;
 
+use self::directory::Directory;
 use crate::dialogs::{Dialogs, Known};
 use crate::pages::PageContext;
 use crate::settings::{self, Settings};
@@ -16,8 +17,8 @@ use crate::{pages, sidebar, style};
 /// How often the window looks again while a save waits, to notice a worker that ended without a word.
 const SAVE_POLL: std::time::Duration = std::time::Duration::from_secs(1);
 
-/// The application: holds the storage worker's handle and the studios, entry types and entries it last confirmed,
-/// and draws the main window.
+/// The application: holds the storage worker's handle and what it last confirmed (studios, entry types, customers,
+/// bookings and the watched entries), and draws the main window.
 #[derive(Debug)]
 pub(crate) struct OH3App {
     state: State,
@@ -25,14 +26,24 @@ pub(crate) struct OH3App {
     studios: Vec<Studio>,
     /// All entry types in the user's order, as the storage worker last reported them.
     entry_types: Vec<EntryType>,
-    /// The entries of the current watch, as the storage worker last reported them; empty until it has answered.
+    /// All customers and bookings, as the storage worker last reported them, found by id.
+    directory: Directory,
+    /// The entries in the time ranges of the current watch, as the storage worker last reported them; empty until it has
+    /// answered. Whose entry it is, its link says, never the list that holds it: an edit that changes the link stays in
+    /// the lists the entry was in until the worker answers.
     entries: Vec<CalendarEntry>,
-    /// The time ranges the views asked for.
+    /// The entries of the watched booking, whatever its status; empty until the worker has answered. Apart from
+    /// `entries`, which the calendars draw: a cancelled booking's entries are only here. Whoever draws the watched
+    /// booking's entries takes them from both lists by their link (`booking_entries::entries_linked_to`).
+    booking_entries: Vec<CalendarEntry>,
+    /// The time ranges and the booking the views asked for.
     watch: Watch,
-    /// The entry the sheet's pending edit replaced in the list, for putting it back if the save fails.
+    /// The entry the sheet's pending edit replaced in the lists, for putting it back if the save fails.
     unsaved: Option<(SaveId, CalendarEntry)>,
     /// The last entry count the worker reported, and what it counted.
     entry_count: Option<(CountOf, u64)>,
+    /// What the customer last checked still has from today on, for the delete dialog.
+    customer_upcoming: Option<(CustomerId, Upcoming)>,
     /// The last failure the storage worker reported, shown in the error banner until dismissed.
     last_error: Option<Failure>,
     /// The open sheet and confirmation dialog.
@@ -102,10 +113,13 @@ impl OH3App {
             state,
             studios: Vec::new(),
             entry_types: Vec::new(),
+            directory: Directory::default(),
             entries: Vec::new(),
+            booking_entries: Vec::new(),
             watch: Watch::default(),
             unsaved: None,
             entry_count: None,
+            customer_upcoming: None,
             last_error: None,
             dialogs: Dialogs::default(),
             navigation: Navigation::default(),
@@ -148,12 +162,15 @@ impl OH3App {
 
     /// Asks for the entries in `watch`. A different watch than the current one is sent to the worker; a new calendar
     /// range clears the entries (none is confirmed for it yet), while another sheet day alone keeps them until the
-    /// answer arrives (the calendar behind the sheet stays as it was). The same watch does nothing, so views call
-    /// this every frame.
+    /// answer arrives (the calendar behind the sheet stays as it was). Another booking clears only the booking's
+    /// entries. The same watch does nothing, so views call this every frame.
     pub(crate) fn watch(&mut self, watch: Watch) {
         if watch != self.watch {
             if watch.calendar != self.watch.calendar {
                 self.entries.clear();
+            }
+            if watch.booking != self.watch.booking {
+                self.booking_entries.clear();
             }
             self.watch = watch;
             self.send(StoreCommand::Watch(watch));
@@ -202,6 +219,7 @@ impl OH3App {
                             studios: &self.studios,
                             entry_types: &self.entry_types,
                             entries: &self.entries,
+                            directory: &self.directory,
                             navigation: &mut self.navigation,
                             settings: &mut self.settings,
                             dialogs: &mut self.dialogs,
@@ -261,6 +279,7 @@ impl OH3App {
             studios: &self.studios,
             entry_types: &self.entry_types,
             entries: &self.entries,
+            directory: &self.directory,
             today: oh3_core::local((self.clock)()).0,
         };
         self.dialogs.show(ctx, self.entry_count, &known, |command| {
@@ -327,9 +346,13 @@ fn show_startup_error(ui: &mut egui::Ui, err: &StorageError) {
     });
 }
 
+mod booking_entries;
 pub(crate) mod calendar_wiring;
+pub(crate) mod directory;
 mod store_events;
 
+#[cfg(test)]
+mod booking_tests;
 #[cfg(test)]
 mod entry_tests;
 #[cfg(test)]

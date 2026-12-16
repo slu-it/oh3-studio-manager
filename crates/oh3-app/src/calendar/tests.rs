@@ -4,6 +4,7 @@
 mod app;
 mod blocks;
 mod drag;
+mod drag_booking;
 mod drag_cancel;
 mod drag_entry;
 mod drag_press;
@@ -160,6 +161,7 @@ impl Fixture {
                         studios: &fixture.studios,
                         entry_types: &fixture.types,
                         entries: &fixture.entries,
+                        directory: &crate::app::directory::Directory::default(),
                         hidden: None,
                     };
                     if let Some(text) = &mut fixture.field {

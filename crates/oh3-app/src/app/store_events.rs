@@ -17,20 +17,25 @@ impl OH3App {
                     self.studios = studios;
                 }
                 StoreEvent::EntryTypes(types) => self.entry_types = types,
-                // An answer to an earlier watch (the user navigated on) is stale.
+                // An answer for earlier ranges (the user navigated on) is stale. One for these ranges counts even if the
+                // booking changed since: the worker sends no second one for that.
                 StoreEvent::Entries(watch, entries) => {
-                    if watch == self.watch {
+                    if watch.same_ranges(&self.watch) {
                         self.entries = entries;
                     }
                 }
                 StoreEvent::EntryCount(of, count) => self.entry_count = Some((of, count)),
                 // The sheet that sent the save shows its failure itself, so it is not the banner's.
                 StoreEvent::Saved(save, result) => self.saved(save, result),
-                // The app's state for these follows.
-                StoreEvent::Customers(_)
-                | StoreEvent::Bookings(_)
-                | StoreEvent::BookingEntries(..)
-                | StoreEvent::CustomerUpcoming(..) => {}
+                StoreEvent::Customers(customers) => self.directory.set_customers(customers),
+                StoreEvent::Bookings(bookings) => self.directory.set_bookings(bookings),
+                // Another booking's page was open when these were read.
+                StoreEvent::BookingEntries(booking, entries) => {
+                    if self.watch.booking == Some(booking) {
+                        self.booking_entries = entries;
+                    }
+                }
+                StoreEvent::CustomerUpcoming(id, upcoming) => self.customer_upcoming = Some((id, upcoming)),
                 StoreEvent::Failed(failure) => {
                     tracing::warn!(?failure, "storage failed");
                     self.last_error = Some(failure);
@@ -39,24 +44,23 @@ impl OH3App {
         }
     }
 
-    /// Sends what a sheet or dialog confirmed. A save of an edit shows its values in the calendar at once, keeping the
-    /// entry it replaced; a command that cannot be queued fails the save it carries.
+    /// Sends what a sheet or dialog confirmed. A save of an edited entry shows its values at once, keeping the entry it
+    /// replaced; a command that cannot be queued fails the save it carries.
     pub(super) fn send_from_dialogs(&mut self, command: StoreCommand) {
         let save = match &command {
-            StoreCommand::SaveEntry { save, .. } => Some(*save),
+            StoreCommand::SaveEntry { save, .. }
+            | StoreCommand::SaveCustomer { save, .. }
+            | StoreCommand::SaveBooking { save, .. } => Some(*save),
             _ => None,
         };
-        if let StoreCommand::UpdateEntry(id, update)
-        | StoreCommand::SaveEntry {
+        if let StoreCommand::SaveEntry {
+            save,
             editing: Some(id),
-            entry: update,
-            ..
+            entry,
         } = &command
         {
-            if let Some(save) = save {
-                self.keep_unsaved(save, *id);
-            }
-            self.show_update(*id, update);
+            self.keep_unsaved(*save, *id);
+            self.show_update(*id, entry);
         }
         if !self.send(command)
             && let Some(save) = save
@@ -65,15 +69,17 @@ impl OH3App {
         }
     }
 
-    /// Remembers the entry `id` as it is, for the save `save` that is about to replace it in the list.
+    /// Remembers the entry `id` as it is, for the save `save` that is about to replace it in the lists: a cancelled
+    /// booking's entry is only among the watched booking's.
     fn keep_unsaved(&mut self, save: SaveId, id: EntryId) {
-        let old = self.entries.iter().find(|entry| entry.id == id).cloned();
+        let mut shown = self.entries.iter().chain(&self.booking_entries);
+        let old = shown.find(|entry| entry.id == id).cloned();
         self.unsaved = old.map(|old| (save, old));
     }
 
     /// The worker's answer (or, when it is gone, ours) to the save `save`: the sheet closes or shows the failure. A
-    /// refused edit is taken out of the calendar again, where no list may follow to do it (the worker is gone, or
-    /// reading the list failed): the old entry comes back if it is still in the list.
+    /// refused edit is taken back, where no list may follow to do it (the worker is gone, or reading the list failed):
+    /// the old entry comes back in each list that still has it.
     pub(super) fn saved(&mut self, save: SaveId, result: Result<SavedId, Failure>) {
         let old = self
             .unsaved
@@ -81,11 +87,8 @@ impl OH3App {
             .map(|(_, old)| old);
         if let Err(failure) = &result {
             tracing::warn!(?failure, "not saved");
-            if let Some(old) = old
-                && let Some(shown) = self.entries.iter_mut().find(|entry| entry.id == old.id)
-            {
-                *shown = old;
-                self.entries.sort_by_key(|entry| (entry.time.start(), entry.id));
+            if let Some(old) = old {
+                self.show_entry(&old);
             }
         }
         self.dialogs.saved(save, result);
