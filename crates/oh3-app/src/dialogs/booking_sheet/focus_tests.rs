@@ -48,7 +48,7 @@ fn the_focused_title_is_in_view_when_the_sheet_opens_in_a_short_window() {
     );
 }
 
-/// With the warning the next text field is wholly hidden, and egui scrolls to the cursor only of a field that shows.
+/// egui scrolls to the cursor when the text or the cursor changes, not when Tab brings the focus.
 #[rstest::rstest]
 #[case::without_a_warning(short_sheet())]
 #[case::with_an_overlap_warning(crowded(WINDOW, 1))]
@@ -67,7 +67,10 @@ fn tab_never_lands_on_a_control_outside_the_visible_fields(#[case] mut harness: 
         );
         // The buttons by their row, not as anything below the fields: that would also pass a hidden field.
         let buttons = harness.get_by_role_and_label(Role::Button, "Speichern").rect().top();
-        let footer = (rect.top() - buttons).abs() < 1.0;
+        let footer = (rect.top() - buttons).abs() < 1.0
+            && ["Abbrechen", "Speichern"]
+                .iter()
+                .any(|label| harness.get_by_role_and_label(Role::Button, label).is_focused());
         assert!(
             footer || (rect.top() >= top && rect.bottom() <= bottom),
             "Tab {step}: {rect:?} outside {top}..{bottom}"
@@ -76,4 +79,43 @@ fn tab_never_lands_on_a_control_outside_the_visible_fields(#[case] mut harness: 
     for role in [Role::TextInput, Role::MultilineTextInput, Role::ComboBox, Role::Button] {
         assert!(roles.contains(&role), "Tab never reached a {role:?}");
     }
+}
+
+/// The note's own area is scrolled to its end, so the field (its whole text) starts far above what the area shows.
+#[test]
+fn tab_back_to_a_long_note_brings_its_area_into_view() {
+    let mut harness = short_sheet();
+    let lines = vec!["Zeile"; 30].join("\n");
+    // In view before the typing, as for a user: only then does the note's area follow the cursor.
+    harness.get_by_role_and_label(Role::MultilineTextInput, "Notiz").focus();
+    harness.run_steps(5);
+    harness
+        .get_by_role_and_label(Role::MultilineTextInput, "Notiz")
+        .type_text(&lines);
+    harness.run_steps(5);
+    let note = |harness: &Harness<'static, Fixture>| {
+        harness
+            .get_by_role_and_label(Role::MultilineTextInput, "Notiz")
+            .is_focused()
+    };
+    let label = harness.get_by_role_and_label(Role::Label, "Notiz").rect();
+    let text = harness.get_by_role_and_label(Role::MultilineTextInput, "Notiz").rect();
+    assert!(text.top() < label.top(), "the note's area is not scrolled: {text:?}");
+
+    for _ in 0..16 {
+        harness.key_press(egui::Key::Tab);
+        harness.run_steps(4);
+        if note(&harness) {
+            break;
+        }
+    }
+
+    assert!(note(&harness), "Tab never came back to the note");
+    let (top, bottom) = visible_band(&harness);
+    let label = harness.get_by_role_and_label(Role::Label, "Notiz").rect();
+    let row = harness.ctx.global_style().text_styles[&egui::TextStyle::Body].size;
+    assert!(
+        label.bottom() >= top && label.bottom() + 8.0 * row <= bottom,
+        "note below {label:?} outside {top}..{bottom}"
+    );
 }

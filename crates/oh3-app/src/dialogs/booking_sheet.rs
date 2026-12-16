@@ -426,7 +426,7 @@ impl BookingSheet {
     fn note(&mut self, ui: &mut Ui, ids: &Ids, errors: &DetailErrors) {
         let label = ui.label(t!("booking.note"));
         let row = ui.text_style_height(&egui::TextStyle::Body);
-        let field = egui::ScrollArea::vertical()
+        let area = egui::ScrollArea::vertical()
             .id_salt(("booking_note_scroll", ids.opening))
             .max_height(row * fields::NOTE_MAX_ROWS + 16.0)
             .auto_shrink([false, true])
@@ -439,10 +439,12 @@ impl BookingSheet {
                         .margin(egui::Margin::symmetric(12, 8)),
                 )
                 .labelled_by(label.id)
-            })
-            .inner;
-        // After the note's own area, so the fields' area scrolls.
-        keep_focus_in_view(&field);
+            });
+        let field = area.inner;
+        if field.gained_focus() {
+            // The part of the note its area shows: the field's own rect is the whole text.
+            ui.scroll_to_rect(area.inner_rect, None);
+        }
         self.touch(Field::Note, field.changed());
         let shown = self.shows(Field::Note);
         fields::error_line(ui, Field::Note.error(errors).filter(|_| shown).map(fields::field_error));
