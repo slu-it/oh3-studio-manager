@@ -198,6 +198,47 @@ fn in_a_block_too_narrow_for_both_the_text_wins_over_the_icon_and_the_icon_over_
     assert_eq!(own, usize::from(!alone), "the time");
 }
 
+/// Four entries of the type "Fotoshooting" side by side in the Week, in blocks about 27 points wide: "F…" measured on its own
+/// fits a little earlier than egui leaves it when it cuts the name, and what is left decides.
+#[rstest]
+#[case::dots(880.0, 26.9, "…", true)]
+#[case::dots_though_the_first_character_fits(886.0, 27.1, "…", true)]
+#[case::dots_up_to_the_last_width(896.0, 27.4, "…", true)]
+#[case::the_first_character(898.0, 27.5, "F…", false)]
+fn the_icon_stands_for_a_type_of_which_egui_leaves_only_the_dots(
+    #[case] window: f32,
+    #[case] width: f32,
+    #[case] left: &str,
+    #[case] alone: bool,
+) {
+    let status = BookingStatus::Paid;
+    let week = |link| {
+        let side_by_side = (1..=4).map(|n| CalendarEntry {
+            link,
+            ..entry(n, 1, TODAY, "10:00", "13:00", "", Some(3))
+        });
+        let mut fixture = calendar(CalendarMode::Week, status, side_by_side.collect());
+        fixture.types.push(crate::test_support::kind(3, "Fotoshooting", false));
+        fixture.harness_sized("de", vec2(window, 700.0))
+    };
+    // Without a known booking a block shows its text, however little is left of it.
+    let unknown = week(link(9));
+    for block in unknown.get_all_by_label_contains("Fotoshooting") {
+        assert!((block.rect().width() - width).abs() < 0.1, "setup: {:?}", block.rect());
+    }
+    assert_eq!(cut_lines(&unknown, "Fotoshooting"), [left; 4]);
+
+    let harness = week(link(5));
+
+    let shown = (icons(&harness, status).len(), cut_lines(&harness, "Fotoshooting"));
+    let expected = if alone {
+        (4, vec![])
+    } else {
+        (0, vec![left.to_owned(); 4])
+    };
+    assert_eq!(shown, expected);
+}
+
 /// The block is an hour tall at a zoom that makes it `room` points taller than the icon under the top padding needs.
 #[rstest]
 #[case::fits(0.5, true)]

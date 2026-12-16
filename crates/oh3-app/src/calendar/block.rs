@@ -135,12 +135,12 @@ pub(crate) enum Place {
     Alone,
 }
 
-/// Where an icon `icon` wide goes in a line `room` wide whose text needs `least` to show its first character; `None`:
-/// nowhere, for want of room.
-fn place(room: f32, icon: f32, least: f32) -> Option<Place> {
-    if icon + ICON_GAP + least <= room {
+/// Where an icon `icon` wide goes in a line `room` wide; `dots` says whether nothing but the "…" is left of the line's text
+/// when it is cut to a width. `None`: nowhere, for want of room.
+fn place(room: f32, icon: f32, dots: impl Fn(f32) -> bool) -> Option<Place> {
+    if !dots(room - icon - ICON_GAP) {
         Some(Place::Beside)
-    } else if least > room && icon <= room {
+    } else if icon <= room && dots(room) {
         Some(Place::Alone)
     } else {
         None
@@ -156,29 +156,28 @@ pub(crate) fn status_icon(
     text: &str,
     style: &TextStyle,
 ) -> Option<(Arc<Galley>, Place)> {
-    let whole = |text: &str, style: TextStyle| {
-        WidgetText::from(text).into_galley(ui, Some(TextWrapMode::Extend), f32::INFINITY, style)
+    let icon = WidgetText::from(booking_status::glyph(status?)).into_galley(
+        ui,
+        Some(TextWrapMode::Extend),
+        f32::INFINITY,
+        TextStyle::Small,
+    );
+    // Cut as the line will be: egui leaves the "…" alone also where the first character beside it would just fit.
+    let dots = |room: f32| {
+        only_dots(&WidgetText::from(text).into_galley(ui, Some(TextWrapMode::Truncate), room.max(0.0), style.clone()))
     };
-    let icon = whole(booking_status::glyph(status?), TextStyle::Small);
-    let least = whole(&least_of(text), style.clone());
-    let place = place(room, icon.size().x, least.size().x)?;
+    let place = place(room, icon.size().x, dots)?;
     Some((icon, place))
+}
+
+/// Whether `galley` shows nothing of its text but the "…" that says it was cut.
+fn only_dots(galley: &Galley) -> bool {
+    galley.elided && galley.rows.first().is_none_or(|row| row.text() == "…")
 }
 
 /// How much of its line `icon` takes from the text beside it.
 pub(crate) fn room_of(icon: &Galley) -> f32 {
     icon.size().x + ICON_GAP
-}
-
-/// What is left of `text` at the least when it is cut: its first character, with the "…" that says so.
-fn least_of(text: &str) -> String {
-    let mut characters = text.chars();
-    let first: String = characters.next().into_iter().collect();
-    if characters.next().is_some() {
-        first + "…"
-    } else {
-        first
-    }
 }
 
 /// The colours an entry's block, chip and preview are drawn in.

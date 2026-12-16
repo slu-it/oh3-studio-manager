@@ -228,7 +228,7 @@ fn the_text_of_every_look_reaches_the_contrast_for_small_text_on_its_fill_and_it
     }
 }
 
-// An icon 12 wide and the gap of 4; the text's least is as wide as its first character and the "…".
+// An icon 12 wide and the gap of 4; narrower than `least` the text is cut to the "…" alone.
 #[rstest]
 #[case::room_for_both(24.0, 8.0, Some(Place::Beside))]
 #[case::room_for_the_text_alone(23.9, 8.0, None)]
@@ -241,15 +241,7 @@ fn the_icon_is_beside_the_text_or_stands_for_one_that_would_be_dots(
     #[case] least: f32,
     #[case] expected: Option<Place>,
 ) {
-    assert_eq!(place(room, 12.0, least), expected);
-}
-
-#[rstest]
-#[case::cut_after_its_first_character("Event", "E…")]
-#[case::a_single_character("E", "E")]
-#[case::nothing("", "")]
-fn the_least_of_a_text_is_its_first_character(#[case] text: &str, #[case] least: &str) {
-    assert_eq!(least_of(text), least);
+    assert_eq!(place(room, 12.0, |room| room < least), expected);
 }
 
 #[test]
