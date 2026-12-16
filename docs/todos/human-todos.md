@@ -3,6 +3,25 @@
 Checks and decisions only the user can do (macOS, packaging, signing, real hardware). Newest section first.
 Tick a box when done, or write a note under the item; notes become bug reports for the next round.
 
+## 2026-12-16 — The booking's page (customers and bookings round, P9)
+
+- [ ] A booking's page at 1200 × 800 and at 800 × 500, German and English, both themes: the way back, the title with the status
+      beside it, Edit and Delete at the right (at 800 × 500 in the row of the way back), the facts, the note, the chips and
+      the buttons after them. Nothing overlaps; at 1200 × 800 only the day scrolls, at 800 × 500 the whole page does.
+- [ ] The day view: the booking's entries in full colour, the others paler behind them (40 %, opaque): told apart at a glance, the
+      others easy to read, also striped ones and those of requested bookings, in both themes?
+- [ ] A cancelled booking: its entries at 60 % with a dashed outline, in all eight studio colours and both themes: clearly
+      another look than requested (45 %, whole outline); the dashes sharp on Retina; the line left of the zoom.
+- [ ] Scrolling with the trackpad over the day view at 800 × 500: the day scrolls first, at its end the page goes on. Pleasant, or
+      does the page move when the day was meant?
+- [ ] Touch: a swipe on the day view scrolls the day, one above it the page; a finger resting on one of the paler
+      entries behind the booking's own does not move it.
+- [ ] "Termin zuordnen" on a busy day: the list is below the button, inside the window, six rows high; "bisher Meier" is readable.
+- [ ] Another status: the icon and the name change at once; Storniert: the entries get their dashes, and the Overview does not
+      have them any more.
+- [ ] VoiceOver: the way back says "Zurück zu Buchungen", the customer is a link, a chip says time, studio and type.
+- [ ] Four entries of one time in the week view at 1200 wide (type Fotoshooting): every block shows the status icon, none "…".
+
 ## 2026-12-16 — Entries and bookings linked in the calendar (customers and bookings round, P8)
 
 - [ ] Blocks and chips on Retina in both themes, with a booking in each status (Angefragt, Bestätigt, Bezahlt, Abgeschlossen): the

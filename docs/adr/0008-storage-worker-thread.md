@@ -1,7 +1,7 @@
 # 0008. Storage worker thread: one thread owns the database, the UI holds the last confirmed list
 
 - **Status:** Accepted; amended 2026-12-13 (bookings); amended 2026-12-16 (the booking sheet waits for the save);
-  amended 2026-12-16 (customers and bookings: each command names its lists)
+  amended 2026-12-16 (customers and bookings: each command names its lists; a save without a sheet)
 - Since 2026-12-16 the code calls a booking of this ADR a calendar entry (`CalendarEntry`); only the last amendment
   means the bookings of ADR 0014.
 - **Date:** 2026-12-13
@@ -156,3 +156,13 @@ so sending every list after every command, as the first amendment did, would rea
   one newly linked is not there yet. Whoever draws the watched booking's entries takes, from both lists, each entry
   once by id whose link is that booking: `entries_linked_to` (`app/booking_entries.rs`), ordered by start then id. Of an
   entry in both lists the one in `Entries` counts.
+- **A save without a sheet** (2026-12-16, a booking's page): another status is sent as `SaveBooking` with a `SaveId` that no
+  sheet has (`Dialogs::next_save`) and shown at once in the `Directory`. `OH3App::status_saves` keeps what waits, in the
+  order it was sent (`app/booking_changes.rs`): a list of bookings that comes meanwhile was read before, so the picked status is shown on
+  it again; a failure goes to the banner, as there is no sheet to show it, and gives back the status before. With the worker
+  gone every one of them fails, before the page is drawn.
+- **A booking saved in a sheet** replaces the one in the `Directory` as soon as its save is answered (`Dialogs::saved` returns it),
+  with the entries of its summary moved to its day, as storage moves them. If the list cannot be read after the save, the app would go on with the old
+  booking, and a status picked then, which sends all its data, would take the edit back.
+- `OH3App::entries_known` says whether `entries` are an answer for the calendar's range: a view that would say "there are none"
+  asks it first, because a failed read sends no list.

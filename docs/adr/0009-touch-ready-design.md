@@ -72,6 +72,12 @@ touch device.
   15 or 30 minutes is short. They are no 44 × 44 pt targets; the larger target is the booking sheet that a click
   on them opens, or the day's cell in the month view, which is at least 44 pt. Known limit for touch.
 
+- **A page that fills the window and scrolls where it must** (a booking's page, 2026-12-16): its calendar fills what is left
+  of the window, but the day grid is at least 300 pt high (`style::MIN_DAY_VIEW`; with its header row: about 13 hours at their
+  least height); below that the whole page scrolls, with the solid scroll bar. egui's inner
+  scroll area keeps a wish to be in view to itself, so the calendar asks the page too when a block gains the focus. A page
+  less than 724 pt wide has its actions in the row of the way back instead of the title's, so that the title keeps 200 pt.
+
 ## Consequences
 
 - Less fits on a screen; the minimum window size (800 × 500) still holds the 280-pt sidebar and a page.

@@ -1,9 +1,9 @@
 # Bookings
 
 The Bookings page lists what customers booked: a period switch, a status filter and a search field over a sortable table,
-and a sheet to add and edit a booking. Deleting archives (ADR 0014). A booking belongs to one customer and one day and
+a page for each booking, and a sheet to add and edit one. Deleting archives (ADR 0014). A booking belongs to one customer and one day and
 has a status, an optional number of people, a title and a note, and any number of calendar entries, which are put into it
-in the entry sheet (a booking without entries shows "Noch keine Termine"/"No entries yet"). Past bookings keep the customer's name, also after the
+in the entry sheet or on the booking's page (a booking without entries shows "Noch keine Termine"/"No entries yet"). Past bookings keep the customer's name, also after the
 customer was deleted.
 
 ## Behaviour
@@ -33,11 +33,42 @@ customer was deleted.
   - The order starts with the date: ascending for Upcoming and All, descending for Past (switching the period resets it).
     Ties go by day, the first start (none last) and the id, in either direction; a missing value comes last in both
     directions. A cancelled row is entirely weak. The Customer cell names a deleted customer "Name (gelöscht)". A pencil
-    and a bin per row; the pencil and a click open the sheet.
+    and a bin per row; a click opens the booking's page, the pencil its sheet.
   - Rows are computed again only when the booking list (`Directory::bookings_generation`), the customer list (names
     are searched and shown), today, the period, the status, the search text or the sort changed (`rows.rs`, `RowCache`).
 - **State:** period, status, search, sort and scroll survive switching pages, not a restart (`BookingsState`).
 - **Keys**, while no sheet, dialog or popup is open: Cmd/Ctrl+N opens the new-booking sheet, Cmd/Ctrl+F focuses the search.
+
+## The booking's page (`pages/booking_detail/`)
+Opened by a click on a row of the table and by "Zur Buchung"/"Open booking" in an entry's sheet (`Page::Booking`,
+`navigation.md`). Top to bottom:
+- **The way back**, "‹ Buchungen"/"‹ Bookings", to the table as it was left. When the booking leaves the app's list (it was
+  deleted), the table opens by itself.
+- **Header:** the booking's title, else its customer's name; beside it the status as a dropdown; "Bearbeiten"/"Edit" (the
+  sheet below) and "Löschen"/"Delete" (the same question as the table's bin). A page less than 724 pt wide has no room for
+  all in a row: Edit and Delete are in the row of the way back then.
+- **Another status is saved at once** (`SaveBooking` with nothing else changed, `app/booking_changes.rs`) and shown at once,
+  here, in the table and in the calendars (`Directory::set_status`). If the save fails, the banner says so and the status is
+  the old one again, also when no list follows. Of two quick changes the last one shows until it is answered, whatever
+  list comes in between; if it fails too, the booking has the last status that was saved. Where the sheet would refuse the status (it
+  would make a booking active and upcoming for a deleted customer), nothing is saved: the sheet opens with that status picked and
+  the error (`Dialogs::open_refused_status`).
+- **Facts:** the customer as a link to their sheet (until customers have a page; a deleted one is plain text with the mark),
+  the long day label and the people, in a row that wraps; below it the note, up to three lines high, then it scrolls.
+- **Entries:** a chip each, by start: the studio's dot, "10:00–12:00 Studio 1" and the type; a click opens its sheet. "Noch
+  keine Termine"/"No entries yet" shows only when the app's list of bookings has none either: while the entries are still to come, or could not
+  be read, the row says nothing. After the chips:
+  - **"Neuer Termin"/"New entry"** (also Cmd/Ctrl+N): the entry sheet for this booking, on its day, in the first studio: today at
+    the next full hour, on another day at 10:00, when the core hours begin. Disabled without studios.
+  - **"Termin zuordnen"/"Link entry"** opens a list of the entries of the day that are in no booking (those that begin on it), by start:
+    "10:00–12:00 Studio 1: Shooting" (the title, else the customer). If such an entry is for another customer, who is replaced
+    by the booking's, "bisher Meier"/"so far Meier" stands under it. A click sends `LinkEntry` and closes the list, as Escape
+    and a click beside it do (which is no click on the day view under it). None: "Keine freien Termine an diesem
+    Tag"/"No unassigned entries on this day"; while the day's entries are not known, the list says that instead.
+  - **"Im Kalender zeigen"/"Show in calendar"** opens the Overview in the Day mode on the booking's date; the mode stays, as if
+    the user had picked it.
+- **Day view** of all studios (`calendar.md`, "On a booking's page"): it fills the rest of the window; its grid is at least 300 pt
+  high, and the whole page scrolls where that does not fit. What gains the keyboard focus comes into view.
 
 ## Booking sheet (`dialogs/booking_sheet.rs`)
 A modal on the shared `sheet_frame.rs` (width, scrolling, Enter, Escape, Tab, locking while saving as in `calendar.md`).
@@ -68,10 +99,10 @@ Title "Neue Buchung"/"New booking" or "Buchung bearbeiten"/"Edit booking". Field
 - **From an entry** (`calendar.md`, "The booking"): "Neue Buchung …" in the entry sheet opens this sheet above it
   (`BookingSheet::add_for_entry`, `Preset`): the entry's day, its button disabled, and the entry's customer. The saved
   booking goes to the entry sheet (`saved_as`), which has it before the list of bookings comes. "Zur Buchung" in the entry
-  sheet opens this page with the booking's edit sheet, also for a booking the page's period or filter hides.
+  sheet opens the booking's page.
 - **Layers:** the customer sheet and the delete dialog sit above the booking sheet; a key in the frame one opens or after
   belongs to the upper layer (`sheet_frame.rs`, `blocked`).
 
 ## In the calendar
 Entries of a booking show its status as an icon and in their accessible name, those of a requested one are paler with an
-outline, and those of a cancelled one are in no calendar; they stay on the booking's day when dragged (`calendar.md`).
+outline, and those of a cancelled one are in no calendar, only on the booking's page; they stay on the booking's day when dragged (`calendar.md`).

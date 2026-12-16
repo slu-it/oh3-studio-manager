@@ -1,6 +1,7 @@
 # Calendar
 
-The Overview shows a combined calendar of all studios; each studio's page shows that studio's calendar. Day, week and
+The Overview shows a combined calendar of all studios; each studio's page shows that studio's calendar, and a booking's
+page the day of all studios around its entries ("On a booking's page" below). Day, week and
 month views. Entries are created, edited and deleted in the entry sheet, and moved and resized by dragging (both
 below). Time rules (Berlin wall clock, quarters, DST) are in ADR 0013; the entries come from the storage worker's watch (ADR 0008),
 which leaves out those of cancelled and archived bookings (ADR 0014). While that list is still to come, or if reading it
@@ -122,19 +123,37 @@ the sheet, the blocks and chips, and the dragging below.
 - **Of a booking** (blocks, chips, and the preview while dragging; `block::Look`): the status of the booking as its icon
   (`booking_status.rs`) in small text and in the text's colour, at a block's top right beside the first line, on a chip
   before the time; left out where the line has no room for it and one character (with the "…" that says it is cut), or the
-  block is too low for it. Where a block is so narrow that its first line would be nothing but "…" (four entries side by
-  side in the Week), the icon stands alone in the middle of its top, instead of all text, if it fits (`block::Place`);
+  block is too low for it. Where a block is so narrow that nothing but the "…" is left of its first line (four entries side by
+  side in the Week; decided by the text as egui cuts it, which leaves the first character a little later than its width would
+  allow), the icon stands alone in the middle of its top, instead of all text, if it fits (`block::Place`);
   chips and entries without a known booking keep their text. The status ends the accessible name: "…, Buchung bestätigt"/"…, booking confirmed". An entry of
   a **requested** booking is paler: the studio's colour at 45 % over the panel's (an opaque mix, the same over the shaded
   hours), a 1.5 pt outline in the full colour inside the edge, text and icon in the theme's strongest text colour
   (`strong_text_color`: white, or black in the light theme; its normal text colour has under 4.5:1 on these fills), stripes
-  as above, moved away from that text colour. All other statuses look like an entry on its own. An entry whose booking the
+  as above, moved away from that text colour. An entry of a **cancelled** booking, drawn only on the booking's page, has the studio's
+  colour at 60 % over the panel's, black or white text, and a dashed outline in the full colour (5 pt dashes, 4 pt gaps). All other statuses look like an entry on its own. An entry whose booking the
   app does not know (its list is still to come) is drawn as one on its own, without a customer.
+- **On a booking's page** (`Scope::Booking`, with `CalendarData::booking`): the Day of the booking's date with a column per studio,
+  and above it only the zoom, at the right edge: no date navigation, no mode, no filter, no New entry (the page has one).
+  - The booking's own entries look as everywhere; all others stand behind them: every part of
+    their look (fill, stripes, outline) is mixed with the panel at 40 %, opaque, so no hour line runs through, with black or white text,
+    whichever contrasts more: at least 4.5:1 in every colour and both themes (`Look::behind`). (The old place of a dragged entry
+    stays see-through.) Both kinds come by start then id, so Tab goes down a column. A click opens any of them, but
+    only the own ones can be moved and resized (`CalendarData::is_own`, by the link, as it is when the press becomes a drag). A
+    new entry (a click on an empty quarter, a range, Cmd/Ctrl+N) is for the booking, its date locked.
+  - It opens an hour before the booking's first entry, else at 9:00 (`calendar/booking_day.rs`; from the list of bookings, which is
+    there before the entries are). A cancelled booking's entries show here all the same, and left of the zoom stands "Storniert:
+    Die Termine stehen nicht im Kalender."/"Cancelled: the entries are not in the calendar.".
+  - It has a state of its own (`Calendars::booking`): its date comes from the booking in every frame and goes to no other
+    calendar, nor does theirs come here. Its zoom lasts while the app runs and is not stored.
+  - It watches the booking's day and the booking (`Watch.booking`), whose entries arrive apart (ADR 0008).
+    `app/booking_entries.rs` puts both lists together, each entry once; a click, a drop and the new time shown at once find
+    entries that are only in the booking's list.
 - **No studios:** the grid without entries and the hint "Lege zuerst ein Studio an"/"Add a studio first" centred in
   the body (the month too); New entry disabled; no chips.
 - **Watch:** every frame the shown page reports the range of its days; the app watches it (`OH3App::watch`, only a
   change is sent). The entries of one watched booking arrive apart from these (`Watch.booking`, ADR 0008), so a cancelled
-  booking's entries never show here. Entries for a new range arrive a frame or more later; the grid is empty meanwhile.
+  booking's entries never show in the Overview or on a studio's page. Entries for a new range arrive a frame or more later; the grid is empty meanwhile.
 
 ## Creating, editing and deleting entries
 The calendar reports what the user asked for (`CalendarAction`) and the app (`app/calendar_wiring.rs`) opens the entry
@@ -172,7 +191,7 @@ with "…" at the end in the field and in the list; a screen reader says the sta
   (not a deleted one). Saved, the new booking is selected, from what was saved until the app's list has it; cancelled, the
   selection stays. When the entry sheet is cancelled after that, the booking stays, without entries.
 - **"Zur Buchung"/"Open booking"** stands beside the dropdown while the stored entry is in a booking. It closes the sheet and opens
-  the Bookings page with that booking's edit sheet (`Dialogs::take_booking_to_open`, `OH3App::open_booking`). With unsaved
+  the booking's page (`Dialogs::take_booking_to_open`, `OH3App::open_booking`). With unsaved
   changes it is disabled and "Erst speichern oder abbrechen"/"Save or cancel first" stands over it, in the row of the
   field's label, so nothing moves while typing.
 
@@ -247,7 +266,7 @@ the month picker never becomes one, however far it moves).
 (`day|week|month`, `CalendarMode::key`), `*_hours` (the hours as a decimal number, "14", "11.2") and `*_weeks` (the
 month view's weeks, 2 to 6, "6"); each missing or unknown value gives that page's default on its own: Day for the
 Overview, Week for the studios, 14 and 6 (`configuration.md`). The old `calendar_*` keys are not read. The date and the studio
-filter are not stored. The toolbar's −/+ buttons act on the current mode's zoom (hours, or weeks in the Month).
+filter are not stored, nor is the zoom on the bookings' pages. The toolbar's −/+ buttons act on the current mode's zoom (hours, or weeks in the Month).
 
 ## Key bindings
 Active while a calendar page is shown, no sheet or dialog is open (`Dialogs::is_open`, which includes the entry sheet and its delete confirm; a new modal must add itself to it and to the
@@ -264,10 +283,12 @@ Shift or Alt held.
 | Cmd/Ctrl + `-` | zoom out |
 | Cmd/Ctrl + N | new entry (opens the sheet; nothing without studios) |
 
+On a booking's page only the zoom and Cmd/Ctrl + N act: its day and its mode are fixed.
+
 `style::apply` (once at startup) sets `zoom_with_keyboard = false`, so Cmd +/−/0 never scale the whole UI. Besides
 these, Tab moves through the toolbar, the chips, the blocks and cells, Space/Enter activates the focused one (egui's);
 arrow keys move the focus instead while a widget has it (egui consumes them first). A block that gains the focus scrolls
-into view below the header row and right of the time axis (which cover the viewport's edges, so
+into view (and the grid, where the page around it scrolls too) below the header row and right of the time axis (which cover the viewport's edges, so
 `style::keep_focus_in_view` would leave it under them).
 
 ## Code
@@ -283,20 +304,21 @@ booking sheets above it);
 `dialogs/confirm.rs` (`Target::Entry`), `dialogs/enter.rs` (`enter_saves`, `enter_pressed`), `widgets/{month_picker,customer_picker}.rs`;
 app tests in `calendar/tests/{entry_sheet,entry_booking,go_to,slots}.rs`. A click outside the open month picker only closes it: the frame's
 grid and month clicks are dropped (`calendar::show` reads `Popup::is_any_open` before the toolbar).
-`crates/oh3-app/src/calendar/`: `mod.rs` (`State`, `show`, `Scope`, `CalendarData`, `CalendarOutput`, `CalendarAction`,
+`crates/oh3-app/src/calendar/`: `state.rs` (`State`: mode, date, zoom, scroll target), `booking_day.rs` (top hour and line of a
+booking's page), `mod.rs` (`show`, `Scope`, `CalendarData`, `CalendarOutput`, `CalendarAction`,
 `until_next_minute`), `toolbar.rs`, `month.rs` (the month view), `zoom.rs` (pinch factor to weeks, the hour under a
 point), `keys.rs` (shortcuts), `filter.rs` (the chips), `format.rs` (labels), `grid.rs` (geometry as pure functions: `Geometry`, `columns`,
 `column_entries`, offsets; painting with the sticky header row and axis; header cells out of view keep their
 screen-reader name and are not laid out; axis labels out of view are not painted), `block.rs` (text, name, look, stripes,
-status icon, painting); tests in `calendar/tests.rs`, `calendar/tests/` (grid, blocks, booking_look, month, zoom, keys, filter, app wiring) and
+status icon, painting); tests in `calendar/tests.rs`, `calendar/tests/` (grid, blocks, booking_look, booking_day, booking_page, month, zoom, keys, filter, app wiring) and
 `calendar/{format,grid,block,month}/tests.rs`; window test `crates/oh3-app/tests/window_calendar.rs`.
 Dragging: `drag.rs` (pure: `Press`, `Pressed`, `Gesture`, `Drag`, `part_at`, `Drag::target`, `new_time`, `end`),
 `day_blocks.rs` (the blocks, what a press becomes, swipe, preview, drop), `OH3App::reschedule` and `OH3App::show_update`
 (a moved or edited entry shown at once); tests in `calendar/drag/tests.rs` and
 `calendar/tests/{drag,drag_entry,drag_booking,drag_cancel,drag_press,drag_touch}.rs`.
 Wiring: `app.rs`
-(`clock`, `calendars`) and `app/calendar_wiring.rs` (`Calendars { overview, studio }` from settings and clock, the date
-copy and `hidden()` calls, the watch, saving mode and zoom), `pages/{overview,mod}.rs`
+(`clock`, `calendars`) and `app/calendar_wiring.rs` (`Calendars { overview, studio, booking }` from settings and clock, the date
+copy and `hidden()` calls by `CalendarOutput::scope`, the watch, saving mode and zoom), `pages/{overview,mod}.rs`
 (`PageContext::{calendars, now, calendar_output}`; the pages pass `!dialogs.is_open()` as the shortcuts flag), sizes in `style.rs`, strings
 `calendar.*` in `crates/oh3-app/locales/app.toml`. Core: `oh3_core::{CalendarView, HourSpan, lanes, clip_to_day, local,
 iso_week}`.

@@ -20,7 +20,15 @@
   entry sheet a click opens, or the day's cell (44 pt or more) in the month view.
 - Icons come from egui-phosphor (Regular). Every icon-only button gets a translated accessible name; a custom widget
   reports role, label and selected state with `Response::widget_info`.
-- Pages start with `pages::header` (title left, actions right).
+- Pages start with `pages::header` (title left, actions right; `pages::header_with` for something beside the title). A record's
+  page has `pages::back_button` above it, its buttons are `pages::action` (icon and text), and a name that leads to another
+  record is a `widgets/link.rs`. Where such a page scrolls, everything that takes the focus calls `style::keep_focus_in_view`.
+
+- **The focus stays with a control by its id**, and egui counts up the ids of a `Ui`'s widgets and children: one widget more
+  or less before a button hands its id, and the focus, to its neighbour. A control that comes after a part of varying length
+  gets an id of its own: `pages::placed_action` in a row that wraps, `UiBuilder::scope_id` for a group, `ui.interact` with an id
+  made from the record. (`id_salt` and `push_id` do not help: the count goes into those ids too.) A part that is there or not
+  can count for one id either way: `ui.scope`, or `skip_ahead_auto_ids(1)` without it, as the banner above the page does.
 
 ## Tables
 - `widgets/table.rs` shows records with several fields that the user searches and sorts (customers, bookings), up to

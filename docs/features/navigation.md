@@ -31,11 +31,18 @@
   page: Edit and Delete). Overview: "Übersicht"/"Overview", then the calendar of all studios (`calendar.md`). Studios:
   "Studios" (the list of all studios with open, edit, delete and add, `studios.md`). Bookings:
   "Buchungen"/"Bookings" with "Neue Buchung"/"New booking" (the controls, the search field and the table, `bookings.md`).
+  A booking (`Page::Booking`, "The booking's page" in `bookings.md`): the way back ("‹ Buchungen"/"‹ Bookings"), then its
+  title with the status, Edit and Delete, its data, its entries and the day view.
   Customers: "Kunden"/"Customers" with "Neuer Kunde"/"New customer" (the search field and the table, `customers.md`). Studio
   detail: the studio's name, after a dot in its colour, then the studio's calendar (`calendar.md`); both calendars share
   their date; each keeps its own mode and zoom.
   Configuration: "Einstellungen"/"Configuration" (its tab control switches between the tabs, `configuration.md`).
-- **Deleted studio:** when the confirmed studio list no longer contains the open studio, the Studios page opens.
+- **Deleted studio or booking:** when the confirmed studio list no longer contains the open studio, the Studios page opens;
+  when the confirmed bookings no longer contain the open one, the Bookings page (`Navigation::bookings_changed`).
+- **A booking's page** belongs to the row "Buchungen"/"Bookings", which stays highlighted. Ways to it: a row of the Bookings
+  table, "Zur Buchung"/"Open booking" in an entry's sheet. Ways from it: the button above the title
+  (`pages::back_button`, named "Zurück zu Buchungen"/"Back to Bookings" for screen readers), which opens the table as it was
+  left, and "Im Kalender zeigen"/"Show in calendar", which opens the Overview.
 - **Startup:** Overview, all submenus collapsed. Navigation is not persisted.
 
 ## Key bindings
