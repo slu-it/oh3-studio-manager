@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use oh3_core::{EntryId, EntryTypeId, NameError, StudioId};
+use oh3_core::{CustomerId, EntryId, EntryTypeId, NameError, StudioId};
 
 /// Everything that can go wrong while locating or opening the database, or
 /// querying and changing its data.
@@ -85,4 +85,20 @@ pub enum StorageError {
     /// A stored entry breaks the entry rules (the file was changed outside the app).
     #[error("entry {id} has invalid data in the database: {reason}")]
     InvalidEntry { id: EntryId, reason: String },
+
+    /// Another customer who is not archived has this email already, ignoring case; nothing was written.
+    #[error("another customer has the email {email:?} already (ignoring case)")]
+    DuplicateCustomerEmail { email: String },
+
+    /// No customer has this id, or only an archived one where that does not count; nothing was changed.
+    #[error("there is no customer with id {id}")]
+    CustomerNotFound { id: CustomerId },
+
+    /// The customer has bookings or entries from today on and so cannot be archived; nothing was changed.
+    #[error("the customer still has {bookings} upcoming bookings and {entries} upcoming entries")]
+    CustomerHasUpcoming { bookings: u64, entries: u64 },
+
+    /// A stored customer breaks the customer rules (the file was changed outside the app).
+    #[error("customer {id} has invalid data in the database: {reason}")]
+    InvalidCustomer { id: CustomerId, reason: String },
 }
