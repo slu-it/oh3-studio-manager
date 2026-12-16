@@ -1,6 +1,7 @@
 # 0009. Touch-ready design: large text, 44-pt targets, sidebar navigation
 
 - **Status:** Accepted
+- Since 2026-12-16 the code calls a booking of this ADR a calendar entry (`CalendarEntry`).
 - **Date:** 2026-12-13
 
 ## Context

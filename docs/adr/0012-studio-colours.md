@@ -1,6 +1,7 @@
 # 0012. Studio colours: eight fixed, named colours stored by key
 
 - **Status:** Accepted
+- Since 2026-12-16 the code calls a booking of this ADR a calendar entry (`CalendarEntry`).
 - **Date:** 2026-12-13
 
 ## Context
@@ -60,8 +61,8 @@ Read: SQLite cannot alter a CHECK constraint on an existing column; changing it 
   rule keeps references free of actions), and the rebuild defers the foreign keys and recreates `studios` under its
   own name, so the rows inserted back satisfy the references by the commit. A rebuild that loses a studio a booking
   uses fails at the commit and the whole run rolls back. Tests
-  (`crates/oh3-storage/src/bookings/rebuild_tests.rs`):
-  `rebuilding_a_referenced_table_with_deferred_foreign_keys_keeps_the_bookings`,
+  (`crates/oh3-storage/src/entries/rebuild_tests.rs`):
+  `rebuilding_a_referenced_table_with_deferred_foreign_keys_keeps_the_entries`,
   `rebuilding_a_referenced_table_without_deferred_foreign_keys_fails_and_keeps_everything`,
   `a_deferred_rebuild_that_loses_a_referenced_row_fails_and_keeps_everything`.
 - The palette cannot be extended without a release that bumps the schema version; older apps then refuse the file.

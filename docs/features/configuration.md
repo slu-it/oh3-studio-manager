@@ -4,8 +4,8 @@
 - The Configuration page (sidebar entry "Einstellungen" / "Configuration") has the page header and below it a tab
   control: a row of equal segments in a rounded container, the selected one filled, each at least 44 pt tall. The
   shown tab is the one of the open page; a click on a segment navigates to that tab ([navigation](navigation.md)).
-  There are two tabs: "Darstellung" / "Display" and "Terminarten" / "Booking types" ([booking
-  types](booking-types.md)).
+  There are two tabs: "Darstellung" / "Display" and "Terminarten" / "Entry types" ([entry
+  types](entry-types.md)).
 - Display tab, two rows (label above a segmented control):
   - "Sprache" / "Language": System, Deutsch, English (names in their own language). System is the OS language, resolved
     once at startup (ADR 0005).
@@ -31,5 +31,5 @@
 - `OH3_THEME=dark|light` wins over the stored theme at startup; the tab still shows the stored choice.
 
 ## Code
-`crates/oh3-app/src/{settings.rs,pages/configuration.rs,pages/booking_types.rs,widgets/segmented.rs}`; the choices in
+`crates/oh3-app/src/{settings.rs,pages/configuration.rs,pages/entry_types.rs,widgets/segmented.rs}`; the choices in
 `crates/oh3-core/src/settings.rs`; strings under `display.` in `crates/oh3-app/locales/app.toml`.

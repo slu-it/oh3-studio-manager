@@ -17,7 +17,7 @@
 - Every tap target is at least 44 × 44 pt; egui widgets get that from `spacing.interact_size`, custom widgets check
   it themselves. The calendar is the exception (ADR 0009): month chips are 20 pt tall, the resize handles of a block
   are at most 8 pt, and a short block is as tall as its time. The target that is large enough lies behind them: the
-  booking sheet a click opens, or the day's cell (44 pt or more) in the month view.
+  entry sheet a click opens, or the day's cell (44 pt or more) in the month view.
 - Icons come from egui-phosphor (Regular). Every icon-only button gets a translated accessible name; a custom widget
   reports role, label and selected state with `Response::widget_info`.
 - Pages start with `pages::header` (title left, actions right).

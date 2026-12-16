@@ -1,13 +1,13 @@
 # Calendar
 
 The Overview shows a combined calendar of all studios; each studio's page shows that studio's calendar. Day, week and
-month views. Bookings are created, edited and deleted in the booking sheet, and moved and resized by dragging (both
-below). Time rules (Berlin wall clock, quarters, DST) are in ADR 0013; the bookings come from the storage worker's watch (ADR 0008).
+month views. Entries are created, edited and deleted in the entry sheet, and moved and resized by dragging (both
+below). Time rules (Berlin wall clock, quarters, DST) are in ADR 0013; the entries come from the storage worker's watch (ADR 0008).
 
 ## Behaviour
 - **Pages:** the Overview: its header "Übersicht"/"Overview", below it the toolbar, below that the grid filling the
   rest of the content area. A studio's page: its header (name, Edit, Delete) unchanged, then toolbar and grid with
-  only that studio's bookings. The Overview and the studio pages each keep their own mode and zoom (all studio pages
+  only that studio's entries. The Overview and the studio pages each keep their own mode and zoom (all studio pages
   share one set; first start: Overview Day, studios Week); the date is shared: switching pages keeps the day (the app
   copies the shown calendar's date to the other one after each frame). Opening a page scrolls to 9:00 and ends a
   press on the page left, also when its mode and date are as it left them (the app calls `State::hidden()` on every
@@ -15,14 +15,14 @@ below). Time rules (Berlin wall clock, quarters, DST) are in ADR 0013; the booki
 - **Toolbar** (one row at the default window size; every target at least 44 × 44 pt). Left group at the left edge:
   "Heute"/"Today" · ‹ ("Zurück"/"Previous") · › ("Weiter"/"Next") · a segmented control "Tag"/"Day" | "Woche"/"Week" |
   "Monat"/"Month". Right group at the right edge: zoom − ("Verkleinern"/"Zoom out") and + ("Vergrößern"/"Zoom in") as
-  icon buttons · "Neuer Termin"/"New booking" (plus icon and text; disabled without studios). The range label is
+  icon buttons · "Neuer Termin"/"New entry" (plus icon and text; disabled without studios). The range label is
   centred in the space between the groups, so a change of mode or date moves no button and not the label's centre.
-  Tab order follows the picture: Today … Month, label, −, +, New booking. The right group's width is measured from
+  Tab order follows the picture: Today … Month, label, −, +, New entry. The right group's width is measured from
   its texts and paddings before anything is drawn (no last-frame width), the groups and the label are drawn into
   computed rects in that order. When the space between the groups is smaller than `toolbar::LABEL_ROOM` (260 pt: the
   smallest round width holding every label of two years in both languages, the longest 250.8 pt) plus 6 pt on both
   sides, the label gets a row of its own below the buttons, centred in the width; the buttons wrap as needed and New
-  booking stays at the right. The choice depends on the window and the language only, never on the label, the mode or
+  entry stays at the right. The choice depends on the window and the language only, never on the label, the mode or
   the date. At 1200 × 800 the left group is 357 pt, the right 240 pt (German), 872 pt content: 274 pt free. The icon
   buttons carry their names for screen readers. To fit one row at 1200 × 800 with the longest day label ("Donnerstag, 30. September 2027") the toolbar
   is tighter than a page: 6 pt between controls, 8 pt button padding, 2 pt between ‹ and ›. The mode control is sized from
@@ -46,7 +46,7 @@ below). Time rules (Berlin wall clock, quarters, DST) are in ADR 0013; the booki
   them, with no lines.
   - Columns: a studio's Day: one; Week: seven (Monday to Sunday), sharing the width equally. The combined Day: one
     column per studio in sidebar order, each at least 120 pt wide; when they do not fit, the content scrolls sideways
-    under the time axis. The combined Week: seven day columns, each with all studios' bookings.
+    under the time axis. The combined Week: seven day columns, each with all studios' entries.
   - Header cells: the day, "Mo 14.12." / "Mon 14 Dec" (in the Day view of a studio too: the long label is in the
     toolbar); in the combined Day the studio's colour dot (10 pt) and name, truncated with "…". Today's day cell is in
     the accent colour (`visuals.hyperlink_color`). Each cell is a label for screen readers. Today is marked by that
@@ -73,9 +73,9 @@ below). Time rules (Berlin wall clock, quarters, DST) are in ADR 0013; the booki
   of `CalendarView::days()` (six weeks from the Monday on or before the 1st) in a vertically scrolling area, seven
   columns of equal width. The rows share the body height by the month zoom: `MonthWeeks` weeks fill it (default 6 =
   the whole grid; fewer = taller rows, the grid scrolls). A cell: a button of its own named "<long day label>, <n>
-  Termine" / "<…>, <n> bookings" (0: "keine Termine" / "no bookings"; 1: "1 Termin" / "1 booking"); the day
+  Termine" / "<…>, <n> entries" (0: "keine Termine" / "no entries"; 1: "1 Termin" / "1 entry"); the day
   number top left in a 24-pt slot (days of other months in `weak_text_color`; today as the number in
-  `selection.stroke` colour on a circle filled `selection.bg_fill`); below it chips, one per booking touching the day
+  `selection.stroke` colour on a circle filled `selection.bg_fill`); below it chips, one per entry touching the day
   (`clip_to_day`), sorted by start on that day, then studio sidebar order, then id. A chip: 20 pt tall, 4-pt corners,
   the studio colour, "10:00 Title" (title, else customer name, else just the time; the start is the day's part's) in
   `contrast_mark`, small, truncated with "…", striped types striped as blocks are (the same stripe functions); a
@@ -83,7 +83,7 @@ below). Time rules (Berlin wall clock, quarters, DST) are in ADR 0013; the booki
   and the last line is "+N weitere" / "+N more" in the accent colour (`month::fit`; chips not drawn are not buttons).
   In a cell too short for any chip line, "+N weitere" is right-aligned in the number row instead. Where the words do not
   fit the line, "+N" alone is drawn (screen readers still get the whole text).
-  A click on a chip reports `OpenBooking`; a click on the cell's free area or on "+N" opens the Day view of that date
+  A click on a chip reports `OpenEntry`; a click on the cell's free area or on "+N" opens the Day view of that date
   (the day view then scrolls to 09:00 as for any change of date). A studio's page shows only its studio's chips. Pure
   geometry and ordering in `calendar/month.rs`: `row_height`, `cell_rect`, `capacity`, `fit`, `sort_chips`,
   `is_other_month`. Another month, mode or scope shows the month from its top again (the scroll target `note_shown`
@@ -101,34 +101,34 @@ below). Time rules (Berlin wall clock, quarters, DST) are in ADR 0013; the booki
   deselected = outline only, hollow dot, weak text. 44 pt tall. Each is a toggle (`Role::CheckBox`, named by the studio)
   and a tap flips it. All are selected at every start; the hidden set is in the calendar `State`, not stored. A studio
   added later is visible; ids of deleted studios are dropped. A hidden studio's column leaves the combined Day view,
-  its bookings leave the Week and the Month. With every studio hidden the grid says "Keine Studios ausgewählt" / "No
+  its entries leave the Week and the Month. With every studio hidden the grid says "Keine Studios ausgewählt" / "No
   studios selected". A studio's page has no chips.
-- **Blocks:** per column and day, the bookings of the column's studio (combined Week: all studios) clipped to the day (a
-  booking across midnight is a block up to 24:00 in one column and one from 00:00 in the next, each named with its day's
+- **Blocks:** per column and day, the entries of the column's studio (combined Week: all studios) clipped to the day (an
+  entry across midnight is a block up to 24:00 in one column and one from 00:00 in the next, each named with its day's
   part; a zero-length part is drawn a minute long), side by side where they overlap (`lanes`), each the lane's share of
   the column inset 1 pt, corners 4 pt, filled in the studio's colour; text in black or white, whichever contrasts more
   (ADR 0012): the type's name (small, only for a known type), the title, else the customer's name, else nothing, then
   "10:00–12:00" (small) if it fits whole; each line truncated, all clipped to the block. A striped type adds 45° stripes
   8 pt apart and 3 pt wide in the fill moved 40 % away from the text colour (toward white under black text, so text over
   a stripe contrasts at least as much as over the fill), clipped to the block shrunk by r·(1−1/√2) + 1.5 pt so no stripe
-  leaves the rounded corners. Bookings of unknown studios are not drawn. Each block is its own button: "Shooting,
-  10:00–12:00, Studio A, Event" (main text, else "Termin"/"Booking"; the type only when typed); a click reports
-  `OpenBooking`; a focused block gets the selection stroke.
-- **No studios:** the grid without bookings and the hint "Lege zuerst ein Studio an"/"Add a studio first" centred in
-  the body (the month too); New booking disabled; no chips.
+  leaves the rounded corners. Entries of unknown studios are not drawn. Each block is its own button: "Shooting,
+  10:00–12:00, Studio A, Event" (main text, else "Termin"/"Entry"; the type only when typed); a click reports
+  `OpenEntry`; a focused block gets the selection stroke.
+- **No studios:** the grid without entries and the hint "Lege zuerst ein Studio an"/"Add a studio first" centred in
+  the body (the month too); New entry disabled; no chips.
 - **Watch:** every frame the shown page reports the range of its days; the app watches it (`OH3App::watch`, only a
-  change is sent). Bookings for a new range arrive a frame or more later; the grid is empty meanwhile.
+  change is sent). Entries for a new range arrive a frame or more later; the grid is empty meanwhile.
 
-## Creating, editing and deleting bookings
-The calendar reports what the user asked for (`CalendarAction`) and the app (`app/calendar_wiring.rs`) opens the booking
-sheet (`dialogs/booking_sheet.rs`, a modal like the studio sheet):
-- **New booking** (toolbar button, Cmd/Ctrl+N): today at the next full hour for one hour, but at the latest 23:00–24:00
+## Creating, editing and deleting entries
+The calendar reports what the user asked for (`CalendarAction`) and the app (`app/calendar_wiring.rs`) opens the entry
+sheet (`dialogs/entry_sheet.rs`, a modal like the studio sheet):
+- **New entry** (toolbar button, Cmd/Ctrl+N): today at the next full hour for one hour, but at the latest 23:00–24:00
   (`next_full_hour`). The studio is the studio page's, else the first studio the Overview's filter shows, else (all
   hidden) the first studio.
 - **A click on an empty quarter hour** of the grid (`NewAt`): that day and quarter (where the press began; the minute is
   clamped to the day before it is floored, so the 8 pt day edges give 00:00 and 23:45), one hour long, in the clicked
   column's studio (the page's studio on a studio page). A block is on top of the slot, so a click on a block edits it.
-- **A click on a block or a month chip** (`OpenBooking`): the edit sheet of that booking.
+- **A click on a block or a month chip** (`OpenEntry`): the edit sheet of that entry.
 
 The sheet has: Studio and Type dropdowns (type "none" allowed; studio with its colour dot), the date (a button showing the
 day, named "Datum, Montag, 14. Dezember 2026" for screen readers, that opens the month picker, `widgets/month_picker.rs`, the same widget the toolbar's range label opens to go to a
@@ -136,26 +136,26 @@ date), Start and End dropdowns (every quarter hour; End up to 24:00; moving Star
 duration, capped at 24:00), Title, the customer group (Name, Phone, E-mail, People) and a Note of four to eight rows.
 Errors (too long, invalid phone, e-mail or people, no studio, end not after start) show under a field once it was
 edited or a save was tried (a time that is wrong when the sheet opens shows its error at once); Save is disabled while a draft is invalid. Saving an edit without a change closes the sheet
-and sends nothing. Any other Save sends one `SaveBooking` and keeps the sheet open and locked (fields, dropdowns, the date
+and sends nothing. Any other Save sends one `SaveEntry` and keeps the sheet open and locked (fields, dropdowns, the date
 button and all buttons disabled; Enter and Escape do nothing) until the worker's answer: success closes it, after half a
-second a line "Saving …" shows above the buttons, and a failure unlocks it with everything typed and shows "The booking
+second a line "Saving …" shows above the buttons, and a failure unlocks it with everything typed and shows "The entry
 could not be saved." with the technical text below it in destructive red (the page's banner stays out of it); the focus
 goes back to what had it, scrolled fully into view above the failure text once; the next Save is a new attempt and
-Cancel or Escape close the sheet as usual (ADR 0008). A booking the sheet cannot show exactly (off the 15-minute grid,
+Cancel or Escape close the sheet as usual (ADR 0008). An entry the sheet cannot show exactly (off the 15-minute grid,
 across midnight) keeps its stored time, and is checked for overlaps with it, while the date, the start and the end stay
-as they opened; changing one of them sends the times of the sheet (ADR 0013). When the draft overlaps another booking of
-the same studio (touching is no overlap; the edited booking never overlaps itself), a warning box lists them
-("10:00–12:00 Title", else the customer, else "Booking"); it only warns, Save still works. The box shows three lines of
+as they opened; changing one of them sends the times of the sheet (ADR 0013). When the draft overlaps another entry of
+the same studio (touching is no overlap; the edited entry never overlaps itself), a warning box lists them
+("10:00–12:00 Title", else the customer, else "Entry"); it only warns, Save still works. The box shows three lines of
 one row each (long titles are cut) and "+N weitere" for the rest; the footer's height is measured from the last frame,
 so the fields scroll and the buttons stay in the window. For this the app watches the sheet's day as well
 (`Watch.sheet_day`, set while the sheet is open and cleared on close; a change of only the sheet's day keeps the
-calendar's bookings on screen until the answer comes). Edit has Delete on the left, which opens the booking delete
-confirm (title, customer or time, and the day; no count line, `docs/safety.md`); confirming sends `DeleteBooking` and
+calendar's entries on screen until the answer comes). Edit has Delete on the left, which opens the entry delete
+confirm (title, customer or time, and the day; no count line, `docs/safety.md`); confirming sends `DeleteEntry` and
 closes both.
 
 Keys in the sheet: Enter saves when the focus was in a text field or nowhere at the start of the frame (`enter_saves`,
-shared with the studio and booking type sheets; only a first press counts, not the repeat of a held key, so holding
-Enter on "New booking" saves nothing; the frame the sheet opens in ignores Enter; not in the note, with a dropdown, the
+shared with the studio and entry type sheets; only a first press counts, not the repeat of a held key, so holding
+Enter on "New entry" saves nothing; the frame the sheet opens in ignores Enter; not in the note, with a dropdown, the
 date button or a button focused; not while a dropdown or the month picker is open, nor while the delete confirm is
 open); Tab scrolls the fields so the focused control is in view (`style::keep_focus_in_view`; of a long note the part
 its own area shows); Escape cancels (it closes an open dropdown or month picker first, and the confirm before the
@@ -166,35 +166,35 @@ A press that moves more than egui's click distance (6 pt) is a drag; one that do
 (`style::apply` lifts egui's limit of 0.8 s, for the whole app). What lies under the point pressed counts, for a click
 and a drag: the topmost block and its part, else the empty quarter. It is decided in the frame of the press and kept
 (`drag::Pressed`), although egui gives the press to whatever is under the pointer at the end of that frame and the
-content may scroll before the drag begins; a booking that has changed its time or is gone by then is not dragged. Only
+content may scroll before the drag begins; an entry that has changed its time or is gone by then is not dragged. Only
 the primary button drags. Every time snaps to 15 minutes and stays inside 00:00 to 24:00 of one day. There
 is no drag in the Month, without studios, or from a press made while a dialog or a popup was open (the press that closes
 the month picker never becomes one, however far it moves).
 
 - **On empty space: select a range.** From the quarter pressed to the one under the pointer, up or down, both included,
-  in the column pressed; moving sideways changes nothing. The release reports `NewRange` and the booking sheet opens
+  in the column pressed; moving sideways changes nothing. The release reports `NewRange` and the entry sheet opens
   with that start and end.
 - **On a block: move it.** The duration and the point held stay. In the Week it goes to the day under the pointer (beside
   the columns, the nearest); in the combined Day only the time changes, never the studio.
 - **On a block's top or bottom edge: change its start or end**, at least 15 minutes long, in its own column. The handle
   is the outermost 8 pt (`style::RESIZE_HANDLE`), at most a quarter of the block's height.
-- **Cannot be dragged:** a booking whose time the sheet cannot show exactly (off the 15-minute grid, across midnight;
+- **Cannot be dragged:** an entry whose time the sheet cannot show exactly (off the 15-minute grid, across midnight;
   `drag::is_draggable`). It shows no resize cursor, does not move, and a click still opens it.
 - **The drop saves at once** (`Reschedule`; shown optimistically, ADR 0008) and changes only the time. A drop on the
-  booking's own time, or on a start or end that does not exist that day (from 02:00 to before 03:00 on the spring-forward
-  day: the booking would be shown somewhere else), sends nothing. The duration is kept in wall-clock time, so a booking
+  entry's own time, or on a start or end that does not exist that day (from 02:00 to before 03:00 on the spring-forward
+  day: the entry would be shown somewhere else), sends nothing. The duration is kept in wall-clock time, so an entry
   moved across the hour of a clock change is an hour shorter or longer in real time.
-- **Preview:** the range or booking where it would go, over the other blocks at the column's full width, with its time
-  on a tag that stays in view; a selected range in the accent colour at 30 %, a booking in its studio's colour while the
+- **Preview:** the range or entry where it would go, over the other blocks at the column's full width, with its time
+  on a tag that stays in view; a selected range in the accent colour at 30 %, an entry in its studio's colour while the
   original stays in its lane at 40 %.
 - **Ends without an action:** Escape, another mouse button, a second finger, the pointer or the window's focus lost, a
-  dialog or popup opening, another range, mode or page, the booking or its studio gone from the list, no studio shown
+  dialog or popup opening, another range, mode or page, the entry or its studio gone from the list, no studio shown
   any more. The rest of that press does nothing: no new drag, no click on the release.
 - **Meanwhile** the calendar's shortcuts, the zoom keys and a pinch do nothing. The mouse wheel scrolls, and the preview
   follows the content under the pointer. The grid does not scroll by itself at its edge (`ideas/calendar-extras.md`).
 - **Cursor:** vertical resize over a handle and while resizing, the grabbing hand while moving.
 - **Touch:** a finger that moves within 0.4 s (`drag::TOUCH_HOLD`) swipes: the grid scrolls both ways, also from a block,
-  and nothing changes. A finger that rested longer drags as the mouse does, except on a booking that cannot be dragged,
+  and nothing changes. A finger that rested longer drags as the mouse does, except on an entry that cannot be dragged,
   where it scrolls. A tap is a click, however long. A second finger ends the drag or the swipe, and two never start one.
 
 ## Persistence
@@ -205,7 +205,7 @@ Overview, Week for the studios, 14 and 6 (`configuration.md`). The old `calendar
 filter are not stored. The toolbar's −/+ buttons act on the current mode's zoom (hours, or weeks in the Month).
 
 ## Key bindings
-Active while a calendar page is shown, no sheet or dialog is open (`Dialogs::is_open`, which includes the booking sheet and its delete confirm; a new modal must add itself to it and to the
+Active while a calendar page is shown, no sheet or dialog is open (`Dialogs::is_open`, which includes the entry sheet and its delete confirm; a new modal must add itself to it and to the
 test in `dialogs/tests.rs`), no popup is open (`egui::Popup::is_any_open`, the month picker) and no text field has the focus; each
 key is consumed (`consume_key`) so egui does not act on it too. The plain keys (arrows, T, D, W, M) do not fire with
 Shift or Alt held.
@@ -217,7 +217,7 @@ Shift or Alt held.
 | D / W / M | Day / Week / Month |
 | Cmd/Ctrl + `+` or `=` | zoom in (`+` on a German keyboard, `=` where `+` is Shift+`=`) |
 | Cmd/Ctrl + `-` | zoom out |
-| Cmd/Ctrl + N | new booking (opens the sheet; nothing without studios) |
+| Cmd/Ctrl + N | new entry (opens the sheet; nothing without studios) |
 
 `style::apply` (once at startup) sets `zoom_with_keyboard = false`, so Cmd +/−/0 never scale the whole UI. Besides
 these, Tab moves through the toolbar, the chips, the blocks and cells, Space/Enter activates the focused one (egui's);
@@ -226,24 +226,24 @@ into view below the header row and right of the time axis (which cover the viewp
 `style::keep_focus_in_view` would leave it under them).
 
 ## Code
-Booking sheet: `crates/oh3-app/src/dialogs/booking_sheet.rs` (`BookingSheet`, its layout, and the footer height measured
-from the last frame), `booking_sheet/logic.rs` (`Outcome`, `outcome`, `end_after_moving_start`, overlaps),
-`booking_sheet/ids.rs` (`Field`, `Ids`), `booking_sheet/fields.rs` (dropdowns, overlap box); tests in
-`booking_sheet/{tests,flow_tests,enter_tests,error_tests,stored_time_tests,layout_tests,warning_tests,focus_tests,dropdown_tests}.rs`;
-`dialogs/confirm.rs` (`Target::Booking`), `dialogs/enter.rs` (`enter_saves`, `enter_pressed`), `widgets/month_picker.rs`;
-app tests in `calendar/tests/{booking_sheet,go_to,slots}.rs`. A click outside the open month picker only closes it: the frame's
+Entry sheet: `crates/oh3-app/src/dialogs/entry_sheet.rs` (`EntrySheet`, its layout, and the footer height measured
+from the last frame), `entry_sheet/logic.rs` (`Outcome`, `outcome`, `end_after_moving_start`, overlaps),
+`entry_sheet/ids.rs` (`Field`, `Ids`), `entry_sheet/fields.rs` (dropdowns, overlap box); tests in
+`entry_sheet/{tests,flow_tests,enter_tests,error_tests,stored_time_tests,layout_tests,warning_tests,focus_tests,dropdown_tests}.rs`;
+`dialogs/confirm.rs` (`Target::Entry`), `dialogs/enter.rs` (`enter_saves`, `enter_pressed`), `widgets/month_picker.rs`;
+app tests in `calendar/tests/{entry_sheet,go_to,slots}.rs`. A click outside the open month picker only closes it: the frame's
 grid and month clicks are dropped (`calendar::show` reads `Popup::is_any_open` before the toolbar).
 `crates/oh3-app/src/calendar/`: `mod.rs` (`State`, `show`, `Scope`, `CalendarData`, `CalendarOutput`, `CalendarAction`,
 `until_next_minute`), `toolbar.rs`, `month.rs` (the month view), `zoom.rs` (pinch factor to weeks, the hour under a
 point), `keys.rs` (shortcuts), `filter.rs` (the chips), `format.rs` (labels), `grid.rs` (geometry as pure functions: `Geometry`, `columns`,
-`column_bookings`, offsets; painting with the sticky header row and axis; header cells out of view keep their
+`column_entries`, offsets; painting with the sticky header row and axis; header cells out of view keep their
 screen-reader name and are not laid out; axis labels out of view are not painted), `block.rs` (text, name, stripes,
 painting); tests in `calendar/tests.rs`, `calendar/tests/` (grid, blocks, month, zoom, keys, filter, app wiring) and
 `calendar/{format,grid,block,month}/tests.rs`; window test `crates/oh3-app/tests/window_calendar.rs`.
 Dragging: `drag.rs` (pure: `Press`, `Pressed`, `Gesture`, `Drag`, `part_at`, `Drag::target`, `new_time`, `end`),
 `day_blocks.rs` (the blocks, what a press becomes, swipe, preview, drop), `OH3App::reschedule` and `OH3App::show_update`
-(a moved or edited booking shown at once); tests in `calendar/drag/tests.rs` and
-`calendar/tests/{drag,drag_booking,drag_cancel,drag_press,drag_touch}.rs`.
+(a moved or edited entry shown at once); tests in `calendar/drag/tests.rs` and
+`calendar/tests/{drag,drag_entry,drag_cancel,drag_press,drag_touch}.rs`.
 Wiring: `app.rs`
 (`clock`, `calendars`) and `app/calendar_wiring.rs` (`Calendars { overview, studio }` from settings and clock, the date
 copy and `hidden()` calls, the watch, saving mode and zoom), `pages/{overview,mod}.rs`

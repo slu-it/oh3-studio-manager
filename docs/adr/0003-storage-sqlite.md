@@ -1,6 +1,7 @@
 # 0003. Storage: one SQLite file in the OS data directory, own migration runner
 
 - **Status:** Accepted; amended 2026-12-13 (bookings, migration 3: references without actions and the rebuild rule)
+- Since 2026-12-16 the code calls a booking of this ADR a calendar entry (`CalendarEntry`).
 - **Date:** 2026-12-12
 
 ## Context
@@ -31,8 +32,8 @@ id>`. `rusqlite_migration` 2.9 (the usual migration crate) required rusqlite 0.4
   in the `MIGRATIONS` doc comment: `PRAGMA defer_foreign_keys = ON` first, copy the rows out to a plain copy table,
   drop the table, create it again under the same name, copy the rows back, drop the copy; never rename a new table
   onto the name (that fails at the commit, measured with SQLite 3.55.0). Details: `features/data-storage.md`; tests
-  in `crates/oh3-storage/src/bookings/rebuild_tests.rs`
-  (`rebuilding_a_referenced_table_with_deferred_foreign_keys_keeps_the_bookings`,
+  in `crates/oh3-storage/src/entries/rebuild_tests.rs`
+  (`rebuilding_a_referenced_table_with_deferred_foreign_keys_keeps_the_entries`,
   `rebuilding_a_referenced_table_without_deferred_foreign_keys_fails_and_keeps_everything`,
   `a_deferred_rebuild_that_loses_a_referenced_row_fails_and_keeps_everything`,
   `renaming_a_new_table_onto_a_referenced_name_fails_even_with_deferred_foreign_keys`). Our own ~20-line runner

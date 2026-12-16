@@ -1,6 +1,7 @@
 # 0011. Ids: UUIDv7 made by the app, stored as 16-byte BLOBs
 
 - **Status:** Accepted; amended by [0013](0013-calendar-time-and-bookings.md)
+- Since 2026-12-16 the code calls a booking of this ADR a calendar entry (`CalendarEntry`).
 - **Date:** 2026-12-13
 
 ## Context
@@ -54,8 +55,8 @@ Alternatives:
 - A v7 id contains its creation time (millisecond); anyone holding the id knows when the row was made.
 - Ordering by id is roughly the creation order: exact within one process, across clients only as exact as their
   clocks, and a clock that goes back on one client weakens it further. The user's order stays the `position` column.
-- `StudioId::new()` reads the system clock and the OS random source; since ADR 0013 so do `BookingId::new()` and
-  `BookingTypeId::new()`. These are the only such access in `oh3-core`.
+- `StudioId::new()` reads the system clock and the OS random source; since ADR 0013 so do `EntryId::new()` and
+  `EntryTypeId::new()`. These are the only such access in `oh3-core`.
   Tests that need fixed ids build them from small numbers (`Uuid::from_u128(n)`), so cases stay readable.
 - A data file made before this decision (schema 1 with integer ids; local dev runs only, nothing was released) is not
   migrated: the studio list fails to load and Add fails. Delete it.

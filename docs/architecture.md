@@ -4,8 +4,8 @@
 
 | Crate | Kind | Responsibility | May depend on |
 |---|---|---|---|
-| `oh3-core` | lib | Toolkit-free model and logic: commands in, state out (studios, booking types, bookings, calendar time and view, language, settings choices, navigation). No egui, no SQLite; no file, network or database I/O; only the ids' `new()` (`StudioId`, `BookingId`, `BookingTypeId`) read the clock and OS randomness (ADR 0011); "now" and "today" are parameters (ADR 0013). | – |
-| `oh3-storage` | lib | Data directory resolution, SQLite connection, schema migrations, the tables (studios, booking types, bookings). | `oh3-core` (model types: used since the studios table) |
+| `oh3-core` | lib | Toolkit-free model and logic: commands in, state out (studios, entry types, entries, calendar time and view, language, settings choices, navigation). No egui, no SQLite; no file, network or database I/O; only the ids' `new()` (`StudioId`, `EntryId`, `EntryTypeId`) read the clock and OS randomness (ADR 0011); "now" and "today" are parameters (ADR 0013). | – |
+| `oh3-storage` | lib | Data directory resolution, SQLite connection, schema migrations, the tables (studios, entry types, entries). | `oh3-core` (model types: used since the studios table) |
 | `oh3-app` | bin `oh3-studio-manager` | egui views (thin adapters), i18n strings, wiring of core and storage, startup. | `oh3-core`, `oh3-storage` |
 
 Direction: `oh3-app` → (`oh3-core`, `oh3-storage`). Library crates never depend on `oh3-app` or on a GUI crate.

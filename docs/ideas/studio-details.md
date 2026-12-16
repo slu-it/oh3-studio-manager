@@ -6,5 +6,5 @@ Not decided. A studio is a name and a colour today (ADR 0012). Fields that might
 - a description (equipment, ceiling height, daylight),
 - a photo.
 
-Open: which of these the studio really needs, whether the price belongs to the studio or to bookings, and where a
+Open: which of these the studio really needs, whether the price belongs to the studio or to entries, and where a
 photo is stored (the database or files next to it).

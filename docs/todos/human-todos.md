@@ -6,7 +6,7 @@ Tick a box when done, or write a note under the item; notes become bug reports f
 ## 2026-12-16 — Calendar split: own mode and zoom per page, a toolbar that stays put
 
 - [ ] On the Mac at the default window size (1200 × 800), German and English, both themes: the calendar toolbar is one
-      row (Today ‹ › Day|Week|Month at the left, zoom − +, New booking at the right) and the label sits in the free
+      row (Today ‹ › Day|Week|Month at the left, zoom − +, New entry at the right) and the label sits in the free
       space between; switch Day, Week and Month and walk the date across a long label ("Donnerstag, 30. September
       2027", the week over the year end): no button moves, the label stays centred. In a narrow window (about 800 pt)
       the label gets its own centred row below the buttons.
@@ -14,9 +14,9 @@ Tick a box when done, or write a note under the item; notes become bug reports f
       again: each page comes back in its own mode and zoom, the date shows today; a day reached on one page is the day
       on the other.
 
-## 2026-12-16 — Calendar round: the booking sheet waits for the save (P9)
+## 2026-12-16 — Calendar round: the entry sheet waits for the save (P9)
 
-- [ ] The failure message of the booking sheet in both themes on Retina (German and English): the warning icon and the
+- [ ] The failure message of the entry sheet in both themes on Retina (German and English): the warning icon and the
       text in the destructive red above the buttons, the technical text below it small and cut with "…", with and
       without the overlap warning in a short window; and the greyed look of the locked sheet while it saves (a fast
       save must not flash). To see a failure: lock the database with `BEGIN IMMEDIATE` from a second
@@ -26,16 +26,16 @@ Tick a box when done, or write a note under the item; notes become bug reports f
 ## 2026-12-16 — Calendar round: clean-up (P10)
 
 - [ ] An existing database on the Mac (copy the data folder first) opens after migration 3 with its studios kept and the
-      five booking types (Fotoshooting, Mietstudio, All-You-Can-Shoot, Blockiert, Event); no studio is lost.
-- [ ] The booking types tab: the list, the striped label, the sheet, reordering, and the booking count in the delete
+      five entry types (Fotoshooting, Mietstudio, All-You-Can-Shoot, Blockiert, Event); no studio is lost.
+- [ ] The entry types tab: the list, the striped label, the sheet, reordering, and the entry count in the delete
       dialogs of a type and of a studio.
 - [ ] The now line and the grid lines on Retina, both themes: the line's weight and the dot, the hour and half-hour lines.
 - [ ] VoiceOver: a block (text, time, studio, type), a month cell, a month chip (named like a block), the filter chips
-      and the booking sheet (the date button reads "Datum, ..." and the weekday).
+      and the entry sheet (the date button reads "Datum, ..." and the weekday).
 
 ## 2026-12-16 — Calendar round: dragging (P8)
 
-- [ ] Trackpad, day and week: drag over empty space (the sheet opens with the range), drag a booking to another time and
+- [ ] Trackpad, day and week: drag over empty space (the sheet opens with the range), drag an entry to another time and
       day, drag its top and bottom edge; a plain click still opens the sheet; two-finger scroll during a drag scrolls
       and the preview stays under the pointer; Escape and switching to another app end the drag without a change.
 - [ ] Drag past the window's edge and back with the button held: the preview follows again, or the drag has ended without a
@@ -47,9 +47,9 @@ Tick a box when done, or write a note under the item; notes become bug reports f
 - [ ] If a touch device is at hand: a swipe scrolls (also from a block), a finger resting about half a second and then
       moving drags, a tap opens the sheet. Is 0.4 s right?
 
-## 2026-12-16 — Calendar: booking sheet and month picker (P7)
+## 2026-12-16 — Calendar: entry sheet and month picker (P7)
 
-- [ ] The booking sheet in both themes on Retina, German and English: layout at 1200 × 800 and in a short window (the
+- [ ] The entry sheet in both themes on Retina, German and English: layout at 1200 × 800 and in a short window (the
       fields scroll, the warning and the buttons stay in view), the studio dots in the Studio dropdown, the fields'
       error lines, the overlap warning box (accent tint, icon, three lines and "+N weitere"), Delete on the left and
       the delete confirm.
@@ -57,7 +57,7 @@ Tick a box when done, or write a note under the item; notes become bug reports f
       day's fill and its text colour, weak days of other months, 44 pt touch targets; a click outside closes it and
       clicks nothing in the calendar grid (the toolbar, the chips and the sidebar still react).
 - [ ] Keys in the sheet on a real keyboard: Tab through every field (a field scrolled out of view scrolls in), Enter
-      saves from a text field but not from a dropdown, the date button or the note, holding Enter on "New booking"
+      saves from a text field but not from a dropdown, the date button or the note, holding Enter on "New entry"
       does not save, Escape closes a dropdown or the picker before the sheet.
 
 ## 2026-12-14 — Calendar round (look)
@@ -72,7 +72,7 @@ Tick a box when done, or write a note under the item; notes become bug reports f
 
 - [ ] Trackpad pinch over the calendar zooms the hours (day and week) around the pointer, and steps the month view's
       weeks; Cmd + two-finger scroll zooms and does not scroll the grid. Over the toolbar nothing happens.
-- [ ] Cmd + `+`, Cmd + `=`, Cmd + `-` zoom the calendar; Cmd + N opens the booking sheet; Cmd + 0
+- [ ] Cmd + `+`, Cmd + `=`, Cmd + `-` zoom the calendar; Cmd + N opens the entry sheet; Cmd + 0
       no longer scales the whole UI. ←/→, T, D, W, M work and are silent while a sheet or a text field has the focus.
 - [ ] Look of the month view in both themes on Retina: the day numbers (today on the accent circle, other months
       weak), the chips and their stripes, "+N weitere" in the accent colour, six rows filling the window, zoomed in

@@ -1,6 +1,7 @@
 # 0008. Storage worker thread: one thread owns the database, the UI holds the last confirmed list
 
 - **Status:** Accepted; amended 2026-12-13 (bookings); amended 2026-12-16 (the booking sheet waits for the save)
+- Since 2026-12-16 the code calls a booking of this ADR a calendar entry (`CalendarEntry`).
 - **Date:** 2026-12-13
 
 ## Context
@@ -50,16 +51,16 @@ rows will need a narrower event (an ADR amendment when it comes).
 
 Booking types and bookings (ADR 0013) add commands and events; the rules above stay.
 
-- Commands: `AddType`, `UpdateType`, `DeleteType`, `ReorderTypes`, `SaveBooking`, `UpdateBooking`, `DeleteBooking`,
-  `Watch` and `CountBookings`. The booking commands carry their `NewBooking` boxed (clippy's large-variant lint).
-- At start the worker sends `Studios`, then `BookingTypes` (each, or its `Failed(Load)`), and no bookings until the UI
+- Commands: `AddType`, `UpdateType`, `DeleteType`, `ReorderTypes`, `SaveEntry`, `UpdateEntry`, `DeleteEntry`,
+  `Watch` and `CountEntries`. The booking commands carry their `NewEntry` boxed (clippy's large-variant lint).
+- At start the worker sends `Studios`, then `EntryTypes` (each, or its `Failed(Load)`), and no bookings until the UI
   has said which it shows. After every changing command (studio, type or booking) it sends, on an error first
-  `Failed(Save)`, then, success or not, `Studios`, `BookingTypes` and, if the watch has a range, `Bookings`. Everything
+  `Failed(Save)`, then, success or not, `Studios`, `EntryTypes` and, if the watch has a range, `Entries`. Everything
   is sent, not only what the command touched: simpler to reason about, and a studio's handful of rows and an indexed
   range query are cheap. The one-event-per-failed-read rule holds per list: a list that cannot be read is a
   `Failed(Load)` in its place.
 - The watch: the UI names up to two time ranges, the calendar's visible range and the booking sheet's day
-  (`Watch { calendar, sheet_day }`). The worker keeps the last one, answers `Watch` with `Bookings(watch, list)`
+  (`Watch { calendar, sheet_day }`). The worker keeps the last one, answers `Watch` with `Entries(watch, list)`
   (the bookings meeting either range, each once, ordered by start then id; an empty watch answers an empty list
   without a query) and sends the list again after every changing command. The answer carries the watch it belongs to;
   the app replaces its bookings only if that is its current watch and drops the answer of an earlier navigation. The
@@ -67,13 +68,13 @@ Booking types and bookings (ADR 0013) add commands and events; the rules above s
   bookings only when the `calendar` range changed (none is confirmed for the new range); a change of only `sheet_day`
   (the sheet opens, closes or moves to another date) keeps them until the answer arrives, so the calendar behind the
   sheet does not go blank.
-- Counts: `CountBookings(CountOf::Studio | Type)` is answered with `BookingCount(of, n)` (the delete dialogs show it);
+- Counts: `CountEntries(CountOf::Studio | Type)` is answered with `EntryCount(of, n)` (the delete dialogs show it);
   a read error is a `Failed(Load)`. It changes nothing, so it is not followed by the lists.
 - An edited booking is shown optimistically like the reorder above, whether the booking sheet saved it or a drag moved
-  or resized it: with every `UpdateBooking` or `SaveBooking` of an edit it sends, the app gives the booking in its list
+  or resized it: with every `UpdateEntry` or `SaveEntry` of an edit it sends, the app gives the booking in its list
   the new values at once (`OH3App::show_update`) and keeps the list in the worker's order. A drag sends all of a
   booking's values, so a drop right after a save would otherwise send the old details and undo the save. The worker's
-  next `Bookings` replaces the list (the old values, with the banner, after a failed drag). For a refused save of the
+  next `Entries` replaces the list (the old values, with the banner, after a failed drag). For a refused save of the
   sheet the app does not wait for that list: it keeps the booking the edit replaced and puts it back on any failed
   answer (the worker's, or its own when the worker is gone), if the booking is still in the list; on success it drops it.
 
@@ -83,10 +84,10 @@ The general gap above ("a sheet closes at once and a failure only shows in the b
 a refused save used to lose the typed text. The studio and booking type sheets, deleting and dragging still close or
 save at once and show a failure in the banner.
 
-- `StoreCommand::SaveBooking { save, editing, booking }` replaces `AddBooking`: it adds a booking, or replaces
+- `StoreCommand::SaveEntry { save, editing, entry }` replaces `AddBooking`: it adds a booking, or replaces
   `editing`. `save` is a `SaveId`, one per attempt, counted up by `Dialogs` (not by a sheet, so an answer to a sheet
-  that is gone cannot match the next one). `UpdateBooking` stays for the drag.
-- The worker answers it with `StoreEvent::BookingSaved(SaveId, Result<(), Failure>)` first, then the lists as after
+  that is gone cannot match the next one). `UpdateEntry` stays for the drag.
+- The worker answers it with `StoreEvent::EntrySaved(SaveId, Result<(), Failure>)` first, then the lists as after
   every change. A failed save is that `Err` and no `Failed(Save)`, so the banner does not show it as well; a failed
   read of a list stays `Failed(Load)`, because the save itself worked.
 - `Dialogs` hands the answer to the open booking sheet and ignores one whose id is not the sheet's current attempt.
