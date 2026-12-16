@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 
-use oh3_core::{CustomerId, EntryId, EntryTypeId, NameError, StudioId};
+use jiff::civil::Date;
+use oh3_core::{BookingId, CustomerId, EntryId, EntryTypeId, NameError, StudioId};
 
 /// Everything that can go wrong while locating or opening the database, or
 /// querying and changing its data.
@@ -101,4 +102,24 @@ pub enum StorageError {
     /// A stored customer breaks the customer rules (the file was changed outside the app).
     #[error("customer {id} has invalid data in the database: {reason}")]
     InvalidCustomer { id: CustomerId, reason: String },
+
+    /// No booking has this id, or only an archived one; nothing was changed.
+    #[error("there is no booking with id {id}")]
+    BookingNotFound { id: BookingId },
+
+    /// An entry of the booking cannot be moved to the booking's new day ([`oh3_core::moved_to_day`]): the clock skips
+    /// one of its times there, or its end would not be after its start, because it lies in the hour that happens twice
+    /// on its own day; nothing was changed.
+    #[error(
+        "entry {id} cannot be moved to {day}: that day lacks one of its times, or it would not end after its start"
+    )]
+    EntryCannotMove { id: EntryId, day: Date },
+
+    /// An entry of a booking must start on the booking's day; nothing was changed.
+    #[error("the entry does not start on {day}, the day of its booking")]
+    EntryNotOnBookingDay { day: Date },
+
+    /// A stored booking breaks the booking rules (the file was changed outside the app).
+    #[error("booking {id} has invalid data in the database: {reason}")]
+    InvalidBooking { id: BookingId, reason: String },
 }

@@ -1,16 +1,31 @@
-//! Tests of who an entry is for: a customer, nobody, or a booking.
+//! Tests of who an entry is for: a customer, nobody, or a booking, and what storing a link checks.
 
-use oh3_core::{EntryLink, NewEntry};
+use jiff::civil::date;
+use oh3_core::{
+    BookingId, BookingStatus, CalendarEntry, CustomerId, EntryId, EntryLink, NewBooking, NewEntry, StudioId, TimeRange,
+};
 use rstest::rstest;
+use rusqlite::types::Value;
 
-use super::tests::{add_booking, add_customer, add_studio, everything, new_entry, open, ten_to_eleven};
+use crate::test_support::{
+    DAY, add_booking, add_customer, add_studio, archive_raw, everything, new_booking, new_entry, open, range,
+    ten_to_eleven,
+};
+use crate::{Database, StorageError};
+
+fn linked(studio: StudioId, time: TimeRange, link: EntryLink) -> NewEntry {
+    NewEntry {
+        link,
+        ..new_entry(studio, None, time)
+    }
+}
 
 #[rstest]
 #[case::nobody(|_, _| EntryLink::Standalone(None))]
 #[case::a_customer(|customer, _| EntryLink::Standalone(Some(customer)))]
 #[case::a_booking(|_, booking| EntryLink::Booking(booking))]
 fn an_entry_reads_back_with_its_link(
-    #[case] link: fn(oh3_core::CustomerId, oh3_core::BookingId) -> EntryLink,
+    #[case] link: fn(CustomerId, BookingId) -> EntryLink,
     #[values(false, true)] by_update: bool,
 ) {
     let tmp = tempfile::tempdir().unwrap();
@@ -18,10 +33,7 @@ fn an_entry_reads_back_with_its_link(
     let studio = add_studio(&db, "A");
     let customer = add_customer(&db, "Anna");
     let link = link(customer, add_booking(&db, customer));
-    let new = NewEntry {
-        link,
-        ..new_entry(studio, None, ten_to_eleven())
-    };
+    let new = linked(studio, ten_to_eleven(), link);
 
     if by_update {
         // From another link, so a save that leaves the link alone shows.
@@ -29,12 +41,7 @@ fn an_entry_reads_back_with_its_link(
             EntryLink::Standalone(None) => EntryLink::Standalone(Some(customer)),
             _ => EntryLink::Standalone(None),
         };
-        let stored = db
-            .add_entry(&NewEntry {
-                link: other,
-                ..new.clone()
-            })
-            .unwrap();
+        let stored = db.add_entry(&linked(studio, ten_to_eleven(), other)).unwrap();
         db.update_entry(stored.id, &new).unwrap();
     } else {
         assert_eq!(db.add_entry(&new).unwrap().link, link);
@@ -47,4 +54,349 @@ fn an_entry_reads_back_with_its_link(
         .map(|entry| entry.link)
         .collect();
     assert_eq!(links, [link]);
+}
+
+/// The ways to store an entry's link.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum By {
+    Add,
+    Update,
+    Link,
+}
+
+/// Stores an entry at `time` in `booking`, starting from an entry on its own for `By::Update` and `By::Link`.
+fn into_booking(db: &Database, by: By, time: TimeRange, booking: BookingId) -> Result<(), StorageError> {
+    let studio = add_studio(db, "A");
+    let new = linked(studio, time, EntryLink::Booking(booking));
+    if by == By::Add {
+        return db.add_entry(&new).map(|_| ());
+    }
+    let stored = db.add_entry(&new_entry(studio, None, time)).unwrap();
+    match by {
+        By::Update => db.update_entry(stored.id, &new),
+        _ => db.link_entry(stored.id, booking),
+    }
+}
+
+/// The links of every entry.
+fn links(db: &Database) -> Vec<EntryLink> {
+    let all = TimeRange::new(jiff::Timestamp::MIN, jiff::Timestamp::MAX).unwrap();
+    db.entries_in(&all).unwrap().iter().map(|entry| entry.link).collect()
+}
+
+/// The links after a refused [`into_booking`]: no entry was added, the one there stands alone as before.
+fn links_after_refusal(by: By) -> Vec<EntryLink> {
+    match by {
+        By::Add => Vec::new(),
+        By::Update | By::Link => vec![EntryLink::Standalone(None)],
+    }
+}
+
+#[rstest]
+fn a_booking_that_is_not_there_takes_no_entry(
+    #[values(By::Add, By::Update, By::Link)] by: By,
+    #[values(false, true)] archived: bool,
+) {
+    let tmp = tempfile::tempdir().unwrap();
+    let db = open(&tmp);
+    let booking = if archived {
+        let id = add_booking(&db, add_customer(&db, "Anna"));
+        archive_raw(&db, "bookings", id.0);
+        id
+    } else {
+        BookingId::new()
+    };
+
+    let result = into_booking(&db, by, ten_to_eleven(), booking);
+
+    assert!(
+        matches!(&result, Err(StorageError::BookingNotFound { id }) if *id == booking),
+        "{result:?}"
+    );
+    assert_eq!(links(&db), links_after_refusal(by));
+}
+
+// The booking's day, 2026-03-30, is 2026-03-29 22:00 UTC to 2026-03-30 22:00 UTC in Berlin.
+#[rstest]
+#[case::the_days_first_quarter(range("2026-03-29T22:00:00Z", "2026-03-29T22:15:00Z"), true)]
+#[case::the_days_last_quarter(range("2026-03-30T21:45:00Z", "2026-03-30T22:00:00Z"), true)]
+#[case::the_evening_before(range("2026-03-29T21:45:00Z", "2026-03-29T22:15:00Z"), false)]
+#[case::the_next_midnight(range("2026-03-30T22:00:00Z", "2026-03-30T22:15:00Z"), false)]
+fn an_entry_of_a_booking_starts_on_its_day(
+    #[values(By::Add, By::Update, By::Link)] by: By,
+    #[case] time: TimeRange,
+    #[case] on_the_day: bool,
+) {
+    let tmp = tempfile::tempdir().unwrap();
+    let db = open(&tmp);
+    let booking = add_booking(&db, add_customer(&db, "Anna"));
+
+    let result = into_booking(&db, by, time, booking);
+
+    if on_the_day {
+        assert!(result.is_ok(), "{result:?}");
+        assert_eq!(links(&db), [EntryLink::Booking(booking)]);
+    } else {
+        assert!(
+            matches!(&result, Err(StorageError::EntryNotOnBookingDay { day }) if *day == DAY),
+            "{result:?}"
+        );
+        assert_eq!(links(&db), links_after_refusal(by));
+    }
+}
+
+#[rstest]
+fn a_customer_who_is_not_there_gets_no_entry(
+    #[values(false, true)] by_update: bool,
+    #[values(false, true)] archived: bool,
+) {
+    let tmp = tempfile::tempdir().unwrap();
+    let db = open(&tmp);
+    let studio = add_studio(&db, "A");
+    let customer = if archived {
+        let id = add_customer(&db, "Anna");
+        archive_raw(&db, "customers", id.0);
+        id
+    } else {
+        CustomerId::new()
+    };
+    // The entry to update has a customer, another one, so that having one does not decide.
+    let before = EntryLink::Standalone(Some(add_customer(&db, "Otto")));
+    let new = linked(studio, ten_to_eleven(), EntryLink::Standalone(Some(customer)));
+
+    let result = if by_update {
+        let stored = db.add_entry(&linked(studio, ten_to_eleven(), before)).unwrap();
+        db.update_entry(stored.id, &new)
+    } else {
+        db.add_entry(&new).map(|_| ())
+    };
+
+    assert!(
+        matches!(&result, Err(StorageError::CustomerNotFound { id }) if *id == customer),
+        "{result:?}"
+    );
+    assert_eq!(links(&db), if by_update { vec![before] } else { Vec::new() });
+}
+
+// Editing an old entry keeps its customer; taking it out of a booking gives it the booking's.
+#[rstest]
+#[case::its_own(false)]
+#[case::its_bookings(true)]
+fn an_entry_may_keep_the_archived_customer_it_is_for(#[case] from_booking: bool) {
+    let tmp = tempfile::tempdir().unwrap();
+    let db = open(&tmp);
+    let studio = add_studio(&db, "A");
+    let anna = add_customer(&db, "Anna");
+    let own = EntryLink::Standalone(Some(anna));
+    let before = if from_booking {
+        EntryLink::Booking(add_booking(&db, anna))
+    } else {
+        own
+    };
+    let stored = db.add_entry(&linked(studio, ten_to_eleven(), before)).unwrap();
+    archive_raw(&db, "customers", anna.0);
+    let later = range("2026-03-30T12:00:00Z", "2026-03-30T13:00:00Z");
+
+    let result = db.update_entry(stored.id, &linked(studio, later, own));
+
+    assert!(result.is_ok(), "{result:?}");
+    assert_eq!(
+        db.entries_in(&everything()).unwrap(),
+        [CalendarEntry {
+            time: later,
+            link: own,
+            ..stored
+        }]
+    );
+}
+
+#[test]
+fn linking_changes_only_the_link_of_only_that_entry() {
+    let tmp = tempfile::tempdir().unwrap();
+    let db = open(&tmp);
+    let studio = add_studio(&db, "A");
+    let anna = add_customer(&db, "Anna");
+    let booking = add_booking(&db, anna);
+    let own = linked(studio, ten_to_eleven(), EntryLink::Standalone(Some(anna)));
+    let (first, second) = (db.add_entry(&own).unwrap(), db.add_entry(&own).unwrap());
+
+    db.link_entry(first.id, booking).unwrap();
+
+    let linked = CalendarEntry {
+        link: EntryLink::Booking(booking),
+        ..first
+    };
+    assert_eq!(db.entries_in(&everything()).unwrap(), [linked, second]);
+}
+
+#[test]
+fn linking_an_unknown_entry_fails() {
+    let tmp = tempfile::tempdir().unwrap();
+    let db = open(&tmp);
+    let booking = add_booking(&db, add_customer(&db, "Anna"));
+    let unknown = EntryId::new();
+
+    let result = db.link_entry(unknown, booking);
+
+    assert!(
+        matches!(&result, Err(StorageError::EntryNotFound { id }) if *id == unknown),
+        "{result:?}"
+    );
+}
+
+/// Every entry's row as stored, hidden ones included, without the checks of a read.
+fn stored_rows(db: &Database) -> Vec<Vec<Value>> {
+    let mut stmt = db
+        .connection()
+        .prepare("SELECT * FROM calendar_entries ORDER BY id")
+        .unwrap();
+    let columns = stmt.column_count();
+    let rows = stmt
+        .query_map([], |row| (0..columns).map(|i| row.get(i)).collect())
+        .unwrap();
+    rows.collect::<Result<_, _>>().unwrap()
+}
+
+// Without this an entry nobody sees any more could come back, alone or in another booking.
+#[rstest]
+fn an_entry_of_an_archived_booking_cannot_be_changed(#[values(By::Update, By::Link)] by: By) {
+    let tmp = tempfile::tempdir().unwrap();
+    let db = open(&tmp);
+    let studio = add_studio(&db, "A");
+    let anna = add_customer(&db, "Anna");
+    let (archived, other) = (add_booking(&db, anna), add_booking(&db, anna));
+    let entry = db
+        .add_entry(&linked(studio, ten_to_eleven(), EntryLink::Booking(archived)))
+        .unwrap();
+    archive_raw(&db, "bookings", archived.0);
+    let before = stored_rows(&db);
+
+    let result = match by {
+        By::Link => db.link_entry(entry.id, other),
+        _ => db.update_entry(entry.id, &new_entry(studio, None, ten_to_eleven())),
+    };
+
+    assert!(
+        matches!(&result, Err(StorageError::EntryNotFound { id }) if *id == entry.id),
+        "{result:?}"
+    );
+    assert_eq!(stored_rows(&db), before);
+}
+
+#[test]
+fn a_cancelled_bookings_entries_leave_the_calendar_but_not_the_booking() {
+    for status in BookingStatus::ALL {
+        let tmp = tempfile::tempdir().unwrap();
+        let db = open(&tmp);
+        let studio = add_studio(&db, "A");
+        let booking = NewBooking {
+            status,
+            ..new_booking(add_customer(&db, "Anna"), DAY)
+        };
+        let booking = db.add_booking(&booking).unwrap().id;
+        let new = linked(studio, ten_to_eleven(), EntryLink::Booking(booking));
+        let entry = db.add_entry(&new).unwrap();
+        let alone = db.add_entry(&new_entry(studio, None, ten_to_eleven())).unwrap();
+
+        let expected = if status == BookingStatus::Cancelled {
+            vec![alone]
+        } else {
+            vec![entry.clone(), alone]
+        };
+        assert_eq!(db.entries_in(&everything()).unwrap(), expected, "{status:?}");
+        assert_eq!(db.entries_of_booking(booking).unwrap(), [entry], "{status:?}");
+    }
+}
+
+#[test]
+fn a_bookings_entries_are_only_its_own_by_start_then_id() {
+    let tmp = tempfile::tempdir().unwrap();
+    let db = open(&tmp);
+    let studio = add_studio(&db, "A");
+    let anna = add_customer(&db, "Anna");
+    let (booking, other) = (add_booking(&db, anna), add_booking(&db, anna));
+    let add = |time, booking| {
+        db.add_entry(&linked(studio, time, EntryLink::Booking(booking)))
+            .unwrap()
+    };
+    let late = add(range("2026-03-30T12:00:00Z", "2026-03-30T13:00:00Z"), booking);
+    let early = add(ten_to_eleven(), booking);
+    let early_too = add(ten_to_eleven(), booking);
+    add(ten_to_eleven(), other);
+
+    assert_eq!(db.entries_of_booking(booking).unwrap(), [early, early_too, late]);
+    assert_eq!(db.entries_of_booking(BookingId::new()).unwrap(), []);
+}
+
+// Deletes and counts take every row, whatever the booking's state: nothing may be left behind that names the studio or
+// the type.
+#[rstest]
+#[case::cancelled(false)]
+#[case::archived(true)]
+fn the_hidden_entries_of_a_booking_are_counted_and_deleted_with_their_studio(#[case] archived: bool) {
+    let tmp = tempfile::tempdir().unwrap();
+    let db = open(&tmp);
+    let studio = add_studio(&db, "A");
+    let kind = oh3_core::SEED_ENTRY_TYPES[0].0;
+    let anna = add_customer(&db, "Anna");
+    let booking = add_booking(&db, anna);
+    let new = NewEntry {
+        kind: Some(kind),
+        ..linked(studio, ten_to_eleven(), EntryLink::Booking(booking))
+    };
+    let first = db.add_entry(&new).unwrap();
+    db.add_entry(&new).unwrap();
+    if archived {
+        archive_raw(&db, "bookings", booking.0);
+    } else {
+        let cancelled = NewBooking {
+            status: BookingStatus::Cancelled,
+            ..new_booking(anna, DAY)
+        };
+        db.update_booking(booking, &cancelled).unwrap();
+    }
+    assert_eq!(links(&db), [], "setup: hidden");
+
+    let counts = || {
+        (
+            db.entry_count_for_studio(studio).unwrap(),
+            db.entry_count_for_type(kind).unwrap(),
+        )
+    };
+    assert_eq!(counts(), (2, 2));
+    db.delete_entry(first.id).unwrap();
+    assert_eq!(counts(), (1, 1));
+    db.delete_entry_type(kind).unwrap();
+    assert_eq!(counts(), (1, 0));
+    db.delete_studio(studio).unwrap();
+    assert_eq!(counts(), (0, 0));
+}
+
+// The day the booking has now decides, not the one the entry was made on.
+#[test]
+fn an_entry_moved_with_its_booking_can_be_saved_on_the_new_day_only() {
+    let tmp = tempfile::tempdir().unwrap();
+    let db = open(&tmp);
+    let studio = add_studio(&db, "A");
+    let anna = add_customer(&db, "Anna");
+    let booking = add_booking(&db, anna);
+    let new = linked(studio, ten_to_eleven(), EntryLink::Booking(booking));
+    let entry = db.add_entry(&new).unwrap();
+    db.update_booking(booking, &new_booking(anna, date(2026, 12, 1)))
+        .unwrap();
+
+    let on_the_old_day = db.update_entry(entry.id, &new);
+
+    assert!(
+        matches!(&on_the_old_day, Err(StorageError::EntryNotOnBookingDay { day }) if *day == date(2026, 12, 1)),
+        "{on_the_old_day:?}"
+    );
+    // Later than the 10:00 to 11:00 it was moved to, so the save shows.
+    let later = range("2026-12-01T12:00:00Z", "2026-12-01T13:00:00Z");
+    db.update_entry(entry.id, &linked(studio, later, EntryLink::Booking(booking)))
+        .unwrap();
+    assert_eq!(
+        db.entries_of_booking(booking).unwrap(),
+        [CalendarEntry { time: later, ..entry }]
+    );
 }

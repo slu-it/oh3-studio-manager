@@ -10,11 +10,8 @@ use rstest::rstest;
 use rusqlite::params;
 
 use super::Upcoming;
+use crate::test_support::{archive_raw, archived_at, open};
 use crate::{Database, StorageError};
-
-fn open(dir: &tempfile::TempDir) -> Database {
-    Database::open_in(dir.path()).unwrap()
-}
 
 fn details(name: &str, email: &str) -> CustomerDetails {
     CustomerDetails::parse(&RawCustomer {
@@ -33,22 +30,6 @@ fn full_details() -> CustomerDetails {
         notes: "Erste Zeile\nzweite Zeile".to_owned(),
     })
     .unwrap()
-}
-
-/// Archives customer `id` past the app, at second 5.
-fn archive_raw(db: &Database, id: CustomerId) {
-    let changed = db
-        .connection()
-        .execute("UPDATE customers SET archived_at = 5 WHERE id = ?1", [id.0])
-        .unwrap();
-    assert_eq!(changed, 1);
-}
-
-/// When customer `id` was archived, as stored.
-fn archived_at(db: &Database, id: CustomerId) -> Option<i64> {
-    db.connection()
-        .query_row("SELECT archived_at FROM customers WHERE id = ?1", [id.0], |r| r.get(0))
-        .unwrap()
 }
 
 #[test]
@@ -74,7 +55,7 @@ fn customers_are_listed_by_id_with_the_archived_ones_flagged() {
     let db = open(&tmp);
     let first = db.add_customer(&details("Zoe", "")).unwrap();
     let second = db.add_customer(&details("Anna", "")).unwrap();
-    archive_raw(&db, first.id);
+    archive_raw(&db, "customers", first.id.0);
 
     let archived = Customer {
         archived: true,
@@ -124,7 +105,7 @@ fn an_archived_customers_email_is_free_again() {
     let tmp = tempfile::tempdir().unwrap();
     let db = open(&tmp);
     let old = db.add_customer(&details("Anna", "anna@example.de")).unwrap();
-    archive_raw(&db, old.id);
+    archive_raw(&db, "customers", old.id.0);
 
     let added = db.add_customer(&details("Anna", "anna@example.de")).unwrap();
 
@@ -171,7 +152,7 @@ fn updating_a_customer_who_is_not_there_fails_and_changes_nothing(#[case] archiv
     let db = open(&tmp);
     let anna = db.add_customer(&details("Anna", "")).unwrap();
     let id = if archived {
-        archive_raw(&db, anna.id);
+        archive_raw(&db, "customers", anna.id.0);
         anna.id
     } else {
         CustomerId::new()
@@ -305,7 +286,7 @@ fn archiving_keeps_the_row_and_notes_the_time() {
     db.archive_customer(anna.id, TODAY, now()).unwrap();
 
     assert_eq!(
-        archived_at(&db, anna.id),
+        archived_at(&db, "customers", anna.id.0),
         Some(1_781_092_800),
         "2026-06-10 12:00:00 UTC"
     );
@@ -337,7 +318,7 @@ fn a_customer_with_something_upcoming_is_not_archived(
             if (*b, *e) == (bookings, entries)),
         "{result:?}"
     );
-    assert_eq!(archived_at(&db, anna), None);
+    assert_eq!(archived_at(&db, "customers", anna.0), None);
 }
 
 #[test]
@@ -353,7 +334,7 @@ fn archiving_an_unknown_customer_fails_and_archives_nobody() {
         matches!(&result, Err(StorageError::CustomerNotFound { id }) if *id == unknown),
         "{result:?}"
     );
-    assert_eq!(archived_at(&db, anna), None);
+    assert_eq!(archived_at(&db, "customers", anna.0), None);
 }
 
 // An archived customer can have an upcoming booking: one it already had may be moved to a later day.
@@ -364,7 +345,7 @@ fn an_archived_customer_is_not_archived_again(#[case] upcoming: bool) {
     let tmp = tempfile::tempdir().unwrap();
     let db = open(&tmp);
     let anna = db.add_customer(&details("Anna", "")).unwrap().id;
-    archive_raw(&db, anna);
+    archive_raw(&db, "customers", anna.0);
     if upcoming {
         book(&db, anna, "2026-06-11", BookingStatus::Confirmed, false);
     }
@@ -375,5 +356,5 @@ fn an_archived_customer_is_not_archived_again(#[case] upcoming: bool) {
         matches!(&result, Err(StorageError::CustomerNotFound { id }) if *id == anna),
         "{result:?}"
     );
-    assert_eq!(archived_at(&db, anna), Some(5), "the first time stays");
+    assert_eq!(archived_at(&db, "customers", anna.0), Some(5), "the first time stays");
 }

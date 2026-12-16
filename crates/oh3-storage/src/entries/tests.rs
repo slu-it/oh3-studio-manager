@@ -2,45 +2,15 @@
 
 use jiff::Timestamp;
 use oh3_core::{
-    BookingId, CalendarEntry, CustomerId, EntryDetails, EntryId, EntryLink, EntryTypeId, NewEntry, RawDetails,
-    SEED_ENTRY_TYPES, StudioColor, StudioId, StudioName, TimeRange,
+    CalendarEntry, EntryDetails, EntryId, EntryLink, EntryTypeId, NewEntry, RawDetails, SEED_ENTRY_TYPES, StudioId,
+    TimeRange,
 };
 use rstest::rstest;
 use rusqlite::types::Value;
 
-use super::ENTRIES_IN;
+use super::{IN_RANGE, select};
+use crate::test_support::{add_studio, everything, full_details, new_entry, open, range, ten_to_eleven};
 use crate::{Database, StorageError};
-
-pub(super) fn open(dir: &tempfile::TempDir) -> Database {
-    Database::open_in(dir.path()).unwrap()
-}
-
-pub(super) fn add_studio(db: &Database, text: &str) -> StudioId {
-    db.add_studio(&StudioName::parse(text).unwrap(), StudioColor::Blue)
-        .unwrap()
-        .id
-}
-
-/// Stores a customer.
-pub(super) fn add_customer(db: &Database, name: &str) -> CustomerId {
-    let id = CustomerId::new();
-    db.connection()
-        .execute("INSERT INTO customers (id, name) VALUES (?1, ?2)", (id.0, name))
-        .unwrap();
-    id
-}
-
-/// Stores a confirmed booking of `customer` on 2026-03-30.
-pub(super) fn add_booking(db: &Database, customer: CustomerId) -> BookingId {
-    let id = BookingId::new();
-    db.connection()
-        .execute(
-            "INSERT INTO bookings (id, customer_id, day, status) VALUES (?1, ?2, '2026-03-30', 'confirmed')",
-            (id.0, customer.0),
-        )
-        .unwrap();
-    id
-}
 
 /// 2026-03-30 10:00 Berlin (08:00 UTC) in Unix seconds.
 const TEN_O_CLOCK: i64 = 1_774_857_600;
@@ -119,38 +89,6 @@ fn the_table_refuses_values_outside_the_rules(#[case] column: &str, #[case] valu
         matches!(&result, Err(err) if err.to_string().contains("CHECK constraint failed")),
         "{result:?}"
     );
-}
-
-fn at(text: &str) -> Timestamp {
-    text.parse().unwrap()
-}
-
-fn range(start: &str, end: &str) -> TimeRange {
-    TimeRange::new(at(start), at(end)).unwrap()
-}
-
-/// Every text filled, the note with two lines.
-fn full_details() -> EntryDetails {
-    EntryDetails::parse(&RawDetails {
-        title: "Hochzeit Müller".to_owned(),
-        note: "Erste Zeile\nzweite Zeile".to_owned(),
-    })
-    .unwrap()
-}
-
-pub(super) fn new_entry(studio: StudioId, kind: Option<EntryTypeId>, time: TimeRange) -> NewEntry {
-    NewEntry {
-        studio,
-        kind,
-        time,
-        link: EntryLink::Standalone(None),
-        details: full_details(),
-    }
-}
-
-/// The whole of 2026 and a bit, so it holds every entry of these tests.
-pub(super) fn everything() -> TimeRange {
-    range("2025-12-01T00:00:00Z", "2027-02-01T00:00:00Z")
 }
 
 // The DST days: on 2026-03-29 Berlin jumps from 02:00 to 03:00 (01:00 UTC), on 2026-10-25 from 03:00 back to 02:00
@@ -281,17 +219,21 @@ fn entries_in_searches_the_start_index() {
 
     let mut stmt = db
         .connection()
-        .prepare(&format!("EXPLAIN QUERY PLAN {ENTRIES_IN}"))
+        .prepare(&format!("EXPLAIN QUERY PLAN {}", select(IN_RANGE)))
         .unwrap();
     let plan: Vec<String> = stmt
-        .query_map([0, 0, 0], |r| r.get(3))
+        .query_map([0, 0, 0, 0], |r| r.get(3))
         .unwrap()
         .collect::<Result<_, _>>()
         .unwrap();
 
     assert_eq!(
         plan,
-        ["SEARCH calendar_entries USING INDEX entries_by_start (starts_at>? AND starts_at<?)"]
+        [
+            "SEARCH calendar_entries USING INDEX entries_by_start (starts_at>? AND starts_at<?)",
+            "CORRELATED SCALAR SUBQUERY 1",
+            "SEARCH bookings USING PRIMARY KEY (id=?)"
+        ]
     );
 }
 
@@ -335,10 +277,6 @@ fn a_stored_entry_breaking_the_rules_is_an_error_naming_it(
         message.starts_with(&format!("entry {id} has invalid data in the database: ")),
         "{message}"
     );
-}
-
-pub(super) fn ten_to_eleven() -> TimeRange {
-    range("2026-03-30T10:00:00Z", "2026-03-30T11:00:00Z")
 }
 
 #[test]

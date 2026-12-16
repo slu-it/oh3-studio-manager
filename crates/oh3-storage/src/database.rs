@@ -131,6 +131,12 @@ impl Database {
         Transaction::new_unchecked(&self.conn, TransactionBehavior::Immediate).map_err(query)
     }
 
+    /// Starts a transaction for reads that belong together (`DEFERRED`): all of them see the file as it was at the
+    /// first one, whatever another connection writes in between. It takes no write lock and ends when it is dropped.
+    pub(crate) fn read_transaction(&self) -> Result<Transaction<'_>, StorageError> {
+        Transaction::new_unchecked(&self.conn, TransactionBehavior::Deferred).map_err(query)
+    }
+
     /// Path of the database file.
     pub fn path(&self) -> &Path {
         &self.path

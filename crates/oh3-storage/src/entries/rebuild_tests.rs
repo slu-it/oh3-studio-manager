@@ -5,8 +5,8 @@
 use oh3_core::{CalendarEntry, EntryLink, NewEntry, SEED_ENTRY_TYPES};
 use rstest::rstest;
 
-use super::tests::{add_booking, add_customer, add_studio, everything, new_entry, open, ten_to_eleven};
 use crate::migrations::{MIGRATIONS, migrate};
+use crate::test_support::{add_booking, add_customer, add_studio, everything, new_entry, open, ten_to_eleven};
 use crate::{Database, StorageError};
 
 // A future migration that rebuilds a referenced table follows the rule in `MIGRATIONS`: defer the foreign keys, copy

@@ -2,11 +2,13 @@
 
 use jiff::Timestamp;
 use oh3_core::{
-    BookingId, CalendarEntry, CustomerId, EntryDetails, EntryId, EntryLink, EntryTypeId, NewEntry, RawDetails,
-    StudioId, TimeRange,
+    BookingId, BookingStatus, CalendarEntry, CustomerId, EntryDetails, EntryId, EntryLink, EntryTypeId, NewEntry,
+    RawDetails, StudioId, TimeRange, local,
 };
-use rusqlite::{Connection, ToSql};
+use rusqlite::{Connection, OptionalExtension, ToSql};
 
+use crate::bookings::active_booking;
+use crate::customers::ensure_active;
 use crate::database::query;
 use crate::{Database, StorageError};
 
@@ -14,13 +16,28 @@ use crate::{Database, StorageError};
 /// 25 hours. The table's CHECK (`ends_at - starts_at <= 90000`) holds every stored entry to it.
 const MAX_ENTRY_SECONDS: i64 = 90_000;
 
-/// The entries that share time with the range [?2, ?1): starting before its end and ending after its start. ?3 is
-/// the range's start minus [`MAX_ENTRY_SECONDS`]: an entry that ends after the start began after ?3, and this
-/// lower bound lets the start index skip the history before it instead of walking it.
-const ENTRIES_IN: &str = "SELECT id, studio_id, type_id, starts_at, ends_at, title, note, customer_id, booking_id
-    FROM calendar_entries
-    WHERE starts_at < ?1 AND ends_at > ?2 AND starts_at > ?3
+/// The columns [`Stored::read`] takes, in its order.
+const COLUMNS: &str = "id, studio_id, type_id, starts_at, ends_at, title, note, customer_id, booking_id";
+
+/// The condition and order of [`Database::entries_in`]: the entries that share time with the range [?2, ?1), starting
+/// before its end and ending after its start. ?3 is the range's start minus [`MAX_ENTRY_SECONDS`]: an entry that ends
+/// after the start began after ?3, and this lower bound lets the start index skip the history before it instead of
+/// walking it. The entries of an archived booking and of one with the status ?4 (cancelled) are left out: they take up
+/// no time ([`BookingStatus::occupies`]).
+const IN_RANGE: &str = "starts_at < ?1 AND ends_at > ?2 AND starts_at > ?3
+        AND NOT EXISTS (SELECT 1 FROM bookings
+            WHERE bookings.id = booking_id AND (bookings.archived_at IS NOT NULL OR bookings.status = ?4))
     ORDER BY starts_at, id";
+
+/// The condition and order of [`Database::entries_of_booking`]: every entry of booking ?1, unless that is archived.
+const OF_BOOKING: &str = "booking_id = ?1
+        AND EXISTS (SELECT 1 FROM bookings WHERE bookings.id = ?1 AND bookings.archived_at IS NULL)
+    ORDER BY starts_at, id";
+
+/// The statement that reads the entries with `condition`.
+fn select(condition: &str) -> String {
+    format!("SELECT {COLUMNS} FROM calendar_entries WHERE {condition}")
+}
 
 /// An entry row as stored, before it is checked.
 struct Stored {
@@ -55,9 +72,7 @@ impl Stored {
     fn entry(self) -> Result<CalendarEntry, StorageError> {
         let id = self.id;
         let invalid = |reason: String| StorageError::InvalidEntry { id, reason };
-        let start = Timestamp::from_second(self.starts_at).map_err(|err| invalid(err.to_string()))?;
-        let end = Timestamp::from_second(self.ends_at).map_err(|err| invalid(err.to_string()))?;
-        let time = TimeRange::new(start, end).ok_or_else(|| invalid("the end is not after the start".to_owned()))?;
+        let time = stored_time(id, (self.starts_at, self.ends_at))?;
         // DetailErrors has no Display; its Debug names every field and what is wrong with it.
         let details = EntryDetails::parse(&self.details).map_err(|errors| invalid(format!("{errors:?}")))?;
         let link = match (self.customer, self.booking) {
@@ -74,6 +89,23 @@ impl Stored {
             details,
         })
     }
+}
+
+/// The time of entry `id` from its stored seconds (start, end), checked.
+pub(crate) fn stored_time(id: EntryId, (starts_at, ends_at): (i64, i64)) -> Result<TimeRange, StorageError> {
+    let invalid = |reason: String| StorageError::InvalidEntry { id, reason };
+    let start = Timestamp::from_second(starts_at).map_err(|err| invalid(err.to_string()))?;
+    let end = Timestamp::from_second(ends_at).map_err(|err| invalid(err.to_string()))?;
+    TimeRange::new(start, end).ok_or_else(|| invalid("the end is not after the start".to_owned()))
+}
+
+/// Checks and collects the rows of a query for entries.
+fn checked(rows: impl Iterator<Item = rusqlite::Result<Stored>>) -> Result<Vec<CalendarEntry>, StorageError> {
+    let mut entries = Vec::new();
+    for row in rows {
+        entries.push(row.map_err(query)?.entry()?);
+    }
+    Ok(entries)
 }
 
 /// The values of the columns `customer_id` and `booking_id` for `link`.
@@ -116,39 +148,86 @@ fn ensure_references(conn: &Connection, entry: &NewEntry) -> Result<(), StorageE
     Ok(())
 }
 
+/// What the stored entry `id` is checked by when it changes: its seconds (start, end), and the customer it is for, its
+/// own or its booking's. Fails with [`StorageError::EntryNotFound`] if it is not stored or its booking is archived:
+/// such an entry is archived with it, and a change could bring it back.
+fn changeable(conn: &Connection, id: EntryId) -> Result<((i64, i64), Option<CustomerId>), StorageError> {
+    conn.query_row(
+        "SELECT e.starts_at, e.ends_at, coalesce(e.customer_id, b.customer_id)
+            FROM calendar_entries AS e LEFT JOIN bookings AS b ON b.id = e.booking_id
+            WHERE e.id = ?1 AND b.archived_at IS NULL",
+        [id.0],
+        |row| {
+            let customer: Option<_> = row.get(2)?;
+            Ok(((row.get(0)?, row.get(1)?), customer.map(CustomerId)))
+        },
+    )
+    .optional()
+    .map_err(query)?
+    .ok_or(StorageError::EntryNotFound { id })
+}
+
+/// Fails if an entry that starts at `start` cannot have `link`: its booking is missing, archived or on another day, or
+/// its customer is missing or archived. `kept` is the customer the entry is for already, who may be archived.
+fn ensure_link(
+    conn: &Connection,
+    link: EntryLink,
+    start: Timestamp,
+    kept: Option<CustomerId>,
+) -> Result<(), StorageError> {
+    match link {
+        EntryLink::Standalone(None) => Ok(()),
+        EntryLink::Standalone(Some(customer)) => {
+            if kept == Some(customer) {
+                return Ok(());
+            }
+            ensure_active(conn, customer)
+        }
+        EntryLink::Booking(booking) => {
+            let day = active_booking(conn, booking)?.day;
+            if local(start).0 != day {
+                return Err(StorageError::EntryNotOnBookingDay { day });
+            }
+            Ok(())
+        }
+    }
+}
+
 impl Database {
-    /// Every entry that shares time with `range` (entries that only touch it are left out), earliest start first.
-    /// The range is compared in whole seconds; a fraction is truncated.
+    /// Every entry that shares time with `range` (entries that only touch it are left out), earliest start first,
+    /// without those of cancelled and archived bookings. The range is compared in whole seconds; a fraction is
+    /// truncated.
     ///
     /// # Errors
     /// [`StorageError::Query`]; [`StorageError::InvalidEntry`] if a stored entry breaks the entry rules.
     pub fn entries_in(&self, range: &TimeRange) -> Result<Vec<CalendarEntry>, StorageError> {
-        let mut stmt = self.conn.prepare(ENTRIES_IN).map_err(query)?;
+        let mut stmt = self.conn.prepare(&select(IN_RANGE)).map_err(query)?;
         let rows = stmt
             .query_map(
-                [
+                (
                     range.end().as_second(),
                     range.start().as_second(),
                     range.start().as_second() - MAX_ENTRY_SECONDS,
-                ],
+                    BookingStatus::Cancelled.key(),
+                ),
                 Stored::read,
             )
             .map_err(query)?;
-        let mut entries = Vec::new();
-        for row in rows {
-            entries.push(row.map_err(query)?.entry()?);
-        }
-        Ok(entries)
+        checked(rows)
     }
 
     /// Stores a new entry under a new id. Its times are stored in whole seconds; a fraction is truncated.
     ///
     /// # Errors
-    /// [`StorageError::StudioNotFound`], [`StorageError::EntryTypeNotFound`] if its studio or type is not stored
-    /// (nothing written), [`StorageError::Query`].
+    /// [`StorageError::StudioNotFound`], [`StorageError::EntryTypeNotFound`] if its studio or type is not stored;
+    /// [`StorageError::BookingNotFound`] if its booking is not stored or archived,
+    /// [`StorageError::EntryNotOnBookingDay`] if it starts on another day (in Berlin) than its booking,
+    /// [`StorageError::CustomerNotFound`] if its own customer is not stored or archived (nothing written in these
+    /// cases); [`StorageError::InvalidBooking`], [`StorageError::Query`].
     pub fn add_entry(&self, entry: &NewEntry) -> Result<CalendarEntry, StorageError> {
         let tx = self.write_transaction()?;
         ensure_references(&tx, entry)?;
+        ensure_link(&tx, entry.link, entry.time.start(), None)?;
         let id = EntryId::new();
         let details = &entry.details;
         let (customer, booking) = link_columns(entry.link);
@@ -184,37 +263,67 @@ impl Database {
     /// seconds; a fraction is truncated.
     ///
     /// # Errors
-    /// [`StorageError::EntryNotFound`], [`StorageError::StudioNotFound`], [`StorageError::EntryTypeNotFound`]
-    /// (nothing changed), [`StorageError::Query`].
+    /// [`StorageError::EntryNotFound`] if there is none or its booking is archived, and those of
+    /// [`Database::add_entry`], except that its own customer may be archived if the entry was for that customer before,
+    /// itself or through its booking. Nothing changed in these cases.
     pub fn update_entry(&self, id: EntryId, entry: &NewEntry) -> Result<(), StorageError> {
         let tx = self.write_transaction()?;
         ensure_references(&tx, entry)?;
+        let (_, kept) = changeable(&tx, id)?;
+        ensure_link(&tx, entry.link, entry.time.start(), kept)?;
         let details = &entry.details;
         let (customer, booking) = link_columns(entry.link);
-        let changed = tx
-            .execute(
-                "UPDATE calendar_entries SET studio_id = ?2, type_id = ?3, starts_at = ?4, ends_at = ?5,
+        tx.execute(
+            "UPDATE calendar_entries SET studio_id = ?2, type_id = ?3, starts_at = ?4, ends_at = ?5,
                     title = ?6, note = ?7, customer_id = ?8, booking_id = ?9
                  WHERE id = ?1",
-                rusqlite::params![
-                    id.0,
-                    entry.studio.0,
-                    entry.kind.map(|kind| kind.0),
-                    entry.time.start().as_second(),
-                    entry.time.end().as_second(),
-                    details.title(),
-                    details.note(),
-                    customer.map(|id| id.0),
-                    booking.map(|id| id.0),
-                ],
-            )
-            .map_err(query)?;
-        // Dropping the transaction rolls it back; it changed nothing anyway.
-        found(changed, id)?;
+            rusqlite::params![
+                id.0,
+                entry.studio.0,
+                entry.kind.map(|kind| kind.0),
+                entry.time.start().as_second(),
+                entry.time.end().as_second(),
+                details.title(),
+                details.note(),
+                customer.map(|id| id.0),
+                booking.map(|id| id.0),
+            ],
+        )
+        .map_err(query)?;
         tx.commit().map_err(query)
     }
 
-    /// Deletes entry `id`.
+    /// Makes entry `id` part of `booking` and changes nothing else.
+    ///
+    /// # Errors
+    /// [`StorageError::EntryNotFound`] if there is none or it is in an archived booking,
+    /// [`StorageError::BookingNotFound`] if there is no such booking or it is archived,
+    /// [`StorageError::EntryNotOnBookingDay`] if the entry starts on another day (nothing changed in these cases),
+    /// [`StorageError::InvalidEntry`], [`StorageError::InvalidBooking`], [`StorageError::Query`].
+    pub fn link_entry(&self, id: EntryId, booking: BookingId) -> Result<(), StorageError> {
+        let tx = self.write_transaction()?;
+        let (seconds, _) = changeable(&tx, id)?;
+        let start = stored_time(id, seconds)?.start();
+        ensure_link(&tx, EntryLink::Booking(booking), start, None)?;
+        tx.execute(
+            "UPDATE calendar_entries SET customer_id = NULL, booking_id = ?2 WHERE id = ?1",
+            (id.0, booking.0),
+        )
+        .map_err(query)?;
+        tx.commit().map_err(query)
+    }
+
+    /// Every entry of `booking`, whatever its status, earliest start first; none for an unknown or archived booking.
+    ///
+    /// # Errors
+    /// [`StorageError::Query`]; [`StorageError::InvalidEntry`] if a stored entry breaks the entry rules.
+    pub fn entries_of_booking(&self, booking: BookingId) -> Result<Vec<CalendarEntry>, StorageError> {
+        let mut stmt = self.conn.prepare(&select(OF_BOOKING)).map_err(query)?;
+        let rows = stmt.query_map([booking.0], Stored::read).map_err(query)?;
+        checked(rows)
+    }
+
+    /// Deletes entry `id`, also one of an archived booking.
     ///
     /// # Errors
     /// [`StorageError::EntryNotFound`] (nothing changed), [`StorageError::Query`].

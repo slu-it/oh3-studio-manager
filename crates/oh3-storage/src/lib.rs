@@ -1,5 +1,6 @@
 //! Data directory resolution and the SQLite database of OH3 Studio Manager.
 
+mod bookings;
 mod customers;
 mod data_dir;
 mod database;
@@ -8,6 +9,8 @@ mod entry_types;
 mod error;
 mod migrations;
 mod studios;
+#[cfg(test)]
+mod test_support;
 
 pub use customers::Upcoming;
 pub use data_dir::{APP_DIR_NAME, DATA_DIR_ENV, data_dir_in, default_data_dir};
