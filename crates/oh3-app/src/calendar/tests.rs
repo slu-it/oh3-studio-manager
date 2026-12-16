@@ -426,9 +426,12 @@ fn the_next_repaint_is_at_the_next_full_minute(#[case] now: &str, #[case] millis
     assert_eq!(until_next_minute(now.parse().unwrap()), Duration::from_millis(millis));
 }
 
-#[test]
-fn the_calendar_asks_for_a_repaint_at_the_next_full_minute() {
-    let mut fixture = Fixture::new();
+#[rstest::rstest]
+#[case::day(CalendarMode::Day)]
+#[case::week(CalendarMode::Week)]
+#[case::month(CalendarMode::Month)]
+fn the_calendar_asks_for_a_repaint_at_the_next_full_minute(#[case] mode: CalendarMode) {
+    let mut fixture = Fixture::new().mode(mode);
     fixture.now = "2026-12-14T10:30:15Z".parse().unwrap();
 
     let harness = fixture.harness("de");

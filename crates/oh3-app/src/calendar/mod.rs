@@ -370,6 +370,8 @@ pub(crate) fn show(
     } else {
         state.month_zoom = 1.0;
     }
+    // In every mode: the now line moves, and at midnight "today" changes.
+    ui.ctx().request_repaint_after(until_next_minute(now));
     if state.view.mode == CalendarMode::Month {
         return show_month(ui, state, scope, data, (today, picker_open), hint.as_deref(), action);
     }
@@ -401,7 +403,6 @@ pub(crate) fn show(
     if !picker_open {
         action = shown.action.or(action);
     }
-    ui.ctx().request_repaint_after(until_next_minute(now));
     CalendarOutput {
         range: state.view.range(),
         action,
