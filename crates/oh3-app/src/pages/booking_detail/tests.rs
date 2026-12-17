@@ -14,6 +14,7 @@ use egui_kittest::kittest::{NodeT as _, Queryable};
 use jiff::Timestamp;
 use jiff::civil::{Date, date};
 use oh3_core::BookingStatus::{Cancelled, Confirmed, Requested};
+use oh3_core::TypePattern;
 use oh3_core::{
     BookingInfo, BookingStatus, BookingSummary, CalendarEntry, Customer, CustomerDetails, EntryDetails, EntryLink,
     Language, Page, RawBooking, RawCustomer, RawDetails, StudioColor, TimeRange,
@@ -74,7 +75,7 @@ fn app(locale: &str, size: egui::Vec2, bookings: Vec<BookingSummary>) -> (Harnes
         coloured(1, "A", StudioColor::Blue),
         coloured(2, "B", StudioColor::Orange),
     ]));
-    worker.emit(StoreEvent::EntryTypes(vec![kind(1, "Event", false)]));
+    worker.emit(StoreEvent::EntryTypes(vec![kind(1, "Event", TypePattern::Plain)]));
     worker.emit(StoreEvent::Customers(people()));
     worker.emit(StoreEvent::Bookings(bookings));
     harness.run();

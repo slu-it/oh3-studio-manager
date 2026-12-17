@@ -8,6 +8,7 @@ use crate::app::OH3App;
 use crate::store::{FakeWorker, StoreCommand, StoreEvent, Watch};
 use crate::test_support::{content_buttons, drag, filled_rects, pointer_button, press_and_move};
 use crate::test_support::{cursor, quarter};
+use oh3_core::TypePattern;
 use oh3_core::{EntryLink, NewEntry};
 
 fn entry_id(n: u128) -> EntryId {
@@ -33,7 +34,7 @@ pub(super) fn shooting() -> CalendarEntry {
 /// The app in the combined Week with `entries` confirmed and the commands so far drained.
 pub(super) fn app_showing(entries: Vec<CalendarEntry>) -> (Harness<'static, OH3App>, FakeWorker) {
     let (mut harness, worker) = app();
-    worker.emit(StoreEvent::EntryTypes(vec![kind(1, "Event", false)]));
+    worker.emit(StoreEvent::EntryTypes(vec![kind(1, "Event", TypePattern::Plain)]));
     answer(&mut harness, &worker, week_watch(), entries);
     worker.commands();
     (harness, worker)

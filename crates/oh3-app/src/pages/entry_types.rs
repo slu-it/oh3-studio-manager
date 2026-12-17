@@ -2,7 +2,7 @@
 //! confirmed order and an add row last. A pencil edits a type, a trash deletes it, dragging its grip moves it. A row's
 //! name is no button: there is no page of a type to open.
 
-use oh3_core::{EntryType, EntryTypeId};
+use oh3_core::{EntryType, EntryTypeId, TypePattern};
 use rust_i18n::t;
 
 use crate::dialogs::Dialogs;
@@ -20,7 +20,8 @@ pub(crate) fn show(ui: &mut egui::Ui, types: &[EntryType], dialogs: &mut Dialogs
                 id: kind.id,
                 label: name,
                 dot: None,
-                secondary: kind.striped.then_some(&*striped),
+                // Every pattern but plain is "striped" until the pattern picker (ADR 0015).
+                secondary: (kind.pattern != TypePattern::Plain).then_some(&*striped),
                 opens: false,
                 edit_label: t!("type.edit_label", name = name).into_owned(),
                 delete_label: t!("type.delete_label", name = name).into_owned(),

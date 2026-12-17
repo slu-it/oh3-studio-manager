@@ -10,7 +10,7 @@ use crate::database::DATABASE_FILE_NAME;
 use crate::{Database, StorageError};
 
 /// The id `n` as the tables store it.
-fn id(n: u128) -> [u8; 16] {
+pub(super) fn id(n: u128) -> [u8; 16] {
     n.to_be_bytes()
 }
 
@@ -65,7 +65,7 @@ fn version_3_file(tmp: &tempfile::TempDir) -> Connection {
 }
 
 /// Every row of `sql`, or why it cannot be read.
-fn rows(conn: &Connection, sql: &str) -> Result<Vec<Vec<Value>>, String> {
+pub(super) fn rows(conn: &Connection, sql: &str) -> Result<Vec<Vec<Value>>, String> {
     let read = || {
         let mut stmt = conn.prepare(sql)?;
         let columns = stmt.column_count();
@@ -109,8 +109,12 @@ fn a_filled_version_3_file_keeps_studios_types_and_entries() {
 
     let conn = db.connection();
     assert_eq!(rows(conn, STUDIOS), Ok(studios));
+    // Migration 5 turned `striped` into `pattern`; a striped type has `stripes`.
     assert_eq!(
-        rows(conn, "SELECT id, name, striped, position FROM entry_types ORDER BY id"),
+        rows(
+            conn,
+            "SELECT id, name, pattern = 'stripes', position FROM entry_types ORDER BY id"
+        ),
         Ok(types)
     );
     // The last two columns: standing alone and for no customer.

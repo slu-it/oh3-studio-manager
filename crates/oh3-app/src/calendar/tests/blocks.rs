@@ -382,11 +382,14 @@ fn a_focused_block_lets_the_wheel_scroll_it_out_of_view() {
     );
 }
 
-#[test]
-fn a_striped_type_paints_stripes_clipped_inside_the_rounded_block() {
-    let harness = Fixture::new()
-        .entries(vec![entry(1, 1, TODAY, "10:00", "12:00", "Closed", Some(2))])
-        .harness("de");
+// Until patterns are drawn (ADR 0015), every pattern but plain paints the stripes.
+#[rstest::rstest]
+#[case::stripes(TypePattern::Stripes)]
+#[case::dots(TypePattern::Dots)]
+fn a_type_with_a_pattern_paints_stripes_clipped_inside_the_rounded_block(#[case] pattern: TypePattern) {
+    let mut fixture = Fixture::new().entries(vec![entry(1, 1, TODAY, "10:00", "12:00", "Closed", Some(2))]);
+    fixture.types[1].pattern = pattern;
+    let harness = fixture.harness("de");
     let rect = block(&harness, "Closed, 10:00–12:00, A, Blockiert");
     let blue = fill(StudioColor::Blue, dark(&harness));
     let stripe = block::stripe_color(blue, contrast_mark(blue));

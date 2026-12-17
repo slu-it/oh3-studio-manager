@@ -43,12 +43,19 @@ fn new_entry(studio: StudioId, kind: Option<EntryTypeId>, title: &str, of_march:
     }
 }
 
-fn titles(entries: &[CalendarEntry]) -> Vec<&str> {
-    entries.iter().map(|entry| entry.details.title()).collect()
+fn titles(entries: &[CalendarEntry]) -> Vec<String> {
+    entries.iter().map(|entry| entry.details.title().to_owned()).collect()
 }
 
-fn type_names(types: &[EntryType]) -> Vec<&str> {
-    types.iter().map(|kind| kind.name.as_str()).collect()
+/// The types' names, each with its pattern's key in brackets unless it is plain.
+fn type_names(types: &[EntryType]) -> Vec<String> {
+    types
+        .iter()
+        .map(|kind| match kind.pattern {
+            TypePattern::Plain => kind.name.as_str().to_owned(),
+            pattern => format!("{} ({})", kind.name.as_str(), pattern.key()),
+        })
+        .collect()
 }
 
 /// A database with one studio, the five seed types and the entries A (day 30, 08:00, first type), B (day 30, 10:00,
@@ -131,12 +138,12 @@ fn outline(event: &StoreEvent) -> String {
 
 #[rstest]
 #[case::add_type(
-    |_: &Fixture| StoreCommand::AddType(TypeName::parse("Neu").unwrap(), true),
-    &["types: Fotoshooting, Mietstudio, All-You-Can-Shoot, Blockiert, Event, Neu"],
+    |_: &Fixture| StoreCommand::AddType(TypeName::parse("Neu").unwrap(), TypePattern::Dots),
+    &["types: Fotoshooting, Mietstudio, All-You-Can-Shoot, Blockiert, Event, Neu (dots)"],
 )]
 #[case::update_type(
-    |f: &Fixture| StoreCommand::UpdateType(f.types[0].id, TypeName::parse("Shoot").unwrap(), true),
-    &["types: Shoot, Mietstudio, All-You-Can-Shoot, Blockiert, Event"],
+    |f: &Fixture| StoreCommand::UpdateType(f.types[0].id, TypeName::parse("Shoot").unwrap(), TypePattern::WideStripes),
+    &["types: Shoot (wide_stripes), Mietstudio, All-You-Can-Shoot, Blockiert, Event"],
 )]
 #[case::delete_type(
     |f: &Fixture| StoreCommand::DeleteType(f.types[4].id),
@@ -175,7 +182,7 @@ fn each_type_and_entry_command_is_executed_and_only_the_lists_it_changes_sent(
     |f: &Fixture| vec![StoreEvent::EntryTypes(f.types.clone()), f.all_entries()],
 )]
 #[case::duplicate_type_name(
-    |_: &Fixture| StoreCommand::AddType(TypeName::parse("event").unwrap(), false),
+    |_: &Fixture| StoreCommand::AddType(TypeName::parse("event").unwrap(), TypePattern::Plain),
     StorageError::DuplicateTypeName { name: "event".to_owned() },
     |f: &Fixture| vec![StoreEvent::EntryTypes(f.types.clone())],
 )]

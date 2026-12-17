@@ -6,6 +6,7 @@ use crate::test_support::studio;
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable};
+use oh3_core::TypePattern;
 use oh3_core::{EntryDraft, StudioColor};
 
 pub(super) struct Fixture {
@@ -124,7 +125,7 @@ type Opener = fn(&mut Dialogs, &Studio, &EntryType);
 
 #[test]
 fn dialogs_are_open_from_the_moment_any_sheet_or_dialog_is_asked_for() {
-    let kind = crate::test_support::kind(1, "Event", false);
+    let kind = crate::test_support::kind(1, "Event", TypePattern::Plain);
     let openers: [(&str, Opener); 14] = [
         ("new studio sheet", |d, _, _| d.open_new()),
         ("edit studio sheet", |d, studio, _| d.open_edit(studio)),

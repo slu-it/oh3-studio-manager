@@ -10,6 +10,7 @@ use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use oh3_core::EntryType;
+use oh3_core::TypePattern;
 use rstest::rstest;
 
 type AppHarness = Harness<'static, OH3App>;
@@ -31,9 +32,9 @@ fn tab_with(types: Vec<EntryType>) -> (AppHarness, FakeWorker) {
 /// The tab with Ärger (1), Shooting (2, striped) and Umbau (3).
 fn tab() -> (AppHarness, FakeWorker) {
     tab_with(vec![
-        kind(1, "Ärger", false),
-        kind(2, "Shooting", true),
-        kind(3, "Umbau", false),
+        kind(1, "Ärger", TypePattern::Plain),
+        kind(2, "Shooting", TypePattern::Stripes),
+        kind(3, "Umbau", TypePattern::Plain),
     ])
 }
 
@@ -55,16 +56,26 @@ fn painted(harness: &AppHarness, needle: &str) -> bool {
 
 #[test]
 fn the_rows_follow_the_confirmed_order() {
-    let (harness, _worker) = tab_with(vec![kind(2, "Shooting", true), kind(1, "Ärger", false)]);
+    let (harness, _worker) = tab_with(vec![
+        kind(2, "Shooting", TypePattern::Stripes),
+        kind(1, "Ärger", TypePattern::Plain),
+    ]);
 
     assert!(row_y(&harness, "Shooting") < row_y(&harness, "Ärger"));
     let add = content_button(&harness, "Terminart hinzufügen").rect();
     assert!(row_y(&harness, "Ärger") < add.center().y, "add row last");
 }
 
-#[test]
-fn only_a_striped_type_has_the_small_striped_label() {
-    let (harness, _worker) = tab();
+// Until the pattern picker (ADR 0015), every pattern but plain is labelled striped.
+#[rstest]
+#[case::stripes(TypePattern::Stripes)]
+#[case::dots(TypePattern::Dots)]
+fn only_a_type_with_a_pattern_has_the_small_striped_label(#[case] pattern: TypePattern) {
+    let (harness, _worker) = tab_with(vec![
+        kind(1, "Ärger", TypePattern::Plain),
+        kind(2, "Shooting", pattern),
+        kind(3, "Umbau", TypePattern::Plain),
+    ]);
 
     let striped = shapes(&harness)
         .into_iter()
@@ -99,7 +110,7 @@ fn the_tab_is_in_english() {
     rust_i18n::set_locale("en");
     let (store, worker) = Store::fake();
     let mut harness = test_harness(OH3App::with_store(store));
-    worker.emit(StoreEvent::EntryTypes(vec![kind(2, "Shooting", true)]));
+    worker.emit(StoreEvent::EntryTypes(vec![kind(2, "Shooting", TypePattern::Stripes)]));
     harness.run();
     click(&mut harness, "Expand Configuration");
     click(&mut harness, "Entry types");

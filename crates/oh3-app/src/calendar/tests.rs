@@ -29,6 +29,7 @@ mod slots;
 mod toolbar_row;
 mod zoom;
 
+use oh3_core::TypePattern;
 use toolbar_row::TOOLBAR;
 
 use super::*;
@@ -80,7 +81,10 @@ impl Fixture {
                 coloured(1, "A", StudioColor::Blue),
                 coloured(2, "B", StudioColor::Orange),
             ],
-            types: vec![kind(1, "Event", false), kind(2, "Blockiert", true)],
+            types: vec![
+                kind(1, "Event", TypePattern::Plain),
+                kind(2, "Blockiert", TypePattern::Stripes),
+            ],
             entries: Vec::new(),
             directory: Directory::default(),
             booking: None,

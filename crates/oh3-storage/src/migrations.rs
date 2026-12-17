@@ -145,6 +145,14 @@ pub(crate) const MIGRATIONS: &[&str] = &[
     CREATE INDEX entries_by_booking ON calendar_entries (booking_id);
     CREATE INDEX bookings_by_customer ON bookings (customer_id);
     CREATE INDEX bookings_by_day ON bookings (day);",
+    // 5: entry type patterns (ADR 0015). The stored value is the pattern's key; a striped type gets `stripes`, every
+    // other `plain`. The DEFAULT exists because ADD COLUMN with NOT NULL needs one. `striped` is dropped: no index,
+    // view, trigger or other CHECK names it (SQLite refuses to drop such a column). Adding a pattern later needs a
+    // table rebuild, because SQLite cannot alter a CHECK.
+    "ALTER TABLE entry_types ADD COLUMN pattern TEXT NOT NULL DEFAULT 'plain'
+        CHECK (pattern IN ('plain', 'stripes', 'reverse_stripes', 'dots', 'wide_stripes'));
+    UPDATE entry_types SET pattern = 'stripes' WHERE striped = 1;
+    ALTER TABLE entry_types DROP COLUMN striped;",
 ];
 
 /// The schema version this app knows: the number of migrations.
@@ -209,6 +217,9 @@ pub(crate) fn migrate(conn: &mut Connection, path: &Path, migrations: &[&str]) -
 
 #[cfg(test)]
 mod version_4_tests;
+
+#[cfg(test)]
+mod version_5_tests;
 
 #[cfg(test)]
 mod tests {

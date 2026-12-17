@@ -1,6 +1,7 @@
 //! View tests of the entry sheet: what it shows, its fields and their errors. What Save, Delete, Escape and Enter
 //! do, and the overlap warning, are in `flow_tests.rs`.
 
+use oh3_core::TypePattern;
 use rstest::rstest;
 
 use super::super::Dialogs;
@@ -50,7 +51,10 @@ pub(in crate::dialogs) fn confirm(fixture: &mut Fixture, entries: Vec<CalendarEn
         coloured(1, "A", StudioColor::Blue),
         coloured(2, "B", StudioColor::Orange),
     ];
-    fixture.types = vec![kind(1, "Event", false), kind(2, "Blockiert", true)];
+    fixture.types = vec![
+        kind(1, "Event", TypePattern::Plain),
+        kind(2, "Blockiert", TypePattern::Stripes),
+    ];
     fixture.entries = entries;
 }
 

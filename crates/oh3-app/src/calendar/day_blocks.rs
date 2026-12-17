@@ -2,7 +2,7 @@
 //! moves or resizes an entry.
 
 use egui::{Color32, CursorIcon, Pos2, Rect, Response, TextStyle, WidgetText, style::ScrollAnimation, vec2};
-use oh3_core::{BookingStatus, CalendarEntry, EntryId, EntryType, Studio, lanes};
+use oh3_core::{BookingStatus, CalendarEntry, EntryId, EntryType, Studio, TypePattern, lanes};
 
 use super::block::{self, Block, Look, TEXT_PADDING};
 use super::drag::{self, Drag, End, Gesture, Part, Press, Pressed, Target};
@@ -115,7 +115,8 @@ pub(super) fn look(
     studio: &Studio,
     kind: Option<&EntryType>,
 ) -> Look {
-    let striped = kind.is_some_and(|kind| kind.striped);
+    // Every pattern but plain is drawn striped until patterns are drawn (ADR 0015).
+    let striped = kind.is_some_and(|kind| kind.pattern != TypePattern::Plain);
     let look = Look::new(studio.color, striped, status(data, entry), ui.visuals());
     if data.is_own(entry) {
         look

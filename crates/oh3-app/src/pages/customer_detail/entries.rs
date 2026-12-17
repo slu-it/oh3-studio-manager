@@ -212,6 +212,7 @@ mod tests {
     use crate::test_support::{booked, entry_id, id, kind, quarter, studio, type_id};
     use jiff::civil::date;
     use oh3_core::BookingStatus::{Cancelled, Confirmed, Requested};
+    use oh3_core::TypePattern;
     use oh3_core::{EntryDetails, EntryLink, RawDetails, TimeRange};
     use rstest::rstest;
 
@@ -320,7 +321,7 @@ mod tests {
         let booking = booked(1, 1, date(2026, 12, 18), Confirmed, "Hochzeit", "");
         let directory = Directory::of(vec![], vec![booking]);
         let studios = [studio(1, "A")];
-        let kinds = [kind(1, "Event", false)];
+        let kinds = [kind(1, "Event", TypePattern::Plain)];
         let make = |title: &str, link| {
             let at = |text| oh3_core::at(date(2026, 12, 18), quarter(text));
             CalendarEntry {

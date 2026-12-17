@@ -127,12 +127,12 @@ pub(crate) fn type_name(text: &str) -> TypeName {
     TypeName::parse(text).unwrap()
 }
 
-/// An entry type with the fixed id `n`, a valid `name`, striped or not.
-pub(crate) fn kind(n: u128, text: &str, striped: bool) -> EntryType {
+/// An entry type with the fixed id `n`, a valid `name` and `pattern`.
+pub(crate) fn kind(n: u128, text: &str, pattern: oh3_core::TypePattern) -> EntryType {
     EntryType {
         id: type_id(n),
         name: type_name(text),
-        striped,
+        pattern,
     }
 }
 

@@ -8,6 +8,7 @@ use crate::store::{CountOf, SaveId, Watch};
 use crate::test_support::{id, name, type_id, type_name};
 use jiff::Timestamp;
 use jiff::civil::date;
+use oh3_core::TypePattern;
 use oh3_core::{BookingId, BookingStatus, CustomerId, EntryDetails, EntryId, EntryLink, NewEntry, StudioColor};
 use uuid::Uuid;
 
@@ -63,8 +64,11 @@ fn every_command_names_the_lists_it_may_have_changed() {
         (StoreCommand::Update(id(1), name("A"), StudioColor::Blue), &[Studios]),
         (StoreCommand::Delete(id(1)), &[Studios, Bookings, Entries]),
         (StoreCommand::Reorder(vec![id(1)]), &[Studios]),
-        (StoreCommand::AddType(type_name("T"), false), &[Types]),
-        (StoreCommand::UpdateType(type_id(1), type_name("T"), false), &[Types]),
+        (StoreCommand::AddType(type_name("T"), TypePattern::Plain), &[Types]),
+        (
+            StoreCommand::UpdateType(type_id(1), type_name("T"), TypePattern::Plain),
+            &[Types],
+        ),
         (StoreCommand::DeleteType(type_id(1)), &[Types, Entries]),
         (StoreCommand::ReorderTypes(vec![type_id(1)]), &[Types]),
         (

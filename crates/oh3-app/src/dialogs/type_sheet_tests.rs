@@ -6,12 +6,16 @@ use crate::test_support::{click_button, kind, press, save_is_disabled, type_id, 
 use egui::accesskit::{Role, Toggled};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable};
+use oh3_core::TypePattern;
 
 const NEW_TITLE: &str = "Neue Terminart";
 const EDIT_TITLE: &str = "Terminart bearbeiten";
 
 fn types() -> Vec<EntryType> {
-    vec![kind(1, "Ärger", false), kind(2, "Shooting", true)]
+    vec![
+        kind(1, "Ärger", TypePattern::Plain),
+        kind(2, "Shooting", TypePattern::Stripes),
+    ]
 }
 
 fn open_with(open: impl FnOnce(&mut Dialogs)) -> Harness<'static, Fixture> {
@@ -25,8 +29,8 @@ fn new_sheet() -> Harness<'static, Fixture> {
     open_with(Dialogs::open_new_type)
 }
 
-fn editing(n: u128, text: &str, striped: bool) -> Harness<'static, Fixture> {
-    open_with(|d| d.open_edit_type(&kind(n, text, striped)))
+fn editing(n: u128, text: &str, pattern: TypePattern) -> Harness<'static, Fixture> {
+    open_with(|d| d.open_edit_type(&kind(n, text, pattern)))
 }
 
 fn striped(harness: &Harness<'static, Fixture>) -> bool {
@@ -57,9 +61,12 @@ fn a_new_sheet_has_a_focused_empty_field_an_unchecked_box_a_disabled_save_and_a_
     harness.get_by_label("Bitte einen Namen eingeben");
 }
 
-#[test]
-fn an_edit_sheet_has_the_types_name_and_striping() {
-    let harness = editing(2, "Shooting", true);
+// Until the pattern picker, every pattern but plain shows as ticked.
+#[rstest::rstest]
+#[case::stripes(TypePattern::Stripes)]
+#[case::dots(TypePattern::Dots)]
+fn an_edit_sheet_has_the_types_name_and_a_ticked_box_for_a_pattern(#[case] pattern: TypePattern) {
+    let harness = editing(2, "Shooting", pattern);
 
     assert!(is_open(&harness, EDIT_TITLE), "title");
     assert_eq!(
@@ -96,7 +103,7 @@ fn an_invalid_name_disables_save_and_says_why(#[case] text: &str, #[case] hint: 
 
 #[test]
 fn the_sheets_own_name_in_another_case_is_valid_when_editing() {
-    let mut harness = editing(1, "Ärger", false);
+    let mut harness = editing(1, "Ärger", TypePattern::Plain);
 
     for _ in 0.."Ärger".chars().count() {
         press(&mut harness, egui::Key::Backspace);
@@ -112,7 +119,11 @@ fn the_sheets_own_name_in_another_case_is_valid_when_editing() {
     click_button(&mut harness, "Speichern");
     assert_eq!(
         harness.state().sent,
-        [StoreCommand::UpdateType(type_id(1), type_name("ÄRGER"), false)]
+        [StoreCommand::UpdateType(
+            type_id(1),
+            type_name("ÄRGER"),
+            TypePattern::Plain
+        )]
     );
 }
 
@@ -125,26 +136,38 @@ fn saving_sends_the_trimmed_name_with_the_checkbox_and_closes_the_sheet() {
 
     click_button(&mut harness, "Speichern");
 
-    assert_eq!(harness.state().sent, [StoreCommand::AddType(type_name("Umbau"), true)]);
+    assert_eq!(
+        harness.state().sent,
+        [StoreCommand::AddType(type_name("Umbau"), TypePattern::Stripes)]
+    );
     assert!(!is_open(&harness, NEW_TITLE), "still open");
 }
 
-#[test]
-fn saving_an_edit_sends_the_update_with_the_types_id() {
-    let mut harness = editing(2, "Shooting", true);
+#[rstest::rstest]
+#[case::plain_to_stripes(TypePattern::Plain, TypePattern::Stripes)]
+#[case::stripes_to_plain(TypePattern::Stripes, TypePattern::Plain)]
+#[case::dots_to_plain(TypePattern::Dots, TypePattern::Plain)]
+fn saving_a_toggled_edit_sends_the_update_with_the_types_id_and_the_new_pattern(
+    #[case] pattern: TypePattern,
+    #[case] saved: TypePattern,
+) {
+    let mut harness = editing(2, "Shooting", pattern);
     toggle_striped(&mut harness);
 
     click_button(&mut harness, "Speichern");
 
     assert_eq!(
         harness.state().sent,
-        [StoreCommand::UpdateType(type_id(2), type_name("Shooting"), false)]
+        [StoreCommand::UpdateType(type_id(2), type_name("Shooting"), saved)]
     );
 }
 
-#[test]
-fn saving_an_unchanged_edit_closes_without_a_command() {
-    let mut harness = editing(2, "Shooting", true);
+// The box shows a pattern other than stripes as ticked; left alone, it keeps that pattern.
+#[rstest::rstest]
+#[case::stripes(TypePattern::Stripes)]
+#[case::dots(TypePattern::Dots)]
+fn saving_an_unchanged_edit_closes_without_a_command(#[case] pattern: TypePattern) {
+    let mut harness = editing(2, "Shooting", pattern);
 
     click_button(&mut harness, "Speichern");
 
@@ -159,7 +182,10 @@ fn enter_in_the_field_saves() {
 
     press(&mut harness, egui::Key::Enter);
 
-    assert_eq!(harness.state().sent, [StoreCommand::AddType(type_name("Umbau"), false)]);
+    assert_eq!(
+        harness.state().sent,
+        [StoreCommand::AddType(type_name("Umbau"), TypePattern::Plain)]
+    );
     assert!(!is_open(&harness, NEW_TITLE), "still open");
 }
 
@@ -236,10 +262,13 @@ fn the_sheet_is_480_wide_or_narrower_in_a_narrow_window() {
 
 #[test]
 fn undo_in_one_type_sheet_does_not_bring_back_text_of_an_earlier_one() {
-    let mut harness = editing(1, "Ärger", false);
+    let mut harness = editing(1, "Ärger", TypePattern::Plain);
     type_text(&mut harness, " typed");
     click_button(&mut harness, "Abbrechen");
-    harness.state_mut().dialogs.open_edit_type(&kind(2, "Shooting", true));
+    harness
+        .state_mut()
+        .dialogs
+        .open_edit_type(&kind(2, "Shooting", TypePattern::Stripes));
     harness.run();
     assert_eq!(
         harness.get_by_role(Role::TextInput).value().as_deref(),
@@ -258,7 +287,7 @@ fn undo_in_one_type_sheet_does_not_bring_back_text_of_an_earlier_one() {
 
 #[test]
 fn enter_on_the_checkbox_focused_by_tab_toggles_it_and_keeps_the_sheet_open() {
-    let mut harness = editing(2, "Shooting", true);
+    let mut harness = editing(2, "Shooting", TypePattern::Stripes);
     press(&mut harness, egui::Key::Tab);
     assert!(
         harness

@@ -119,12 +119,12 @@ impl TypePattern {
     }
 }
 
-/// A stored entry type: its name, and whether its entries are drawn striped.
+/// A stored entry type: its name, and the pattern its entries are drawn with.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EntryType {
     pub id: EntryTypeId,
     pub name: TypeName,
-    pub striped: bool,
+    pub pattern: TypePattern,
 }
 
 /// A valid entry type name: one line, trimmed, 1 to [`MAX_TYPE_NAME_CHARS`] characters.

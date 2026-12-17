@@ -6,6 +6,7 @@ use crate::test_support::{id, test_harness};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use jiff::Timestamp;
+use oh3_core::TypePattern;
 use oh3_core::{CalendarEntry, EntryDetails, EntryId, EntryType, EntryTypeId, TimeRange, TypeName};
 
 /// The app on the Studios page: the Overview's calendar would set the watch every frame.
@@ -22,7 +23,7 @@ fn kind(n: u128, text: &str) -> EntryType {
     EntryType {
         id: EntryTypeId(uuid::Uuid::from_u128(n)),
         name: TypeName::parse(text).unwrap(),
-        striped: false,
+        pattern: oh3_core::TypePattern::Plain,
     }
 }
 
@@ -182,7 +183,7 @@ fn the_enter_that_opens_a_delete_dialog_leaves_it_open_without_an_older_count(
 ) {
     use crate::test_support::{click, has, kind, studio};
     let (mut harness, worker) = crate::test_support::harness_with("de", vec![studio(1, "A")]);
-    worker.emit(StoreEvent::EntryTypes(vec![kind(1, "Event", false)]));
+    worker.emit(StoreEvent::EntryTypes(vec![kind(1, "Event", TypePattern::Plain)]));
     worker.emit(StoreEvent::EntryCount(of, 5));
     harness.run();
     for row in page {

@@ -1,7 +1,7 @@
-//! The add/edit sheet of an entry type: its name and the "striped" choice, and what Save does with them.
+//! The add/edit sheet of an entry type: its name and the "striped" choice (its pattern), and what Save does with them.
 
 use egui::{Context, Id, Modal, RichText};
-use oh3_core::{EntryType, MAX_TYPE_NAME_CHARS, NameError, TypeName};
+use oh3_core::{EntryType, MAX_TYPE_NAME_CHARS, NameError, TypeName, TypePattern};
 use rust_i18n::t;
 
 use super::Step;
@@ -15,7 +15,7 @@ use crate::store::StoreCommand;
 pub(crate) enum Mode {
     /// A new entry type.
     New,
-    /// This entry type's name and striping.
+    /// This entry type's name and pattern.
     Edit(EntryType),
 }
 
@@ -24,8 +24,8 @@ pub(crate) enum Mode {
 pub(super) struct TypeSheet {
     mode: Mode,
     text: String,
-    /// Whether the type's entries are drawn striped: off for a new type, the type's when editing; stored only on Save.
-    striped: bool,
+    /// The pattern the type's entries are drawn with: plain for a new type, the type's when editing; stored only on Save.
+    pattern: TypePattern,
     /// Set until the first frame asked for the keyboard focus.
     focus_pending: bool,
     /// Tells this opening's text field from every other's, so undo history does not carry over between sheets.
@@ -34,14 +34,14 @@ pub(super) struct TypeSheet {
 
 impl TypeSheet {
     pub(super) fn new(mode: Mode, opening: u64) -> Self {
-        let (text, striped) = match &mode {
-            Mode::New => (String::new(), false),
-            Mode::Edit(kind) => (kind.name.as_str().to_owned(), kind.striped),
+        let (text, pattern) = match &mode {
+            Mode::New => (String::new(), TypePattern::Plain),
+            Mode::Edit(kind) => (kind.name.as_str().to_owned(), kind.pattern),
         };
         Self {
             mode,
             text,
-            striped,
+            pattern,
             focus_pending: true,
             opening,
         }
@@ -80,15 +80,24 @@ impl TypeSheet {
             None,
             &mut self.focus_pending,
         );
-        let outcome = save_outcome(&self.mode, &self.text, self.striped, types);
+        let outcome = save_outcome(&self.mode, &self.text, self.pattern, types);
         let hint = match &outcome {
             SaveOutcome::Invalid(problem) => Some(problem.hint()),
             SaveOutcome::Unchanged | SaveOutcome::Send(_) => None,
         };
         hint_line(ui, hint.as_deref(), &t!("type.name_hint"));
 
-        // Only the sheet's choice; it is stored with Save, and Cancel and Escape drop it.
-        ui.checkbox(&mut self.striped, t!("type.striped_option"));
+        // Only the sheet's choice; it is stored with Save, and Cancel and Escape drop it. Until the pattern picker
+        // (ADR 0015) the box shows every pattern but plain as ticked, and only a click changes the pattern: ticking
+        // gives stripes, unticking plain, so an untouched edit keeps the type's pattern.
+        let mut striped = self.pattern != TypePattern::Plain;
+        if ui.checkbox(&mut striped, t!("type.striped_option")).changed() {
+            self.pattern = if striped {
+                TypePattern::Stripes
+            } else {
+                TypePattern::Plain
+            };
+        }
 
         ui.add_space(ui.spacing().item_spacing.y);
         let cancel = Choice::new(t!("action.cancel"), Look::Plain);
@@ -144,8 +153,8 @@ pub(crate) enum SaveOutcome {
     Send(StoreCommand),
 }
 
-/// The outcome of saving `text` and `striped` in `mode`, with `types` the confirmed entry types.
-pub(crate) fn save_outcome(mode: &Mode, text: &str, striped: bool, types: &[EntryType]) -> SaveOutcome {
+/// The outcome of saving `text` and `pattern` in `mode`, with `types` the confirmed entry types.
+pub(crate) fn save_outcome(mode: &Mode, text: &str, pattern: TypePattern, types: &[EntryType]) -> SaveOutcome {
     let name = match TypeName::parse(text) {
         Ok(name) => name,
         Err(NameError::Empty) => return SaveOutcome::Invalid(Problem::Empty),
@@ -163,9 +172,9 @@ pub(crate) fn save_outcome(mode: &Mode, text: &str, striped: bool, types: &[Entr
         return SaveOutcome::Invalid(Problem::Taken);
     }
     match mode {
-        Mode::New => SaveOutcome::Send(StoreCommand::AddType(name, striped)),
-        Mode::Edit(kind) if kind.name == name && kind.striped == striped => SaveOutcome::Unchanged,
-        Mode::Edit(kind) => SaveOutcome::Send(StoreCommand::UpdateType(kind.id, name, striped)),
+        Mode::New => SaveOutcome::Send(StoreCommand::AddType(name, pattern)),
+        Mode::Edit(kind) if kind.name == name && kind.pattern == pattern => SaveOutcome::Unchanged,
+        Mode::Edit(kind) => SaveOutcome::Send(StoreCommand::UpdateType(kind.id, name, pattern)),
     }
 }
 
@@ -176,7 +185,10 @@ mod tests {
     use rstest::rstest;
 
     fn types() -> Vec<EntryType> {
-        vec![kind(1, "Ärger", false), kind(2, "Shooting", true)]
+        vec![
+            kind(1, "Ärger", TypePattern::Plain),
+            kind(2, "Shooting", TypePattern::Stripes),
+        ]
     }
 
     #[rstest]
@@ -188,7 +200,7 @@ mod tests {
     #[case::same_name_trimmed("  ärger ", Problem::Taken)]
     fn a_new_name_that_is_empty_too_long_or_taken_is_invalid(#[case] text: &str, #[case] problem: Problem) {
         assert_eq!(
-            save_outcome(&Mode::New, text, false, &types()),
+            save_outcome(&Mode::New, text, TypePattern::Plain, &types()),
             SaveOutcome::Invalid(problem)
         );
     }
@@ -198,41 +210,67 @@ mod tests {
         let text = "x".repeat(50);
 
         assert_eq!(
-            save_outcome(&Mode::New, &text, false, &types()),
-            SaveOutcome::Send(StoreCommand::AddType(type_name(&text), false))
+            save_outcome(&Mode::New, &text, TypePattern::Plain, &types()),
+            SaveOutcome::Send(StoreCommand::AddType(type_name(&text), TypePattern::Plain))
         );
     }
 
     #[rstest]
-    #[case::plain(false)]
-    #[case::striped(true)]
-    fn a_new_type_is_added_with_the_trimmed_name_and_the_checkbox(#[case] striped: bool) {
+    #[case::plain(TypePattern::Plain)]
+    #[case::stripes(TypePattern::Stripes)]
+    #[case::dots(TypePattern::Dots)]
+    fn a_new_type_is_added_with_the_trimmed_name_and_the_pattern(#[case] pattern: TypePattern) {
         assert_eq!(
-            save_outcome(&Mode::New, "  Umbau ", striped, &types()),
-            SaveOutcome::Send(StoreCommand::AddType(type_name("Umbau"), striped))
+            save_outcome(&Mode::New, "  Umbau ", pattern, &types()),
+            SaveOutcome::Send(StoreCommand::AddType(type_name("Umbau"), pattern))
         );
     }
 
     #[test]
     fn a_changed_name_updates_the_type() {
         assert_eq!(
-            save_outcome(&Mode::Edit(kind(2, "Shooting", true)), "Fotoshooting", true, &types()),
-            SaveOutcome::Send(StoreCommand::UpdateType(type_id(2), type_name("Fotoshooting"), true))
+            save_outcome(
+                &Mode::Edit(kind(2, "Shooting", TypePattern::Stripes)),
+                "Fotoshooting",
+                TypePattern::Stripes,
+                &types()
+            ),
+            SaveOutcome::Send(StoreCommand::UpdateType(
+                type_id(2),
+                type_name("Fotoshooting"),
+                TypePattern::Stripes
+            ))
         );
     }
 
     #[test]
-    fn a_changed_checkbox_alone_updates_the_type() {
+    fn a_changed_pattern_alone_updates_the_type() {
         assert_eq!(
-            save_outcome(&Mode::Edit(kind(2, "Shooting", true)), "Shooting", false, &types()),
-            SaveOutcome::Send(StoreCommand::UpdateType(type_id(2), type_name("Shooting"), false))
+            save_outcome(
+                &Mode::Edit(kind(2, "Shooting", TypePattern::Stripes)),
+                "Shooting",
+                TypePattern::Plain,
+                &types()
+            ),
+            SaveOutcome::Send(StoreCommand::UpdateType(
+                type_id(2),
+                type_name("Shooting"),
+                TypePattern::Plain
+            ))
         );
     }
 
-    #[test]
-    fn nothing_changed_closes_without_a_command() {
+    #[rstest]
+    #[case::stripes(TypePattern::Stripes)]
+    #[case::dots(TypePattern::Dots)]
+    fn nothing_changed_closes_without_a_command(#[case] pattern: TypePattern) {
         assert_eq!(
-            save_outcome(&Mode::Edit(kind(2, "Shooting", true)), " Shooting ", true, &types()),
+            save_outcome(
+                &Mode::Edit(kind(2, "Shooting", pattern)),
+                " Shooting ",
+                pattern,
+                &types()
+            ),
             SaveOutcome::Unchanged
         );
     }
@@ -240,15 +278,29 @@ mod tests {
     #[test]
     fn a_type_may_change_its_own_name_to_another_case() {
         assert_eq!(
-            save_outcome(&Mode::Edit(kind(1, "Ärger", false)), "ÄRGER", false, &types()),
-            SaveOutcome::Send(StoreCommand::UpdateType(type_id(1), type_name("ÄRGER"), false))
+            save_outcome(
+                &Mode::Edit(kind(1, "Ärger", TypePattern::Plain)),
+                "ÄRGER",
+                TypePattern::Plain,
+                &types()
+            ),
+            SaveOutcome::Send(StoreCommand::UpdateType(
+                type_id(1),
+                type_name("ÄRGER"),
+                TypePattern::Plain
+            ))
         );
     }
 
     #[test]
     fn an_edited_type_cannot_take_another_types_name() {
         assert_eq!(
-            save_outcome(&Mode::Edit(kind(1, "Ärger", false)), "shooting", false, &types()),
+            save_outcome(
+                &Mode::Edit(kind(1, "Ärger", TypePattern::Plain)),
+                "shooting",
+                TypePattern::Plain,
+                &types()
+            ),
             SaveOutcome::Invalid(Problem::Taken)
         );
     }
@@ -256,7 +308,12 @@ mod tests {
     #[test]
     fn an_edited_type_with_an_emptied_name_is_invalid() {
         assert_eq!(
-            save_outcome(&Mode::Edit(kind(1, "Ärger", false)), "", false, &types()),
+            save_outcome(
+                &Mode::Edit(kind(1, "Ärger", TypePattern::Plain)),
+                "",
+                TypePattern::Plain,
+                &types()
+            ),
             SaveOutcome::Invalid(Problem::Empty)
         );
     }

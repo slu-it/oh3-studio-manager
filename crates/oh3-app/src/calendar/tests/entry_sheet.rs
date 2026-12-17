@@ -6,6 +6,7 @@ use super::*;
 use crate::app::OH3App;
 use crate::store::{FakeWorker, Store, StoreCommand, StoreEvent, Watch};
 use crate::test_support::{click_sidebar, press};
+use oh3_core::TypePattern;
 use oh3_core::{Language, NewEntry};
 
 /// 2026-12-14 23:30 in Berlin.
@@ -223,7 +224,7 @@ pub(super) fn week_watch() -> Watch {
 fn a_click_on_a_block_opens_the_edit_sheet_of_that_entry() {
     let (mut harness, worker) = app();
     let stored = entry(7, 2, TODAY, "10:00", "12:00", "Shooting", Some(1));
-    worker.emit(StoreEvent::EntryTypes(vec![kind(1, "Event", false)]));
+    worker.emit(StoreEvent::EntryTypes(vec![kind(1, "Event", TypePattern::Plain)]));
     answer(&mut harness, &worker, week_watch(), vec![stored]);
 
     click(&mut harness, "Shooting, 10:00–12:00, B, Event");

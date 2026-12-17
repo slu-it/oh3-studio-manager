@@ -8,6 +8,7 @@ use crate::style::STRIPE_WIDTH;
 use crate::test_support::{booked, customer, filled_rects, press_and_move, shapes};
 use crate::{booking_status, studio_colors};
 use egui::Stroke;
+use oh3_core::TypePattern;
 use oh3_core::{BookingId, BookingStatus, EntryLink};
 use rstest::rstest;
 
@@ -224,7 +225,9 @@ fn the_icon_stands_for_a_type_of_which_egui_leaves_only_the_dots(
             ..entry(n, 1, TODAY, "10:00", "13:00", "", Some(3))
         });
         let mut fixture = calendar(CalendarMode::Week, status, side_by_side.collect());
-        fixture.types.push(crate::test_support::kind(3, "Fotoshooting", false));
+        fixture
+            .types
+            .push(crate::test_support::kind(3, "Fotoshooting", TypePattern::Plain));
         fixture.harness_sized("de", vec2(window, 700.0))
     };
     // Without a known booking a block shows its text, however little is left of it.

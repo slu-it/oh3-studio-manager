@@ -7,6 +7,7 @@ use crate::test_support::{
 };
 use egui_kittest::kittest::Queryable;
 use jiff::civil::{Date, date};
+use oh3_core::TypePattern;
 use oh3_core::{BookingInfo, BookingStatus, EntryDetails, EntryId, EntryLink, NewBooking, NewEntry, StudioColor};
 
 const TODAY: Date = date(2026, 3, 30);
@@ -39,8 +40,8 @@ fn app() -> OH3App {
 #[case::update_studio(StoreCommand::Update(id(1), name("A"), StudioColor::Blue))]
 #[case::delete_studio(StoreCommand::Delete(id(1)))]
 #[case::reorder_studios(StoreCommand::Reorder(vec![id(1)]))]
-#[case::add_type(StoreCommand::AddType(type_name("T"), false))]
-#[case::update_type(StoreCommand::UpdateType(type_id(1), type_name("T"), false))]
+#[case::add_type(StoreCommand::AddType(type_name("T"), TypePattern::Plain))]
+#[case::update_type(StoreCommand::UpdateType(type_id(1), type_name("T"), TypePattern::Plain))]
 #[case::delete_type(StoreCommand::DeleteType(type_id(1)))]
 #[case::reorder_types(StoreCommand::ReorderTypes(vec![type_id(1)]))]
 #[case::move_entry(StoreCommand::UpdateEntry(ENTRY, entry(), TODAY))]

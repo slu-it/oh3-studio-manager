@@ -8,6 +8,7 @@ use crate::test_support::{click_button, id, kind, press, shapes, studio, type_id
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
+use oh3_core::TypePattern;
 
 fn asking() -> Harness<'static, Fixture> {
     harness("de", |d| d.ask_delete(&studio(7, "Studio A")))
@@ -279,7 +280,7 @@ fn buttons_wider_than_the_row_overflow_to_the_right_not_the_left() {
 const TYPE_TITLE: &str = "Terminart löschen?";
 
 fn asking_type() -> Harness<'static, Fixture> {
-    harness("de", |d| d.ask_delete_type(&kind(7, "Ärger", false)))
+    harness("de", |d| d.ask_delete_type(&kind(7, "Ärger", TypePattern::Plain)))
 }
 
 fn type_with_count(count: Option<(CountOf, u64)>) -> Harness<'static, Fixture> {
@@ -346,7 +347,7 @@ fn cancelling_the_type_dialog_with_a_button_or_escape_sends_nothing() {
 
 #[test]
 fn the_type_dialog_speaks_english() {
-    let mut harness = harness("en", |d| d.ask_delete_type(&kind(7, "Ärger", false)));
+    let mut harness = harness("en", |d| d.ask_delete_type(&kind(7, "Ärger", TypePattern::Plain)));
     harness.state_mut().count = Some((CountOf::Type(type_id(7)), 1));
     harness.run();
 

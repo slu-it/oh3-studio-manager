@@ -5,6 +5,7 @@ use crate::style::MIN_TOUCH;
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
+use oh3_core::TypePattern;
 use rstest::rstest;
 
 use super::super::sheet::{PADDING, WINDOW_GAP};
@@ -71,7 +72,7 @@ fn long_names_of_the_studio_and_the_type_are_cut_to_one_row_in_their_columns() {
     draft.kind = Some(crate::test_support::type_id(3));
     let mut harness = sheet_in("de", egui::vec2(800.0, 1400.0), |d| d.open_new_entry(draft), Vec::new());
     harness.state_mut().studios[0].name = crate::test_support::name(studio);
-    let long = crate::test_support::kind(3, kind, false);
+    let long = crate::test_support::kind(3, kind, TypePattern::Plain);
     harness.state_mut().types.push(long);
     harness.run_steps(5);
 

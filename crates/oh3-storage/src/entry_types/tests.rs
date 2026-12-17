@@ -2,7 +2,7 @@
 
 use oh3_core::{
     EntryDetails, EntryType, EntryTypeId, NameError, NewEntry, SEED_ENTRY_TYPES, StudioColor, StudioId, StudioName,
-    TimeRange, TypeName,
+    TimeRange, TypeName, TypePattern,
 };
 
 use rstest::rstest;
@@ -15,20 +15,20 @@ fn open(dir: &tempfile::TempDir) -> Database {
     Database::open_in(dir.path()).unwrap()
 }
 
-/// The seed types as `entry_types()` lists them: in the constant's order, none striped.
+/// The seed types as `entry_types()` lists them: in the constant's order, all plain.
 fn seeds() -> Vec<EntryType> {
     SEED_ENTRY_TYPES
         .iter()
         .map(|&(id, text)| EntryType {
             id,
             name: TypeName::parse(text).unwrap(),
-            striped: false,
+            pattern: TypePattern::Plain,
         })
         .collect()
 }
 
 #[test]
-fn a_new_database_has_the_seed_types_in_order_and_none_striped() {
+fn a_new_database_has_the_seed_types_in_order_and_all_plain() {
     let tmp = tempfile::tempdir().unwrap();
 
     assert_eq!(open(&tmp).entry_types().unwrap(), seeds());
@@ -90,31 +90,61 @@ fn an_invalid_stored_name_is_an_error_naming_the_type() {
     );
 }
 
+#[test]
+fn a_stored_unknown_pattern_is_an_error_naming_the_type_and_the_key() {
+    let tmp = tempfile::tempdir().unwrap();
+    let db = open(&tmp);
+    db.connection()
+        .execute_batch("PRAGMA ignore_check_constraints = ON;")
+        .unwrap();
+    let id = EntryTypeId::new();
+    db.connection()
+        .execute(
+            "INSERT INTO entry_types (id, name, pattern, position) VALUES (?1, 'Umbau', 'zigzag', 5)",
+            [id.0],
+        )
+        .unwrap();
+
+    let result = db.entry_types();
+
+    assert!(
+        matches!(&result, Err(StorageError::InvalidTypePattern { id: found, key }) if *found == id && key == "zigzag"),
+        "{result:?}"
+    );
+    assert_eq!(
+        result.map_err(|err| err.to_string()),
+        Err(format!(
+            "entry type {id} has an unknown pattern in the database: \"zigzag\""
+        ))
+    );
+}
+
 fn name(text: &str) -> TypeName {
     TypeName::parse(text).unwrap()
 }
 
 fn add(db: &Database, text: &str) -> EntryType {
-    db.add_entry_type(&name(text), false).unwrap()
+    db.add_entry_type(&name(text), TypePattern::Plain).unwrap()
 }
 
 #[test]
-fn added_types_come_after_the_seeds_with_new_version_7_ids() {
+fn added_types_come_after_the_seeds_with_their_patterns_and_new_version_7_ids() {
     let tmp = tempfile::tempdir().unwrap();
     let db = open(&tmp);
 
-    let added = [
-        db.add_entry_type(&name("Workshop"), true).unwrap(),
-        db.add_entry_type(&name("Kurs"), false).unwrap(),
-    ];
-
-    let expected = [(name("Workshop"), true, 7), (name("Kurs"), false, 7)];
-    let got: Vec<(TypeName, bool, usize)> = added
+    let added: Vec<EntryType> = TypePattern::ALL
         .iter()
-        .map(|t| (t.name.clone(), t.striped, t.id.0.get_version_num()))
+        .map(|&pattern| db.add_entry_type(&name(pattern.key()), pattern).unwrap())
+        .collect();
+
+    let expected: Vec<(TypeName, TypePattern, usize)> =
+        TypePattern::ALL.iter().map(|&p| (name(p.key()), p, 7)).collect();
+    let got: Vec<(TypeName, TypePattern, usize)> = added
+        .iter()
+        .map(|t| (t.name.clone(), t.pattern, t.id.0.get_version_num()))
         .collect();
     assert_eq!(got, expected);
-    assert_eq!(db.entry_types().unwrap(), [seeds(), added.to_vec()].concat());
+    assert_eq!(db.entry_types().unwrap(), [seeds(), added].concat());
 }
 
 #[rstest]
@@ -130,7 +160,7 @@ fn adding_a_name_that_exists_ignoring_case_fails_and_writes_nothing(#[case] firs
     }
     let before = db.entry_types().unwrap();
 
-    let result = db.add_entry_type(&name(text), true);
+    let result = db.add_entry_type(&name(text), TypePattern::Stripes);
 
     assert!(
         matches!(&result, Err(StorageError::DuplicateTypeName { name }) if name == text),
@@ -139,26 +169,41 @@ fn adding_a_name_that_exists_ignoring_case_fails_and_writes_nothing(#[case] firs
     assert_eq!(db.entry_types().unwrap(), before);
 }
 
-/// The seed type at `index` with another name and striping.
-fn seed_changed(index: usize, text: &str, striped: bool) -> EntryType {
+/// The seed type at `index` with another name and pattern.
+fn seed_changed(index: usize, text: &str, pattern: TypePattern) -> EntryType {
     EntryType {
         id: SEED_ENTRY_TYPES[index].0,
         name: name(text),
-        striped,
+        pattern,
     }
 }
 
 #[test]
-fn update_changes_name_and_striping_of_only_that_type() {
+fn update_changes_name_and_pattern_of_only_that_type() {
     let tmp = tempfile::tempdir().unwrap();
     let db = open(&tmp);
+    let blocked = SEED_ENTRY_TYPES[3].0;
 
-    db.update_entry_type(SEED_ENTRY_TYPES[3].0, &name("Gesperrt"), true)
-        .unwrap();
+    // From the seed's Plain through every other pattern and back to Plain: each update changes the stored pattern.
+    let mut read = Vec::new();
+    for &pattern in TypePattern::ALL.iter().cycle().skip(1).take(TypePattern::ALL.len()) {
+        let text = format!("Gesperrt {}", pattern.key());
+        db.update_entry_type(blocked, &name(&text), pattern).unwrap();
+        read.push(db.entry_types().unwrap());
+    }
 
-    let mut expected = seeds();
-    expected[3] = seed_changed(3, "Gesperrt", true);
-    assert_eq!(db.entry_types().unwrap(), expected);
+    let expected: Vec<Vec<EntryType>> = TypePattern::ALL
+        .iter()
+        .cycle()
+        .skip(1)
+        .take(TypePattern::ALL.len())
+        .map(|&pattern| {
+            let mut types = seeds();
+            types[3] = seed_changed(3, &format!("Gesperrt {}", pattern.key()), pattern);
+            types
+        })
+        .collect();
+    assert_eq!(read, expected);
 }
 
 #[test]
@@ -167,7 +212,7 @@ fn updating_an_unknown_type_fails_and_changes_nothing() {
     let db = open(&tmp);
     let unknown = EntryTypeId::new();
 
-    let result = db.update_entry_type(unknown, &name("X"), true);
+    let result = db.update_entry_type(unknown, &name("X"), TypePattern::Stripes);
 
     assert!(
         matches!(&result, Err(StorageError::EntryTypeNotFound { id }) if *id == unknown),
@@ -183,7 +228,7 @@ fn updating_to_another_types_name_fails_and_changes_nothing(#[case] text: &str) 
     let tmp = tempfile::tempdir().unwrap();
     let db = open(&tmp);
 
-    let result = db.update_entry_type(SEED_ENTRY_TYPES[1].0, &name(text), true);
+    let result = db.update_entry_type(SEED_ENTRY_TYPES[1].0, &name(text), TypePattern::Stripes);
 
     assert!(
         matches!(&result, Err(StorageError::DuplicateTypeName { name }) if name == text),
@@ -197,11 +242,11 @@ fn a_type_may_be_renamed_to_its_own_name_in_other_case() {
     let tmp = tempfile::tempdir().unwrap();
     let db = open(&tmp);
 
-    let result = db.update_entry_type(SEED_ENTRY_TYPES[4].0, &name("EVENT"), false);
+    let result = db.update_entry_type(SEED_ENTRY_TYPES[4].0, &name("EVENT"), TypePattern::Plain);
 
     assert!(result.is_ok(), "{result:?}");
     let mut expected = seeds();
-    expected[4] = seed_changed(4, "EVENT", false);
+    expected[4] = seed_changed(4, "EVENT", TypePattern::Plain);
     assert_eq!(db.entry_types().unwrap(), expected);
 }
 

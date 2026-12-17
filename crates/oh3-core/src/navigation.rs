@@ -7,7 +7,7 @@ use crate::{BookingId, BookingSummary, Customer, CustomerId, Studio, StudioId};
 pub enum ConfigTab {
     /// Language and theme.
     Display,
-    /// The entry types: their names and which are drawn striped.
+    /// The entry types: their names and patterns.
     EntryTypes,
 }
 
