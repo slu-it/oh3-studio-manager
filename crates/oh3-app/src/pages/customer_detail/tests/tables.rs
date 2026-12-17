@@ -49,7 +49,7 @@ pub(super) fn entry(
 }
 
 /// Anna's entries as the worker sends them, by start: "Beratung" on 1 December and "Probe" on 17 December.
-fn entries() -> Vec<CalendarEntry> {
+pub(super) fn entries() -> Vec<CalendarEntry> {
     vec![
         entry(1, date(2026, 12, 1), ("14:00", "15:00"), 2, "Beratung", None),
         entry(2, date(2026, 12, 17), ("10:00", "11:00"), 1, "Probe", Some(1)),
@@ -57,7 +57,7 @@ fn entries() -> Vec<CalendarEntry> {
 }
 
 /// Anna's page with her bookings and entries, in `locale`.
-fn showing(locale: &str, size: egui::Vec2) -> (Harness<'static, OH3App>, FakeWorker) {
+pub(super) fn showing(locale: &str, size: egui::Vec2) -> (Harness<'static, OH3App>, FakeWorker) {
     let (mut harness, worker) = page_at(locale, size, 1, people(), bookings());
     worker.emit(StoreEvent::CustomerEntries(customer_id(1), entries()));
     harness.run();
@@ -66,7 +66,7 @@ fn showing(locale: &str, size: egui::Vec2) -> (Harness<'static, OH3App>, FakeWor
 
 /// The names of the buttons that are rows of a table, top to bottom: those that start with a weekday and a date, or, for
 /// the entries' table, with a date.
-fn rows(harness: &Harness<'static, OH3App>, marker: &str) -> Vec<String> {
+pub(super) fn rows(harness: &Harness<'static, OH3App>, marker: &str) -> Vec<String> {
     let mut found: Vec<(f32, String)> = harness
         .query_all_by_role(Role::Button)
         .filter_map(|node| Some((node.rect().top(), node.accesskit_node().label()?)))
@@ -87,7 +87,7 @@ fn segment<'h>(harness: &'h Harness<'static, OH3App>, label: &'h str) -> egui_ki
 }
 
 /// Whether a column title of `role` is `title`, as it reads or with its direction after a comma.
-fn has_title(harness: &Harness<'static, OH3App>, role: Role, title: &str) -> bool {
+pub(super) fn has_title(harness: &Harness<'static, OH3App>, role: Role, title: &str) -> bool {
     harness.query_all_by_role(role).any(|node| {
         let name = node.accesskit_node().label().unwrap_or_default();
         name == title || name.starts_with(&format!("{title}, "))
@@ -95,13 +95,13 @@ fn has_title(harness: &Harness<'static, OH3App>, role: Role, title: &str) -> boo
 }
 
 /// Whether a text equal to `title` is painted: a title that cannot be clicked is no node of the accessibility tree.
-fn painted(harness: &Harness<'static, OH3App>, title: &str) -> bool {
+pub(super) fn painted(harness: &Harness<'static, OH3App>, title: &str) -> bool {
     crate::test_support::shapes(harness)
         .into_iter()
         .any(|shape| matches!(shape, egui::Shape::Text(text) if text.galley.text() == title))
 }
 
-fn selected(harness: &Harness<'static, OH3App>, label: &str) -> Option<Toggled> {
+pub(super) fn selected(harness: &Harness<'static, OH3App>, label: &str) -> Option<Toggled> {
     harness
         .get_by_role_and_label(Role::Button, label)
         .accesskit_node()
@@ -219,11 +219,11 @@ fn the_entries_table_lists_the_standalone_entries_newest_first_without_pencil_an
     assert_eq!(
         rows(&harness, "2026"),
         [
-            "Do., 17.12.2026, 10:00–11:00, A, Event, Probe",
-            "Di., 1.12.2026, 14:00–15:00, B, Beratung",
+            "Do., 17.12.2026 10:00–11:00, A, Event, Probe",
+            "Di., 1.12.2026 14:00–15:00, B, Beratung",
         ]
     );
-    for title in ["Datum", "Zeit", "Studio", "Terminart", "Titel"] {
+    for title in ["Datum & Uhrzeit", "Studio", "Terminart", "Titel"] {
         assert!(painted(&harness, title), "{title}");
     }
     assert!(harness.query_all_by_label_contains("bearbeiten").next().is_none());
@@ -353,12 +353,12 @@ fn a_booking_entry_shows_its_bookings_status_icon_and_title_and_a_standalone_one
     assert_eq!(
         rows(&harness, "2026"),
         [
-            "Bestätigt, Fr., 18.12.2026, 10:00–12:00, B, Hochzeit",
-            "Do., 17.12.2026, 10:00–11:00, A, Event, Probe",
-            "Di., 1.12.2026, 14:00–15:00, B, Beratung",
+            "Bestätigt, Fr., 18.12.2026 10:00–12:00, B, Hochzeit",
+            "Do., 17.12.2026 10:00–11:00, A, Event, Probe",
+            "Di., 1.12.2026 14:00–15:00, B, Beratung",
         ]
     );
-    assert!(painted(&harness, "Status") && !has_title(&harness, Role::Button, "Status"));
+    assert!(has_title(&harness, Role::Button, "Status"));
     assert!(
         painted(&harness, crate::booking_status::glyph(Confirmed)),
         "the icon of the booking's status"
@@ -371,7 +371,7 @@ fn the_status_icon_of_a_booking_entry_is_named_in_the_language() {
 
     assert_eq!(
         rows(&harness, "2026")[0],
-        "Confirmed, Fri 18 Dec 2026, 10:00–12:00, B, Hochzeit"
+        "Confirmed, Fri 18 Dec 2026 10:00–12:00, B, Hochzeit"
     );
 }
 
@@ -397,7 +397,7 @@ fn a_booking_entry_with_a_title_of_its_own_shows_that_and_not_its_bookings() {
 
     assert_eq!(
         rows(&harness, "2026")[0],
-        "Bestätigt, Fr., 18.12.2026, 10:00–12:00, B, Probe-Shooting"
+        "Bestätigt, Fr., 18.12.2026 10:00–12:00, B, Probe-Shooting"
     );
 }
 
@@ -413,8 +413,8 @@ fn a_booking_cancelled_before_the_next_entries_arrive_takes_its_entry_out_of_the
     assert_eq!(
         rows(&harness, "2026"),
         [
-            "Do., 17.12.2026, 10:00–11:00, A, Event, Probe",
-            "Di., 1.12.2026, 14:00–15:00, B, Beratung",
+            "Do., 17.12.2026 10:00–11:00, A, Event, Probe",
+            "Di., 1.12.2026 14:00–15:00, B, Beratung",
         ]
     );
     assert_eq!(selected(&harness, "Termine (2)"), Some(Toggled::True));

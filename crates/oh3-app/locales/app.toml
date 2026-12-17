@@ -189,7 +189,8 @@ tab_bookings = { de = "Buchungen (%{count})", en = "Bookings (%{count})" }
 tab_entries = { de = "Termine (%{count})", en = "Entries (%{count})" }
 # The entries' table says this in place of the rows while their list has not arrived or could not be read.
 entries_unknown = { de = "Die Termine sind noch nicht geladen", en = "The entries are not loaded yet" }
-time = { de = "Zeit", en = "Time" }
+# The entries' table: one column for the day and the time.
+date_time = { de = "Datum & Uhrzeit", en = "Date & time" }
 
 # The Bookings page and the booking sheet.
 [booking]

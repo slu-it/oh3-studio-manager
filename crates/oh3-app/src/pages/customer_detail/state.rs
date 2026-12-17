@@ -1,8 +1,10 @@
-//! What a customer's page keeps during one visit: the segment, the order of the bookings and the rows worked out for it.
+//! What a customer's page keeps during one visit: the segment, the order of the bookings and of the entries and the rows
+//! worked out for the bookings.
 //! Another customer, or coming back after another page, starts a new visit.
 
 use oh3_core::CustomerId;
 
+use super::entries::{self, EntryColumn};
 use crate::booking_status::StatusSet;
 use crate::pages::bookings::{Column, Listing, Period, RowCache};
 use crate::widgets::table::{Direction, Sort};
@@ -31,6 +33,8 @@ pub(crate) struct CustomerPageState {
     customer: Option<CustomerId>,
     pub(super) segment: Segment,
     pub(super) sort: Sort<Column>,
+    /// The order of the entries; apart from the bookings' because the columns differ.
+    pub(super) entries_sort: Sort<EntryColumn>,
     pub(super) cache: RowCache,
 }
 
@@ -41,6 +45,7 @@ impl Default for CustomerPageState {
             customer: None,
             segment: Segment::Bookings,
             sort: NEWEST_FIRST,
+            entries_sort: entries::NEWEST_FIRST,
             cache: RowCache::default(),
         }
     }
@@ -95,6 +100,13 @@ mod tests {
         }
     }
 
+    fn changed_entries() -> Sort<EntryColumn> {
+        Sort {
+            column: EntryColumn::Title,
+            direction: Direction::Ascending,
+        }
+    }
+
     #[test]
     fn a_visit_starts_with_the_bookings_newest_first() {
         let mut state = CustomerPageState::default();
@@ -102,6 +114,7 @@ mod tests {
         state.enter(customer_id(1));
 
         assert_eq!((state.segment, state.sort), (Segment::Bookings, NEWEST_FIRST));
+        assert_eq!(state.entries_sort, entries::NEWEST_FIRST);
     }
 
     #[test]
@@ -122,11 +135,13 @@ mod tests {
         state.enter(customer_id(1));
         state.segment = Segment::Entries;
         state.sort = changed().sort;
+        state.entries_sort = changed_entries();
         let visit = state.visit();
 
         state.enter(customer_id(2));
 
         assert_eq!((state.segment, state.sort), (Segment::Bookings, NEWEST_FIRST));
+        assert_eq!(state.entries_sort, entries::NEWEST_FIRST);
         assert_ne!(state.visit(), visit);
     }
 
@@ -136,12 +151,14 @@ mod tests {
         state.enter(customer_id(1));
         state.segment = Segment::Entries;
         state.sort = changed().sort;
+        state.entries_sort = changed_entries();
         let visit = state.visit();
 
         state.leave();
         state.enter(customer_id(1));
 
         assert_eq!((state.segment, state.sort), (Segment::Bookings, NEWEST_FIRST));
+        assert_eq!(state.entries_sort, entries::NEWEST_FIRST);
         assert_ne!(state.visit(), visit);
     }
 }

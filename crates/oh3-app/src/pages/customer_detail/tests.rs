@@ -16,6 +16,7 @@ use oh3_core::{
     TimeRange,
 };
 
+mod entry_sort;
 mod facts;
 mod header;
 mod tables;
