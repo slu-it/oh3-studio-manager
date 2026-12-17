@@ -1,17 +1,18 @@
-//! Tests of what only the generic list adds to the Studios page's: rows without a dot, with a trailing small text, and
-//! whose label is no button. The rest is tested through the Studios page.
+//! Tests of what only the generic list adds to the Studios page's: rows without a dot or with a pattern swatch, with
+//! an accessible suffix, and whose label is no button. The rest is tested through the Studios page.
 
 use super::*;
 use crate::test_support::shapes;
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
+use oh3_core::TypePattern;
 
 /// What the test list shows and what the user did with it.
 #[derive(Default)]
 struct State {
-    dot: Option<Color32>,
-    secondary: Option<&'static str>,
+    leading: Leading,
+    accessible_suffix: Option<&'static str>,
     opens: bool,
     /// Replaces the label.
     long_label: Option<String>,
@@ -27,8 +28,8 @@ fn list(state: State) -> Harness<'static, State> {
                 let row = Row {
                     id: 1_u8,
                     label: state.long_label.as_deref().unwrap_or("Ärger"),
-                    dot: state.dot,
-                    secondary: state.secondary,
+                    leading: state.leading,
+                    accessible_suffix: state.accessible_suffix,
                     opens: state.opens,
                     edit_label: "edit".to_owned(),
                     delete_label: "delete".to_owned(),
@@ -91,30 +92,20 @@ fn a_row_without_a_dot_paints_none_and_starts_its_label_where_the_add_rows_text_
 }
 
 #[test]
-fn a_secondary_text_is_part_of_the_rows_accessible_name() {
+fn a_clickable_row_with_an_accessible_suffix_is_a_button_named_with_it() {
     let harness = list(State {
-        secondary: Some("striped"),
-        ..State::default()
-    });
-
-    harness.get_by_label("Ärger, striped");
-}
-
-#[test]
-fn a_clickable_row_with_a_secondary_text_is_a_button_named_with_it() {
-    let harness = list(State {
-        secondary: Some("striped"),
+        accessible_suffix: Some("Punkte"),
         opens: true,
         ..State::default()
     });
 
-    harness.get_by_role_and_label(Role::Button, "Ärger, striped");
+    harness.get_by_role_and_label(Role::Button, "Ärger, Punkte");
 }
 
 #[test]
 fn a_row_with_a_dot_paints_it_before_its_label() {
     let harness = list(State {
-        dot: Some(Color32::from_rgb(1, 2, 3)),
+        leading: Leading::Dot(Color32::from_rgb(1, 2, 3)),
         opens: true,
         ..State::default()
     });
@@ -122,97 +113,6 @@ fn a_row_with_a_dot_paints_it_before_its_label() {
     let row = harness.get_by_role_and_label(Role::Button, "Ärger").rect();
     assert_eq!(circles(&harness), 1);
     assert!(text(&harness, "Ärger").2.left() > row.left() + TEXT_INDENT + DOT);
-}
-
-#[test]
-fn a_secondary_text_follows_the_label_small_and_weak() {
-    let harness = list(State {
-        secondary: Some("striped"),
-        opens: true,
-        ..State::default()
-    });
-
-    let label = text(&harness, "Ärger");
-    let secondary = text(&harness, "striped");
-    let visuals = harness.ctx.global_style().visuals.clone();
-    assert_eq!(secondary.1, visuals.weak_text_color());
-    assert!(
-        secondary.2.left() > label.2.right(),
-        "{:?} not after {:?}",
-        secondary.2,
-        label.2
-    );
-    assert!(
-        secondary.2.height() < label.2.height(),
-        "not smaller: {:?} vs {:?}",
-        secondary.2,
-        label.2
-    );
-    assert!(
-        (secondary.2.center().y - label.2.center().y).abs() < 3.0,
-        "{:?} vs {:?}",
-        secondary.2,
-        label.2
-    );
-}
-
-#[test]
-fn the_secondary_text_starts_8_points_after_the_label() {
-    let harness = list(State {
-        secondary: Some("striped"),
-        opens: true,
-        ..State::default()
-    });
-
-    let label = text(&harness, "Ärger");
-    let secondary = text(&harness, "striped");
-    assert!(
-        (secondary.2.left() - (label.2.right() + SECONDARY_GAP)).abs() < 0.5,
-        "{:?} after {:?}",
-        secondary.2,
-        label.2
-    );
-}
-
-#[test]
-fn a_long_label_is_truncated_to_leave_room_for_the_secondary_text_before_the_row_end() {
-    let long = "W".repeat(60);
-    let mut harness = list(State {
-        secondary: Some("striped"),
-        opens: true,
-        long_label: Some(long.clone()),
-        ..State::default()
-    });
-    harness.run();
-
-    let row = harness
-        .get_by_role_and_label(Role::Button, &format!("{long}, striped"))
-        .rect();
-    let label = shapes(&harness)
-        .into_iter()
-        .find_map(|shape| match shape {
-            egui::Shape::Text(text) if text.galley.text().starts_with('W') => Some((
-                text.galley.rows.iter().map(|row| row.text()).collect::<String>(),
-                text.galley.rect.translate(text.pos.to_vec2()),
-            )),
-            _ => None,
-        })
-        .unwrap();
-    let secondary = text(&harness, "striped");
-    let limit = row.right() - TEXT_INDENT;
-    assert!(label.0.ends_with('…'), "{}", label.0);
-    assert!(
-        label.1.right() + SECONDARY_GAP <= secondary.2.left() + 0.5,
-        "{:?} {:?}",
-        label.1,
-        secondary.2
-    );
-    assert!(secondary.2.right() <= limit + 0.5, "{:?} past {limit}", secondary.2);
-    assert!(
-        secondary.2.right() > limit - 20.0,
-        "{:?} far short of {limit}",
-        secondary.2
-    );
 }
 
 #[test]
@@ -228,20 +128,6 @@ fn hovering_a_label_that_does_not_open_highlights_nothing() {
         .filter(|shape| matches!(shape, egui::Shape::Rect(rect) if rect.rect == highlight))
         .collect();
     assert!(filled.is_empty(), "{filled:?}");
-}
-
-#[test]
-fn a_row_without_a_secondary_text_has_none() {
-    let harness = list(State {
-        opens: true,
-        ..State::default()
-    });
-
-    let texts = shapes(&harness)
-        .into_iter()
-        .filter(|shape| matches!(shape, egui::Shape::Text(text) if text.galley.text() == "striped"))
-        .count();
-    assert_eq!(texts, 0);
 }
 
 #[test]
@@ -284,4 +170,62 @@ fn a_label_that_does_not_open_has_the_resting_colour_of_one_that_does() {
     let plain = text(&list(State::default()), "Ärger").1;
 
     assert_eq!(plain, opening);
+}
+
+#[rstest::rstest]
+#[case::plain(TypePattern::Plain)]
+#[case::dots(TypePattern::Dots)]
+fn a_pattern_row_paints_a_28_by_18_swatch_in_the_slot_and_aligns_label_and_add_row_after_it(
+    #[case] pattern: TypePattern,
+) {
+    let harness = list(State {
+        leading: Leading::Pattern(pattern),
+        opens: true,
+        ..State::default()
+    });
+
+    let row = harness.get_by_role_and_label(Role::Button, "Ärger").rect();
+    let swatches = crate::test_support::filled(&harness, crate::type_patterns::grey(true));
+    let size = vec2(28.0, 18.0);
+    let expected = Rect::from_center_size(pos2(row.left() + TEXT_INDENT + 14.0, row.center().y), size);
+    assert_eq!(swatches, [(expected, egui::CornerRadius::same(3))]);
+    let (label, add) = (text(&harness, "Ärger").2.left(), text(&harness, "Add").2.left());
+    assert_eq!(label, expected.right() + 8.0);
+    assert_eq!(add, label);
+}
+
+/// How many pattern dots (filled circles in the pattern colour) the list painted.
+fn dots(harness: &Harness<'static, State>) -> usize {
+    let grey = crate::type_patterns::grey(true);
+    let color = crate::type_patterns::color(grey, crate::studio_colors::contrast_mark(grey));
+    crate::test_support::filled_circles(harness, color).len()
+}
+
+#[test]
+fn a_dotted_swatch_has_its_dots_and_a_plain_one_has_none() {
+    let plain = list(State {
+        leading: Leading::Pattern(TypePattern::Plain),
+        ..State::default()
+    });
+    let dotted = list(State {
+        leading: Leading::Pattern(TypePattern::Dots),
+        ..State::default()
+    });
+
+    assert_eq!(dots(&plain), 0);
+    assert_ne!(dots(&dotted), 0);
+}
+
+#[test]
+fn an_accessible_suffix_is_part_of_the_rows_name_and_is_not_painted() {
+    let harness = list(State {
+        accessible_suffix: Some("Punkte"),
+        ..State::default()
+    });
+
+    harness.get_by_label("Ärger, Punkte");
+    let painted = shapes(&harness)
+        .into_iter()
+        .any(|shape| matches!(shape, egui::Shape::Text(text) if text.galley.text() == "Punkte"));
+    assert!(!painted, "suffix painted");
 }

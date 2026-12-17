@@ -8,7 +8,7 @@ use rust_i18n::t;
 use crate::dialogs::Dialogs;
 use crate::studio_colors;
 use crate::widgets::list_row::RowAction;
-use crate::widgets::ordered_list::{self, Row};
+use crate::widgets::ordered_list::{self, Leading, Row};
 
 /// Draws the page; returns the new order of all studio ids when the user dropped a studio in a new place.
 pub(crate) fn show(
@@ -25,8 +25,8 @@ pub(crate) fn show(
             Row {
                 id: studio.id,
                 label: name,
-                dot: Some(studio_colors::fill(studio.color, dark)),
-                secondary: None,
+                leading: Leading::Dot(studio_colors::fill(studio.color, dark)),
+                accessible_suffix: None,
                 opens: true,
                 edit_label: t!("studio.edit_label", name = name).into_owned(),
                 delete_label: t!("studio.delete_label", name = name).into_owned(),

@@ -6,22 +6,24 @@ use oh3_core::{EntryType, EntryTypeId, TypePattern};
 use rust_i18n::t;
 
 use crate::dialogs::Dialogs;
+use crate::type_patterns;
 use crate::widgets::list_row::RowAction;
-use crate::widgets::ordered_list::{self, Row};
+use crate::widgets::ordered_list::{self, Leading, Row};
 
 /// Draws the tab; returns the new order of all entry type ids when the user dropped a type in a new place.
 pub(crate) fn show(ui: &mut egui::Ui, types: &[EntryType], dialogs: &mut Dialogs) -> Option<Vec<EntryTypeId>> {
-    let striped = t!("type.striped");
+    let pattern_names: Vec<String> = types.iter().map(|kind| type_patterns::name(kind.pattern)).collect();
     let rows: Vec<Row<'_, EntryTypeId>> = types
         .iter()
-        .map(|kind| {
+        .zip(&pattern_names)
+        .map(|(kind, pattern_name)| {
             let name = kind.name.as_str();
             Row {
                 id: kind.id,
                 label: name,
-                dot: None,
-                // Every pattern but plain is "striped" until the pattern picker (ADR 0015).
-                secondary: (kind.pattern != TypePattern::Plain).then_some(&*striped),
+                leading: Leading::Pattern(kind.pattern),
+                // Only a screen reader hears the pattern's name after the type's; the swatch shows it.
+                accessible_suffix: (kind.pattern != TypePattern::Plain).then_some(pattern_name.as_str()),
                 opens: false,
                 edit_label: t!("type.edit_label", name = name).into_owned(),
                 delete_label: t!("type.delete_label", name = name).into_owned(),

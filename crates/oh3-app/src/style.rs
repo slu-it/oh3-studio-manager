@@ -152,7 +152,13 @@ const SLOT_GAP: f32 = 8.0;
 /// button text, so the dot and the plus centre on one x and the texts after them start on one x. Returns the slot's
 /// centre (at `center_y`) and where the text after it starts.
 pub(crate) fn leading_slot(ui: &egui::Ui, left: f32, center_y: f32) -> (egui::Pos2, f32) {
-    let width = leading_slot_width(ui);
+    leading_slot_at_least(ui, left, center_y, 0.0)
+}
+
+/// [`leading_slot`], at least `min_width` wide: a list whose rows lead with something wider than the plus (the entry
+/// types' swatches) gives every row and the add row that width, so their texts still start on one x.
+pub(crate) fn leading_slot_at_least(ui: &egui::Ui, left: f32, center_y: f32, min_width: f32) -> (egui::Pos2, f32) {
+    let width = leading_slot_width(ui).max(min_width);
     (egui::pos2(left + width / 2.0, center_y), left + width + SLOT_GAP)
 }
 

@@ -441,3 +441,12 @@ fn a_focused_button_is_highlighted(#[case] label: &str) {
         highlights[0].0
     );
 }
+
+// Pinned from before the list's leading slot could hold a pattern swatch: the studios' list must look as it did.
+#[test]
+fn a_studios_label_and_the_add_rows_text_start_at_the_x_they_always_did() {
+    let (harness, _worker) = page();
+
+    assert_eq!(content_text(&harness, "A").rect.left(), 353.0);
+    assert_eq!(content_text(&harness, "Studio hinzufügen").rect.left(), 353.0);
+}

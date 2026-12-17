@@ -8,7 +8,7 @@ use egui_phosphor::regular::{PENCIL_SIMPLE, TRASH};
 
 use crate::style::{
     BODY, HIGHLIGHT_CORNER, HIGHLIGHT_INSET, ICON_HIGHLIGHT_GAP, MIN_TOUCH, ROW_HEIGHT, destructive,
-    keep_focus_in_view, leading_slot, plus,
+    keep_focus_in_view, leading_slot_at_least, plus,
 };
 
 /// Space between the row's left edge and the text, and the separator's inset (as in iOS, it starts at the text).
@@ -170,6 +170,11 @@ pub(crate) fn two_lines(ui: &egui::Ui, rect: Rect, text: (&str, Color32), small:
 /// The last row of a list, over `row`, that adds something: a button with a plus and `text` in the accent colour, or
 /// filled when it is the one Enter takes (`chosen`).
 pub(crate) fn add_row(ui: &egui::Ui, id: Id, row: Rect, text: &str, chosen: bool) -> Response {
+    add_row_with_slot(ui, id, row, text, chosen, 0.0)
+}
+
+/// [`add_row`] whose leading slot (the plus's) is at least `slot` wide, to line up with the rows above it.
+pub(crate) fn add_row_with_slot(ui: &egui::Ui, id: Id, row: Rect, text: &str, chosen: bool, slot: f32) -> Response {
     let response = ui.interact(row, id, Sense::click());
     response.widget_info(|| WidgetInfo::labeled(Role::Button, ui.is_enabled(), text));
     keep_focus_in_view(&response);
@@ -181,7 +186,7 @@ pub(crate) fn add_row(ui: &egui::Ui, id: Id, row: Rect, text: &str, chosen: bool
             highlight(ui, &response, area);
             ui.visuals().hyperlink_color
         };
-        let (center, left) = leading_slot(ui, row.left() + TEXT_INDENT, row.center().y);
+        let (center, left) = leading_slot_at_least(ui, row.left() + TEXT_INDENT, row.center().y, slot);
         plus(ui, center, color);
         let width = (row.right() - TEXT_INDENT - left).max(0.0);
         let galley = WidgetText::from(text).into_galley(ui, Some(TextWrapMode::Truncate), width, TextStyle::Button);

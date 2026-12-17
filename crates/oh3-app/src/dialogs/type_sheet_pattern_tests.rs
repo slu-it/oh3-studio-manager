@@ -149,7 +149,7 @@ fn the_buttons_stay_put_when_the_note_appears() {
     assert_eq!(save_rect(&harness), without, "the buttons moved with the note");
 }
 
-/// The names of four types sharing stripes: together their note wraps to two lines in the sheet.
+/// The names of three types sharing stripes: together their note wraps to two lines in the sheet.
 const LONG_NAMES: [&str; 3] = [
     "Hochzeitsfotografie im Studio",
     "Produktfotografie mit Models",

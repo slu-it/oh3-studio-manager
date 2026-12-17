@@ -3,26 +3,45 @@
 //! open its item by a click on its name. The whole list, its header included, scrolls.
 
 use egui::accesskit::Role;
-use egui::{Color32, Id, Rect, Response, RichText, Sense, TextStyle, TextWrapMode, WidgetInfo, WidgetText, pos2, vec2};
+use egui::{
+    Color32, Id, Rect, Response, RichText, Sense, TextStyle, TextWrapMode, Vec2, WidgetInfo, WidgetText, pos2, vec2,
+};
+use oh3_core::TypePattern;
 
 mod drag;
 
 use drag::Drag;
 
 use super::list_row::{
-    ICONS_WIDTH, IconRects, RowAction, TEXT_INDENT, add_row, as_f32, edit_and_delete, hashed, highlight, row_rect,
-    separator,
+    ICONS_WIDTH, IconRects, RowAction, TEXT_INDENT, add_row_with_slot, as_f32, edit_and_delete, hashed, highlight,
+    row_rect, separator,
 };
 use crate::studio_colors;
 use crate::style::{
-    CARD_CORNER, HIGHLIGHT_CORNER, HIGHLIGHT_INSET, MIN_TOUCH, ROW_HEIGHT, keep_focus_in_view, leading_slot,
+    CARD_CORNER, HIGHLIGHT_CORNER, HIGHLIGHT_INSET, MIN_TOUCH, ROW_HEIGHT, keep_focus_in_view, leading_slot_at_least,
     sidebar_fill,
 };
+use crate::type_patterns;
 
 /// Width of the drag grip at the row's right end.
 const GRIP_WIDTH: f32 = MIN_TOUCH;
 /// Diameter of the colour dot before a row's label.
 const DOT: f32 = 12.0;
+/// Size of the pattern swatch before a row's label.
+const SWATCH: Vec2 = vec2(28.0, 18.0);
+/// Corner radius of the pattern swatch.
+const SWATCH_CORNER: f32 = 3.0;
+
+/// What stands in a row's leading slot.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub(crate) enum Leading {
+    #[default]
+    None,
+    /// A round dot of this colour.
+    Dot(Color32),
+    /// A small grey swatch with this pattern (flat for plain).
+    Pattern(TypePattern),
+}
 
 /// One row of the list: what it shows and the accessible names of its buttons.
 #[derive(Debug, Clone)]
@@ -31,10 +50,10 @@ pub(crate) struct Row<'a, Id> {
     pub(crate) id: Id,
     /// The text, truncated with "…" when it does not fit.
     pub(crate) label: &'a str,
-    /// The colour of the dot before the label, if it has one.
-    pub(crate) dot: Option<Color32>,
-    /// A small weak text after the label, if there is one.
-    pub(crate) secondary: Option<&'a str>,
+    /// What stands before the label: a studio's colour dot, an entry type's pattern swatch, or nothing.
+    pub(crate) leading: Leading,
+    /// Text a screen reader hears after the label, though nothing shows it.
+    pub(crate) accessible_suffix: Option<&'a str>,
     /// Whether a click on the label opens the item (the row's name is a button); else it is plain text.
     pub(crate) opens: bool,
     /// Accessible names of the pencil, the trash and the grip.
@@ -52,6 +71,17 @@ pub(crate) struct Outcome<Id> {
     pub(crate) add: bool,
     /// The new order of all row ids when the user dropped a row in a new place.
     pub(crate) reordered: Option<Vec<Id>>,
+}
+
+impl Leading {
+    /// How wide the item is: what the list's leading slot has to hold.
+    fn width(self) -> f32 {
+        match self {
+            Self::None => 0.0,
+            Self::Dot(_) => DOT,
+            Self::Pattern(_) => SWATCH.x,
+        }
+    }
 }
 
 impl<Id> Default for Outcome<Id> {
@@ -114,11 +144,13 @@ pub(crate) fn show<Id: Copy + Eq + std::hash::Hash>(
                 if ui.is_rect_visible(card) {
                     ui.painter().rect_filled(card, CARD_CORNER, sidebar_fill(ui.visuals()));
                 }
+                // As wide as the widest leading item, so the labels and the add row's text start on one x.
+                let slot = rows.iter().map(|row| row.leading.width()).fold(0.0, f32::max);
                 let mut outcome = Outcome::default();
                 let mut drag = None;
                 for (index, item) in rows.iter().enumerate() {
                     let row = row_rect(card, index);
-                    let (action, grip) = item_row(ui, item, row);
+                    let (action, grip) = item_row(ui, item, row, slot);
                     if let Some(action) = action {
                         outcome.action = Some((item.id, action));
                     }
@@ -128,7 +160,7 @@ pub(crate) fn show<Id: Copy + Eq + std::hash::Hash>(
                     }
                 }
                 let id = ui.scope_id().with("add row");
-                outcome.add = add_row(ui, id, row_rect(card, rows.len()), add_label, false).clicked();
+                outcome.add = add_row_with_slot(ui, id, row_rect(card, rows.len()), add_label, false, slot).clicked();
                 let Some(drag) = drag else {
                     return outcome;
                 };
@@ -151,6 +183,7 @@ fn item_row<Id: Copy + Eq + std::hash::Hash>(
     ui: &mut egui::Ui,
     item: &Row<'_, Id>,
     row: Rect,
+    slot: f32,
 ) -> (Option<RowAction>, Response) {
     let parts = Parts::of(row);
     let id = ui.scope_id().with(("row", hashed(&item.id)));
@@ -163,7 +196,7 @@ fn item_row<Id: Copy + Eq + std::hash::Hash>(
             .rect_filled(row.shrink2(HIGHLIGHT_INSET), HIGHLIGHT_CORNER, fill);
     }
     let mut action = None;
-    if name_area(ui, id, parts.name, item, dimmed) {
+    if name_area(ui, id, parts.name, item, slot, dimmed) {
         action = Some(RowAction::Open);
     }
     let icons = IconRects {
@@ -177,25 +210,24 @@ fn item_row<Id: Copy + Eq + std::hash::Hash>(
     (action, grip)
 }
 
-/// Space between a label and the secondary text after it.
-const SECONDARY_GAP: f32 = 8.0;
-
-/// The row's colour dot (if any), label and secondary text over `rect`, the label truncated with "…". When the row
-/// opens, the area is a button, highlighted when hovered or focused; else it is plain text. When `dimmed`, the dot is
-/// at half opacity and the label in the weak text colour. Returns whether it was activated.
-fn name_area<Item>(ui: &egui::Ui, id: Id, rect: Rect, item: &Row<'_, Item>, dimmed: bool) -> bool {
+/// The row's leading item (a colour dot or a pattern swatch, if any) and label over `rect`, the label truncated with
+/// "…". When the row opens, the area is a button, highlighted when hovered or focused; else it is plain text. When
+/// `dimmed`, the dot or swatch is at half opacity and the label in the weak text colour. Returns whether it was
+/// activated.
+fn name_area<Item>(ui: &egui::Ui, id: Id, rect: Rect, item: &Row<'_, Item>, slot: f32, dimmed: bool) -> bool {
     let (sense, role) = if item.opens {
         (Sense::click(), Role::Button)
     } else {
         (Sense::hover(), Role::Label)
     };
     let response = ui.interact(rect, id, sense);
-    // A screen reader hears the secondary text after the label: "Shooting, striped".
+    // A screen reader hears the suffix after the label: "Shooting, Punkte".
     response.widget_info(|| {
-        let name = match item.secondary {
-            Some(secondary) => format!("{}, {secondary}", item.label),
-            None => item.label.to_owned(),
-        };
+        let name = [Some(item.label), item.accessible_suffix]
+            .into_iter()
+            .flatten()
+            .collect::<Vec<_>>()
+            .join(", ");
         WidgetInfo::labeled(role, ui.is_enabled(), name)
     });
     if item.opens {
@@ -213,36 +245,32 @@ fn name_area<Item>(ui: &egui::Ui, id: Id, rect: Rect, item: &Row<'_, Item>, dimm
             highlight(ui, &response, rect.shrink2(HIGHLIGHT_INSET));
         }
         // The leading slot is there without a dot too, so every label starts where the add row's text does.
-        let (center, left) = leading_slot(ui, rect.left() + TEXT_INDENT, rect.center().y);
-        if let Some(dot) = item.dot {
-            let dot = if dimmed { dot.gamma_multiply(0.5) } else { dot };
-            studio_colors::dot(ui.painter(), center, DOT, dot);
+        let (center, left) = leading_slot_at_least(ui, rect.left() + TEXT_INDENT, rect.center().y, slot);
+        match item.leading {
+            Leading::None => {}
+            Leading::Dot(dot) => {
+                let dot = if dimmed { dot.gamma_multiply(0.5) } else { dot };
+                studio_colors::dot(ui.painter(), center, DOT, dot);
+            }
+            Leading::Pattern(pattern) => {
+                let mut painter = ui.painter().clone();
+                if dimmed {
+                    painter.multiply_opacity(0.5);
+                }
+                let rect = Rect::from_center_size(center, SWATCH);
+                type_patterns::swatch(&painter, rect, SWATCH_CORNER, pattern, ui.visuals().dark_mode);
+            }
         }
         let width = (rect.right() - TEXT_INDENT - left).max(0.0);
-        let secondary = item.secondary.map(|text| {
-            let text = RichText::new(text).small();
-            WidgetText::from(text).into_galley(ui, Some(TextWrapMode::Truncate), width, TextStyle::Small)
-        });
-        let reserved = secondary.as_ref().map_or(0.0, |galley| galley.size().x + SECONDARY_GAP);
-        let galley = WidgetText::from(item.label).into_galley(
-            ui,
-            Some(TextWrapMode::Truncate),
-            (width - reserved).max(0.0),
-            TextStyle::Button,
-        );
+        let galley =
+            WidgetText::from(item.label).into_galley(ui, Some(TextWrapMode::Truncate), width, TextStyle::Button);
         let top = rect.center().y - galley.size().y / 2.0;
         let color = if dimmed {
             ui.visuals().weak_text_color()
         } else {
             visuals.text_color()
         };
-        let after = left + galley.size().x + SECONDARY_GAP;
         ui.painter().galley(pos2(left, top), galley, color);
-        if let Some(galley) = secondary {
-            let top = rect.center().y - galley.size().y / 2.0;
-            ui.painter()
-                .galley(pos2(after, top), galley, ui.visuals().weak_text_color());
-        }
     }
     response.clicked()
 }

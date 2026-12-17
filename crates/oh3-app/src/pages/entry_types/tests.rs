@@ -38,12 +38,12 @@ fn tab() -> (AppHarness, FakeWorker) {
     ])
 }
 
-/// The y of the row's label; a striped type's row is named "name, gestreift" for a screen reader.
+/// The y of the row's label; a patterned type's row is named "name, pattern" for a screen reader.
 fn row_y(harness: &AppHarness, name: &str) -> f32 {
-    let striped = format!("{name}, gestreift");
+    let patterned = format!("{name}, Streifen");
     let node = harness
         .query_by_label(name)
-        .unwrap_or_else(|| harness.get_by_label(&striped));
+        .unwrap_or_else(|| harness.get_by_label(&patterned));
     node.rect().center().y
 }
 
@@ -66,35 +66,116 @@ fn the_rows_follow_the_confirmed_order() {
     assert!(row_y(&harness, "Ärger") < add.center().y, "add row last");
 }
 
-// Until the pattern picker (ADR 0015), every pattern but plain is labelled striped.
 #[rstest]
-#[case::stripes(TypePattern::Stripes)]
-#[case::dots(TypePattern::Dots)]
-fn only_a_type_with_a_pattern_has_the_small_striped_label(#[case] pattern: TypePattern) {
-    let (harness, _worker) = tab_with(vec![
-        kind(1, "Ärger", TypePattern::Plain),
-        kind(2, "Shooting", pattern),
-        kind(3, "Umbau", TypePattern::Plain),
-    ]);
+#[case::stripes(TypePattern::Stripes, "Streifen")]
+#[case::reverse(TypePattern::ReverseStripes, "Gegenstreifen")]
+#[case::dots(TypePattern::Dots, "Punkte")]
+#[case::wide(TypePattern::WideStripes, "Breite Streifen")]
+fn a_patterned_types_row_is_named_with_its_pattern_and_a_plain_ones_without(
+    #[case] pattern: TypePattern,
+    #[case] name: &str,
+) {
+    let (harness, _worker) = tab_with(vec![kind(1, "Ärger", TypePattern::Plain), kind(2, "Shooting", pattern)]);
 
-    let striped = shapes(&harness)
+    harness.get_by_label(&format!("Shooting, {name}"));
+    harness.get_by_label("Ärger");
+    assert!(harness.query_by_label("Ärger, Ohne").is_none());
+}
+
+#[rstest]
+#[case::stripes(TypePattern::Stripes, "Streifen")]
+#[case::dots(TypePattern::Dots, "Punkte")]
+fn a_row_paints_the_types_name_and_nothing_after_it_not_even_the_pattern_name(
+    #[case] pattern: TypePattern,
+    #[case] pattern_name: &str,
+) {
+    let (harness, _worker) = tab_with(vec![kind(2, "Shooting", pattern)]);
+
+    assert!(painted(&harness, "Shooting"), "the name");
+    assert!(!painted(&harness, pattern_name), "pattern name painted");
+    assert!(!painted(&harness, "gestreift"), "old label painted");
+}
+
+/// The painted filled rects of `size` (the list's swatches), with their corner radius, top to bottom.
+fn swatches(harness: &AppHarness) -> Vec<(egui::Rect, u8)> {
+    let mut found: Vec<(egui::Rect, u8)> = crate::test_support::filled(harness, crate::type_patterns::grey(true))
         .into_iter()
-        .filter(|shape| matches!(shape, egui::Shape::Text(text) if text.galley.text() == "gestreift"))
-        .count();
-    assert_eq!(striped, 1);
-    let label = harness.get_by_label("Shooting, gestreift").rect();
-    let after = shapes(&harness).into_iter().find_map(|shape| match shape {
-        egui::Shape::Text(text) if text.galley.text() == "gestreift" => {
-            Some(text.galley.rect.translate(text.pos.to_vec2()))
-        }
-        _ => None,
-    });
-    let after = after.unwrap();
-    assert!(after.left() > label.left(), "{after:?} not after {label:?}");
+        .filter(|(rect, _)| rect.size() == egui::vec2(28.0, 18.0))
+        .map(|(rect, corner)| (rect, corner.nw))
+        .collect();
+    found.sort_by(|a, b| a.0.top().total_cmp(&b.0.top()));
+    found
+}
+
+#[test]
+fn every_row_has_a_28_by_18_grey_swatch_with_corner_3_before_its_label_and_the_add_rows_text_aligned() {
+    let (harness, _worker) = tab();
+
+    let swatches = swatches(&harness);
+
+    assert_eq!(swatches.len(), 3);
+    let rows = ["Ärger", "Shooting, Streifen", "Umbau"].map(|name| harness.get_by_label(name).rect());
+    for ((swatch, corner), row) in swatches.iter().zip(rows) {
+        assert_eq!(*corner, 3);
+        assert_eq!(swatch.center().y, row.center().y, "{swatch:?} in {row:?}");
+        // The slot starts at the text indent; the swatch fills the 28-point slot.
+        assert_eq!(swatch.left(), row.left() + 16.0);
+    }
+    let texts = |needle: &str| -> f32 {
+        shapes(&harness)
+            .into_iter()
+            .find_map(|shape| match shape {
+                egui::Shape::Text(text) if text.galley.text() == needle => Some(text.pos.x),
+                _ => None,
+            })
+            .unwrap()
+    };
+    // The label starts 8 points after the swatch, and so does the add row's text.
+    assert_eq!(texts("Ärger"), swatches[0].0.right() + 8.0);
+    assert_eq!(texts("Umbau"), texts("Terminart hinzufügen"));
+    assert_eq!(texts("Shooting"), texts("Ärger"));
+}
+
+#[test]
+fn the_stripes_of_a_stripes_type_lie_inside_its_swatch() {
+    let (harness, _worker) = tab();
+    let grey = crate::type_patterns::grey(true);
+    let color = crate::type_patterns::color(grey, crate::studio_colors::contrast_mark(grey));
+    let swatch = swatches(&harness)[1].0;
+
+    let lines: Vec<_> = harness
+        .output()
+        .shapes
+        .iter()
+        .filter(|clipped| matches!(&clipped.shape, egui::Shape::LineSegment { stroke, .. } if stroke.color == color))
+        .map(|clipped| clipped.clip_rect)
+        .collect();
+
+    assert_ne!(lines, []);
     assert!(
-        (after.center().y - label.center().y).abs() < 4.0,
-        "{after:?} vs {label:?}"
+        lines.iter().all(|clip| swatch.contains_rect(*clip)),
+        "{lines:?} not in {swatch:?}"
     );
+}
+
+#[test]
+fn the_dragged_rows_swatch_is_dimmed() {
+    let (mut harness, _worker) = tab();
+    let grip = centre(&harness, "Shooting verschieben");
+    let to = egui::pos2(grip.x, grip.y - 70.0);
+    let grey = crate::type_patterns::grey(true);
+
+    crate::test_support::press_and_move(&mut harness, grip, to);
+
+    let dimmed = crate::test_support::filled(&harness, grey.gamma_multiply(0.5));
+    let normal = crate::test_support::filled(&harness, grey);
+    let sized = |found: Vec<(egui::Rect, egui::CornerRadius)>| {
+        found
+            .into_iter()
+            .filter(|(rect, _)| rect.size() == egui::vec2(28.0, 18.0))
+            .count()
+    };
+    assert_eq!((sized(dimmed), sized(normal)), (1, 2));
 }
 
 #[test]
@@ -115,7 +196,7 @@ fn the_tab_is_in_english() {
     click(&mut harness, "Expand Configuration");
     click(&mut harness, "Entry types");
 
-    assert!(painted(&harness, "striped"));
+    harness.get_by_label("Shooting, Stripes");
     for label in ["Add entry type", "Edit Shooting", "Delete Shooting", "Move Shooting"] {
         content_button(&harness, label);
     }
