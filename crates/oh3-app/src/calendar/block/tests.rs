@@ -416,7 +416,67 @@ fn an_icon_reaches_down_by_its_height_and_takes_its_width_and_the_gap() {
     );
 }
 
-// A line that starts above the icon's bottom is beside it; one that starts at its bottom or lower has the whole width.
+// Each line beside the large icon counts, the first too: here the type's line would be dots beside it, the title not.
+#[test]
+fn the_first_line_beside_the_large_icon_counts_too() {
+    let least = [30.0, 22.0, 60.0];
+    let found = choose(
+        59.9,
+        100.0,
+        &[egui::vec2(26.0, 30.0), egui::vec2(13.0, 15.0)],
+        &[16.0, 20.0, 16.0],
+        |line, room| room < least[line],
+    );
+
+    assert_eq!(found, Some((1, Place::Beside)));
+}
+
+/// The narrowest room, by half points, in which `text` in `style` shows more than the "…".
+fn least_room(ui: &egui::Ui, text: &str, style: &TextStyle) -> f32 {
+    (0..1000_u16)
+        .map(|half| f32::from(half) / 2.0)
+        .find(|room| !cut_to_dots(ui, text, style, *room))
+        .expect("a room in which the text shows")
+}
+
+// With the real fonts, at a width where the large icon would leave the type's line some text but the title nothing but the
+// "…": the block takes the small icon, so the title keeps some of its text.
+#[test]
+fn a_block_takes_the_small_icon_where_the_large_one_would_leave_its_title_dots() {
+    let mut chosen = None;
+    let mut setup = None;
+    let mut harness = egui_kittest::Harness::new_ui(|ui| {
+        crate::style::apply(ui.ctx());
+        let lines = [
+            ("Fotoshooting", TextStyle::Small),
+            ("Wedding", TextStyle::Body),
+            ("10:00–13:00", TextStyle::Small),
+        ];
+        let large = icon_galley(ui, BookingStatus::Paid, BLOCK_ICON_SIZES[0]).size().x;
+        let (kind, title) = (
+            least_room(ui, lines[0].0, &lines[0].1),
+            least_room(ui, lines[1].0, &lines[1].1),
+        );
+        // Just under what the title needs beside the large icon, and still enough for the type's line.
+        let width = title + icon_room(large) - 0.5;
+        setup = Some((kind < title, width));
+        chosen = block_icon(ui, BookingStatus::Paid, egui::vec2(width, 200.0), &lines)
+            .map(|(icon, place)| (icon.size().y, place));
+    });
+    harness.run();
+    drop(harness);
+
+    let (title_needs_more, width) = setup.expect("drawn");
+    assert!(
+        title_needs_more,
+        "setup: the title in body text needs more room than the type in small text"
+    );
+    let small = BLOCK_ICON_SIZES[1];
+    let (height, place) = chosen.expect("an icon");
+    assert_eq!(place, Place::Beside, "{width}");
+    assert!(height < 1.5 * small, "the large icon ({height}) at {width}");
+}
+
 // A line that starts right at the icon's bottom is below it: it may be cut to dots by the icon's room, as it gets none.
 #[test]
 fn a_line_starting_at_the_icons_bottom_is_not_beside_it() {

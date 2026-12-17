@@ -7,7 +7,7 @@ use egui::accesskit::Role;
 use egui::epaint::{RoundedRect, tessellator::path::rounded_rectangle};
 use egui::{
     Color32, Galley, Id, Pos2, Rect, RichText, Sense, Shape, Stroke, StrokeKind, TextStyle, TextWrapMode, WidgetInfo,
-    WidgetText, pos2,
+    WidgetText, pos2, vec2,
 };
 use oh3_core::{BookingStatus, EntryLink, StudioColor};
 use rust_i18n::t;
@@ -99,19 +99,9 @@ fn paint_lines(ui: &egui::Ui, painter: &egui::Painter, block: &Block<'_>) {
         .filter_map(|(text, style)| Some((text?, style)))
         .chain([(block.time.as_str(), TextStyle::Small)])
         .collect();
-    let icons = block
+    let icon = block
         .status
-        .map(|status| BLOCK_ICON_SIZES.map(|size| icon_galley(ui, status, size)));
-    let icon = icons.and_then(|icons| {
-        let heights: Vec<f32> = all.iter().map(|(_, style)| ui.text_style_height(style)).collect();
-        let dots = |line: usize, room: f32| {
-            all.get(line)
-                .is_some_and(|(text, style)| cut_to_dots(ui, text, style, room))
-        };
-        let sizes = icons.each_ref().map(|icon| icon.size());
-        let (at, place) = choose(width, block.rect.bottom() - text_rect.top(), &sizes, &heights, dots)?;
-        icons.into_iter().nth(at).map(|icon| (icon, place))
-    });
+        .and_then(|status| block_icon(ui, status, vec2(width, block.rect.bottom() - text_rect.top()), &all));
     let mut lines = all.into_iter().peekable();
     // The lines that start beside the icon leave it room.
     let mut beside = None;
@@ -158,7 +148,7 @@ impl Beside {
     fn new(top: f32, size: egui::Vec2) -> Beside {
         Beside {
             bottom: top + size.y,
-            room: size.x + ICON_GAP,
+            room: icon_room(size.x),
         }
     }
 }
@@ -213,7 +203,7 @@ fn choose(
             Some(this)
         });
         let beside = tops.by_ref().take_while(|top| *top < icon.y).count().max(1);
-        if (0..beside).all(|line| !dots(line, width - icon.x - ICON_GAP)) {
+        if (0..beside).all(|line| !dots(line, width - icon_room(icon.x))) {
             Some((at, Place::Beside))
         } else if icon.x <= width && dots(0, width) {
             Some((at, Place::Alone))
@@ -221,6 +211,26 @@ fn choose(
             None
         }
     })
+}
+
+/// The icon of the booking's `status` in a block's text of `size` with the lines `lines` (text and style, from the top), in
+/// the largest of [`BLOCK_ICON_SIZES`] that fits, and where it goes ([`choose`]); `None` where none has room.
+fn block_icon(
+    ui: &egui::Ui,
+    status: BookingStatus,
+    size: egui::Vec2,
+    lines: &[(&str, TextStyle)],
+) -> Option<(Arc<Galley>, Place)> {
+    let icons = BLOCK_ICON_SIZES.map(|font| icon_galley(ui, status, font));
+    let heights: Vec<f32> = lines.iter().map(|(_, style)| ui.text_style_height(style)).collect();
+    let dots = |line: usize, room: f32| {
+        lines
+            .get(line)
+            .is_some_and(|(text, style)| cut_to_dots(ui, text, style, room))
+    };
+    let sizes = icons.each_ref().map(|icon| icon.size());
+    let (at, place) = choose(size.x, size.y, &sizes, &heights, dots)?;
+    icons.into_iter().nth(at).map(|icon| (icon, place))
 }
 
 /// The icon of the booking's `status` at the small text's size, for the one line of a chip, `room` wide, that also shows
@@ -263,7 +273,12 @@ fn only_dots(galley: &Galley) -> bool {
 
 /// How much of its line `icon` takes from the text beside it.
 pub(crate) fn room_of(icon: &Galley) -> f32 {
-    icon.size().x + ICON_GAP
+    icon_room(icon.size().x)
+}
+
+/// How much of its line an icon `width` wide takes: its width and the gap after it.
+fn icon_room(width: f32) -> f32 {
+    width + ICON_GAP
 }
 
 /// The colours an entry's block, chip and preview are drawn in.
