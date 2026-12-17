@@ -18,7 +18,7 @@ use crate::calendar::{self, CalendarAction, CalendarData, CalendarOutput, Scope}
 use crate::names::name_of;
 use crate::style::{MIN_DAY_VIEW, MIN_TOUCH, destructive};
 use crate::widgets::list_row::RowAction;
-use crate::widgets::status_dropdown::{self, Choice};
+use crate::widgets::status_dropdown;
 
 /// The narrowest page, in points, with the title, at least 200 wide, the status, Edit and Delete in one row, in German.
 const ONE_ROW: f32 = 724.0;
@@ -89,7 +89,7 @@ fn header(ui: &mut Ui, cx: &mut PageContext<'_>, summary: &BookingSummary) {
     let width = status_dropdown::WIDTH + ui.spacing().item_spacing.x;
     let status = |ui: &mut Ui| {
         let id = Id::unique(("booking status", booking.id));
-        picked = status_dropdown::show(ui, (id, status_dropdown::WIDTH), None, Some(booking.status), None);
+        picked = status_dropdown::show(ui, (id, status_dropdown::WIDTH), None, booking.status);
     };
     let title = title(booking, cx.directory);
     let leave = if ui.available_width() < ONE_ROW {
@@ -109,7 +109,7 @@ fn header(ui: &mut Ui, cx: &mut PageContext<'_>, summary: &BookingSummary) {
         Some(RowAction::Delete) => cx.dialogs.ask_delete_booking(summary, cx.directory),
         Some(RowAction::Open) | None => {}
     }
-    if let Some(Choice::Status(status)) = picked
+    if let Some(status) = picked
         && status != booking.status
         && !cx.dialogs.open_refused_status(summary, status, today, cx.directory)
     {

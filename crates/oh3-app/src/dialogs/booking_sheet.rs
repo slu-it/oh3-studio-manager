@@ -249,10 +249,8 @@ impl Contents for Form {
         self.date(ui, known);
 
         let label = ui.label(t!("booking.status_title"));
-        let selected = Some(self.draft.status);
-        if let Some(status_dropdown::Choice::Status(status)) =
-            status_dropdown::show(ui, (ids.status, ui.available_width()), Some(label.id), selected, None)
-        {
+        let width = ui.available_width();
+        if let Some(status) = status_dropdown::show(ui, (ids.status, width), Some(label.id), self.draft.status) {
             self.draft.status = status;
         }
 
