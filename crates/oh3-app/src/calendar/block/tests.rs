@@ -357,6 +357,7 @@ fn chosen(width: f32, height: f32) -> Option<(usize, Place)> {
 #[case::the_large_one_leaves_both_lines_text(52.0, 100.0, Some((0, Place::Beside)))]
 #[case::the_large_one_would_leave_the_title_dots(51.9, 100.0, Some((1, Place::Beside)))]
 #[case::the_large_one_would_leave_the_type_dots(46.9, 100.0, Some((1, Place::Beside)))]
+#[case::just_high_enough_for_the_large_one(100.0, 30.0, Some((0, Place::Beside)))]
 #[case::too_low_for_the_large_one(100.0, 29.9, Some((1, Place::Beside)))]
 #[case::too_low_for_both(100.0, 14.9, None)]
 #[case::the_small_one_alone_for_dots(16.9, 100.0, Some((1, Place::Alone)))]
@@ -416,6 +417,16 @@ fn an_icon_reaches_down_by_its_height_and_takes_its_width_and_the_gap() {
 }
 
 // A line that starts above the icon's bottom is beside it; one that starts at its bottom or lower has the whole width.
+// A line that starts right at the icon's bottom is below it: it may be cut to dots by the icon's room, as it gets none.
+#[test]
+fn a_line_starting_at_the_icons_bottom_is_not_beside_it() {
+    let dots = |line: usize, room: f32| line == 1 && room < 100.0;
+
+    let found = choose(100.0, 100.0, &[egui::vec2(26.0, 30.0)], &[30.0, 20.0], dots);
+
+    assert_eq!(found, Some((0, Place::Beside)));
+}
+
 // In a line 100 wide, and in one 20 wide, narrower than the icon takes, which then has no room left.
 #[rstest]
 #[case::the_first_line(0.0, 70.0, 0.0)]
