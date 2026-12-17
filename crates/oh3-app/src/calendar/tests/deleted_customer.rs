@@ -203,6 +203,7 @@ fn an_entry_storage_refuses_to_link_for_a_deleted_customer_says_so_by_their_name
         customer: anna,
         day: booking.day,
         status: booking.status,
+        paid: booking.paid,
         details: booking.details,
     };
     let booking = db.add_booking(&booking).unwrap().id;

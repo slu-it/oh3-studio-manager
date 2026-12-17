@@ -202,29 +202,32 @@ fn the_table_refuses_a_status_that_is_no_key_and_a_paid_that_is_no_flag(#[case] 
 }
 
 #[test]
-fn the_app_reads_the_migrated_bookings_that_are_not_archived() {
+fn the_app_reads_the_migrated_bookings_that_are_not_archived_with_their_paid_flags() {
     let tmp = tempfile::tempdir().unwrap();
     drop(version_5_file(&tmp));
 
     let db = Database::open_in(tmp.path()).unwrap();
 
-    let read: Result<Vec<(u128, BookingStatus)>, String> = db
+    let read: Result<Vec<(u128, BookingStatus, bool)>, String> = db
         .bookings()
         .map(|bookings| {
             bookings
                 .into_iter()
-                .map(|summary| (summary.booking.id.0.as_u128(), summary.booking.status))
+                .map(|summary| {
+                    let booking = summary.booking;
+                    (booking.id.0.as_u128(), booking.status, booking.paid)
+                })
                 .collect()
         })
         .map_err(|err| err.to_string());
     assert_eq!(
         read,
         Ok(vec![
-            (11, BookingStatus::Requested),
-            (12, BookingStatus::Confirmed),
-            (13, BookingStatus::Confirmed),
-            (14, BookingStatus::Done),
-            (15, BookingStatus::Cancelled),
+            (11, BookingStatus::Requested, false),
+            (12, BookingStatus::Confirmed, false),
+            (13, BookingStatus::Confirmed, true),
+            (14, BookingStatus::Done, false),
+            (15, BookingStatus::Cancelled, false),
         ])
     );
 }

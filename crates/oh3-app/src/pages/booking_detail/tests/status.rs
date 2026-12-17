@@ -35,10 +35,18 @@ fn save_of(save: u64, summary: &BookingSummary, status: BookingStatus) -> StoreC
             customer: booking.customer,
             day: booking.day,
             status,
+            paid: booking.paid,
             details: booking.details.clone(),
         }),
         today: TODAY,
     }
+}
+
+/// [`full`], paid or not.
+fn full_paid(paid: bool) -> BookingSummary {
+    let mut summary = full();
+    summary.booking.paid = paid;
+    summary
 }
 
 fn with_status(mut summary: BookingSummary, status: BookingStatus) -> BookingSummary {
@@ -125,13 +133,13 @@ fn a_title_without_a_space_leaves_the_status_and_the_actions_their_room() {
     assert!(edit.left() - dropdown.right() >= 11.5, "{dropdown:?} {edit:?}");
 }
 
-#[test]
-fn a_status_picked_is_saved_at_once_with_nothing_else_changed_and_shown() {
-    let (mut harness, worker) = page(full());
+#[rstest]
+fn a_status_picked_is_saved_at_once_with_nothing_else_changed_and_shown(#[values(false, true)] paid: bool) {
+    let (mut harness, worker) = page(full_paid(paid));
 
     pick(&mut harness, "Nachbearbeitung");
 
-    assert_eq!(worker.commands(), [save_of(1, &full(), Editing)]);
+    assert_eq!(worker.commands(), [save_of(1, &full_paid(paid), Editing)]);
     assert_eq!(status(&harness), "Nachbearbeitung");
     assert!(!harness.state_mut().dialogs_mut().is_open());
 }
@@ -435,15 +443,17 @@ fn saves(worker: &FakeWorker) -> Vec<StoreCommand> {
 
 const NOTE: Role = Role::MultilineTextInput;
 
-#[test]
-fn a_status_picked_after_an_edit_keeps_the_edit_also_when_the_list_could_not_be_read() {
-    let (mut harness, worker) = page(full());
+#[rstest]
+fn a_status_picked_after_an_edit_keeps_the_edit_also_when_the_list_could_not_be_read(
+    #[values(false, true)] paid: bool,
+) {
+    let (mut harness, worker) = page(full_paid(paid));
     click(&mut harness, "Bearbeiten");
     retype(&mut harness, NOTE, "Notiz", "Ohne Nebel");
     click(&mut harness, "Datum, Freitag, 18. Dezember 2026");
     click(&mut harness, "Samstag, 19. Dezember 2026");
     click(&mut harness, "Speichern");
-    let mut edited = with_note(full(), "Ohne Nebel");
+    let mut edited = with_note(full_paid(paid), "Ohne Nebel");
     edited.booking.day = date(2026, 12, 19);
     assert_eq!(saves(&worker), [save_of(1, &edited, Confirmed)], "setup");
 

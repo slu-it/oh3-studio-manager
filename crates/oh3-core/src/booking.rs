@@ -158,6 +158,8 @@ pub struct BookingDraft {
     pub customer: Option<CustomerId>,
     pub day: Date,
     pub status: BookingStatus,
+    /// Whether the booking is paid, whatever its status (ADR 0016).
+    pub paid: bool,
     pub text: RawBooking,
 }
 
@@ -168,16 +170,19 @@ pub struct NewBooking {
     /// The Berlin date of the booking and of all its entries.
     pub day: Date,
     pub status: BookingStatus,
+    /// Whether the booking is paid, whatever its status (ADR 0016).
+    pub paid: bool,
     pub details: BookingInfo,
 }
 
 impl BookingDraft {
-    /// A draft for a new booking on `day`: confirmed, for nobody yet, without texts.
+    /// A draft for a new booking on `day`: confirmed and unpaid, for nobody yet, without texts.
     pub fn on(day: Date) -> BookingDraft {
         BookingDraft {
             customer: None,
             day,
             status: BookingStatus::default(),
+            paid: false,
             text: RawBooking::default(),
         }
     }
@@ -188,6 +193,7 @@ impl BookingDraft {
             customer: Some(booking.customer),
             day: booking.day,
             status: booking.status,
+            paid: booking.paid,
             text: RawBooking::from(&booking.details),
         }
     }
@@ -202,6 +208,7 @@ impl BookingDraft {
                 customer,
                 day: self.day,
                 status: self.status,
+                paid: self.paid,
                 details,
             }),
             (customer, details) => Err(BookingErrors {
@@ -220,6 +227,8 @@ pub struct Booking {
     /// The Berlin date of the booking and of all its entries.
     pub day: Date,
     pub status: BookingStatus,
+    /// Whether the booking is paid, whatever its status (ADR 0016).
+    pub paid: bool,
     pub details: BookingInfo,
 }
 

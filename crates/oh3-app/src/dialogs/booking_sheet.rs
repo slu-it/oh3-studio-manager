@@ -142,6 +142,7 @@ impl BookingSheet {
             customer: sent.customer,
             day: sent.day,
             status: sent.status,
+            paid: sent.paid,
             details: sent.details,
         };
         Some((booking, customer))

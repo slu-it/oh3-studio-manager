@@ -10,6 +10,7 @@ fn draft(customer: bool) -> BookingDraft {
         customer: customer.then_some(CustomerId(uuid::Uuid::from_u128(1))),
         day: TODAY,
         status: BookingStatus::Confirmed,
+        paid: false,
         text: RawBooking::default(),
     }
 }

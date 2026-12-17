@@ -72,6 +72,7 @@ fn a_change_that_cannot_be_queued_shows_in_the_banner(#[case] command: StoreComm
         customer: customer_id(1),
         day: TODAY,
         status: BookingStatus::Confirmed,
+        paid: false,
         details: BookingInfo::default(),
     }),
     today: TODAY,

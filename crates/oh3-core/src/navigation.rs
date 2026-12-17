@@ -237,6 +237,7 @@ mod tests {
                 customer: crate::CustomerId(uuid::Uuid::from_u128(1)),
                 day: jiff::civil::date(2026, 12, 16),
                 status: crate::BookingStatus::Confirmed,
+                paid: false,
                 details: crate::BookingInfo::default(),
             },
             entries: Vec::new(),

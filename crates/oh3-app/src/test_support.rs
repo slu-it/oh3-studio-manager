@@ -59,7 +59,8 @@ pub(crate) fn customer(n: u128, name: &str, email: &str, phone: &str) -> oh3_cor
     }
 }
 
-/// The confirmed booking with the fixed id `n` of the customer with the fixed id `customer` on `day`, without entries.
+/// The confirmed, unpaid booking with the fixed id `n` of the customer with the fixed id `customer` on `day`, without
+/// entries.
 pub(crate) fn booking(n: u128, customer: u128, day: jiff::civil::Date) -> oh3_core::BookingSummary {
     oh3_core::BookingSummary {
         booking: oh3_core::Booking {
@@ -67,6 +68,7 @@ pub(crate) fn booking(n: u128, customer: u128, day: jiff::civil::Date) -> oh3_co
             customer: customer_id(customer),
             day,
             status: oh3_core::BookingStatus::Confirmed,
+            paid: false,
             details: oh3_core::BookingInfo::default(),
         },
         entries: Vec::new(),

@@ -21,6 +21,7 @@ fn stored(id: BookingId, new: NewBooking) -> Booking {
         customer: new.customer,
         day: new.day,
         status: new.status,
+        paid: new.paid,
         details: new.details,
     }
 }
@@ -59,11 +60,12 @@ fn stored_times(db: &Database) -> Vec<(Vec<u8>, i64, i64)> {
 #[rstest]
 #[case::every_field(true)]
 #[case::no_texts_and_no_people(false)]
-fn an_added_booking_reads_back(#[case] filled: bool) {
+fn an_added_booking_reads_back(#[case] filled: bool, #[values(false, true)] paid: bool) {
     let tmp = tempfile::tempdir().unwrap();
     let db = open(&tmp);
     let mut new = new_booking(add_customer(&db, "Anna"), DAY);
     new.status = BookingStatus::Editing;
+    new.paid = paid;
     if !filled {
         new.details = BookingInfo::default();
     }
@@ -223,6 +225,7 @@ fn update_changes_every_field_of_only_that_booking() {
         customer: otto,
         day: date(2026, 4, 1),
         status: BookingStatus::Cancelled,
+        paid: true,
         details: BookingInfo::default(),
     };
 
@@ -287,6 +290,50 @@ fn a_booking_keeps_its_archived_customer_when_edited() {
     let id = add_booking(&db, anna);
     archive_raw(&db, "customers", anna.0);
     let changed = new_booking(anna, date(2026, 4, 1));
+
+    let result = db.update_booking(id, &changed, TODAY);
+
+    assert!(result.is_ok(), "{result:?}");
+    assert_eq!(listed(&db), [stored(id, changed)]);
+}
+
+#[rstest]
+fn paid_alone_is_changed_either_way(#[values(false, true)] paid: bool) {
+    let tmp = tempfile::tempdir().unwrap();
+    let db = open(&tmp);
+    let anna = add_customer(&db, "Anna");
+    let unchanged = new_booking(anna, DAY);
+    let id = db
+        .add_booking(&NewBooking {
+            paid: !paid,
+            ..unchanged.clone()
+        })
+        .unwrap()
+        .id;
+    let changed = NewBooking { paid, ..unchanged };
+
+    db.update_booking(id, &changed, TODAY).unwrap();
+
+    assert_eq!(listed(&db), [stored(id, changed)]);
+}
+
+// The rule for deleted customers (ADR 0014) looks at the customer, the status and the day only: the payment of an
+// upcoming booking of a deleted customer can still be recorded or taken back.
+#[rstest]
+fn paid_alone_is_changed_on_an_upcoming_booking_of_an_archived_customer(#[values(false, true)] paid: bool) {
+    let tmp = tempfile::tempdir().unwrap();
+    let db = open(&tmp);
+    let anna = add_customer(&db, "Anna");
+    let upcoming = new_booking(anna, TODAY);
+    let id = db
+        .add_booking(&NewBooking {
+            paid: !paid,
+            ..upcoming.clone()
+        })
+        .unwrap()
+        .id;
+    archive_raw(&db, "customers", anna.0);
+    let changed = NewBooking { paid, ..upcoming };
 
     let result = db.update_booking(id, &changed, TODAY);
 

@@ -13,12 +13,13 @@ use std::sync::mpsc::Receiver;
 /// The day of the fixture's booking.
 const DAY: Date = date(2026, 3, 30);
 
-/// A booking of `customer` on [`DAY`] without texts.
+/// An unpaid booking of `customer` on [`DAY`] without texts.
 pub(super) fn new_booking(customer: CustomerId, status: BookingStatus) -> NewBooking {
     NewBooking {
         customer,
         day: DAY,
         status,
+        paid: false,
         details: BookingInfo::default(),
     }
 }

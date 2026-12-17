@@ -41,6 +41,7 @@ impl OH3App {
             customer: stored.customer,
             day: stored.day,
             status: picked,
+            paid: stored.paid,
             details: stored.details.clone(),
         };
         let save = self.dialogs.next_save();

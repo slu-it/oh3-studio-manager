@@ -62,6 +62,7 @@ fn booking(status: BookingStatus, day: Date) -> Booking {
         customer: ANNA,
         day,
         status,
+        paid: false,
         details: BookingInfo::default(),
     }
 }

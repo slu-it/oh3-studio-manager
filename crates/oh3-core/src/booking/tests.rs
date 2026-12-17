@@ -57,9 +57,10 @@ fn a_new_booking_is_confirmed() {
 }
 
 #[test]
-fn a_draft_on_a_day_is_confirmed_for_nobody_and_without_texts() {
+fn a_draft_on_a_day_is_confirmed_unpaid_for_nobody_and_without_texts() {
     let expected = BookingDraft {
         status: BookingStatus::Confirmed,
+        paid: false,
         ..draft(None, RawBooking::default())
     };
 
@@ -170,6 +171,7 @@ fn draft(customer: Option<CustomerId>, text: RawBooking) -> BookingDraft {
         customer,
         day: date(2026, 6, 1),
         status: BookingStatus::Editing,
+        paid: true,
         text,
     }
 }
@@ -184,6 +186,7 @@ fn a_valid_draft_becomes_a_booking_with_the_cleaned_texts() {
             customer: customer(),
             day: date(2026, 6, 1),
             status: BookingStatus::Editing,
+            paid: true,
             details: BookingInfo {
                 title: "Hochzeit".to_owned(),
                 note: String::new(),
@@ -222,6 +225,7 @@ fn a_draft_of_a_booking_holds_all_its_values(#[case] people: &str, #[case] text:
         customer: customer(),
         day: date(2026, 6, 1),
         status: BookingStatus::Editing,
+        paid: true,
         details: BookingInfo::parse(&raw("Hochzeit", "a\nb", people)).unwrap(),
     };
 

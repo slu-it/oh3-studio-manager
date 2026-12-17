@@ -21,11 +21,12 @@ struct Stored {
     customer: CustomerId,
     day: String,
     status: String,
+    paid: bool,
     details: RawBooking,
 }
 
 /// The columns [`Stored::read`] takes, in its order.
-const COLUMNS: &str = "id, customer_id, day, status, title, note, people";
+const COLUMNS: &str = "id, customer_id, day, status, title, note, people, paid";
 
 impl Stored {
     fn read(row: &Row<'_>) -> rusqlite::Result<Stored> {
@@ -35,6 +36,7 @@ impl Stored {
             customer: CustomerId(row.get(1)?),
             day: row.get(2)?,
             status: row.get(3)?,
+            paid: row.get(7)?,
             details: RawBooking {
                 title: row.get(4)?,
                 note: row.get(5)?,
@@ -57,6 +59,7 @@ impl Stored {
             customer: self.customer,
             day,
             status,
+            paid: self.paid,
             details,
         })
     }
@@ -166,8 +169,8 @@ impl Database {
         let id = BookingId::new();
         let details = &booking.details;
         tx.execute(
-            "INSERT INTO bookings (id, customer_id, day, status, title, note, people)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            "INSERT INTO bookings (id, customer_id, day, status, title, note, people, paid)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
             (
                 id.0,
                 booking.customer.0,
@@ -176,6 +179,7 @@ impl Database {
                 details.title(),
                 details.note(),
                 details.people(),
+                booking.paid,
             ),
         )
         .map_err(query)?;
@@ -185,6 +189,7 @@ impl Database {
             customer: booking.customer,
             day: booking.day,
             status: booking.status,
+            paid: booking.paid,
             details: booking.details.clone(),
         })
     }
@@ -211,7 +216,7 @@ impl Database {
         )?;
         let details = &booking.details;
         tx.execute(
-            "UPDATE bookings SET customer_id = ?2, day = ?3, status = ?4, title = ?5, note = ?6, people = ?7
+            "UPDATE bookings SET customer_id = ?2, day = ?3, status = ?4, title = ?5, note = ?6, people = ?7, paid = ?8
                  WHERE id = ?1",
             (
                 id.0,
@@ -221,6 +226,7 @@ impl Database {
                 details.title(),
                 details.note(),
                 details.people(),
+                booking.paid,
             ),
         )
         .map_err(query)?;
