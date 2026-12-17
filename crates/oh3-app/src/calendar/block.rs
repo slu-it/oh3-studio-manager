@@ -254,20 +254,20 @@ impl Look {
     }
 
     /// This look for an entry that is none of the booking whose page it is on: every part of it mixed with the panel to
-    /// [`BEHIND_OPACITY`], fainter than a dragged block's old place, but opaque, so no hour line runs through it, and
-    /// with a mark that is readable on the mix. The theme's weak text would recede further, but it stays far under the
-    /// contrast small text needs in both themes.
+    /// [`BEHIND_OPACITY`], fainter than a dragged block's old place, but opaque, so no hour line runs through it. Its text
+    /// is greyed too ([`greyed_mark`]), so that it does not read as one of the booking's own.
     pub(crate) fn behind(self, visuals: &egui::Visuals) -> Look {
         let mix = |color| visuals.panel_fill.lerp_to_gamma(color, BEHIND_OPACITY);
         let fill = mix(self.fill);
+        let stripe = self.stripe.map(mix);
         Look {
             fill,
-            mark: contrast_mark(fill),
+            mark: greyed_mark(contrast_mark(fill), fill, stripe),
             outline: self.outline.map(|outline| Outline {
                 color: mix(outline.color),
                 ..outline
             }),
-            stripe: self.stripe.map(mix),
+            stripe,
         }
     }
 
@@ -301,6 +301,30 @@ fn dash_path(rect: Rect) -> Vec<Pos2> {
     rounded_rectangle(&mut path, middle);
     path.extend(path.first().copied());
     path
+}
+
+/// How far `mark` moves toward `fill` at most: the text is greyed, but stays readable.
+const GREYED_CONTRAST: f32 = 3.0;
+
+/// `mark` moved toward `fill` as far as it keeps [`GREYED_CONTRAST`] on the fill and on the `stripe`, if there is one:
+/// the same faint text on every colour. Found by halving the step from the plain mark, which keeps it, toward the fill,
+/// which does not; what it returns keeps it in any case (a test checks every colour in both themes).
+fn greyed_mark(mark: Color32, fill: Color32, stripe: Option<Color32>) -> Color32 {
+    let keeps = |color: Color32| {
+        std::iter::once(fill)
+            .chain(stripe)
+            .all(|under| studio_colors::contrast_ratio(color, under) >= GREYED_CONTRAST)
+    };
+    let (mut readable, mut too_faint) = (0.0_f32, 1.0_f32);
+    for _ in 0..12 {
+        let middle = f32::midpoint(readable, too_faint);
+        if keeps(mark.lerp_to_gamma(fill, middle)) {
+            readable = middle;
+        } else {
+            too_faint = middle;
+        }
+    }
+    mark.lerp_to_gamma(fill, readable)
 }
 
 /// The text that tells an entry with the title `title` and the link `link` from others: the title, else its booking's,

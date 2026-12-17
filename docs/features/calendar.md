@@ -138,9 +138,11 @@ the sheet, the blocks and chips, and the dragging below.
 - **On a booking's page** (`Scope::Booking`, with `CalendarData::booking`): the Day of the booking's date with a column per studio,
   and above it only the zoom, at the right edge: no date navigation, no mode, no filter, no New entry (the page has one).
   - The booking's own entries look as everywhere; all others stand behind them: every part of their look (fill,
-    stripes, outline) is mixed with the panel at 25 % (`BEHIND_OPACITY`), opaque, so no hour line runs through, with
-    black or white text, whichever contrasts more: at least 4.5:1 in every colour and both themes (`Look::behind`). The
-    theme's weak text would recede further but stays under 2.6:1 in both themes (about 1.8:1 on the darkest dark mix).
+    stripes, outline) is mixed with the panel at 25 % (`BEHIND_OPACITY`), opaque, so no hour line runs through. Their
+    text and status icon are greyed too, so that they do not read as the booking's: black or white, whichever
+    contrasts more, moved toward the fill as far as it keeps 3:1 on the fill and the stripes (`greyed_mark`), the same
+    faintness in every colour and both themes (`Look::behind`). The theme's weak text is no option: it is see-through and
+    reaches only about 1.8:1 on the darkest dark mix.
     (The old place of a dragged entry stays see-through at 40 %.) Both kinds come by start then id, so Tab goes down a
     column. A click opens any of them, but only the own ones can be moved and resized (`CalendarData::is_own`, by the
     link, as it is when the press becomes a drag). A new entry (a click on an empty quarter, a range, Cmd/Ctrl+N) is for

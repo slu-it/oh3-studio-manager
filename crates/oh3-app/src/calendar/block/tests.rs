@@ -255,17 +255,30 @@ fn looks(visuals: &egui::Visuals) -> Vec<(String, Look)> {
 }
 
 // The text lies on the fill and crosses the stripes: WCAG AA's 4.5:1 for small text on both, in every look.
-#[rstest]
-#[case::as_it_is(false)]
-#[case::behind_those_of_a_booking(true)]
-fn the_text_of_every_look_reaches_the_contrast_for_small_text_on_its_fill_and_its_stripes(#[case] behind: bool) {
+#[test]
+fn the_text_of_every_look_reaches_the_contrast_for_small_text_on_its_fill_and_its_stripes() {
     for visuals in THEMES.map(|visuals| visuals()) {
         for (what, look) in looks(&visuals) {
-            let look = if behind { look.behind(&visuals) } else { look };
             for under in [look.fill, look.stripe.expect("not striped")] {
                 let ratio = studio_colors::contrast_ratio(look.mark, under);
                 assert!(ratio >= 4.5, "{ratio:.2} on {under:?}: {what}");
             }
+        }
+    }
+}
+
+// Behind a booking's own entries the text is greyed too, so the others do not read as the booking's: as far toward the
+// fill as it keeps 3:1 on the fill and the stripes (readable, but no more than that), the same in every colour.
+#[test]
+fn the_text_of_a_look_behind_others_is_greyed_to_3_to_1_on_its_fill_and_its_stripes() {
+    for visuals in THEMES.map(|visuals| visuals()) {
+        for (what, look) in looks(&visuals) {
+            let look = look.behind(&visuals);
+            let lowest = [look.fill, look.stripe.expect("not striped")]
+                .map(|under| studio_colors::contrast_ratio(look.mark, under))
+                .into_iter()
+                .fold(f32::MAX, f32::min);
+            assert!((3.0..3.2).contains(&lowest), "{lowest:.2}: {what}");
         }
     }
 }
@@ -275,12 +288,12 @@ fn a_look_behind_others_is_an_opaque_mix_of_25_percent_with_the_panel_in_all_its
     // A quarter of the way from the panel (27 and 248) to the blue (10, 132, 255 and 0, 122, 255), per channel, rounded
     // half up as egui does: 216.5 becomes 217.
     let expected = [
-        (egui::Visuals::dark(), Color32::from_rgb(23, 53, 84), Color32::WHITE),
-        (egui::Visuals::light(), Color32::from_rgb(186, 217, 250), Color32::BLACK),
+        (egui::Visuals::dark(), Color32::from_rgb(23, 53, 84)),
+        (egui::Visuals::light(), Color32::from_rgb(186, 217, 250)),
     ];
-    for (visuals, fill, mark) in expected {
+    for (visuals, fill) in expected {
         let look = Look::new(StudioColor::Blue, true, None, &visuals).behind(&visuals);
-        assert_eq!((look.fill, look.mark, look.outline), (fill, mark, None));
+        assert_eq!((look.fill, look.outline), (fill, None));
     }
     for visuals in THEMES.map(|visuals| visuals()) {
         let mix = |color| visuals.panel_fill.lerp_to_gamma(color, 0.25);

@@ -52,7 +52,8 @@ a round adds its items to the topics they belong to.
       dragged entry's faded original and time tag, striped types (faint on yellow), the month view's day numbers and
       chips.
 - [ ] Booking looks on blocks and chips in all eight colours: requested (paler, whole outline), cancelled on its booking's
-      page (dashed outline, the dashes sharp), and on a booking's page the other entries at 25 % behind its own.
+      page (dashed outline, the dashes sharp), and on a booking's page the other entries at 25 % behind its own, their
+      text greyed to 3:1: clearly not the booking's, yet still readable?
 - [ ] Status icons: Angefragt ?, Bestätigt calendar with check, Bezahlt €, Abgeschlossen check, Storniert prohibition
       sign, told apart at a glance in the bookings table, the status filter's button (four icons in a row) and its open
       list (Abgeschlossen's check beside a ticked checkbox: confusing?), the sheet's dropdown, on blocks (also four side by side in the week view at 1200 wide) and on month chips.
@@ -106,7 +107,6 @@ a round adds its items to the topics they belong to.
       picker the email first. Fine, or one order for both? A long email in the picker cuts the phone to "…": acceptable?
 - [ ] "Buchungen (n)" on a customer's page counts all their bookings, the customers table's "Buchungen" column only those
       not cancelled. Confusing?
-- [ ] The text of entries behind a booking's own stays black or white for contrast: does it stand out too much at 25 %?
 - [ ] The yellow dot is faint on the light background, and the yellow stripes are faint: darker yellow in the light
       theme?
 - [ ] At 800 × 500 a customer's page may get its scroll bar over the first frames of a visit (the page narrows a little):

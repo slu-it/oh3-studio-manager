@@ -69,7 +69,6 @@ fn relative_luminance(color: Color32) -> f32 {
 }
 
 /// WCAG 2 contrast ratio of two colours, 1 to 21.
-#[cfg(test)]
 pub(crate) fn contrast_ratio(a: Color32, b: Color32) -> f32 {
     let (a, b) = (relative_luminance(a), relative_luminance(b));
     (a.max(b) + 0.05) / (a.min(b) + 0.05)
