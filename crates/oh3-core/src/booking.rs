@@ -262,10 +262,5 @@ fn first_instant(wall: DateTime) -> Option<Timestamp> {
     }
 }
 
-/// Whether a booking on `day` is today's or still to come.
-pub fn is_upcoming(day: Date, today: Date) -> bool {
-    day >= today
-}
-
 #[cfg(test)]
 mod tests;

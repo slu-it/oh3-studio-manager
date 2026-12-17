@@ -321,11 +321,3 @@ fn moving_jiffs_whole_time_does_not_panic() {
 
     assert_eq!(moved, [None, None, None]);
 }
-
-#[rstest]
-#[case::yesterday(date(2026, 5, 31), false)]
-#[case::today(date(2026, 6, 1), true)]
-#[case::tomorrow(date(2026, 6, 2), true)]
-fn bookings_are_upcoming_from_today_on(#[case] day: Date, #[case] upcoming: bool) {
-    assert_eq!(is_upcoming(day, date(2026, 6, 1)), upcoming);
-}

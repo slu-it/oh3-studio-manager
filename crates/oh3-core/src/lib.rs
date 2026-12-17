@@ -13,10 +13,11 @@ mod navigation;
 mod settings;
 mod studio;
 mod text;
+mod upcoming;
 
 pub use booking::{
     BookedEntry, Booking, BookingDraft, BookingErrors, BookingId, BookingInfo, BookingStatus, BookingSummary,
-    NewBooking, RawBooking, is_upcoming, moved_to_day,
+    NewBooking, RawBooking, moved_to_day,
 };
 pub use calendar::{
     CORE_HOURS, CalendarMode, CalendarView, DEFAULT_TOP_HOUR, HourSpan, MonthWeeks, Placement, Quarter, TimeRange, at,
@@ -32,3 +33,4 @@ pub use navigation::{ConfigTab, Navigation, Page, Section};
 pub use settings::{LanguageChoice, ThemeChoice};
 pub use studio::{MAX_NAME_CHARS, NameError, Studio, StudioColor, StudioId, StudioName, moved};
 pub use text::{FieldError, matches, sort_key};
+pub use upcoming::{booking_upcoming_for, entry_upcoming_for, is_upcoming, refused_for_deleted};
