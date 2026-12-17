@@ -8,6 +8,7 @@ use self::directory::Directory;
 use crate::dialogs::{Dialogs, Known};
 use crate::pages::PageContext;
 use crate::pages::bookings::BookingsState;
+use crate::pages::customer_detail::CustomerPageState;
 use crate::pages::customers::CustomersState;
 use crate::settings::{self, Settings};
 use crate::startup::Startup;
@@ -66,6 +67,8 @@ pub(crate) struct OH3App {
     bookings_state: BookingsState,
     /// The Customers page's search text, order and rows, kept while another page is shown.
     customers_state: CustomersState,
+    /// What a customer's page keeps.
+    customer_page: CustomerPageState,
     /// The Overview's calendar and the studio pages' (one for all), sharing only the date, and the bookings' pages'.
     calendars: calendar_wiring::Calendars,
     /// The only clock the calendar reads ("now" and "today"); tests fix it.
@@ -140,6 +143,7 @@ impl OH3App {
             navigation: Navigation::default(),
             bookings_state: BookingsState::default(),
             customers_state: CustomersState::default(),
+            customer_page: CustomerPageState::default(),
             settings,
             os_language,
             calendars: calendar_wiring::Calendars::new(settings, clock),
@@ -258,6 +262,10 @@ impl OH3App {
                             entries: &self.entries,
                             entries_known: self.entries_known,
                             booking_entries: &self.booking_entries,
+                            customer_entries: self
+                                .customer_entries
+                                .as_ref()
+                                .map(|(customer, entries)| (*customer, entries.as_slice())),
                             directory: &self.directory,
                             navigation: &mut self.navigation,
                             settings: &mut self.settings,
@@ -267,6 +275,7 @@ impl OH3App {
                             booking_change: None,
                             bookings: &mut self.bookings_state,
                             customers: &mut self.customers_state,
+                            customer_page: &mut self.customer_page,
                             calendars: &mut self.calendars,
                             now,
                             calendar_output: None,

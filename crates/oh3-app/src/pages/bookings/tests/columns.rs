@@ -103,6 +103,28 @@ fn the_date_column_fits_the_widest_date_of_the_language_and_is_no_wider_than_tha
 }
 
 #[test]
+fn the_time_column_of_a_customers_entries_fits_the_widest_time_span_and_is_no_wider_than_that() {
+    let (harness, _worker) = page_at("de", DESKTOP, bookings());
+    let font = egui::TextStyle::Button.resolve(&harness.ctx.global_style());
+    let widest = ["00:00–00:00", "10:00–12:00", "20:45–23:30", "08:08–24:00"]
+        .into_iter()
+        .map(|text| {
+            harness.ctx.fonts_mut(|fonts| {
+                fonts
+                    .layout_no_wrap(text.to_owned(), font.clone(), egui::Color32::WHITE)
+                    .size()
+                    .x
+            })
+        })
+        .fold(0.0f32, f32::max);
+
+    let column = super::super::time_width(&harness.ctx);
+
+    assert!(column >= widest + 16.0, "{column} for {widest}");
+    assert!(column <= widest + 16.0 + 1.0, "{column} for {widest}");
+}
+
+#[test]
 fn the_date_column_follows_a_change_of_the_language_on_the_open_page() {
     let (mut harness, _worker) = page_at("de", DESKTOP, bookings());
     let german = widths::date_width(&harness.ctx);

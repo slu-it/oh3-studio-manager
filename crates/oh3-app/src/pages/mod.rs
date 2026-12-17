@@ -16,7 +16,8 @@ use egui::accesskit::Role;
 use egui_phosphor::regular::CARET_LEFT;
 use jiff::Timestamp;
 use oh3_core::{
-    BookingId, BookingStatus, CalendarEntry, EntryId, EntryType, EntryTypeId, Navigation, Page, Studio, StudioId,
+    BookingId, BookingStatus, CalendarEntry, CustomerId, EntryId, EntryType, EntryTypeId, Navigation, Page, Studio,
+    StudioId,
 };
 use rust_i18n::t;
 
@@ -49,6 +50,9 @@ pub(crate) struct PageContext<'a> {
     pub(crate) entries_known: bool,
     /// The entries of the watched booking, whatever its status.
     pub(crate) booking_entries: &'a [CalendarEntry],
+    /// The standalone entries of the watched customer, with whose they are: `None` until the worker has answered, and
+    /// while another customer is watched they are not this page's.
+    pub(crate) customer_entries: Option<(CustomerId, &'a [CalendarEntry])>,
     /// All customers and bookings, found by id.
     pub(crate) directory: &'a Directory,
     /// Where the user is; a page changes it to open another.
@@ -70,6 +74,8 @@ pub(crate) struct PageContext<'a> {
     pub(crate) bookings: &'a mut bookings::BookingsState,
     /// What the Customers page keeps while another page is shown.
     pub(crate) customers: &'a mut customers::CustomersState,
+    /// What a customer's page keeps.
+    pub(crate) customer_page: &'a mut customer_detail::CustomerPageState,
     /// The calendars of the Overview, of the studio pages and of the bookings' pages; each page draws its own.
     pub(crate) calendars: &'a mut Calendars,
     /// The time the calendar is drawn at.

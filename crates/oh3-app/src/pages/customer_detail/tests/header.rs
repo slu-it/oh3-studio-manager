@@ -193,3 +193,24 @@ fn in_the_smallest_window_tab_goes_from_the_way_back_over_the_buttons_in_the_ord
         .collect();
     assert_eq!(order, wanted, "{seen:?}");
 }
+
+#[test]
+fn no_control_reaches_under_the_pages_own_bar() {
+    let (harness, _worker) = page_at("de", SMALL, 1, people(), vec![]);
+    // The page ends 34 points left of the window; its solid bar lies inside that.
+    let free = SMALL.x - 34.0 - egui::style::ScrollStyle::solid().bar_width;
+
+    for name in [
+        "Löschen",
+        "Bearbeiten",
+        "Neue Buchung",
+        "E-Mail kopieren",
+        "Telefon kopieren",
+    ] {
+        let rect = button(&harness, name);
+        assert!(
+            rect.right() <= free + 0.5,
+            "{name} {rect:?} reaches under the bar at {free}"
+        );
+    }
+}

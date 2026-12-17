@@ -1,6 +1,7 @@
 //! The customer's data under the title: email and phone with their copy buttons, and the notes.
 
 use super::*;
+use crate::style::BODY;
 use crate::test_support::focused_name;
 use egui::accesskit::Role;
 use egui::output::OutputCommand;
@@ -108,7 +109,7 @@ enum Change {
 #[rstest]
 fn the_focus_stays_on_its_button_when_a_fact_comes_or_goes(
     #[values(Change::Email, Change::NoEmail, Change::Notes)] change: Change,
-    #[values("Telefon kopieren", "Bearbeiten", "Neue Buchung")] name: &str,
+    #[values("Telefon kopieren", "Bearbeiten", "Neue Buchung", "Buchungen (0)")] name: &str,
 ) {
     let mut before = people();
     if matches!(change, Change::Email) {
@@ -133,11 +134,81 @@ fn the_focus_stays_on_its_button_when_a_fact_comes_or_goes(
 }
 
 #[test]
+fn a_short_note_is_as_tall_as_its_lines() {
+    let (harness, _worker) = page_at("de", SIZE, 1, with_notes("Nebelmaschine\nund Torte"), vec![]);
+
+    let note = rect(&harness, "Nebelmaschine\nund Torte");
+    assert!(note.top() >= rect(&harness, "+49 30 1234").bottom(), "{note:?}");
+    assert!((2.0 * BODY..3.0 * BODY).contains(&note.height()), "{note:?}");
+    // What follows the note is as far down as its two lines make it, not as the five lines of the tallest note.
+    let tab = |harness: &Harness<'static, OH3App>| {
+        harness
+            .get_by_role_and_label(Role::Button, "Buchungen (0)")
+            .rect()
+            .top()
+    };
+    let one = tab(&page_at("de", SIZE, 1, with_notes("1"), vec![]).0);
+    let gain = tab(&harness) - one;
+    assert!((BODY..1.5 * BODY).contains(&gain), "two lines are {gain} below one");
+}
+
+#[test]
+fn of_a_long_note_five_lines_show_and_the_rest_scrolls() {
+    let tab = |harness: &Harness<'static, OH3App>| {
+        harness
+            .get_by_role_and_label(Role::Button, "Buchungen (0)")
+            .rect()
+            .top()
+    };
+    let five = tab(&page_at("de", SIZE, 1, with_notes("1\n2\n3\n4\n5"), vec![]).0);
+    let one = tab(&page_at("de", SIZE, 1, with_notes("1"), vec![]).0);
+    let row = (five - one) / 4.0;
+    assert!(
+        (BODY..1.5 * BODY).contains(&row),
+        "five lines are {five} down, one {one}"
+    );
+    let lines: Vec<String> = (1..=12).map(|n| format!("Zeile {n}")).collect();
+    let note = lines.join("\n");
+    let (mut harness, _worker) = page_at("de", SIZE, 1, with_notes(&note), vec![]);
+    assert!((tab(&harness) - five).abs() < 1.0, "{} {five}", tab(&harness));
+
+    let text = rect(&harness, &note);
+    wheel(&mut harness, egui::pos2(text.left() + 20.0, text.top() + 30.0), 60.0);
+
+    let moved = text.top() - rect(&harness, &note).top();
+    assert!((moved - 60.0).abs() < 1.0, "scrolled by {moved}");
+}
+
+#[test]
 fn without_notes_nothing_stands_for_them() {
     let (harness, _worker) = anna();
 
     assert_eq!(harness.query_all_by_role(Role::MultilineTextInput).count(), 0);
     assert_eq!(harness.query_all_by_label("").count(), 0);
+}
+
+#[test]
+fn a_long_email_is_cut_before_its_copy_button_which_stays_in_the_page() {
+    let email = format!("{}@example.com", "sehr.lange.adresse".repeat(5));
+    let mut people = people();
+    people[0] = customer(1, "Anna Weber", &email, "+49 30 1234");
+    let (harness, _worker) = page_at("de", SMALL, 1, people, vec![]);
+
+    let text = rect(&harness, &email);
+    let copy = button(&harness, "E-Mail kopieren");
+    assert!(text.right() <= copy.left(), "{text:?} {copy:?}");
+    assert!(
+        copy.left() - text.right() < 20.0,
+        "the text is cut short: {text:?} {copy:?}"
+    );
+    assert!(
+        (copy.right() - (SMALL.x - 34.0 - egui::style::ScrollStyle::solid().bar_width - 2.0)).abs() <= 1.5,
+        "the button is at the page's right edge: {copy:?}"
+    );
+    let cut = crate::test_support::shapes(&harness)
+        .into_iter()
+        .any(|shape| matches!(shape, egui::Shape::Text(text) if text.galley.elided && text.galley.text() == email));
+    assert!(cut, "the email is not cut");
 }
 
 #[test]

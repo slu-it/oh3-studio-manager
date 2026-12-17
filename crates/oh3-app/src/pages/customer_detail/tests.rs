@@ -3,17 +3,23 @@
 use crate::app::OH3App;
 use crate::settings::Settings;
 use crate::store::{FakeWorker, Store, StoreCommand, StoreEvent};
-use crate::test_support::{coloured, customer, customer_id, heading, kind};
+use crate::test_support::{booked, coloured, customer, customer_id, entry_id, heading, id, kind, quarter, type_id};
 use egui::accesskit::Role;
-use egui::{Rect, vec2};
+use egui::{Pos2, Rect, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable};
 use jiff::Timestamp;
-use jiff::civil::date;
-use oh3_core::{BookingSummary, Customer, Language, Page, StudioColor};
+use jiff::civil::{Date, date};
+use oh3_core::BookingStatus::Confirmed;
+use oh3_core::{
+    BookingSummary, CalendarEntry, Customer, EntryDetails, EntryLink, Language, Page, RawDetails, StudioColor,
+    TimeRange,
+};
 
 mod facts;
 mod header;
+mod tables;
+mod visit;
 
 /// The default window.
 const SIZE: egui::Vec2 = vec2(1200.0, 800.0);
@@ -99,15 +105,30 @@ fn click(harness: &mut Harness<'static, OH3App>, label: &str) {
     harness.run();
 }
 
-/// The rect of the node labelled `label`.
-fn rect(harness: &Harness<'static, OH3App>, label: &str) -> Rect {
-    harness.get_by_label(label).rect()
-}
-
 /// The commands the worker got since the last call, but for the watches.
 fn commands(worker: &FakeWorker) -> Vec<StoreCommand> {
     let all = worker.commands();
     all.into_iter()
         .filter(|command| !matches!(command, StoreCommand::Watch(_)))
         .collect()
+}
+
+/// The rect of the node labelled `label`.
+fn rect(harness: &Harness<'static, OH3App>, label: &str) -> Rect {
+    harness.get_by_label(label).rect()
+}
+
+/// Scrolls by `points` (down when positive) with the mouse wheel over `at`.
+fn wheel(harness: &mut Harness<'static, OH3App>, at: Pos2, points: f32) {
+    harness.hover_at(at);
+    harness.run();
+    harness.event(egui::Event::MouseWheel {
+        unit: egui::MouseWheelUnit::Point,
+        delta: vec2(0.0, -points),
+        phase: egui::TouchPhase::Move,
+        modifiers: egui::Modifiers::NONE,
+        source: egui::MouseWheelSource::Wheel,
+    });
+    harness.run_steps(10);
+    harness.run();
 }

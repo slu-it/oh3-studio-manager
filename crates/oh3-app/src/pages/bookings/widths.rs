@@ -20,7 +20,7 @@ fn text_width(ctx: &Context, text: &str, font: &FontId) -> f32 {
 
 /// The width of the date column: the widest date the language can show (every weekday with every month, and every
 /// two-digit day) and the padding of both sides, rounded up. Measured once per language and style.
-pub(super) fn date_width(ctx: &Context) -> f32 {
+pub(in crate::pages) fn date_width(ctx: &Context) -> f32 {
     let font = TextStyle::Button.resolve(&ctx.global_style());
     let id = Id::unique(("bookings_date_width", rust_i18n::locale().to_string(), font.clone()));
     if let Some(width) = ctx.data(|data| data.get_temp::<f32>(id)) {
@@ -45,4 +45,11 @@ pub(super) fn title_width(ctx: &Context, title: &str) -> f32 {
     let title = text_width(ctx, title, &TextStyle::Button.resolve(&style));
     let caret = text_width(ctx, CARET_UP, &TextStyle::Small.resolve(&style));
     (title + 2.0 * TABLE_CELL_PADDING + TABLE_CARET_GAP + caret).ceil()
+}
+
+/// The width of a column of times "10:00–12:00": the widest such span of the font (any digits) and the padding of both
+/// sides, rounded up.
+pub(in crate::pages) fn time_width(ctx: &Context) -> f32 {
+    let font = TextStyle::Button.resolve(&ctx.global_style());
+    (text_width(ctx, "00:00–00:00", &font) + 2.0 * TABLE_CELL_PADDING).ceil()
 }

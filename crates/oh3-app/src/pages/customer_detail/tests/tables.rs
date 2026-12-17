@@ -1,0 +1,291 @@
+//! The two segments over the table, the bookings and the standalone entries.
+
+use super::*;
+use crate::test_support::with_entry;
+use egui::accesskit::Toggled;
+use oh3_core::CalendarMode;
+use rstest::rstest;
+
+/// Anna's bookings 1 (18 December, "Hochzeit", 4 people, an entry), 2 (2 December, requested, "Porträts") and 3 (10 January,
+/// "Neujahr"), and Bert's 4.
+fn bookings() -> Vec<BookingSummary> {
+    vec![
+        with_entry(booked(1, 1, date(2026, 12, 18), Confirmed, "Hochzeit", "4"), 1, 10, 12),
+        booked(
+            2,
+            1,
+            date(2026, 12, 2),
+            oh3_core::BookingStatus::Requested,
+            "Porträts",
+            "",
+        ),
+        booked(3, 1, date(2027, 1, 10), Confirmed, "Neujahr", ""),
+        booked(4, 2, date(2026, 12, 20), Confirmed, "Berts", ""),
+    ]
+}
+
+/// Entry `n` of Anna on `day` from `from` to `to` o'clock in studio `studio`, titled `title`, with the type `kind`.
+pub(super) fn entry(
+    n: u128,
+    day: Date,
+    (from, to): (&str, &str),
+    studio: u128,
+    title: &str,
+    kind: Option<u128>,
+) -> CalendarEntry {
+    let at = |text| oh3_core::at(day, quarter(text));
+    CalendarEntry {
+        id: entry_id(n),
+        studio: id(studio),
+        kind: kind.map(type_id),
+        time: TimeRange::new(at(from), at(to)).unwrap(),
+        link: EntryLink::Standalone(Some(customer_id(1))),
+        details: EntryDetails::parse(&RawDetails {
+            title: title.to_owned(),
+            ..RawDetails::default()
+        })
+        .unwrap(),
+    }
+}
+
+/// Anna's entries as the worker sends them, by start: "Beratung" on 1 December and "Probe" on 17 December.
+fn entries() -> Vec<CalendarEntry> {
+    vec![
+        entry(1, date(2026, 12, 1), ("14:00", "15:00"), 2, "Beratung", None),
+        entry(2, date(2026, 12, 17), ("10:00", "11:00"), 1, "Probe", Some(1)),
+    ]
+}
+
+/// Anna's page with her bookings and entries, in `locale`.
+fn showing(locale: &str, size: egui::Vec2) -> (Harness<'static, OH3App>, FakeWorker) {
+    let (mut harness, worker) = page_at(locale, size, 1, people(), bookings());
+    worker.emit(StoreEvent::CustomerEntries(customer_id(1), entries()));
+    harness.run();
+    (harness, worker)
+}
+
+/// The names of the buttons that are rows of a table, top to bottom: those that start with a weekday and a date, or, for
+/// the entries' table, with a date.
+fn rows(harness: &Harness<'static, OH3App>, marker: &str) -> Vec<String> {
+    let mut found: Vec<(f32, String)> = harness
+        .query_all_by_role(Role::Button)
+        .filter_map(|node| Some((node.rect().top(), node.accesskit_node().label()?)))
+        .filter(|(_, name)| name.contains(marker))
+        .collect();
+    found.sort_by(|a, b| a.0.total_cmp(&b.0));
+    found.into_iter().map(|(_, name)| name).collect()
+}
+
+/// The segment named `label`: not a column title of the same name.
+fn segment<'h>(harness: &'h Harness<'static, OH3App>, label: &'h str) -> egui_kittest::Node<'h> {
+    let mut found = harness
+        .query_all_by_role_and_label(Role::Button, label)
+        .filter(|node| node.accesskit_node().toggled().is_some());
+    let node = found.next().expect("no such segment");
+    assert!(found.next().is_none(), "two segments");
+    node
+}
+
+/// Whether a column title of `role` is `title`, as it reads or with its direction after a comma.
+fn has_title(harness: &Harness<'static, OH3App>, role: Role, title: &str) -> bool {
+    harness.query_all_by_role(role).any(|node| {
+        let name = node.accesskit_node().label().unwrap_or_default();
+        name == title || name.starts_with(&format!("{title}, "))
+    })
+}
+
+/// Whether a text equal to `title` is painted: a title that cannot be clicked is no node of the accessibility tree.
+fn painted(harness: &Harness<'static, OH3App>, title: &str) -> bool {
+    crate::test_support::shapes(harness)
+        .into_iter()
+        .any(|shape| matches!(shape, egui::Shape::Text(text) if text.galley.text() == title))
+}
+
+fn selected(harness: &Harness<'static, OH3App>, label: &str) -> Option<Toggled> {
+    harness
+        .get_by_role_and_label(Role::Button, label)
+        .accesskit_node()
+        .toggled()
+}
+
+#[rstest]
+#[case::german("de", "Buchungen (3)", "Termine (2)")]
+#[case::english("en", "Bookings (3)", "Entries (2)")]
+fn the_segments_count_the_customers_bookings_and_entries_and_bookings_come_first(
+    #[case] locale: &str,
+    #[case] bookings: &str,
+    #[case] entries: &str,
+) {
+    let (harness, _worker) = showing(locale, SIZE);
+
+    assert_eq!(selected(&harness, bookings), Some(Toggled::True));
+    assert_eq!(selected(&harness, entries), Some(Toggled::False));
+    let (control, header) = (button(&harness, bookings), harness.get_by_role(Role::Heading).rect());
+    assert!(
+        control.top() > header.bottom() && control.height() >= 44.0,
+        "{control:?}"
+    );
+}
+
+#[test]
+fn the_bookings_table_lists_this_customers_bookings_newest_day_first() {
+    let (harness, _worker) = showing("de", SIZE);
+
+    let names = rows(&harness, "Hochzeit")
+        .into_iter()
+        .chain(rows(&harness, "Porträts"))
+        .chain(rows(&harness, "Neujahr"))
+        .collect::<Vec<_>>();
+    assert_eq!(
+        names,
+        [
+            "Bestätigt, Fr., 18.12.2026, Hochzeit, 4, A 10:00–12:00",
+            "Angefragt, Mi., 2.12.2026, Porträts, Noch keine Termine",
+            "Bestätigt, So., 10.1.2027, Neujahr, Noch keine Termine",
+        ]
+    );
+    let order = |label: &str| harness.get_by_label_contains(label).rect().top();
+    assert!(order("Neujahr") < order("Hochzeit") && order("Hochzeit") < order("Porträts"));
+    assert!(!has_text(&harness, "Berts") && harness.query_by_label_contains("Berts").is_none());
+}
+
+#[test]
+fn the_bookings_table_has_the_bookings_pages_columns_without_the_customer() {
+    let (harness, _worker) = showing("de", SIZE);
+
+    for title in ["Status", "Datum", "Titel", "Personen", "Termine"] {
+        assert!(has_title(&harness, Role::Button, title), "{title}");
+    }
+    assert!(!has_title(&harness, Role::Button, "Kunde"));
+    assert!(!painted(&harness, "Kunde"));
+}
+
+#[test]
+fn in_the_smallest_window_the_title_is_the_last_share_column_to_go() {
+    let (harness, _worker) = showing("de", SMALL);
+
+    for title in ["Status", "Datum", "Titel"] {
+        assert!(has_title(&harness, Role::Button, title), "{title}");
+    }
+    assert!(!has_title(&harness, Role::Button, "Personen"));
+}
+
+#[test]
+fn a_click_on_a_booking_opens_its_page_and_the_pencil_and_the_trash_work_as_on_the_bookings_page() {
+    let (mut harness, _worker) = showing("de", SIZE);
+    let day = "Freitag, 18. Dezember 2026";
+
+    click(&mut harness, &format!("Buchung von Anna Weber am {day} bearbeiten"));
+    assert!(has_text(&harness, "Buchung bearbeiten"));
+    click(&mut harness, "Abbrechen");
+    click(&mut harness, &format!("Buchung von Anna Weber am {day} löschen"));
+    assert!(has_text(&harness, "Buchung löschen?"));
+    click(&mut harness, "Abbrechen");
+    harness.get_by_label_contains("Hochzeit, 4").click();
+    harness.run();
+
+    assert_eq!(heading(&harness), "Hochzeit");
+}
+
+#[test]
+fn a_customer_without_bookings_says_so_and_the_segment_says_0() {
+    let (harness, _worker) = page_at("de", SIZE, 2, people(), vec![]);
+
+    assert_eq!(selected(&harness, "Buchungen (0)"), Some(Toggled::True));
+    harness.get_by_label("Noch keine Buchungen");
+}
+
+#[test]
+fn the_entries_table_lists_the_standalone_entries_newest_first_without_pencil_and_trash() {
+    let (mut harness, _worker) = showing("de", SIZE);
+
+    click(&mut harness, "Termine (2)");
+
+    assert_eq!(selected(&harness, "Termine (2)"), Some(Toggled::True));
+    assert_eq!(
+        rows(&harness, "2026"),
+        [
+            "Do., 17.12.2026, 10:00–11:00, A, Event, Probe",
+            "Di., 1.12.2026, 14:00–15:00, B, Beratung",
+        ]
+    );
+    for title in ["Datum", "Zeit", "Studio", "Terminart", "Titel"] {
+        assert!(painted(&harness, title), "{title}");
+    }
+    assert!(harness.query_all_by_label_contains("bearbeiten").next().is_none());
+    assert!(harness.query_all_by_label_contains("löschen").next().is_none());
+    assert!(
+        harness.query_by_label_contains("Hochzeit").is_none(),
+        "the bookings table is still there"
+    );
+}
+
+#[test]
+fn a_click_on_an_entry_opens_the_overviews_day_with_its_sheet() {
+    let (mut harness, _worker) = showing("de", SIZE);
+    click(&mut harness, "Termine (2)");
+
+    harness.get_by_label_contains("Probe").click();
+    harness.run();
+
+    assert_eq!(heading(&harness), "Übersicht");
+    assert!(has_text(&harness, "Termin bearbeiten"));
+    let title = harness.get_by_role_and_label(Role::TextInput, "Titel").value();
+    assert_eq!(title.as_deref(), Some("Probe"));
+    let calendar = harness.state().calendar();
+    assert_eq!(
+        (calendar.date(), calendar.mode()),
+        (date(2026, 12, 17), CalendarMode::Day)
+    );
+}
+
+#[test]
+fn a_customer_without_entries_says_so() {
+    let (mut harness, worker) = page_at("de", SIZE, 2, people(), vec![]);
+    worker.emit(StoreEvent::CustomerEntries(customer_id(2), vec![]));
+    harness.run();
+
+    assert_eq!(selected(&harness, "Termine (0)"), Some(Toggled::False));
+    click(&mut harness, "Termine (0)");
+
+    harness.get_by_label("Noch keine Termine");
+}
+
+#[rstest]
+#[case::not_answered_yet(None)]
+#[case::the_answer_of_another_customer(Some(2))]
+fn while_the_entries_are_not_known_the_segment_has_no_number_and_the_table_says_so(#[case] answered: Option<u128>) {
+    let (mut harness, worker) = page_at("de", SIZE, 1, people(), bookings());
+    if let Some(other) = answered {
+        worker.emit(StoreEvent::CustomerEntries(customer_id(other), entries()));
+        harness.run();
+    }
+
+    segment(&harness, "Termine").click();
+    harness.run();
+
+    harness.get_by_label("Die Termine sind noch nicht geladen");
+    assert!(
+        harness.query_by_label("Noch keine Termine").is_none(),
+        "none is not said before the answer"
+    );
+    assert!(harness.query_by_label_contains("Probe").is_none());
+}
+
+#[test]
+fn the_entries_of_the_customer_shown_before_are_not_the_next_ones() {
+    let (mut harness, worker) = showing("de", SIZE);
+
+    // Straight from one page to the other: the frame that opens it still has the entries of the first, the watch is
+    // changed after the page is drawn.
+    harness.state_mut().go(Page::Customer(customer_id(2)));
+    harness.step();
+    segment(&harness, "Termine");
+    harness.run();
+    worker.commands();
+
+    segment(&harness, "Termine").click();
+    harness.run();
+    harness.get_by_label("Die Termine sind noch nicht geladen");
+    assert!(harness.query_by_label_contains("Probe").is_none());
+}

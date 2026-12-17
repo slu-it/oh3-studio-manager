@@ -13,6 +13,7 @@ use crate::widgets::status_dropdown::{self, Choice};
 use crate::widgets::table::{self, Cell, Icon, RowLabels, Sort, Table, Width};
 use crate::widgets::{search_field, segmented};
 pub(in crate::pages) use rows::{Column, Listing, Period, RowCache};
+pub(in crate::pages) use widths::{date_width, time_width};
 
 /// Space left and right of the text of a period's segment.
 const SEGMENT_PADDING: f32 = 16.0;

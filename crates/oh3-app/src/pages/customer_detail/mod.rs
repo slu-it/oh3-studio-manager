@@ -1,11 +1,16 @@
-//! A customer's page: their contact data and notes. The whole page scrolls where the window is too low for it.
+//! A customer's page: their contact data and notes, and below them their bookings and their standalone entries. The whole
+//! page scrolls where the window is too low for it.
 
 mod facts;
+mod state;
+mod tables;
 
 use egui::{ScrollArea, Sides, Ui};
 use egui_phosphor::regular::{CARET_LEFT, PENCIL_SIMPLE, PLUS, TRASH};
 use oh3_core::{Customer, CustomerId, Page};
 use rust_i18n::t;
+
+pub(crate) use state::CustomerPageState;
 
 use super::{PageContext, action};
 use crate::style::{MIN_TOUCH, button_width, destructive};
@@ -21,12 +26,20 @@ pub(crate) fn show(ui: &mut Ui, cx: &mut PageContext<'_>, id: CustomerId) {
         return;
     };
     // A solid scroll bar takes its own room right of the page; what is inside keeps the bar it has on the other pages.
+    let room = ui.available_height();
     let floating = std::mem::replace(&mut ui.spacing_mut().scroll, egui::style::ScrollStyle::solid());
     let area = ScrollArea::vertical().id_salt(("customer page", id)).auto_shrink(false);
     area.show(ui, |ui| {
         ui.spacing_mut().scroll = floating;
+        let top = ui.cursor().top();
         header(ui, cx, customer);
         facts::show(ui, customer);
+        // The table fills the rest of the window, but is never lower than a few rows. Measured in the page, not on the
+        // screen: there it depends on how far the page is scrolled.
+        let left = room - (ui.cursor().top() - top) - ui.spacing().item_spacing.y;
+        let height = left.max(tables::least_height(ui));
+        let rect = egui::Rect::from_min_size(ui.cursor().min, egui::vec2(ui.available_width(), height));
+        tables::show(ui, cx, customer, rect);
     });
 }
 

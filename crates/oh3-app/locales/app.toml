@@ -177,9 +177,15 @@ add_named = { de = "„%{query}“ als neuen Kunden anlegen …", en = "Add \"%{
 # The delete dialog when the worker could not say whether the customer still has bookings.
 check_failed = { de = "Es konnte nicht geprüft werden, ob der Kunde noch Buchungen hat.", en = "Could not check whether the customer still has bookings." }
 
-# A customer's page: the copy buttons beside the email and the phone.
+# A customer's page: the copy buttons beside the email and the phone, the two segments over its table, and the entries' table.
 copy_email = { de = "E-Mail kopieren", en = "Copy email" }
 copy_phone = { de = "Telefon kopieren", en = "Copy phone" }
+# The segments; the entries' segment has no number while the app does not know them (`booking.entries`).
+tab_bookings = { de = "Buchungen (%{count})", en = "Bookings (%{count})" }
+tab_entries = { de = "Termine (%{count})", en = "Entries (%{count})" }
+# The entries' table says this in place of the rows while their list has not arrived or could not be read.
+entries_unknown = { de = "Die Termine sind noch nicht geladen", en = "The entries are not loaded yet" }
+time = { de = "Zeit", en = "Time" }
 
 # The Bookings page and the booking sheet.
 [booking]
