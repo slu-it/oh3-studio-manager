@@ -29,11 +29,11 @@ fn the_header_has_the_title_and_the_new_booking_button_in_both_languages() {
 }
 
 #[test]
-fn the_period_control_starts_on_upcoming_and_the_filter_on_all_statuses() {
+fn the_period_control_starts_on_upcoming_and_the_filter_on_every_status_but_cancelled() {
     let (harness, _worker) = page();
 
     assert_eq!(selected(&harness, &["Anstehend", "Vergangen", "Alle"]), ["Anstehend"]);
-    assert_eq!(combos(&harness), ["Alle Status"]);
+    assert_eq!(combos(&harness), [FOUR]);
 }
 
 #[test]
@@ -41,7 +41,7 @@ fn the_period_control_and_the_filter_are_english_in_english() {
     let (harness, _worker) = page_at("en", WIDE, bookings());
 
     assert_eq!(selected(&harness, &["Upcoming", "Past", "All"]), ["Upcoming"]);
-    assert_eq!(combos(&harness), ["All statuses"]);
+    assert_eq!(combos(&harness), ["Status: Requested, Confirmed, Paid, Done"]);
 }
 
 #[test]
@@ -49,7 +49,7 @@ fn the_controls_the_search_and_the_table_are_in_this_order_from_top_to_bottom() 
     let (harness, _worker) = page();
 
     let period = rect(&harness, Role::Button, "Anstehend");
-    let filter = rect(&harness, Role::ComboBox, "Alle Status");
+    let filter = rect(&harness, Role::ComboBox, FOUR);
     let search = rect(&harness, Role::TextInput, "");
     let titles = rect(&harness, Role::Button, "Datum, aufsteigend sortiert");
     assert!(
@@ -65,7 +65,7 @@ fn the_controls_wrap_in_a_narrow_window() {
     let (harness, _worker) = page_at("de", vec2(700.0, 800.0), bookings());
 
     let period = rect(&harness, Role::Button, "Anstehend");
-    let filter = rect(&harness, Role::ComboBox, "Alle Status");
+    let filter = rect(&harness, Role::ComboBox, FOUR);
     assert!(
         period.bottom() <= filter.top(),
         "the filter wraps below: {period:?} {filter:?}"
@@ -122,6 +122,7 @@ fn the_rows_are_english_in_english() {
 #[test]
 fn switching_the_period_picks_the_bookings_and_sets_that_periods_order() {
     let (mut harness, _worker) = page();
+    toggle_status(&mut harness, "Storniert");
 
     click(&mut harness, "Vergangen");
     assert_eq!(rows(&harness), [PORTRAETS, ALT], "newest first");
@@ -162,6 +163,7 @@ fn a_click_on_a_title_sorts_by_it_until_the_next_switch_of_the_period() {
 #[test]
 fn the_status_cell_is_an_icon_and_a_cancelled_rows_cells_are_all_weak() {
     let (mut harness, _worker) = page();
+    toggle_status(&mut harness, "Storniert");
     click(&mut harness, "Vergangen");
 
     let weak = harness.ctx.global_style().visuals.weak_text_color();
@@ -222,6 +224,7 @@ fn a_booking_of_a_deleted_customer_names_them_so_and_one_of_an_unknown_customer_
     list.push(booked(6, 9, date(2026, 12, 30), Confirmed, "", ""));
     let (mut harness, _worker) = page_at("de", WIDE, list);
 
+    toggle_status(&mut harness, "Storniert");
     click(&mut harness, "Vergangen");
     assert_eq!(shown(&harness, &[ALT]), [ALT], "Dora, who was deleted");
     click(&mut harness, "Anstehend");
@@ -268,7 +271,8 @@ fn the_default_window_width_shows_all_six_columns_and_a_narrow_one_drops_the_peo
 #[test]
 fn the_people_and_the_entries_of_a_cancelled_row_are_weak_too() {
     let cancelled = with_entry(booked(1, 1, date(2026, 12, 20), Cancelled, "Abgesagt", "7"), 1, 9, 10);
-    let (harness, _worker) = page_at("de", WIDE, vec![cancelled]);
+    let (mut harness, _worker) = page_at("de", WIDE, vec![cancelled]);
+    toggle_status(&mut harness, "Storniert");
 
     let weak = harness.ctx.global_style().visuals.weak_text_color();
     for shown in ["7", "Studio 1 09:00–10:00"] {

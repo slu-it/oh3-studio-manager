@@ -8,12 +8,16 @@ use std::sync::atomic::{AtomicI64, Ordering};
 fn period_filter_search_and_order_survive_a_visit_to_another_page_not_a_restart() {
     let (mut harness, _worker) = page();
     click(&mut harness, "Vergangen");
+    toggle_status(&mut harness, "Storniert");
+    toggle_status(&mut harness, "Abgeschlossen");
     click(&mut harness, "Kunde");
     harness.get_by_role(Role::TextInput).focus();
     harness.run();
-    type_text(&mut harness, "an");
+    type_text(&mut harness, "o");
     let before = rows(&harness);
-    assert_eq!(before, [PORTRAETS], "setup");
+    assert_eq!(before, [ALT], "setup");
+    let filter = "Status: Angefragt, Bestätigt, Bezahlt, Storniert";
+    assert_eq!(combos(&harness), [filter], "setup");
 
     click_sidebar(&mut harness, "Studios");
     assert!(!has_text(&harness, "Kunde, aufsteigend sortiert"), "setup: away");
@@ -21,7 +25,8 @@ fn period_filter_search_and_order_survive_a_visit_to_another_page_not_a_restart(
 
     assert_eq!(selected(&harness, &["Anstehend", "Vergangen", "Alle"]), ["Vergangen"]);
     assert!(has_text(&harness, "Kunde, aufsteigend sortiert"));
-    assert_eq!(harness.get_by_role(Role::TextInput).value().as_deref(), Some("an"));
+    assert_eq!(harness.get_by_role(Role::TextInput).value().as_deref(), Some("o"));
+    assert_eq!(combos(&harness), [filter]);
     assert_eq!(rows(&harness), before);
 }
 
@@ -52,9 +57,10 @@ fn the_rows_are_worked_out_again_only_for_a_new_list_period_filter_search_or_sor
     type_text(&mut harness, "a");
     assert_eq!(harness.state().bookings_state().computed(), 6, "a search");
 
-    harness.get_by_role_and_label(Role::ComboBox, "Alle Status").click();
+    harness.get_by_role(Role::ComboBox).click();
     harness.run();
-    click(&mut harness, "Bezahlt");
+    harness.get_by_role_and_label(Role::CheckBox, "Bezahlt").click();
+    harness.run();
     assert_eq!(harness.state().bookings_state().computed(), 7, "a status");
 }
 
@@ -95,7 +101,7 @@ fn past_midnight_the_lists_move_on_with_the_next_frame() {
 
     assert_eq!(rows(&harness), [ANGEFRAGT, WEIHNACHT], "the 16th is past on the 17th");
     click(&mut harness, "Vergangen");
-    assert_eq!(rows(&harness), [HOCHZEIT, PORTRAETS, ALT]);
+    assert_eq!(rows(&harness), [HOCHZEIT, PORTRAETS]);
 }
 
 #[test]

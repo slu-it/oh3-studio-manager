@@ -219,10 +219,12 @@ link_none = { de = "Keine freien Termine an diesem Tag", en = "No unassigned ent
 link_unknown = { de = "Die Termine des Tages sind noch nicht geladen", en = "The day's entries are not loaded yet" }
 link_so_far = { de = "bisher %{name}", en = "currently %{name}" }
 show_in_calendar = { de = "Im Kalender zeigen", en = "Show in calendar" }
-# What the table says when there are no rows (with a search text or a status, `table.no_match` is said instead).
+# What the table says when there are no rows (with a search text or other statuses than the page starts with,
+# `table.no_match` is said instead; with no status ticked, `no_status_selected`).
 empty_upcoming = { de = "Keine anstehenden Buchungen", en = "No upcoming bookings" }
 empty_past = { de = "Keine vergangenen Buchungen", en = "No past bookings" }
 empty = { de = "Noch keine Buchungen", en = "No bookings yet" }
+no_status_selected = { de = "Kein Status gewählt", en = "No status selected" }
 # Accessible names of a booking row's icon buttons; %{date} is the long day.
 edit_label = { de = "Buchung von %{customer} am %{date} bearbeiten", en = "Edit booking of %{customer} on %{date}" }
 delete_label = { de = "Buchung von %{customer} am %{date} löschen", en = "Delete booking of %{customer} on %{date}" }

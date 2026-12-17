@@ -150,6 +150,20 @@ fn the_bookings_table_lists_this_customers_bookings_newest_day_first() {
 }
 
 #[test]
+fn a_cancelled_booking_of_the_customer_is_in_their_bookings_table_too() {
+    let mut list = bookings();
+    list[1].booking.status = oh3_core::BookingStatus::Cancelled;
+    let (mut harness, worker) = page_at("de", SIZE, 1, people(), list);
+    worker.emit(StoreEvent::CustomerEntries(customer_id(1), entries()));
+    harness.run();
+
+    assert_eq!(
+        rows(&harness, "Porträts"),
+        ["Storniert, Mi., 2.12.2026, Porträts, Noch keine Termine"]
+    );
+}
+
+#[test]
 fn the_bookings_table_has_the_bookings_pages_columns_without_the_customer() {
     let (harness, _worker) = showing("de", SIZE);
 

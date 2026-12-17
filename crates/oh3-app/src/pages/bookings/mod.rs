@@ -6,12 +6,12 @@ use rust_i18n::t;
 
 use super::{PageContext, table_page};
 use crate::app::directory::Directory;
-use crate::booking_status;
+use crate::booking_status::{self, StatusSet};
 use crate::calendar::{format, until_next_minute};
 use crate::widgets::list_row::{RowAction, hashed};
-use crate::widgets::status_dropdown::{self, Choice};
 use crate::widgets::table::{self, Cell, Icon, RowLabels, Sort, Table, Width};
 use crate::widgets::{search_field, segmented};
+use crate::widgets::{status_dropdown, status_filter};
 pub(in crate::pages) use rows::{Column, Listing, Period, RowCache};
 pub(in crate::pages) use widths::{date_width, time_width, title_width};
 
@@ -31,8 +31,12 @@ pub(crate) struct BookingsState {
 }
 
 impl Default for BookingsState {
+    /// Upcoming bookings of every status but Cancelled, by date.
     fn default() -> Self {
-        let listing = Listing::default();
+        let listing = Listing {
+            status: StatusSet::default_filter(),
+            ..Listing::default()
+        };
         Self {
             sort: listing.period.sort(),
             listing,
@@ -167,9 +171,13 @@ pub(in crate::pages) fn cell(
     }
 }
 
-/// What the table says when it has no rows: nothing found for a search or a status, else what the period lacks.
+/// What the table says when it has no rows: that no status is ticked, nothing found for a search or a status filter (other
+/// statuses than the page starts with), else what the period lacks.
 fn empty_text(listing: &Listing) -> String {
-    if listing.status.is_some() || !listing.query.trim().is_empty() {
+    if listing.status == StatusSet::NONE {
+        return t!("booking.no_status_selected").into_owned();
+    }
+    if listing.status != StatusSet::default_filter() || !listing.query.trim().is_empty() {
         return t!("table.no_match").into_owned();
     }
     match listing.period {
@@ -203,14 +211,12 @@ fn controls(ui: &mut egui::Ui, listing: &mut Listing, sort: &mut Sort<Column>) {
             listing.period = period;
             *sort = period.sort();
         }
-        let filter = (Id::unique("bookings_status"), status_dropdown::WIDTH);
-        if let Some(status) = status_dropdown::show(ui, filter, None, listing.status, Some(&t!("booking.all_statuses")))
-        {
-            listing.status = match status {
-                Choice::Any => None,
-                Choice::Status(status) => Some(status),
-            };
-        }
+        status_filter::show(
+            ui,
+            Id::unique("bookings_status"),
+            status_dropdown::WIDTH,
+            &mut listing.status,
+        );
     });
 }
 

@@ -142,7 +142,14 @@ fn the_table_has_the_status_picked_before_the_worker_answers() {
     let row = "Bestätigt, Fr., 18.12.2026, Anna Weber, Hochzeit, 4, Noch keine Termine";
     let (mut harness, _worker) = app("de", SIZE, vec![full()]);
     click_sidebar(&mut harness, "Buchungen");
-    pick(&mut harness, "Bestätigt");
+    // The bookings page's filter: confirmed alone.
+    harness.get_by_role(Role::ComboBox).click();
+    harness.run();
+    for other in ["Angefragt", "Bezahlt", "Abgeschlossen"] {
+        harness.get_by_role_and_label(Role::CheckBox, other).click();
+        harness.run();
+    }
+    crate::test_support::press(&mut harness, egui::Key::Escape);
     click(&mut harness, row);
 
     pick(&mut harness, "Bezahlt");

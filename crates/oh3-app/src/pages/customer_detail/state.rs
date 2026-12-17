@@ -3,6 +3,7 @@
 
 use oh3_core::CustomerId;
 
+use crate::booking_status::StatusSet;
 use crate::pages::bookings::{Column, Listing, Period, RowCache};
 use crate::widgets::table::{Direction, Sort};
 
@@ -67,10 +68,11 @@ impl CustomerPageState {
         self.visit
     }
 
-    /// The bookings of `customer`, all periods: what the page's table lists.
+    /// The bookings of `customer`, all periods and statuses, cancelled ones too: what the page's table lists.
     pub(super) fn listing(customer: CustomerId) -> Listing {
         Listing {
             period: Period::All,
+            status: StatusSet::ALL,
             customer: Some(customer),
             ..Listing::default()
         }

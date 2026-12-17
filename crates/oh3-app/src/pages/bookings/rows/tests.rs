@@ -1,6 +1,7 @@
 //! The rows' rules: which bookings show, in which order, and what their cells say.
 
 use super::*;
+use crate::booking_status::StatusSet;
 use crate::test_support::{booking, customer, id, studio, with_entry};
 use crate::widgets::table::Direction::{Ascending, Descending};
 use jiff::civil::date;
@@ -145,24 +146,31 @@ fn a_customers_listing_keeps_their_bookings_only_and_otherwise_every_customers_s
     assert_eq!(shown(&list, TODAY, &of(None), BY_DATE), [1, 4, 3, 2]);
 }
 
-#[test]
-fn the_status_filter_keeps_that_status_only() {
+#[rstest]
+#[case::the_bookings_pages_start_hides_the_cancelled(StatusSet::default_filter(), &[1, 3, 4])]
+#[case::cancelled_ticked_too(StatusSet::of(&[BookingStatus::Requested, BookingStatus::Paid, BookingStatus::Cancelled]), &[1, 2, 3, 4])]
+#[case::cancelled_alone(StatusSet::of(&[BookingStatus::Cancelled]), &[2])]
+#[case::paid_alone(StatusSet::of(&[BookingStatus::Paid]), &[1, 3])]
+#[case::none_ticked_hides_all(StatusSet::NONE, &[])]
+#[case::all(StatusSet::ALL, &[1, 2, 3, 4])]
+fn the_status_filter_keeps_the_ticked_statuses_only(#[case] status: StatusSet, #[case] expected: &[u128]) {
     let list = directory(vec![
         with_status(booking(1, 1, day(20)), BookingStatus::Paid),
         with_status(booking(2, 1, day(21)), BookingStatus::Cancelled),
         with_status(booking(3, 1, day(22)), BookingStatus::Paid),
+        with_status(booking(4, 1, day(23)), BookingStatus::Requested),
     ]);
-    let paid = Listing {
-        status: Some(BookingStatus::Paid),
-        ..listing(Period::All)
-    };
-    let cancelled = Listing {
-        status: Some(BookingStatus::Cancelled),
+    let listing = Listing {
+        status,
         ..listing(Period::All)
     };
 
-    assert_eq!(shown(&list, TODAY, &paid, BY_DATE), [1, 3]);
-    assert_eq!(shown(&list, TODAY, &cancelled, BY_DATE), [2]);
+    assert_eq!(shown(&list, TODAY, &listing, BY_DATE), expected);
+}
+
+#[test]
+fn a_default_listing_has_every_status() {
+    assert_eq!(Listing::default().status, StatusSet::ALL);
 }
 
 #[rstest]
@@ -211,7 +219,7 @@ fn period_status_and_search_combine_and_the_search_also_finds_a_deleted_customer
         ..listing(Period::Upcoming)
     };
     let upcoming_paid_dora = Listing {
-        status: Some(BookingStatus::Paid),
+        status: StatusSet::of(&[BookingStatus::Paid]),
         ..upcoming_dora.clone()
     };
 
@@ -420,7 +428,7 @@ fn the_cache_works_the_rows_out_again_only_when_something_they_depend_on_changed
         "another period"
     );
     let paid = Listing {
-        status: Some(BookingStatus::Paid),
+        status: StatusSet::of(&[BookingStatus::Paid]),
         ..past.clone()
     };
     assert_eq!(

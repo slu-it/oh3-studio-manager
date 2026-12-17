@@ -149,6 +149,22 @@ pub(super) fn heading_and_actions(harness: &Harness<'static, OH3App>) -> (String
     (heading(harness), actions)
 }
 
+/// The status filter's accessible name at the start: every status but Cancelled.
+pub(super) const FOUR: &str = "Status: Angefragt, Bestätigt, Bezahlt, Abgeschlossen";
+
+/// Ticks or unticks `status` in the status filter and closes its list with Escape.
+pub(super) fn toggle_status(harness: &mut Harness<'static, OH3App>, status: &str) {
+    harness.get_by_role(Role::ComboBox).click();
+    harness.run();
+    harness.get_by_role_and_label(Role::CheckBox, status).click();
+    harness.run();
+    crate::test_support::press(harness, egui::Key::Escape);
+    assert!(
+        harness.query_by_role_and_label(Role::CheckBox, status).is_none(),
+        "setup: the list closed"
+    );
+}
+
 /// The accessible names of the dropdowns in the content area.
 pub(super) fn combos(harness: &Harness<'static, OH3App>) -> Vec<String> {
     harness

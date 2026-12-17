@@ -10,6 +10,7 @@ use oh3_core::{
 };
 
 use crate::app::directory::Directory;
+use crate::booking_status::StatusSet;
 use crate::calendar::format;
 use crate::names::{name_of, studio_name};
 use crate::widgets::table::{Direction, Sort};
@@ -60,13 +61,27 @@ impl Period {
 }
 
 /// What picks the bookings: the period, the status filter, the search text and, on a customer's page, the customer.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub(in crate::pages) struct Listing {
     pub(in crate::pages) period: Period,
-    pub(in crate::pages) status: Option<BookingStatus>,
+    /// The statuses shown.
+    pub(in crate::pages) status: StatusSet,
     pub(in crate::pages) query: String,
     /// Only this customer's bookings: a customer's page lists those.
     pub(in crate::pages) customer: Option<CustomerId>,
+}
+
+impl Default for Listing {
+    /// The upcoming bookings of every status and customer: no filter. The bookings page starts with another status filter
+    /// (`BookingsState`).
+    fn default() -> Self {
+        Self {
+            period: Period::default(),
+            status: StatusSet::ALL,
+            query: String::new(),
+            customer: None,
+        }
+    }
 }
 
 /// What a column sorts a booking by.
@@ -125,7 +140,7 @@ fn none_last(value: Option<Timestamp>) -> (bool, Option<Timestamp>) {
     (value.is_none(), value)
 }
 
-/// Whether `summary` is in the period, has the status and matches the search text of `listing`.
+/// Whether `summary` is in the period, has a ticked status and matches the search text of `listing`.
 fn found(directory: &Directory, summary: &BookingSummary, today: Date, listing: &Listing) -> bool {
     let booking = &summary.booking;
     let name = directory
@@ -133,7 +148,7 @@ fn found(directory: &Directory, summary: &BookingSummary, today: Date, listing: 
         .map_or("", |customer| customer.details.name());
     listing.customer.is_none_or(|customer| customer == booking.customer)
         && listing.period.contains(booking.day, today)
-        && listing.status.is_none_or(|status| status == booking.status)
+        && listing.status.contains(booking.status)
         && matches(
             &listing.query,
             &[name, booking.details.title(), booking.details.note()],
