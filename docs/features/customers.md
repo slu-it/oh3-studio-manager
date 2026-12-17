@@ -45,10 +45,11 @@ can still be edited; but a deleted customer gets nothing upcoming again (ADR 001
     error "Diese E-Mail-Adresse hat schon %{name}"/"%{name} already has this email address" under the field; Save is
     disabled.
   - **Similar customers** (`oh3_core::similar`: the same name ignoring case, or the same digits in the phone): a warning
-    box in the look of the entry sheet's overlap box, "Ähnliche Kunden:"/"Similar customers:", a line each with name and
-    phone, at most three and "+N weitere"/"+N more"; Save works. The name and the phone count each when it is valid
-    itself, so the box stays while another field is wrong. When editing, only if a valid name or phone differs from the
-    stored one.
+    box in the look of the entry sheet's overlap box, "Ähnliche Kunden:"/"Similar customers:", a line each with the
+    name, then the email and the phone, each with its icon (`contact.rs`; a screen reader hears "Anna Weber, E-Mail …,
+    Telefon …"), at most three and "+N weitere"/"+N more"; Save works. The name and the phone count each when it is
+    valid itself, so the box stays while another field is wrong. When editing, only if a valid name or phone differs
+    from the stored one.
   - **Save:** an edit without a change (the cleaned data equal the stored) closes without a command. Any other Save sends
     `SaveCustomer`; the sheet stays open and locked until the worker's answer (`SaveState`, ADR 0008): success closes it, a
     failure shows "Der Kunde konnte nicht gespeichert werden."/"The customer could not be saved." with the technical text
@@ -81,11 +82,12 @@ highlights "Kunden". Top to bottom:
 - **Header:** the name; "Neue Buchung"/"New booking" (the booking sheet for this customer, on today), "Bearbeiten"/"Edit" (the
   customer sheet) and "Löschen"/"Delete" (the delete dialog above). Beside the name if it keeps 200 pt; else in the row of the way
   back; else, in the smallest window, in a row of their own under the name, from the left (Tab goes in the order seen).
-- **Facts:** email and phone in one row that wraps, as the facts of a booking, each with a copy button right after it ("E-Mail kopieren"/"Copy
-  email", "Telefon kopieren"/"Copy phone"; the text goes to the system clipboard); the pair is one block, which goes to the next
-  row as a whole, and a text longer than the row is cut; empty ones are left out. Then the notes, up to five lines high, then they scroll
-  (`pages/note.rs`, shared with the booking's page). Each pair has an id of its own, made from the customer, so the keyboard focus
-  stays on a copy button when the other fact comes or goes.
+- **Facts:** email and phone in one row that wraps, as the facts of a booking, each with its icon in the weak colour
+  before it (a screen reader hears "E-Mail anna@…", "Telefon …", not the icon) and a copy button right after it ("E-Mail
+  kopieren"/"Copy email", "Telefon kopieren"/"Copy phone"; the text goes to the system clipboard); the pair is one
+  block, which goes to the next row as a whole, and a text longer than the row is cut; empty ones are left out. Then the
+  notes, up to five lines high, then they scroll (`pages/note.rs`, shared with the booking's page). Each pair has an id
+  of its own, made from the customer, so the keyboard focus stays on a copy button when the other fact comes or goes.
 - **Segments** "Buchungen (3) | Termine (2)"/"Bookings (3) | Entries (2)" (`widgets/segmented.rs`) and one table filling the rest of
   the window, at least three whole rows high (the page scrolls where that does not fit; a control of the table that gets the
   focus brings the table into the page's view, by `Outcome::gained_focus`). Bookings is the first segment, also when empty.
@@ -111,11 +113,12 @@ nothing of entries and bookings.
   "Kunde wählen"/"Choose customer", and "–" for an id the app cannot name. Accessible name "Kunde, …"/"Customer, …".
 - **List:** a popup as wide as the button. The search field has the focus; below it "Kein Kunde"/"No customer" (only where
   allowed, whatever is searched for), then the customers found, searched and ordered as in the table by name (`customer_rows.rs`,
-  deleted ones never): the name and below it, small and weak, the phone, else the email. At most six rows of 44 pt, the rest
-  scrolls; only the rows in view are drawn. Last, below the scrolling part, "Neuer Kunde …"/"New customer …", with a search
-  text "„%{query}“ als neuen Kunden anlegen …"/"Add "%{query}" as a new customer …". No customer found: "Keine Treffer"/"No
-  matches", without a search text "Noch keine Kunden"/"No customers yet". The list keeps the height it opened with while the
-  user types, so nothing moves under the fingers.
+  deleted ones never): the name and below it, small and weak, the email, then the phone, each with its icon
+  (`contact.rs`; the row says "Anna Weber, E-Mail …, Telefon …"), the one that exists if only one does. At most six rows
+  of 44 pt, the rest scrolls; only the rows in view are drawn. Last, below the scrolling part, "Neuer Kunde …"/"New
+  customer …", with a search text "„%{query}“ als neuen Kunden anlegen …"/"Add "%{query}" as a new customer …". No
+  customer found: "Keine Treffer"/"No matches", without a search text "Noch keine Kunden"/"No customers yet". The list
+  keeps the height it opened with while the user types, so nothing moves under the fingers.
 - **Keys:** ↓ and ↑ move the highlight over all rows, the one that adds a customer last (they stop at the ends; from nowhere
   ↓ takes the first row), Enter takes the highlighted row and does nothing without one. Once something is typed the first
   customer found is highlighted, and without a match the row that adds one. The highlight stays with its customer when the

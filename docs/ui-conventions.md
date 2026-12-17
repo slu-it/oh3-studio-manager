@@ -20,6 +20,9 @@
   entry sheet a click opens, or the day's cell (44 pt or more) in the month view.
 - Icons come from egui-phosphor (Regular). Every icon-only button gets a translated accessible name; a custom widget
   reports role, label and selected state with `Response::widget_info`.
+- An email or a phone number without a label of its own carries its icon in front (`contact.rs`, the one place for the
+  icons); a screen reader hears the field's name instead ("E-Mail anna@…", "Telefon …"). Where the icon is painted, not
+  a label, it has no node.
 - Pages start with `pages::header` (title left, actions right; `pages::header_with` for something beside the title). A record's
   page has `pages::back_button` above it, its buttons are `pages::action` (icon and text), and a name that leads to another
   record is a `widgets/link.rs`. Where such a page scrolls, everything that takes the focus calls `style::keep_focus_in_view`.
