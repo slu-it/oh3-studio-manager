@@ -35,7 +35,7 @@
   title with the status, Edit and Delete, its data, its entries and the day view.
   Customers: "Kunden"/"Customers" with "Neuer Kunde"/"New customer" (the search field and the table, `customers.md`).
   A customer (`Page::Customer`, "The customer's page" in `customers.md`): the way back ("‹ Kunden"/"‹ Customers"), the name with
-  New booking, Edit and Delete, the contact data and notes, and under them the bookings and the standalone entries. Studio
+  New booking, Edit and Delete, the contact data and notes, and under them the bookings and the entries (their own and their bookings'). Studio
   detail: the studio's name, after a dot in its colour, then the studio's calendar (`calendar.md`); both calendars share
   their date; each keeps its own mode and zoom.
   Configuration: "Einstellungen"/"Configuration" (its tab control switches between the tabs, `configuration.md`).

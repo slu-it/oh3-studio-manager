@@ -19,16 +19,24 @@ can still be edited; but a deleted customer gets nothing upcoming again (ADR 001
   case) or in the phone. There a word of nothing but digits and `+ - / ( )` compares by its digits, at least three, however
   either is grouped; such words next to each other may be one number ("+49 170 11"). So "Anna 0170" finds Anna by her name
   and her phone. Archived customers never appear.
-- **Table** (`widgets/table.rs`, `ui-conventions.md`): columns Name (rank 0), E-Mail/Email (1), Telefon/Phone (2), all
-  sortable, starting with Name ascending. Order: `oh3_core::sort_key` of the column's text (case and umlauts ignored),
-  then the id (also when descending); customers with no value in the column come last in both directions. A pencil
+- **Table** (`widgets/table.rs`, `ui-conventions.md`): columns Name (rank 0), E-Mail/Email (1), Telefon/Phone (2) and
+  Buchungen/Bookings (3, so the first to go in a narrow window), all sortable, starting with Name ascending. Order of
+  the text columns: `oh3_core::sort_key` of the column's text (case and umlauts ignored), then the id (also when
+  descending); customers with no value in the column come last in both directions. A pencil
   ("%{name} bearbeiten"/"Edit %{name}") and a trash ("%{name} löschen"/"Delete %{name}") per row; the pencil opens the edit
   sheet, a click on the row the customer's page. Empty: "Noch keine Kunden"/"No customers yet", with a search text "Keine Treffer"/"No
   matches". The row key is the `CustomerId`, so a press and the keyboard focus stay with their customer when rows move;
   the table's listing value is the search text, so a new search starts at the top.
+- **Buchungen/Bookings column:** the number of the customer's bookings that are neither cancelled nor archived
+  (`Directory::bookings()` holds no archived ones; the others count when their status `occupies()`); `0` for none. Fixed
+  width, as wide as the title with its caret (more than three digits); the table widget has no right alignment, so the
+  number stands under the start of the title. Sorted by the number, the fewest first (a second click: the most first),
+  equal numbers by name (`sort_key`, ascending in both directions), then id. The picker uses the same cache and has no such
+  column.
 - **Rows are computed once per change:** `customer_rows.rs` has the pure function `visible_rows` (filter and order)
   and `RowCache`, which works the rows out again only when the customer list (`Directory::customers_generation`), the
-  search text or the sort changed, not every frame.
+  bookings list (`Directory::bookings_generation`, for the counts, worked out once per refresh as a map), the search text
+  or the sort changed, not every frame.
 - **State:** search text, sort and (by the table's id) scroll position survive switching pages, not a restart
   (`CustomersState` in `OH3App`).
 - **Keys**, while no sheet, dialog or popup is open: Cmd/Ctrl+N opens the new-customer sheet, Cmd/Ctrl+F focuses the
@@ -95,8 +103,12 @@ highlights "Kunden". Top to bottom:
   - **Bookings:** the Bookings page's table without the Customer column (the title then is never dropped, so it shows in the smallest window), the same code (`pages::bookings::{columns, cell,
     labels}`, rows by `Listing` with the customer, all periods): newest day first, sortable; a click opens the booking's page, the
     pencil and the trash work as there. The number is that of all the customer's bookings. Empty: "Noch keine Buchungen".
-  - **Entries:** the customer's standalone entries (not those of their bookings): date, time, studio, type, title, newest first,
-    not sortable; no pencil or trash. A click opens the Overview's day view on that date (Day mode), with the entry's studio
+  - **Entries:** the customer's standalone entries and the entries of their bookings that are neither cancelled nor archived,
+    past and upcoming alike (a cancelled or archived booking's are not listed, nor another customer's): status, date, time,
+    studio, type, title, newest first, not sortable; no pencil or trash. The status column comes first, an icon alone as on
+    the bookings table (glyph, the status name for screen readers and on hover, same title "Status") for an entry of a booking,
+    empty for a standalone one. The title is the entry's, else its booking's (the calendar block's rule without the
+    customer's name: the page is theirs). A click opens the Overview's day view on that date (Day mode), with the entry's studio
     shown again if the filter hides it, and the entry's sheet. They come
     from the worker's `CustomerEntries` (ADR 0008), not from the lists the calendars use. While they are not known (the answer is
     still to come, or reading failed) the segment has no number ("Termine") and the table says "Die Termine sind noch nicht

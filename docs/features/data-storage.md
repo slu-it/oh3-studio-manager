@@ -108,9 +108,11 @@ Where the studio's data lives and how the app opens it. Decision and reasons: AD
       nothing. `delete_entry` still deletes it.
     - `entries_of_booking(id)` returns a booking's entries whatever its status, none for an archived one. The counts and
       the deletes take every row, those of cancelled and archived bookings included.
-    - `entries_of_customer(id)` returns the customer's standalone entries (`customer_id = id`, so those of their bookings
-      are not among them) by start then id, also for an archived customer; it searches `entries_by_customer` and sorts the
-      few rows found (a test pins the query plan).
+    - `entries_of_customer(id)` returns the customer's standalone entries (`customer_id = id`) and those of their
+      bookings that are neither archived nor cancelled (`booking_id IN (SELECT id FROM bookings WHERE customer_id = id AND
+      archived_at IS NULL AND status <> 'cancelled')`) by start then id, also for an archived customer; it searches
+      `entries_by_customer` and, for the bookings, `bookings_by_customer` and `entries_by_booking` (SQLite's multi-index
+      OR), and sorts the rows found (a test pins the query plan).
   - No reference has an `ON DELETE` (or `ON UPDATE`) action, on purpose. Migrations run inside one transaction with
     `foreign_keys` ON, and dropping a table deletes its rows first: a `CASCADE` would delete every entry, a `SET NULL`
     untype them, as soon as a later migration rebuilds `studios`, `entry_types`, `customers` or `bookings` (e.g. to

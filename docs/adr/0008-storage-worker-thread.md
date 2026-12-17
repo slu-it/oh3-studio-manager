@@ -170,7 +170,7 @@ so sending every list after every command, as the first amendment did, would rea
   with the entries of its summary moved to its day, as storage moves them. If the list cannot be read after the save, the app would go on with the old
   booking, and a status picked then, which sends all its data, would take the edit back.
 - The watched customer (2026-12-17): `Watch.customer` names the customer whose page is open, and every page but the customer's
-  clears it (`calendar_shown` sets it from the open page). Their standalone entries come in an event of their own,
+  clears it (`calendar_shown` sets it from the open page). Their entries and those of their live bookings come in an event of their own,
   `CustomerEntries(customer, list)`, by start then id (`entries_of_customer`): `Entries` holds the watched ranges only, and
   the customer's entries may lie anywhere. A new watch is answered with it only when the customer differs from the last one's
   (none any more: nothing), and it is sent again with the `Entries` list, that is after every command that names `Entries`
