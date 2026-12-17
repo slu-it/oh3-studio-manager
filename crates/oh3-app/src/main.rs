@@ -18,6 +18,7 @@ mod style;
 #[cfg(test)]
 mod test_support;
 mod theme;
+mod type_patterns;
 mod widgets;
 
 use rust_i18n::t;

@@ -251,7 +251,7 @@ fn a_striped_type_paints_stripes_on_its_chip_and_a_plain_one_does_not() {
             .entries(vec![entry(1, 1, TODAY, "10:00", "12:00", "Closed", Some(kind))])
             .harness("de");
         let blue = fill(StudioColor::Blue, dark(&harness));
-        let stripe = crate::calendar::block::stripe_color(blue, contrast_mark(blue));
+        let stripe = crate::type_patterns::stripe_color(blue, contrast_mark(blue));
         let chip = rect_of(&harness, Role::Button, &format!("Closed, 10:00–12:00, A, {name}"));
         let clips: Vec<Rect> = harness
             .output()
@@ -269,7 +269,7 @@ fn a_striped_type_paints_stripes_on_its_chip_and_a_plain_one_does_not() {
 
     let (chip, clips) = striped(2, "Blockiert");
     assert_ne!(clips, []);
-    let inside = crate::calendar::block::stripe_clip(chip, BLOCK_CORNER, STRIPE_WIDTH);
+    let inside = crate::type_patterns::stripe_clip(chip, BLOCK_CORNER, STRIPE_WIDTH);
     for clip in clips {
         assert!(inside.contains_rect(clip), "{clip:?} outside {inside:?}");
     }

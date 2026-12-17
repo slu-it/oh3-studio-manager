@@ -3,9 +3,10 @@
 
 use super::drag::point;
 use super::*;
-use crate::calendar::block::{Look, TEXT_PADDING, stripe_color};
+use crate::calendar::block::{Look, TEXT_PADDING};
 use crate::style::STRIPE_WIDTH;
 use crate::test_support::{booked, customer, filled_rects, press_and_move, shapes};
+use crate::type_patterns::stripe_color;
 use crate::{booking_status, studio_colors};
 use egui::Stroke;
 use oh3_core::TypePattern;

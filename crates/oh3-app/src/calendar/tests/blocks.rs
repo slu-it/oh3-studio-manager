@@ -392,7 +392,7 @@ fn a_type_with_a_pattern_paints_stripes_clipped_inside_the_rounded_block(#[case]
     let harness = fixture.harness("de");
     let rect = block(&harness, "Closed, 10:00–12:00, A, Blockiert");
     let blue = fill(StudioColor::Blue, dark(&harness));
-    let stripe = block::stripe_color(blue, contrast_mark(blue));
+    let stripe = crate::type_patterns::stripe_color(blue, contrast_mark(blue));
 
     let clips: Vec<Rect> = harness
         .output()
@@ -407,7 +407,7 @@ fn a_type_with_a_pattern_paints_stripes_clipped_inside_the_rounded_block(#[case]
         .collect();
 
     assert!(clips.len() > 3, "{clips:?}");
-    let inside = block::stripe_clip(rect, BLOCK_CORNER, STRIPE_WIDTH);
+    let inside = crate::type_patterns::stripe_clip(rect, BLOCK_CORNER, STRIPE_WIDTH);
     for clip in clips {
         assert!(inside.contains_rect(clip), "{clip:?} outside {inside:?}");
     }
