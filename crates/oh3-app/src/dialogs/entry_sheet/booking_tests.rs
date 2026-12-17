@@ -165,17 +165,18 @@ fn the_list_has_no_booking_then_a_new_one_in_the_accent_colour_and_the_days_book
     }
 }
 
+// The booking's item names its customer and people already: the customer field is not there at all.
 #[rstest]
-#[case::with_people("de", ANNAS, 5, "Anna Weber · 4 Personen", FIXED)]
+#[case::with_people("de", ANNAS, 5, "Anna Weber", FIXED)]
 #[case::without("de", WEDDING, 6, "Berta Klein", FIXED)]
 #[case::in_english(
     "en",
     "Confirmed, Anna Weber, 4 people",
     5,
-    "Anna Weber · 4 people",
+    "Anna Weber",
     "The day belongs to the booking. Change it there."
 )]
-fn a_picked_booking_locks_the_date_and_gives_its_customer_and_people_as_plain_text(
+fn a_picked_booking_locks_the_date_and_leaves_out_the_customer_field(
     #[case] locale: &str,
     #[case] item: &str,
     #[case] n: u128,
@@ -203,9 +204,15 @@ fn a_picked_booking_locks_the_date_and_gives_its_customer_and_people_as_plain_te
         hint.top() >= button.rect().bottom() && hint.top() < button.rect().bottom() + MIN_TOUCH,
         "{hint:?} not under the date"
     );
-    let above = harness.get_by_role_and_label(Role::Label, field).rect();
-    let text = harness.get_by_role_and_label(Role::Label, customer).rect();
-    assert!(above.bottom() <= text.top() && text.top() < above.bottom() + MIN_TOUCH);
+    assert!(
+        harness.query_by_role_and_label(Role::Label, field).is_none(),
+        "the customer field's label is still there"
+    );
+    assert!(
+        harness.query_by_label_contains(&format!("{customer} · ")).is_none()
+            && harness.query_by_role_and_label(Role::Label, customer).is_none(),
+        "the customer is still shown on their own"
+    );
     assert!(
         harness.query_by_label_contains(&format!("{field}, ")).is_none(),
         "the picker is still there"
@@ -294,7 +301,7 @@ fn a_booking_the_app_does_not_know_shows_as_unknown_and_stays_with_the_entry() {
     let mut harness = edit(in_booking(99));
 
     assert_eq!(combo_value(&harness, "Buchung"), "–");
-    harness.get_by_role_and_label(Role::Label, "–");
+    assert!(harness.query_by_role_and_label(Role::Label, "Kunde").is_none());
     assert!(date_is_locked(&harness));
     type_into(&mut harness, "Titel", " neu");
     click_button(&mut harness, "Speichern");

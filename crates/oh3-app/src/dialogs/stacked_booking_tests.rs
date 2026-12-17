@@ -206,7 +206,8 @@ fn a_saved_booking_is_selected_in_the_entry_sheet_also_when_its_list_never_comes
 
     assert!(!booking_sheet_is_open(&harness), "still open");
     assert_eq!(booking_shown(&harness), "Bestätigt, Hochzeit, Anna, 4 Personen");
-    assert!(has_text(&harness, "Anna · 4 Personen"));
+    // The booking's item names customer and people; the customer field is gone.
+    assert!(harness.query_by_role_and_label(Role::Label, "Kunde").is_none());
     assert!(focused_combo(&harness), "{:?}", focused(&harness));
     let day = harness.get_by_role_and_label(Role::Button, DAY_BUTTON);
     assert!(day.accesskit_node().is_disabled());

@@ -179,15 +179,16 @@ fn in_a_short_window_the_focus_brings_the_field_into_view(#[case] role: Role, #[
     assert!(top(&harness) >= heading, "{} above {heading}", top(&harness));
 }
 
+// Under the booking comes the customer, or, of an entry in a booking, which has no customer field, the title.
 #[rstest]
-#[case::without_the_button(own(1))]
-#[case::with_the_button(in_booking(5))]
-fn the_customer_follows_the_booking_at_the_distance_of_any_two_fields(#[case] link: EntryLink) {
+#[case::without_the_button(own(1), "Kunde")]
+#[case::with_the_button(in_booking(5), "Titel")]
+fn the_next_field_follows_the_booking_at_the_distance_of_any_two_fields(#[case] link: EntryLink, #[case] next: &str) {
     let harness = edit(link);
     let gap = |above: &str, below: &str| {
         let above = harness.get_by_role_and_label(Role::ComboBox, above).rect();
         harness.get_by_role_and_label(Role::Label, below).rect().top() - above.bottom()
     };
 
-    assert_eq!(gap("Buchung", "Kunde"), gap("Beginn", "Buchung"));
+    assert_eq!(gap("Buchung", next), gap("Beginn", "Buchung"));
 }

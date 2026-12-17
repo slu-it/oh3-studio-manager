@@ -194,8 +194,9 @@ Buchung …"/"New booking …" in the accent colour, and the bookings of the dra
 the app's list. The list always opens at its top, so a new booking is in view on a busy day too. A booking shows its
 status icon, its title if it has one, its customer, and its people if known ("Familienshooting, Meier, 4 Personen"), cut
 with "…" at the end in the field and in the list; a screen reader says the status first and the whole text. The booking the entry is in is listed also when it is cancelled.
-- **In a booking** the customer is plain text with the people ("Meier · 4 Personen"; "–" while the app does not know the
-  booking) and the date is locked: its button is disabled, with "Der Tag gehört zur Buchung. Er lässt sich dort
+- **In a booking** the sheet has no customer field: the booking's item above names the customer and the people ("–"
+  while the app does not know the booking), and the error of a deleted customer stands under the booking. The date is
+  locked: its button is disabled, with "Der Tag gehört zur Buchung. Er lässt sich dort
   ändern."/"The day belongs to the booking. Change it there." under it.
 - **"Ohne Buchung"** frees the date and makes the booking's customer the entry's own. A deleted customer is kept only if the
   stored entry was for them already, itself or through its booking (storage refuses any other, ADR 0014); else nobody. Kept

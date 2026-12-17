@@ -8,6 +8,7 @@ use crate::store::SavedId;
 use crate::test_support::{click_button, customer_id, press};
 use egui::accesskit::Role;
 use egui_kittest::Harness;
+use egui_kittest::kittest::Queryable;
 use oh3_core::EntryLink;
 
 const ADD_CUSTOMER: &str = "Neuer Kunde …";
@@ -53,7 +54,10 @@ fn three_sheets_save_one_after_the_other_each_for_the_one_below_also_when_no_lis
     answer(&mut harness, 4, Ok(SAVED));
     assert!(!booking_sheet_is_open(&harness) && entry_sheet_is_open(&harness));
     assert_eq!(booking_shown(&harness), "Bestätigt, Clara Neu");
-    assert!(has_text(&harness, "Clara Neu"), "the booking's customer");
+    assert!(
+        harness.query_by_role_and_label(Role::Label, "Kunde").is_none(),
+        "the booking's item names the customer; the field is gone"
+    );
 
     text_field(&harness, "Titel").focus();
     harness.run();

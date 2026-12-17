@@ -139,11 +139,12 @@ fn a_deleted_customer_stays_with_the_entry_but_cannot_be_picked_again() {
     assert!(harness.query_by_label_contains("Carla").is_none());
 }
 
+// The booking's item names its customer: the sheet has no customer field, neither a picker nor the name to read.
 #[rstest]
 #[case::known("de", 5, "Kunde", "Anna Weber")]
 #[case::of_a_deleted_customer("en", 6, "Customer", "Carla Alt (deleted)")]
 #[case::not_known("de", 9, "Kunde", "–")]
-fn an_entry_of_a_booking_shows_the_bookings_customer_as_plain_text_and_keeps_its_booking(
+fn an_entry_of_a_booking_has_no_customer_field_and_keeps_its_booking(
     #[case] locale: &str,
     #[case] n: u128,
     #[case] label: &str,
@@ -152,13 +153,13 @@ fn an_entry_of_a_booking_shows_the_bookings_customer_as_plain_text_and_keeps_its
     let link = EntryLink::Booking(booking_id(n));
     let mut harness = sheet(locale, |dialogs| dialogs.open_edit_entry(&linked(link)));
 
-    let (above, text) = (
-        harness.get_by_role_and_label(Role::Label, label).rect(),
-        harness.get_by_role_and_label(Role::Label, name).rect(),
+    assert!(
+        harness.query_by_role_and_label(Role::Label, label).is_none(),
+        "the field's label"
     );
     assert!(
-        above.bottom() <= text.top() && text.top() < above.bottom() + MIN_TOUCH,
-        "{above:?} {text:?}"
+        harness.query_by_role_and_label(Role::Label, name).is_none(),
+        "the name on its own"
     );
     let picker = harness
         .query_all_by_role(Role::Button)

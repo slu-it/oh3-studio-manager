@@ -10,6 +10,7 @@ use super::flow_tests::{is_open, sent, titled};
 use super::tests::*;
 use super::*;
 use crate::app::directory::Directory;
+use crate::style::MIN_TOUCH;
 use crate::test_support::{booked, click_button, press, save_is_disabled};
 use egui::accesskit::Role;
 use egui_kittest::Harness;
@@ -169,11 +170,14 @@ fn an_entry_put_into_an_upcoming_booking_of_a_deleted_customer_is_refused_until_
 ) {
     pick(&mut harness, "Buchung", "Abgeschlossen, Carla Alt (gelöscht), 1 Person");
 
+    // With the customer field left out, the error stands under the booking, which names the deleted customer.
     let error = harness.get_by_label(ERROR).rect();
-    let customer = harness
-        .get_by_role_and_label(Role::Label, "Carla Alt (gelöscht) · 1 Person")
-        .rect();
-    assert!(customer.bottom() <= error.top(), "{customer:?} {error:?}");
+    let booking = harness.get_by_role_and_label(Role::ComboBox, "Buchung").rect();
+    assert!(
+        booking.bottom() <= error.top() && error.top() < booking.bottom() + MIN_TOUCH,
+        "{booking:?} {error:?}"
+    );
+    assert!(harness.query_by_role_and_label(Role::Label, "Kunde").is_none());
     assert!(save_is_disabled(&harness));
 
     pick(&mut harness, "Buchung", "Ohne Buchung");

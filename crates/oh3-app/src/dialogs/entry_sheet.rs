@@ -54,7 +54,6 @@ use super::saving::{SaveState, WaitingSheet};
 use super::sheet::PADDING;
 use super::sheet_frame::{Answer, Contents, SheetFrame, Warning, WarningLine};
 use super::{Known, Step};
-use crate::booking_text::people;
 use crate::widgets::customer_picker::{Choice, CustomerPicker};
 
 /// The narrowest sheet, in points, with the studio and the type side by side.
@@ -425,27 +424,15 @@ impl Form {
         common::error_line(ui, errors.time.filter(|_| shown).map(fields::time_error));
     }
 
-    /// Who the entry is for: picked here, or, of an entry that is part of a booking, the booking's customer and how many
-    /// people come, to read. Under it the error of a deleted customer.
+    /// Who the entry is for, picked here; of an entry that is part of a booking nothing, as the booking's item names its
+    /// customer and people already. Under it, or under the booking, the error of a deleted customer.
     fn customer(&mut self, ui: &mut Ui, known: &Known<'_>, ids: &Ids) {
-        ui.label(t!("customer.field"));
-        match self.draft.link {
-            EntryLink::Standalone(customer) => {
-                match self.customer.show(ui, ids.customer, customer, false, known.directory) {
-                    Some(Choice::Picked(customer)) => self.draft.link = EntryLink::Standalone(customer),
-                    Some(Choice::New(name)) => self.new_customer = Some(name),
-                    None => {}
-                }
-            }
-            EntryLink::Booking(id) => {
-                let text = self.known_booking(id, known.directory).map(|booking| {
-                    let name = self.customer.name(booking.customer, known.directory);
-                    match booking.details.people() {
-                        Some(count) => format!("{name} · {}", people(count)),
-                        None => name,
-                    }
-                });
-                ui.label(text.unwrap_or_else(|| t!("customer.unknown").into_owned()));
+        if let EntryLink::Standalone(customer) = self.draft.link {
+            ui.label(t!("customer.field"));
+            match self.customer.show(ui, ids.customer, customer, false, known.directory) {
+                Some(Choice::Picked(customer)) => self.draft.link = EntryLink::Standalone(customer),
+                Some(Choice::New(name)) => self.new_customer = Some(name),
+                None => {}
             }
         }
         common::error_line(
