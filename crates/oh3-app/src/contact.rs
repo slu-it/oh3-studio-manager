@@ -57,7 +57,7 @@ pub(crate) fn line(details: &CustomerDetails) -> Line {
     in_order(details, [Kind::Email, Kind::Phone])
 }
 
-/// As [`line`], but the phone number first: where a customer is shown because of their phone, as in the
+/// As [`line()`], but the phone number first: where a customer is shown because of their phone, as in the
 /// similar-customers warning, a long email cut at the edge must not take the phone with it.
 pub(crate) fn phone_first(details: &CustomerDetails) -> Line {
     in_order(details, [Kind::Phone, Kind::Email])
