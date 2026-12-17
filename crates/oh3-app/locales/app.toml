@@ -257,7 +257,7 @@ delete_cancelled_many = { de = "Auch die %{count} Termine der Buchung werden gel
 [booking.status]
 requested = { de = "Angefragt", en = "Requested" }
 confirmed = { de = "Bestätigt", en = "Confirmed" }
-paid = { de = "Bezahlt", en = "Paid" }
+editing = { de = "Nachbearbeitung", en = "Editing" }
 done = { de = "Abgeschlossen", en = "Done" }
 cancelled = { de = "Storniert", en = "Cancelled" }
 
@@ -265,7 +265,7 @@ cancelled = { de = "Storniert", en = "Cancelled" }
 [booking.has_status]
 requested = { de = "Buchung angefragt", en = "booking requested" }
 confirmed = { de = "Buchung bestätigt", en = "booking confirmed" }
-paid = { de = "Buchung bezahlt", en = "booking paid" }
+editing = { de = "Buchung in Nachbearbeitung", en = "booking in editing" }
 done = { de = "Buchung abgeschlossen", en = "booking done" }
 cancelled = { de = "Buchung storniert", en = "booking cancelled" }
 

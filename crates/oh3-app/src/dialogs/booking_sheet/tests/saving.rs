@@ -19,7 +19,7 @@ fn the_edit_sheet_is_titled_edit_booking_in_english() {
 }
 
 #[rstest]
-#[case::dropdown(Role::ComboBox, "Status", "Bezahlt")]
+#[case::dropdown(Role::ComboBox, "Status", "Nachbearbeitung")]
 #[case::month_picker(Role::Button, "Datum, Montag, 14. Dezember 2026", "Nächster Monat")]
 fn a_popup_open_when_save_is_pressed_is_closed_and_takes_no_pick(
     #[case] role: Role,

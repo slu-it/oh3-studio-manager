@@ -6,8 +6,8 @@ use egui::accesskit::{Role, Toggled};
 use egui::{Event, Key, Modifiers, pos2, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable};
-use egui_phosphor::regular::{CALENDAR_CHECK, CHECK, CURRENCY_EUR, PROHIBIT, QUESTION};
-use oh3_core::BookingStatus::{self, Cancelled, Done, Paid, Requested};
+use egui_phosphor::regular::{CALENDAR_CHECK, CHECK, MAGIC_WAND, PROHIBIT, QUESTION};
+use oh3_core::BookingStatus::{self, Cancelled, Done, Editing, Requested};
 use rstest::rstest;
 
 /// What the test filter holds and what it reported.
@@ -50,8 +50,14 @@ fn harness(locale: &str, selected: StatusSet) -> Harness<'static, Fixture> {
 }
 
 /// The default filter's accessible name.
-const FOUR: &str = "Status: Angefragt, Bestätigt, Bezahlt, Abgeschlossen";
-const NAMES: [&str; 5] = ["Angefragt", "Bestätigt", "Bezahlt", "Abgeschlossen", "Storniert"];
+const FOUR: &str = "Status: Angefragt, Bestätigt, Nachbearbeitung, Abgeschlossen";
+const NAMES: [&str; 5] = [
+    "Angefragt",
+    "Bestätigt",
+    "Nachbearbeitung",
+    "Abgeschlossen",
+    "Storniert",
+];
 /// Right of the open list, above the text field.
 const OUTSIDE: egui::Pos2 = pos2(380.0, 100.0);
 
@@ -139,10 +145,10 @@ fn painted(harness: &Harness<'static, Fixture>) -> String {
 #[rstest]
 #[case::all("de", StatusSet::ALL, &["Alle Status"])]
 #[case::all_in_english("en", StatusSet::ALL, &["All statuses"])]
-#[case::one("de", StatusSet::of(&[Paid]), &[CURRENCY_EUR, "Bezahlt"])]
+#[case::one("de", StatusSet::of(&[Editing]), &[MAGIC_WAND, "Nachbearbeitung"])]
 #[case::one_in_english("en", StatusSet::of(&[Cancelled]), &[PROHIBIT, "Cancelled"])]
 #[case::two("de", StatusSet::of(&[Cancelled, Requested]), &[QUESTION, PROHIBIT])]
-#[case::four("de", StatusSet::default_filter(), &[QUESTION, CALENDAR_CHECK, CURRENCY_EUR, CHECK])]
+#[case::four("de", StatusSet::default_filter(), &[QUESTION, CALENDAR_CHECK, MAGIC_WAND, CHECK])]
 #[case::none("de", StatusSet::NONE, &["Kein Status"])]
 #[case::none_in_english("en", StatusSet::NONE, &["No status"])]
 fn the_button_shows_all_statuses_one_with_its_name_several_as_icons_alone_or_no_status(
@@ -160,15 +166,15 @@ fn the_button_shows_all_statuses_one_with_its_name_several_as_icons_alone_or_no_
     "de",
     StatusSet::default_filter(),
     FOUR,
-    "Angefragt, Bestätigt, Bezahlt, Abgeschlossen"
+    "Angefragt, Bestätigt, Nachbearbeitung, Abgeschlossen"
 )]
 #[case::four_in_english(
     "en",
     StatusSet::default_filter(),
-    "Status: Requested, Confirmed, Paid, Done",
-    "Requested, Confirmed, Paid, Done"
+    "Status: Requested, Confirmed, Editing, Done",
+    "Requested, Confirmed, Editing, Done"
 )]
-#[case::one("de", StatusSet::of(&[Paid]), "Status: Bezahlt", "Bezahlt")]
+#[case::one("de", StatusSet::of(&[Editing]), "Status: Nachbearbeitung", "Nachbearbeitung")]
 #[case::all("de", StatusSet::ALL, "Alle Status", "Alle Status")]
 #[case::all_in_english("en", StatusSet::ALL, "All statuses", "All statuses")]
 #[case::none("de", StatusSet::NONE, "Kein Status", "Kein Status")]
@@ -195,7 +201,7 @@ fn hovering_the_button_shows_the_ticked_names() {
     harness.hover_at(button.center());
     harness.run_steps(8); // a tooltip waits until the pointer rests
 
-    let tooltip = "Angefragt, Bestätigt, Bezahlt, Abgeschlossen";
+    let tooltip = "Angefragt, Bestätigt, Nachbearbeitung, Abgeschlossen";
     assert!(
         painted(&harness).contains(&tooltip.replace(' ', "")),
         "{}",
@@ -342,7 +348,7 @@ fn space_on_a_focused_checkbox_ticks_it_keeps_the_list_open_and_the_focus_on_it(
     hold(&mut harness, Key::Space);
     assert!(harness.state().changed, "reported in the frame of the key");
     assert!(is_open(&harness), "open in the frame of the key");
-    assert_eq!(harness.state().selected, StatusSet::of(&[Requested, Paid, Done]));
+    assert_eq!(harness.state().selected, StatusSet::of(&[Requested, Editing, Done]));
     release(&mut harness, Key::Space);
     assert!(is_open(&harness), "still open");
 

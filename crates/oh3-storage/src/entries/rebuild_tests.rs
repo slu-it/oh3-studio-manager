@@ -61,7 +61,7 @@ const REBUILD_CUSTOMERS: &str = "
 /// A future rebuild of `bookings` that allows one more status (ADR 0014), without the rule's first statement.
 const REBUILD_BOOKINGS: &str = "
     CREATE TABLE bookings_copy AS
-        SELECT id, customer_id, day, people, title, note, status, archived_at FROM bookings;
+        SELECT id, customer_id, day, people, title, note, status, archived_at, paid FROM bookings;
     DROP TABLE bookings;
     CREATE TABLE bookings (
         id BLOB PRIMARY KEY NOT NULL CHECK (typeof(id) = 'blob' AND length(id) = 16),
@@ -70,11 +70,12 @@ const REBUILD_BOOKINGS: &str = "
         people INTEGER CHECK (people IS NULL OR (typeof(people) = 'integer' AND people BETWEEN 1 AND 999)),
         title TEXT NOT NULL DEFAULT '',
         note TEXT NOT NULL DEFAULT '',
-        status TEXT NOT NULL CHECK (status IN ('requested','confirmed','paid','done','cancelled','invoiced')),
-        archived_at INTEGER CHECK (archived_at IS NULL OR typeof(archived_at) = 'integer')
+        status TEXT NOT NULL CHECK (status IN ('requested','confirmed','editing','done','cancelled','invoiced')),
+        archived_at INTEGER CHECK (archived_at IS NULL OR typeof(archived_at) = 'integer'),
+        paid INTEGER NOT NULL DEFAULT 0 CHECK (paid IN (0, 1))
     ) WITHOUT ROWID;
-    INSERT INTO bookings (id, customer_id, day, people, title, note, status, archived_at)
-        SELECT id, customer_id, day, people, title, note, status, archived_at FROM bookings_copy;
+    INSERT INTO bookings (id, customer_id, day, people, title, note, status, archived_at, paid)
+        SELECT id, customer_id, day, people, title, note, status, archived_at, paid FROM bookings_copy;
     CREATE INDEX bookings_by_customer ON bookings (customer_id);
     CREATE INDEX bookings_by_day ON bookings (day);
     DROP TABLE bookings_copy;";
@@ -105,7 +106,8 @@ fn database_with_linked_entries(tmp: &tempfile::TempDir) -> (Database, Vec<Calen
 /// The customers and bookings as stored, each row as one text.
 fn customers_and_bookings(db: &Database) -> Vec<String> {
     let sql = "SELECT hex(id) || name || email || phone || notes FROM customers
-        UNION ALL SELECT hex(id) || hex(customer_id) || day || people || title || note || status FROM bookings";
+        UNION ALL SELECT hex(id) || hex(customer_id) || day || people || title || note || status || paid
+            FROM bookings";
     let mut stmt = db.connection().prepare(sql).unwrap();
     let rows = stmt.query_map([], |row| row.get(0)).unwrap();
     rows.collect::<Result<_, _>>().unwrap()

@@ -30,7 +30,7 @@ fn an_id_reads_as_the_hyphenated_uuid() {
 fn the_status_keys_are_in_the_usual_order() {
     let keys: Vec<&str> = BookingStatus::ALL.iter().map(|status| status.key()).collect();
 
-    assert_eq!(keys, ["requested", "confirmed", "paid", "done", "cancelled"]);
+    assert_eq!(keys, ["requested", "confirmed", "editing", "done", "cancelled"]);
 }
 
 #[test]
@@ -41,10 +41,12 @@ fn every_status_is_found_again_by_its_key() {
 }
 
 #[rstest]
-#[case::capitalised("Paid")]
+#[case::capitalised("Editing")]
+// Migration 6 turned every stored `paid` into `confirmed` with the paid flag set (ADR 0016).
+#[case::removed("paid")]
 #[case::empty("")]
 #[case::unknown("deleted")]
-#[case::leading_space(" paid")]
+#[case::leading_space(" editing")]
 fn other_texts_are_no_status_key(#[case] key: &str) {
     assert_eq!(BookingStatus::from_key(key), None);
 }
@@ -167,7 +169,7 @@ fn draft(customer: Option<CustomerId>, text: RawBooking) -> BookingDraft {
     BookingDraft {
         customer,
         day: date(2026, 6, 1),
-        status: BookingStatus::Paid,
+        status: BookingStatus::Editing,
         text,
     }
 }
@@ -181,7 +183,7 @@ fn a_valid_draft_becomes_a_booking_with_the_cleaned_texts() {
         Ok(NewBooking {
             customer: customer(),
             day: date(2026, 6, 1),
-            status: BookingStatus::Paid,
+            status: BookingStatus::Editing,
             details: BookingInfo {
                 title: "Hochzeit".to_owned(),
                 note: String::new(),
@@ -219,7 +221,7 @@ fn a_draft_of_a_booking_holds_all_its_values(#[case] people: &str, #[case] text:
         id: BookingId(Uuid::from_u128(9)),
         customer: customer(),
         day: date(2026, 6, 1),
-        status: BookingStatus::Paid,
+        status: BookingStatus::Editing,
         details: BookingInfo::parse(&raw("Hochzeit", "a\nb", people)).unwrap(),
     };
 

@@ -188,7 +188,7 @@ fn a_new_list_shows_in_the_rows_although_search_and_sort_stayed() {
     assert_eq!((rows, cache.computed()), (vec![0, 1], 2));
 }
 
-/// Anna (2) with a confirmed, a paid and a cancelled booking, Bert (3) with one done, Cleo (1) with none: the ids run
+/// Anna (2) with a confirmed, an editing and a cancelled booking, Bert (3) with one done, Cleo (1) with none: the ids run
 /// against the names.
 fn with_bookings() -> Directory {
     Directory::of(
@@ -199,7 +199,7 @@ fn with_bookings() -> Directory {
         ],
         vec![
             booked(1, 2, date(2026, 12, 18), BookingStatus::Confirmed, "", ""),
-            booked(2, 2, date(2026, 12, 19), BookingStatus::Paid, "", ""),
+            booked(2, 2, date(2026, 12, 19), BookingStatus::Editing, "", ""),
             booked(3, 2, date(2026, 12, 20), BookingStatus::Cancelled, "", ""),
             booked(4, 3, date(2026, 12, 21), BookingStatus::Done, "", ""),
         ],

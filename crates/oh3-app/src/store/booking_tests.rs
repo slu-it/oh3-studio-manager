@@ -149,14 +149,14 @@ fn a_new_booking_is_answered_with_its_id_then_bookings_and_entries_are_sent() {
     let received = answers(
         &store,
         &signals,
-        save(None, new_booking(fixture.customer, BookingStatus::Paid)),
+        save(None, new_booking(fixture.customer, BookingStatus::Editing)),
     );
 
     assert_eq!(
         outline(&received),
         [
             "saved",
-            "bookings: Confirmed with 1, Paid with 0",
+            "bookings: Confirmed with 1, Editing with 0",
             "entries: Teil, Allein, Morgen"
         ]
     );
@@ -207,7 +207,7 @@ fn a_refused_booking_is_a_failed_answer_and_no_failure_for_the_banner() {
     let received = answers(
         &store,
         &signals,
-        save(Some(fixture.booking), new_booking(nobody, BookingStatus::Paid)),
+        save(Some(fixture.booking), new_booking(nobody, BookingStatus::Editing)),
     );
 
     let error = StorageError::CustomerNotFound { id: nobody };

@@ -44,7 +44,7 @@ fn no_customer_is_an_error_only_once_the_user_tried_to_save_or_picked() {
 fn picking_a_status_or_a_day_does_not_show_the_missing_customer() {
     let mut harness = new_sheet("de");
 
-    pick_status(&mut harness, "Bezahlt");
+    pick_status(&mut harness, "Nachbearbeitung");
     assert!(!has(&harness, NO_CUSTOMER), "after the status");
     pick_day(
         &mut harness,
@@ -242,7 +242,7 @@ fn an_active_upcoming_booking_may_not_be_saved_with_a_deleted_customer_and_the_e
 
 #[rstest]
 #[case::requested(BookingStatus::Requested, "Angefragt")]
-#[case::paid(BookingStatus::Paid, "Bezahlt")]
+#[case::editing(BookingStatus::Editing, "Nachbearbeitung")]
 #[case::done(BookingStatus::Done, "Abgeschlossen")]
 fn every_status_but_cancelled_makes_an_upcoming_booking_active(#[case] status: BookingStatus, #[case] name: &str) {
     let mut harness = edit_sheet(&dora_on(date(2026, 12, 20), BookingStatus::Cancelled));
@@ -276,7 +276,7 @@ fn a_booking_that_was_active_and_upcoming_with_a_deleted_customer_may_stay_so() 
 
     // It leaves the state and returns to it: that is what it was.
     pick_status(&mut harness, "Storniert");
-    pick_status(&mut harness, "Bezahlt");
+    pick_status(&mut harness, "Nachbearbeitung");
     pick_day(
         &mut harness,
         "Datum, Sonntag, 20. Dezember 2026",

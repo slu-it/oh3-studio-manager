@@ -319,7 +319,7 @@ impl Look {
         let (opacity, dashed) = match status {
             Some(BookingStatus::Requested) => (REQUESTED_OPACITY, false),
             Some(BookingStatus::Cancelled) => (CANCELLED_OPACITY, true),
-            Some(BookingStatus::Confirmed | BookingStatus::Paid | BookingStatus::Done) | None => {
+            Some(BookingStatus::Confirmed | BookingStatus::Editing | BookingStatus::Done) | None => {
                 let mark = contrast_mark(full);
                 return Look {
                     fill: full,

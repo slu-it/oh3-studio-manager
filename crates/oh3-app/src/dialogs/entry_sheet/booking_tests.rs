@@ -54,7 +54,7 @@ pub(super) fn bookings() -> Vec<BookingSummary> {
         booked(6, 2, DAY, BookingStatus::Requested, "Hochzeit", ""),
         booked(7, 1, DAY, BookingStatus::Cancelled, "", ""),
         booked(8, 3, DAY, BookingStatus::Done, "", "1"),
-        booked(9, 2, TUESDAY, BookingStatus::Paid, "", ""),
+        booked(9, 2, TUESDAY, BookingStatus::Editing, "", ""),
     ]
 }
 
@@ -269,7 +269,7 @@ fn another_date_lists_the_bookings_of_that_day() {
     click_button(&mut harness, MONDAY_BUTTON);
     click_button(&mut harness, "Dienstag, 15. Dezember 2026");
 
-    pick(&mut harness, "Buchung", "Bezahlt, Berta Klein");
+    pick(&mut harness, "Buchung", "Nachbearbeitung, Berta Klein");
     click_button(&mut harness, "Speichern");
 
     let expected = EntryDraft {
@@ -311,9 +311,9 @@ fn a_booking_the_app_does_not_know_shows_as_unknown_and_stays_with_the_entry() {
 /// A title longer than the dropdown is wide.
 const LONG: &str = "Hochzeit mit hundert Gästen aus aller Welt und einer Band im Garten hinter dem Haus";
 
-/// The sheet of an entry in booking 5, which has the title [`LONG`], 4 people and the status paid.
+/// The sheet of an entry in booking 5, which has the title [`LONG`], 4 people and the status editing.
 fn with_a_long_title(harness: &mut Harness<'static, Fixture>) {
-    let long = booked(5, 1, DAY, BookingStatus::Paid, LONG, "4");
+    let long = booked(5, 1, DAY, BookingStatus::Editing, LONG, "4");
     harness.state_mut().directory.replace_bookings(vec![long]);
     harness.run_steps(4);
 }
@@ -339,11 +339,11 @@ fn a_long_title_is_cut_at_its_end_in_the_field_and_in_the_list_and_keeps_its_ico
     let row = harness.get_by_role_and_label(Role::TextInput, "Titel").rect();
     assert_eq!((field.x_range(), field.height()), (row.x_range(), MIN_TOUCH));
     let whole = format!("{LONG}, Anna Weber, 4 Personen");
-    assert_eq!(combo_value(&harness, "Buchung"), format!("Bezahlt, {whole}"));
+    assert_eq!(combo_value(&harness, "Buchung"), format!("Nachbearbeitung, {whole}"));
 
     point_at(&mut harness, Role::ComboBox, "Buchung");
 
-    let icons = drawn(&harness, booking_status::glyph(BookingStatus::Paid));
+    let icons = drawn(&harness, booking_status::glyph(BookingStatus::Editing));
     let texts = drawn(&harness, &whole);
     assert_eq!((icons.len(), texts.len()), (2, 2), "the field's and the list's");
     for ((icon, icon_cut, _), (text, cut, left)) in icons.iter().zip(&texts) {
@@ -368,7 +368,7 @@ fn whole_items(harness: &Harness<'static, Fixture>, start: &str) -> usize {
 #[test]
 fn a_long_list_shows_six_items_and_opens_with_the_new_booking_in_view_however_it_was_left() {
     let mut harness = new(EntryLink::Standalone(None));
-    let many = (10..22).map(|n| booked(n, 1, DAY, BookingStatus::Paid, &format!("Nr. {n}"), ""));
+    let many = (10..22).map(|n| booked(n, 1, DAY, BookingStatus::Editing, &format!("Nr. {n}"), ""));
     harness.state_mut().directory.replace_bookings(many.collect());
     harness.run();
 

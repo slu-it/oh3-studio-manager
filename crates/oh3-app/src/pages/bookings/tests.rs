@@ -11,7 +11,7 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable};
 use jiff::Timestamp;
 use jiff::civil::date;
-use oh3_core::BookingStatus::{Cancelled, Confirmed, Done, Paid, Requested};
+use oh3_core::BookingStatus::{Cancelled, Confirmed, Done, Editing, Requested};
 use oh3_core::{BookingSummary, Customer};
 
 mod columns;
@@ -31,7 +31,7 @@ pub(super) fn noon() -> Timestamp {
 pub(super) const HOCHZEIT: &str =
     "Bestätigt, Mi., 16.12.2026, Anna Weber, Hochzeit, 4, Studio 1 10:00–12:00, Studio 2 14:00–15:00";
 pub(super) const ANGEFRAGT: &str = "Angefragt, So., 20.12.2026, Bert Braun, Noch keine Termine";
-pub(super) const WEIHNACHT: &str = "Bezahlt, Do., 24.12.2026, Bert Braun, Weihnacht, 12, Studio 1 09:00–10:00";
+pub(super) const WEIHNACHT: &str = "Nachbearbeitung, Do., 24.12.2026, Bert Braun, Weihnacht, 12, Studio 1 09:00–10:00";
 pub(super) const PORTRAETS: &str = "Abgeschlossen, Do., 10.12.2026, Anna Weber, Porträts, 2, Noch keine Termine";
 pub(super) const ALT: &str = "Storniert, Sa., 5.12.2026, Dora Gone (gelöscht), Alt, Noch keine Termine";
 /// The five rows' names in the order of their ids.
@@ -57,7 +57,7 @@ pub(super) fn bookings() -> Vec<BookingSummary> {
         booked(2, 2, date(2026, 12, 20), Requested, "", ""),
         booked(3, 1, date(2026, 12, 10), Done, "Porträts", "2"),
         booked(4, 3, date(2026, 12, 5), Cancelled, "Alt", ""),
-        with_entry(booked(5, 2, date(2026, 12, 24), Paid, "Weihnacht", "12"), 1, 9, 10),
+        with_entry(booked(5, 2, date(2026, 12, 24), Editing, "Weihnacht", "12"), 1, 9, 10),
     ]
 }
 
@@ -150,7 +150,7 @@ pub(super) fn heading_and_actions(harness: &Harness<'static, OH3App>) -> (String
 }
 
 /// The status filter's accessible name at the start: every status but Cancelled.
-pub(super) const FOUR: &str = "Status: Angefragt, Bestätigt, Bezahlt, Abgeschlossen";
+pub(super) const FOUR: &str = "Status: Angefragt, Bestätigt, Nachbearbeitung, Abgeschlossen";
 
 /// Ticks or unticks `status` in the status filter and closes its list with Escape.
 pub(super) fn toggle_status(harness: &mut Harness<'static, OH3App>, status: &str) {

@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::store::{Failure, FailureKind, SaveId, SavedId};
-use oh3_core::BookingStatus::{Done, Paid};
+use oh3_core::BookingStatus::{Done, Editing};
 use oh3_core::NewBooking;
 
 const BANNER: &str = "Die Änderung konnte nicht gespeichert werden.";
@@ -129,10 +129,10 @@ fn a_title_without_a_space_leaves_the_status_and_the_actions_their_room() {
 fn a_status_picked_is_saved_at_once_with_nothing_else_changed_and_shown() {
     let (mut harness, worker) = page(full());
 
-    pick(&mut harness, "Bezahlt");
+    pick(&mut harness, "Nachbearbeitung");
 
-    assert_eq!(worker.commands(), [save_of(1, &full(), Paid)]);
-    assert_eq!(status(&harness), "Bezahlt");
+    assert_eq!(worker.commands(), [save_of(1, &full(), Editing)]);
+    assert_eq!(status(&harness), "Nachbearbeitung");
     assert!(!harness.state_mut().dialogs_mut().is_open());
 }
 
@@ -145,14 +145,14 @@ fn the_table_has_the_status_picked_before_the_worker_answers() {
     // The bookings page's filter: confirmed alone.
     harness.get_by_role(Role::ComboBox).click();
     harness.run();
-    for other in ["Angefragt", "Bezahlt", "Abgeschlossen"] {
+    for other in ["Angefragt", "Nachbearbeitung", "Abgeschlossen"] {
         harness.get_by_role_and_label(Role::CheckBox, other).click();
         harness.run();
     }
     crate::test_support::press(&mut harness, egui::Key::Escape);
     click(&mut harness, row);
 
-    pick(&mut harness, "Bezahlt");
+    pick(&mut harness, "Nachbearbeitung");
     click(&mut harness, "Zurück zu Buchungen");
 
     assert!(has_text(&harness, "Keine Treffer"), "still found as confirmed");
@@ -196,7 +196,7 @@ fn the_status_it_has_picked_again_sends_nothing() {
 #[test]
 fn a_refused_status_shows_in_the_banner_and_the_old_one_again_also_without_a_list() {
     let (mut harness, worker) = page(full());
-    pick(&mut harness, "Bezahlt");
+    pick(&mut harness, "Nachbearbeitung");
 
     worker.emit(StoreEvent::Saved(SaveId(1), Err(failure())));
     harness.run();
@@ -209,12 +209,12 @@ fn a_refused_status_shows_in_the_banner_and_the_old_one_again_also_without_a_lis
 #[test]
 fn a_saved_status_stays_until_its_list_comes_and_shows_no_banner() {
     let (mut harness, worker) = page(full());
-    pick(&mut harness, "Bezahlt");
+    pick(&mut harness, "Nachbearbeitung");
 
     worker.emit(StoreEvent::Saved(SaveId(1), Ok(SavedId::Booking(booking_id(1)))));
     harness.run();
 
-    assert_eq!(status(&harness), "Bezahlt");
+    assert_eq!(status(&harness), "Nachbearbeitung");
     assert!(!has_text(&harness, BANNER));
     // Confirmed: what the list says next counts.
     worker.emit(StoreEvent::Bookings(vec![with_status(full(), Done)]));
@@ -225,7 +225,7 @@ fn a_saved_status_stays_until_its_list_comes_and_shows_no_banner() {
 /// The second status is picked before the worker has answered the first.
 #[rstest]
 #[case::both_saved(true, true, "Abgeschlossen")]
-#[case::the_second_refused(true, false, "Bezahlt")]
+#[case::the_second_refused(true, false, "Nachbearbeitung")]
 #[case::the_first_refused(false, true, "Abgeschlossen")]
 #[case::both_refused(false, false, "Bestätigt")]
 fn of_two_quick_changes_the_last_one_saved_shows(#[case] first: bool, #[case] second: bool, #[case] expected: &str) {
@@ -238,14 +238,14 @@ fn of_two_quick_changes_the_last_one_saved_shows(#[case] first: bool, #[case] se
         };
         StoreEvent::Saved(SaveId(save), result)
     };
-    pick(&mut harness, "Bezahlt");
+    pick(&mut harness, "Nachbearbeitung");
     pick(&mut harness, "Abgeschlossen");
-    let sent = [save_of(1, &full(), Paid), save_of(2, &full(), Done)];
+    let sent = [save_of(1, &full(), Editing), save_of(2, &full(), Done)];
     assert_eq!(worker.commands(), sent);
 
     worker.emit(answer(1, first));
     if first {
-        worker.emit(StoreEvent::Bookings(vec![with_status(full(), Paid)]));
+        worker.emit(StoreEvent::Bookings(vec![with_status(full(), Editing)]));
     }
     harness.run();
     assert_eq!(
@@ -265,7 +265,7 @@ fn a_gone_worker_takes_the_status_back() {
     let (mut harness, worker) = page(full());
     drop(worker);
 
-    pick(&mut harness, "Bezahlt");
+    pick(&mut harness, "Nachbearbeitung");
 
     assert_eq!(status(&harness), "Bestätigt");
     assert!(has_text(&harness, BANNER));
@@ -274,8 +274,8 @@ fn a_gone_worker_takes_the_status_back() {
 #[test]
 fn a_worker_that_ends_before_its_answer_takes_the_status_back() {
     let (mut harness, worker) = page(full());
-    pick(&mut harness, "Bezahlt");
-    assert_eq!(status(&harness), "Bezahlt", "setup");
+    pick(&mut harness, "Nachbearbeitung");
+    assert_eq!(status(&harness), "Nachbearbeitung", "setup");
 
     drop(worker);
     // Only the frame the app asks for by itself while it waits sees it.
@@ -293,11 +293,11 @@ const DELETED: &str = "Dieser Kunde ist gelöscht. Bitte einen anderen wählen."
 fn a_cancelled_booking_of_a_deleted_customer_opens_its_sheet_with_the_status_and_the_error() {
     let (mut harness, worker) = page(booked(1, 3, FRIDAY, Cancelled, "Hochzeit", ""));
 
-    pick(&mut harness, "Bezahlt");
+    pick(&mut harness, "Nachbearbeitung");
 
     assert!(has_text(&harness, SHEET) && has_text(&harness, DELETED));
     let field = harness.get_by_role_and_label(Role::ComboBox, "Status").value();
-    assert_eq!(field.as_deref(), Some("Bezahlt"));
+    assert_eq!(field.as_deref(), Some("Nachbearbeitung"));
     let saves = worker.commands();
     assert!(
         !saves
@@ -310,8 +310,8 @@ fn a_cancelled_booking_of_a_deleted_customer_opens_its_sheet_with_the_status_and
 }
 
 #[rstest]
-#[case::active_with_them_already(FRIDAY, Confirmed, "Bezahlt", Paid)]
-#[case::of_the_past(date(2026, 12, 15), Cancelled, "Bezahlt", Paid)]
+#[case::active_with_them_already(FRIDAY, Confirmed, "Nachbearbeitung", Editing)]
+#[case::of_the_past(date(2026, 12, 15), Cancelled, "Nachbearbeitung", Editing)]
 #[case::cancelled_now(FRIDAY, Confirmed, "Storniert", Cancelled)]
 fn other_changes_of_a_booking_of_a_deleted_customer_are_saved(
     #[case] day: Date,
@@ -451,9 +451,9 @@ fn a_status_picked_after_an_edit_keeps_the_edit_also_when_the_list_could_not_be_
     worker.emit(load_failed());
     harness.run();
     assert!(has_text(&harness, "Ohne Nebel") && has_text(&harness, "Samstag, 19. Dezember 2026"));
-    pick(&mut harness, "Bezahlt");
+    pick(&mut harness, "Nachbearbeitung");
 
-    assert_eq!(saves(&worker), [save_of(2, &edited, Paid)]);
+    assert_eq!(saves(&worker), [save_of(2, &edited, Editing)]);
 }
 
 /// The worker answers in the order of the saves, so the status is answered before the edit that was made after it.
@@ -462,14 +462,14 @@ fn a_status_picked_after_an_edit_keeps_the_edit_also_when_the_list_could_not_be_
 #[case::refused(false)]
 fn an_edit_made_while_a_status_waits_is_kept_with_the_status_the_sheet_had(#[case] status_saved: bool) {
     let (mut harness, worker) = page(full());
-    pick(&mut harness, "Bezahlt");
+    pick(&mut harness, "Nachbearbeitung");
     click(&mut harness, "Bearbeiten");
     retype(&mut harness, NOTE, "Notiz", "Ohne Nebel");
     click(&mut harness, "Speichern");
-    let edited = with_status(with_note(full(), "Ohne Nebel"), Paid);
+    let edited = with_status(with_note(full(), "Ohne Nebel"), Editing);
     assert_eq!(
         saves(&worker),
-        [save_of(1, &full(), Paid), save_of(2, &edited, Paid)],
+        [save_of(1, &full(), Editing), save_of(2, &edited, Editing)],
         "setup"
     );
 
@@ -485,7 +485,7 @@ fn an_edit_made_while_a_status_waits_is_kept_with_the_status_the_sheet_had(#[cas
         harness.run();
     }
 
-    assert_eq!(status(&harness), "Bezahlt");
+    assert_eq!(status(&harness), "Nachbearbeitung");
     pick(&mut harness, "Abgeschlossen");
     assert_eq!(saves(&worker), [save_of(3, &edited, Done)]);
 }

@@ -153,6 +153,31 @@ pub(crate) const MIGRATIONS: &[&str] = &[
         CHECK (pattern IN ('plain', 'stripes', 'reverse_stripes', 'dots', 'wide_stripes'));
     UPDATE entry_types SET pattern = 'stripes' WHERE striped = 1;
     ALTER TABLE entry_types DROP COLUMN striped;",
+    // 6: a booking's payment is a flag of its own, and the status `paid` gives way to `editing` (ADR 0016). A new
+    // CHECK needs a rebuild of `bookings`, which entries reference: by the rebuild rule above. A paid booking becomes
+    // a confirmed one with `paid` set, every other keeps its status and is not paid; archived ones too.
+    "PRAGMA defer_foreign_keys = ON;
+    CREATE TABLE bookings_copy AS
+        SELECT id, customer_id, day, people, title, note, status, archived_at FROM bookings;
+    DROP TABLE bookings;
+    CREATE TABLE bookings (
+        id BLOB PRIMARY KEY NOT NULL CHECK (typeof(id) = 'blob' AND length(id) = 16),
+        customer_id BLOB NOT NULL REFERENCES customers (id),
+        day TEXT NOT NULL CHECK (date(day) IS day),
+        people INTEGER CHECK (people IS NULL OR (typeof(people) = 'integer' AND people BETWEEN 1 AND 999)),
+        title TEXT NOT NULL DEFAULT '',
+        note TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL CHECK (status IN ('requested','confirmed','editing','done','cancelled')),
+        archived_at INTEGER CHECK (archived_at IS NULL OR typeof(archived_at) = 'integer'),
+        paid INTEGER NOT NULL DEFAULT 0 CHECK (paid IN (0, 1))
+    ) WITHOUT ROWID;
+    INSERT INTO bookings (id, customer_id, day, people, title, note, status, archived_at, paid)
+        SELECT id, customer_id, day, people, title, note,
+            CASE status WHEN 'paid' THEN 'confirmed' ELSE status END, archived_at, status = 'paid'
+        FROM bookings_copy;
+    CREATE INDEX bookings_by_customer ON bookings (customer_id);
+    CREATE INDEX bookings_by_day ON bookings (day);
+    DROP TABLE bookings_copy;",
 ];
 
 /// The schema version this app knows: the number of migrations.
@@ -220,6 +245,9 @@ mod version_4_tests;
 
 #[cfg(test)]
 mod version_5_tests;
+
+#[cfg(test)]
+mod version_6_tests;
 
 #[cfg(test)]
 mod tests {

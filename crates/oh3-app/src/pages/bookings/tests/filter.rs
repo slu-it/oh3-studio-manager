@@ -34,9 +34,9 @@ fn the_filter_keeps_the_ticked_statuses_and_none_ticked_lists_none() {
         toggle_status(&mut harness, status);
     }
     assert_eq!(rows(&harness), [WEIHNACHT]);
-    assert_eq!(combos(&harness), ["Status: Bezahlt"]);
+    assert_eq!(combos(&harness), ["Status: Nachbearbeitung"]);
 
-    toggle_status(&mut harness, "Bezahlt");
+    toggle_status(&mut harness, "Nachbearbeitung");
     assert_eq!(rows(&harness), Vec::<String>::new());
     assert_eq!(combos(&harness), ["Kein Status"]);
 }
@@ -94,17 +94,21 @@ fn the_period_the_status_and_the_search_combine() {
     for status in ["Angefragt", "Bestätigt", "Abgeschlossen"] {
         toggle_status(&mut harness, status);
     }
-    assert_eq!(rows(&harness), [WEIHNACHT], "upcoming and paid");
+    assert_eq!(rows(&harness), [WEIHNACHT], "upcoming and editing");
 
     click(&mut harness, "Vergangen");
-    assert_eq!(rows(&harness), Vec::<String>::new(), "past and paid");
+    assert_eq!(rows(&harness), Vec::<String>::new(), "past and editing");
     assert!(has_text(&harness, "Keine Treffer"));
 
     click(&mut harness, "Alle");
     type_in_search(&mut harness, "bert");
-    assert_eq!(rows(&harness), [WEIHNACHT], "all, paid, bert");
+    assert_eq!(rows(&harness), [WEIHNACHT], "all, editing, bert");
     toggle_status(&mut harness, "Angefragt");
-    assert_eq!(rows(&harness), [ANGEFRAGT, WEIHNACHT], "all, requested and paid, bert");
+    assert_eq!(
+        rows(&harness),
+        [ANGEFRAGT, WEIHNACHT],
+        "all, requested and editing, bert"
+    );
 }
 
 #[test]
@@ -182,14 +186,14 @@ fn an_empty_table_says_why_by_period_search_and_status() {
     assert_eq!(say(&harness), ["Noch keine Buchungen"], "all");
     type_in_search(&mut harness, "x");
     assert_eq!(say(&harness), ["Keine Treffer"], "a search");
-    for status in ["Angefragt", "Bestätigt", "Bezahlt", "Abgeschlossen"] {
+    for status in ["Angefragt", "Bestätigt", "Nachbearbeitung", "Abgeschlossen"] {
         toggle_status(&mut harness, status);
     }
     assert_eq!(say(&harness), ["Kein Status gewählt"], "no status, with a search too");
     harness.get_by_role(Role::TextInput).focus();
     press(&mut harness, egui::Key::Escape);
     assert_eq!(say(&harness), ["Kein Status gewählt"], "no status");
-    toggle_status(&mut harness, "Bezahlt");
+    toggle_status(&mut harness, "Nachbearbeitung");
     assert_eq!(say(&harness), ["Keine Treffer"], "one status");
     for status in ["Angefragt", "Bestätigt", "Abgeschlossen"] {
         toggle_status(&mut harness, status);
@@ -209,7 +213,7 @@ fn the_empty_texts_are_english_in_english() {
     assert!(has_text(&harness, "No bookings yet"));
     type_in_search(&mut harness, "x");
     assert!(has_text(&harness, "No matches"));
-    for status in ["Requested", "Confirmed", "Paid", "Done"] {
+    for status in ["Requested", "Confirmed", "Editing", "Done"] {
         toggle_status(&mut harness, status);
     }
     assert!(has_text(&harness, "No status selected"));

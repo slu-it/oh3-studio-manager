@@ -41,8 +41,8 @@ fn directory() -> Directory {
     Directory::of(
         vec![customer(1, "Anna", "", ""), carla],
         vec![
-            booked(5, 1, day, BookingStatus::Paid, "", "2"),
-            booked(6, 3, day, BookingStatus::Paid, "", ""),
+            booked(5, 1, day, BookingStatus::Editing, "", "2"),
+            booked(6, 3, day, BookingStatus::Editing, "", ""),
         ],
     )
 }
@@ -262,7 +262,10 @@ fn without_its_list_the_new_booking_can_be_left_and_picked_again() {
 #[rstest]
 fn a_booking_sheet_left_without_saving_changes_nothing_below_and_gives_the_focus_back(
     #[values(true, false)] escape: bool,
-    #[values((own(1), "Ohne Buchung"), (in_booking(5), "Bezahlt, Anna, 2 Personen"))] (link, shown): (EntryLink, &str),
+    #[values((own(1), "Ohne Buchung"), (in_booking(5), "Nachbearbeitung, Anna, 2 Personen"))] (link, shown): (
+        EntryLink,
+        &str,
+    ),
 ) {
     let mut harness = stacked(link);
     type_in_last(&mut harness, "Titel", "Hochzeit");
@@ -415,7 +418,7 @@ fn after_an_escape_held_on_the_booking_sheet_enter_opens_the_list_and_does_not_s
 #[rstest]
 #[case::a_new_one(|dialogs: &mut Dialogs| dialogs.open_new_booking(jiff::civil::date(2026, 12, 14)))]
 #[case::an_edit(|dialogs: &mut Dialogs| {
-    let summary = booked(5, 1, jiff::civil::date(2026, 12, 14), BookingStatus::Paid, "", "2");
+    let summary = booked(5, 1, jiff::civil::date(2026, 12, 14), BookingStatus::Editing, "", "2");
     dialogs.open_edit_booking(&summary);
 })]
 fn a_booking_sheet_that_no_entry_asked_for_hands_its_booking_to_none_and_has_a_free_day(

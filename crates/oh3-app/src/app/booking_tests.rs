@@ -141,7 +141,7 @@ fn every_customer_list_from_the_store_is_a_new_generation_even_when_equal() {
 
 #[test]
 fn bookings_from_the_store_replace_the_list_and_are_found_by_id() {
-    use BookingStatus::{Cancelled, Confirmed, Paid};
+    use BookingStatus::{Cancelled, Confirmed, Editing};
     let (mut harness, worker) = app();
     worker.emit(StoreEvent::Bookings(vec![booking(1, Confirmed), booking(2, Confirmed)]));
     harness.run();
@@ -150,13 +150,13 @@ fn bookings_from_the_store_replace_the_list_and_are_found_by_id() {
         Some(&booking(1, Confirmed))
     );
 
-    worker.emit(StoreEvent::Bookings(vec![booking(2, Paid), booking(3, Cancelled)]));
+    worker.emit(StoreEvent::Bookings(vec![booking(2, Editing), booking(3, Cancelled)]));
     harness.run();
 
     let directory = &harness.state().directory;
-    assert_eq!(directory.bookings(), [booking(2, Paid), booking(3, Cancelled)]);
+    assert_eq!(directory.bookings(), [booking(2, Editing), booking(3, Cancelled)]);
     assert_eq!(directory.booking(booking_id(1)), None, "no longer in the list");
-    assert_eq!(directory.booking(booking_id(2)), Some(&booking(2, Paid)));
+    assert_eq!(directory.booking(booking_id(2)), Some(&booking(2, Editing)));
     assert_eq!(directory.booking(booking_id(3)), Some(&booking(3, Cancelled)));
 }
 
@@ -167,7 +167,7 @@ fn a_booking_or_status_shown_before_its_list_is_a_generation_of_its_own_and_so_i
     let mut directory = Directory::of(Vec::new(), list());
     let mut generations = vec![directory.bookings_generation()];
 
-    directory.set_booking(booking(1, BookingStatus::Paid).booking);
+    directory.set_booking(booking(1, BookingStatus::Editing).booking);
     generations.push(directory.bookings_generation());
     directory.set_bookings(list());
     generations.push(directory.bookings_generation());
@@ -192,7 +192,7 @@ fn a_booking_changed_without_its_day_leaves_its_entries_times() {
     });
     let mut directory = Directory::of(Vec::new(), vec![summary.clone()]);
 
-    summary.booking.status = BookingStatus::Paid;
+    summary.booking.status = BookingStatus::Editing;
     directory.set_booking(summary.booking.clone());
 
     assert_eq!(directory.bookings(), [summary]);

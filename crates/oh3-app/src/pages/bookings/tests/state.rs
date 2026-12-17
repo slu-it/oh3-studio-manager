@@ -16,7 +16,7 @@ fn period_filter_search_and_order_survive_a_visit_to_another_page_not_a_restart(
     type_text(&mut harness, "o");
     let before = rows(&harness);
     assert_eq!(before, [ALT], "setup");
-    let filter = "Status: Angefragt, Bestätigt, Bezahlt, Storniert";
+    let filter = "Status: Angefragt, Bestätigt, Nachbearbeitung, Storniert";
     assert_eq!(combos(&harness), [filter], "setup");
 
     click_sidebar(&mut harness, "Studios");
@@ -59,7 +59,7 @@ fn the_rows_are_worked_out_again_only_for_a_new_list_period_filter_search_or_sor
 
     harness.get_by_role(Role::ComboBox).click();
     harness.run();
-    harness.get_by_role_and_label(Role::CheckBox, "Bezahlt").click();
+    harness.get_by_role_and_label(Role::CheckBox, "Nachbearbeitung").click();
     harness.run();
     assert_eq!(harness.state().bookings_state().computed(), 7, "a status");
 }

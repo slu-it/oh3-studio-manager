@@ -10,7 +10,7 @@ use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable};
 use jiff::civil::date;
-use oh3_core::BookingStatus::{Confirmed, Paid};
+use oh3_core::BookingStatus::{Confirmed, Editing};
 use oh3_core::{BookingInfo, BookingSummary, Customer, RawBooking};
 
 mod delete;
@@ -260,13 +260,19 @@ fn the_status_dropdown_lists_every_status_with_its_name_and_sets_the_status() {
     let mut harness = edit_sheet(&stored());
 
     open_status(&mut harness);
-    for name in ["Angefragt", "Bestätigt", "Bezahlt", "Abgeschlossen", "Storniert"] {
+    for name in [
+        "Angefragt",
+        "Bestätigt",
+        "Nachbearbeitung",
+        "Abgeschlossen",
+        "Storniert",
+    ] {
         harness.get_by_role_and_label(Role::Button, name);
     }
-    click_button(&mut harness, "Bezahlt");
+    click_button(&mut harness, "Nachbearbeitung");
     click_button(&mut harness, "Speichern");
 
-    assert_eq!(saved(&harness).map(|(_, _, booking)| booking.status), Some(Paid));
+    assert_eq!(saved(&harness).map(|(_, _, booking)| booking.status), Some(Editing));
 }
 
 #[test]

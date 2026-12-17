@@ -11,8 +11,8 @@ use crate::style::{MIN_TOUCH, keep_focus_in_view};
 /// statuses never scroll. The status filter's list of checkboxes has it too.
 pub(crate) const LIST_HEIGHT: f32 = 6.0 * (MIN_TOUCH + 8.0);
 
-/// Width of a dropdown that does not fill a sheet, and of the bookings page's status filter: "Abgeschlossen" with its icon
-/// and the arrow.
+/// Width of a dropdown that does not fill a sheet, and of the bookings page's status filter: the longest name,
+/// "Nachbearbeitung", with its icon and the arrow (about 214 pt; `every_status_fits_in_a_dropdown_of_the_fixed_width`).
 pub(crate) const WIDTH: f32 = 220.0;
 
 /// The dropdown with the id `id`, `width` wide, over `selected`. `label` is the label of the field, which names the

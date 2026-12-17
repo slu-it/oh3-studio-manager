@@ -68,9 +68,9 @@ fn booking(status: BookingStatus, day: Date) -> Booking {
 
 // The booking alone decides: its time says the opposite in each case.
 #[rstest]
-#[case::upcoming(Some(booking(BookingStatus::Paid, TODAY)), "2026-05-01", Some(ANNA))]
+#[case::upcoming(Some(booking(BookingStatus::Editing, TODAY)), "2026-05-01", Some(ANNA))]
 #[case::cancelled(Some(booking(BookingStatus::Cancelled, TODAY)), "2026-06-01", None)]
-#[case::past(Some(booking(BookingStatus::Paid, YESTERDAY)), "2026-06-01", None)]
+#[case::past(Some(booking(BookingStatus::Editing, YESTERDAY)), "2026-06-01", None)]
 #[case::unknown(None, "2026-06-01", None)]
 fn an_entry_of_a_booking_is_upcoming_for_its_customer_as_the_booking_is(
     #[case] booking: Option<Booking>,

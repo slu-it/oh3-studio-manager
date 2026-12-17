@@ -6,7 +6,7 @@ use rusqlite::types::Value;
 use rusqlite::{Connection, params};
 
 use super::version_4_tests::{id, rows};
-use super::{MIGRATIONS, current_version, migrate};
+use super::{MIGRATIONS, current_version, known_version, migrate};
 use crate::Database;
 use crate::database::DATABASE_FILE_NAME;
 
@@ -96,7 +96,7 @@ fn a_version_4_file_keeps_its_types_and_entries_and_its_striped_type_gets_stripe
         Ok(columns.to_vec())
     );
     assert_eq!(rows(conn, "PRAGMA foreign_key_check"), Ok(vec![]));
-    assert_eq!(current_version(conn, db.path()).unwrap(), 5);
+    assert_eq!(current_version(conn, db.path()).unwrap(), known_version(MIGRATIONS));
 }
 
 #[rstest]

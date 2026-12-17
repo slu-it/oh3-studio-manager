@@ -1,7 +1,7 @@
 //! How a booking's status looks: its icon and its name. The bookings page, the sheets and the calendar's blocks and chips
 //! use them (ADR 0014).
 
-use egui_phosphor::regular::{CALENDAR_CHECK, CHECK, CURRENCY_EUR, PROHIBIT, QUESTION};
+use egui_phosphor::regular::{CALENDAR_CHECK, CHECK, MAGIC_WAND, PROHIBIT, QUESTION};
 use oh3_core::BookingStatus;
 use rust_i18n::t;
 
@@ -10,7 +10,7 @@ pub(crate) fn glyph(status: BookingStatus) -> &'static str {
     match status {
         BookingStatus::Requested => QUESTION,
         BookingStatus::Confirmed => CALENDAR_CHECK,
-        BookingStatus::Paid => CURRENCY_EUR,
+        BookingStatus::Editing => MAGIC_WAND,
         BookingStatus::Done => CHECK,
         BookingStatus::Cancelled => PROHIBIT,
     }
@@ -21,7 +21,7 @@ pub(crate) fn name(status: BookingStatus) -> String {
     match status {
         BookingStatus::Requested => t!("booking.status.requested"),
         BookingStatus::Confirmed => t!("booking.status.confirmed"),
-        BookingStatus::Paid => t!("booking.status.paid"),
+        BookingStatus::Editing => t!("booking.status.editing"),
         BookingStatus::Done => t!("booking.status.done"),
         BookingStatus::Cancelled => t!("booking.status.cancelled"),
     }
@@ -33,7 +33,7 @@ pub(crate) fn of_booking(status: BookingStatus) -> String {
     match status {
         BookingStatus::Requested => t!("booking.has_status.requested"),
         BookingStatus::Confirmed => t!("booking.has_status.confirmed"),
-        BookingStatus::Paid => t!("booking.has_status.paid"),
+        BookingStatus::Editing => t!("booking.has_status.editing"),
         BookingStatus::Done => t!("booking.has_status.done"),
         BookingStatus::Cancelled => t!("booking.has_status.cancelled"),
     }
@@ -83,7 +83,7 @@ impl StatusSet {
     }
 }
 
-/// The statuses, `{Requested, Paid}`, not the bits.
+/// The statuses, `{Requested, Editing}`, not the bits.
 impl std::fmt::Debug for StatusSet {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_set().entries(self.iter()).finish()
@@ -95,7 +95,7 @@ fn bit(status: BookingStatus) -> u8 {
     match status {
         BookingStatus::Requested => 1,
         BookingStatus::Confirmed => 1 << 1,
-        BookingStatus::Paid => 1 << 2,
+        BookingStatus::Editing => 1 << 2,
         BookingStatus::Done => 1 << 3,
         BookingStatus::Cancelled => 1 << 4,
     }
@@ -109,7 +109,7 @@ mod tests {
     #[rstest]
     #[case::requested(BookingStatus::Requested, QUESTION)]
     #[case::confirmed(BookingStatus::Confirmed, CALENDAR_CHECK)]
-    #[case::paid(BookingStatus::Paid, CURRENCY_EUR)]
+    #[case::editing(BookingStatus::Editing, MAGIC_WAND)]
     #[case::done(BookingStatus::Done, CHECK)]
     #[case::cancelled(BookingStatus::Cancelled, PROHIBIT)]
     fn each_status_has_its_icon(#[case] status: BookingStatus, #[case] icon: &str) {
@@ -117,26 +117,26 @@ mod tests {
     }
 
     #[rstest]
+    #[case::requested(BookingStatus::Requested, "Buchung angefragt", "booking requested")]
+    #[case::confirmed(BookingStatus::Confirmed, "Buchung bestätigt", "booking confirmed")]
+    #[case::editing(BookingStatus::Editing, "Buchung in Nachbearbeitung", "booking in editing")]
+    #[case::done(BookingStatus::Done, "Buchung abgeschlossen", "booking done")]
+    #[case::cancelled(BookingStatus::Cancelled, "Buchung storniert", "booking cancelled")]
     fn an_entry_says_the_status_of_its_booking_in_both_languages(
-        #[values(
-            BookingStatus::Requested,
-            BookingStatus::Confirmed,
-            BookingStatus::Paid,
-            BookingStatus::Done,
-            BookingStatus::Cancelled
-        )]
-        status: BookingStatus,
+        #[case] status: BookingStatus,
+        #[case] de: &str,
+        #[case] en: &str,
     ) {
-        for (locale, booking) in [("de", "Buchung"), ("en", "booking")] {
-            rust_i18n::set_locale(locale);
-            assert_eq!(of_booking(status), format!("{booking} {}", name(status).to_lowercase()));
-        }
+        rust_i18n::set_locale("de");
+        assert_eq!(of_booking(status), de);
+        rust_i18n::set_locale("en");
+        assert_eq!(of_booking(status), en);
     }
 
     #[rstest]
     #[case::requested(BookingStatus::Requested, "Angefragt", "Requested")]
     #[case::confirmed(BookingStatus::Confirmed, "Bestätigt", "Confirmed")]
-    #[case::paid(BookingStatus::Paid, "Bezahlt", "Paid")]
+    #[case::editing(BookingStatus::Editing, "Nachbearbeitung", "Editing")]
     #[case::done(BookingStatus::Done, "Abgeschlossen", "Done")]
     #[case::cancelled(BookingStatus::Cancelled, "Storniert", "Cancelled")]
     fn each_status_has_its_name_in_both_languages(#[case] status: BookingStatus, #[case] de: &str, #[case] en: &str) {
@@ -152,7 +152,7 @@ mod tests {
         let expected = [
             BookingStatus::Requested,
             BookingStatus::Confirmed,
-            BookingStatus::Paid,
+            BookingStatus::Editing,
             BookingStatus::Done,
         ];
         assert_eq!(set.iter().collect::<Vec<_>>(), expected);
@@ -178,7 +178,7 @@ mod tests {
         #[values(
             BookingStatus::Requested,
             BookingStatus::Confirmed,
-            BookingStatus::Paid,
+            BookingStatus::Editing,
             BookingStatus::Done,
             BookingStatus::Cancelled
         )]
@@ -202,17 +202,25 @@ mod tests {
     fn a_set_debugs_as_its_statuses() {
         assert_eq!(
             format!("{:?}", StatusSet::default_filter()),
-            "{Requested, Confirmed, Paid, Done}"
+            "{Requested, Confirmed, Editing, Done}"
         );
         assert_eq!(format!("{:?}", StatusSet::NONE), "{}");
     }
 
     #[test]
     fn the_set_lists_its_statuses_in_the_enums_order_whatever_order_they_were_ticked_in() {
-        let set = StatusSet::of(&[BookingStatus::Cancelled, BookingStatus::Paid, BookingStatus::Requested]);
+        let set = StatusSet::of(&[
+            BookingStatus::Cancelled,
+            BookingStatus::Editing,
+            BookingStatus::Requested,
+        ]);
         assert_eq!(
             set.iter().collect::<Vec<_>>(),
-            [BookingStatus::Requested, BookingStatus::Paid, BookingStatus::Cancelled]
+            [
+                BookingStatus::Requested,
+                BookingStatus::Editing,
+                BookingStatus::Cancelled
+            ]
         );
         assert_eq!(set.iter().count(), 3);
     }

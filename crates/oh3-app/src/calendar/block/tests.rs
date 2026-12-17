@@ -162,7 +162,7 @@ fn every_other_entry_has_its_studios_full_colour_without_an_outline(
     #[values(
         None,
         Some(BookingStatus::Confirmed),
-        Some(BookingStatus::Paid),
+        Some(BookingStatus::Editing),
         Some(BookingStatus::Done)
     )]
     status: Option<BookingStatus>,
@@ -409,7 +409,7 @@ fn a_block_takes_the_small_icon_where_the_large_one_would_leave_its_title_dots()
             ("Wedding", TextStyle::Body),
             ("10:00–13:00", TextStyle::Small),
         ];
-        let large = icon_galley(ui, BookingStatus::Paid, BLOCK_ICON_SIZES[0]).size().x;
+        let large = icon_galley(ui, BookingStatus::Editing, BLOCK_ICON_SIZES[0]).size().x;
         let (kind, title) = (
             least_room(ui, lines[0].0, &lines[0].1),
             least_room(ui, lines[1].0, &lines[1].1),
@@ -417,7 +417,7 @@ fn a_block_takes_the_small_icon_where_the_large_one_would_leave_its_title_dots()
         // Just under what the title needs beside the large icon, and still enough for the type's line.
         let width = title + icon_room(large) - 0.5;
         setup = Some((kind < title, width));
-        chosen = block_icon(ui, BookingStatus::Paid, egui::vec2(width, 200.0), &lines)
+        chosen = block_icon(ui, BookingStatus::Editing, egui::vec2(width, 200.0), &lines)
             .map(|(icon, place)| (icon.size().y, place));
     });
     harness.run();

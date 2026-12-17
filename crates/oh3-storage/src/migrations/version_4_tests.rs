@@ -18,7 +18,7 @@ pub(super) fn id(n: u128) -> [u8; 16] {
 const CUSTOM_TYPE: u128 = 20;
 
 /// 2026-03-30 10:00 Berlin in Unix seconds.
-const TEN_O_CLOCK: i64 = 1_774_857_600;
+pub(super) const TEN_O_CLOCK: i64 = 1_774_857_600;
 
 /// A database file as the app of schema version 3 left it: two studios, the seed types and a striped one of the user's,
 /// three entries with every customer field filled, the last one without a type.

@@ -400,13 +400,13 @@ fn five_thousand_customers_draw_only_the_rows_in_view() {
     assert!(buttons < 80, "{buttons} buttons in the tree");
 }
 
-/// Anna's bookings: one confirmed, one paid and one cancelled; Bert's: one done.
+/// Anna's bookings: one confirmed, one in editing and one cancelled; Bert's: one done.
 fn some_bookings() -> Vec<BookingSummary> {
-    use oh3_core::BookingStatus::{Cancelled, Confirmed, Done, Paid};
+    use oh3_core::BookingStatus::{Cancelled, Confirmed, Done, Editing};
     let day = jiff::civil::date(2026, 12, 18);
     vec![
         booked(1, 1, day, Confirmed, "", ""),
-        booked(2, 1, day, Paid, "", ""),
+        booked(2, 1, day, Editing, "", ""),
         booked(3, 1, day, Cancelled, "", ""),
         booked(4, 2, day, Done, "", ""),
     ]

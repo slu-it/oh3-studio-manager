@@ -59,7 +59,7 @@ fn a_block_shows_its_bookings_status_at_its_top_right_and_says_it(
     #[values(
         (BookingStatus::Requested, "Buchung angefragt"),
         (BookingStatus::Confirmed, "Buchung bestätigt"),
-        (BookingStatus::Paid, "Buchung bezahlt"),
+        (BookingStatus::Editing, "Buchung in Nachbearbeitung"),
         (BookingStatus::Done, "Buchung abgeschlossen")
     )]
     (status, said): (BookingStatus, &str),
@@ -167,7 +167,7 @@ fn in_a_block_too_narrow_for_both_the_text_wins_over_the_icon_and_the_icon_over_
     #[case] left: &str,
     #[case] icon: bool,
 ) {
-    let status = BookingStatus::Paid;
+    let status = BookingStatus::Editing;
     let week = |link| {
         let mut entries = vec![CalendarEntry {
             link,
@@ -186,7 +186,7 @@ fn in_a_block_too_narrow_for_both_the_text_wins_over_the_icon_and_the_icon_over_
     let icons = icons(&harness, status);
     assert_eq!(icons.len(), usize::from(icon));
     let (name, block) = shooting(&harness);
-    assert!(name.ends_with(", Buchung bezahlt"));
+    assert!(name.ends_with(", Buchung in Nachbearbeitung"));
     let alone = icon && left == "…";
     if alone {
         let icon = icons[0].0;
@@ -218,7 +218,7 @@ fn the_icon_stands_for_a_type_of_which_egui_leaves_only_the_dots(
     #[case] left: &str,
     #[case] alone: bool,
 ) {
-    let status = BookingStatus::Paid;
+    let status = BookingStatus::Editing;
     let week = |link| {
         let side_by_side = (1..=4).map(|n| CalendarEntry {
             link,
@@ -278,7 +278,7 @@ fn a_block_too_low_for_the_icon_shows_it_smaller_or_leaves_it_out(
     #[case] room: f32,
     #[case] shown: Option<IconSize>,
 ) {
-    let status = BookingStatus::Paid;
+    let status = BookingStatus::Editing;
     let week = |hours| {
         let entries = vec![in_booking(1, "10:00", "10:30", None)];
         let fixture = calendar(CalendarMode::Week, status, entries).span(hours);
@@ -311,7 +311,7 @@ fn a_chip_shows_its_bookings_status_before_the_time_and_says_it(
     #[values(
         (BookingStatus::Requested, "Buchung angefragt"),
         (BookingStatus::Confirmed, "Buchung bestätigt"),
-        (BookingStatus::Paid, "Buchung bezahlt"),
+        (BookingStatus::Editing, "Buchung in Nachbearbeitung"),
         (BookingStatus::Done, "Buchung abgeschlossen")
     )]
     (status, said): (BookingStatus, &str),
@@ -348,10 +348,10 @@ fn a_chip_shows_its_bookings_status_before_the_time_and_says_it(
 #[case::only_dots_are_left(233.0, "…")]
 fn a_chip_too_narrow_for_the_icon_and_a_character_shows_the_text_alone(#[case] window: f32, #[case] left: &str) {
     let entries = vec![in_booking(1, "10:00", "13:00", None)];
-    let fixture = calendar(CalendarMode::Month, BookingStatus::Paid, entries);
+    let fixture = calendar(CalendarMode::Month, BookingStatus::Editing, entries);
     let harness = fixture.harness_sized("de", vec2(window, 700.0));
 
-    assert_eq!(icons(&harness, BookingStatus::Paid), []);
+    assert_eq!(icons(&harness, BookingStatus::Editing), []);
     assert_eq!(cut_lines(&harness, "10:00 Shooting"), [left]);
 }
 

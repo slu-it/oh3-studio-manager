@@ -55,7 +55,13 @@ fn items(harness: &Harness<'static, Fixture>) -> Vec<String> {
     found.into_iter().map(|(_, label)| label).collect()
 }
 
-const ALL_FIVE: [&str; 5] = ["Angefragt", "Bestätigt", "Bezahlt", "Abgeschlossen", "Storniert"];
+const ALL_FIVE: [&str; 5] = [
+    "Angefragt",
+    "Bestätigt",
+    "Nachbearbeitung",
+    "Abgeschlossen",
+    "Storniert",
+];
 
 #[test]
 fn the_list_has_every_status_in_the_enums_order() {
@@ -66,24 +72,24 @@ fn the_list_has_every_status_in_the_enums_order() {
 
 #[test]
 fn the_list_marks_the_selected_status() {
-    let mut paid = harness("de", BookingStatus::Paid, false);
-    open(&mut paid);
+    let mut editing = harness("de", BookingStatus::Editing, false);
+    open(&mut editing);
 
-    let marked: Vec<String> = paid
+    let marked: Vec<String> = editing
         .query_all_by_role(Role::Button)
         .filter(|node| node.accesskit_node().toggled() == Some(Toggled::True))
         .map(|node| node.accesskit_node().label().unwrap_or_default())
         .collect();
-    assert_eq!(marked, ["Bezahlt"]);
+    assert_eq!(marked, ["Nachbearbeitung"]);
 }
 
 #[test]
 fn a_click_picks_the_status_and_reports_it_once() {
     let mut harness = harness("de", BookingStatus::Confirmed, false);
     open(&mut harness);
-    harness.get_by_role_and_label(Role::Button, "Bezahlt").click();
+    harness.get_by_role_and_label(Role::Button, "Nachbearbeitung").click();
     harness.run();
-    assert_eq!(harness.state().picked, Some(BookingStatus::Paid));
+    assert_eq!(harness.state().picked, Some(BookingStatus::Editing));
 
     harness.state_mut().picked = None;
     harness.run();
@@ -109,15 +115,15 @@ fn each_item_and_the_closed_control_show_the_icon_of_the_status() {
             .filter(|shape| matches!(shape, egui::Shape::Text(text) if text.galley.text().contains(glyph)))
             .count()
     };
-    let mut harness = harness("de", BookingStatus::Paid, true);
+    let mut harness = harness("de", BookingStatus::Editing, true);
     assert_eq!(
-        painted(&harness, booking_status::glyph(BookingStatus::Paid)),
+        painted(&harness, booking_status::glyph(BookingStatus::Editing)),
         1,
         "closed"
     );
     open(&mut harness);
     for status in BookingStatus::ALL {
-        let expected = usize::from(status == BookingStatus::Paid) + 1;
+        let expected = usize::from(status == BookingStatus::Editing) + 1;
         assert_eq!(painted(&harness, booking_status::glyph(status)), expected, "{status:?}");
     }
 }
@@ -132,5 +138,56 @@ fn the_closed_dropdowns_accessible_value_is_the_name_alone_without_the_icon() {
 
         let value = harness.get_by_role(Role::ComboBox).accesskit_node().value();
         assert_eq!(value.as_deref(), Some(expected));
+    }
+}
+
+/// The text shapes painted inside `rect` that are not the icon font's glyph of a status.
+fn texts_within(harness: &Harness<'static, ()>, rect: egui::Rect) -> Vec<egui::epaint::TextShape> {
+    shapes(harness)
+        .into_iter()
+        .filter_map(|shape| match shape {
+            egui::Shape::Text(text) if rect.contains_rect(text.visual_bounding_rect()) => Some(text),
+            _ => None,
+        })
+        .filter(|text| {
+            !BookingStatus::ALL
+                .map(booking_status::glyph)
+                .contains(&text.galley.text())
+        })
+        .collect()
+}
+
+// A dropdown of `WIDTH` (the booking's page, the status filter) shows every name on one line, whole, left of the arrow,
+// without growing: the longest is "Nachbearbeitung".
+#[rstest::rstest]
+fn every_status_fits_in_a_dropdown_of_the_fixed_width(#[values("de", "en")] locale: &str) {
+    for status in BookingStatus::ALL {
+        rust_i18n::set_locale(locale);
+        let name = booking_status::name(status);
+        let mut harness = Harness::builder()
+            .with_size(egui::vec2(400.0, 200.0))
+            .with_context_setup(crate::style::apply)
+            .build_ui(move |ui| {
+                show(ui, (Id::unique("status"), WIDTH), None, status);
+            });
+        harness.run();
+
+        let control = harness.get_by_role(Role::ComboBox).rect();
+        let spacing = harness.ctx.global_style().spacing.clone();
+        let texts = texts_within(&harness, control);
+        assert_eq!(
+            texts.iter().map(|text| text.galley.text()).collect::<Vec<_>>(),
+            [name.as_str()],
+            "{status:?}"
+        );
+        let text = &texts[0];
+        assert_eq!((text.galley.rows.len(), text.galley.elided), (1, false), "{status:?}");
+        let arrow_left = control.right() - spacing.button_padding.x - spacing.icon_width;
+        assert!(
+            text.visual_bounding_rect().right() <= arrow_left,
+            "{status:?}: {:?} reaches into the arrow at {arrow_left}",
+            text.visual_bounding_rect()
+        );
+        assert!((control.width() - WIDTH).abs() < 0.5, "{status:?}: {control:?}");
     }
 }

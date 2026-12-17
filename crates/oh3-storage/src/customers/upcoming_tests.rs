@@ -285,7 +285,7 @@ fn bookings(db: &Database) -> Vec<(Date, BookingStatus)> {
 #[case::moved_to_today((YESTERDAY, BookingStatus::Done), (DAY, BookingStatus::Done), false)]
 #[case::moved_while_cancelled((YESTERDAY, BookingStatus::Cancelled), (TOMORROW, BookingStatus::Cancelled), true)]
 #[case::confirmed_in_the_past((YESTERDAY, BookingStatus::Cancelled), (YESTERDAY, BookingStatus::Confirmed), true)]
-#[case::cancelled_on_its_day((YESTERDAY, BookingStatus::Paid), (YESTERDAY, BookingStatus::Cancelled), true)]
+#[case::cancelled_on_its_day((YESTERDAY, BookingStatus::Editing), (YESTERDAY, BookingStatus::Cancelled), true)]
 fn a_booking_of_a_deleted_customer_does_not_become_an_upcoming_one(
     #[case] before: (Date, BookingStatus),
     #[case] after: (Date, BookingStatus),
@@ -312,10 +312,10 @@ fn a_booking_that_was_upcoming_for_a_deleted_customer_can_still_be_changed() {
     let id = f.book(DAY, BookingStatus::Confirmed);
     archive_raw(&f.db, "customers", f.anna.0);
 
-    f.db.update_booking(id, &f.booking(TOMORROW, BookingStatus::Paid), TODAY)
+    f.db.update_booking(id, &f.booking(TOMORROW, BookingStatus::Editing), TODAY)
         .unwrap();
 
-    assert_eq!(bookings(&f.db), [(TOMORROW, BookingStatus::Paid)]);
+    assert_eq!(bookings(&f.db), [(TOMORROW, BookingStatus::Editing)]);
 }
 
 /// Anna with one item, and that item as it would be on another time or with another status.

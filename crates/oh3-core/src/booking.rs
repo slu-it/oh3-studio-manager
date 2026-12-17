@@ -36,7 +36,8 @@ pub enum BookingStatus {
     Requested,
     #[default]
     Confirmed,
-    Paid,
+    /// The shoot is over and its photos are being edited.
+    Editing,
     Done,
     Cancelled,
 }
@@ -46,17 +47,18 @@ impl BookingStatus {
     pub const ALL: [BookingStatus; 5] = [
         BookingStatus::Requested,
         BookingStatus::Confirmed,
-        BookingStatus::Paid,
+        BookingStatus::Editing,
         BookingStatus::Done,
         BookingStatus::Cancelled,
     ];
 
-    /// The lowercase English key the database stores. It must never change for a released status.
+    /// The lowercase English key the database stores. It must never change for a released status. Migration 6
+    /// removed the key `paid` (ADR 0016): whether a booking is paid is a flag of its own.
     pub fn key(self) -> &'static str {
         match self {
             BookingStatus::Requested => "requested",
             BookingStatus::Confirmed => "confirmed",
-            BookingStatus::Paid => "paid",
+            BookingStatus::Editing => "editing",
             BookingStatus::Done => "done",
             BookingStatus::Cancelled => "cancelled",
         }

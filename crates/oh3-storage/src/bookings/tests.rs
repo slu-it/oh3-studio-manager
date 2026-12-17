@@ -63,7 +63,7 @@ fn an_added_booking_reads_back(#[case] filled: bool) {
     let tmp = tempfile::tempdir().unwrap();
     let db = open(&tmp);
     let mut new = new_booking(add_customer(&db, "Anna"), DAY);
-    new.status = BookingStatus::Paid;
+    new.status = BookingStatus::Editing;
     if !filled {
         new.details = BookingInfo::default();
     }

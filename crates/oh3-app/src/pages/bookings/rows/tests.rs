@@ -148,16 +148,16 @@ fn a_customers_listing_keeps_their_bookings_only_and_otherwise_every_customers_s
 
 #[rstest]
 #[case::the_bookings_pages_start_hides_the_cancelled(StatusSet::default_filter(), &[1, 3, 4])]
-#[case::cancelled_ticked_too(StatusSet::of(&[BookingStatus::Requested, BookingStatus::Paid, BookingStatus::Cancelled]), &[1, 2, 3, 4])]
+#[case::cancelled_ticked_too(StatusSet::of(&[BookingStatus::Requested, BookingStatus::Editing, BookingStatus::Cancelled]), &[1, 2, 3, 4])]
 #[case::cancelled_alone(StatusSet::of(&[BookingStatus::Cancelled]), &[2])]
-#[case::paid_alone(StatusSet::of(&[BookingStatus::Paid]), &[1, 3])]
+#[case::editing_alone(StatusSet::of(&[BookingStatus::Editing]), &[1, 3])]
 #[case::none_ticked_hides_all(StatusSet::NONE, &[])]
 #[case::all(StatusSet::ALL, &[1, 2, 3, 4])]
 fn the_status_filter_keeps_the_ticked_statuses_only(#[case] status: StatusSet, #[case] expected: &[u128]) {
     let list = directory(vec![
-        with_status(booking(1, 1, day(20)), BookingStatus::Paid),
+        with_status(booking(1, 1, day(20)), BookingStatus::Editing),
         with_status(booking(2, 1, day(21)), BookingStatus::Cancelled),
-        with_status(booking(3, 1, day(22)), BookingStatus::Paid),
+        with_status(booking(3, 1, day(22)), BookingStatus::Editing),
         with_status(booking(4, 1, day(23)), BookingStatus::Requested),
     ]);
     let listing = Listing {
@@ -213,7 +213,7 @@ fn period_status_and_search_combine_and_the_search_also_finds_a_deleted_customer
             booking(1, 1, day(20)),
             of_customer(booking(2, 1, day(1)), 2),
             of_customer(booking(3, 1, day(21)), 2),
-            with_status(of_customer(booking(4, 1, day(22)), 2), BookingStatus::Paid),
+            with_status(of_customer(booking(4, 1, day(22)), 2), BookingStatus::Editing),
         ],
     );
     let all_dora = Listing {
@@ -224,14 +224,14 @@ fn period_status_and_search_combine_and_the_search_also_finds_a_deleted_customer
         query: "dora".to_owned(),
         ..listing(Period::Upcoming)
     };
-    let upcoming_paid_dora = Listing {
-        status: StatusSet::of(&[BookingStatus::Paid]),
+    let upcoming_editing_dora = Listing {
+        status: StatusSet::of(&[BookingStatus::Editing]),
         ..upcoming_dora.clone()
     };
 
     assert_eq!(shown(&list, TODAY, &all_dora, BY_DATE), [2, 3, 4]);
     assert_eq!(shown(&list, TODAY, &upcoming_dora, BY_DATE), [3, 4]);
-    assert_eq!(shown(&list, TODAY, &upcoming_paid_dora, BY_DATE), [4]);
+    assert_eq!(shown(&list, TODAY, &upcoming_editing_dora, BY_DATE), [4]);
 }
 
 #[test]
@@ -433,18 +433,18 @@ fn the_cache_works_the_rows_out_again_only_when_something_they_depend_on_changed
         5,
         "another period"
     );
-    let paid = Listing {
-        status: StatusSet::of(&[BookingStatus::Paid]),
+    let editing = Listing {
+        status: StatusSet::of(&[BookingStatus::Editing]),
         ..past.clone()
     };
     assert_eq!(
-        computed(&mut cache, &list, day(17), &paid, BY_DATE),
+        computed(&mut cache, &list, day(17), &editing, BY_DATE),
         6,
         "another status"
     );
     let found = Listing {
         query: "a".to_owned(),
-        ..paid
+        ..editing
     };
     assert_eq!(
         computed(&mut cache, &list, day(17), &found, BY_DATE),

@@ -41,7 +41,7 @@ fn the_period_control_and_the_filter_are_english_in_english() {
     let (harness, _worker) = page_at("en", WIDE, bookings());
 
     assert_eq!(selected(&harness, &["Upcoming", "Past", "All"]), ["Upcoming"]);
-    assert_eq!(combos(&harness), ["Status: Requested, Confirmed, Paid, Done"]);
+    assert_eq!(combos(&harness), ["Status: Requested, Confirmed, Editing, Done"]);
 }
 
 #[test]
@@ -148,7 +148,7 @@ fn a_click_on_a_title_sorts_by_it_until_the_next_switch_of_the_period() {
     click(&mut harness, "Kunde, aufsteigend sortiert");
     assert_eq!(rows(&harness), [ANGEFRAGT, WEIHNACHT, HOCHZEIT], "customer descending");
     click(&mut harness, "Status");
-    // Requested, Confirmed, Paid.
+    // Requested, Confirmed, Editing.
     assert_eq!(rows(&harness), [ANGEFRAGT, HOCHZEIT, WEIHNACHT], "status ascending");
 
     click(&mut harness, "Vergangen");
