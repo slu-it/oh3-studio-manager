@@ -109,8 +109,9 @@ highlights "Kunden". Top to bottom:
     the bookings table (glyph, the status name for screen readers and on hover, same title "Status") for an entry of a booking,
     empty for a standalone one. The title is the entry's, else its booking's (the calendar block's rule without the
     customer's name: the page is theirs). A click opens the Overview's day view on that date (Day mode), with the entry's studio
-    shown again if the filter hides it, and the entry's sheet. They come
-    from the worker's `CustomerEntries` (ADR 0008), not from the lists the calendars use. While they are not known (the answer is
+    shown again if the filter hides it, and the entry's sheet. They come from the worker's `CustomerEntries` (ADR 0008),
+    not from the lists the calendars use; an entry of a booking cancelled since that list came is left out at once
+    (`Directory::shows`, as in the calendars), before the worker's next list. While they are not known (the answer is
     still to come, or reading failed) the segment has no number ("Termine") and the table says "Die Termine sind noch nicht
     geladen"/"The entries are not loaded yet", never "none"; known and empty: "Noch keine Termine"/"No entries yet".
   - **A visit:** the segment, the sort and the scroll position last until the page is left or another customer opens

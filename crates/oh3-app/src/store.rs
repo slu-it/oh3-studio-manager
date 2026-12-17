@@ -96,7 +96,8 @@ impl StoreCommand {
 }
 
 /// The entries the UI shows: those of two time ranges, the calendar's visible one and the sheet's day, those of the
-/// booking whose page is open and those of the customer whose page is open (their own and their live bookings'). `None` is nothing.
+/// booking whose page is open and those of the customer whose page is open (their own and their live bookings'). `None`
+/// is nothing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub(crate) struct Watch {
     pub(crate) calendar: Option<TimeRange>,
@@ -136,9 +137,8 @@ pub(crate) enum StoreEvent {
     /// The entries of the watched booking, whatever its status. Apart from `Entries`, so that those of a cancelled
     /// booking never reach a calendar.
     BookingEntries(BookingId, Vec<CalendarEntry>),
-    /// The entries of the watched customer, their own and those of their bookings that are neither cancelled nor archived, by
-    /// start then id. Apart from `Entries`, which holds the watched
-    /// ranges only.
+    /// The entries of the watched customer, their own and those of their bookings that are neither cancelled nor
+    /// archived, by start then id. Apart from `Entries`, which holds the watched ranges only.
     CustomerEntries(CustomerId, Vec<CalendarEntry>),
     /// The answer to [`StoreCommand::CountEntries`].
     EntryCount(CountOf, u64),

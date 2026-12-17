@@ -90,7 +90,8 @@ fn found(customer: &Customer, query: &str) -> bool {
     matches(query, &[details.name(), details.email()], &[details.phone()])
 }
 
-/// What `column` shows of `details`.
+/// What `column` shows of `details`; nothing for [`Column::Bookings`], a count that is not part of the details (its callers
+/// handle it before they ask).
 pub(crate) fn column_text(details: &CustomerDetails, column: Column) -> &str {
     match column {
         Column::Name => details.name(),

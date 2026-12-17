@@ -57,8 +57,8 @@ pub(super) fn show(ui: &mut Ui, cx: &mut PageContext<'_>, customer: &Customer, r
     let entries = cx
         .customer_entries
         .filter(|(whose, _)| *whose == customer.id)
-        // Not those of a booking that is cancelled by now: the next list from the worker leaves them out too, but it comes
-        // after the booking's new status, or not at all if reading it fails.
+        // Not those of a booking that is cancelled by now: the next list from the worker leaves them out too, but it
+        // comes after the booking's new status, or not at all if reading it fails.
         .map(|(_, entries)| -> Vec<&CalendarEntry> {
             entries
                 .iter()
@@ -135,8 +135,8 @@ fn bookings_table(
     outcome.gained_focus
 }
 
-/// The entries' columns: the booking's status, date, time, studio, type and title. The status is an icon alone, as wide as
-/// on the bookings' table, and is empty for a standalone entry; no column sorts.
+/// The entries' columns: the booking's status, date, time, studio, type and title. The status is an icon alone, as wide
+/// as on the bookings' table, and is empty for a standalone entry; no column sorts.
 fn entry_columns(ctx: &egui::Context) -> Vec<table::Column<EntryColumn>> {
     let column = |key, title: String, width, rank| table::Column {
         key,

@@ -313,8 +313,8 @@ fn the_entries_of_the_customer_shown_before_are_not_the_next_ones() {
     assert!(harness.query_by_label_contains("Probe").is_none());
 }
 
-/// Anna's page with her entries and entry 3, part of her booking 1 ("Hochzeit") without a title of its own, on 18 December
-/// from 10:00 to 12:00 in studio B.
+/// Anna's page with her entries and entry 3, part of her booking 1 ("Hochzeit") without a title of its own, on
+/// 18 December from 10:00 to 12:00 in studio B.
 fn showing_with_a_booking_entry(locale: &str) -> (Harness<'static, OH3App>, FakeWorker) {
     showing_with_a_booking_entry_titled(locale, "")
 }
