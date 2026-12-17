@@ -144,7 +144,7 @@ fn the_add_row_opens_the_new_sheet() {
 }
 
 #[test]
-fn the_pencil_opens_the_edit_sheet_with_the_types_name_and_striping() {
+fn the_pencil_opens_the_edit_sheet_with_the_types_name_and_pattern() {
     let (mut harness, _worker) = tab();
 
     click_content(&mut harness, "Shooting bearbeiten");
@@ -154,9 +154,9 @@ fn the_pencil_opens_the_edit_sheet_with_the_types_name_and_striping() {
         harness.get_by_role(Role::TextInput).value().as_deref(),
         Some("Shooting")
     );
-    let striped = harness.get_by_role_and_label(Role::CheckBox, "Gestreift darstellen");
+    let stripes = harness.get_by_role_and_label(Role::RadioButton, "Streifen");
     assert_eq!(
-        egui_kittest::kittest::NodeT::accesskit_node(&striped).toggled(),
+        egui_kittest::kittest::NodeT::accesskit_node(&stripes).toggled(),
         Some(egui::accesskit::Toggled::True)
     );
 }

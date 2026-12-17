@@ -1,14 +1,6 @@
 //! The pattern picker of the entry type sheet: one grey swatch per pattern, in `TypePattern::ALL` order, wrapping when
 //! the row is too narrow (ADR 0015, ADR 0009). Built like the studio sheet's colour swatches.
 
-#![cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "used by the type sheet and the list in the next commits (ADR 0015)"
-    )
-)]
-
 use egui::accesskit::Role;
 use egui::{Align2, FontId, Id, Rect, Sense, Stroke, StrokeKind, Ui, Vec2, WidgetInfo, vec2};
 use egui_phosphor::regular::CHECK;

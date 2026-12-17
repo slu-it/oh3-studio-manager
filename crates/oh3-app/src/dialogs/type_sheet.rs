@@ -1,14 +1,15 @@
-//! The add/edit sheet of an entry type: its name and the "striped" choice (its pattern), and what Save does with them.
+//! The add/edit sheet of an entry type: its name and its pattern, and what Save does with them.
 
 use egui::{Context, Id, Modal, RichText};
-use oh3_core::{EntryType, MAX_TYPE_NAME_CHARS, NameError, TypeName, TypePattern};
+use oh3_core::{EntryType, EntryTypeId, MAX_TYPE_NAME_CHARS, NameError, TypeName, TypePattern};
 use rust_i18n::t;
 
 use super::Step;
 use super::buttons::{Choice, Look, button_row};
-use super::name_field::{hint_line, name_field};
+use super::name_field::{hint_line, name_field, reserved_line};
 use super::sheet::{PADDING, WIDTH, WINDOW_GAP};
 use crate::store::StoreCommand;
+use crate::widgets::pattern_swatches::pattern_swatches;
 
 /// What the sheet edits.
 #[derive(Debug, Clone, PartialEq)]
@@ -19,7 +20,7 @@ pub(crate) enum Mode {
     Edit(EntryType),
 }
 
-/// An open sheet: what it edits, the text typed so far and the checkbox.
+/// An open sheet: what it edits, the text typed so far and the pattern chosen.
 #[derive(Debug)]
 pub(super) struct TypeSheet {
     mode: Mode,
@@ -87,17 +88,26 @@ impl TypeSheet {
         };
         hint_line(ui, hint.as_deref(), &t!("type.name_hint"));
 
-        // Only the sheet's choice; it is stored with Save, and Cancel and Escape drop it. Until the pattern picker
-        // (ADR 0015) the box shows every pattern but plain as ticked, and only a click changes the pattern: ticking
-        // gives stripes, unticking plain, so an untouched edit keeps the type's pattern.
-        let mut striped = self.pattern != TypePattern::Plain;
-        if ui.checkbox(&mut striped, t!("type.striped_option")).changed() {
-            self.pattern = if striped {
-                TypePattern::Stripes
-            } else {
-                TypePattern::Plain
-            };
+        // Only the sheet's choice; it is stored with Save, and Cancel and Escape drop it.
+        ui.label(t!("type.pattern"));
+        if let Some(picked) = pattern_swatches(ui, Id::unique(("type_pattern", self.opening)), self.pattern) {
+            self.pattern = picked;
         }
+        let editing = match &self.mode {
+            Mode::New => None,
+            Mode::Edit(kind) => Some(kind.id),
+        };
+        let note_for = |pattern| {
+            let shared = shared_with(pattern, editing, types);
+            (!shared.is_empty()).then(|| t!("type.also_used_by", names = shared.join(", ")).into_owned())
+        };
+        let note = note_for(self.pattern);
+        // The line is as tall as the tallest note any pattern would show, so the buttons do not move when the pattern
+        // changes (a note may wrap to two lines in a narrow sheet).
+        let mut reserves = vec![t!("type.also_used_by", names = "").into_owned()];
+        reserves.extend(TypePattern::ALL.into_iter().filter_map(note_for));
+        let reserves: Vec<&str> = reserves.iter().map(String::as_str).collect();
+        reserved_line(ui, note.as_deref(), &reserves);
 
         ui.add_space(ui.spacing().item_spacing.y);
         let cancel = Choice::new(t!("action.cancel"), Look::Plain);
@@ -178,6 +188,19 @@ pub(crate) fn save_outcome(mode: &Mode, text: &str, pattern: TypePattern, types:
     }
 }
 
+/// The names of the other confirmed types (in list order) that `pattern` is also used by, ignoring the type being
+/// edited; none for plain.
+pub(crate) fn shared_with(pattern: TypePattern, editing: Option<EntryTypeId>, types: &[EntryType]) -> Vec<&str> {
+    if pattern == TypePattern::Plain {
+        return Vec::new();
+    }
+    types
+        .iter()
+        .filter(|kind| kind.pattern == pattern && Some(kind.id) != editing)
+        .map(|kind| kind.name.as_str())
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -218,7 +241,9 @@ mod tests {
     #[rstest]
     #[case::plain(TypePattern::Plain)]
     #[case::stripes(TypePattern::Stripes)]
+    #[case::reverse_stripes(TypePattern::ReverseStripes)]
     #[case::dots(TypePattern::Dots)]
+    #[case::wide_stripes(TypePattern::WideStripes)]
     fn a_new_type_is_added_with_the_trimmed_name_and_the_pattern(#[case] pattern: TypePattern) {
         assert_eq!(
             save_outcome(&Mode::New, "  Umbau ", pattern, &types()),
@@ -316,5 +341,41 @@ mod tests {
             ),
             SaveOutcome::Invalid(Problem::Empty)
         );
+    }
+
+    fn shared(pattern: TypePattern, editing: Option<u128>) -> Vec<String> {
+        let types = vec![
+            kind(1, "Ärger", TypePattern::Plain),
+            kind(2, "Shooting", TypePattern::Stripes),
+            kind(3, "Mietstudio", TypePattern::Dots),
+            kind(4, "Event", TypePattern::Stripes),
+            kind(5, "Umbau", TypePattern::Plain),
+            kind(6, "Messe", TypePattern::Stripes),
+        ];
+        shared_with(pattern, editing.map(type_id), &types)
+            .into_iter()
+            .map(str::to_owned)
+            .collect()
+    }
+
+    #[test]
+    fn plain_is_shared_with_nobody_even_when_other_types_are_plain() {
+        assert_eq!(shared(TypePattern::Plain, None), Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_new_type_lists_every_type_with_the_pattern_in_list_order() {
+        assert_eq!(shared(TypePattern::Stripes, None), ["Shooting", "Event", "Messe"]);
+    }
+
+    #[test]
+    fn an_edited_type_is_left_out_of_its_own_note() {
+        assert_eq!(shared(TypePattern::Stripes, Some(2)), ["Event", "Messe"]);
+        assert_eq!(shared(TypePattern::Dots, Some(3)), Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_pattern_no_other_type_has_lists_nobody() {
+        assert_eq!(shared(TypePattern::WideStripes, None), Vec::<String>::new());
     }
 }

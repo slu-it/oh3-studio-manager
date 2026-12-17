@@ -25,47 +25,50 @@ fn open_with(open: impl FnOnce(&mut Dialogs)) -> Harness<'static, Fixture> {
     harness
 }
 
-fn new_sheet() -> Harness<'static, Fixture> {
+pub(super) fn new_sheet() -> Harness<'static, Fixture> {
     open_with(Dialogs::open_new_type)
 }
 
-fn editing(n: u128, text: &str, pattern: TypePattern) -> Harness<'static, Fixture> {
+pub(super) fn editing(n: u128, text: &str, pattern: TypePattern) -> Harness<'static, Fixture> {
     open_with(|d| d.open_edit_type(&kind(n, text, pattern)))
 }
 
-fn striped(harness: &Harness<'static, Fixture>) -> bool {
+/// The names of the pattern swatches that report themselves selected.
+pub(super) fn selected(harness: &Harness<'static, Fixture>) -> Vec<String> {
     harness
-        .get_by_role_and_label(Role::CheckBox, "Gestreift darstellen")
-        .accesskit_node()
-        .toggled()
-        == Some(Toggled::True)
+        .query_all_by_role(Role::RadioButton)
+        .filter(|node| node.accesskit_node().toggled() == Some(Toggled::True))
+        .map(|node| node.accesskit_node().label().unwrap_or_default())
+        .collect()
 }
 
-fn toggle_striped(harness: &mut Harness<'static, Fixture>) {
-    harness
-        .get_by_role_and_label(Role::CheckBox, "Gestreift darstellen")
-        .click();
+pub(super) fn is_open_edit(harness: &Harness<'static, Fixture>) -> bool {
+    is_open(harness, EDIT_TITLE)
+}
+
+pub(super) fn pick(harness: &mut Harness<'static, Fixture>, name: &str) {
+    harness.get_by_role_and_label(Role::RadioButton, name).click();
     harness.run();
 }
 
 #[test]
-fn a_new_sheet_has_a_focused_empty_field_an_unchecked_box_a_disabled_save_and_a_hint() {
+fn a_new_sheet_has_a_focused_empty_field_plain_selected_a_disabled_save_and_a_hint() {
     let harness = new_sheet();
 
     assert!(is_open(&harness, NEW_TITLE), "title");
     harness.get_by_label("Name");
     assert!(harness.get_by_role(Role::TextInput).is_focused(), "focused");
     assert_eq!(harness.get_by_role(Role::TextInput).value().unwrap_or_default(), "");
-    assert!(!striped(&harness), "checked");
+    assert_eq!(selected(&harness), ["Ohne"]);
     assert!(save_is_disabled(&harness), "Save enabled");
     harness.get_by_label("Bitte einen Namen eingeben");
 }
 
-// Until the pattern picker, every pattern but plain shows as ticked.
 #[rstest::rstest]
-#[case::stripes(TypePattern::Stripes)]
-#[case::dots(TypePattern::Dots)]
-fn an_edit_sheet_has_the_types_name_and_a_ticked_box_for_a_pattern(#[case] pattern: TypePattern) {
+#[case::stripes(TypePattern::Stripes, "Streifen")]
+#[case::dots(TypePattern::Dots, "Punkte")]
+#[case::plain(TypePattern::Plain, "Ohne")]
+fn an_edit_sheet_has_the_types_name_and_its_pattern_selected(#[case] pattern: TypePattern, #[case] name: &str) {
     let harness = editing(2, "Shooting", pattern);
 
     assert!(is_open(&harness, EDIT_TITLE), "title");
@@ -73,7 +76,7 @@ fn an_edit_sheet_has_the_types_name_and_a_ticked_box_for_a_pattern(#[case] patte
         harness.get_by_role(Role::TextInput).value().as_deref(),
         Some("Shooting")
     );
-    assert!(striped(&harness), "unchecked");
+    assert_eq!(selected(&harness), [name]);
     assert!(!save_is_disabled(&harness), "Save disabled");
 }
 
@@ -128,11 +131,11 @@ fn the_sheets_own_name_in_another_case_is_valid_when_editing() {
 }
 
 #[test]
-fn saving_sends_the_trimmed_name_with_the_checkbox_and_closes_the_sheet() {
+fn saving_sends_the_trimmed_name_with_the_picked_pattern_and_closes_the_sheet() {
     let mut harness = new_sheet();
     type_text(&mut harness, "  Umbau  ");
-    toggle_striped(&mut harness);
-    assert!(striped(&harness), "checkbox not toggled");
+    pick(&mut harness, "Streifen");
+    assert_eq!(selected(&harness), ["Streifen"]);
 
     click_button(&mut harness, "Speichern");
 
@@ -144,15 +147,16 @@ fn saving_sends_the_trimmed_name_with_the_checkbox_and_closes_the_sheet() {
 }
 
 #[rstest::rstest]
-#[case::plain_to_stripes(TypePattern::Plain, TypePattern::Stripes)]
-#[case::stripes_to_plain(TypePattern::Stripes, TypePattern::Plain)]
-#[case::dots_to_plain(TypePattern::Dots, TypePattern::Plain)]
-fn saving_a_toggled_edit_sends_the_update_with_the_types_id_and_the_new_pattern(
+#[case::plain_to_stripes(TypePattern::Plain, "Streifen", TypePattern::Stripes)]
+#[case::stripes_to_plain(TypePattern::Stripes, "Ohne", TypePattern::Plain)]
+#[case::dots_to_wide(TypePattern::Dots, "Breite Streifen", TypePattern::WideStripes)]
+fn saving_an_edit_with_another_pattern_sends_the_update_with_the_types_id_and_the_new_pattern(
     #[case] pattern: TypePattern,
+    #[case] pick_name: &str,
     #[case] saved: TypePattern,
 ) {
     let mut harness = editing(2, "Shooting", pattern);
-    toggle_striped(&mut harness);
+    pick(&mut harness, pick_name);
 
     click_button(&mut harness, "Speichern");
 
@@ -162,7 +166,6 @@ fn saving_a_toggled_edit_sends_the_update_with_the_types_id_and_the_new_pattern(
     );
 }
 
-// The box shows a pattern other than stripes as ticked; left alone, it keeps that pattern.
 #[rstest::rstest]
 #[case::stripes(TypePattern::Stripes)]
 #[case::dots(TypePattern::Dots)]
@@ -243,7 +246,8 @@ fn the_sheet_speaks_english() {
 
     harness.get_by_label("New entry type");
     harness.get_by_label("This entry type already exists");
-    harness.get_by_role_and_label(Role::CheckBox, "Show striped");
+    harness.get_by_role_and_label(Role::RadioButton, "Stripes");
+    harness.get_by_label("Pattern");
 }
 
 #[test]
@@ -283,24 +287,6 @@ fn undo_in_one_type_sheet_does_not_bring_back_text_of_an_earlier_one() {
         harness.get_by_role(Role::TextInput).value().as_deref(),
         Some("Shooting")
     );
-}
-
-#[test]
-fn enter_on_the_checkbox_focused_by_tab_toggles_it_and_keeps_the_sheet_open() {
-    let mut harness = editing(2, "Shooting", TypePattern::Stripes);
-    press(&mut harness, egui::Key::Tab);
-    assert!(
-        harness
-            .get_by_role_and_label(Role::CheckBox, "Gestreift darstellen")
-            .is_focused(),
-        "setup"
-    );
-
-    press(&mut harness, egui::Key::Enter);
-
-    assert_eq!(harness.state().sent, Vec::new());
-    assert!(is_open(&harness, EDIT_TITLE), "closed");
-    assert!(!striped(&harness), "not toggled");
 }
 
 #[test]

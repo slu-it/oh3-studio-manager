@@ -73,9 +73,11 @@ empty = { de = "Noch keine Terminarten", en = "No entry types yet" }
 edit_label = { de = "%{name} bearbeiten", en = "Edit %{name}" }
 delete_label = { de = "%{name} löschen", en = "Delete %{name}" }
 move_label = { de = "%{name} verschieben", en = "Move %{name}" }
-# The small label after the name of a striped type, and the sheet's checkbox.
+# The sheet's label over the pattern picker, and the line under it naming the other types with the chosen pattern.
+pattern = { de = "Muster", en = "Pattern" }
+also_used_by = { de = "Auch bei: %{names}", en = "Also used by: %{names}" }
+# The small label after the name of a striped type (until the list shows the pattern).
 striped = { de = "gestreift", en = "striped" }
-striped_option = { de = "Gestreift darstellen", en = "Show striped" }
 # The sheet's hints while Save is disabled.
 name_hint = { de = "Bitte einen Namen eingeben", en = "Please enter a name" }
 name_too_long = { de = "Der Name darf höchstens %{max} Zeichen lang sein", en = "The name may have at most %{max} characters" }

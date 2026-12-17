@@ -44,15 +44,32 @@ pub(super) fn name_field(
 /// The hint line under the name field: `hint` while there is one. The line's height stays reserved without one (as
 /// tall as `reserve` would be), so the sheet does not change height and the buttons do not jump when it goes away.
 pub(super) fn hint_line(ui: &mut Ui, hint: Option<&str>, reserve: &str) {
-    if let Some(text) = hint {
-        ui.label(RichText::new(text).small().weak());
-        return;
+    reserved_line(ui, hint, &[reserve]);
+}
+
+/// A weak small line showing `text` while there is one. Its height is at least that of the tallest of `reserves`
+/// (weak small texts laid out at the available width, wrapping as they would when shown), also while there is no text,
+/// so what follows never moves whichever of them is shown.
+pub(super) fn reserved_line(ui: &mut Ui, text: Option<&str>, reserves: &[&str]) {
+    let width = ui.available_width();
+    let height = reserves
+        .iter()
+        .map(|reserve| {
+            WidgetText::from(RichText::new(*reserve).small().weak())
+                .into_galley(ui, None, width, egui::TextStyle::Body)
+                .size()
+                .y
+        })
+        .fold(0.0, f32::max);
+    match text {
+        Some(text) => {
+            ui.allocate_ui(vec2(width, height), |ui| {
+                ui.set_min_height(height);
+                ui.label(RichText::new(text).small().weak());
+            });
+        }
+        None => {
+            ui.allocate_space(vec2(0.0, height));
+        }
     }
-    let galley = WidgetText::from(RichText::new(reserve).small().weak()).into_galley(
-        ui,
-        None,
-        ui.available_width(),
-        egui::TextStyle::Body,
-    );
-    ui.allocate_space(vec2(0.0, galley.size().y));
 }
