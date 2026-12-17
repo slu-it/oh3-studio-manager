@@ -67,6 +67,16 @@ impl Directory {
             self.bookings_generation += 1;
         }
     }
+
+    /// Marks the booking `id` as paid or not until the next list comes; nothing for one it does not have.
+    #[cfg_attr(not(test), allow(dead_code, reason = "the quick saves use it from the next commit"))]
+    pub(super) fn set_paid(&mut self, id: BookingId, paid: bool) {
+        let summary = self.booking_at.get(&id).and_then(|at| self.bookings.get_mut(*at));
+        if let Some(summary) = summary {
+            summary.booking.paid = paid;
+            self.bookings_generation += 1;
+        }
+    }
 }
 
 impl Directory {

@@ -176,8 +176,25 @@ fn a_booking_or_status_shown_before_its_list_is_a_generation_of_its_own_and_so_i
     generations.push(directory.bookings_generation());
     directory.set_bookings(list());
     generations.push(directory.bookings_generation());
+    directory.set_paid(booking_id(1), true);
+    generations.push(directory.bookings_generation());
 
-    assert_eq!(generations, [1, 2, 3, 4, 5]);
+    assert_eq!(generations, [1, 2, 3, 4, 5, 6]);
+}
+
+#[test]
+fn set_paid_changes_the_flag_of_a_known_booking_only() {
+    let mut directory = Directory::of(Vec::new(), vec![booking(1, BookingStatus::Confirmed)]);
+    let generation = directory.bookings_generation();
+
+    directory.set_paid(booking_id(2), true);
+    assert!(!directory.booking(booking_id(1)).unwrap().booking.paid);
+    assert_eq!(directory.bookings_generation(), generation);
+
+    directory.set_paid(booking_id(1), true);
+    assert!(directory.booking(booking_id(1)).unwrap().booking.paid);
+    directory.set_paid(booking_id(1), false);
+    assert!(!directory.booking(booking_id(1)).unwrap().booking.paid);
 }
 
 /// On the day the clock goes back 02:30 comes twice: at 00:30 and at 01:30 UTC.
