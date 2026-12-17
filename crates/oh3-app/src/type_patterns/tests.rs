@@ -394,3 +394,28 @@ fn lines_through_a_point_start_within_a_step_before_the_corner(
         "no line on the grid through {through:?}"
     );
 }
+
+// On a block the lines start at the clip's corner (top left rising, bottom left falling), as they always did; only a
+// swatch centres them.
+#[rstest]
+#[case::stripes(TypePattern::Stripes, true)]
+#[case::reverse_stripes(TypePattern::ReverseStripes, false)]
+#[case::wide_stripes(TypePattern::WideStripes, true)]
+fn a_blocks_lines_start_at_the_clips_corner(#[case] pattern: TypePattern, #[case] rising: bool) {
+    // The rect of `painted`.
+    let clip = clip(
+        Rect::from_min_size(pos2(10.0, 10.0), egui::vec2(60.0, 30.0)),
+        4.0,
+        pattern,
+    );
+    let corner = if rising { clip.left_top() } else { clip.left_bottom() };
+    let key = |point: Pos2| if rising { point.x + point.y } else { point.x - point.y };
+
+    let shapes = painted(pattern);
+
+    let at_corner = shapes.iter().any(|shape| {
+        matches!(shape, egui::Shape::LineSegment { points, stroke }
+            if stroke.color == Color32::RED && (key(points[0]) - key(corner)).abs() < 0.01)
+    });
+    assert!(at_corner, "no line through {corner:?}: {shapes:?}");
+}
