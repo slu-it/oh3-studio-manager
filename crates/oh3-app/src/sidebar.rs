@@ -42,7 +42,7 @@ fn highlighted(nav: &Navigation) -> Row {
     match nav.page() {
         Page::Overview => Row::Overview,
         Page::Bookings | Page::Booking(_) => Row::Bookings,
-        Page::Customers => Row::Customers,
+        Page::Customers | Page::Customer(_) => Row::Customers,
         Page::Studio(id) if open == Some(Section::Studios) => Row::Studio(id),
         Page::Studios | Page::Studio(_) => Row::Studios,
         Page::Configuration(tab) if open == Some(Section::Configuration) => Row::Tab(tab),

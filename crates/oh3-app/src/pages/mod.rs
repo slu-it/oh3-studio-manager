@@ -98,6 +98,7 @@ pub(crate) fn show(ui: &mut egui::Ui, cx: &mut PageContext<'_>) {
         Page::Bookings => bookings::show(ui, cx),
         Page::Booking(id) => booking_detail::show(ui, cx, id),
         Page::Customers => customers::show(ui, cx.customers, cx.directory, cx.dialogs),
+        Page::Customer(_) => {}
         Page::Studios => cx.reordered = self::studios::show(ui, cx.studios, cx.navigation, cx.dialogs),
         Page::Studio(id) => {
             if let Some(studio) = cx.studios.iter().find(|studio| studio.id == id) {

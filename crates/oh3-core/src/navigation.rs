@@ -1,6 +1,6 @@
 //! Where the user is in the app: the open page and which sidebar section is expanded.
 
-use crate::{BookingId, BookingSummary, Studio, StudioId};
+use crate::{BookingId, BookingSummary, Customer, CustomerId, Studio, StudioId};
 
 /// A tab of the Configuration page.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -23,6 +23,8 @@ pub enum Page {
     Booking(BookingId),
     /// The list of all customers.
     Customers,
+    /// One customer's page.
+    Customer(CustomerId),
     /// The list of all studios.
     Studios,
     /// One studio's detail page.
@@ -39,10 +41,11 @@ pub enum Section {
 }
 
 impl Page {
-    /// The sidebar section the page belongs to; the Overview, the Bookings, a booking and the Customers belong to none.
+    /// The sidebar section the page belongs to; the Overview, the Bookings, a booking, the Customers and a customer belong
+    /// to none.
     fn section(self) -> Option<Section> {
         match self {
-            Page::Overview | Page::Bookings | Page::Booking(_) | Page::Customers => None,
+            Page::Overview | Page::Bookings | Page::Booking(_) | Page::Customers | Page::Customer(_) => None,
             Page::Studios | Page::Studio(_) => Some(Section::Studios),
             Page::Configuration(_) => Some(Section::Configuration),
         }
@@ -69,7 +72,7 @@ impl Navigation {
     }
 
     /// Opens `page` and expands the section it belongs to (Studios and Studio(_) → Studios; Configuration(_) →
-    /// Configuration; Overview, Bookings, Booking(_) and Customers → none, collapsing any).
+    /// Configuration; Overview, Bookings, Booking(_), Customers and Customer(_) → none, collapsing any).
     pub fn go(&mut self, page: Page) {
         self.page = page;
         self.expanded = page.section();
@@ -101,6 +104,16 @@ impl Navigation {
             && !bookings.iter().any(|summary| summary.booking.id == id)
         {
             self.page = Page::Bookings;
+        }
+    }
+
+    /// After a new confirmed list: if the open page is a customer who is no longer in `customers`, or was deleted (the
+    /// list keeps those, flagged `archived`), opens [`Page::Customers`].
+    pub fn customers_changed(&mut self, customers: &[Customer]) {
+        if let Page::Customer(id) = self.page
+            && !customers.iter().any(|customer| customer.id == id && !customer.archived)
+        {
+            self.page = Page::Customers;
         }
     }
 }
@@ -149,6 +162,8 @@ mod tests {
     #[case::booking_collapses_configuration(Some(Section::Configuration), Page::Booking(booking_id(4)), None)]
     #[case::customers_collapses_studios(Some(Section::Studios), Page::Customers, None)]
     #[case::customers_collapses_configuration(Some(Section::Configuration), Page::Customers, None)]
+    #[case::customer_collapses_studios(Some(Section::Studios), Page::Customer(customer_id(4)), None)]
+    #[case::customer_collapses_configuration(Some(Section::Configuration), Page::Customer(customer_id(4)), None)]
     #[case::studios(None, Page::Studios, Some(Section::Studios))]
     #[case::studios_from_configuration(Some(Section::Configuration), Page::Studios, Some(Section::Studios))]
     #[case::studio(None, Page::Studio(id(4)), Some(Section::Studios))]
@@ -244,6 +259,45 @@ mod tests {
         let mut nav = at(page, None);
 
         nav.bookings_changed(&bookings);
+
+        assert_eq!((nav.page(), nav.expanded()), (expected, None));
+    }
+
+    fn customer_id(n: u128) -> CustomerId {
+        CustomerId(uuid::Uuid::from_u128(n))
+    }
+
+    /// The customer `n`, deleted if `archived`.
+    fn customer(n: u128, archived: bool) -> Customer {
+        let raw = crate::RawCustomer {
+            name: "Anna".to_owned(),
+            ..crate::RawCustomer::default()
+        };
+        Customer {
+            id: customer_id(n),
+            details: crate::CustomerDetails::parse(&raw).unwrap(),
+            archived,
+        }
+    }
+
+    #[rstest]
+    #[case::open_customer_deleted(Page::Customer(customer_id(2)), &[(1, false), (2, true)], Page::Customers)]
+    #[case::open_customer_missing(Page::Customer(customer_id(2)), &[(1, false)], Page::Customers)]
+    #[case::open_customer_present(Page::Customer(customer_id(2)), &[(1, true), (2, false)], Page::Customer(customer_id(2)))]
+    #[case::empty_list_on_a_customer(Page::Customer(customer_id(2)), &[], Page::Customers)]
+    #[case::customers(Page::Customers, &[], Page::Customers)]
+    #[case::deleted_customer_on_the_customers_page(Page::Customers, &[(1, true)], Page::Customers)]
+    #[case::overview(Page::Overview, &[(1, true)], Page::Overview)]
+    #[case::booking_of_a_deleted_customer(Page::Booking(booking_id(1)), &[(1, true)], Page::Booking(booking_id(1)))]
+    fn an_open_customer_who_is_gone_or_deleted_opens_the_customers_page(
+        #[case] page: Page,
+        #[case] customers: &[(u128, bool)],
+        #[case] expected: Page,
+    ) {
+        let customers: Vec<Customer> = customers.iter().map(|&(n, archived)| customer(n, archived)).collect();
+        let mut nav = at(page, None);
+
+        nav.customers_changed(&customers);
 
         assert_eq!((nav.page(), nav.expanded()), (expected, None));
     }
