@@ -40,6 +40,67 @@ pub(crate) fn of_booking(status: BookingStatus) -> String {
     .into_owned()
 }
 
+/// A choice of statuses, such as the bookings page's filter: which of [`BookingStatus::ALL`] are ticked, a bit each.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) struct StatusSet(u8);
+
+impl StatusSet {
+    /// Every status: no filter.
+    pub(crate) const ALL: Self = Self(0b1_1111);
+    /// No status at all.
+    pub(crate) const NONE: Self = Self(0);
+
+    /// What the bookings page starts with: every status but Cancelled.
+    pub(crate) fn default_filter() -> Self {
+        Self(Self::ALL.0 & !bit(BookingStatus::Cancelled))
+    }
+
+    /// Whether `status` is ticked.
+    pub(crate) fn contains(self, status: BookingStatus) -> bool {
+        self.0 & bit(status) != 0
+    }
+
+    /// Ticks `status` if it was not, else unticks it.
+    pub(crate) fn toggle(&mut self, status: BookingStatus) {
+        self.0 ^= bit(status);
+    }
+
+    /// The ticked statuses in the order of [`BookingStatus::ALL`].
+    pub(crate) fn iter(self) -> impl Iterator<Item = BookingStatus> {
+        BookingStatus::ALL
+            .into_iter()
+            .filter(move |status| self.contains(*status))
+    }
+
+    /// The set of `statuses`.
+    #[cfg(test)]
+    pub(crate) fn of(statuses: &[BookingStatus]) -> Self {
+        let mut set = Self::NONE;
+        for status in statuses {
+            set.toggle(*status);
+        }
+        set
+    }
+}
+
+/// The statuses, `{Requested, Paid}`, not the bits.
+impl std::fmt::Debug for StatusSet {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_set().entries(self.iter()).finish()
+    }
+}
+
+/// The bit of `status` in a [`StatusSet`].
+fn bit(status: BookingStatus) -> u8 {
+    match status {
+        BookingStatus::Requested => 1,
+        BookingStatus::Confirmed => 1 << 1,
+        BookingStatus::Paid => 1 << 2,
+        BookingStatus::Done => 1 << 3,
+        BookingStatus::Cancelled => 1 << 4,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -83,5 +144,76 @@ mod tests {
         assert_eq!(name(status), de);
         rust_i18n::set_locale("en");
         assert_eq!(name(status), en);
+    }
+
+    #[test]
+    fn the_default_filter_has_every_status_but_cancelled() {
+        let set = StatusSet::default_filter();
+        let expected = [
+            BookingStatus::Requested,
+            BookingStatus::Confirmed,
+            BookingStatus::Paid,
+            BookingStatus::Done,
+        ];
+        assert_eq!(set.iter().collect::<Vec<_>>(), expected);
+        assert_eq!(set.iter().count(), 4);
+        assert!(!set.contains(BookingStatus::Cancelled));
+    }
+
+    #[test]
+    fn all_has_every_status_in_the_enums_order_and_none_has_none() {
+        assert_eq!(StatusSet::ALL.iter().collect::<Vec<_>>(), BookingStatus::ALL);
+        assert_eq!(StatusSet::ALL.iter().count(), BookingStatus::ALL.len());
+        assert!(BookingStatus::ALL.iter().all(|status| StatusSet::ALL.contains(*status)));
+        assert_eq!(StatusSet::NONE.iter().count(), 0);
+        assert!(
+            !BookingStatus::ALL
+                .iter()
+                .any(|status| StatusSet::NONE.contains(*status))
+        );
+    }
+
+    #[rstest]
+    fn a_toggle_flips_only_its_status_and_a_second_one_undoes_it(
+        #[values(
+            BookingStatus::Requested,
+            BookingStatus::Confirmed,
+            BookingStatus::Paid,
+            BookingStatus::Done,
+            BookingStatus::Cancelled
+        )]
+        status: BookingStatus,
+    ) {
+        let start = StatusSet::default_filter();
+        let mut set = start;
+        set.toggle(status);
+        for other in BookingStatus::ALL {
+            assert_eq!(
+                set.contains(other),
+                start.contains(other) != (other == status),
+                "{other:?}"
+            );
+        }
+        set.toggle(status);
+        assert_eq!(set, start);
+    }
+
+    #[test]
+    fn a_set_debugs_as_its_statuses() {
+        assert_eq!(
+            format!("{:?}", StatusSet::default_filter()),
+            "{Requested, Confirmed, Paid, Done}"
+        );
+        assert_eq!(format!("{:?}", StatusSet::NONE), "{}");
+    }
+
+    #[test]
+    fn the_set_lists_its_statuses_in_the_enums_order_whatever_order_they_were_ticked_in() {
+        let set = StatusSet::of(&[BookingStatus::Cancelled, BookingStatus::Paid, BookingStatus::Requested]);
+        assert_eq!(
+            set.iter().collect::<Vec<_>>(),
+            [BookingStatus::Requested, BookingStatus::Paid, BookingStatus::Cancelled]
+        );
+        assert_eq!(set.iter().count(), 3);
     }
 }
