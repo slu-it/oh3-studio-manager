@@ -40,12 +40,28 @@ fn corner_inset(radius: f32) -> f32 {
 }
 
 /// The centre lines of 45° stripes, `spacing` apart measured across them, covering `rect` (they reach past it; the
-/// caller clips). Rising to the right, or, when not `rising`, falling to the right.
+/// caller clips), the first through the rect's corner where they start (top left rising, bottom left falling). Rising
+/// to the right, or, when not `rising`, falling to the right.
+#[cfg(test)]
 pub(crate) fn lines(rect: Rect, spacing: f32, rising: bool) -> Vec<[Pos2; 2]> {
+    lines_through(rect, spacing, rising, None)
+}
+
+/// The centre lines of 45° stripes, `spacing` apart measured across them, covering `rect` (they reach past it; the
+/// caller clips), rising to the right or, when not `rising`, falling to the right. One passes through `through` if
+/// given, else through the corner where they start (top left rising, bottom left falling).
+fn lines_through(rect: Rect, spacing: f32, rising: bool, through: Option<Pos2>) -> Vec<[Pos2; 2]> {
     let step = spacing * std::f32::consts::SQRT_2;
+    // The value the first line keeps: the starting corner's, or moved back by whole steps from the line through
+    // `through` to the last one at or before the corner's.
+    let from =
+        |corner: f32, kept: Option<f32>| kept.map_or(corner, |kept| kept - ((kept - corner) / step).ceil() * step);
     if rising {
         // A line rising at 45° keeps x + y: from the top left corner's sum to the bottom right corner's.
-        let (first, last) = (rect.left() + rect.top(), rect.right() + rect.bottom());
+        let (first, last) = (
+            from(rect.left() + rect.top(), through.map(|point| point.x + point.y)),
+            rect.right() + rect.bottom(),
+        );
         (0..line_count(first, last, step))
             .map(|n| first + f32::from(n) * step)
             .map(|sum| {
@@ -57,7 +73,10 @@ pub(crate) fn lines(rect: Rect, spacing: f32, rising: bool) -> Vec<[Pos2; 2]> {
             .collect()
     } else {
         // A line falling at 45° keeps x − y: from the bottom left corner's difference to the top right corner's.
-        let (first, last) = (rect.left() - rect.bottom(), rect.right() - rect.top());
+        let (first, last) = (
+            from(rect.left() - rect.bottom(), through.map(|point| point.x - point.y)),
+            rect.right() - rect.top(),
+        );
         (0..line_count(first, last, step))
             .map(|n| first + f32::from(n) * step)
             .map(|keep| {
@@ -134,6 +153,18 @@ pub(crate) fn color(fill: Color32, mark: Color32) -> Color32 {
 /// Paints `pattern` in `color` over `rect`, a shape with corners rounded by `corner`; nothing for plain. Only what
 /// `painter`'s clip rect shows is worked out, so a block scrolled mostly out of view costs little.
 pub(crate) fn paint(painter: &Painter, rect: Rect, corner: f32, pattern: TypePattern, color: Color32) {
+    paint_through(painter, rect, corner, pattern, color, None);
+}
+
+/// [`paint()`], with one line of a line pattern through `through` if given instead of the clip's starting corner.
+fn paint_through(
+    painter: &Painter,
+    rect: Rect,
+    corner: f32,
+    pattern: TypePattern,
+    color: Color32,
+    through: Option<Pos2>,
+) {
     let (spacing, width, rising) = match pattern {
         TypePattern::Plain => return,
         TypePattern::Dots => {
@@ -152,7 +183,7 @@ pub(crate) fn paint(painter: &Painter, rect: Rect, corner: f32, pattern: TypePat
     let clip = clip(rect, corner, pattern);
     let painter = painter.with_clip_rect(clip.intersect(painter.clip_rect()));
     let stroke = Stroke::new(width, color);
-    for segment in lines(clip, spacing, rising) {
+    for segment in lines_through(clip, spacing, rising, through) {
         painter.line_segment(segment, stroke);
     }
 }
@@ -167,11 +198,19 @@ pub(crate) fn grey(dark: bool) -> Color32 {
     if dark { GREY_DARK } else { GREY_LIGHT }
 }
 
-/// A type swatch over `rect` with corners rounded by `corner`: the neutral grey of the theme with `pattern` on it.
+/// A type swatch over `rect` with corners rounded by `corner`: the neutral grey of the theme with `pattern` on it. A
+/// line pattern has a line through the swatch's centre, so even wide stripes show a whole band in a swatch this small.
 pub(crate) fn swatch(painter: &Painter, rect: Rect, corner: f32, pattern: TypePattern, dark: bool) {
     let grey = grey(dark);
     painter.rect_filled(rect, corner, grey);
-    paint(painter, rect, corner, pattern, color(grey, contrast_mark(grey)));
+    paint_through(
+        painter,
+        rect,
+        corner,
+        pattern,
+        color(grey, contrast_mark(grey)),
+        Some(rect.center()),
+    );
 }
 
 #[cfg(test)]

@@ -343,3 +343,54 @@ fn a_plain_swatch_paints_no_pattern() {
     };
     assert_eq!(shapes.iter().filter(own).count(), 0, "{shapes:?}");
 }
+
+// A swatch is too small for a grid that starts at its corner: wide stripes would leave only corner fragments. One line
+// passes through its centre instead, so the band of every line pattern shows whole in the middle.
+#[rstest]
+#[case::stripes(TypePattern::Stripes, true)]
+#[case::reverse_stripes(TypePattern::ReverseStripes, false)]
+#[case::wide_stripes(TypePattern::WideStripes, true)]
+fn a_swatch_has_a_line_through_its_centre(#[case] pattern: TypePattern, #[case] rising: bool) {
+    let grey = Color32::from_rgb(0x8E, 0x8E, 0x93);
+    let expected = color(grey, crate::studio_colors::contrast_mark(grey));
+    // The rect of `swatch_shapes`.
+    let centre = Rect::from_min_size(pos2(10.0, 10.0), egui::vec2(36.0, 24.0)).center();
+    let key = |point: Pos2| if rising { point.x + point.y } else { point.x - point.y };
+
+    let shapes = swatch_shapes(pattern, false);
+
+    let through = shapes.iter().any(|shape| {
+        matches!(shape, egui::Shape::LineSegment { points, stroke }
+            if stroke.color == expected && (key(points[0]) - key(centre)).abs() < 0.01)
+    });
+    assert!(through, "no line through {centre:?}: {shapes:?}");
+}
+
+// With a point to pass through, the lines still start at the last one at or before the starting corner: none is
+// missing at the start and none lies a whole step before it, wherever the point is.
+#[rstest]
+fn lines_through_a_point_start_within_a_step_before_the_corner(
+    #[values(pos2(28.0, 22.0), pos2(100.0, 100.0), pos2(-40.0, 5.0))] through: Pos2,
+    #[values(true, false)] rising: bool,
+) {
+    let rect = Rect::from_min_size(pos2(10.0, 10.0), egui::vec2(36.0, 24.0));
+    let step = 8.0 * std::f32::consts::SQRT_2;
+    let key = |point: Pos2| if rising { point.x + point.y } else { point.x - point.y };
+    let corner = if rising { rect.left_top() } else { rect.left_bottom() };
+
+    let lines = lines_through(rect, 8.0, rising, Some(through));
+
+    let first = key(lines[0][0]);
+    assert!(
+        first <= key(corner) + 0.01 && first > key(corner) - step,
+        "first {first}, corner {}",
+        key(corner)
+    );
+    assert!(
+        lines
+            .iter()
+            .any(|line| ((key(line[0]) - key(through)) / step).fract().abs() < 0.01
+                || ((key(line[0]) - key(through)) / step).fract().abs() > 0.99),
+        "no line on the grid through {through:?}"
+    );
+}

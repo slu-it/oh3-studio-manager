@@ -90,7 +90,10 @@ it (`name`, from the `[pattern]` table of `locales/app.toml`); the calendar's bl
   the neutral grey #8E8E93 (iOS system grey; the same in both themes, `type_patterns::GREY_LIGHT`/`GREY_DARK`) with the
   pattern on it in `type_patterns::color(grey, contrast_mark(grey))`. `type_patterns::swatch` paints grey and pattern,
   for the picker and the list alike. A patterned colour on every type would clash with the studio colours of the
-  blocks; grey says "this is about the pattern only".
+  blocks; grey says "this is about the pattern only". In a swatch a line pattern has one line through the swatch's
+  centre, not through the clip's starting corner as on a block: a grid started at the corner left only two corner
+  fragments of the wide stripes in the 28 × 18 list swatch (seen in the real app), and the centred band reads as wide
+  stripes in both sizes. Dots keep the block's grid.
 - **Picker** (`widgets/pattern_swatches.rs`, built like the studio sheet's colour swatches): five swatches in
   `TypePattern::ALL` order, wrapping when narrow. Selected: a 2-pt ring in the text colour 2 pt outside the rectangle
   (corner grown by the gap) and the Phosphor check in `contrast_mark(grey)`; hover and focus take the icon buttons'
