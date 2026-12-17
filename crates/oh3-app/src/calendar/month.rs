@@ -13,7 +13,7 @@ use super::grid::{Column, column_entries};
 use super::{CalendarData, block, day_blocks, format};
 use crate::style::{
     BLOCK_CORNER, MONTH_CELL_PADDING, MONTH_CHIP_GAP, MONTH_CHIP_HEIGHT, MONTH_HEADER_HEIGHT, MONTH_NUMBER_CIRCLE,
-    MONTH_NUMBER_ROW, keep_focus_in_view,
+    MONTH_NUMBER_ROW, SMALL, keep_focus_in_view,
 };
 
 /// Days in a row of the grid.
@@ -340,7 +340,8 @@ fn chip(
         painter.galley(pos2(left, rect.center().y - galley.size().y / 2.0), galley, look.mark);
     };
     let mut left = inner.left();
-    if let Some((icon, Place::Beside)) = block::status_icon(ui, status, inner.width(), &text, &TextStyle::Small) {
+    if let Some((icon, Place::Beside)) = block::status_icon(ui, status, inner.width(), &text, &TextStyle::Small, SMALL)
+    {
         let room = block::room_of(&icon);
         paint(left, icon);
         left += room;

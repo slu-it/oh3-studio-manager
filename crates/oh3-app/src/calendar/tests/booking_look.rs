@@ -75,7 +75,12 @@ fn a_block_shows_its_bookings_status_at_its_top_right_and_says_it(
     let inside = block.shrink2(TEXT_PADDING);
     assert!((icon.right() - inside.right()).abs() < 0.5, "{icon:?} {inside:?}");
     assert!((icon.top() - inside.top()).abs() < 0.5, "{icon:?} {inside:?}");
-    assert!(icon.height() < crate::style::BODY, "not small: {icon:?}");
+    // Twice the small text's size, so it reads at a glance; the lines beside it, the first two, make room for it.
+    let single = single_icon_height(&harness, status);
+    assert!(
+        (icon.height() - 2.0 * single).abs() < 2.0,
+        "not double {single}: {icon:?}"
+    );
     assert_eq!(color, look_of(&harness, false, status).mark);
     for text in [first_line, "Shooting", "10:00–13:00"] {
         let (rect, text_color, _) = painted_one(&harness, text);
@@ -112,10 +117,10 @@ fn a_long_title_is_cut_before_the_icon_beside_it_and_not_below_it(
         // The title under the type's line begins where the icon ends.
         assert!(!text.intersects(icon.shrink(0.1)), "{text:?} under {icon:?}");
         if mode == CalendarMode::Week {
-            // Under the type's line the title has the block's whole width.
+            // The block's icon is two lines of small text tall: the title under the type's line starts beside it too
+            // and is cut before it, as the first line is.
             let gap = icon.left() - text.right();
-            assert_eq!(gap < 0.0, day == 1, "{text:?} {icon:?}");
-            assert!(day == 1 || gap < 12.0, "cut too early: {text:?} {icon:?}");
+            assert!((0.0..12.0).contains(&gap), "day {day}: {text:?} {icon:?}");
         }
     }
 }
@@ -240,11 +245,33 @@ fn the_icon_stands_for_a_type_of_which_egui_leaves_only_the_dots(
     assert_eq!(shown, expected);
 }
 
-/// The block is an hour tall at a zoom that makes it `room` points taller than the icon under the top padding needs.
+/// The height of the icon of `status` at the size of small text, as a chip and a low block show it.
+fn single_icon_height(harness: &Harness<'static, Fixture>, status: BookingStatus) -> f32 {
+    let font = egui::FontId::proportional(crate::style::SMALL);
+    let glyph = booking_status::glyph(status).to_owned();
+    harness
+        .ctx
+        .fonts_mut(|fonts| fonts.layout_no_wrap(glyph, font, Color32::WHITE).size().y)
+}
+
+/// The icon's size in a block.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum IconSize {
+    Double,
+    Single,
+}
+
+/// The block is an hour tall at a zoom that makes it `room` points taller than the icon of size `of` under the top padding
+/// needs: the double icon where it fits, else the single one, else none.
 #[rstest]
-#[case::fits(0.5, true)]
-#[case::would_be_cut(-0.5, false)]
-fn a_block_too_low_for_the_icon_leaves_it_out(#[case] room: f32, #[case] shown: bool) {
+#[case::the_double_fits(IconSize::Double, 0.5, Some(IconSize::Double))]
+#[case::only_the_single_fits(IconSize::Double, -0.5, Some(IconSize::Single))]
+#[case::not_even_the_single(IconSize::Single, -0.5, None)]
+fn a_block_too_low_for_the_icon_shows_it_smaller_or_leaves_it_out(
+    #[case] of: IconSize,
+    #[case] room: f32,
+    #[case] shown: Option<IconSize>,
+) {
     let status = BookingStatus::Paid;
     let week = |hours| {
         let entries = vec![in_booking(1, "10:00", "11:00", None)];
@@ -254,13 +281,23 @@ fn a_block_too_low_for_the_icon_leaves_it_out(#[case] room: f32, #[case] shown: 
     };
     let tall = week(6.0);
     let body = tall.state().state.hour_height() * 6.0;
-    let hour_height = icons(&tall, status)[0].0.height() + TEXT_PADDING.y + room + 2.0 * crate::style::BLOCK_INSET;
+    let single = single_icon_height(&tall, status);
+    let height = |size| match size {
+        IconSize::Double => icons(&tall, status)[0].0.height(),
+        IconSize::Single => single,
+    };
+    let hour_height = height(of) + TEXT_PADDING.y + room + 2.0 * crate::style::BLOCK_INSET;
 
     let harness = week(body / hour_height);
 
     let lacking = harness.state().state.hour_height() - hour_height;
     assert!(lacking.abs() < 0.1, "setup: {lacking}");
-    assert_eq!(icons(&harness, status).len(), usize::from(shown));
+    let found: Vec<f32> = icons(&harness, status).iter().map(|(icon, _)| icon.height()).collect();
+    let expected: Vec<f32> = shown.map(height).into_iter().collect();
+    assert_eq!(found.len(), expected.len(), "{found:?}");
+    for (found, expected) in found.iter().zip(&expected) {
+        assert!((found - expected).abs() < 0.5, "{found} for {expected}");
+    }
     assert_eq!(painted(&harness, "Shooting").len(), 1);
 }
 
@@ -290,6 +327,11 @@ fn a_chip_shows_its_bookings_status_before_the_time_and_says_it(
     );
     assert!((icon.center().y - chip.center().y).abs() < 1.0, "{icon:?} {chip:?}");
     assert!((text.left() - icon.right() - 4.0).abs() < 0.5, "{text:?} {icon:?}");
+    // A chip is one line of small text: its icon keeps that size.
+    assert!(
+        (icon.height() - single_icon_height(&harness, status)).abs() < 0.5,
+        "{icon:?}"
+    );
     assert!(chip.contains_rect(text), "{text:?} out of {chip:?}");
     assert_eq!(elided(&harness, "10:00 Shooting"), [false], "cut though it fits");
     let mark = look_of(&harness, false, status).mark;

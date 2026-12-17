@@ -6,8 +6,8 @@ use std::sync::Arc;
 use egui::accesskit::Role;
 use egui::epaint::{RoundedRect, tessellator::path::rounded_rectangle};
 use egui::{
-    Color32, Galley, Id, Pos2, Rect, Sense, Shape, Stroke, StrokeKind, TextStyle, TextWrapMode, WidgetInfo, WidgetText,
-    pos2,
+    Color32, Galley, Id, Pos2, Rect, RichText, Sense, Shape, Stroke, StrokeKind, TextStyle, TextWrapMode, WidgetInfo,
+    WidgetText, pos2,
 };
 use oh3_core::{BookingStatus, EntryLink, StudioColor};
 use rust_i18n::t;
@@ -16,7 +16,7 @@ use crate::app::directory::Directory;
 use crate::booking_status;
 use crate::names::shown_name;
 use crate::studio_colors::{self, contrast_mark};
-use crate::style::{BEHIND_OPACITY, BLOCK_CORNER, FADED_OPACITY, STRIPE_SPACING, STRIPE_WIDTH};
+use crate::style::{BEHIND_OPACITY, BLOCK_CORNER, FADED_OPACITY, SMALL, STRIPE_SPACING, STRIPE_WIDTH};
 
 /// Space between a block's edges and its text.
 pub(crate) const TEXT_PADDING: egui::Vec2 = egui::vec2(4.0, 2.0);
@@ -82,7 +82,11 @@ pub(crate) fn show(ui: &egui::Ui, id: Id, block: &Block<'_>) -> egui::Response {
     response
 }
 
-/// The lines of `block` and the icon of its status: at the top right beside the first line, or in the middle of the top
+/// The sizes a block's status icon is tried in, the first that fits the block's height: twice the small text, so that it
+/// reads at a glance, else the small text's own (a block of half an hour at the default zoom).
+const BLOCK_ICON_SIZES: [f32; 2] = [2.0 * SMALL, SMALL];
+
+/// The lines of `block` and the icon of its status: at the top right beside the first lines, or in the middle of the top
 /// instead of all lines where the first would be nothing but dots.
 fn paint_lines(ui: &egui::Ui, painter: &egui::Painter, block: &Block<'_>) {
     let mark = block.look.mark;
@@ -94,12 +98,14 @@ fn paint_lines(ui: &egui::Ui, painter: &egui::Painter, block: &Block<'_>) {
         .filter_map(|(text, style)| Some((text?, style)))
         .chain([(block.time.as_str(), TextStyle::Small)])
         .peekable();
-    let icon = lines
-        .peek()
-        .and_then(|(text, style)| status_icon(ui, block.status, width, text, style))
-        .filter(|(icon, _)| text_rect.top() + icon.size().y <= block.rect.bottom());
-    // Only the first line is beside the icon: that is no taller than a line of small text.
-    let mut beside = 0.0;
+    let icon = lines.peek().and_then(|(text, style)| {
+        BLOCK_ICON_SIZES.into_iter().find_map(|size| {
+            status_icon(ui, block.status, width, text, style, size)
+                .filter(|(icon, _)| text_rect.top() + icon.size().y <= block.rect.bottom())
+        })
+    });
+    // The lines that start beside the icon, above its bottom, leave it room.
+    let (mut beside, mut below) = (0.0, text_rect.top());
     match icon {
         Some((icon, Place::Alone)) => {
             let at = pos2(text_rect.center().x - icon.size().x / 2.0, text_rect.top());
@@ -107,7 +113,7 @@ fn paint_lines(ui: &egui::Ui, painter: &egui::Painter, block: &Block<'_>) {
             return;
         }
         Some((icon, Place::Beside)) => {
-            beside = room_of(&icon);
+            (beside, below) = (room_of(&icon), text_rect.top() + icon.size().y);
             let at = pos2(text_rect.right() - icon.size().x, text_rect.top());
             text_painter.galley(at, icon, mark);
         }
@@ -121,7 +127,7 @@ fn paint_lines(ui: &egui::Ui, painter: &egui::Painter, block: &Block<'_>) {
         if last && !whole || top >= block.rect.bottom() {
             break;
         }
-        let room = (width - std::mem::take(&mut beside)).max(0.0);
+        let room = (width - if top < below { beside } else { 0.0 }).max(0.0);
         let galley = WidgetText::from(text).into_galley(ui, Some(TextWrapMode::Truncate), room, style);
         let height = galley.size().y;
         text_painter.galley(pos2(text_rect.left(), top), galley, mark);
@@ -162,16 +168,17 @@ fn place(room: f32, icon: f32, dots: impl Fn(f32) -> bool) -> Option<Place> {
     }
 }
 
-/// The icon of the booking's `status` in small text, for a line `room` wide that also shows `text` in `style`, and where it
-/// goes ([`place`]); `None` without a status, and when the line has no room for it.
+/// The icon of the booking's `status` at the font size `size`, for a line `room` wide that also shows `text` in `style`, and
+/// where it goes ([`place`]); `None` without a status, and when the line has no room for it.
 pub(crate) fn status_icon(
     ui: &egui::Ui,
     status: Option<BookingStatus>,
     room: f32,
     text: &str,
     style: &TextStyle,
+    size: f32,
 ) -> Option<(Arc<Galley>, Place)> {
-    let icon = WidgetText::from(booking_status::glyph(status?)).into_galley(
+    let icon = WidgetText::from(RichText::new(booking_status::glyph(status?)).size(size)).into_galley(
         ui,
         Some(TextWrapMode::Extend),
         f32::INFINITY,
