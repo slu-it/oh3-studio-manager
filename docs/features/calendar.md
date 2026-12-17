@@ -107,7 +107,8 @@ the sheet, the blocks and chips, and the dragging below.
   and a tap flips it. All are selected at every start; the hidden set is in the calendar `State`, not stored. A studio
   added later is visible; ids of deleted studios are dropped. A hidden studio's column leaves the combined Day view,
   its entries leave the Week and the Month. With every studio hidden the grid says "Keine Studios ausgewählt" / "No
-  studios selected". A studio's page has no chips.
+  studios selected". A studio's page has no chips. "Im Kalender zeigen" on a booking's page and a click on an entry of a
+  customer's page show the studios concerned again (`State::show_studios`).
 - **Blocks:** per column and day, the entries of the column's studio (combined Week: all studios) clipped to the day (an
   entry across midnight is a block up to 24:00 in one column and one from 00:00 in the next, each named with its day's
   part; a zero-length part is drawn a minute long), side by side where they overlap (`lanes`), each the lane's share of

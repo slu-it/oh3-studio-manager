@@ -118,6 +118,14 @@ impl State {
         self.view.set_mode(CalendarMode::Day);
     }
 
+    /// Takes `studios` out of what the Overview's filter hides; the rest of it stays.
+    pub(crate) fn show_studios(&mut self, studios: impl IntoIterator<Item = StudioId>) {
+        let hidden = Rc::make_mut(&mut self.hidden);
+        for studio in studios {
+            hidden.remove(&studio);
+        }
+    }
+
     /// This calendar was not drawn in this frame: the next frame it is drawn in scrolls to the top hour again and a
     /// press on it is over.
     pub(crate) fn hidden(&mut self) {

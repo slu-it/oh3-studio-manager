@@ -387,6 +387,25 @@ pub(crate) fn drag<S>(harness: &mut Harness<'static, S>, from: Pos2, to: Pos2) {
     pointer_button(harness, to, false);
 }
 
+/// Flips the Overview's filter chip of each of `studios`.
+pub(crate) fn flip_chips(harness: &mut Harness<'static, OH3App>, studios: &[&str]) {
+    for studio in studios {
+        harness.get_by_role_and_label(Role::CheckBox, studio).click();
+        harness.run();
+    }
+}
+
+/// The studios the Overview's filter shows, left to right.
+pub(crate) fn shown_studios(harness: &Harness<'static, OH3App>) -> Vec<String> {
+    let mut chips: Vec<(f32, String)> = harness
+        .query_all_by_role(Role::CheckBox)
+        .filter(|chip| chip.accesskit_node().toggled() == Some(egui::accesskit::Toggled::True))
+        .map(|chip| (chip.rect().left(), chip.accesskit_node().label().unwrap_or_default()))
+        .collect();
+    chips.sort_by(|a, b| a.0.total_cmp(&b.0));
+    chips.into_iter().map(|(_, name)| name).collect()
+}
+
 /// The centre of the content button labelled `label`.
 pub(crate) fn centre(harness: &Harness<'static, OH3App>, label: &str) -> Pos2 {
     content_button(harness, label).rect().center()

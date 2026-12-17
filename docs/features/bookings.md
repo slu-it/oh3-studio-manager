@@ -68,7 +68,8 @@ Opened by a click on a row of the table and by "Zur Buchung"/"Open booking" in a
     and a click beside it do. None: "Keine freien Termine an diesem
     Tag"/"No unassigned entries on this day"; while the day's entries are not known, the list says that instead.
   - **"Im Kalender zeigen"/"Show in calendar"** opens the Overview in the Day mode on the booking's date; the mode stays, as if
-    the user had picked it.
+    the user had picked it. The studios of the booking's entries that the Overview's filter hides are shown again; the rest
+    of the filter stays.
 - **Day view** of all studios (`calendar.md`, "On a booking's page"): it fills the rest of the window; its grid is at least 300 pt
   high, and the whole page scrolls where that does not fit. What gains the keyboard focus comes into view.
 

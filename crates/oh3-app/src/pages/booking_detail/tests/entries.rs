@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::studio_colors;
-use crate::test_support::{filled_circles, focused_name};
+use crate::test_support::{filled_circles, flip_chips, focused_name, shown_studios};
 use oh3_core::CalendarMode;
 
 const MORNING: &str = "09:00–10:00 B";
@@ -269,4 +269,37 @@ fn the_buttons_follow_the_chips_in_the_row() {
         "{chip:?} {new:?} {show:?}"
     );
     assert!((chip.center().y - new.center().y).abs() < 1.0 && (chip.center().y - show.center().y).abs() < 1.0);
+}
+
+#[rstest]
+#[case::the_bookings_studio_was_hidden(&["A", "B"], &["A"])]
+#[case::only_another_was(&["B"], &["A"])]
+#[case::none_was(&[], &["A", "B"])]
+fn show_in_calendar_shows_the_studios_of_the_bookings_entries_again_and_no_other(
+    #[case] hidden: &[&str],
+    #[case] shown: &[&str],
+) {
+    let booking = with_entry(with_entry(hochzeit(), 1, 10, 12), 1, 14, 15);
+    let (mut harness, _worker) = app("de", SIZE, vec![booking]);
+    flip_chips(&mut harness, hidden);
+    harness.state_mut().go(Page::Booking(booking_id(1)));
+    harness.run();
+
+    click(&mut harness, SHOW);
+
+    assert_eq!(heading(&harness), "Übersicht");
+    assert_eq!(shown_studios(&harness), shown);
+}
+
+#[test]
+fn show_in_calendar_shows_every_studio_of_the_booking() {
+    let booking = with_entry(with_entry(hochzeit(), 1, 10, 12), 2, 14, 15);
+    let (mut harness, _worker) = app("de", SIZE, vec![booking]);
+    flip_chips(&mut harness, &["A", "B"]);
+    harness.state_mut().go(Page::Booking(booking_id(1)));
+    harness.run();
+
+    click(&mut harness, SHOW);
+
+    assert_eq!(shown_studios(&harness), ["A", "B"]);
 }

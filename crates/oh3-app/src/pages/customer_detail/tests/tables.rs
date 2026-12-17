@@ -1,7 +1,7 @@
 //! The two segments over the table, the bookings and the standalone entries.
 
 use super::*;
-use crate::test_support::with_entry;
+use crate::test_support::{flip_chips, shown_studios, with_entry};
 use egui::accesskit::Toggled;
 use oh3_core::CalendarMode;
 use rstest::rstest;
@@ -237,6 +237,29 @@ fn a_click_on_an_entry_opens_the_overviews_day_with_its_sheet() {
         (calendar.date(), calendar.mode()),
         (date(2026, 12, 17), CalendarMode::Day)
     );
+}
+
+// "Probe" is in studio A.
+#[rstest]
+#[case::its_studio_was_hidden(&["A", "B"], &["A"])]
+#[case::only_another_was(&["B"], &["A"])]
+fn a_click_on_an_entry_shows_its_studio_in_the_overview_again_and_no_other(
+    #[case] hidden: &[&str],
+    #[case] shown: &[&str],
+) {
+    let (mut harness, worker) = app("de", SIZE, people(), bookings());
+    flip_chips(&mut harness, hidden);
+    harness.state_mut().go(Page::Customer(customer_id(1)));
+    harness.run();
+    worker.emit(StoreEvent::CustomerEntries(customer_id(1), entries()));
+    harness.run();
+    click(&mut harness, "Termine (2)");
+
+    harness.get_by_label_contains("Probe").click();
+    harness.run();
+
+    assert_eq!(heading(&harness), "Übersicht");
+    assert_eq!(shown_studios(&harness), shown);
 }
 
 #[test]

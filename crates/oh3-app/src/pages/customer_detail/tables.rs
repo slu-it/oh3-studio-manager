@@ -234,7 +234,9 @@ fn entries_table(
     );
     if let Some((row, RowAction::Open)) = outcome.action {
         let entry = newest_first[row];
-        cx.calendars.overview.show_day(local(entry.time.start()).0);
+        let overview = &mut cx.calendars.overview;
+        overview.show_day(local(entry.time.start()).0);
+        overview.show_studios([entry.studio]);
         cx.navigation.go(Page::Overview);
         cx.dialogs.open_edit_entry(entry);
     }

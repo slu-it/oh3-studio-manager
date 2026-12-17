@@ -55,7 +55,9 @@ pub(crate) fn show(ui: &mut Ui, cx: &mut PageContext<'_>, id: BookingId) {
             match asked {
                 Some(Asked::NewEntry) => shown.action = Some(CalendarAction::NewEntry),
                 Some(Asked::Calendar) => {
-                    cx.calendars.overview.show_day(booking.day);
+                    let overview = &mut cx.calendars.overview;
+                    overview.show_day(booking.day);
+                    overview.show_studios(summary.entries.iter().map(|entry| entry.studio));
                     cx.navigation.go(Page::Overview);
                 }
                 Some(Asked::Entry(entry)) => cx.dialogs.open_edit_entry(&entry),
