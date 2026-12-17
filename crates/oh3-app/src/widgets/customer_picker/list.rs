@@ -11,6 +11,7 @@ use egui::{EventFilter, Id, IdSalt, Rangef, Rect, Sense, Ui, UiBuilder, WidgetIn
 use oh3_core::{Customer, CustomerId};
 use rust_i18n::t;
 
+use crate::contact::{self, Line};
 use crate::style::{HIGHLIGHT_CORNER, HIGHLIGHT_INSET, MIN_TOUCH};
 use crate::widgets::list_row::{TEXT_INDENT, as_f32, chosen_fill, highlight, two_lines};
 
@@ -171,23 +172,23 @@ impl List<'_> {
         clicked.inner
     }
 
-    /// The row `index` over `rect`: the name and below it, small and weak, how to reach the customer. Returns
-    /// whether it was clicked.
+    /// The row `index` over `rect`: the name and below it, small and weak, how to reach the customer: the email, then
+    /// the phone number, each with its icon. Returns whether it was clicked.
     fn row(&self, ui: &Ui, index: usize, rect: Rect) -> bool {
         let customer = self.rows.customer(index);
         let (name, contact) = customer.map_or_else(
-            || (t!("customer.none").into_owned(), ""),
-            |customer| (customer.details.name().to_owned(), contact(customer)),
+            || (t!("customer.none").into_owned(), Line::default()),
+            |customer| (customer.details.name().to_owned(), contact::line(&customer.details)),
         );
         let highlighted = self.highlighted == Some(index);
         // Not a stop of the Tab key: the list is one, and the arrow keys move in it.
         let id = self.id.with(customer.map(|customer| customer.id));
         let response = ui.interact(rect, id, Sense::CLICK);
         response.widget_info(|| {
-            let name = if contact.is_empty() {
+            let name = if contact.spoken.is_empty() {
                 name.clone()
             } else {
-                format!("{name}, {contact}")
+                format!("{name}, {}", contact.spoken)
             };
             WidgetInfo::selected(Role::Button, ui.is_enabled(), highlighted, name)
         });
@@ -201,19 +202,9 @@ impl List<'_> {
                 let color = ui.style().interact(&response).text_color();
                 (color, ui.visuals().weak_text_color())
             };
-            two_lines(ui, rect, (&name, color), (contact, weak));
+            two_lines(ui, rect, (&name, color), (&contact.shown, weak));
         }
         response.clicked()
-    }
-}
-
-/// The phone number of `customer`, else the email address, else nothing.
-fn contact(customer: &Customer) -> &str {
-    let details = &customer.details;
-    if details.phone().is_empty() {
-        details.email()
-    } else {
-        details.phone()
     }
 }
 

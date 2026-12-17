@@ -18,6 +18,9 @@ mod errors;
 mod saving;
 mod stacked;
 
+/// The picker row of Anna in the fixture, as a screen reader names it.
+const ANNA_ROW: &str = "Anna Weber, E-Mail anna@example.com, Telefon 0170 111";
+
 pub(in crate::dialogs) const TALL: egui::Vec2 = egui::vec2(800.0, 1400.0);
 /// The fixture's today.
 pub(in crate::dialogs) const TODAY: Date = date(2026, 12, 14);
@@ -331,7 +334,7 @@ fn an_edit_without_a_change_closes_without_a_command() {
 #[test]
 fn the_sheet_stays_open_and_locked_until_the_worker_answers_and_closes_on_success() {
     let mut harness = new_sheet("de");
-    pick(&mut harness, "Kunde, Kunde wählen", "Anna Weber, 0170 111");
+    pick(&mut harness, "Kunde, Kunde wählen", ANNA_ROW);
     click_button(&mut harness, "Speichern");
 
     assert!(is_open(&harness), "closed before the answer");
@@ -348,7 +351,7 @@ fn the_sheet_stays_open_and_locked_until_the_worker_answers_and_closes_on_succes
 #[test]
 fn a_failed_save_says_so_with_the_technical_text_and_keeps_what_was_typed() {
     let mut harness = new_sheet("de");
-    pick(&mut harness, "Kunde, Kunde wählen", "Anna Weber, 0170 111");
+    pick(&mut harness, "Kunde, Kunde wählen", ANNA_ROW);
     type_into(&mut harness, "Titel", "Shooting");
     click_button(&mut harness, "Speichern");
 
@@ -368,7 +371,11 @@ fn a_failed_save_says_so_with_the_technical_text_and_keeps_what_was_typed() {
 #[test]
 fn the_failure_text_is_english_in_english() {
     let mut harness = new_sheet("en");
-    pick(&mut harness, "Customer, Choose customer", "Anna Weber, 0170 111");
+    pick(
+        &mut harness,
+        "Customer, Choose customer",
+        "Anna Weber, Email anna@example.com, Phone 0170 111",
+    );
     click_button(&mut harness, "Save");
 
     harness
@@ -384,7 +391,7 @@ fn the_failure_text_is_english_in_english() {
 fn enter_saves_from_the_people_and_the_title_but_not_from_the_note() {
     for (label, saves) in [("Personen", 1), ("Titel", 1), ("Notiz", 0)] {
         let mut harness = new_sheet("de");
-        pick(&mut harness, "Kunde, Kunde wählen", "Anna Weber, 0170 111");
+        pick(&mut harness, "Kunde, Kunde wählen", ANNA_ROW);
         text_input(&harness, label).focus();
         harness.run();
 

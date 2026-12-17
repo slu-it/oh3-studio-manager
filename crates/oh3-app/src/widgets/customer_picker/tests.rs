@@ -159,7 +159,7 @@ fn berta() -> Customer {
     customer(2, "Berta Klein", "berta@example.com", "")
 }
 
-/// Anna, who has a phone, Berta, who has only an email, Carla, who has neither, and Doris, who was deleted.
+/// Anna, who has an email and a phone, Berta, who has only an email, Carla, who has neither, and Doris, who was deleted.
 pub(super) fn some() -> Vec<Customer> {
     vec![
         customer(3, "Carla", "", ""),
@@ -181,9 +181,9 @@ pub(super) fn is_open(harness: &Harness<'static, Fixture>) -> bool {
 }
 
 #[rstest]
-#[case::german("de", false, &["Kein Kunde", "Anna Weber, 0170 111", "Berta Klein, berta@example.com", "Carla", "Neuer Kunde …"])]
-#[case::where_a_customer_is_needed("de", true, &["Anna Weber, 0170 111", "Berta Klein, berta@example.com", "Carla", "Neuer Kunde …"])]
-#[case::english("en", false, &["No customer", "Anna Weber, 0170 111", "Berta Klein, berta@example.com", "Carla", "New customer …"])]
+#[case::german("de", false, &["Kein Kunde", "Anna Weber, E-Mail anna@example.com, Telefon 0170 111", "Berta Klein, E-Mail berta@example.com", "Carla", "Neuer Kunde …"])]
+#[case::where_a_customer_is_needed("de", true, &["Anna Weber, E-Mail anna@example.com, Telefon 0170 111", "Berta Klein, E-Mail berta@example.com", "Carla", "Neuer Kunde …"])]
+#[case::english("en", false, &["No customer", "Anna Weber, Email anna@example.com, Phone 0170 111", "Berta Klein, Email berta@example.com", "Carla", "New customer …"])]
 fn a_click_on_the_button_opens_the_list_of_customers_with_the_row_that_adds_one_last(
     #[case] locale: &str,
     #[case] required: bool,
@@ -252,7 +252,7 @@ pub(super) fn type_text(harness: &mut Harness<'static, Fixture>, text: &str) {
 }
 
 #[rstest]
-#[case::a_customer("Berta Klein, berta@example.com", Some(2))]
+#[case::a_customer("Berta Klein, E-Mail berta@example.com", Some(2))]
 #[case::nobody("Kein Kunde", None)]
 fn a_click_on_a_row_picks_it_once_closes_the_list_and_puts_the_focus_on_the_button(
     #[case] row: &str,
@@ -306,8 +306,8 @@ pub(super) fn press(harness: &mut Harness<'static, Fixture>, keys: &[egui::Key])
     }
 }
 
-pub(super) const ANNA: &str = "Anna Weber, 0170 111";
-const BERTA: &str = "Berta Klein, berta@example.com";
+pub(super) const ANNA: &str = "Anna Weber, E-Mail anna@example.com, Telefon 0170 111";
+const BERTA: &str = "Berta Klein, E-Mail berta@example.com";
 
 #[test]
 fn typing_lists_only_the_customers_found() {

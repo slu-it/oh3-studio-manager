@@ -27,7 +27,7 @@ fn a_popup_open_when_save_is_pressed_is_closed_and_takes_no_pick(
     #[case] item: &str,
 ) {
     let mut harness = new_sheet("de");
-    pick(&mut harness, "Kunde, Kunde wählen", "Anna Weber, 0170 111");
+    pick(&mut harness, "Kunde, Kunde wählen", ANNA_ROW);
     point_at(&mut harness, role, opener);
     assert!(has_text(&harness, item), "setup: popup open");
 

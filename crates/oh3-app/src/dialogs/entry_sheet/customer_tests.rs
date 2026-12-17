@@ -72,7 +72,11 @@ fn saved_link(harness: &Harness<'static, Fixture>) -> Option<EntryLink> {
 fn a_new_entry_is_for_nobody_until_a_customer_is_picked_and_is_saved_with_them() {
     let mut harness = sheet("de", |dialogs| dialogs.open_new_entry(new_draft()));
 
-    pick_customer(&mut harness, "Kunde, Kein Kunde", "Berta Klein, berta@example.com");
+    pick_customer(
+        &mut harness,
+        "Kunde, Kein Kunde",
+        "Berta Klein, E-Mail berta@example.com",
+    );
     harness.get_by_role_and_label(Role::Button, "Kunde, Berta Klein");
     click_button(&mut harness, "Speichern");
 
@@ -84,7 +88,7 @@ fn a_new_entry_is_for_nobody_until_a_customer_is_picked_and_is_saved_with_them()
 }
 
 #[rstest]
-#[case::another("Berta Klein, berta@example.com", EntryLink::Standalone(Some(customer_id(2))))]
+#[case::another("Berta Klein, E-Mail berta@example.com", EntryLink::Standalone(Some(customer_id(2))))]
 #[case::nobody("Kein Kunde", EntryLink::Standalone(None))]
 fn another_customer_alone_is_a_change_that_save_sends(#[case] row: &str, #[case] expected: EntryLink) {
     let mut harness = edit(ANNA);
@@ -104,10 +108,10 @@ fn the_same_customer_picked_again_is_no_change(#[case] another: bool) {
 
     let mut shown = "Kunde, Anna Weber";
     if another {
-        pick_customer(&mut harness, shown, "Berta Klein, berta@example.com");
+        pick_customer(&mut harness, shown, "Berta Klein, E-Mail berta@example.com");
         shown = "Kunde, Berta Klein";
     }
-    pick_customer(&mut harness, shown, "Anna Weber, 0170 111");
+    pick_customer(&mut harness, shown, "Anna Weber, Telefon 0170 111");
     click_button(&mut harness, "Speichern");
 
     assert_eq!((sent(&harness), is_open(&harness)), (Vec::new(), false));
@@ -122,10 +126,14 @@ fn a_deleted_customer_stays_with_the_entry_but_cannot_be_picked_again() {
     assert_eq!(saved_link(&harness), Some(carla));
 
     let mut harness = edit(carla);
-    pick_customer(&mut harness, "Kunde, Carla Alt (gelöscht)", "Anna Weber, 0170 111");
+    pick_customer(
+        &mut harness,
+        "Kunde, Carla Alt (gelöscht)",
+        "Anna Weber, Telefon 0170 111",
+    );
     click_button(&mut harness, "Kunde, Anna Weber");
     assert!(
-        has_text(&harness, "Berta Klein, berta@example.com"),
+        has_text(&harness, "Berta Klein, E-Mail berta@example.com"),
         "setup: the list is open"
     );
     assert!(harness.query_by_label_contains("Carla").is_none());
@@ -292,7 +300,11 @@ fn the_delete_dialog_names_an_entry_without_a_title_by_the_customer_it_was_opene
     };
     let mut harness = sheet("de", |dialogs| dialogs.open_edit_entry(&stored));
     if link == ANNA {
-        pick_customer(&mut harness, "Kunde, Anna Weber", "Berta Klein, berta@example.com");
+        pick_customer(
+            &mut harness,
+            "Kunde, Anna Weber",
+            "Berta Klein, E-Mail berta@example.com",
+        );
     }
 
     click_button(&mut harness, "Löschen");

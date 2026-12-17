@@ -14,7 +14,7 @@ const CLARA: SavedId = SavedId::Customer(customer_id(9));
 /// The booking sheet of a new booking for Anna, its title "Shooting".
 fn booking_sheet() -> Harness<'static, Fixture> {
     let mut harness = new_sheet("de");
-    pick(&mut harness, "Kunde, Kunde wählen", "Anna Weber, 0170 111");
+    pick(&mut harness, "Kunde, Kunde wählen", ANNA_ROW);
     type_into(&mut harness, "Titel", "Shooting");
     harness
 }

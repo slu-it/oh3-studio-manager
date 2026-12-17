@@ -5,6 +5,7 @@ use super::*;
 use crate::test_support::customer;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
+use egui_phosphor::regular::{ENVELOPE_SIMPLE, PHONE};
 
 #[test]
 fn the_highlighted_row_is_filled_and_the_list_is_framed_while_it_has_the_focus() {
@@ -73,10 +74,13 @@ fn a_row_shows_the_name_above_the_contact_inside_it_and_a_name_alone_in_its_midd
         Fixture::of(vec![customer(1, &long, "", "0170 111"), customer(2, "Xaver", "", "")]),
     );
     let row = harness
-        .get_by_role_and_label(Role::Button, &format!("{long}, 0170 111"))
+        .get_by_role_and_label(Role::Button, &format!("{long}, Telefon 0170 111"))
         .rect();
 
-    let (name, contact) = (painted(&harness, &long), painted(&harness, "0170 111"));
+    let (name, contact) = (
+        painted(&harness, &long),
+        painted(&harness, &format!("{PHONE} 0170 111")),
+    );
 
     assert!(
         row.contains_rect(name) && row.contains_rect(contact) && name.bottom() <= contact.top(),
@@ -178,4 +182,25 @@ fn used<S>(mut harness: Harness<'static, S>, click: Option<bool>) -> Harness<'st
         }
     }
     harness
+}
+
+#[test]
+fn a_row_shows_the_email_before_the_phone_each_with_its_icon_and_says_their_names() {
+    let harness = opened("de", Fixture::of(some()));
+
+    harness.get_by_role_and_label(Role::Button, "Anna Weber, E-Mail anna@example.com, Telefon 0170 111");
+    harness.get_by_role_and_label(Role::Button, "Berta Klein, E-Mail berta@example.com");
+    harness.get_by_role_and_label(Role::Button, "Carla");
+    painted(
+        &harness,
+        &format!("{ENVELOPE_SIMPLE} anna@example.com   {PHONE} 0170 111"),
+    );
+    painted(&harness, &format!("{ENVELOPE_SIMPLE} berta@example.com"));
+}
+
+#[test]
+fn a_row_says_the_names_in_english_too() {
+    let harness = opened("en", Fixture::of(some()));
+
+    harness.get_by_role_and_label(Role::Button, "Anna Weber, Email anna@example.com, Phone 0170 111");
 }

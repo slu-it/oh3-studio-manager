@@ -99,7 +99,7 @@ fn a_past_entry_of_a_deleted_customer_moved_to_today_is_refused_with_the_error_u
 }
 
 #[rstest]
-#[case::another("Anna Weber, 0170 111", own(1))]
+#[case::another("Anna Weber, Telefon 0170 111", own(1))]
 #[case::nobody("Kein Kunde", EntryLink::Standalone(None))]
 fn another_customer_or_none_clears_the_error_of_the_deleted_one(#[case] row: &str, #[case] link: EntryLink) {
     let mut harness = moved_to_today();

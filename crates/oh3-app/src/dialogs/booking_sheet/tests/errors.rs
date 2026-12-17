@@ -35,7 +35,7 @@ fn no_customer_is_an_error_only_once_the_user_tried_to_save_or_picked() {
     assert!(has(&harness, NO_CUSTOMER));
     assert_eq!(sent(&harness), [], "saved without a customer");
     assert!(save_is_disabled(&harness));
-    pick(&mut harness, "Kunde, Kunde wählen", "Anna Weber, 0170 111");
+    pick(&mut harness, "Kunde, Kunde wählen", ANNA_ROW);
     assert!(!has(&harness, NO_CUSTOMER), "still there after a customer was picked");
     assert!(!save_is_disabled(&harness));
 }
@@ -86,7 +86,7 @@ fn the_customer_error_is_english_in_english_and_stands_under_the_customer() {
 #[case::negative("-3")]
 fn a_wrong_number_of_people_is_an_error_under_it_and_blocks_save(#[case] text: &str) {
     let mut harness = new_sheet("de");
-    pick(&mut harness, "Kunde, Kunde wählen", "Anna Weber, 0170 111");
+    pick(&mut harness, "Kunde, Kunde wählen", ANNA_ROW);
 
     type_into(&mut harness, "Personen", text);
 
@@ -106,7 +106,7 @@ fn a_wrong_number_of_people_is_an_error_under_it_and_blocks_save(#[case] text: &
 #[case::padded(" 7 ")]
 fn a_valid_number_of_people_is_no_error(#[case] text: &str) {
     let mut harness = new_sheet("de");
-    pick(&mut harness, "Kunde, Kunde wählen", "Anna Weber, 0170 111");
+    pick(&mut harness, "Kunde, Kunde wählen", ANNA_ROW);
 
     type_into(&mut harness, "Personen", text);
 
@@ -117,7 +117,7 @@ fn a_valid_number_of_people_is_no_error(#[case] text: &str) {
 #[test]
 fn a_title_over_100_and_a_note_over_2000_characters_are_errors_at_100_and_2000_they_are_not() {
     let mut harness = new_sheet("de");
-    pick(&mut harness, "Kunde, Kunde wählen", "Anna Weber, 0170 111");
+    pick(&mut harness, "Kunde, Kunde wählen", ANNA_ROW);
 
     type_into(&mut harness, "Titel", &"x".repeat(100));
     assert!(!has(&harness, "Höchstens 100 Zeichen"), "100 characters");
@@ -126,7 +126,7 @@ fn a_title_over_100_and_a_note_over_2000_characters_are_errors_at_100_and_2000_t
     assert!(save_is_disabled(&harness));
 
     let mut harness = new_sheet("de");
-    pick(&mut harness, "Kunde, Kunde wählen", "Anna Weber, 0170 111");
+    pick(&mut harness, "Kunde, Kunde wählen", ANNA_ROW);
     text_input(&harness, "Notiz").focus();
     harness.run();
     harness.event(egui::Event::Text("y".repeat(2000)));
