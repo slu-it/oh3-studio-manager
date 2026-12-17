@@ -127,26 +127,45 @@ pub fn matches(query: &str, fields: &[&str], phones: &[&str]) -> bool {
     })
 }
 
-/// The text to sort and to search `text` by: lower case, common accented letters (ä é ç ñ …) as their base letter and ß as
-/// "ss", so "Ärzte" stands between "Arzt" and "Auto". A letter followed by combining marks (U+0300 to U+036F: "a" and
-/// "\u{308}", as macOS writes names of files) counts as the letter alone, so both ways of writing "ä" are alike.
+/// The text to sort and to search `text` by: lower case, the accented letters of the Latin alphabets of Europe (ä é ç ñ ø
+/// ł ş š å …) as their base letter, ß as "ss", æ as "ae" and œ as "oe", so "Ärzte" stands between "Arzt" and "Auto" and
+/// "sahin" finds "Şahin". A letter followed by combining marks (U+0300 to U+036F: "a" and "\u{308}", as macOS writes
+/// names of files) counts as the letter alone, so both ways of writing "ä" are alike. Letters of other scripts, other
+/// blocks of combining marks (rare in names) and letters without a base letter (þ ð) stay as they are.
 pub fn sort_key(text: &str) -> String {
     let mut key = String::with_capacity(text.len());
     for c in text.to_lowercase().chars() {
         match c {
             '\u{300}'..='\u{36F}' => {}
-            'ä' | 'á' | 'à' | 'â' => key.push('a'),
-            'é' | 'è' | 'ê' => key.push('e'),
-            'í' | 'ì' | 'î' => key.push('i'),
-            'ö' | 'ó' | 'ò' | 'ô' => key.push('o'),
-            'ü' | 'ú' | 'ù' | 'û' => key.push('u'),
-            'ç' => key.push('c'),
-            'ñ' => key.push('n'),
             'ß' => key.push_str("ss"),
-            other => key.push(other),
+            'æ' => key.push_str("ae"),
+            'œ' => key.push_str("oe"),
+            other => key.push(base_letter(other)),
         }
     }
     key
+}
+
+/// The base letter of the lower-case letter `c`, or `c` itself.
+fn base_letter(c: char) -> char {
+    match c {
+        'ä' | 'á' | 'à' | 'â' | 'ã' | 'å' | 'ā' | 'ă' | 'ą' => 'a',
+        'ç' | 'ć' | 'č' | 'ĉ' | 'ċ' => 'c',
+        'ď' | 'đ' => 'd',
+        'é' | 'è' | 'ê' | 'ë' | 'ē' | 'ĕ' | 'ė' | 'ę' | 'ě' => 'e',
+        'ğ' | 'ĝ' | 'ġ' | 'ģ' => 'g',
+        'í' | 'ì' | 'î' | 'ï' | 'ī' | 'ĭ' | 'į' | 'ı' => 'i',
+        'ł' | 'ľ' | 'ĺ' | 'ļ' => 'l',
+        'ñ' | 'ń' | 'ň' | 'ņ' => 'n',
+        'ö' | 'ó' | 'ò' | 'ô' | 'õ' | 'ø' | 'ō' | 'ŏ' | 'ő' => 'o',
+        'ř' | 'ŕ' => 'r',
+        'ś' | 'š' | 'ş' | 'ŝ' | 'ș' => 's',
+        'ť' | 'ţ' | 'ț' => 't',
+        'ü' | 'ú' | 'ù' | 'û' | 'ū' | 'ŭ' | 'ů' | 'ű' | 'ų' => 'u',
+        'ý' | 'ÿ' | 'ŷ' => 'y',
+        'ź' | 'ż' | 'ž' => 'z',
+        other => other,
+    }
 }
 
 #[cfg(test)]

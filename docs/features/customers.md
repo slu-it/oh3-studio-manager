@@ -16,13 +16,14 @@ can still be edited; but a deleted customer gets nothing upcoming again (ADR 001
   leeren"/"Clear search" that clears it and keeps the focus in the field. Escape in the field clears the text and stays;
   in an empty field it leaves the field.
 - **Search:** at every keystroke, `oh3_core::matches`: every word must be found, in the name or the email (contained,
-  folded as `sort_key` folds for sorting: case, accents and ß do not count, so "muller" finds "Müller" and "strasse"
-  "Straße", and an umlaut written as letter plus combining mark is the same as the single character) or in the phone. There a word of nothing but digits and `+ - / ( )` compares by its digits, at least three, however
-  either is grouped; such words next to each other may be one number ("+49 170 11"). So "Anna 0170" finds Anna by her name
+  folded as `oh3_core::sort_key` folds for sorting: case, the accents of Europe's Latin alphabets and ß do not count, so
+  "muller" finds "Müller", "strasse" "Straße" and "sahin" "Şahin", and a letter written with a combining mark is the
+  same as the single character) or in the phone. There a word of nothing but digits and `+ - / ( )` compares by its
+  digits, at least three, however either is grouped; such words next to each other may be one number ("+49 170 11"). So "Anna 0170" finds Anna by her name
   and her phone. Archived customers never appear.
 - **Table** (`widgets/table.rs`, `ui-conventions.md`): columns Name (rank 0), E-Mail/Email (1), Telefon/Phone (2) and
   Buchungen/Bookings (3, so the first to go in a narrow window), all sortable, starting with Name ascending. Order of
-  the text columns: `oh3_core::sort_key` of the column's text (case and umlauts ignored), then the id (also when
+  the text columns: `oh3_core::sort_key` of the column's text (folded as for the search), then the id (also when
   descending); customers with no value in the column come last in both directions. A pencil
   ("%{name} bearbeiten"/"Edit %{name}") and a trash ("%{name} löschen"/"Delete %{name}") per row; the pencil opens the edit
   sheet, a click on the row the customer's page. Empty: "Noch keine Kunden"/"No customers yet", with a search text "Keine Treffer"/"No
@@ -111,7 +112,7 @@ highlights "Kunden". Top to bottom:
     ("Do., 17.12.2026 15:00–17:00"); never dropped in a narrow window, fixed at the bookings' date width plus their time
     width less one cell padding (both include their side paddings, so one is left between them). **Every column sorts** by a click on its title (caret on the sorted one, as on the bookings table): date
     and time by the entry's start (ascending: oldest first), status by `BookingStatus::ALL` (no booking, no status), studio
-    by its name, type by its name, title by the shown title; texts by `sort_key` (case and umlauts), built once per sort, not
+    by its name, type by its name, title by the shown title; texts by `sort_key` (folded as for the search), built once per sort, not
     in the comparator. An empty value (no status, type or title) comes last in both directions; ties by start, newest first,
     then by entry id. A visit starts newest first (date and time descending); the order is kept like the bookings' during the
     visit (`CustomerPageState.entries_sort`, reset by `enter`), and each segment keeps its own when one switches. It is worked

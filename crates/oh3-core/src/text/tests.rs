@@ -33,6 +33,9 @@ fn every_word_must_be_in_some_field(#[case] query: &str, #[case] found: bool) {
 #[case::without_the_accent("elodie", "Élodie Martin")]
 #[case::a_decomposed_umlaut_in_the_query("a\u{308}nne", "Änne")]
 #[case::a_decomposed_umlaut_in_the_field("ÄNNE", "A\u{308}nne")]
+#[case::turkish_without_marks("sahin yildiz", "Şahin Yıldız")]
+#[case::polish_without_marks("lukasz", "Łukasz")]
+#[case::a_caron_typed_or_decomposed("Šimon", "S\u{30C}imon")]
 fn query_and_fields_fold_alike(#[case] query: &str, #[case] field: &str) {
     assert!(matches(query, &[field], &[]));
 }
@@ -132,8 +135,14 @@ fn a_query_of_10000_characters_is_compared_whole() {
 #[case::u("úùû", "uuu")]
 #[case::i("íìî", "iii")]
 #[case::c_and_n("çñÇÑ", "cncn")]
-#[case::other_letters_stay("Łukasz 📸 1\0", "łukasz 📸 1\0")]
+#[case::other_letters_stay("Þór 📸 1\0", "þor 📸 1\0")]
 #[case::combining_marks_go("A\u{308}rzte e\u{301}\u{300}", "arzte e")]
+#[case::turkish("Şahin Yıldız Ğ", "sahin yildiz g")]
+#[case::polish("Łukasz Świątek Żółć Ńń", "lukasz swiatek zolc nn")]
+#[case::czech_and_slovak("Šimon Čapek Žák Řeř Ďť Ňů Ľĺ", "simon capek zak rer dt nu ll")]
+#[case::nordic("Åse Ørjan Æbel", "ase orjan aebel")]
+#[case::french_and_others("Noël Ïle Œuvre Ÿ ã õ", "noel ile oeuvre y a o")]
+#[case::hungarian_and_romanian("Őr Űr Ștefan Țară", "or ur stefan tara")]
 fn the_sort_key_is_lower_case_with_base_letters(#[case] text: &str, #[case] key: &str) {
     assert_eq!(sort_key(text), key);
 }

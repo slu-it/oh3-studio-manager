@@ -102,8 +102,8 @@ struct Keyed {
 }
 
 /// The places in `directory.bookings()` of the rows to show: the bookings of the period `listing` names, with its
-/// status and matching its search text (every word in the customer's name, the title or the note), in the order `sort`
-/// asks for. Equal values sort by day, then first start (none last), then id, whichever direction.
+/// status and matching its search text (every word in the customer's name, email or phone, the title or the note), in the
+/// order `sort` asks for. Equal values sort by day, then first start (none last), then id, whichever direction.
 pub(super) fn visible_rows(directory: &Directory, today: Date, listing: &Listing, sort: Sort<Column>) -> Vec<usize> {
     let bookings = directory.bookings();
     let mut rows: Vec<Keyed> = bookings
