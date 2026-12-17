@@ -57,14 +57,11 @@ impl Worker<'_> {
         match execute(self.db, command) {
             Executed::Read(read) => self.answer(read),
             Executed::Saved(save, result) => {
-                self.emit(StoreEvent::Saved(
-                    save,
-                    result.map_err(|err| Failure::new(FailureKind::Save, err)),
-                ));
+                self.emit(StoreEvent::Saved(save, result.map_err(|err| Failure::save(&err))));
             }
             Executed::Changed(result) => {
                 if let Err(err) = result {
-                    self.emit(StoreEvent::Failed(Failure::new(FailureKind::Save, err)));
+                    self.emit(StoreEvent::Failed(Failure::save(&err)));
                 }
             }
         }
@@ -181,10 +178,15 @@ enum Read {
 /// Runs a changing command on the database; hands a read back untouched.
 fn execute(db: &Database, command: StoreCommand) -> Executed {
     let result = match command {
-        StoreCommand::SaveEntry { save, editing, entry } => {
+        StoreCommand::SaveEntry {
+            save,
+            editing,
+            entry,
+            today,
+        } => {
             let saved = match editing {
-                Some(id) => db.update_entry(id, &entry).map(|()| id),
-                None => db.add_entry(&entry).map(|entry| entry.id),
+                Some(id) => db.update_entry(id, &entry, today).map(|()| id),
+                None => db.add_entry(&entry, today).map(|entry| entry.id),
             };
             return Executed::Saved(save, saved.map(SavedId::Entry));
         }
@@ -199,9 +201,14 @@ fn execute(db: &Database, command: StoreCommand) -> Executed {
             };
             return Executed::Saved(save, saved.map(SavedId::Customer));
         }
-        StoreCommand::SaveBooking { save, editing, booking } => {
+        StoreCommand::SaveBooking {
+            save,
+            editing,
+            booking,
+            today,
+        } => {
             let saved = match editing {
-                Some(id) => db.update_booking(id, &booking).map(|()| id),
+                Some(id) => db.update_booking(id, &booking, today).map(|()| id),
                 None => db.add_booking(&booking).map(|booking| booking.id),
             };
             return Executed::Saved(save, saved.map(SavedId::Booking));
@@ -217,9 +224,9 @@ fn execute(db: &Database, command: StoreCommand) -> Executed {
         StoreCommand::UpdateType(id, name, striped) => db.update_entry_type(id, &name, striped),
         StoreCommand::DeleteType(id) => db.delete_entry_type(id),
         StoreCommand::ReorderTypes(order) => db.reorder_entry_types(&order),
-        StoreCommand::UpdateEntry(id, entry) => db.update_entry(id, &entry),
+        StoreCommand::UpdateEntry(id, entry, today) => db.update_entry(id, &entry, today),
         StoreCommand::DeleteEntry(id) => db.delete_entry(id),
-        StoreCommand::LinkEntry(id, booking) => db.link_entry(id, booking),
+        StoreCommand::LinkEntry(id, booking, today) => db.link_entry(id, booking, today),
         StoreCommand::ArchiveCustomer(id, today, now) => db.archive_customer(id, today, now),
         StoreCommand::ArchiveBooking(id, now) => db.archive_booking(id, now),
     };

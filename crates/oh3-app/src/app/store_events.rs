@@ -89,6 +89,7 @@ impl OH3App {
             save,
             editing: Some(id),
             entry,
+            ..
         } = &command
         {
             self.keep_unsaved(*save, *id);

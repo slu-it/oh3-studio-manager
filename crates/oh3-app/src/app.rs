@@ -250,7 +250,7 @@ impl OH3App {
                         if let Some(failure) = &self.last_error {
                             // A scope counts for one id, as the line below does without a banner: the page's widgets keep
                             // theirs, and the focus, when the banner comes or goes.
-                            if ui.scope(|ui| banner::show(ui, failure)).inner {
+                            if ui.scope(|ui| banner::show(ui, failure, &self.directory)).inner {
                                 self.last_error = None;
                             }
                         } else {

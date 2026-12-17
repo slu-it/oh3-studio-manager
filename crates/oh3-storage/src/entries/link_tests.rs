@@ -9,7 +9,7 @@ use rusqlite::types::Value;
 
 use crate::entries::{OF_CUSTOMER, select};
 use crate::test_support::{
-    DAY, add_booking, add_customer, add_studio, archive_raw, everything, new_booking, new_entry, open, range,
+    DAY, TODAY, add_booking, add_customer, add_studio, archive_raw, everything, new_booking, new_entry, open, range,
     ten_to_eleven,
 };
 use crate::{Database, StorageError};
@@ -42,10 +42,10 @@ fn an_entry_reads_back_with_its_link(
             EntryLink::Standalone(None) => EntryLink::Standalone(Some(customer)),
             _ => EntryLink::Standalone(None),
         };
-        let stored = db.add_entry(&linked(studio, ten_to_eleven(), other)).unwrap();
-        db.update_entry(stored.id, &new).unwrap();
+        let stored = db.add_entry(&linked(studio, ten_to_eleven(), other), TODAY).unwrap();
+        db.update_entry(stored.id, &new, TODAY).unwrap();
     } else {
-        assert_eq!(db.add_entry(&new).unwrap().link, link);
+        assert_eq!(db.add_entry(&new, TODAY).unwrap().link, link);
     }
 
     let links: Vec<EntryLink> = db
@@ -70,12 +70,12 @@ fn into_booking(db: &Database, by: By, time: TimeRange, booking: BookingId) -> R
     let studio = add_studio(db, "A");
     let new = linked(studio, time, EntryLink::Booking(booking));
     if by == By::Add {
-        return db.add_entry(&new).map(|_| ());
+        return db.add_entry(&new, TODAY).map(|_| ());
     }
-    let stored = db.add_entry(&new_entry(studio, None, time)).unwrap();
+    let stored = db.add_entry(&new_entry(studio, None, time), TODAY).unwrap();
     match by {
-        By::Update => db.update_entry(stored.id, &new),
-        _ => db.link_entry(stored.id, booking),
+        By::Update => db.update_entry(stored.id, &new, TODAY),
+        _ => db.link_entry(stored.id, booking, TODAY),
     }
 }
 
@@ -166,10 +166,10 @@ fn a_customer_who_is_not_there_gets_no_entry(
     let new = linked(studio, ten_to_eleven(), EntryLink::Standalone(Some(customer)));
 
     let result = if by_update {
-        let stored = db.add_entry(&linked(studio, ten_to_eleven(), before)).unwrap();
-        db.update_entry(stored.id, &new)
+        let stored = db.add_entry(&linked(studio, ten_to_eleven(), before), TODAY).unwrap();
+        db.update_entry(stored.id, &new, TODAY)
     } else {
-        db.add_entry(&new).map(|_| ())
+        db.add_entry(&new, TODAY).map(|_| ())
     };
 
     assert!(
@@ -194,11 +194,11 @@ fn an_entry_may_keep_the_archived_customer_it_is_for(#[case] from_booking: bool)
     } else {
         own
     };
-    let stored = db.add_entry(&linked(studio, ten_to_eleven(), before)).unwrap();
+    let stored = db.add_entry(&linked(studio, ten_to_eleven(), before), TODAY).unwrap();
     archive_raw(&db, "customers", anna.0);
     let later = range("2026-03-30T12:00:00Z", "2026-03-30T13:00:00Z");
 
-    let result = db.update_entry(stored.id, &linked(studio, later, own));
+    let result = db.update_entry(stored.id, &linked(studio, later, own), TODAY);
 
     assert!(result.is_ok(), "{result:?}");
     assert_eq!(
@@ -219,9 +219,9 @@ fn linking_changes_only_the_link_of_only_that_entry() {
     let anna = add_customer(&db, "Anna");
     let booking = add_booking(&db, anna);
     let own = linked(studio, ten_to_eleven(), EntryLink::Standalone(Some(anna)));
-    let (first, second) = (db.add_entry(&own).unwrap(), db.add_entry(&own).unwrap());
+    let (first, second) = (db.add_entry(&own, TODAY).unwrap(), db.add_entry(&own, TODAY).unwrap());
 
-    db.link_entry(first.id, booking).unwrap();
+    db.link_entry(first.id, booking, TODAY).unwrap();
 
     let linked = CalendarEntry {
         link: EntryLink::Booking(booking),
@@ -237,7 +237,7 @@ fn linking_an_unknown_entry_fails() {
     let booking = add_booking(&db, add_customer(&db, "Anna"));
     let unknown = EntryId::new();
 
-    let result = db.link_entry(unknown, booking);
+    let result = db.link_entry(unknown, booking, TODAY);
 
     assert!(
         matches!(&result, Err(StorageError::EntryNotFound { id }) if *id == unknown),
@@ -267,14 +267,14 @@ fn an_entry_of_an_archived_booking_cannot_be_changed(#[values(By::Update, By::Li
     let anna = add_customer(&db, "Anna");
     let (archived, other) = (add_booking(&db, anna), add_booking(&db, anna));
     let entry = db
-        .add_entry(&linked(studio, ten_to_eleven(), EntryLink::Booking(archived)))
+        .add_entry(&linked(studio, ten_to_eleven(), EntryLink::Booking(archived)), TODAY)
         .unwrap();
     archive_raw(&db, "bookings", archived.0);
     let before = stored_rows(&db);
 
     let result = match by {
-        By::Link => db.link_entry(entry.id, other),
-        _ => db.update_entry(entry.id, &new_entry(studio, None, ten_to_eleven())),
+        By::Link => db.link_entry(entry.id, other, TODAY),
+        _ => db.update_entry(entry.id, &new_entry(studio, None, ten_to_eleven()), TODAY),
     };
 
     assert!(
@@ -296,8 +296,8 @@ fn a_cancelled_bookings_entries_leave_the_calendar_but_not_the_booking() {
         };
         let booking = db.add_booking(&booking).unwrap().id;
         let new = linked(studio, ten_to_eleven(), EntryLink::Booking(booking));
-        let entry = db.add_entry(&new).unwrap();
-        let alone = db.add_entry(&new_entry(studio, None, ten_to_eleven())).unwrap();
+        let entry = db.add_entry(&new, TODAY).unwrap();
+        let alone = db.add_entry(&new_entry(studio, None, ten_to_eleven()), TODAY).unwrap();
 
         let expected = if status == BookingStatus::Cancelled {
             vec![alone]
@@ -317,7 +317,7 @@ fn a_bookings_entries_are_only_its_own_by_start_then_id() {
     let anna = add_customer(&db, "Anna");
     let (booking, other) = (add_booking(&db, anna), add_booking(&db, anna));
     let add = |time, booking| {
-        db.add_entry(&linked(studio, time, EntryLink::Booking(booking)))
+        db.add_entry(&linked(studio, time, EntryLink::Booking(booking)), TODAY)
             .unwrap()
     };
     let late = add(range("2026-03-30T12:00:00Z", "2026-03-30T13:00:00Z"), booking);
@@ -335,7 +335,7 @@ fn a_customers_entries_are_their_standalone_ones_by_start_then_id() {
     let db = open(&tmp);
     let studio = add_studio(&db, "A");
     let (anna, bert) = (add_customer(&db, "Anna"), add_customer(&db, "Bert"));
-    let add = |time, link| db.add_entry(&linked(studio, time, link)).unwrap();
+    let add = |time, link| db.add_entry(&linked(studio, time, link), TODAY).unwrap();
     let late = add(
         range("2026-03-30T12:00:00Z", "2026-03-30T13:00:00Z"),
         EntryLink::Standalone(Some(anna)),
@@ -394,8 +394,8 @@ fn the_hidden_entries_of_a_booking_are_counted_and_deleted_with_their_studio(#[c
         kind: Some(kind),
         ..linked(studio, ten_to_eleven(), EntryLink::Booking(booking))
     };
-    let first = db.add_entry(&new).unwrap();
-    db.add_entry(&new).unwrap();
+    let first = db.add_entry(&new, TODAY).unwrap();
+    db.add_entry(&new, TODAY).unwrap();
     if archived {
         archive_raw(&db, "bookings", booking.0);
     } else {
@@ -403,7 +403,7 @@ fn the_hidden_entries_of_a_booking_are_counted_and_deleted_with_their_studio(#[c
             status: BookingStatus::Cancelled,
             ..new_booking(anna, DAY)
         };
-        db.update_booking(booking, &cancelled).unwrap();
+        db.update_booking(booking, &cancelled, TODAY).unwrap();
     }
     assert_eq!(links(&db), [], "setup: hidden");
 
@@ -431,11 +431,11 @@ fn an_entry_moved_with_its_booking_can_be_saved_on_the_new_day_only() {
     let anna = add_customer(&db, "Anna");
     let booking = add_booking(&db, anna);
     let new = linked(studio, ten_to_eleven(), EntryLink::Booking(booking));
-    let entry = db.add_entry(&new).unwrap();
-    db.update_booking(booking, &new_booking(anna, date(2026, 12, 1)))
+    let entry = db.add_entry(&new, TODAY).unwrap();
+    db.update_booking(booking, &new_booking(anna, date(2026, 12, 1)), TODAY)
         .unwrap();
 
-    let on_the_old_day = db.update_entry(entry.id, &new);
+    let on_the_old_day = db.update_entry(entry.id, &new, TODAY);
 
     assert!(
         matches!(&on_the_old_day, Err(StorageError::EntryNotOnBookingDay { day }) if *day == date(2026, 12, 1)),
@@ -443,7 +443,7 @@ fn an_entry_moved_with_its_booking_can_be_saved_on_the_new_day_only() {
     );
     // Later than the 10:00 to 11:00 it was moved to, so the save shows.
     let later = range("2026-12-01T12:00:00Z", "2026-12-01T13:00:00Z");
-    db.update_entry(entry.id, &linked(studio, later, EntryLink::Booking(booking)))
+    db.update_entry(entry.id, &linked(studio, later, EntryLink::Booking(booking)), TODAY)
         .unwrap();
     assert_eq!(
         db.entries_of_booking(booking).unwrap(),

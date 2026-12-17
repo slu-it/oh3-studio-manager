@@ -93,7 +93,10 @@ fn a_click_on_an_entry_puts_it_into_the_booking_and_closes_the_list() {
 
     click(&mut harness, BERT);
 
-    assert_eq!(worker.commands(), [StoreCommand::LinkEntry(entry_id(3), booking_id(1))]);
+    assert_eq!(
+        worker.commands(),
+        [StoreCommand::LinkEntry(entry_id(3), booking_id(1), TODAY)]
+    );
     assert_eq!(rows(&harness), [""; 0]);
 }
 
@@ -176,7 +179,10 @@ fn escape_closes_the_list_and_enter_on_a_row_takes_it_the_focus_is_back_on_the_b
     press(&mut harness, Key::Enter);
     press(&mut harness, Key::Tab);
     press(&mut harness, Key::Enter);
-    assert_eq!(worker.commands(), [StoreCommand::LinkEntry(entry_id(2), booking_id(1))]);
+    assert_eq!(
+        worker.commands(),
+        [StoreCommand::LinkEntry(entry_id(2), booking_id(1), TODAY)]
+    );
     assert_eq!(focused_name(&harness).as_deref(), Some(LINK));
 }
 

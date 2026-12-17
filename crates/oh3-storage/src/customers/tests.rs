@@ -195,13 +195,16 @@ fn enter(db: &Database, link: EntryLink, end: &str) {
         .unwrap()
         .id;
     let end: Timestamp = end.parse().unwrap();
-    db.add_entry(&NewEntry {
-        studio,
-        kind: None,
-        time: TimeRange::new(end - jiff::SignedDuration::from_hours(1), end).unwrap(),
-        link,
-        details: EntryDetails::default(),
-    })
+    db.add_entry(
+        &NewEntry {
+            studio,
+            kind: None,
+            time: TimeRange::new(end - jiff::SignedDuration::from_hours(1), end).unwrap(),
+            link,
+            details: EntryDetails::default(),
+        },
+        TODAY,
+    )
     .unwrap();
 }
 

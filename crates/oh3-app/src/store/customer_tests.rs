@@ -1,7 +1,7 @@
 //! Store tests for customers: saving, archiving and the question before it, with a real database.
 
 use super::entry_tests::{ATTEMPT, everything};
-use super::tests::{START, answers, events, raw, start, until_now};
+use super::tests::{START, TODAY, answers, events, raw, start, until_now};
 use super::*;
 use crate::test_support::name;
 use jiff::civil::date;
@@ -36,17 +36,20 @@ impl Fixture {
         let studio = db.add_studio(&name("S"), StudioColor::Blue).unwrap().id;
         let anna = db.add_customer(&details("Anna", "anna@example.com")).unwrap();
         let bert = db.add_customer(&details("Bert", "")).unwrap();
-        db.add_entry(&NewEntry {
-            studio,
-            kind: None,
-            time: TimeRange::new(
-                "2026-03-30T10:00:00Z".parse().unwrap(),
-                "2026-03-30T11:00:00Z".parse().unwrap(),
-            )
-            .unwrap(),
-            link: EntryLink::Standalone(Some(anna.id)),
-            details: EntryDetails::default(),
-        })
+        db.add_entry(
+            &NewEntry {
+                studio,
+                kind: None,
+                time: TimeRange::new(
+                    "2026-03-30T10:00:00Z".parse().unwrap(),
+                    "2026-03-30T11:00:00Z".parse().unwrap(),
+                )
+                .unwrap(),
+                link: EntryLink::Standalone(Some(anna.id)),
+                details: EntryDetails::default(),
+            },
+            TODAY,
+        )
         .unwrap();
         Fixture { tmp, anna, bert }
     }

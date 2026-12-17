@@ -6,7 +6,7 @@ use oh3_core::{CalendarEntry, EntryLink, NewEntry, SEED_ENTRY_TYPES};
 use rstest::rstest;
 
 use crate::migrations::{MIGRATIONS, migrate};
-use crate::test_support::{add_booking, add_customer, add_studio, everything, new_entry, open, ten_to_eleven};
+use crate::test_support::{TODAY, add_booking, add_customer, add_studio, everything, new_entry, open, ten_to_eleven};
 use crate::{Database, StorageError};
 
 // A future migration that rebuilds a referenced table follows the rule in `MIGRATIONS`: defer the foreign keys, copy
@@ -89,10 +89,13 @@ fn database_with_linked_entries(tmp: &tempfile::TempDir) -> (Database, Vec<Calen
     let customer = add_customer(&db, "Anna");
     let booking = add_booking(&db, customer);
     let entries = [EntryLink::Standalone(Some(customer)), EntryLink::Booking(booking)].map(|link| {
-        db.add_entry(&NewEntry {
-            link,
-            ..new_entry(studio, Some(SEED_ENTRY_TYPES[4].0), ten_to_eleven())
-        })
+        db.add_entry(
+            &NewEntry {
+                link,
+                ..new_entry(studio, Some(SEED_ENTRY_TYPES[4].0), ten_to_eleven())
+            },
+            TODAY,
+        )
         .unwrap()
     });
     (db, entries.into())

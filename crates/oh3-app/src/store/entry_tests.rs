@@ -1,6 +1,6 @@
 //! Store tests for entry types, entries, the watch and the counts, with a real database.
 
-use super::tests::{START, answers, events, raw, start};
+use super::tests::{START, TODAY, answers, events, raw, start};
 use super::*;
 use crate::test_support::name;
 use jiff::Timestamp;
@@ -73,7 +73,7 @@ impl Fixture {
             new_entry(studio.id, None, "C", 31, 10),
         ]
         .iter()
-        .map(|entry| db.add_entry(entry).unwrap())
+        .map(|entry| db.add_entry(entry, TODAY).unwrap())
         .collect();
         let later = NewEntry {
             time: range("2026-04-02T10:00:00Z", "2026-04-02T11:00:00Z"),
@@ -85,7 +85,7 @@ impl Fixture {
             types,
             entries,
         };
-        fixture.entries.push(db.add_entry(&later).unwrap());
+        fixture.entries.push(db.add_entry(&later, TODAY).unwrap());
         fixture
     }
 
@@ -147,7 +147,7 @@ fn outline(event: &StoreEvent) -> String {
     &["types: Event, Blockiert, All-You-Can-Shoot, Mietstudio, Fotoshooting"],
 )]
 #[case::update_entry(
-    |f: &Fixture| StoreCommand::UpdateEntry(f.entries[0].id, Box::new(new_entry(f.studio.id, None, "A2", 31, 6))),
+    |f: &Fixture| StoreCommand::UpdateEntry(f.entries[0].id, Box::new(new_entry(f.studio.id, None, "A2", 31, 6)), TODAY),
     &["bookings: ", "entries: B, A2, C"],
 )]
 #[case::delete_entry(
@@ -180,7 +180,7 @@ fn each_type_and_entry_command_is_executed_and_only_the_lists_it_changes_sent(
     |f: &Fixture| vec![StoreEvent::EntryTypes(f.types.clone())],
 )]
 #[case::unknown_entry_dragged(
-    |f: &Fixture| StoreCommand::UpdateEntry(EntryId(uuid::Uuid::from_u128(79)), Box::new(new_entry(f.studio.id, None, "X", 30, 9))),
+    |f: &Fixture| StoreCommand::UpdateEntry(EntryId(uuid::Uuid::from_u128(79)), Box::new(new_entry(f.studio.id, None, "X", 30, 9)), TODAY),
     StorageError::EntryNotFound { id: EntryId(uuid::Uuid::from_u128(79)) },
     |f: &Fixture| vec![StoreEvent::Bookings(vec![]), f.all_entries()],
 )]
@@ -233,6 +233,7 @@ fn a_saved_entry_is_answered_with_its_attempt_before_the_lists(
             save: ATTEMPT,
             editing,
             entry: Box::new(entry),
+            today: TODAY,
         },
     );
 
@@ -262,6 +263,7 @@ fn a_save_the_database_refuses_is_answered_as_failed_and_is_no_save_failure_for_
             save: ATTEMPT,
             editing: Some(gone),
             entry: Box::new(new_entry(fixture.studio.id, None, "X", 30, 9)),
+            today: TODAY,
         },
     );
 
@@ -323,7 +325,7 @@ fn an_entry_read_through_both_ranges_arrives_once_whatever_the_read_order() {
     let mut pair: Vec<CalendarEntry> = ["P", "Q"]
         .iter()
         .map(|title| {
-            db.add_entry(&new_entry(fixture.studio.id, None, title, 29, 12))
+            db.add_entry(&new_entry(fixture.studio.id, None, title, 29, 12), TODAY)
                 .unwrap()
         })
         .collect();
@@ -340,6 +342,7 @@ fn an_entry_read_through_both_ranges_arrives_once_whatever_the_read_order() {
             link: oh3_core::EntryLink::Standalone(None),
             details: y.details.clone(),
         },
+        TODAY,
     )
     .unwrap();
     drop(db);

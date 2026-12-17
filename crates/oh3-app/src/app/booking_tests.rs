@@ -294,6 +294,7 @@ fn save_of(edited: &CalendarEntry) -> StoreCommand {
         save: SAVE,
         editing: Some(edited.id),
         entry: values(edited),
+        today: date(2026, 3, 30),
     }
 }
 
@@ -354,6 +355,7 @@ fn a_confirmed_edit_stays_in_both_lists_until_they_come() {
         status: BookingStatus::Confirmed,
         details: BookingInfo::default(),
     }),
+    today: date(2026, 3, 30),
 })]
 fn a_save_that_cannot_be_queued_fails_at_once(#[case] command: fn(SaveId) -> StoreCommand) {
     let (mut harness, worker) = app();

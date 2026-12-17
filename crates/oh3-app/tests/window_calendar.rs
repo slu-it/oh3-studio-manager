@@ -40,13 +40,16 @@ fn an_entry_today_is_painted_in_its_studios_colour_on_the_overview(#[case] theme
     // Today on the Berlin wall clock, as the app reads it.
     let today = local(Timestamp::now()).0;
     let quarter = |hour| Quarter::from_hm(hour, 0).unwrap();
-    db.add_entry(&NewEntry {
-        studio: studio.id,
-        kind: None,
-        time: TimeRange::new(at(today, quarter(10)), at(today, quarter(12))).unwrap(),
-        link: oh3_core::EntryLink::Standalone(None),
-        details: EntryDetails::default(),
-    })
+    db.add_entry(
+        &NewEntry {
+            studio: studio.id,
+            kind: None,
+            time: TimeRange::new(at(today, quarter(10)), at(today, quarter(12))).unwrap(),
+            link: oh3_core::EntryLink::Standalone(None),
+            details: EntryDetails::default(),
+        },
+        today,
+    )
     .unwrap();
     drop(db);
     // The Day view: the one studio's column spans the content area. The format eframe writes (`window_settings.rs`).

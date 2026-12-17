@@ -9,7 +9,7 @@ use rstest::rstest;
 use rusqlite::types::Value;
 
 use super::{IN_RANGE, select};
-use crate::test_support::{add_studio, everything, full_details, new_entry, open, range, ten_to_eleven};
+use crate::test_support::{TODAY, add_studio, everything, full_details, new_entry, open, range, ten_to_eleven};
 use crate::{Database, StorageError};
 
 /// 2026-03-30 10:00 Berlin (08:00 UTC) in Unix seconds.
@@ -103,7 +103,7 @@ fn an_added_entry_reads_back_with_every_field(#[case] start: &str, #[case] end: 
     let studio = add_studio(&db, "A");
     let new = new_entry(studio, Some(SEED_ENTRY_TYPES[2].0), range(start, end));
 
-    let added = db.add_entry(&new).unwrap();
+    let added = db.add_entry(&new, TODAY).unwrap();
 
     let expected = CalendarEntry {
         id: added.id,
@@ -131,7 +131,7 @@ fn an_entry_without_type_and_details_reads_back_without_them() {
         details: EntryDetails::default(),
     };
 
-    let added = db.add_entry(&new).unwrap();
+    let added = db.add_entry(&new, TODAY).unwrap();
 
     assert_eq!(db.entries_in(&everything()).unwrap(), [added]);
 }
@@ -143,18 +143,16 @@ fn entries_are_listed_by_start() {
     let db = open(&tmp);
     let studio = add_studio(&db, "A");
     let later = db
-        .add_entry(&new_entry(
-            studio,
-            None,
-            range("2026-03-30T10:00:00Z", "2026-03-30T11:00:00Z"),
-        ))
+        .add_entry(
+            &new_entry(studio, None, range("2026-03-30T10:00:00Z", "2026-03-30T11:00:00Z")),
+            TODAY,
+        )
         .unwrap();
     let earlier = db
-        .add_entry(&new_entry(
-            studio,
-            None,
-            range("2026-03-30T08:00:00Z", "2026-03-30T12:00:00Z"),
-        ))
+        .add_entry(
+            &new_entry(studio, None, range("2026-03-30T08:00:00Z", "2026-03-30T12:00:00Z")),
+            TODAY,
+        )
         .unwrap();
 
     assert_eq!(db.entries_in(&everything()).unwrap(), [earlier, later]);
@@ -178,11 +176,10 @@ fn entries_in_lists_an_entry_when_the_range_shares_time_with_it(
     let db = open(&tmp);
     let studio = add_studio(&db, "A");
     let entry = db
-        .add_entry(&new_entry(
-            studio,
-            None,
-            range("2026-03-30T10:00:00Z", "2026-03-30T11:00:00Z"),
-        ))
+        .add_entry(
+            &new_entry(studio, None, range("2026-03-30T10:00:00Z", "2026-03-30T11:00:00Z")),
+            TODAY,
+        )
         .unwrap();
 
     let found = db.entries_in(&range(start, end)).unwrap();
@@ -200,7 +197,9 @@ fn entries_in_lists_an_entry_that_began_a_day_before_the_range(#[case] start: &s
     let tmp = tempfile::tempdir().unwrap();
     let db = open(&tmp);
     let studio = add_studio(&db, "A");
-    let entry = db.add_entry(&new_entry(studio, None, range(start, end))).unwrap();
+    let entry = db
+        .add_entry(&new_entry(studio, None, range(start, end)), TODAY)
+        .unwrap();
 
     let found = db
         .entries_in(&range("2026-03-30T10:00:00Z", "2026-03-30T11:00:00Z"))
@@ -286,7 +285,7 @@ fn adding_an_entry_for_an_unknown_studio_fails_and_writes_nothing() {
     add_studio(&db, "A");
     let unknown = StudioId::new();
 
-    let result = db.add_entry(&new_entry(unknown, None, ten_to_eleven()));
+    let result = db.add_entry(&new_entry(unknown, None, ten_to_eleven()), TODAY);
 
     assert!(
         matches!(&result, Err(StorageError::StudioNotFound { id }) if *id == unknown),
@@ -302,7 +301,7 @@ fn adding_an_entry_of_an_unknown_type_fails_and_writes_nothing() {
     let studio = add_studio(&db, "A");
     let unknown = EntryTypeId::new();
 
-    let result = db.add_entry(&new_entry(studio, Some(unknown), ten_to_eleven()));
+    let result = db.add_entry(&new_entry(studio, Some(unknown), ten_to_eleven()), TODAY);
 
     assert!(
         matches!(&result, Err(StorageError::EntryTypeNotFound { id }) if *id == unknown),
@@ -316,9 +315,9 @@ fn update_changes_every_field_of_only_that_entry() {
     let tmp = tempfile::tempdir().unwrap();
     let db = open(&tmp);
     let (a, b) = (add_studio(&db, "A"), add_studio(&db, "B"));
-    let first = db.add_entry(&new_entry(a, None, ten_to_eleven())).unwrap();
+    let first = db.add_entry(&new_entry(a, None, ten_to_eleven()), TODAY).unwrap();
     let second = db
-        .add_entry(&new_entry(a, Some(SEED_ENTRY_TYPES[0].0), ten_to_eleven()))
+        .add_entry(&new_entry(a, Some(SEED_ENTRY_TYPES[0].0), ten_to_eleven()), TODAY)
         .unwrap();
     let changed = NewEntry {
         studio: b,
@@ -332,7 +331,7 @@ fn update_changes_every_field_of_only_that_entry() {
         .unwrap(),
     };
 
-    db.update_entry(second.id, &changed).unwrap();
+    db.update_entry(second.id, &changed, TODAY).unwrap();
 
     let updated = CalendarEntry {
         id: second.id,
@@ -350,10 +349,10 @@ fn updating_an_unknown_entry_fails_and_changes_nothing() {
     let tmp = tempfile::tempdir().unwrap();
     let db = open(&tmp);
     let studio = add_studio(&db, "A");
-    let kept = db.add_entry(&new_entry(studio, None, ten_to_eleven())).unwrap();
+    let kept = db.add_entry(&new_entry(studio, None, ten_to_eleven()), TODAY).unwrap();
     let unknown = EntryId::new();
 
-    let result = db.update_entry(unknown, &new_entry(studio, None, ten_to_eleven()));
+    let result = db.update_entry(unknown, &new_entry(studio, None, ten_to_eleven()), TODAY);
 
     assert!(
         matches!(&result, Err(StorageError::EntryNotFound { id }) if *id == unknown),
@@ -369,7 +368,7 @@ fn updating_an_entry_to_an_unknown_studio_or_type_fails_and_changes_nothing(#[ca
     let tmp = tempfile::tempdir().unwrap();
     let db = open(&tmp);
     let studio = add_studio(&db, "A");
-    let kept = db.add_entry(&new_entry(studio, None, ten_to_eleven())).unwrap();
+    let kept = db.add_entry(&new_entry(studio, None, ten_to_eleven()), TODAY).unwrap();
     let (other_studio, other_kind) = (StudioId::new(), EntryTypeId::new());
     let changed = if unknown_studio {
         new_entry(other_studio, None, ten_to_eleven())
@@ -377,7 +376,7 @@ fn updating_an_entry_to_an_unknown_studio_or_type_fails_and_changes_nothing(#[ca
         new_entry(studio, Some(other_kind), ten_to_eleven())
     };
 
-    let result = db.update_entry(kept.id, &changed);
+    let result = db.update_entry(kept.id, &changed, TODAY);
 
     let expected = match &result {
         Err(StorageError::StudioNotFound { id }) => unknown_studio && *id == other_studio,
@@ -393,8 +392,8 @@ fn delete_removes_only_that_entry() {
     let tmp = tempfile::tempdir().unwrap();
     let db = open(&tmp);
     let studio = add_studio(&db, "A");
-    let first = db.add_entry(&new_entry(studio, None, ten_to_eleven())).unwrap();
-    let second = db.add_entry(&new_entry(studio, None, ten_to_eleven())).unwrap();
+    let first = db.add_entry(&new_entry(studio, None, ten_to_eleven()), TODAY).unwrap();
+    let second = db.add_entry(&new_entry(studio, None, ten_to_eleven()), TODAY).unwrap();
 
     db.delete_entry(first.id).unwrap();
 
@@ -406,7 +405,7 @@ fn deleting_an_unknown_entry_fails_and_changes_nothing() {
     let tmp = tempfile::tempdir().unwrap();
     let db = open(&tmp);
     let studio = add_studio(&db, "A");
-    let kept = db.add_entry(&new_entry(studio, None, ten_to_eleven())).unwrap();
+    let kept = db.add_entry(&new_entry(studio, None, ten_to_eleven()), TODAY).unwrap();
     let unknown = EntryId::new();
 
     let result = db.delete_entry(unknown);
@@ -425,7 +424,7 @@ fn counts_tell_how_many_entries_a_studio_and_a_type_have() {
     let (a, b) = (add_studio(&db, "A"), add_studio(&db, "B"));
     let (shooting, rental) = (SEED_ENTRY_TYPES[0].0, SEED_ENTRY_TYPES[1].0);
     for (studio, kind) in [(a, Some(shooting)), (a, Some(shooting)), (a, None), (b, Some(rental))] {
-        db.add_entry(&new_entry(studio, kind, ten_to_eleven())).unwrap();
+        db.add_entry(&new_entry(studio, kind, ten_to_eleven()), TODAY).unwrap();
     }
 
     let studios = [a, b, StudioId::new()].map(|id| db.entry_count_for_studio(id).unwrap());

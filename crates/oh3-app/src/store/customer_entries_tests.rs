@@ -1,7 +1,7 @@
 //! Store tests for the watched customer's entries, with a real database.
 
 use super::entry_tests::everything;
-use super::tests::{START, answers, events, raw, start};
+use super::tests::{START, TODAY, answers, events, raw, start};
 use super::*;
 use crate::test_support::name;
 use oh3_core::{EntryDetails, EntryLink, RawDetails};
@@ -46,7 +46,7 @@ impl Fixture {
                 })
                 .unwrap(),
             };
-            db.add_entry(&entry).unwrap().id
+            db.add_entry(&entry, TODAY).unwrap().id
         };
         let late = add("Spaet", 12, EntryLink::Standalone(Some(anna)));
         add("Frueh", 9, EntryLink::Standalone(Some(anna)));
@@ -149,7 +149,7 @@ fn a_watch_is_answered_with_the_customers_entries_only_when_the_customer_changed
     &["studios: 0", "bookings: 1", "customer entries: "],
 )]
 #[case::an_entry_is_linked(
-    |f: &Fixture| StoreCommand::LinkEntry(f.late, f.booking),
+    |f: &Fixture| StoreCommand::LinkEntry(f.late, f.booking, TODAY),
     &["bookings: 1", "customer entries: Frueh"],
 )]
 fn what_changes_entries_sends_the_watched_customers_too(

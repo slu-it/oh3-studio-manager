@@ -31,6 +31,22 @@ file cannot hold both either. Storage checks a link inside its write transaction
 - the customer exists and is not archived (`CustomerNotFound`). An archived customer is allowed only where the entry is
   for that customer already, itself or through the booking it is taken out of.
 
+**A deleted customer gets nothing upcoming again.** What blocks a deletion must not come back after it: a customer's
+entry from Monday, dragged to Friday after they were deleted on Wednesday, or their cancelled booking confirmed again. A write is
+refused (`UpcomingForDeletedCustomer`) if afterwards the booking or entry is for a deleted customer and counts as
+upcoming, and did not count so before for the same customer. So the past of a deleted customer stays editable, and what was
+upcoming for them already (written by a second app instance, say) can still be changed.
+- What counts as upcoming is the definition that blocks the deletion: a booking from today on that is not cancelled, an
+  entry on its own that ends after today began. An entry of a booking counts as its booking does; so an upcoming booking of
+  a deleted customer takes no further entries, while linking one to a cancelled or a past booking stays possible.
+- The rule is one function in `oh3-core` (`refused_for_deleted`, with `booking_upcoming_for` and `entry_upcoming_for`).
+  Storage checks it inside the write transaction when it changes a booking and when it adds, changes or links an entry;
+  "today" (Berlin) is a parameter, as for archiving. A new booking needs no check of its own: it cannot be for a deleted
+  customer at all. The sheets ask the same function, so they refuse what storage would, with one exception: a customer deleted
+  while the sheet of a new booking on a past day is open shows as a failed save.
+- A refusal that reaches the error banner names the customer in the user's language instead of the technical text with its id
+  (`Failure::deleted_customer`), because an ordinary action leads there.
+
 **The booking's day** is a civil date in Berlin, stored as ISO text (`2026-03-30`) with the CHECK above. It is no
 instant: ADR 0013 stores instants as UTC seconds, but a day has no time and means the same date under every zone rule.
 The text sorts by date and compares with "today" as it is. Giving a booking another day moves all its entries there at

@@ -112,12 +112,20 @@ pub(in crate::dialogs) fn sent<'h>(harness: &'h Harness<'static, Fixture>) -> &'
     &harness.state().sent
 }
 
-/// The booking the last `SaveBooking` carried.
+/// The booking the last `SaveBooking` carried, with its attempt and what it replaces; it was sent with the fixture's today.
 pub(in crate::dialogs) fn saved(
     harness: &Harness<'static, Fixture>,
 ) -> Option<(SaveId, Option<BookingId>, NewBooking)> {
     match sent(harness).last() {
-        Some(StoreCommand::SaveBooking { save, editing, booking }) => Some((*save, *editing, (**booking).clone())),
+        Some(StoreCommand::SaveBooking {
+            save,
+            editing,
+            booking,
+            today,
+        }) => {
+            assert_eq!(*today, TODAY);
+            Some((*save, *editing, (**booking).clone()))
+        }
         _ => None,
     }
 }

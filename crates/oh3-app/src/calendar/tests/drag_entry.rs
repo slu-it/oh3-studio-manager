@@ -55,6 +55,7 @@ pub(super) fn update_of(stored: CalendarEntry, time: TimeRange) -> StoreCommand 
             link: stored.link,
             details: stored.details,
         }),
+        TODAY,
     )
 }
 
@@ -108,7 +109,7 @@ fn an_entry_moves_in_a_studios_column_of_the_combined_day_and_never_to_another_s
     drag(&mut harness, from, to);
 
     let commands = worker.commands();
-    let [StoreCommand::UpdateEntry(id, new)] = &commands[..] else {
+    let [StoreCommand::UpdateEntry(id, new, _)] = &commands[..] else {
         panic!("{commands:?}")
     };
     assert_eq!(
@@ -181,7 +182,10 @@ fn a_drop_before_the_worker_sent_the_lists_after_a_save_keeps_what_the_sheet_cha
         .into_iter()
         .filter(|command| !matches!(command, StoreCommand::Watch(_)))
         .collect();
-    assert_eq!(commands, [StoreCommand::UpdateEntry(shooting().id, Box::new(expected))]);
+    assert_eq!(
+        commands,
+        [StoreCommand::UpdateEntry(shooting().id, Box::new(expected), TODAY)]
+    );
 }
 
 #[test]

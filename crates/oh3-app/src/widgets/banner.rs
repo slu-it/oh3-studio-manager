@@ -1,11 +1,12 @@
-//! The error banner above a page: tells that a change could not be saved or the studios not loaded, shows the
-//! technical text, and can be dismissed.
+//! The error banner above a page: tells that a change could not be saved or the studios not loaded, shows
+//! why, and can be dismissed.
 
 use egui::accesskit::Role;
 use egui::{Button, Color32, Frame, RichText, Ui, WidgetInfo};
 use egui_phosphor::regular::{WARNING, X};
 use rust_i18n::t;
 
+use crate::app::directory::Directory;
 use crate::store::{Failure, FailureKind};
 use crate::style::MIN_TOUCH;
 
@@ -19,9 +20,19 @@ pub(crate) fn fill(visuals: &egui::Visuals) -> Color32 {
     crate::style::destructive(visuals).gamma_multiply(FILL_STRENGTH)
 }
 
-/// Draws the banner for `failure`: the generic text for its kind and the technical text below; returns whether it was
+/// The line below the banner's title: the technical text, but a refusal for a deleted customer whom `directory` knows is said
+/// by their name in the user's language.
+fn detail(failure: &Failure, directory: &Directory) -> String {
+    let customer = failure.deleted_customer.and_then(|id| directory.customer(id));
+    customer.map_or_else(
+        || failure.detail.clone(),
+        |customer| t!("banner.deleted_customer", name = customer.details.name()).into_owned(),
+    )
+}
+
+/// Draws the banner for `failure`: the generic text for its kind and its [`detail`] below; returns whether it was
 /// dismissed.
-pub(crate) fn show(ui: &mut Ui, failure: &Failure) -> bool {
+pub(crate) fn show(ui: &mut Ui, failure: &Failure, directory: &Directory) -> bool {
     let error = crate::style::destructive(ui.visuals());
     let mut dismissed = false;
     Frame::new()
@@ -40,7 +51,7 @@ pub(crate) fn show(ui: &mut Ui, failure: &Failure) -> bool {
                             FailureKind::Load => t!("banner.load_failed"),
                             FailureKind::Save => t!("banner.save_failed"),
                         });
-                        ui.label(RichText::new(&failure.detail).small().weak());
+                        ui.label(RichText::new(detail(failure, directory)).small().weak());
                     });
                 },
                 |ui| {
@@ -61,9 +72,10 @@ pub(crate) fn show(ui: &mut Ui, failure: &Failure) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_support::shapes;
+    use crate::test_support::{customer, customer_id, shapes};
     use egui_kittest::Harness;
     use egui_kittest::kittest::Queryable;
+    use oh3_storage::StorageError;
 
     fn harness(locale: &str) -> Harness<'static, bool> {
         rust_i18n::set_locale(locale);
@@ -71,7 +83,9 @@ mod tests {
             .with_size(egui::vec2(700.0, 300.0))
             .with_context_setup(crate::style::apply)
             .build_ui_state(
-                |ui, closed: &mut bool| *closed |= show(ui, &Failure::new(FailureKind::Save, "disk full")),
+                |ui, closed: &mut bool| {
+                    *closed |= show(ui, &Failure::new(FailureKind::Save, "disk full"), &Directory::default());
+                },
                 false,
             );
         harness.run();
@@ -84,6 +98,53 @@ mod tests {
 
         harness.get_by_label("Die Änderung konnte nicht gespeichert werden.");
         harness.get_by_label("disk full");
+    }
+
+    #[rstest::rstest]
+    #[case::german(
+        "de",
+        1,
+        "Anna Weber ist gelöscht. Neue oder künftige Termine sind für diesen Kunden nicht möglich."
+    )]
+    #[case::english(
+        "en",
+        1,
+        "Anna Weber has been deleted. New or upcoming entries are not possible for this customer."
+    )]
+    // Their list could not be read: the technical text is all there is.
+    #[case::a_customer_the_app_does_not_know(
+        "de",
+        9,
+        "customer 00000000-0000-0000-0000-000000000009 is deleted and gets no upcoming booking or entry"
+    )]
+    fn a_refusal_for_a_deleted_customer_names_them_in_the_users_language(
+        #[case] locale: &str,
+        #[case] refused: u128,
+        #[case] expected: &str,
+    ) {
+        rust_i18n::set_locale(locale);
+        let anna = oh3_core::Customer {
+            archived: true,
+            ..customer(1, "Anna Weber", "", "")
+        };
+        let directory = Directory::of_customers(vec![anna]);
+        let id = customer_id(refused);
+        let failure = Failure::save(&StorageError::UpcomingForDeletedCustomer { id });
+
+        let mut harness = Harness::builder()
+            .with_size(egui::vec2(700.0, 300.0))
+            .with_context_setup(crate::style::apply)
+            .build_ui(move |ui| {
+                show(ui, &failure, &directory);
+            });
+        harness.run();
+
+        harness.get_by_label(expected);
+        assert_eq!(
+            harness.query_by_label_contains("00000000").is_some(),
+            refused == 9,
+            "the id"
+        );
     }
 
     #[test]

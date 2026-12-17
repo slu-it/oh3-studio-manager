@@ -273,7 +273,12 @@ impl Dialogs {
                 sheet.saving_mut().start(save, ctx.input(|input| input.time));
                 // A dropdown or the month picker is a popup of its own: it would stay usable over the locked sheet.
                 egui::Popup::close_all(ctx);
-                send(StoreCommand::SaveEntry { save, editing, entry });
+                send(StoreCommand::SaveEntry {
+                    save,
+                    editing,
+                    entry,
+                    today: known.today,
+                });
             }
             if let Some(request) = request {
                 self.ask_delete_entry(request);
@@ -348,7 +353,12 @@ impl Dialogs {
             sheet.saving_mut().start(save, ctx.input(|input| input.time));
             // A dropdown or the month picker is a popup of its own: it would stay usable over the locked sheet.
             egui::Popup::close_all(ctx);
-            send(StoreCommand::SaveBooking { save, editing, booking });
+            send(StoreCommand::SaveBooking {
+                save,
+                editing,
+                booking,
+                today: known.today,
+            });
         }
         if let Some(request) = request {
             self.ask_delete_booking_named(request);

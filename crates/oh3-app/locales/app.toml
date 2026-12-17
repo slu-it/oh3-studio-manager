@@ -269,6 +269,8 @@ pink = { de = "Pink", en = "Pink" }
 # The banner above the page when a change could not be saved.
 [banner]
 save_failed = { de = "Die Änderung konnte nicht gespeichert werden.", en = "The change could not be saved." }
+# In place of the technical text when a change would have given a deleted customer something upcoming.
+deleted_customer = { de = "%{name} ist gelöscht. Neue oder künftige Termine sind für diesen Kunden nicht möglich.", en = "%{name} has been deleted. New or upcoming entries are not possible for this customer." }
 load_failed = { de = "Die Daten konnten nicht geladen werden.", en = "The data could not be loaded." }
 dismiss = { de = "Meldung schließen", en = "Dismiss message" }
 

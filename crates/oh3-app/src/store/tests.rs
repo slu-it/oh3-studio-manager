@@ -22,6 +22,9 @@ pub(super) fn start(db: Database) -> (Store, Receiver<()>) {
 /// How many events the worker sends when it starts.
 pub(super) const START: usize = 4;
 
+/// Today, for the commands that carry it: the day of most entries of the store's tests.
+pub(super) const TODAY: Date = jiff::civil::date(2026, 3, 30);
+
 /// Everything the worker sends up to now: asks for a count that only this function asks for and takes the events before
 /// its answer, so an event too many shows as well. Takes as many notify calls as events.
 pub(super) fn until_now(store: &Store, signals: &Receiver<()>) -> Vec<StoreEvent> {

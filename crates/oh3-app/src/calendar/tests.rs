@@ -6,6 +6,7 @@ mod blocks;
 mod booking_day;
 mod booking_look;
 mod booking_page;
+mod deleted_customer;
 mod drag;
 mod drag_booking;
 mod drag_cancel;

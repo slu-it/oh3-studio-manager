@@ -2,13 +2,16 @@
 
 use jiff::Timestamp;
 use jiff::civil::Date;
-use oh3_core::{BookingStatus, Customer, CustomerDetails, CustomerId, RawCustomer, day_range, email_owner};
+use oh3_core::{
+    BookingStatus, Customer, CustomerDetails, CustomerId, RawCustomer, day_range, email_owner, refused_for_deleted,
+};
 use rusqlite::Connection;
 
 use crate::database::query;
 use crate::{Database, StorageError};
 
-/// What a customer still has from today on.
+/// What a customer still has from today on: what [`oh3_core::booking_upcoming_for`] and
+/// [`oh3_core::entry_upcoming_for`] say is upcoming for them, counted in SQL.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Upcoming {
     /// Bookings of today or later, neither cancelled nor archived.
@@ -75,6 +78,29 @@ pub(crate) fn ensure_active(conn: &Connection, id: CustomerId) -> Result<(), Sto
     } else {
         Err(StorageError::CustomerNotFound { id })
     }
+}
+
+/// Fails with [`StorageError::UpcomingForDeletedCustomer`] if a change would give a deleted customer something upcoming
+/// ([`refused_for_deleted`]): `before` and `after` are the customers the changed booking or entry is upcoming for.
+pub(crate) fn ensure_not_for_deleted(
+    conn: &Connection,
+    before: Option<CustomerId>,
+    after: Option<CustomerId>,
+) -> Result<(), StorageError> {
+    let Some(id) = after else {
+        return Ok(());
+    };
+    let deleted = conn
+        .query_row(
+            "SELECT EXISTS (SELECT 1 FROM customers WHERE id = ?1 AND archived_at IS NOT NULL)",
+            [id.0],
+            |row| row.get(0),
+        )
+        .map_err(query)?;
+    if refused_for_deleted(before, after, deleted) {
+        return Err(StorageError::UpcomingForDeletedCustomer { id });
+    }
+    Ok(())
 }
 
 /// What [`Database::customer_upcoming`] returns, read on `conn` (the database or a transaction on it).
@@ -183,3 +209,5 @@ impl Database {
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod upcoming_tests;

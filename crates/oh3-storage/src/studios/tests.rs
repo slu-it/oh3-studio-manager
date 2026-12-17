@@ -4,6 +4,7 @@ use oh3_core::{EntryDetails, MAX_NAME_CHARS, NewEntry, Studio, StudioColor, Stud
 use rstest::rstest;
 use rusqlite::types::Value;
 
+use crate::test_support::TODAY;
 use crate::{Database, StorageError};
 
 fn open(dir: &tempfile::TempDir) -> Database {
@@ -441,13 +442,16 @@ fn morning() -> TimeRange {
 }
 
 fn add_entry(db: &Database, studio: StudioId) -> oh3_core::CalendarEntry {
-    db.add_entry(&NewEntry {
-        studio,
-        kind: None,
-        time: morning(),
-        link: oh3_core::EntryLink::Standalone(None),
-        details: EntryDetails::default(),
-    })
+    db.add_entry(
+        &NewEntry {
+            studio,
+            kind: None,
+            time: morning(),
+            link: oh3_core::EntryLink::Standalone(None),
+            details: EntryDetails::default(),
+        },
+        TODAY,
+    )
     .unwrap()
 }
 

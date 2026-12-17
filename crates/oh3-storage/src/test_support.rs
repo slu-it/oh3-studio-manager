@@ -30,6 +30,9 @@ pub(crate) fn add_customer(db: &Database, name: &str) -> CustomerId {
 /// The day of [`ten_to_eleven`].
 pub(crate) const DAY: Date = date(2026, 3, 30);
 
+/// Today, for the writes that ask: the day of the entries, so all of them are upcoming.
+pub(crate) const TODAY: Date = DAY;
+
 /// A confirmed booking of `customer` on `day` with every text filled.
 pub(crate) fn new_booking(customer: CustomerId, day: Date) -> NewBooking {
     NewBooking {

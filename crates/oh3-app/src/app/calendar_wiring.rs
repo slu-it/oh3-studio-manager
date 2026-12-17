@@ -157,6 +157,11 @@ impl OH3App {
         self.dialogs.open_new_entry(draft);
     }
 
+    /// Today, the Berlin date, by the app's clock.
+    pub(super) fn today(&self) -> Date {
+        oh3_core::local((self.clock)()).0
+    }
+
     /// Where a new entry starts that was asked for without a place, on the calendar of `scope`: today at the next full
     /// hour; on the page of a booking of another day, on that day when the core hours begin.
     fn new_start(&self, scope: Scope) -> (Date, Quarter) {
@@ -188,7 +193,7 @@ impl OH3App {
             details: entry.details.clone(),
         };
         self.show_update(id, &update);
-        self.send(StoreCommand::UpdateEntry(id, Box::new(update)));
+        self.send(StoreCommand::UpdateEntry(id, Box::new(update), self.today()));
     }
 
     /// Shows the entry `id` as `update` makes it before the worker has answered, in every list that has it and in the

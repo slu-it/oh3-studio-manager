@@ -1,7 +1,7 @@
 //! Store tests for bookings, linking entries and the watched booking, with a real database.
 
 use super::entry_tests::{ATTEMPT, everything};
-use super::tests::{START, answers, events, raw, start};
+use super::tests::{START, TODAY, answers, events, raw, start};
 use super::*;
 use crate::test_support::name;
 use jiff::civil::date;
@@ -58,7 +58,7 @@ impl Fixture {
                 })
                 .unwrap(),
             };
-            db.add_entry(&entry).unwrap().id
+            db.add_entry(&entry, TODAY).unwrap().id
         };
         let part = add("Teil", "2026-03-30T10:00:00Z", EntryLink::Booking(booking));
         let alone = add("Allein", "2026-03-30T12:00:00Z", EntryLink::Standalone(None));
@@ -92,7 +92,7 @@ impl Fixture {
 
     fn set_status(&self, status: BookingStatus) {
         let db = Database::open_in(self.tmp.path()).unwrap();
-        db.update_booking(self.booking, &new_booking(self.customer, status))
+        db.update_booking(self.booking, &new_booking(self.customer, status), TODAY)
             .unwrap();
     }
 }
@@ -137,6 +137,7 @@ fn save(editing: Option<BookingId>, booking: NewBooking) -> StoreCommand {
         save: ATTEMPT,
         editing,
         booking: Box::new(booking),
+        today: TODAY,
     }
 }
 
@@ -251,7 +252,7 @@ fn a_linked_entry_is_in_the_bookings_summary_and_its_entries() {
     let received = answers(
         &store,
         &signals,
-        StoreCommand::LinkEntry(fixture.alone, fixture.booking),
+        StoreCommand::LinkEntry(fixture.alone, fixture.booking, TODAY),
     );
 
     assert_eq!(
@@ -266,7 +267,7 @@ fn a_linked_entry_is_in_the_bookings_summary_and_its_entries() {
 
 #[rstest]
 #[case::link_an_entry_of_another_day(
-    |f: &Fixture| StoreCommand::LinkEntry(f.tomorrow, f.booking),
+    |f: &Fixture| StoreCommand::LinkEntry(f.tomorrow, f.booking, TODAY),
     StorageError::EntryNotOnBookingDay { day: DAY },
 )]
 #[case::archive_an_unknown_booking(

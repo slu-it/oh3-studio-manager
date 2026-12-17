@@ -99,6 +99,11 @@ pub enum StorageError {
     #[error("the customer still has {bookings} upcoming bookings and {entries} upcoming entries")]
     CustomerHasUpcoming { bookings: u64, entries: u64 },
 
+    /// The change would give a deleted customer an upcoming booking or entry that was not one of theirs before
+    /// ([`oh3_core::refused_for_deleted`]); nothing was changed.
+    #[error("customer {id} is deleted and gets no upcoming booking or entry")]
+    UpcomingForDeletedCustomer { id: CustomerId },
+
     /// A stored customer breaks the customer rules (the file was changed outside the app).
     #[error("customer {id} has invalid data in the database: {reason}")]
     InvalidCustomer { id: CustomerId, reason: String },

@@ -9,8 +9,8 @@ use rstest::rstest;
 use rusqlite::types::Value;
 
 use crate::test_support::{
-    DAY, add_booking, add_customer, add_studio, archive_raw, archived_at, everything, new_booking, new_entry, open,
-    range, ten_to_eleven,
+    DAY, TODAY, add_booking, add_customer, add_studio, archive_raw, archived_at, everything, new_booking, new_entry,
+    open, range, ten_to_eleven,
 };
 use crate::{Database, StorageError};
 
@@ -35,10 +35,13 @@ fn listed(db: &Database) -> Vec<Booking> {
 
 /// Stores an entry of `booking`.
 fn enter(db: &Database, studio: StudioId, booking: BookingId, time: TimeRange) -> CalendarEntry {
-    db.add_entry(&NewEntry {
-        link: EntryLink::Booking(booking),
-        ..new_entry(studio, None, time)
-    })
+    db.add_entry(
+        &NewEntry {
+            link: EntryLink::Booking(booking),
+            ..new_entry(studio, None, time)
+        },
+        TODAY,
+    )
     .unwrap()
 }
 
@@ -112,7 +115,7 @@ fn every_booking_is_listed_with_its_own_entries_by_start() {
     let early_too = enter(&db, a, first, ten_to_eleven());
     enter(&db, a, archived, ten_to_eleven());
     archive_raw(&db, "bookings", archived.0);
-    db.add_entry(&new_entry(a, None, ten_to_eleven())).unwrap();
+    db.add_entry(&new_entry(a, None, ten_to_eleven()), TODAY).unwrap();
 
     let found: Vec<_> = db
         .bookings()
@@ -223,7 +226,7 @@ fn update_changes_every_field_of_only_that_booking() {
         details: BookingInfo::default(),
     };
 
-    db.update_booking(first, &changed).unwrap();
+    db.update_booking(first, &changed, TODAY).unwrap();
 
     assert_eq!(
         listed(&db),
@@ -246,7 +249,7 @@ fn updating_a_booking_that_is_not_there_fails_and_changes_nothing(#[case] archiv
         BookingId::new()
     };
 
-    let result = db.update_booking(id, &new_booking(anna, date(2026, 4, 1)));
+    let result = db.update_booking(id, &new_booking(anna, date(2026, 4, 1)), TODAY);
 
     assert!(
         matches!(&result, Err(StorageError::BookingNotFound { id: found }) if *found == id),
@@ -267,7 +270,7 @@ fn updating_to_a_customer_who_is_not_there_fails_and_changes_nothing(#[values(fa
     let id = add_booking(&db, anna);
     let customer = missing_customer(&db, archived);
 
-    let result = db.update_booking(id, &new_booking(customer, date(2026, 4, 1)));
+    let result = db.update_booking(id, &new_booking(customer, date(2026, 4, 1)), TODAY);
 
     assert!(
         matches!(&result, Err(StorageError::CustomerNotFound { id }) if *id == customer),
@@ -285,7 +288,7 @@ fn a_booking_keeps_its_archived_customer_when_edited() {
     archive_raw(&db, "customers", anna.0);
     let changed = new_booking(anna, date(2026, 4, 1));
 
-    let result = db.update_booking(id, &changed);
+    let result = db.update_booking(id, &changed, TODAY);
 
     assert!(result.is_ok(), "{result:?}");
     assert_eq!(listed(&db), [stored(id, changed)]);
@@ -306,10 +309,11 @@ fn changing_the_day_moves_every_entry_of_the_booking_at_the_same_wall_clock_time
     let moving = [enter(&db, studio, id, morning), enter(&db, studio, id, to_midnight)];
     let staying = [
         enter(&db, studio, other, morning),
-        db.add_entry(&new_entry(studio, None, morning)).unwrap(),
+        db.add_entry(&new_entry(studio, None, morning), TODAY).unwrap(),
     ];
 
-    db.update_booking(id, &new_booking(anna, date(2026, 3, 30))).unwrap();
+    db.update_booking(id, &new_booking(anna, date(2026, 3, 30)), TODAY)
+        .unwrap();
 
     let times = [
         range("2026-03-30T09:07:00Z", "2026-03-30T10:00:00Z"),
@@ -344,7 +348,7 @@ fn a_day_that_lacks_the_times_of_an_entry_is_refused_and_nothing_moves() {
     let before = stored_times(&db);
     let skipping = date(2026, 3, 29);
 
-    let result = db.update_booking(id, &new_booking(anna, skipping));
+    let result = db.update_booking(id, &new_booking(anna, skipping), TODAY);
 
     assert!(
         matches!(&result, Err(StorageError::EntryCannotMove { id, day }) if (*id, *day) == (stuck.id, skipping)),
@@ -372,6 +376,7 @@ fn an_edit_that_keeps_the_day_leaves_the_entries_alone() {
             status: BookingStatus::Done,
             ..new_booking(anna, day)
         },
+        TODAY,
     )
     .unwrap();
 

@@ -72,12 +72,16 @@ fn every_command_names_the_lists_it_may_have_changed() {
                 save,
                 editing: None,
                 entry: entry(),
+                today,
             },
             &[Bookings, Entries],
         ),
-        (StoreCommand::UpdateEntry(entry_id, entry()), &[Bookings, Entries]),
+        (
+            StoreCommand::UpdateEntry(entry_id, entry(), today),
+            &[Bookings, Entries],
+        ),
         (StoreCommand::DeleteEntry(entry_id), &[Bookings, Entries]),
-        (StoreCommand::LinkEntry(entry_id, booking), &[Bookings, Entries]),
+        (StoreCommand::LinkEntry(entry_id, booking, today), &[Bookings, Entries]),
         (
             StoreCommand::SaveCustomer {
                 save,
@@ -92,6 +96,7 @@ fn every_command_names_the_lists_it_may_have_changed() {
                 save,
                 editing: None,
                 booking: Box::new(new_booking(customer, BookingStatus::Confirmed)),
+                today,
             },
             &[Bookings, Entries],
         ),

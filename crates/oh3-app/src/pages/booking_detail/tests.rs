@@ -34,6 +34,8 @@ const SIZE: egui::Vec2 = vec2(1200.0, 800.0);
 const BOTTOM: f32 = 800.0 - 20.0 - 8.0;
 /// The day of the booking 1, in two days.
 const FRIDAY: Date = date(2026, 12, 18);
+/// The Berlin date of [`noon`].
+const TODAY: Date = date(2026, 12, 16);
 
 /// Wednesday 16 December 2026, 12:00 in Berlin.
 fn noon() -> Timestamp {

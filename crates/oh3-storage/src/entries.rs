@@ -1,14 +1,15 @@
 //! The `calendar_entries` table: every entry of every studio, with its time, type, details, and who it is for.
 
 use jiff::Timestamp;
+use jiff::civil::Date;
 use oh3_core::{
-    BookingId, BookingStatus, CalendarEntry, CustomerId, EntryDetails, EntryId, EntryLink, EntryTypeId, NewEntry,
-    RawDetails, StudioId, TimeRange, local,
+    Booking, BookingId, BookingStatus, CalendarEntry, CustomerId, EntryDetails, EntryId, EntryLink, EntryTypeId,
+    NewEntry, RawDetails, StudioId, TimeRange, entry_upcoming_for, local,
 };
 use rusqlite::{Connection, OptionalExtension, ToSql};
 
 use crate::bookings::active_booking;
-use crate::customers::ensure_active;
+use crate::customers::{ensure_active, ensure_not_for_deleted};
 use crate::database::query;
 use crate::{Database, StorageError};
 
@@ -152,49 +153,89 @@ fn ensure_references(conn: &Connection, entry: &NewEntry) -> Result<(), StorageE
     Ok(())
 }
 
-/// What the stored entry `id` is checked by when it changes: its seconds (start, end), and the customer it is for, its
-/// own or its booking's. Fails with [`StorageError::EntryNotFound`] if it is not stored or its booking is archived:
-/// such an entry is archived with it, and a change could bring it back.
-fn changeable(conn: &Connection, id: EntryId) -> Result<((i64, i64), Option<CustomerId>), StorageError> {
-    conn.query_row(
-        "SELECT e.starts_at, e.ends_at, coalesce(e.customer_id, b.customer_id)
-            FROM calendar_entries AS e LEFT JOIN bookings AS b ON b.id = e.booking_id
-            WHERE e.id = ?1 AND b.archived_at IS NULL",
-        [id.0],
-        |row| {
-            let customer: Option<_> = row.get(2)?;
-            Ok(((row.get(0)?, row.get(1)?), customer.map(CustomerId)))
-        },
-    )
-    .optional()
-    .map_err(query)?
-    .ok_or(StorageError::EntryNotFound { id })
+/// A stored entry about to change: what the change is checked by.
+struct Before {
+    time: TimeRange,
+    link: EntryLink,
+    /// The booking it is part of.
+    booking: Option<Booking>,
 }
 
-/// Fails if an entry that starts at `start` cannot have `link`: its booking is missing, archived or on another day, or
-/// its customer is missing or archived. `kept` is the customer the entry is for already, who may be archived.
+impl Before {
+    /// The entry `id`. Fails with [`StorageError::EntryNotFound`] if it is not stored or its booking is archived: such an
+    /// entry is archived with it, and a change could bring it back.
+    fn read(conn: &Connection, id: EntryId) -> Result<Before, StorageError> {
+        let row = conn
+            .query_row(
+                "SELECT starts_at, ends_at, customer_id, booking_id FROM calendar_entries WHERE id = ?1",
+                [id.0],
+                |row| {
+                    let seconds = (row.get(0)?, row.get(1)?);
+                    let customer = row.get::<_, Option<_>>(2)?.map(CustomerId);
+                    let booking = row.get::<_, Option<_>>(3)?.map(BookingId);
+                    Ok((seconds, customer, booking))
+                },
+            )
+            .optional()
+            .map_err(query)?;
+        let (seconds, customer, booking) = row.ok_or(StorageError::EntryNotFound { id })?;
+        let link = booking.map_or(EntryLink::Standalone(customer), EntryLink::Booking);
+        let booking = booking.map(|booking| active_booking(conn, booking)).transpose();
+        let booking = booking.map_err(|err| match err {
+            StorageError::BookingNotFound { .. } => StorageError::EntryNotFound { id },
+            err => err,
+        })?;
+        Ok(Before {
+            time: stored_time(id, seconds)?,
+            link,
+            booking,
+        })
+    }
+
+    /// The customer it is for: its own or its booking's.
+    fn customer(&self) -> Option<CustomerId> {
+        match self.link {
+            EntryLink::Standalone(customer) => customer,
+            EntryLink::Booking(_) => self.booking.as_ref().map(|booking| booking.customer),
+        }
+    }
+
+    /// The customer it is upcoming for.
+    fn upcoming_for(&self, today: Date) -> Option<CustomerId> {
+        entry_upcoming_for(self.link, &self.time, self.booking.as_ref(), today)
+    }
+}
+
+/// Fails if an entry at `time` cannot have `link`: its booking is missing, archived or on another day, its customer is
+/// missing or archived, or it would be an upcoming one (`today`: the Berlin date) of an archived customer
+/// ([`ensure_not_for_deleted`]). `before` is the entry as it is stored, if it is: it may stay with the archived customer it
+/// is for, and be upcoming for them if it was.
 fn ensure_link(
     conn: &Connection,
     link: EntryLink,
-    start: Timestamp,
-    kept: Option<CustomerId>,
+    time: &TimeRange,
+    before: Option<&Before>,
+    today: Date,
 ) -> Result<(), StorageError> {
-    match link {
-        EntryLink::Standalone(None) => Ok(()),
-        EntryLink::Standalone(Some(customer)) => {
-            if kept == Some(customer) {
-                return Ok(());
+    let booking = match link {
+        EntryLink::Standalone(customer) => {
+            let kept = before.and_then(Before::customer);
+            if let Some(customer) = customer.filter(|customer| kept != Some(*customer)) {
+                ensure_active(conn, customer)?;
             }
-            ensure_active(conn, customer)
+            None
         }
         EntryLink::Booking(booking) => {
-            let day = active_booking(conn, booking)?.day;
-            if local(start).0 != day {
-                return Err(StorageError::EntryNotOnBookingDay { day });
+            let booking = active_booking(conn, booking)?;
+            if local(time.start()).0 != booking.day {
+                return Err(StorageError::EntryNotOnBookingDay { day: booking.day });
             }
-            Ok(())
+            Some(booking)
         }
-    }
+    };
+    let upcoming_before = before.and_then(|before| before.upcoming_for(today));
+    let upcoming_after = entry_upcoming_for(link, time, booking.as_ref(), today);
+    ensure_not_for_deleted(conn, upcoming_before, upcoming_after)
 }
 
 impl Database {
@@ -226,12 +267,13 @@ impl Database {
     /// [`StorageError::StudioNotFound`], [`StorageError::EntryTypeNotFound`] if its studio or type is not stored;
     /// [`StorageError::BookingNotFound`] if its booking is not stored or archived,
     /// [`StorageError::EntryNotOnBookingDay`] if it starts on another day (in Berlin) than its booking,
-    /// [`StorageError::CustomerNotFound`] if its own customer is not stored or archived (nothing written in these
-    /// cases); [`StorageError::InvalidBooking`], [`StorageError::Query`].
-    pub fn add_entry(&self, entry: &NewEntry) -> Result<CalendarEntry, StorageError> {
+    /// [`StorageError::CustomerNotFound`] if its own customer is not stored or archived,
+    /// [`StorageError::UpcomingForDeletedCustomer`] if its booking is an upcoming one (`today`: the Berlin date) of an
+    /// archived customer (nothing written in these cases); [`StorageError::InvalidBooking`], [`StorageError::Query`].
+    pub fn add_entry(&self, entry: &NewEntry, today: Date) -> Result<CalendarEntry, StorageError> {
         let tx = self.write_transaction()?;
         ensure_references(&tx, entry)?;
-        ensure_link(&tx, entry.link, entry.time.start(), None)?;
+        ensure_link(&tx, entry.link, &entry.time, None, today)?;
         let id = EntryId::new();
         let details = &entry.details;
         let (customer, booking) = link_columns(entry.link);
@@ -269,12 +311,13 @@ impl Database {
     /// # Errors
     /// [`StorageError::EntryNotFound`] if there is none or its booking is archived, and those of
     /// [`Database::add_entry`], except that its own customer may be archived if the entry was for that customer before,
-    /// itself or through its booking. Nothing changed in these cases.
-    pub fn update_entry(&self, id: EntryId, entry: &NewEntry) -> Result<(), StorageError> {
+    /// itself or through its booking; upcoming for them only if it was so before; and
+    /// [`StorageError::InvalidEntry`] if the stored entry breaks the entry rules. Nothing changed in these cases.
+    pub fn update_entry(&self, id: EntryId, entry: &NewEntry, today: Date) -> Result<(), StorageError> {
         let tx = self.write_transaction()?;
         ensure_references(&tx, entry)?;
-        let (_, kept) = changeable(&tx, id)?;
-        ensure_link(&tx, entry.link, entry.time.start(), kept)?;
+        let before = Before::read(&tx, id)?;
+        ensure_link(&tx, entry.link, &entry.time, Some(&before), today)?;
         let details = &entry.details;
         let (customer, booking) = link_columns(entry.link);
         tx.execute(
@@ -302,13 +345,14 @@ impl Database {
     /// # Errors
     /// [`StorageError::EntryNotFound`] if there is none or it is in an archived booking,
     /// [`StorageError::BookingNotFound`] if there is no such booking or it is archived,
-    /// [`StorageError::EntryNotOnBookingDay`] if the entry starts on another day (nothing changed in these cases),
+    /// [`StorageError::EntryNotOnBookingDay`] if the entry starts on another day,
+    /// [`StorageError::UpcomingForDeletedCustomer`] if the booking is an upcoming one (`today`: the Berlin date) of an
+    /// archived customer for whom the entry was not upcoming before (nothing changed in these cases),
     /// [`StorageError::InvalidEntry`], [`StorageError::InvalidBooking`], [`StorageError::Query`].
-    pub fn link_entry(&self, id: EntryId, booking: BookingId) -> Result<(), StorageError> {
+    pub fn link_entry(&self, id: EntryId, booking: BookingId, today: Date) -> Result<(), StorageError> {
         let tx = self.write_transaction()?;
-        let (seconds, _) = changeable(&tx, id)?;
-        let start = stored_time(id, seconds)?.start();
-        ensure_link(&tx, EntryLink::Booking(booking), start, None)?;
+        let before = Before::read(&tx, id)?;
+        ensure_link(&tx, EntryLink::Booking(booking), &before.time, Some(&before), today)?;
         tx.execute(
             "UPDATE calendar_entries SET customer_id = NULL, booking_id = ?2 WHERE id = ?1",
             (id.0, booking.0),

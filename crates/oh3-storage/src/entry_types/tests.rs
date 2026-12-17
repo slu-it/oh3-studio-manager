@@ -8,6 +8,7 @@ use oh3_core::{
 use rstest::rstest;
 
 use crate::migrations::{MIGRATIONS, known_version, migrate};
+use crate::test_support::TODAY;
 use crate::{DATABASE_FILE_NAME, Database, StorageError};
 
 fn open(dir: &tempfile::TempDir) -> Database {
@@ -304,13 +305,16 @@ fn deleting_a_type_untypes_only_its_entries() {
     let entries: Vec<_> = [Some(rental), Some(event), None, Some(rental)]
         .into_iter()
         .map(|kind| {
-            db.add_entry(&NewEntry {
-                studio,
-                kind,
-                time: morning,
-                link: oh3_core::EntryLink::Standalone(None),
-                details: EntryDetails::default(),
-            })
+            db.add_entry(
+                &NewEntry {
+                    studio,
+                    kind,
+                    time: morning,
+                    link: oh3_core::EntryLink::Standalone(None),
+                    details: EntryDetails::default(),
+                },
+                TODAY,
+            )
             .unwrap()
         })
         .collect();

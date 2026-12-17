@@ -46,7 +46,10 @@ fn after_linking_an_entry_by_keyboard_enter_opens_the_list_again_and_no_sheet() 
     for key in [Key::Enter, Key::Tab, Key::Enter] {
         press(&mut harness, key);
     }
-    assert_eq!(worker.commands(), [StoreCommand::LinkEntry(entry_id(2), booking_id(1))]);
+    assert_eq!(
+        worker.commands(),
+        [StoreCommand::LinkEntry(entry_id(2), booking_id(1), TODAY)]
+    );
 
     let linked = vec![own(shooting()), own(feier())];
     answer(&mut harness, &worker, linked.clone(), linked);

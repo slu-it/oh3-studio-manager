@@ -45,6 +45,7 @@ pub(super) fn save_of(attempt: u64, editing: Option<EntryId>, entry: Box<oh3_cor
         save: crate::store::SaveId(attempt),
         editing,
         entry,
+        today: DAY,
     }
 }
 

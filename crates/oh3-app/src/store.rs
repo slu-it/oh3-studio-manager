@@ -16,7 +16,7 @@ use oh3_core::{
     BookingId, BookingSummary, CalendarEntry, Customer, CustomerDetails, CustomerId, EntryId, EntryType, EntryTypeId,
     NewBooking, NewEntry, Studio, StudioColor, StudioId, StudioName, TimeRange, TypeName,
 };
-use oh3_storage::{Database, Upcoming};
+use oh3_storage::{Database, StorageError, Upcoming};
 
 /// One attempt to save from a sheet; the worker's answer carries it back, so the sheet knows which attempt was
 /// answered.
@@ -38,17 +38,20 @@ pub(crate) enum StoreCommand {
     ReorderTypes(Vec<EntryTypeId>),
     // The records to save are boxed (`NewEntry`, `CustomerDetails`, `NewBooking`): inline, the largest of them would
     // set the size of every command, and of the dialogs' enums holding one.
+    // Writes that could give a deleted customer something upcoming carry today, the Berlin date, for that rule
+    // (ADR 0014). It comes from the app's clock; the worker reads none.
     /// The entry sheet's Save: adds an entry, or replaces `editing`; the worker answers with [`StoreEvent::Saved`] for
     /// `save`.
     SaveEntry {
         save: SaveId,
         editing: Option<EntryId>,
         entry: Box<NewEntry>,
+        today: Date,
     },
-    UpdateEntry(EntryId, Box<NewEntry>),
+    UpdateEntry(EntryId, Box<NewEntry>, Date),
     DeleteEntry(EntryId),
     /// Makes a standalone entry part of a booking.
-    LinkEntry(EntryId, BookingId),
+    LinkEntry(EntryId, BookingId, Date),
     /// A customer sheet's Save: adds a customer, or replaces `editing`; answered as [`StoreCommand::SaveEntry`].
     SaveCustomer {
         save: SaveId,
@@ -62,6 +65,7 @@ pub(crate) enum StoreCommand {
         save: SaveId,
         editing: Option<BookingId>,
         booking: Box<NewBooking>,
+        today: Date,
     },
     /// Archives a booking as of now, by the app's clock.
     ArchiveBooking(BookingId, Timestamp),
@@ -151,6 +155,9 @@ pub(crate) enum FailureKind {
 pub(crate) struct Failure {
     pub(crate) kind: FailureKind,
     pub(crate) detail: String,
+    /// The deleted customer the change would have given something upcoming (ADR 0014), if that is why it failed: the user
+    /// gets there by an ordinary action, so the banner says it in their language.
+    pub(crate) deleted_customer: Option<CustomerId>,
 }
 
 impl Failure {
@@ -158,6 +165,19 @@ impl Failure {
         Self {
             kind,
             detail: detail.to_string(),
+            deleted_customer: None,
+        }
+    }
+
+    /// The failure of a change that storage refused or could not make.
+    pub(crate) fn save(error: &StorageError) -> Self {
+        let deleted_customer = match error {
+            StorageError::UpcomingForDeletedCustomer { id } => Some(*id),
+            _ => None,
+        };
+        Self {
+            deleted_customer,
+            ..Self::new(FailureKind::Save, error)
         }
     }
 }

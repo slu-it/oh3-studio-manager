@@ -6,11 +6,11 @@ use jiff::Timestamp;
 use jiff::civil::Date;
 use oh3_core::{
     BookedEntry, Booking, BookingId, BookingInfo, BookingStatus, BookingSummary, CustomerId, EntryId, NewBooking,
-    RawBooking, StudioId, moved_to_day,
+    RawBooking, StudioId, booking_upcoming_for, moved_to_day,
 };
 use rusqlite::{Connection, OptionalExtension, Row, Transaction};
 
-use crate::customers::ensure_active;
+use crate::customers::{ensure_active, ensure_not_for_deleted};
 use crate::database::query;
 use crate::entries::stored_time;
 use crate::{Database, StorageError};
@@ -194,15 +194,21 @@ impl Database {
     ///
     /// # Errors
     /// [`StorageError::BookingNotFound`] if there is none or it is archived, [`StorageError::CustomerNotFound`] if the
-    /// customer is not stored, or archived and not the one it had, [`StorageError::EntryCannotMove`] for an entry whose
-    /// times do not fit on the new day (nothing changed in these cases), [`StorageError::InvalidBooking`],
-    /// [`StorageError::InvalidEntry`], [`StorageError::Query`].
-    pub fn update_booking(&self, id: BookingId, booking: &NewBooking) -> Result<(), StorageError> {
+    /// customer is not stored, or archived and not the one it had, [`StorageError::UpcomingForDeletedCustomer`] if the
+    /// booking would become an upcoming one (`today`: the Berlin date) of an archived customer, which it was not before,
+    /// [`StorageError::EntryCannotMove`] for an entry whose times do not fit on the new day (nothing changed in these
+    /// cases), [`StorageError::InvalidBooking`], [`StorageError::InvalidEntry`], [`StorageError::Query`].
+    pub fn update_booking(&self, id: BookingId, booking: &NewBooking, today: Date) -> Result<(), StorageError> {
         let tx = self.write_transaction()?;
         let before = active_booking(&tx, id)?;
         if booking.customer != before.customer {
             ensure_active(&tx, booking.customer)?;
         }
+        ensure_not_for_deleted(
+            &tx,
+            booking_upcoming_for(before.customer, before.status, before.day, today),
+            booking_upcoming_for(booking.customer, booking.status, booking.day, today),
+        )?;
         let details = &booking.details;
         tx.execute(
             "UPDATE bookings SET customer_id = ?2, day = ?3, status = ?4, title = ?5, note = ?6, people = ?7

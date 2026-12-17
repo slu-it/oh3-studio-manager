@@ -28,7 +28,7 @@ impl OH3App {
 
     /// Puts `entry` into `booking`. The page follows with the worker's next lists; a failure shows in the banner.
     fn link_entry(&mut self, entry: EntryId, booking: BookingId) {
-        if !self.send(StoreCommand::LinkEntry(entry, booking)) {
+        if !self.send(StoreCommand::LinkEntry(entry, booking, self.today())) {
             self.last_error = Some(gone());
         }
     }
@@ -59,6 +59,7 @@ impl OH3App {
             save,
             editing: Some(booking),
             booking: Box::new(new),
+            today: self.today(),
         });
     }
 

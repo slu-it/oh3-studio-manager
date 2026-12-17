@@ -37,6 +37,7 @@ fn save_of(save: u64, summary: &BookingSummary, status: BookingStatus) -> StoreC
             status,
             details: booking.details.clone(),
         }),
+        today: TODAY,
     }
 }
 
