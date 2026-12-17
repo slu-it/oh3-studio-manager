@@ -24,6 +24,7 @@ mod mode;
 mod month;
 mod month_use;
 mod pages;
+mod patterns;
 mod resize;
 mod slots;
 mod toolbar_row;

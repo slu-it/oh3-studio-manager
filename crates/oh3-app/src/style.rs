@@ -57,6 +57,15 @@ pub(crate) const BLOCK_CORNER: f32 = 4.0;
 pub(crate) const STRIPE_SPACING: f32 = 8.0;
 /// Width of one stripe.
 pub(crate) const STRIPE_WIDTH: f32 = 3.0;
+/// Distance between two stripes of a wide-striped block, measured across them.
+pub(crate) const WIDE_STRIPE_SPACING: f32 = 16.0;
+/// Width of one wide stripe.
+pub(crate) const WIDE_STRIPE_WIDTH: f32 = 7.0;
+/// Distance between two dots in a row of a dotted block; the rows lie on a hex grid, so they are `DOT_SPACING * √3 / 2`
+/// apart and every second one is moved right by half of it.
+pub(crate) const DOT_SPACING: f32 = 8.0;
+/// Radius of one dot of a dotted block.
+pub(crate) const DOT_RADIUS: f32 = 1.75;
 /// Diameter of the colour dot before a studio's name in the calendar's header row.
 pub(crate) const CALENDAR_DOT: f32 = 10.0;
 /// Width of the line marking the current time.

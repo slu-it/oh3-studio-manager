@@ -115,9 +115,8 @@ pub(super) fn look(
     studio: &Studio,
     kind: Option<&EntryType>,
 ) -> Look {
-    // Every pattern but plain is drawn striped until patterns are drawn (ADR 0015).
-    let striped = kind.is_some_and(|kind| kind.pattern != TypePattern::Plain);
-    let look = Look::new(studio.color, striped, status(data, entry), ui.visuals());
+    let pattern = kind.map_or(TypePattern::Plain, |kind| kind.pattern);
+    let look = Look::new(studio.color, pattern, status(data, entry), ui.visuals());
     if data.is_own(entry) {
         look
     } else {

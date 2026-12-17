@@ -6,7 +6,7 @@ use super::*;
 use crate::calendar::block::{Look, TEXT_PADDING};
 use crate::style::STRIPE_WIDTH;
 use crate::test_support::{booked, customer, filled_rects, press_and_move, shapes};
-use crate::type_patterns::stripe_color;
+use crate::type_patterns;
 use crate::{booking_status, studio_colors};
 use egui::Stroke;
 use oh3_core::TypePattern;
@@ -18,7 +18,7 @@ const fn link(n: u128) -> EntryLink {
 }
 
 /// Entry `n`, "Shooting" in studio A on Monday from `start` to `end`, of type `kind`, in the booking 5.
-fn in_booking(n: u128, start: &str, end: &str, kind: Option<u128>) -> CalendarEntry {
+pub(super) fn in_booking(n: u128, start: &str, end: &str, kind: Option<u128>) -> CalendarEntry {
     CalendarEntry {
         link: link(5),
         ..entry(n, 1, TODAY, start, end, "Shooting", kind)
@@ -26,7 +26,7 @@ fn in_booking(n: u128, start: &str, end: &str, kind: Option<u128>) -> CalendarEn
 }
 
 /// The calendar in `mode` with `entries`, the booking 5 being Anna's and having `status`.
-fn calendar(mode: CalendarMode, status: BookingStatus, entries: Vec<CalendarEntry>) -> Fixture {
+pub(super) fn calendar(mode: CalendarMode, status: BookingStatus, entries: Vec<CalendarEntry>) -> Fixture {
     Fixture {
         directory: Directory::of(
             vec![customer(1, "Anna", "", "")],
@@ -49,9 +49,9 @@ fn shooting(harness: &Harness<'static, Fixture>) -> (String, Rect) {
     (node.accesskit_node().label().unwrap_or_default(), node.rect())
 }
 
-fn look_of(harness: &Harness<'static, Fixture>, striped: bool, status: BookingStatus) -> Look {
+fn look_of(harness: &Harness<'static, Fixture>, pattern: TypePattern, status: BookingStatus) -> Look {
     let visuals = harness.ctx.global_style().visuals.clone();
-    Look::new(StudioColor::Blue, striped, Some(status), &visuals)
+    Look::new(StudioColor::Blue, pattern, Some(status), &visuals)
 }
 
 #[rstest]
@@ -83,7 +83,7 @@ fn a_block_shows_its_bookings_status_at_its_top_right_and_says_it(
         (icon.height() - 2.0 * single).abs() < 2.0,
         "not double {single}: {icon:?}"
     );
-    assert_eq!(color, look_of(&harness, false, status).mark);
+    assert_eq!(color, look_of(&harness, TypePattern::Plain, status).mark);
     for text in [first_line, "Shooting", "10:00–13:00"] {
         let (rect, text_color, _) = painted_one(&harness, text);
         assert!(!rect.intersects(icon), "{text} {rect:?} under {icon:?}");
@@ -338,7 +338,7 @@ fn a_chip_shows_its_bookings_status_before_the_time_and_says_it(
     );
     assert!(chip.contains_rect(text), "{text:?} out of {chip:?}");
     assert_eq!(elided(&harness, "10:00 Shooting"), [false], "cut though it fits");
-    let mark = look_of(&harness, false, status).mark;
+    let mark = look_of(&harness, TypePattern::Plain, status).mark;
     assert_eq!((color, text_color), (mark, mark));
 }
 
@@ -376,7 +376,7 @@ fn an_entry_of_a_requested_booking_is_drawn_paler_with_an_outline_over_its_strip
     let pale = visuals.panel_fill.lerp_to_gamma(full, 0.45);
     assert_eq!(filled_rects(&harness, pale), [rect]);
     assert_eq!(outlines(&harness, full), [(rect, 1.5)]);
-    let stripe = stripe_color(pale, visuals.strong_text_color());
+    let stripe = type_patterns::color(pale, visuals.strong_text_color());
     let shapes = shapes(&harness);
     let last_stripe = shapes.iter().rposition(|shape| {
         matches!(shape, egui::Shape::LineSegment { stroke, .. } if stroke.color == stripe && stroke.width == STRIPE_WIDTH)

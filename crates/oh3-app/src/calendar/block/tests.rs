@@ -1,8 +1,9 @@
-//! Tests of a block's text, name and stripes.
+//! Tests of a block's text, name and look.
 
 use super::*;
 use crate::test_support::{booking, customer, customer_id};
 use oh3_core::BookingStatus;
+use oh3_core::TypePattern;
 use oh3_core::{BookingId, Customer, CustomerId};
 use rstest::rstest;
 
@@ -101,7 +102,7 @@ const THEMES: [fn() -> egui::Visuals; 2] = [egui::Visuals::light, egui::Visuals:
 
 #[rstest]
 fn an_entry_of_a_requested_booking_is_paler_with_an_outline_and_the_themes_text_colour(
-    #[values(true, false)] striped: bool,
+    #[values(TypePattern::Plain, TypePattern::Stripes, TypePattern::Dots)] pattern: TypePattern,
 ) {
     // 45 % of the way from the panel (27 and 248) to the blue, per channel.
     let expected = [
@@ -109,7 +110,7 @@ fn an_entry_of_a_requested_booking_is_paler_with_an_outline_and_the_themes_text_
         (egui::Visuals::light(), Color32::from_rgb(136, 191, 251), Color32::BLACK),
     ];
     for (visuals, fill, mark) in expected {
-        let look = Look::new(StudioColor::Blue, striped, Some(BookingStatus::Requested), &visuals);
+        let look = Look::new(StudioColor::Blue, pattern, Some(BookingStatus::Requested), &visuals);
 
         let outline = Some(Outline {
             color: studio_colors::fill(StudioColor::Blue, visuals.dark_mode),
@@ -121,7 +122,7 @@ fn an_entry_of_a_requested_booking_is_paler_with_an_outline_and_the_themes_text_
                 fill,
                 mark,
                 outline,
-                stripe: striped.then(|| stripe_color(fill, mark)),
+                pattern: patterned(pattern, fill, mark),
             }
         );
     }
@@ -130,7 +131,7 @@ fn an_entry_of_a_requested_booking_is_paler_with_an_outline_and_the_themes_text_
 // Where such an entry is drawn at all: on its booking's page.
 #[rstest]
 fn an_entry_of_a_cancelled_booking_has_60_percent_of_its_colour_and_a_dashed_outline(
-    #[values(true, false)] striped: bool,
+    #[values(TypePattern::Plain, TypePattern::ReverseStripes, TypePattern::WideStripes)] pattern: TypePattern,
 ) {
     // 60 % of the way from the panel (27 and 248) to the blue, per channel.
     let expected = [
@@ -138,7 +139,7 @@ fn an_entry_of_a_cancelled_booking_has_60_percent_of_its_colour_and_a_dashed_out
         (egui::Visuals::light(), Color32::from_rgb(99, 172, 252)),
     ];
     for (visuals, fill) in expected {
-        let look = Look::new(StudioColor::Blue, striped, Some(BookingStatus::Cancelled), &visuals);
+        let look = Look::new(StudioColor::Blue, pattern, Some(BookingStatus::Cancelled), &visuals);
 
         let outline = Some(Outline {
             color: studio_colors::fill(StudioColor::Blue, visuals.dark_mode),
@@ -150,7 +151,7 @@ fn an_entry_of_a_cancelled_booking_has_60_percent_of_its_colour_and_a_dashed_out
                 fill,
                 mark: contrast_mark(fill),
                 outline,
-                stripe: striped.then(|| stripe_color(fill, contrast_mark(fill))),
+                pattern: patterned(pattern, fill, contrast_mark(fill)),
             }
         );
     }
@@ -165,6 +166,7 @@ fn every_other_entry_has_its_studios_full_colour_without_an_outline(
         Some(BookingStatus::Done)
     )]
     status: Option<BookingStatus>,
+    #[values(TypePattern::Plain, TypePattern::Stripes, TypePattern::Dots)] pattern: TypePattern,
 ) {
     for visuals in THEMES.map(|visuals| visuals()) {
         let fill = studio_colors::fill(StudioColor::Teal, visuals.dark_mode);
@@ -172,36 +174,54 @@ fn every_other_entry_has_its_studios_full_colour_without_an_outline(
             fill,
             mark: contrast_mark(fill),
             outline: None,
-            stripe: Some(stripe_color(fill, contrast_mark(fill))),
+            pattern: patterned(pattern, fill, contrast_mark(fill)),
         };
-        assert_eq!(Look::new(StudioColor::Teal, true, status, &visuals), expected);
+        assert_eq!(Look::new(StudioColor::Teal, pattern, status, &visuals), expected);
     }
 }
 
-/// Every look a block can have, striped, with what it is of.
-fn looks(visuals: &egui::Visuals) -> Vec<(String, Look)> {
-    looks_striped(visuals, true)
+// A plain type has no pattern colour for anything to mistake for a pattern; every other one has the colour that moves
+// the fill away from the mark.
+#[rstest]
+fn only_a_patterned_type_has_a_pattern_colour(
+    #[values(None, Some(BookingStatus::Requested))] status: Option<BookingStatus>,
+) {
+    let visuals = egui::Visuals::light();
+    for pattern in TypePattern::ALL {
+        let look = Look::new(StudioColor::Teal, pattern, status, &visuals);
+
+        let expected = (pattern != TypePattern::Plain).then(|| (pattern, type_patterns::color(look.fill, look.mark)));
+        assert_eq!(look.pattern, expected, "{pattern:?}");
+    }
 }
 
-/// Every look of a type that is striped (`striped`) or plain, in every colour and status the looks tell apart.
-fn looks_striped(visuals: &egui::Visuals, striped: bool) -> Vec<(String, Look)> {
+/// Every look of a type with `pattern`, in every colour and status the looks tell apart.
+fn looks(visuals: &egui::Visuals, pattern: TypePattern) -> Vec<(String, Look)> {
     let statuses = [None, Some(BookingStatus::Requested), Some(BookingStatus::Cancelled)];
     let of = |color: StudioColor| {
         statuses.map(|status| {
-            let what = format!("{color:?}, {status:?}, striped: {striped}, dark: {}", visuals.dark_mode);
-            (what, Look::new(color, striped, status, visuals))
+            let what = format!("{color:?}, {status:?}, {pattern:?}, dark: {}", visuals.dark_mode);
+            (what, Look::new(color, pattern, status, visuals))
         })
     };
     StudioColor::ALL.into_iter().flat_map(of).collect()
 }
 
-// The text lies on the fill and crosses the stripes: WCAG AA's 4.5:1 for small text on both, in every look of an entry
+// The text lies on the fill and crosses the pattern: WCAG AA's 4.5:1 for small text on both, in every look of an entry
 // as it is (not one behind a booking's own, below).
-#[test]
-fn the_text_of_every_own_look_reaches_the_contrast_for_small_text_on_its_fill_and_its_stripes() {
+#[rstest]
+fn the_text_of_every_own_look_reaches_the_contrast_for_small_text_on_its_fill_and_its_pattern(
+    #[values(
+        TypePattern::Stripes,
+        TypePattern::ReverseStripes,
+        TypePattern::Dots,
+        TypePattern::WideStripes
+    )]
+    pattern: TypePattern,
+) {
     for visuals in THEMES.map(|visuals| visuals()) {
-        for (what, look) in looks(&visuals) {
-            for under in [look.fill, look.stripe.expect("not striped")] {
+        for (what, look) in looks(&visuals, pattern) {
+            for under in [look.fill, look.pattern.expect("no pattern").1] {
                 let ratio = studio_colors::contrast_ratio(look.mark, under);
                 assert!(ratio >= 4.5, "{ratio:.2} on {under:?}: {what}");
             }
@@ -210,17 +230,24 @@ fn the_text_of_every_own_look_reaches_the_contrast_for_small_text_on_its_fill_an
 }
 
 // Behind a booking's own entries the text is greyed too, so the others do not read as the booking's: as far toward the
-// fill as it keeps 3:1 on the fill and the stripes (readable, but no more than that), in every colour, striped or plain.
+// fill as it keeps 3:1 on the fill and the pattern (readable, but no more than that), in every colour and pattern.
 #[rstest]
-fn the_text_of_a_look_behind_others_is_greyed_to_3_to_1_on_its_fill_and_its_stripes(
-    #[values(true, false)] striped: bool,
+fn the_text_of_a_look_behind_others_is_greyed_to_3_to_1_on_its_fill_and_its_pattern(
+    #[values(
+        TypePattern::Plain,
+        TypePattern::Stripes,
+        TypePattern::ReverseStripes,
+        TypePattern::Dots,
+        TypePattern::WideStripes
+    )]
+    pattern: TypePattern,
 ) {
     for visuals in THEMES.map(|visuals| visuals()) {
-        for (what, look) in looks_striped(&visuals, striped) {
+        for (what, look) in looks(&visuals, pattern) {
             let look = look.behind(&visuals);
-            assert_eq!(look.stripe.is_some(), striped, "{what}");
+            assert_eq!(look.pattern.is_some(), pattern != TypePattern::Plain, "{what}");
             let lowest = std::iter::once(look.fill)
-                .chain(look.stripe)
+                .chain(look.pattern.map(|(_, color)| color))
                 .map(|under| studio_colors::contrast_ratio(look.mark, under))
                 .fold(f32::MAX, f32::min);
             assert!((3.0..3.2).contains(&lowest), "{lowest:.2}: {what}");
@@ -237,16 +264,20 @@ fn a_look_behind_others_is_an_opaque_mix_of_25_percent_with_the_panel_in_all_its
         (egui::Visuals::light(), Color32::from_rgb(186, 217, 250)),
     ];
     for (visuals, fill) in expected {
-        let look = Look::new(StudioColor::Blue, true, None, &visuals).behind(&visuals);
+        let look = Look::new(StudioColor::Blue, TypePattern::Stripes, None, &visuals).behind(&visuals);
         assert_eq!((look.fill, look.outline), (fill, None));
     }
     for visuals in THEMES.map(|visuals| visuals()) {
         let mix = |color| visuals.panel_fill.lerp_to_gamma(color, 0.25);
-        for (what, look) in looks(&visuals) {
+        for (what, look) in looks(&visuals, TypePattern::Dots) {
             let behind = look.behind(&visuals);
 
             assert_eq!(behind.fill, mix(look.fill), "{what}");
-            assert_eq!(behind.stripe, look.stripe.map(mix), "{what}");
+            assert_eq!(
+                behind.pattern,
+                look.pattern.map(|(pattern, color)| (pattern, mix(color))),
+                "{what}"
+            );
             let outline = look.outline.map(|outline| Outline {
                 color: mix(outline.color),
                 ..outline

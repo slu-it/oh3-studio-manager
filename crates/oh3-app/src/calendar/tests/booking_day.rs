@@ -143,7 +143,7 @@ fn only_the_bookings_own_entries_are_in_full_colour_the_others_behind_them_with_
     assert_eq!(drawn(&harness), [vec![Drawn::Full], vec![Drawn::Behind]]);
     // Its text is as readable as the contrast of the look says: not see-through.
     let visuals = harness.ctx.global_style().visuals.clone();
-    let look = Look::new(StudioColor::Orange, false, None, &visuals).behind(&visuals);
+    let look = Look::new(StudioColor::Orange, TypePattern::Plain, None, &visuals).behind(&visuals);
     assert_eq!(painted_one(&harness, "Miete").1, look.mark);
 }
 

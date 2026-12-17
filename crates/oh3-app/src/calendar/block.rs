@@ -1,4 +1,4 @@
-//! One entry block: its text, its stripes, how a screen reader names it, and painting it as a button of its own.
+//! One entry block: its text, its pattern, how a screen reader names it, and painting it as a button of its own.
 
 use std::borrow::Cow;
 use std::sync::Arc;
@@ -9,15 +9,15 @@ use egui::{
     Color32, Galley, Id, Pos2, Rect, RichText, Sense, Shape, Stroke, StrokeKind, TextStyle, TextWrapMode, WidgetInfo,
     WidgetText, pos2, vec2,
 };
-use oh3_core::{BookingStatus, EntryLink, StudioColor};
+use oh3_core::{BookingStatus, EntryLink, StudioColor, TypePattern};
 use rust_i18n::t;
 
 use crate::app::directory::Directory;
 use crate::booking_status;
 use crate::names::shown_name;
 use crate::studio_colors::{self, contrast_mark};
-use crate::style::{BEHIND_OPACITY, BLOCK_CORNER, FADED_OPACITY, SMALL, STRIPE_SPACING, STRIPE_WIDTH};
-use crate::type_patterns::{stripe_clip, stripe_color, stripes};
+use crate::style::{BEHIND_OPACITY, BLOCK_CORNER, FADED_OPACITY, SMALL};
+use crate::type_patterns;
 
 /// Space between a block's edges and its text.
 pub(crate) const TEXT_PADDING: egui::Vec2 = egui::vec2(4.0, 2.0);
@@ -27,7 +27,7 @@ pub(crate) const TEXT_PADDING: egui::Vec2 = egui::vec2(4.0, 2.0);
 pub(crate) struct Block<'a> {
     /// Where it goes on the screen.
     pub(crate) rect: Rect,
-    /// Its colours, and whether it is striped.
+    /// Its colours and pattern.
     pub(crate) look: Look,
     /// Its booking's status, if it is part of one the app knows.
     pub(crate) status: Option<BookingStatus>,
@@ -286,11 +286,11 @@ fn icon_room(width: f32) -> f32 {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct Look {
     fill: Color32,
-    /// The colour of its text and its icon: readable on the fill and on the stripes.
+    /// The colour of its text and its icon: readable on the fill and on the pattern.
     pub(crate) mark: Color32,
     outline: Option<Outline>,
-    /// The colour of its stripes, if it has any.
-    stripe: Option<Color32>,
+    /// Its type's pattern and the pattern's colour; `None` for a plain type, which has no pattern colour.
+    pattern: Option<(TypePattern, Color32)>,
 }
 
 /// The outline inside an entry's edge.
@@ -300,13 +300,18 @@ struct Outline {
     dashed: bool,
 }
 
+/// A look's pattern with its colour on `fill`; none for a plain type.
+fn patterned(pattern: TypePattern, fill: Color32, mark: Color32) -> Option<(TypePattern, Color32)> {
+    (pattern != TypePattern::Plain).then(|| (pattern, type_patterns::color(fill, mark)))
+}
+
 impl Look {
-    /// The look of an entry in a studio of `color`, of a `striped` type or not, whose booking has `status`: in the
+    /// The look of an entry in a studio of `color`, of a type with `pattern`, whose booking has `status`: in the
     /// studio's colour, or, as long as the booking is only requested, paler with an outline in that colour, or with a
     /// dashed one once the booking is cancelled.
     pub(crate) fn new(
         color: StudioColor,
-        striped: bool,
+        pattern: TypePattern,
         status: Option<BookingStatus>,
         visuals: &egui::Visuals,
     ) -> Look {
@@ -320,7 +325,7 @@ impl Look {
                     fill: full,
                     mark,
                     outline: None,
-                    stripe: striped.then(|| stripe_color(full, mark)),
+                    pattern: patterned(pattern, full, mark),
                 };
             }
         };
@@ -336,7 +341,7 @@ impl Look {
             fill: paler,
             mark,
             outline: Some(Outline { color: full, dashed }),
-            stripe: striped.then(|| stripe_color(paler, mark)),
+            pattern: patterned(pattern, paler, mark),
         }
     }
 
@@ -346,28 +351,23 @@ impl Look {
     pub(crate) fn behind(self, visuals: &egui::Visuals) -> Look {
         let mix = |color| visuals.panel_fill.lerp_to_gamma(color, BEHIND_OPACITY);
         let fill = mix(self.fill);
-        let stripe = self.stripe.map(mix);
+        let pattern = self.pattern.map(|(pattern, color)| (pattern, mix(color)));
         Look {
             fill,
-            mark: greyed_mark(contrast_mark(fill), fill, stripe),
+            mark: greyed_mark(contrast_mark(fill), fill, pattern.map(|(_, color)| color)),
             outline: self.outline.map(|outline| Outline {
                 color: mix(outline.color),
                 ..outline
             }),
-            stripe,
+            pattern,
         }
     }
 
-    /// Fills `rect`, its corners rounded, with the stripes of a striped type, and outlines it inside its edge.
+    /// Fills `rect`, its corners rounded, with its type's pattern, and outlines it inside its edge.
     pub(crate) fn paint(&self, painter: &egui::Painter, rect: Rect) {
         painter.rect_filled(rect, BLOCK_CORNER, self.fill);
-        if let Some(stripe) = self.stripe {
-            let clip = stripe_clip(rect, BLOCK_CORNER, STRIPE_WIDTH);
-            let painter = painter.with_clip_rect(clip.intersect(painter.clip_rect()));
-            let stroke = Stroke::new(STRIPE_WIDTH, stripe);
-            for segment in stripes(clip, STRIPE_SPACING) {
-                painter.line_segment(segment, stroke);
-            }
+        if let Some((pattern, color)) = self.pattern {
+            type_patterns::paint(painter, rect, BLOCK_CORNER, pattern, color);
         }
         if let Some(outline) = self.outline {
             let stroke = Stroke::new(OUTLINE, outline.color);
@@ -393,13 +393,13 @@ fn dash_path(rect: Rect) -> Vec<Pos2> {
 /// How far `mark` moves toward `fill` at most: the text is greyed, but stays readable.
 const GREYED_CONTRAST: f32 = 3.0;
 
-/// `mark` moved toward `fill` as far as it keeps [`GREYED_CONTRAST`] on the fill and on the `stripe`, if there is one:
-/// the same faint text on every colour. Found by halving the step from the plain mark, which keeps it, toward the fill,
-/// which does not; what it returns keeps it in any case (a test checks every colour in both themes).
-fn greyed_mark(mark: Color32, fill: Color32, stripe: Option<Color32>) -> Color32 {
+/// `mark` moved toward `fill` as far as it keeps [`GREYED_CONTRAST`] on the fill and on the `pattern` colour, if there
+/// is one: the same faint text on every colour. Found by halving the step from the plain mark, which keeps it, toward
+/// the fill, which does not; what it returns keeps it in any case (a test checks every colour in both themes).
+fn greyed_mark(mark: Color32, fill: Color32, pattern: Option<Color32>) -> Color32 {
     let keeps = |color: Color32| {
         std::iter::once(fill)
-            .chain(stripe)
+            .chain(pattern)
             .all(|under| studio_colors::contrast_ratio(color, under) >= GREYED_CONTRAST)
     };
     let (mut readable, mut too_faint) = (0.0_f32, 1.0_f32);

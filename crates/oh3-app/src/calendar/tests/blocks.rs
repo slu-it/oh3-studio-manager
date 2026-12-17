@@ -3,7 +3,6 @@
 use super::grid::y_of;
 use super::*;
 use crate::studio_colors::{contrast_mark, fill};
-use crate::style::{BLOCK_CORNER, STRIPE_WIDTH};
 
 /// The block's button named `label`.
 fn block(harness: &Harness<'static, Fixture>, label: &str) -> Rect {
@@ -380,51 +379,6 @@ fn a_focused_block_lets_the_wheel_scroll_it_out_of_view() {
         after < before - 300.0,
         "the focused block held the scroll: {before} → {after}"
     );
-}
-
-// Until patterns are drawn (ADR 0015), every pattern but plain paints the stripes.
-#[rstest::rstest]
-#[case::stripes(TypePattern::Stripes)]
-#[case::dots(TypePattern::Dots)]
-fn a_type_with_a_pattern_paints_stripes_clipped_inside_the_rounded_block(#[case] pattern: TypePattern) {
-    let mut fixture = Fixture::new().entries(vec![entry(1, 1, TODAY, "10:00", "12:00", "Closed", Some(2))]);
-    fixture.types[1].pattern = pattern;
-    let harness = fixture.harness("de");
-    let rect = block(&harness, "Closed, 10:00–12:00, A, Blockiert");
-    let blue = fill(StudioColor::Blue, dark(&harness));
-    let stripe = crate::type_patterns::stripe_color(blue, contrast_mark(blue));
-
-    let clips: Vec<Rect> = harness
-        .output()
-        .shapes
-        .iter()
-        .filter_map(|clipped| match &clipped.shape {
-            egui::Shape::LineSegment { stroke, .. } if stroke.color == stripe && stroke.width == STRIPE_WIDTH => {
-                Some(clipped.clip_rect)
-            }
-            _ => None,
-        })
-        .collect();
-
-    assert!(clips.len() > 3, "{clips:?}");
-    let inside = crate::type_patterns::stripe_clip(rect, BLOCK_CORNER, STRIPE_WIDTH);
-    for clip in clips {
-        assert!(inside.contains_rect(clip), "{clip:?} outside {inside:?}");
-    }
-}
-
-#[test]
-fn an_unstriped_type_paints_no_stripes() {
-    let harness = Fixture::new()
-        .entries(vec![entry(1, 1, TODAY, "10:00", "12:00", "Shooting", Some(1))])
-        .harness("de");
-
-    let segments = crate::test_support::shapes(&harness)
-        .into_iter()
-        .filter(|shape| matches!(shape, egui::Shape::LineSegment { stroke, .. } if stroke.width == STRIPE_WIDTH))
-        .count();
-
-    assert_eq!(segments, 0);
 }
 
 #[test]

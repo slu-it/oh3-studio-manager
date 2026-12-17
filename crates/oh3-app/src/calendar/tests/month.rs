@@ -5,8 +5,8 @@ use super::*;
 use crate::calendar::month::{self, Fit};
 use crate::studio_colors::{contrast_mark, fill};
 use crate::style::{
-    BLOCK_CORNER, MONTH_CELL_PADDING, MONTH_CHIP_GAP, MONTH_CHIP_HEIGHT, MONTH_NUMBER_CIRCLE, MONTH_NUMBER_ROW,
-    STRIPE_WIDTH,
+    BLOCK_CORNER, DOT_RADIUS, MONTH_CELL_PADDING, MONTH_CHIP_GAP, MONTH_CHIP_HEIGHT, MONTH_NUMBER_CIRCLE,
+    MONTH_NUMBER_ROW,
 };
 use crate::test_support::{filled, filled_circles, shapes};
 use rstest::rstest;
@@ -245,35 +245,33 @@ fn a_long_title_is_truncated_with_an_ellipsis_inside_the_chip() {
 }
 
 #[test]
-fn a_striped_type_paints_stripes_on_its_chip_and_a_plain_one_does_not() {
-    let striped = |kind, name: &str| {
-        let harness = month()
-            .entries(vec![entry(1, 1, TODAY, "10:00", "12:00", "Closed", Some(kind))])
-            .harness("de");
+fn a_dotted_type_paints_dots_on_its_chip_and_a_plain_one_does_not() {
+    let dotted = |kind, name: &str| {
+        let mut fixture = month().entries(vec![entry(1, 1, TODAY, "10:00", "12:00", "Closed", Some(kind))]);
+        fixture.types[1].pattern = TypePattern::Dots;
+        let harness = fixture.harness("de");
         let blue = fill(StudioColor::Blue, dark(&harness));
-        let stripe = crate::type_patterns::stripe_color(blue, contrast_mark(blue));
+        let color = crate::type_patterns::color(blue, contrast_mark(blue));
         let chip = rect_of(&harness, Role::Button, &format!("Closed, 10:00–12:00, A, {name}"));
-        let clips: Vec<Rect> = harness
-            .output()
-            .shapes
-            .iter()
-            .filter_map(|clipped| match &clipped.shape {
-                egui::Shape::LineSegment { stroke, .. } if stroke.color == stripe && stroke.width == STRIPE_WIDTH => {
-                    Some(clipped.clip_rect)
+        let centres: Vec<Pos2> = shapes(&harness)
+            .into_iter()
+            .filter_map(|shape| match shape {
+                egui::Shape::Circle(circle) if circle.fill == color && circle.radius == DOT_RADIUS => {
+                    Some(circle.center)
                 }
                 _ => None,
             })
             .collect();
-        (chip, clips)
+        (chip, centres)
     };
 
-    let (chip, clips) = striped(2, "Blockiert");
-    assert_ne!(clips, []);
-    let inside = crate::type_patterns::stripe_clip(chip, BLOCK_CORNER, STRIPE_WIDTH);
-    for clip in clips {
-        assert!(inside.contains_rect(clip), "{clip:?} outside {inside:?}");
+    let (chip, centres) = dotted(2, "Blockiert");
+    assert_ne!(centres, []);
+    let inside = crate::type_patterns::clip(chip, BLOCK_CORNER, TypePattern::Dots);
+    for centre in centres {
+        assert!(inside.contains(centre), "{centre:?} outside {inside:?}");
     }
-    assert_eq!(striped(1, "Event").1, []);
+    assert_eq!(dotted(1, "Event").1, []);
 }
 
 /// Five entries on the 14th, more than a cell has room for.
