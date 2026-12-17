@@ -54,6 +54,10 @@ a round adds its items to the topics they belong to.
 - [ ] Booking looks on blocks and chips in all eight colours: requested (paler, whole outline), cancelled on its booking's
       page (dashed outline, the dashes sharp), and on a booking's page the other entries at 25 % behind its own, their
       text greyed to 3:1: clearly not the booking's, yet still readable?
+- [ ] Entry type patterns (ADR 0015) in all eight colours: stripes, reverse stripes, dots and wide stripes told apart
+      at a glance in the week view; on yellow the patterns are faint (the 40 % rule moves toward white): still told
+      apart? Dots and wide stripes on 20-pt month chips and half-hour blocks (only fragments fit): acceptable? The grey
+      swatches in the type sheet's picker and the entry types list, wide stripes as one centred band.
 - [ ] Status icons: Angefragt ?, Bestätigt calendar with check, Bezahlt €, Abgeschlossen check, Storniert prohibition
       sign, told apart at a glance in the bookings table, the status filter's button (four icons in a row) and its open
       list (Abgeschlossen's check beside a ticked checkbox: confusing?), the sheet's dropdown, on blocks and on month
@@ -93,7 +97,9 @@ a round adds its items to the topics they belong to.
       highlight with the arrows is not announced while the search field has the focus: a problem?
 - [ ] A customers table row ends in the bare bookings count ("…, 2"): understandable? A customer's facts ("E-Mail
       anna@…") and copy buttons; a calendar block ("…, Buchung bestätigt"), a month chip,
-      the booking dropdown; the studio colour swatches as radio buttons ("Blau", selected).
+      the booking dropdown; the studio colour swatches as radio buttons ("Blau", selected); the pattern swatches
+      ("Punkte", selected) and the note "Auch bei: …" in the entry type sheet; an entry types row ("Mietstudio,
+      Gegenstreifen").
 
 ## Real data size
 - [ ] With a copy of real data or some hundred customers and bookings: searching, sorting and scrolling the tables and

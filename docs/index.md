@@ -53,7 +53,7 @@ Grep this file for your task's words; open only matching docs. Row format:
 
 | Doc | Summary | Keywords | Related |
 |---|---|---|---|
-| [Calendar extras](ideas/calendar-extras.md) | Recurring entries, drag between studios, all-day, search, export, undo (not decided) | calendar, entry, booking, recurring, drag, autoscroll, all-day, search, export, ical, undo | calendar |
+| [Calendar extras](ideas/calendar-extras.md) | Recurring entries, drag between studios, all-day, search, export, undo, type filter, pattern legend (not decided) | calendar, entry, recurring, drag, all-day, search, export, ical, undo, type filter, legend, pattern | calendar, ADR 0015 |
 | [Customer and booking extras](ideas/customer-and-booking-extras.md) | Merge two customers; photographers, services and prices on bookings (not decided) | customer, booking, merge, duplicate, photographer, service, price, invoice | ADR 0014, customers, bookings |
 | [Customer erasure](ideas/customer-erasure.md) | Erase a customer's personal data for good (GDPR), restore archived customers and bookings (not decided) | customer, booking, erase, delete, gdpr, dsgvo, privacy, archive, restore, retention | ADR 0014, safety |
 | [Dialog accessibility](ideas/dialog-accessibility.md) | Dialog or AlertDialog role named by the title for all sheets and the delete dialogs; egui Modal has none (not decided) | dialog, modal, sheet, accessibility, accesskit, screen reader, role | ADR 0009, studios |
