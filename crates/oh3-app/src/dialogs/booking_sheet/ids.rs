@@ -17,6 +17,7 @@ pub(super) enum Field {
 pub(super) struct Ids {
     pub(super) customer: Id,
     pub(super) status: Id,
+    pub(super) paid: Id,
     pub(super) people: Id,
     pub(super) title: Id,
     pub(super) note: Id,
@@ -27,6 +28,7 @@ impl Ids {
         Self {
             customer: Id::unique(("booking_customer", opening)),
             status: Id::unique(("booking_status", opening)),
+            paid: Id::unique(("booking_paid", opening)),
             people: Id::unique(("booking_people", opening)),
             title: Id::unique(("booking_title", opening)),
             note: Id::unique(("booking_note", opening)),

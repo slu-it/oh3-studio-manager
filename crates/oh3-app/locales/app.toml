@@ -236,6 +236,9 @@ delete_label = { de = "Buchung von %{customer} am %{date} löschen", en = "Delet
 new_title = { de = "Neue Buchung", en = "New booking" }
 edit_title = { de = "Buchung bearbeiten", en = "Edit booking" }
 note = { de = "Notiz", en = "Note" }
+# The checkbox of the booking sheet and of the booking's page: the booking is paid (the table's column and filter use
+# it too).
+paid = { de = "Bezahlt", en = "Paid" }
 # Above the buttons when the save failed; the technical text follows below it.
 save_failed = { de = "Die Buchung konnte nicht gespeichert werden.", en = "The booking could not be saved." }
 # Under the customer: nobody was picked yet.

@@ -1,6 +1,6 @@
-//! The booking sheet: add a booking or edit one (ADR 0014). A modal with the customer, the day, the status, the number of
-//! people, a title and a note; inline errors from [`BookingDraft::validate`] and for a deleted customer, a hint while a
-//! changed day moves the booking's entries along, and Delete when editing.
+//! The booking sheet: add a booking or edit one (ADR 0014). A modal with the customer, the day, the status, whether it is
+//! paid, the number of people, a title and a note; inline errors from [`BookingDraft::validate`] and for a deleted
+//! customer, a hint while a changed day moves the booking's entries along, and Delete when editing.
 
 mod ids;
 mod logic;
@@ -9,7 +9,7 @@ pub(super) mod tests;
 
 use std::collections::HashSet;
 
-use egui::{Context, Id, RichText, Ui};
+use egui::{Checkbox, Context, Id, RichText, Ui, UiBuilder};
 use jiff::civil::Date;
 use oh3_core::{
     Booking, BookingDraft, BookingErrors, BookingId, BookingStatus, CustomerId, NewBooking, booking_upcoming_for,
@@ -24,6 +24,7 @@ use super::sheet_frame::{Answer, Contents, SheetFrame, Warning};
 use super::{Known, Step};
 use crate::app::directory::Directory;
 use crate::names::name_of;
+use crate::style::keep_focus_in_view;
 use crate::widgets::customer_picker::{Choice, CustomerPicker};
 use crate::widgets::status_dropdown;
 
@@ -254,6 +255,14 @@ impl Contents for Form {
         if let Some(status) = status_dropdown::show(ui, (ids.status, width), Some(label.id), self.draft.status) {
             self.draft.status = status;
         }
+        // The checkbox is the first widget of the scope: its id comes from the opening, as the other fields' do.
+        let scope = UiBuilder::new().scope_id(ids.paid);
+        let paid = ui
+            .scope_builder(scope, |ui| {
+                ui.add(Checkbox::new(&mut self.draft.paid, t!("booking.paid")))
+            })
+            .inner;
+        keep_focus_in_view(&paid);
 
         let response = common::text_line(
             ui,

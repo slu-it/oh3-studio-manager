@@ -84,6 +84,8 @@ pub(super) fn page_of(
         .with_clock(noon);
     let mut harness = Harness::builder()
         .with_size(size)
+        // The booking sheet's fields scroll in an 800 point high window; its scroll bar settles in a few more frames.
+        .with_max_steps(8)
         .with_context_setup(crate::style::apply)
         .build_ui_state(|ui, app: &mut OH3App| app.show(ui), app);
     worker.emit(StoreEvent::Studios(vec![studio(1, "Studio 1"), studio(2, "Studio 2")]));

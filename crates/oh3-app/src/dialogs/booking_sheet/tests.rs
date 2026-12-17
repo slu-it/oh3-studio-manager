@@ -149,11 +149,17 @@ pub(in crate::dialogs) fn open_status(harness: &mut Harness<'static, Fixture>) {
 
 /// The names of the sheet's controls from top to bottom, those of the fields only.
 pub(in crate::dialogs) fn controls(harness: &Harness<'static, Fixture>) -> Vec<String> {
-    let mut found: Vec<(f32, String)> = [Role::Button, Role::ComboBox, Role::TextInput, Role::MultilineTextInput]
-        .into_iter()
-        .flat_map(|role| harness.query_all_by_role(role))
-        .map(|node| (node.rect().top(), node.accesskit_node().label().unwrap_or_default()))
-        .collect();
+    let mut found: Vec<(f32, String)> = [
+        Role::Button,
+        Role::CheckBox,
+        Role::ComboBox,
+        Role::TextInput,
+        Role::MultilineTextInput,
+    ]
+    .into_iter()
+    .flat_map(|role| harness.query_all_by_role(role))
+    .map(|node| (node.rect().top(), node.accesskit_node().label().unwrap_or_default()))
+    .collect();
     found.sort_by(|a, b| a.0.total_cmp(&b.0));
     found.into_iter().map(|(_, label)| label).collect()
 }
@@ -169,6 +175,7 @@ fn a_new_sheet_has_its_title_and_its_fields_in_this_order_in_german() {
             "Kunde, Kunde wählen",
             "Datum, Montag, 14. Dezember 2026",
             "Status",
+            "Bezahlt",
             "Personen",
             "Titel",
             "Notiz",
@@ -189,6 +196,7 @@ fn a_new_sheet_is_english_in_english() {
             "Customer, Choose customer",
             "Date, Monday 14 December 2026",
             "Status",
+            "Paid",
             "People",
             "Title",
             "Note",
@@ -222,6 +230,7 @@ fn the_edit_sheet_holds_the_stored_values_and_has_delete_on_the_left_of_cancel()
             "Kunde, Anna Weber",
             "Datum, Sonntag, 20. Dezember 2026",
             "Status",
+            "Bezahlt",
             "Personen",
             "Titel",
             "Notiz",
@@ -440,4 +449,129 @@ fn undo_in_one_sheet_does_not_bring_back_text_of_an_earlier_one() {
 
         assert_eq!(text_input(&harness, "Titel").value(), before, "edit: {edit}");
     }
+}
+
+/// Booking 7 as `stored()` has it, paid.
+fn stored_paid() -> BookingSummary {
+    let mut summary = stored();
+    summary.booking.paid = true;
+    summary
+}
+
+/// Clicks the checkbox `label` and runs a frame.
+fn toggle(harness: &mut Harness<'static, Fixture>, label: &str) {
+    harness.get_by_role_and_label(Role::CheckBox, label).click();
+    harness.run();
+}
+
+/// Whether the checkbox `label` is ticked.
+fn ticked(harness: &Harness<'static, Fixture>, label: &str) -> bool {
+    let node = harness.get_by_role_and_label(Role::CheckBox, label);
+    node.accesskit_node().toggled() == Some(egui::accesskit::Toggled::True)
+}
+
+#[test]
+fn a_new_booking_is_not_paid_and_an_edit_shows_the_stored_flag() {
+    for (summary, paid) in [(stored(), false), (stored_paid(), true)] {
+        let harness = edit_sheet(&summary);
+        assert_eq!(ticked(&harness, "Bezahlt"), paid);
+    }
+    assert!(!ticked(&new_sheet("de"), "Bezahlt"));
+    assert!(!ticked(&new_sheet("en"), "Paid"));
+}
+
+#[test]
+fn ticking_only_paid_sends_the_booking_with_the_flag_and_nothing_else_changed() {
+    let mut harness = edit_sheet(&stored());
+
+    toggle(&mut harness, "Bezahlt");
+    click_button(&mut harness, "Speichern");
+
+    let (_, editing, booking) = saved(&harness).expect("nothing was sent");
+    let before = stored().booking;
+    let unchanged = NewBooking {
+        customer: before.customer,
+        day: before.day,
+        status: before.status,
+        paid: true,
+        details: before.details.clone(),
+    };
+    assert_eq!(editing, Some(stored().booking.id));
+    assert_eq!(booking, unchanged);
+}
+
+#[test]
+fn unticking_a_paid_booking_sends_it_unpaid() {
+    let mut harness = edit_sheet(&stored_paid());
+
+    toggle(&mut harness, "Bezahlt");
+    click_button(&mut harness, "Speichern");
+
+    assert_eq!(saved(&harness).map(|(_, _, booking)| booking.paid), Some(false));
+}
+
+#[test]
+fn ticking_and_unticking_paid_again_closes_without_a_command() {
+    let mut harness = edit_sheet(&stored());
+
+    toggle(&mut harness, "Bezahlt");
+    toggle(&mut harness, "Bezahlt");
+    click_button(&mut harness, "Speichern");
+
+    assert_eq!(sent(&harness), []);
+    assert!(!is_open(&harness));
+}
+
+#[test]
+fn tab_goes_from_the_status_to_paid_and_space_ticks_it() {
+    let mut harness = edit_sheet(&stored());
+    harness.get_by_role_and_label(Role::ComboBox, "Status").focus();
+    harness.run();
+
+    press(&mut harness, egui::Key::Tab);
+    assert_eq!(focused_name(&harness).as_deref(), Some("Bezahlt"));
+    press(&mut harness, egui::Key::Space);
+
+    assert!(ticked(&harness, "Bezahlt"));
+}
+
+#[test]
+fn enter_does_not_save_from_paid() {
+    let mut harness = edit_sheet(&stored());
+    toggle(&mut harness, "Bezahlt");
+    harness.get_by_role_and_label(Role::CheckBox, "Bezahlt").focus();
+    harness.run();
+
+    press(&mut harness, egui::Key::Enter);
+
+    assert_eq!(sent(&harness), []);
+    assert!(is_open(&harness));
+    // egui's Enter clicks a focused checkbox: that is all Enter does there.
+    assert!(!ticked(&harness, "Bezahlt"));
+}
+
+/// In a window so low that the fields scroll, the checkbox that Shift+Tab reaches from below is scrolled into view.
+#[test]
+fn shift_tab_to_paid_scrolls_it_into_view_in_a_low_window() {
+    let shown = stored();
+    let mut harness = harness_with(
+        "de",
+        egui::vec2(800.0, 300.0),
+        |dialogs| dialogs.open_edit_booking(&shown),
+        |fixture| fixture.directory = Directory::of(people(), vec![stored()]),
+    );
+    text_input(&harness, "Titel").focus();
+    harness.run_steps(20);
+
+    for _ in 0..2 {
+        harness.key_press_modifiers(egui::Modifiers::SHIFT, egui::Key::Tab);
+        harness.run_steps(20);
+    }
+
+    assert_eq!(focused_name(&harness).as_deref(), Some("Bezahlt"));
+    let paid = harness.get_by_role_and_label(Role::CheckBox, "Bezahlt").rect();
+    let save = harness.get_by_role_and_label(Role::Button, "Speichern").rect();
+    let heading = harness.get_by_label("Buchung bearbeiten").rect();
+    assert!(paid.top() >= heading.bottom(), "{paid:?} below the title {heading:?}");
+    assert!(paid.bottom() <= save.top(), "{paid:?} above the buttons {save:?}");
 }
