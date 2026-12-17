@@ -140,10 +140,11 @@ the sheet, the blocks and chips, and the dragging below.
   - The booking's own entries look as everywhere; all others stand behind them: every part of their look (fill,
     stripes, outline) is mixed with the panel at 25 % (`BEHIND_OPACITY`), opaque, so no hour line runs through, with
     black or white text, whichever contrasts more: at least 4.5:1 in every colour and both themes (`Look::behind`). The
-    theme's weak text would recede further but reaches only about 1:1 on the dark mix. (The old place of a dragged
-    entry stays see-through at 40 %.) Both kinds come by start then id, so Tab goes down a column. A click opens any of them, but
-    only the own ones can be moved and resized (`CalendarData::is_own`, by the link, as it is when the press becomes a drag). A
-    new entry (a click on an empty quarter, a range, Cmd/Ctrl+N) is for the booking, its date locked.
+    theme's weak text would recede further but stays under 2.6:1 in both themes (about 1.8:1 on the darkest dark mix).
+    (The old place of a dragged entry stays see-through at 40 %.) Both kinds come by start then id, so Tab goes down a
+    column. A click opens any of them, but only the own ones can be moved and resized (`CalendarData::is_own`, by the
+    link, as it is when the press becomes a drag). A new entry (a click on an empty quarter, a range, Cmd/Ctrl+N) is for
+    the booking, its date locked.
   - It opens an hour before the booking's first entry, else at 9:00 (`calendar/booking_day.rs`; from the list of bookings, which is
     there before the entries are). A cancelled booking's entries show here all the same, and left of the zoom stands "Storniert:
     Die Termine stehen nicht im Kalender."/"Cancelled: the entries are not in the calendar.".

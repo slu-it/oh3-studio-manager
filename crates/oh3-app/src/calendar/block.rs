@@ -254,9 +254,9 @@ impl Look {
     }
 
     /// This look for an entry that is none of the booking whose page it is on: every part of it mixed with the panel to
-    /// [`BEHIND_OPACITY`], fainter than a dragged block's old place, but opaque, so no hour line runs through it, and with a
-    /// mark that is readable on the mix. The theme's weak text would recede further, but on the dark mix it stays far
-    /// under the contrast small text needs.
+    /// [`BEHIND_OPACITY`], fainter than a dragged block's old place, but opaque, so no hour line runs through it, and
+    /// with a mark that is readable on the mix. The theme's weak text would recede further, but it stays far under the
+    /// contrast small text needs in both themes.
     pub(crate) fn behind(self, visuals: &egui::Visuals) -> Look {
         let mix = |color| visuals.panel_fill.lerp_to_gamma(color, BEHIND_OPACITY);
         let fill = mix(self.fill);

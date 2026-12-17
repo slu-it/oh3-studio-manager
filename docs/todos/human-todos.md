@@ -41,7 +41,7 @@ Tick a box when done, or write a note under the item; notes become bug reports f
 - [ ] A booking's page at 1200 × 800 and at 800 × 500, German and English, both themes: the way back, the title with the status
       beside it, Edit and Delete at the right (at 800 × 500 in the row of the way back), the facts, the note, the chips and
       the buttons after them. Nothing overlaps; at 1200 × 800 only the day scrolls, at 800 × 500 the whole page does.
-- [ ] The day view: the booking's entries in full colour, the others paler behind them (40 %, opaque): told apart at a glance, the
+- [ ] The day view: the booking's entries in full colour, the others paler behind them (25 %, opaque): told apart at a glance, the
       others easy to read, also striped ones and those of requested bookings, in both themes?
 - [ ] A cancelled booking: its entries at 60 % with a dashed outline, in all eight studio colours and both themes: clearly
       another look than requested (45 %, whole outline); the dashes sharp on Retina; the line left of the zoom.
