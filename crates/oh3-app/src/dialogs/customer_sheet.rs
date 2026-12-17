@@ -258,11 +258,11 @@ fn name_error(error: &NameError) -> String {
     }
 }
 
-/// A line of the similar-customers warning: the name and, if there are any, the email and the phone number with their
-/// icons.
+/// A line of the similar-customers warning: the name and, if there are any, the phone number and the email with their
+/// icons ([`contact::phone_first`]).
 fn similar_line(customer: &Customer) -> WarningLine {
     let name = customer.details.name();
-    let contact = contact::line(&customer.details);
+    let contact = contact::phone_first(&customer.details);
     if contact.shown.is_empty() {
         return WarningLine::plain(name.to_owned());
     }

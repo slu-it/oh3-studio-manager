@@ -52,10 +52,26 @@ pub(crate) struct Line {
 }
 
 /// The email and then the phone number of `details`, those that are not empty; both texts are empty when neither is
-/// there.
+/// there. The email first: it tells a customer apart best.
 pub(crate) fn line(details: &CustomerDetails) -> Line {
-    let parts: Vec<(Kind, &str)> = [(Kind::Email, details.email()), (Kind::Phone, details.phone())]
+    in_order(details, [Kind::Email, Kind::Phone])
+}
+
+/// As [`line`], but the phone number first: where a customer is shown because of their phone, as in the
+/// similar-customers warning, a long email cut at the edge must not take the phone with it.
+pub(crate) fn phone_first(details: &CustomerDetails) -> Line {
+    in_order(details, [Kind::Phone, Kind::Email])
+}
+
+/// The values of `details` of the `kinds`, in that order, those that are not empty.
+fn in_order(details: &CustomerDetails, kinds: [Kind; 2]) -> Line {
+    let value = |kind| match kind {
+        Kind::Email => details.email(),
+        Kind::Phone => details.phone(),
+    };
+    let parts: Vec<(Kind, &str)> = kinds
         .into_iter()
+        .map(|kind| (kind, value(kind)))
         .filter(|(_, value)| !value.is_empty())
         .collect();
     Line {
@@ -115,6 +131,20 @@ mod tests {
 
         let line = line(&customer(1, "Anna", email, phone).details);
 
+        assert_eq!((line.shown.as_str(), line.spoken.as_str()), (shown.as_str(), spoken));
+    }
+
+    #[rstest]
+    #[case::both("a@b.de", "0170 1", format!("{PHONE} 0170 1   {ENVELOPE_SIMPLE} a@b.de"), "Telefon 0170 1, E-Mail a@b.de")]
+    #[case::email_only("a@b.de", "", format!("{ENVELOPE_SIMPLE} a@b.de"), "E-Mail a@b.de")]
+    fn the_line_with_the_phone_first_has_it_before_the_email(
+        #[case] email: &str,
+        #[case] phone: &str,
+        #[case] shown: String,
+        #[case] spoken: &str,
+    ) {
+        rust_i18n::set_locale("de");
+        let line = phone_first(&customer(1, "Anna", email, phone).details);
         assert_eq!((line.shown.as_str(), line.spoken.as_str()), (shown.as_str(), spoken));
     }
 

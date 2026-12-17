@@ -219,13 +219,13 @@ fn the_customer_being_edited_may_keep_her_email() {
 }
 
 #[test]
-fn similar_customers_show_in_a_warning_with_name_email_and_phone_and_save_still_works() {
+fn similar_customers_show_in_a_warning_with_name_phone_and_email_and_save_still_works() {
     let mut harness = new_sheet("de", vec![anna(), customer(2, "Bert", "", "")]);
 
     type_into(&mut harness, "Name", "anna weber");
 
     assert!(has(&harness, "Ähnliche Kunden:"));
-    assert!(has(&harness, "Anna Weber, E-Mail anna@example.com, Telefon 0170 111"));
+    assert!(has(&harness, "Anna Weber, Telefon 0170 111, E-Mail anna@example.com"));
     assert!(!has(&harness, "Bert"), "Bert is not similar");
     assert!(!save_is_disabled(&harness));
 }
@@ -241,20 +241,22 @@ fn painted_texts(harness: &Harness<'static, Fixture>) -> Vec<String> {
         .collect()
 }
 
+// The phone first: a customer is similar by name or phone (the same email blocks the save), and a long email cut at the
+// box's edge must not take the phone that made her similar with it.
 #[test]
-fn a_similar_customer_shows_her_name_then_her_email_and_phone_each_with_its_icon() {
+fn a_similar_customer_shows_her_name_then_her_phone_and_email_each_with_its_icon() {
     let mut harness = new_sheet("en", vec![anna(), customer(2, "Anna Weber", "", "0170 5")]);
 
     type_into(&mut harness, "Name", "anna weber");
 
     let texts = painted_texts(&harness);
     for line in [
-        format!("Anna Weber   {ENVELOPE_SIMPLE} anna@example.com   {PHONE} 0170 111"),
+        format!("Anna Weber   {PHONE} 0170 111   {ENVELOPE_SIMPLE} anna@example.com"),
         format!("Anna Weber   {PHONE} 0170 5"),
     ] {
         assert!(texts.contains(&line), "{line:?} not in {texts:?}");
     }
-    assert!(has(&harness, "Anna Weber, Email anna@example.com, Phone 0170 111"));
+    assert!(has(&harness, "Anna Weber, Phone 0170 111, Email anna@example.com"));
     assert!(has(&harness, "Anna Weber, Phone 0170 5"));
 }
 

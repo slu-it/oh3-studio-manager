@@ -46,8 +46,9 @@ can still be edited; but a deleted customer gets nothing upcoming again (ADR 001
     disabled.
   - **Similar customers** (`oh3_core::similar`: the same name ignoring case, or the same digits in the phone): a warning
     box in the look of the entry sheet's overlap box, "Ähnliche Kunden:"/"Similar customers:", a line each with the
-    name, then the email and the phone, each with its icon (`contact.rs`; a screen reader hears "Anna Weber, E-Mail …,
-    Telefon …"), at most three and "+N weitere"/"+N more"; Save works. The name and the phone count each when it is
+    name, then the phone and the email, each with its icon (`contact::phone_first`: the phone is what made the customer
+    similar, so a long email cut at the box's edge never takes it; a screen reader hears "Anna Weber, Telefon …, E-Mail
+    …"), at most three and "+N weitere"/"+N more"; Save works. The name and the phone count each when it is
     valid itself, so the box stays while another field is wrong. When editing, only if a valid name or phone differs
     from the stored one.
   - **Save:** an edit without a change (the cleaned data equal the stored) closes without a command. Any other Save sends
