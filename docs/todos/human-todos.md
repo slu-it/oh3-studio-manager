@@ -49,7 +49,7 @@ a round adds its items to the topics they belong to.
 - [ ] Studio colours: the eight swatches, the dots (sidebar, lists, titles, chips); red vs pink and teal vs blue told
       apart; black block text on all eight; a blue dot on the blue sidebar selection is visible.
 - [ ] Calendar: grid and half-hour lines, the now line and its dot, the off-hours shade, the selected range's tint, a
-      dragged entry's faded original and time tag, striped types (faint on yellow), the month view's day numbers and
+      dragged entry's faded original and time tag, patterned types (faint on yellow), the month view's day numbers and
       chips.
 - [ ] Booking looks on blocks and chips in all eight colours: requested (paler, whole outline), cancelled on its booking's
       page (dashed outline, the dashes sharp), and on a booking's page the other entries at 25 % behind its own, their

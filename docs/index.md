@@ -33,7 +33,7 @@ Grep this file for your task's words; open only matching docs. Row format:
 | [0012 Studio colours](adr/0012-studio-colours.md) | Eight named colours stored by key with a CHECK; RGB in studio_colors.rs; new colour = deferred-FK table rebuild | colour, color, palette, studio, swatch, key, check, migration, rebuild, defer_foreign_keys, rgb, dot | ADR 0003, ADR 0011, data-storage, studios |
 | [0013 Calendar time and bookings](adr/0013-calendar-time-and-bookings.md) | UTC instants stored as seconds, Berlin wall clock via jiff's tzdb, quarter grid, DST rules, seed type ids | calendar, booking, time zone, berlin, dst, jiff, tzdb, quarter, timestamp, unix seconds, seed types, week | ADR 0011, calendar, data-storage |
 | [0014 Customers, bookings, archiving](adr/0014-customers-bookings-archiving.md) | Entry link, booking day as text, archive instead of delete, a deleted customer gets nothing upcoming, unique e-mail | customer, booking, kunde, buchung, entry link, archive, archived_at, status, day, email, cancelled, migration 4 | ADR 0012, ADR 0013, data-storage, safety |
-| [0015 Entry type patterns](adr/0015-entry-type-patterns.md) | Five patterns per entry type stored by key with a CHECK; migration 5: striped becomes stripes; unknown key = error | pattern, muster, entry type, terminart, striped, stripes, dots, key, check, migration 5, drop column, rebuild | ADR 0012, ADR 0013, data-storage, entry-types |
+| [0015 Entry type patterns](adr/0015-entry-type-patterns.md) | Five patterns per entry type stored by key; migration 5: striped becomes stripes; drawn by type_patterns.rs | pattern, muster, entry type, terminart, striped, stripes, dots, key, check, migration 5, drop column, rebuild | ADR 0012, ADR 0013, data-storage, entry-types |
 
 ## Features
 

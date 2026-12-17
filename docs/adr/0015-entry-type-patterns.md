@@ -13,7 +13,8 @@ Measured (SQLite 3.55.0, the bundled one):
 - `ALTER TABLE entry_types ADD COLUMN pattern TEXT NOT NULL DEFAULT 'plain' CHECK (...)` on the `WITHOUT ROWID` table
   gives every existing row `'plain'`; `UPDATE … SET pattern = 'stripes' WHERE striped = 1` then maps the striped ones.
 - `ALTER TABLE entry_types DROP COLUMN striped` is accepted although the column has a CHECK of its own (`striped IN
-  (0, 1)`). Nothing is rebuilt, so the references of `calendar_entries.type_id` are untouched. Test `a_version_4_file_keeps_its_types_and_entries_and_its_striped_type_gets_stripes`
+  (0, 1)`). Nothing is rebuilt, so the references of `calendar_entries.type_id` are untouched. Test
+  `a_version_4_file_keeps_its_types_and_entries_and_its_striped_type_gets_stripes`
   (`crates/oh3-storage/src/migrations/version_5_tests.rs`): a version 4 file with a striped and a plain type of the
   user's and entries of a seed, of both and one untyped is opened; ids, names, positions and every entry with its
   `type_id` are kept, the striped type reads `stripes` and every other `plain`, the columns are `id, name, position,
@@ -57,7 +58,31 @@ a CHECK of the column itself does not stop it.
 
 ## Drawing
 
-(P2) — to follow.
+`crates/oh3-app/src/type_patterns.rs` is the one place that draws a pattern (`paint`), colours it (`color`) and names
+it (`name`, from the `[pattern]` table of `locales/app.toml`); the calendar's blocks, month chips, drag preview and the
+"behind" looks of a booking's page go through `Look::paint`, which calls it. Nothing in it assumes a calendar block.
+
+| pattern | shape | spacing | size |
+|---|---|---|---|
+| plain | none | – | – |
+| stripes | lines rising to the right at 45° | 8 pt, measured across them | 3 pt wide |
+| reverse_stripes | the same, falling to the right | 8 pt | 3 pt wide |
+| dots | circles on a hex grid, first at its top left | 8 pt; rows 6.93 apart, odd rows 4 right | radius 1.75 pt |
+| wide_stripes | lines rising like stripes | 16 pt | 7 pt wide |
+
+- Clip: the block shrunk by r·(1−1/√2) of its corner radius, plus half the line's width (lines) or the dot's radius
+  (dots), so nothing leaves the rounded corners. The lines cover the clip and are cut by it; the dots' centres lie
+  within the clip (rows and columns go on while the centre is), and a dot is cut only by the block's corner clip (the
+  block shrunk by r·(1−1/√2)), so none is cut in half at the near edges.
+  Only the part inside the painter's clip rect is worked out (`dots_within`), so a block scrolled mostly out of view
+  costs little; the grid stays anchored at the clip's top left, whatever part is visible.
+- Colour: the fill moved 40 % away from the text mark (toward white under black text, toward black under white), for
+  every pattern. A requested or cancelled booking's look takes the colour from its paler fill and text; a look behind
+  a booking's own entries mixes it with the panel as it mixes the fill; the greyed text keeps 3:1 on the fill and on
+  the pattern colour. A plain look carries no pattern colour.
+- Month chips and half-hour-high blocks draw the same pattern at the same size and are cut by the same clip, however
+  little of it fits: accepted as it comes.
+- Accessible names are unchanged: the pattern is not part of a block's name.
 
 ## Picker and list
 
@@ -65,9 +90,8 @@ a CHECK of the column itself does not stop it.
 
 ## Consequences
 
-- Until the patterns are drawn and picked, the app behaves as before: every pattern but plain is drawn striped
-  (`calendar/day_blocks.rs`), labelled "gestreift" in the entry types tab, and shown as the ticked "Gestreift
-  darstellen" box in the type sheet; ticking the box gives `stripes`, unticking `plain`, and an edit that leaves the
-  box alone keeps the type's pattern.
+- Until the patterns are picked, every pattern but plain is labelled "gestreift" in the entry types tab and shown as
+  the ticked "Gestreift darstellen" box in the type sheet; ticking the box gives `stripes`, unticking `plain`, and an
+  edit that leaves the box alone keeps the type's pattern.
 - The set of patterns cannot be extended without a release that bumps the schema version; older apps then refuse the
   file.

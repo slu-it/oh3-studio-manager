@@ -83,7 +83,7 @@ the sheet, the blocks and chips, and the dragging below.
   `selection.stroke` colour on a circle filled `selection.bg_fill`); below it chips, one per entry touching the day
   (`clip_to_day`), sorted by start on that day, then studio sidebar order, then id. A chip: 20 pt tall, 4-pt corners,
   the studio colour, "10:00 Title" (a block's main text; just the time without one; the start is the day's part's) in
-  `contrast_mark`, small, truncated with "…", before it the icon of its booking's status (see Blocks), striped types striped as blocks are (the same stripe functions); a
+  `contrast_mark`, small, truncated with "…", before it the icon of its booking's status (see Blocks), its type's pattern drawn as on blocks (`Look::paint`); a
   button named like a block ("Titel/Kunde/Termin, 10:00–12:00, Studio, Terminart, Buchung bestätigt"). When not all fit, as many as leave one line free are drawn
   and the last line is "+N weitere" / "+N more" in the accent colour (`month::fit`; chips not drawn are not buttons).
   In a cell too short for any chip line, "+N weitere" is right-aligned in the number row instead. Where the words do not
@@ -116,10 +116,15 @@ the sheet, the blocks and chips, and the dragging below.
   (ADR 0012): the type's name (small, only for a known type), the main text, then "10:00–12:00" (small) if it fits whole.
   The main text (`block::main_text`) is the title, else the booking's title, else the name of the customer the entry is for
   (its own, or its booking's), a deleted one with the mark at its end as everywhere ("Anna Weber (gelöscht)"/"(deleted)"; a line
-  too short for it cuts the mark first), else nothing; each line truncated, all clipped to the block. A striped type adds 45° stripes
-  8 pt apart and 3 pt wide in the fill moved 40 % away from the text colour (toward white under black text, so text over
-  a stripe contrasts at least as much as over the fill), clipped to the block shrunk by r·(1−1/√2) + 1.5 pt so no stripe
-  leaves the rounded corners. Entries of unknown studios are not drawn. Each block is its own button: "Shooting,
+  too short for it cuts the mark first), else nothing; each line truncated, all clipped to the block. The type's pattern (ADR 0015, `type_patterns.rs`) is drawn in
+  the fill moved 40 % away from the text colour (toward white under black text, so text over the pattern contrasts at
+  least as much as over the fill): stripes rising at 45°, 8 pt apart (measured across them) and 3 pt wide; reverse
+  stripes falling the same way; wide stripes rising, 16 pt apart and 7 pt wide; dots of radius 1.75 pt on a hex grid, 8 pt
+  apart in a row, rows 8·0.866 pt apart, every second row moved right by 4 pt, the first dot's centre at the clip's
+  top left; plain has none. Lines are clipped to the block shrunk by r·(1−1/√2) plus half their width (1.5 or 3.5 pt);
+  the dots' centres lie within the block shrunk by r·(1−1/√2) plus the dot's radius, and a dot is cut only by the block
+  shrunk by r·(1−1/√2), so a dot is whole and nothing leaves the rounded corners. Only the part of a block the screen
+  shows is worked out (`dots_within`; the grid stays anchored at the clip's top left). Entries of unknown studios are not drawn. Each block is its own button: "Shooting,
   10:00–12:00, Studio A, Event" (main text, else "Termin"/"Entry"; the type only when typed); a click reports
   `OpenEntry`; a focused block gets the selection stroke.
 - **Of a booking** (blocks and chips; the preview while dragging takes only their `block::Look`): the status of the
@@ -134,16 +139,16 @@ the sheet, the blocks and chips, and the dragging below.
   chips and entries without a known booking keep their text. The status ends the accessible name: "…, Buchung bestätigt"/"…, booking confirmed". An entry of
   a **requested** booking is paler: the studio's colour at 45 % over the panel's (an opaque mix, the same over the shaded
   hours), a 1.5 pt outline in the full colour inside the edge, text and icon in the theme's strongest text colour
-  (`strong_text_color`: white, or black in the light theme; its normal text colour has under 4.5:1 on these fills), stripes
-  as above, moved away from that text colour. An entry of a **cancelled** booking, drawn only on the booking's page, has the studio's
+  (`strong_text_color`: white, or black in the light theme; its normal text colour has under 4.5:1 on these fills), the
+  type's pattern as above, moved away from that text colour. An entry of a **cancelled** booking, drawn only on the booking's page, has the studio's
   colour at 60 % over the panel's, black or white text, and a dashed outline in the full colour (5 pt dashes, 4 pt gaps). All other statuses look like an entry on its own. An entry whose booking the
   app does not know (its list is still to come) is drawn as one on its own, without a customer.
 - **On a booking's page** (`Scope::Booking`, with `CalendarData::booking`): the Day of the booking's date with a column per studio,
   and above it only the zoom, at the right edge: no date navigation, no mode, no filter, no New entry (the page has one).
   - The booking's own entries look as everywhere; all others stand behind them: every part of their look (fill,
-    stripes, outline) is mixed with the panel at 25 % (`BEHIND_OPACITY`), opaque, so no hour line runs through. Their
+    pattern, outline) is mixed with the panel at 25 % (`BEHIND_OPACITY`), opaque, so no hour line runs through. Their
     text and status icon are greyed too, so that they do not read as the booking's: black or white, whichever
-    contrasts more, moved toward the fill as far as it keeps 3:1 on the fill and the stripes (`greyed_mark`): at least
+    contrasts more, moved toward the fill as far as it keeps 3:1 on the fill and the pattern (`greyed_mark`): at least
     3:1 on the lower of the two, in every colour and both themes (`Look::behind`). The theme's weak text is no option: it is see-through and
     reaches only about 1.8:1 on the darkest dark mix.
     (The old place of a dragged entry stays see-through at 40 %.) Both kinds come by start then id, so Tab goes down a
@@ -328,8 +333,9 @@ booking's page), `mod.rs` (`show`, `Scope`, `CalendarData`, `CalendarOutput`, `C
 `until_next_minute`), `toolbar.rs`, `month.rs` (the month view), `zoom.rs` (pinch factor to weeks, the hour under a
 point), `keys.rs` (shortcuts), `filter.rs` (the chips), `format.rs` (labels), `grid.rs` (geometry as pure functions: `Geometry`, `columns`,
 `column_entries`, offsets; painting with the sticky header row and axis; header cells out of view keep their
-screen-reader name and are not laid out; axis labels out of view are not painted), `block.rs` (text, name, look, stripes,
-status icon, painting); tests in `calendar/tests.rs`, `calendar/tests/` (grid, blocks, booking_look, booking_day, booking_page, month, zoom, keys, filter, deleted_customer, app wiring) and
+screen-reader name and are not laid out; axis labels out of view are not painted), `block.rs` (text, name, look,
+status icon, painting), `crates/oh3-app/src/type_patterns.rs` (the patterns' geometry, colour and names; also for the entry
+types' sheet and list); tests in `calendar/tests.rs`, `calendar/tests/` (grid, blocks, patterns, booking_look, booking_day, booking_page, month, zoom, keys, filter, deleted_customer, app wiring) and
 `calendar/{format,grid,block,month}/tests.rs`; window test `crates/oh3-app/tests/window_calendar.rs`.
 Dragging: `drag.rs` (pure: `Press`, `Pressed`, `Gesture`, `Drag`, `part_at`, `Drag::target`, `new_time`, `end`),
 `day_blocks.rs` (the blocks, what a press becomes, swipe, preview, drop), `OH3App::reschedule` and `OH3App::show_update`
