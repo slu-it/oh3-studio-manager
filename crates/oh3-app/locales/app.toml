@@ -211,7 +211,7 @@ link_entry = { de = "Termin zuordnen", en = "Link entry" }
 # of another customer than the booking's, whom it loses.
 link_none = { de = "Keine freien Termine an diesem Tag", en = "No unassigned entries on this day" }
 link_unknown = { de = "Die Termine des Tages sind noch nicht geladen", en = "The day's entries are not loaded yet" }
-link_so_far = { de = "bisher %{name}", en = "so far %{name}" }
+link_so_far = { de = "bisher %{name}", en = "currently %{name}" }
 show_in_calendar = { de = "Im Kalender zeigen", en = "Show in calendar" }
 # What the table says when there are no rows (with a search text or a status, `table.no_match` is said instead).
 empty_upcoming = { de = "Keine anstehenden Buchungen", en = "No upcoming bookings" }

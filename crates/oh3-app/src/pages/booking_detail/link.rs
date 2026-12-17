@@ -34,7 +34,7 @@ fn candidates(entries: &[CalendarEntry], day: Date) -> Vec<&CalendarEntry> {
 }
 
 /// What the row of `entry` says: "10:00–12:00 Studio 1: Shooting", its title or else its customer after the colon; and, if
-/// it is for another customer than `booking`, which replaces them, "so far Meier", else nothing.
+/// it is for another customer than `booking`, which replaces them, "currently Meier", else nothing.
 fn texts(entry: &CalendarEntry, booking: &Booking, cx: &PageContext<'_>) -> (String, String) {
     let studio = studio_name(cx.studios, entry.studio);
     let (start, end) = clip_to_day(&entry.time, booking.day).unwrap_or_default();

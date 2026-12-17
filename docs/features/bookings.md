@@ -64,7 +64,7 @@ Opened by a click on a row of the table and by "Zur Buchung"/"Open booking" in a
     the next full hour, on another day at 10:00, when the core hours begin. Disabled without studios.
   - **"Termin zuordnen"/"Link entry"** opens a list of the entries of the day that are in no booking (those that begin on it), by start:
     "10:00–12:00 Studio 1: Shooting" (the title, else the customer). If such an entry is for another customer, who is replaced
-    by the booking's, "bisher Meier"/"so far Meier" stands under it. A click sends `LinkEntry` and closes the list, as Escape
+    by the booking's, "bisher Meier"/"currently Meier" stands under it. A click sends `LinkEntry` and closes the list, as Escape
     and a click beside it do. None: "Keine freien Termine an diesem
     Tag"/"No unassigned entries on this day"; while the day's entries are not known, the list says that instead.
   - **"Im Kalender zeigen"/"Show in calendar"** opens the Overview in the Day mode on the booking's date; the mode stays, as if

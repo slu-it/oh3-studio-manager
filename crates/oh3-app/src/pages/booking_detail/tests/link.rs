@@ -73,13 +73,13 @@ fn the_list_has_the_days_standalone_entries_by_start_and_says_whose_customer_is_
 }
 
 #[test]
-fn in_english_the_customer_replaced_is_the_one_so_far() {
+fn in_english_the_customer_replaced_is_the_current_one() {
     let (mut harness, worker) = page_at("en", SIZE, hochzeit());
     answer(&mut harness, &worker, day(), vec![]);
 
     click(&mut harness, "Link entry");
 
-    let row = "14:00–15:00 B: Bert Braun, so far Bert Braun";
+    let row = "14:00–15:00 B: Bert Braun, currently Bert Braun";
     assert!(
         harness.query_by_role_and_label(Role::Button, row).is_some(),
         "{:?}",
