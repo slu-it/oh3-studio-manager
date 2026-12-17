@@ -53,7 +53,7 @@ pub(crate) const MIN_DAY_VIEW: f32 = 300.0;
 pub(crate) const BLOCK_INSET: f32 = 1.0;
 /// Corner radius of an entry block.
 pub(crate) const BLOCK_CORNER: f32 = 4.0;
-/// Distance between two stripes of a striped block, measured across them.
+/// Distance between two stripes of a block with stripes, measured across them.
 pub(crate) const STRIPE_SPACING: f32 = 8.0;
 /// Width of one stripe.
 pub(crate) const STRIPE_WIDTH: f32 = 3.0;

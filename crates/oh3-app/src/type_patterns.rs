@@ -150,8 +150,9 @@ pub(crate) fn color(fill: Color32, mark: Color32) -> Color32 {
     fill.lerp_to_gamma(away, PATTERN_TINT)
 }
 
-/// Paints `pattern` in `color` over `rect`, a shape with corners rounded by `corner`; nothing for plain. Only what
-/// `painter`'s clip rect shows is worked out, so a block scrolled mostly out of view costs little.
+/// Paints `pattern` in `color` over `rect`, a shape with corners rounded by `corner`; nothing for plain. Of the dots only
+/// those `painter`'s clip rect shows are worked out, so a tall block scrolled mostly out of view costs little; lines are
+/// few and are cut by the painter.
 pub(crate) fn paint(painter: &Painter, rect: Rect, corner: f32, pattern: TypePattern, color: Color32) {
     paint_through(painter, rect, corner, pattern, color, None);
 }

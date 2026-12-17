@@ -115,8 +115,8 @@ a round adds its items to the topics they belong to.
       picker the email first. Fine, or one order for both? A long email in the picker cuts the phone to "…": acceptable?
 - [ ] "Buchungen (n)" on a customer's page counts all their bookings, the customers table's "Buchungen" column only those
       not cancelled. Confusing?
-- [ ] The yellow dot is faint on the light background, and the yellow stripes are faint: darker yellow in the light
-      theme?
+- [ ] The yellow dot is faint on the light background, and the patterns on yellow are faint: darker yellow in the
+      light theme?
 - [ ] At 800 × 500 a customer's page may get its scroll bar over the first frames of a visit (the page narrows a little):
       disturbing?
 - [ ] An app icon (the .app has none; macOS shows a generic one).

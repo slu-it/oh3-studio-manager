@@ -43,8 +43,8 @@ pub(crate) struct Block<'a> {
     pub(crate) faded: bool,
 }
 
-/// Draws `block` as a button of its own (`id`), clipped to `ui`'s clip rect: the fill with rounded corners, the
-/// stripes, then the type (small), the main text and, if it fits whole, the time (small), each one line, in the colour
+/// Draws `block` as a button of its own (`id`), clipped to `ui`'s clip rect: the fill with rounded corners, its type's
+/// pattern, then the type (small), the main text and, if it fits whole, the time (small), each one line, in the colour
 /// readable on the fill, with the icon of its booking's status ([`paint_lines`]). A focused block gets the selection stroke
 /// around it. It senses drags whether it can be dragged or not: a drag on it is none of the slots or the scroll area
 /// under it.
