@@ -192,11 +192,14 @@ time = { de = "Zeit", en = "Time" }
 # The Bookings page and the booking sheet.
 [booking]
 new = { de = "Neue Buchung", en = "New booking" }
-# The period control above the table and the status filter's first item.
+# The period control above the table.
 upcoming = { de = "Anstehend", en = "Upcoming" }
 past = { de = "Vergangen", en = "Past" }
 all = { de = "Alle", en = "All" }
+# The status filter's button with all statuses ticked and with none; its accessible name, %{names} being the ticked ones.
 all_statuses = { de = "Alle Status", en = "All statuses" }
+no_status = { de = "Kein Status", en = "No status" }
+status_filter_name = { de = "Status: %{names}", en = "Status: %{names}" }
 search_hint = { de = "Kunde, Titel oder Notiz suchen", en = "Search customer, title or note" }
 # The table's column titles; the customer's is `customer.field`.
 status_title = { de = "Status", en = "Status" }

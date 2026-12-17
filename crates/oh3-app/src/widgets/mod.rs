@@ -9,5 +9,6 @@ pub(crate) mod ordered_list;
 pub(crate) mod search_field;
 pub(crate) mod segmented;
 pub(crate) mod status_dropdown;
+pub(crate) mod status_filter;
 pub(crate) mod swatches;
 pub(crate) mod table;
