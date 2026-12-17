@@ -89,3 +89,6 @@ Read: SQLite cannot alter a CHECK constraint on an existing column; changing it 
   purple and pink. Stripes of a striped type move 40 % away from the mark (toward white under black text), so text
   crossing them contrasts at least as much as on the fill; moved toward the mark, as first built, black text on them
   fell to 3.2:1.
+  Amended 2026-12-17: on a booking's page the entries that are not its own are mixed with the panel at 25 %, and their
+  text is that black or white moved toward the fill as far as it keeps 3:1 on the fill and the stripes
+  (`block::greyed_mark`), so they recede behind the booking's own; see `docs/features/calendar.md`.

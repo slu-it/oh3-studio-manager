@@ -140,8 +140,8 @@ the sheet, the blocks and chips, and the dragging below.
   - The booking's own entries look as everywhere; all others stand behind them: every part of their look (fill,
     stripes, outline) is mixed with the panel at 25 % (`BEHIND_OPACITY`), opaque, so no hour line runs through. Their
     text and status icon are greyed too, so that they do not read as the booking's: black or white, whichever
-    contrasts more, moved toward the fill as far as it keeps 3:1 on the fill and the stripes (`greyed_mark`), the same
-    faintness in every colour and both themes (`Look::behind`). The theme's weak text is no option: it is see-through and
+    contrasts more, moved toward the fill as far as it keeps 3:1 on the fill and the stripes (`greyed_mark`): at least
+    3:1 on the lower of the two, in every colour and both themes (`Look::behind`). The theme's weak text is no option: it is see-through and
     reaches only about 1.8:1 on the darkest dark mix.
     (The old place of a dragged entry stays see-through at 40 %.) Both kinds come by start then id, so Tab goes down a
     column. A click opens any of them, but only the own ones can be moved and resized (`CalendarData::is_own`, by the

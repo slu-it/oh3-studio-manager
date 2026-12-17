@@ -244,19 +244,25 @@ fn every_other_entry_has_its_studios_full_colour_without_an_outline(
 
 /// Every look a block can have, striped, with what it is of.
 fn looks(visuals: &egui::Visuals) -> Vec<(String, Look)> {
+    looks_striped(visuals, true)
+}
+
+/// Every look of a type that is striped (`striped`) or plain, in every colour and status the looks tell apart.
+fn looks_striped(visuals: &egui::Visuals, striped: bool) -> Vec<(String, Look)> {
     let statuses = [None, Some(BookingStatus::Requested), Some(BookingStatus::Cancelled)];
     let of = |color: StudioColor| {
         statuses.map(|status| {
-            let what = format!("{color:?}, {status:?}, dark: {}", visuals.dark_mode);
-            (what, Look::new(color, true, status, visuals))
+            let what = format!("{color:?}, {status:?}, striped: {striped}, dark: {}", visuals.dark_mode);
+            (what, Look::new(color, striped, status, visuals))
         })
     };
     StudioColor::ALL.into_iter().flat_map(of).collect()
 }
 
-// The text lies on the fill and crosses the stripes: WCAG AA's 4.5:1 for small text on both, in every look.
+// The text lies on the fill and crosses the stripes: WCAG AA's 4.5:1 for small text on both, in every look of an entry
+// as it is (not one behind a booking's own, below).
 #[test]
-fn the_text_of_every_look_reaches_the_contrast_for_small_text_on_its_fill_and_its_stripes() {
+fn the_text_of_every_own_look_reaches_the_contrast_for_small_text_on_its_fill_and_its_stripes() {
     for visuals in THEMES.map(|visuals| visuals()) {
         for (what, look) in looks(&visuals) {
             for under in [look.fill, look.stripe.expect("not striped")] {
@@ -268,15 +274,18 @@ fn the_text_of_every_look_reaches_the_contrast_for_small_text_on_its_fill_and_it
 }
 
 // Behind a booking's own entries the text is greyed too, so the others do not read as the booking's: as far toward the
-// fill as it keeps 3:1 on the fill and the stripes (readable, but no more than that), the same in every colour.
-#[test]
-fn the_text_of_a_look_behind_others_is_greyed_to_3_to_1_on_its_fill_and_its_stripes() {
+// fill as it keeps 3:1 on the fill and the stripes (readable, but no more than that), in every colour, striped or plain.
+#[rstest]
+fn the_text_of_a_look_behind_others_is_greyed_to_3_to_1_on_its_fill_and_its_stripes(
+    #[values(true, false)] striped: bool,
+) {
     for visuals in THEMES.map(|visuals| visuals()) {
-        for (what, look) in looks(&visuals) {
+        for (what, look) in looks_striped(&visuals, striped) {
             let look = look.behind(&visuals);
-            let lowest = [look.fill, look.stripe.expect("not striped")]
+            assert_eq!(look.stripe.is_some(), striped, "{what}");
+            let lowest = std::iter::once(look.fill)
+                .chain(look.stripe)
                 .map(|under| studio_colors::contrast_ratio(look.mark, under))
-                .into_iter()
                 .fold(f32::MAX, f32::min);
             assert!((3.0..3.2).contains(&lowest), "{lowest:.2}: {what}");
         }
