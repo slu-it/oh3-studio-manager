@@ -33,6 +33,14 @@
   made from the record. (`id_salt` and `push_id` do not help: the count goes into those ids too.) A part that is there or not
   can count for one id either way: `ui.scope`, or `skip_ahead_auto_ids(1)` without it, as the banner above the page does.
 
+- **Lists that open from a button:** a dropdown (egui's `ComboBox`) closes at a pick. A list that ticks several
+  (`widgets/status_filter.rs`, a `ComboBox` with `PopupCloseBehavior::CloseOnClickOutside` and a checkbox per item, ids from
+  the item) stays open while ticking with the mouse or Space; a click beside it or Escape closes it, and so does the keyboard
+  focus moving to a widget outside it (Tab after the last item), so that no list stays open over the field that has the
+  keys. egui ends the focus at Escape and drops the focus of a checkbox that is gone: where the keyboard was on the button
+  or in the list, the list gives the focus back to its button when it closes. Ids that a closing frame needs, as the
+  checkboxes', come from the items, not from what was drawn.
+
 - **Scroll positions** are kept by the id of the scroll area, which is made of the ids of the `Ui`s around it, not of the
   scroll areas around it: an area inside a page's area with a fixed salt has one position for all records. Give an area that shows
   a record an id made from the record (`pages/note.rs` takes it from its caller), and from the visit where each visit starts at
