@@ -4,6 +4,7 @@ use egui::Id;
 use oh3_core::{Customer, Navigation, Page};
 use rust_i18n::t;
 
+use super::bookings::title_width;
 use super::table_page;
 use crate::app::directory::Directory;
 use crate::customer_rows::{BY_NAME, Column, RowCache, column_text};
@@ -44,8 +45,10 @@ fn search_id() -> Id {
     Id::unique("customers_search")
 }
 
-/// The columns, in the order they show.
-fn columns() -> [table::Column<Column>; 3] {
+/// The columns, in the order they show. The number of bookings comes last and is dropped first: it is Fixed as wide as
+/// its title (with room for the caret), which is wider than three digits; the table has no right-aligned column, so the
+/// number stands under the start of its title.
+fn columns(ctx: &egui::Context) -> [table::Column<Column>; 4] {
     let column = |key, title: String, width, rank| table::Column {
         key,
         title,
@@ -74,6 +77,11 @@ fn columns() -> [table::Column<Column>; 3] {
             1,
         ),
         column(Column::Phone, t!("customer.phone").into_owned(), Width::Fixed(160.0), 2),
+        {
+            let title = t!("customer.bookings").into_owned();
+            let width = Width::Fixed(title_width(ctx, &title));
+            column(Column::Bookings, title, width, 3)
+        },
     ]
 }
 
@@ -102,14 +110,14 @@ pub(crate) fn show(
     );
     ui.add_space(ui.spacing().item_spacing.y);
     let customers = directory.customers();
-    let rows = cache.rows(directory.customers_generation(), customers, query, *sort);
+    let (rows, counts) = cache.rows_and_counts(directory, query, *sort);
     let customer = |row: usize| -> &Customer { &customers[rows[row]] };
     let empty = if query.trim().is_empty() {
         t!("customer.empty")
     } else {
         t!("table.no_match")
     };
-    let columns = columns();
+    let columns = columns(ui.ctx());
     let outcome = table::show(
         ui,
         &Table {
@@ -123,7 +131,10 @@ pub(crate) fn show(
         },
         |row| customer(row).id,
         |row, column| Cell {
-            text: column_text(&customer(row).details, column).to_owned(),
+            text: match column {
+                Column::Bookings => counts.get(&customer(row).id).copied().unwrap_or(0).to_string(),
+                _ => column_text(&customer(row).details, column).to_owned(),
+            },
             ..Cell::default()
         },
         |row| {

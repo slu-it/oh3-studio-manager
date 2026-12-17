@@ -3,21 +3,23 @@
 use crate::app::OH3App;
 use crate::store::{FakeWorker, Store, StoreEvent};
 use crate::style::SIDEBAR_WIDTH;
-use crate::test_support::{click_sidebar, content_buttons, customer, focused_name, heading, press, week_settings};
+use crate::test_support::{
+    booked, click_sidebar, content_buttons, customer, focused_name, heading, press, week_settings,
+};
 use egui::accesskit::Role;
 use egui::vec2;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable};
-use oh3_core::Customer;
+use oh3_core::{BookingSummary, Customer};
 
-/// A window wide enough for all three columns.
+/// A window wide enough for all four columns.
 pub(super) const WIDE: egui::Vec2 = vec2(1280.0, 800.0);
 
-pub(super) const ANNA: &str = "Anna Weber, anna@example.com, 0170 111";
-pub(super) const BERT: &str = "Bert Braun, bert@example.org";
-pub(super) const CLEO: &str = "Cleo Claus, +49 30 5";
-pub(super) const AERZTE: &str = "Ärzte Nord";
-pub(super) const GONE: &str = "Dora Gone, dora@example.com";
+pub(super) const ANNA: &str = "Anna Weber, anna@example.com, 0170 111, 0";
+pub(super) const BERT: &str = "Bert Braun, bert@example.org, 0";
+pub(super) const CLEO: &str = "Cleo Claus, +49 30 5, 0";
+pub(super) const AERZTE: &str = "Ärzte Nord, 0";
+pub(super) const GONE: &str = "Dora Gone, dora@example.com, 0";
 
 /// Anna, Bert, Cleo, Ärzte Nord and the archived Dora, with ids in this order.
 pub(super) fn people() -> Vec<Customer> {
@@ -110,10 +112,10 @@ fn the_page_has_its_title_and_the_table_lists_the_customers_by_name_without_the_
 }
 
 #[test]
-fn the_table_starts_sorted_by_name_ascending_with_all_three_titles() {
+fn the_table_starts_sorted_by_name_ascending_with_all_four_titles() {
     let (harness, _worker) = page(people());
 
-    let titles = ["Name, aufsteigend sortiert", "E-Mail", "Telefon"];
+    let titles = ["Name, aufsteigend sortiert", "E-Mail", "Telefon", "Buchungen"];
     assert_eq!(shown(&harness, &titles), titles);
 }
 
@@ -274,15 +276,15 @@ fn the_keyboard_focus_stays_with_a_customer_when_rows_move() {
     harness.run();
 
     assert_eq!(
-        shown(&harness, &["Aaron", ANNA, BERT]),
-        ["Aaron", ANNA, BERT],
+        shown(&harness, &["Aaron, 0", ANNA, BERT]),
+        ["Aaron, 0", ANNA, BERT],
         "setup: Aaron on top"
     );
     assert_eq!(focused_name(&harness).as_deref(), Some(BERT));
 }
 
 #[test]
-fn the_rows_are_worked_out_again_only_for_a_new_list_search_or_sort() {
+fn the_rows_are_worked_out_again_only_for_a_new_list_bookings_list_search_or_sort() {
     let (mut harness, worker) = page(people());
     for _ in 0..3 {
         harness.run();
@@ -299,6 +301,10 @@ fn the_rows_are_worked_out_again_only_for_a_new_list_search_or_sort() {
     harness.get_by_role_and_label(Role::Button, "Telefon").click();
     harness.run();
     assert_eq!(harness.state().customers_state().computed(), 4, "a sort");
+
+    worker.emit(StoreEvent::Bookings(vec![]));
+    harness.run();
+    assert_eq!(harness.state().customers_state().computed(), 5, "a new bookings list");
 }
 
 /// `n` customers "Kunde 000" …
@@ -321,7 +327,7 @@ fn scroll(harness: &mut Harness<'static, OH3App>, points: f32) {
 }
 
 fn first_row(harness: &Harness<'static, OH3App>, n: u128) -> Option<String> {
-    let names: Vec<String> = (0..n).map(|i| format!("Kunde {i:03}")).collect();
+    let names: Vec<String> = (0..n).map(|i| format!("Kunde {i:03}, 0")).collect();
     let labels: Vec<&str> = names.iter().map(String::as_str).collect();
     shown(harness, &labels).into_iter().next()
 }
@@ -331,14 +337,18 @@ fn the_scroll_position_survives_a_visit_to_another_page_and_a_new_search_starts_
     let (mut harness, _worker) = page(many(100));
     scroll(&mut harness, 2400.0);
     let scrolled = first_row(&harness, 100);
-    assert_ne!(scrolled.as_deref(), Some("Kunde 000"), "setup: scrolled");
+    assert_ne!(scrolled.as_deref(), Some("Kunde 000, 0"), "setup: scrolled");
 
     click_sidebar(&mut harness, "Studios");
     click_sidebar(&mut harness, "Kunden");
     assert_eq!(first_row(&harness, 100), scrolled, "after the visit");
 
     type_in_search(&mut harness, "kunde");
-    assert_eq!(first_row(&harness, 100).as_deref(), Some("Kunde 000"), "after a search");
+    assert_eq!(
+        first_row(&harness, 100).as_deref(),
+        Some("Kunde 000, 0"),
+        "after a search"
+    );
 }
 
 #[test]
@@ -350,7 +360,7 @@ fn a_name_of_a_hundred_wide_characters_is_cut_inside_its_cell_and_the_icons_stay
         .get_by_role_and_label(Role::Button, &format!("{long} bearbeiten"))
         .rect();
     let row = harness
-        .get_by_role_and_label(Role::Button, &format!("{long}, a@example.com"))
+        .get_by_role_and_label(Role::Button, &format!("{long}, a@example.com, 0"))
         .rect();
     let text_right = crate::test_support::shapes(&harness)
         .into_iter()
@@ -372,7 +382,8 @@ fn a_right_to_left_override_in_a_name_does_not_break_the_row() {
     let name = "\u{202E}Anna";
     let (harness, _worker) = page(vec![customer(1, name, "", "")]);
 
-    assert_eq!(shown(&harness, &[name]), [name]);
+    let row = format!("{name}, 0");
+    assert_eq!(shown(&harness, &[&row]), [row]);
     harness.get_by_role_and_label(Role::Button, &format!("{name} löschen"));
 }
 
@@ -380,11 +391,93 @@ fn a_right_to_left_override_in_a_name_does_not_break_the_row() {
 fn five_thousand_customers_draw_only_the_rows_in_view() {
     let (harness, _worker) = page(many(5000));
 
-    let rows = content_buttons(&harness, "Kunde 000").len()
+    let rows = content_buttons(&harness, "Kunde 000, 0").len()
         + (1..30)
-            .map(|i| content_buttons(&harness, &format!("Kunde {i:03}")).len())
+            .map(|i| content_buttons(&harness, &format!("Kunde {i:03}, 0")).len())
             .sum::<usize>();
     assert!(rows >= 5, "setup: the first rows show ({rows})");
     let buttons = harness.query_all_by_role(Role::Button).count();
     assert!(buttons < 80, "{buttons} buttons in the tree");
+}
+
+/// Anna's bookings: one confirmed, one paid and one cancelled; Bert's: one done.
+fn some_bookings() -> Vec<BookingSummary> {
+    use oh3_core::BookingStatus::{Cancelled, Confirmed, Done, Paid};
+    let day = jiff::civil::date(2026, 12, 18);
+    vec![
+        booked(1, 1, day, Confirmed, "", ""),
+        booked(2, 1, day, Paid, "", ""),
+        booked(3, 1, day, Cancelled, "", ""),
+        booked(4, 2, day, Done, "", ""),
+    ]
+}
+
+#[test]
+fn a_row_says_how_many_bookings_the_customer_has_that_are_not_cancelled() {
+    let (mut harness, worker) = page(people());
+    worker.emit(StoreEvent::Bookings(some_bookings()));
+    harness.run();
+
+    assert_eq!(
+        shown(
+            &harness,
+            &[
+                "Anna Weber, anna@example.com, 0170 111, 2",
+                "Bert Braun, bert@example.org, 1",
+                CLEO,
+            ]
+        ),
+        [
+            "Anna Weber, anna@example.com, 0170 111, 2",
+            "Bert Braun, bert@example.org, 1",
+            CLEO
+        ]
+    );
+}
+
+#[test]
+fn a_click_on_the_bookings_title_sorts_the_fewest_first_and_a_second_one_the_most() {
+    let (mut harness, worker) = page(people());
+    worker.emit(StoreEvent::Bookings(some_bookings()));
+    harness.run();
+    let rows = [
+        "Anna Weber, anna@example.com, 0170 111, 2",
+        "Bert Braun, bert@example.org, 1",
+        CLEO,
+        AERZTE,
+    ];
+
+    content_buttons(&harness, "Buchungen")[0].click();
+    harness.run();
+    assert_eq!(
+        shown(&harness, &rows),
+        [AERZTE, CLEO, rows[1], rows[0]],
+        "fewest first, 0s by name"
+    );
+    assert!(has_text(&harness, "Buchungen, aufsteigend sortiert"));
+
+    harness
+        .get_by_role_and_label(Role::Button, "Buchungen, aufsteigend sortiert")
+        .click();
+    harness.run();
+    assert_eq!(
+        shown(&harness, &rows),
+        [rows[0], rows[1], AERZTE, CLEO],
+        "most first, 0s by name"
+    );
+}
+
+#[test]
+fn the_bookings_title_is_in_english_too() {
+    let (harness, _worker) = page_at("en", WIDE, people());
+
+    assert_eq!(shown(&harness, &["Bookings"]), ["Bookings"]);
+}
+
+#[test]
+fn in_a_narrow_window_the_bookings_column_goes_before_the_phone() {
+    let (harness, _worker) = page_at("de", vec2(1000.0, 800.0), people());
+
+    let titles = ["Name, aufsteigend sortiert", "E-Mail", "Telefon", "Buchungen"];
+    assert_eq!(shown(&harness, &titles), titles[..3]);
 }

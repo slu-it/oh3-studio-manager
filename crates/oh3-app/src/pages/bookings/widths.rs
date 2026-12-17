@@ -40,7 +40,7 @@ pub(in crate::pages) fn date_width(ctx: &Context) -> f32 {
 
 /// The width of a column that holds an icon or a short number: its `title`, the padding of both sides and room for the
 /// caret that shows the column is the order of the rows, rounded up.
-pub(super) fn title_width(ctx: &Context, title: &str) -> f32 {
+pub(in crate::pages) fn title_width(ctx: &Context, title: &str) -> f32 {
     let style = ctx.global_style();
     let title = text_width(ctx, title, &TextStyle::Button.resolve(&style));
     let caret = text_width(ctx, CARET_UP, &TextStyle::Small.resolve(&style));

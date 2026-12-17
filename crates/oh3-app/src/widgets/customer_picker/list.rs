@@ -229,6 +229,7 @@ fn visible(shown: Rangef, rows: usize) -> Range<usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::app::directory::Directory;
     use crate::customer_rows::{BY_NAME, RowCache};
     use crate::test_support::{customer, customer_id};
     use rstest::rstest;
@@ -265,12 +266,12 @@ mod tests {
         #[case] nobody: bool,
         #[case] expected: &[Row],
     ) {
-        let customers = customers();
+        let directory = Directory::of_customers(customers());
         let mut cache = RowCache::default();
         let rows = Rows {
             nobody,
-            customers: &customers,
-            found: cache.rows(1, &customers, query, BY_NAME),
+            customers: directory.customers(),
+            found: cache.rows(&directory, query, BY_NAME),
         };
 
         let all: Vec<Row> = (0..rows.len()).filter_map(|index| rows.at(index)).collect();

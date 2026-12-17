@@ -202,11 +202,10 @@ impl CustomerPicker {
             &mut self.query,
         );
         let customers = directory.customers();
-        let generation = directory.customers_generation();
         let rows = Rows {
             nobody: !required,
             customers,
-            found: self.found.rows(generation, customers, &self.query, BY_NAME),
+            found: self.found.rows(directory, &self.query, BY_NAME),
         };
         let searching = !self.query.trim().is_empty();
         // The row that adds a customer is highlighted for want of a match: not any more once the list brings one.

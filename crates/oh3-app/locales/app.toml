@@ -132,6 +132,8 @@ new = { de = "Neuer Kunde", en = "New customer" }
 name = { de = "Name", en = "Name" }
 email = { de = "E-Mail", en = "Email" }
 phone = { de = "Telefon", en = "Phone" }
+# The customers table's column: how many of their bookings are neither cancelled nor archived.
+bookings = { de = "Buchungen", en = "Bookings" }
 search_hint = { de = "Name, Telefon oder E-Mail suchen", en = "Search name, phone or email" }
 empty = { de = "Noch keine Kunden", en = "No customers yet" }
 # Accessible names of a customer row's icon buttons.
