@@ -138,7 +138,7 @@ fn to_index(whole: f32) -> u16 {
 const HEX_ROW: f32 = 0.866_025_4;
 
 /// How far a pattern's colour moves from the fill, away from the mark.
-const PATTERN_TINT: f32 = 0.4;
+const PATTERN_TINT: f32 = 0.2;
 
 /// The pattern's colour: the fill moved away from `mark` (toward white under black text, toward black under white), so
 /// text crossing the pattern contrasts at least as much as on the fill. `mark` is `contrast_mark`'s, so black or white.

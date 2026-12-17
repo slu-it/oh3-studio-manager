@@ -199,9 +199,9 @@ fn the_dots_of_the_visible_part_are_those_of_the_whole_grid_in_it(#[case] rect: 
 }
 
 #[rstest]
-#[case::light(Color32::BLACK, Color32::from_rgb(102, 162, 222))]
-#[case::dark(Color32::WHITE, Color32::from_rgb(0, 60, 120))]
-// 40 % of the way per channel, rounded, away from the mark: toward black under white text, toward white under black.
+#[case::light(Color32::BLACK, Color32::from_rgb(51, 131, 211))]
+#[case::dark(Color32::WHITE, Color32::from_rgb(0, 80, 160))]
+// 20 % of the way per channel, rounded, away from the mark: toward black under white text, toward white under black.
 fn the_colour_moves_away_from_the_mark(#[case] mark: Color32, #[case] expected: Color32) {
     assert_eq!(color(Color32::from_rgb(0, 100, 200), mark), expected);
 }

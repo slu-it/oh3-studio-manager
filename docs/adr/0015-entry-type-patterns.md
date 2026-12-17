@@ -76,8 +76,9 @@ it (`name`, from the `[pattern]` table of `locales/app.toml`); the calendar's bl
   block shrunk by r·(1−1/√2)), so none is cut in half at the near edges.
   Only the part inside the painter's clip rect is worked out (`dots_within`), so a block scrolled mostly out of view
   costs little; the grid stays anchored at the clip's top left, whatever part is visible.
-- Colour: the fill moved 40 % away from the text mark (toward white under black text, toward black under white), for
-  every pattern. A requested or cancelled booking's look takes the colour from its paler fill and text; a look behind
+- Colour: the fill moved 20 % away from the text mark (toward white under black text, toward black under white), for
+  every pattern. Amended 2026-12-17: first 40 %, as in the mockup; in the real app the stronger pattern made the text
+  harder to read. A requested or cancelled booking's look takes the colour from its paler fill and text; a look behind
   a booking's own entries mixes it with the panel as it mixes the fill; the greyed text keeps 3:1 on the fill and on
   the pattern colour. A plain look carries no pattern colour.
 - Month chips and half-hour-high blocks draw the same pattern at the same size and are cut by the same clip, however

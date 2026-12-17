@@ -117,7 +117,7 @@ the sheet, the blocks and chips, and the dragging below.
   The main text (`block::main_text`) is the title, else the booking's title, else the name of the customer the entry is for
   (its own, or its booking's), a deleted one with the mark at its end as everywhere ("Anna Weber (gelöscht)"/"(deleted)"; a line
   too short for it cuts the mark first), else nothing; each line truncated, all clipped to the block. The type's pattern (ADR 0015, `type_patterns.rs`) is drawn in
-  the fill moved 40 % away from the text colour (toward white under black text, so text over the pattern contrasts at
+  the fill moved 20 % away from the text colour (toward white under black text, so text over the pattern contrasts at
   least as much as over the fill): stripes rising at 45°, 8 pt apart (measured across them) and 3 pt wide; reverse
   stripes falling the same way; wide stripes rising, 16 pt apart and 7 pt wide; dots of radius 1.75 pt on a hex grid, 8 pt
   apart in a row, rows 8·0.866 pt apart, every second row moved right by 4 pt, the first dot's centre at the clip's

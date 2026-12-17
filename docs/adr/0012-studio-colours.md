@@ -86,7 +86,7 @@ Read: SQLite cannot alter a CHECK constraint on an existing column; changing it 
   from 5.1:1 (light purple) to 14.9:1 (dark yellow). Amended 2026-12-13: the first rule drew white on every fill but
   yellow (white up to relative luminance 0.5, near-black #1C1C1E above), which left block text in the calendar at
   2.0–4.1:1, under WCAG AA's 4.5:1 for small text, on every colour but yellow; near-black still missed it on light blue,
-  purple and pink. The pattern of a type (ADR 0015) moves 40 % away from the mark (toward white under
+  purple and pink. The pattern of a type (ADR 0015) moves 40 % (20 % since 2026-12-17) away from the mark (toward white under
   black text), so text crossing it contrasts at least as much as on the fill; moved toward the mark, as first built,
   black text on stripes fell to 3.2:1.
   Amended 2026-12-17: on a booking's page the entries that are not its own are mixed with the panel at 25 %, and their

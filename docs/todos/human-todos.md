@@ -55,7 +55,7 @@ a round adds its items to the topics they belong to.
       page (dashed outline, the dashes sharp), and on a booking's page the other entries at 25 % behind its own, their
       text greyed to 3:1: clearly not the booking's, yet still readable?
 - [ ] Entry type patterns (ADR 0015) in all eight colours: stripes, reverse stripes, dots and wide stripes told apart
-      at a glance in the week view; on yellow the patterns are faint (the 40 % rule moves toward white): still told
+      at a glance in the week view; on yellow the patterns are faint (the 20 % rule moves toward white): still told
       apart? Dots and wide stripes on 20-pt month chips and half-hour blocks (only fragments fit): acceptable? The grey
       swatches in the type sheet's picker and the entry types list, wide stripes as one centred band.
 - [ ] Status icons: Angefragt ?, Bestätigt calendar with check, Bezahlt €, Abgeschlossen check, Storniert prohibition
