@@ -320,20 +320,52 @@ fn a_look_behind_others_is_an_opaque_mix_of_25_percent_with_the_panel_in_all_its
     }
 }
 
-// An icon 12 wide and the gap of 4; narrower than `least` the text is cut to the "…" alone.
+// One icon 12 wide and the gap of 4, one line; narrower than `least` the text is cut to the "…" alone.
 #[rstest]
-#[case::room_for_both(24.0, 8.0, Some(Place::Beside))]
+#[case::room_for_both(24.0, 8.0, Some((0, Place::Beside)))]
 #[case::room_for_the_text_alone(23.9, 8.0, None)]
 #[case::the_text_just_fits(20.0, 20.0, None)]
-#[case::the_text_would_be_dots(19.9, 20.0, Some(Place::Alone))]
-#[case::the_icon_just_fits(12.0, 20.0, Some(Place::Alone))]
+#[case::the_text_would_be_dots(19.9, 20.0, Some((0, Place::Alone)))]
+#[case::the_icon_just_fits(12.0, 20.0, Some((0, Place::Alone)))]
 #[case::not_even_the_icon(11.9, 20.0, None)]
 fn the_icon_is_beside_the_text_or_stands_for_one_that_would_be_dots(
     #[case] room: f32,
     #[case] least: f32,
-    #[case] expected: Option<Place>,
+    #[case] expected: Option<(usize, Place)>,
 ) {
-    assert_eq!(place(room, 12.0, |room| room < least), expected);
+    let found = choose(room, 100.0, &[egui::vec2(12.0, 15.0)], &[16.0], |_, room| room < least);
+    assert_eq!(found, expected);
+}
+
+/// A large icon (26 × 30) and a small one (13 × 15), tried in that order, beside a type's line in small text (16 high,
+/// more than dots from 17 wide), a title in body text (20 high, from 22) and the time (16 high, from 60).
+fn chosen(width: f32, height: f32) -> Option<(usize, Place)> {
+    let least = [17.0, 22.0, 60.0];
+    choose(
+        width,
+        height,
+        &[egui::vec2(26.0, 30.0), egui::vec2(13.0, 15.0)],
+        &[16.0, 20.0, 16.0],
+        |line, room| room < least[line],
+    )
+}
+
+// The large icon reaches down beside the title too: it is taken only where neither line beside it would be nothing but
+// dots; else the small one, beside the first line alone, is tried. The time starts below the large icon (at 36).
+#[rstest]
+#[case::room_for_the_large_one(100.0, 100.0, Some((0, Place::Beside)))]
+#[case::the_large_one_leaves_both_lines_text(52.0, 100.0, Some((0, Place::Beside)))]
+#[case::the_large_one_would_leave_the_title_dots(51.9, 100.0, Some((1, Place::Beside)))]
+#[case::the_large_one_would_leave_the_type_dots(46.9, 100.0, Some((1, Place::Beside)))]
+#[case::too_low_for_the_large_one(100.0, 29.9, Some((1, Place::Beside)))]
+#[case::too_low_for_both(100.0, 14.9, None)]
+#[case::the_small_one_alone_for_dots(16.9, 100.0, Some((1, Place::Alone)))]
+fn a_block_takes_the_largest_icon_that_leaves_each_line_beside_it_more_than_dots(
+    #[case] width: f32,
+    #[case] height: f32,
+    #[case] expected: Option<(usize, Place)>,
+) {
+    assert_eq!(chosen(width, height), expected);
 }
 
 #[test]
@@ -384,22 +416,18 @@ fn an_icon_reaches_down_by_its_height_and_takes_its_width_and_the_gap() {
 }
 
 // A line that starts above the icon's bottom is beside it; one that starts at its bottom or lower has the whole width.
+// In a line 100 wide, and in one 20 wide, narrower than the icon takes, which then has no room left.
 #[rstest]
-#[case::the_first_line(0.0, 70.0)]
-#[case::the_second_line_still_beside_it(39.9, 70.0)]
-#[case::a_line_starting_at_its_bottom(40.0, 100.0)]
-#[case::a_line_below_it(55.0, 100.0)]
-fn a_line_beside_the_icon_leaves_it_room(#[case] top: f32, #[case] room: f32) {
+#[case::the_first_line(0.0, 70.0, 0.0)]
+#[case::the_second_line_still_beside_it(39.9, 70.0, 0.0)]
+#[case::a_line_starting_at_its_bottom(40.0, 100.0, 20.0)]
+#[case::a_line_below_it(55.0, 100.0, 20.0)]
+fn a_line_beside_the_icon_leaves_it_room(#[case] top: f32, #[case] wide: f32, #[case] narrow: f32) {
     let icon = Beside {
         bottom: 40.0,
         room: 30.0,
     };
-    assert_eq!(line_room(100.0, top, Some(icon)), room);
+    assert_eq!(line_room(100.0, top, Some(icon)), wide);
+    assert_eq!(line_room(20.0, top, Some(icon)), narrow);
     assert_eq!(line_room(100.0, top, None), 100.0);
-    assert_eq!(line_room(20.0, top, Some(icon)), (20.0 - room_taken(top)).max(0.0));
-}
-
-/// What the icon of [`a_line_beside_the_icon_leaves_it_room`] takes from a line at `top`.
-fn room_taken(top: f32) -> f32 {
-    if top < 40.0 { 30.0 } else { 0.0 }
 }

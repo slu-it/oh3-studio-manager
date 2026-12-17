@@ -122,12 +122,13 @@ the sheet, the blocks and chips, and the dragging below.
   leaves the rounded corners. Entries of unknown studios are not drawn. Each block is its own button: "Shooting,
   10:00–12:00, Studio A, Event" (main text, else "Termin"/"Entry"; the type only when typed); a click reports
   `OpenEntry`; a focused block gets the selection stroke.
-- **Of a booking** (blocks, chips, and the preview while dragging; `block::Look`): the status of the booking as its icon
-  (`booking_status.rs`) in the text's colour: at a block's top right at twice the small text's size, so it reads at a
-  glance, with the lines that start beside it (the first two) cut before it; in a block too low for that (half an hour at
-  the default zoom) at the small text's size (`BLOCK_ICON_SIZES`); on a chip, one line of small text, before the time at
-  the small size. Left out where the line has no room for it and one character (with the "…" that says it is cut), or the
-  block is too low even for the small one. Where a block is so narrow that nothing but the "…" is left of its first line (four entries side by
+- **Of a booking** (blocks and chips; the preview while dragging takes only their `block::Look`): the status of the
+  booking as its icon (`booking_status.rs`) in the text's colour: at a block's top right at twice the small text's size,
+  so it reads at a glance, with the lines that start beside it (the first two) cut before it; where that would leave one
+  of those lines nothing but the "…", or the block is too low for it (half an hour at the default zoom), at the small
+  text's size beside the first line alone (`BLOCK_ICON_SIZES`, `block::choose`); on a chip, one line of small text,
+  before the time at the small size. Left out where the line has no room for it and one character (with the "…" that says
+  it is cut), or the block is too low even for the small one. Where a block is so narrow that nothing but the "…" is left of its first line (four entries side by
   side in the Week; decided by the text as egui cuts it, which leaves the first character a little later than its width would
   allow), the icon stands alone in the middle of its top, instead of all text, if it fits (`block::Place`);
   chips and entries without a known booking keep their text. The status ends the accessible name: "…, Buchung bestätigt"/"…, booking confirmed". An entry of

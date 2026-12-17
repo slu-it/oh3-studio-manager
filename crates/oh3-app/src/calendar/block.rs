@@ -82,8 +82,9 @@ pub(crate) fn show(ui: &egui::Ui, id: Id, block: &Block<'_>) -> egui::Response {
     response
 }
 
-/// The sizes a block's status icon is tried in, the first that fits the block's height: twice the small text, so that it
-/// reads at a glance, else the small text's own (a block of half an hour at the default zoom).
+/// The sizes a block's status icon is tried in ([`choose`]): twice the small text, so that it reads at a glance, else, in a
+/// block too low or too narrow for that (half an hour at the default zoom, four side by side in the Week), the small
+/// text's own.
 const BLOCK_ICON_SIZES: [f32; 2] = [2.0 * SMALL, SMALL];
 
 /// The lines of `block` and the icon of its status: at the top right beside the first lines, or in the middle of the top
@@ -93,17 +94,25 @@ fn paint_lines(ui: &egui::Ui, painter: &egui::Painter, block: &Block<'_>) {
     let text_painter = painter.with_clip_rect(block.rect.intersect(painter.clip_rect()));
     let text_rect = block.rect.shrink2(TEXT_PADDING);
     let width = text_rect.width().max(0.0);
-    let mut lines = [(block.kind, TextStyle::Small), (block.main.as_deref(), TextStyle::Body)]
+    let all: Vec<(&str, TextStyle)> = [(block.kind, TextStyle::Small), (block.main.as_deref(), TextStyle::Body)]
         .into_iter()
         .filter_map(|(text, style)| Some((text?, style)))
         .chain([(block.time.as_str(), TextStyle::Small)])
-        .peekable();
-    let icon = lines.peek().and_then(|(text, style)| {
-        BLOCK_ICON_SIZES.into_iter().find_map(|size| {
-            status_icon(ui, block.status, width, text, style, size)
-                .filter(|(icon, _)| text_rect.top() + icon.size().y <= block.rect.bottom())
-        })
+        .collect();
+    let icons = block
+        .status
+        .map(|status| BLOCK_ICON_SIZES.map(|size| icon_galley(ui, status, size)));
+    let icon = icons.and_then(|icons| {
+        let heights: Vec<f32> = all.iter().map(|(_, style)| ui.text_style_height(style)).collect();
+        let dots = |line: usize, room: f32| {
+            all.get(line)
+                .is_some_and(|(text, style)| cut_to_dots(ui, text, style, room))
+        };
+        let sizes = icons.each_ref().map(|icon| icon.size());
+        let (at, place) = choose(width, block.rect.bottom() - text_rect.top(), &sizes, &heights, dots)?;
+        icons.into_iter().nth(at).map(|icon| (icon, place))
     });
+    let mut lines = all.into_iter().peekable();
     // The lines that start beside the icon leave it room.
     let mut beside = None;
     match icon {
@@ -182,40 +191,69 @@ pub(crate) enum Place {
     Alone,
 }
 
-/// Where an icon `icon` wide goes in a line `room` wide; `dots` says whether nothing but the "…" is left of the line's text
-/// when it is cut to a width. `None`: nowhere, for want of room.
-fn place(room: f32, icon: f32, dots: impl Fn(f32) -> bool) -> Option<Place> {
-    if !dots(room - icon - ICON_GAP) {
-        Some(Place::Beside)
-    } else if icon <= room && dots(room) {
-        Some(Place::Alone)
-    } else {
-        None
-    }
+/// Which of the `icons` (their sizes, largest first) goes where in text `width` wide and `height` high whose lines are
+/// `lines` high, from the top; `dots(line, room)` says whether nothing but the "…" is left of that line's text when it is
+/// cut to `room`. The first icon that fits the height goes beside the text if every line that starts beside it (above its
+/// bottom) keeps more than the "…"; else alone, in place of all text, if it fits the width and the first line would be
+/// nothing but the "…" anyway; else the next one is tried. `None`: no icon, for want of room.
+fn choose(
+    width: f32,
+    height: f32,
+    icons: &[egui::Vec2],
+    lines: &[f32],
+    dots: impl Fn(usize, f32) -> bool,
+) -> Option<(usize, Place)> {
+    icons.iter().enumerate().find_map(|(at, icon)| {
+        if icon.y > height {
+            return None;
+        }
+        let mut tops = lines.iter().scan(0.0, |top, height| {
+            let this = *top;
+            *top += height;
+            Some(this)
+        });
+        let beside = tops.by_ref().take_while(|top| *top < icon.y).count().max(1);
+        if (0..beside).all(|line| !dots(line, width - icon.x - ICON_GAP)) {
+            Some((at, Place::Beside))
+        } else if icon.x <= width && dots(0, width) {
+            Some((at, Place::Alone))
+        } else {
+            None
+        }
+    })
 }
 
-/// The icon of the booking's `status` at the font size `size`, for a line `room` wide that also shows `text` in `style`, and
-/// where it goes ([`place`]); `None` without a status, and when the line has no room for it.
+/// The icon of the booking's `status` at the small text's size, for the one line of a chip, `room` wide, that also shows
+/// `text` in `style`, and where it goes ([`choose`]); `None` without a status, and when the line has no room for it.
 pub(crate) fn status_icon(
     ui: &egui::Ui,
     status: Option<BookingStatus>,
     room: f32,
     text: &str,
     style: &TextStyle,
-    size: f32,
 ) -> Option<(Arc<Galley>, Place)> {
-    let icon = WidgetText::from(RichText::new(booking_status::glyph(status?)).size(size)).into_galley(
+    let icon = icon_galley(ui, status?, SMALL);
+    let height = ui.text_style_height(style);
+    let (_, place) = choose(room, f32::INFINITY, &[icon.size()], &[height], |_, room| {
+        cut_to_dots(ui, text, style, room)
+    })?;
+    Some((icon, place))
+}
+
+/// The glyph of `status` at the font size `size`.
+fn icon_galley(ui: &egui::Ui, status: BookingStatus, size: f32) -> Arc<Galley> {
+    WidgetText::from(RichText::new(booking_status::glyph(status)).size(size)).into_galley(
         ui,
         Some(TextWrapMode::Extend),
         f32::INFINITY,
         TextStyle::Small,
-    );
-    // Cut as the line will be: egui leaves the "…" alone also where the first character beside it would just fit.
-    let dots = |room: f32| {
-        only_dots(&WidgetText::from(text).into_galley(ui, Some(TextWrapMode::Truncate), room.max(0.0), style.clone()))
-    };
-    let place = place(room, icon.size().x, dots)?;
-    Some((icon, place))
+    )
+}
+
+/// Whether nothing but the "…" is left of `text` in `style` cut to `room`, as the line will be cut: egui leaves the "…" alone
+/// also where the first character beside it would just fit.
+fn cut_to_dots(ui: &egui::Ui, text: &str, style: &TextStyle, room: f32) -> bool {
+    only_dots(&WidgetText::from(text).into_galley(ui, Some(TextWrapMode::Truncate), room.max(0.0), style.clone()))
 }
 
 /// Whether `galley` shows nothing of its text but the "…" that says it was cut.
@@ -225,7 +263,7 @@ fn only_dots(galley: &Galley) -> bool {
 
 /// How much of its line `icon` takes from the text beside it.
 pub(crate) fn room_of(icon: &Galley) -> f32 {
-    Beside::new(0.0, icon.size()).room
+    icon.size().x + ICON_GAP
 }
 
 /// The colours an entry's block, chip and preview are drawn in.
