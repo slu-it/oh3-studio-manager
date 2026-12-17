@@ -76,7 +76,8 @@ touch device.
   of the window, but the day grid is at least 300 pt high (`style::MIN_DAY_VIEW`; with its header row: about 13 hours at their
   least height); below that the whole page scrolls, with the solid scroll bar. egui's inner
   scroll area keeps a wish to be in view to itself, so the calendar asks the page too when a block gains the focus. A page
-  less than 724 pt wide has its actions in the row of the way back instead of the title's, so that the title keeps 200 pt.
+  less than 823 pt wide has its actions in the row of the way back instead of the title's, and its paid checkbox under the
+  status instead of beside it, so that the title keeps 200 pt.
 
 ## Consequences
 

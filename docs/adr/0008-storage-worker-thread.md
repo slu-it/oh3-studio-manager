@@ -161,11 +161,13 @@ so sending every list after every command, as the first amendment did, would rea
   one newly linked is not there yet. Whoever draws the watched booking's entries takes, from both lists, each entry
   once by id whose link is that booking: `entries_linked_to` (`app/booking_entries.rs`), ordered by start then id. Of an
   entry in both lists the one in `Entries` counts.
-- **A save without a sheet** (2026-12-16, a booking's page): another status is sent as `SaveBooking` with a `SaveId` that no
-  sheet has (`Dialogs::next_save`) and shown at once in the `Directory`. `OH3App::status_saves` keeps what waits, in the
-  order it was sent (`app/booking_changes.rs`): a list of bookings that comes meanwhile was read before, so the picked status is shown on
-  it again; a failure goes to the banner, as there is no sheet to show it, and gives back the status before. With the worker
-  gone every one of them fails, before the page is drawn.
+- **A save without a sheet** (2026-12-16, a booking's page): another status or the paid flag is sent as `SaveBooking` with a `SaveId` that no
+  sheet has (`Dialogs::next_save`) and shown at once in the `Directory`. `OH3App::quick_saves` keeps what waits, in the
+  order it was sent (`app/booking_changes.rs`): a list of bookings that comes meanwhile was read before, so what was picked is shown on
+  it again; a failure goes to the banner, as there is no sheet to show it, and gives back the value of that field before. A quick save
+  carries the other field as the page shows it, so one that fails while a later one of the other field succeeds is stored
+  after all, and the next list shows it despite the banner. With the worker gone every one of them fails, before the page is
+  drawn.
 - **A booking saved in a sheet** replaces the one in the `Directory` as soon as its save is answered (`Dialogs::saved` returns it),
   with the entries of its summary moved to its day, as storage moves them. If the list cannot be read after the save, the app would go on with the old
   booking, and a status picked then, which sends all its data, would take the edit back.

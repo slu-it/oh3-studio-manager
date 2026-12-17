@@ -62,14 +62,19 @@ Opened by a click on a row of the table and by "Zur Buchung"/"Open booking" in a
 `navigation.md`). Top to bottom:
 - **The way back**, "‹ Buchungen"/"‹ Bookings", to the table as it was left. When the booking leaves the app's list (it was
   deleted), the table opens by itself.
-- **Header:** the booking's title, else its customer's name; beside it the status as a dropdown; "Bearbeiten"/"Edit" (the
-  sheet below) and "Löschen"/"Delete" (the same question as the table's bin). A page less than 724 pt wide has no room for
-  all in a row: Edit and Delete are in the row of the way back then. A click beside an open list (the status, "Termin
+- **Header:** the booking's title, else its customer's name; beside it the status as a dropdown and, right after it, the checkbox
+  "Bezahlt"/"Paid"; "Bearbeiten"/"Edit" (the sheet below) and "Löschen"/"Delete" (the same question as the table's bin). A page
+  less than 823 pt wide has no room for all in a row: Edit and Delete are in the row of the way back then, the checkbox stays
+  beside the status (the title gets what is left; the room kept for the checkbox is that of the wider of the two labels). A click beside an open list (the status, "Termin
   zuordnen") closes it and is none on what lies under it: the customer, the entries, the buttons after them, the day view.
-- **Another status is saved at once** (`SaveBooking` with nothing else changed, `app/booking_changes.rs`) and shown at once,
-  here, in the table and in the calendars (`Directory::set_status`). If the save fails, the banner says so and the status is
-  the old one again, also when no list follows. Of two quick changes the last one shows until it is answered, whatever
-  list comes in between; if it fails too, the booking has the last status that was saved. Where the sheet would refuse the status (it
+- **Another status, and the paid checkbox, are saved at once** (`SaveBooking` with nothing else changed, `app/booking_changes.rs`)
+  and shown at once, here, in the table and in the calendars (`Directory::set_status`, `Directory::set_paid`). If the save
+  fails, the banner says so and the status or the flag is the old one again, also when no list follows. Of two quick changes of
+  the same field the last one shows until it is answered, whatever list comes in between; if it fails too, the booking has the
+  last value that was saved. A quick save carries what the page shows, so a pick of the other field that still waits is in it;
+  if that save fails, the other field stays as picked. Because of that a failed save can still be stored: a status save that
+  fails while a paid save sent after it succeeds stores the status after all, as the second one carried it, and the next list
+  shows it despite the banner; the same holds the other way round. A paid change is never refused. Where the sheet would refuse a status (it
   would make a booking active and upcoming for a deleted customer), nothing is saved: the sheet opens with that status picked and
   the error (`Dialogs::open_refused_status`).
 - **Facts:** the customer as a link to their page (`customers.md`; a deleted one is plain text with the mark),
@@ -101,6 +106,9 @@ Title "Neue Buchung"/"New booking" or "Buchung bearbeiten"/"Edit booking". Field
   when the booking has entries. A save that cannot move an entry (a time the clock skips) fails like any save; the worker's
   text is shown.
 - **Status:** the dropdown with icons, "Bestätigt" for a new booking.
+- **Bezahlt/Paid:** a checkbox directly under the status, next in the Tab order; a new booking starts unticked, an edit shows the
+  stored flag. A change of the flag alone is a change (Save sends it); ticking and unticking again is none. Enter does not save
+  from it.
 - **Personen/People** (a whole number 1 to 999, optional), **Titel/Title** (focused on open, at most 100 characters),
   **Notiz/Note** (at most 2000). Enter saves from People and Title, not from the Note.
 - **Deleted customer:** a booking that is not cancelled and is today or later may not have a deleted customer ("Dieser
@@ -134,8 +142,8 @@ outline, and those of a cancelled one are in no calendar, only on the booking's 
 of both table pages), `widgets/status_filter.rs` (the page's status filter), `widgets/status_dropdown.rs` (the status on the
 sheet and the booking's page), `booking_status.rs` (icons and names, `StatusSet`), `booking_text.rs` (people),
 `names.rs` (customer and studio names). `pages/booking_detail/`: `mod.rs` (the page, its header and day view), `facts.rs`,
-`entries.rs` (chips and buttons), `link.rs` (the list to link from), with `app/booking_changes.rs` (a status or a link sent
-without a sheet) and `app/booking_entries.rs` (whose entries are drawn). The sheet: `dialogs/booking_sheet.rs` with
+`entries.rs` (chips and buttons), `link.rs` (the list to link from), with `app/booking_changes.rs` (the quick saves: a status,
+the paid flag or a link sent without a sheet; `Directory::set_paid` next to `set_status`) and `app/booking_entries.rs` (whose entries are drawn). The sheet: `dialogs/booking_sheet.rs` with
 `booking_sheet/{logic,ids}.rs`, opened in `dialogs/opening.rs`, deleted in `dialogs/confirm.rs` (`Target::Booking`). The store
 commands `SaveBooking`, `ArchiveBooking`, `LinkEntry` are in `store.rs`. Tests in `pages/{bookings,booking_detail}/tests/` and
 `dialogs/booking_sheet/tests/`. Strings `booking.*` in `crates/oh3-app/locales/app.toml`. Model:
