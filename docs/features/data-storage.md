@@ -9,7 +9,7 @@ Where the studio's data lives and how the app opens it. Decision and reasons: AD
   - `OH3_DATA_DIR` replaces the folder (development; `./local-dev.sh` uses `tmp/dev-data`).
 - The same folder holds `settings.ron`, the language and theme choices and the window geometry
   ([configuration](configuration.md)).
-- The schema is migrated to the version the app knows (currently 4).
+- The schema is migrated to the version the app knows (currently 5).
   A data file made before ADR 0011 (schema 1 with integer ids, local dev runs only) is not migrated: the studio list
   fails to load and Add fails. Delete it.
 - Tables:
@@ -32,18 +32,22 @@ Where the studio's data lives and how the app opens it. Decision and reasons: AD
       `StudioNotFound` and nothing changes.
   - Migration 3 made the entry types and entries as `booking_types` and `bookings`; migration 4 moved their rows to
     `entry_types` and `calendar_entries` and dropped the customer texts and the number of people the entries had. The
-    `bookings` of today is a new table (ADR 0014).
-  - `entry_types` (migration 4, `WITHOUT ROWID`): `id`, `name`, `striped`, `position`.
+    `bookings` of today is a new table (ADR 0014). Migration 5 replaced the entry types' `striped` with `pattern`
+    (ADR 0015).
+  - `entry_types` (migration 4, `WITHOUT ROWID`): `id`, `name`, `position`; `pattern` since migration 5.
     - `id`: the `EntryTypeId`, a UUIDv7 as a 16-byte BLOB like the studios' (same `CHECK`). The five seeds
-      migration 3 inserted (Fotoshooting, Mietstudio, All-You-Can-Shoot, Blockiert, Event, positions 0 to 4, none
-      striped) have the fixed ids of `oh3_core::SEED_ENTRY_TYPES` (ADR 0013), so every database has the same ids
+      migration 3 inserted (Fotoshooting, Mietstudio, All-You-Can-Shoot, Blockiert, Event, positions 0 to 4, all
+      plain) have the fixed ids of `oh3_core::SEED_ENTRY_TYPES` (ADR 0013), so every database has the same ids
       for them; a test compares the two.
     - `name`: trimmed, 1 to 50 characters, no control characters (`TypeName::parse`); a `CHECK` guards length and NUL
       like the studios'. Unique ignoring case (`TypeName::same_as`: "EVENT" is "Event", "ÄRGER" is "Ärger"), checked
       by the app inside the write transaction, not by SQL: adding or renaming to a taken name is
       `DuplicateTypeName` and nothing is written. Renaming a type to its own name in other case is allowed. Reading
       parses every stored name again; a broken one is `InvalidTypeName`.
-    - `striped`: 0 or 1 (`CHECK`), whether the type's entries are drawn striped; default 0.
+    - `pattern` (migration 5): the key of a `TypePattern` (`plain`, `stripes`, `reverse_stripes`, `dots`,
+      `wide_stripes`), the pattern the type's entries are drawn with (ADR 0015). `NOT NULL DEFAULT 'plain'` with a
+      `CHECK` on the five keys. Migration 5 gave the types that were striped (`striped = 1`) `stripes` and every other
+      `plain`, then dropped `striped`. Reading maps the key back; an unknown one is `InvalidTypePattern`.
     - `position`: the user's order, as for studios (new last, delete moves up, reorder lists every type once or
       fails with `TypeReorderMismatch`).
     - Deleting a type sets `type_id` of its entries to NULL first, in the same transaction; the entries stay. An

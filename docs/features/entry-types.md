@@ -24,7 +24,7 @@ types and the worker's commands are in `data-storage.md` and ADR 0008.
   While the name cannot be saved a hint shows below the field and Save is disabled: "Bitte einen Namen eingeben"/"Please
   enter a name" (empty), "Der Name darf höchstens 50 Zeichen lang sein"/"The name may have at most 50 characters" (too
   long) or "Diese Terminart gibt es schon"/"This entry type already exists" (another type has the name). Save sends
-  `AddType(name, striped)` or `UpdateType(id, name, striped)`; an edit that changes neither closes without a command.
+  `AddType(name, pattern)` or `UpdateType(id, name, pattern)`; an edit that changes neither closes without a command.
   A duplicate name that slips past this check (another instance) comes back as a failed save in the error banner.
 - **Delete confirmation:** a modal "Terminart löschen?"/"Delete entry type?" with "„X“ wird endgültig
   gelöscht."/"\"X\" will be deleted permanently." and a second line from the count of entries of that type, which
