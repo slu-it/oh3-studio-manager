@@ -10,4 +10,7 @@ paths:
 - No blocking I/O or heavy work in `ui()`: worker thread + channel + `ctx.request_repaint()`.
 - Prefer `ui.visuals()` colours; a hard-coded colour needs a dark and a light value. Colours and layout are verified
   only in the real app (`run-app.sh --theme dark|light`), by the main session; subagents list what needs a look.
+- Ids of rows, buttons, popups and scroll areas come from the record or a fixed name, never from a place in a list or egui's
+  counter: a widget that comes or goes before them moves the focus or a press to the neighbour (`docs/ui-conventions.md`).
+- State kept by egui (scroll offset, open popup) is shared by all records whose ids are equal: test with two records.
 - Run tests through `verify.sh`, never `cargo test` (the i18n locale is process-global; ADR 0005).

@@ -12,7 +12,9 @@ are bounded (implementer.md step 6): one over the diff, then reruns only with `-
 Leftovers for which the reviewer names no killing test go to `.claude/mutants/gaps.tsv` and the round report.
 After each merged package that changes what the user sees: a real-app check (`run-app.sh`, screenshots in both
 themes, looked at), also at 800 × 500 and with what tests cannot do: a press and move within one frame
-(`xdotool mousedown 1 mousemove X Y` in one call), Tab through every field, and a failing save for anything that writes
+(`xdotool mousedown 1 mousemove X Y` in one call), Tab through every field, Enter right after a change (does the focus still
+sit where it was?), two records with long texts one after the other, a window made larger while scrolled to its end, and a
+failing save for anything that writes
 (a second connection holding `BEGIN IMMEDIATE` on a copy of the data folder). After the last package: a cross-package review, `full-build.sh`, a last real-app check, then
 remove the worktrees (never before the gate is green).
 
@@ -35,6 +37,7 @@ timing its tests pin down; a design gap a better brief cannot close; a package t
 (once for UI work). Put the reason in the description: `[opus: concurrency] P2 sync engine`.
 
 ## The brief (the implementer knows nothing else)
+Read the finished brief against the plan's Decisions: a brief that says something else wins unnoticed until the last review.
 1. Goal and acceptance criteria as observable behaviour.
 2. Files and types to touch; anything else needs a stop-and-report.
 3. Signatures and behaviour of new API, incl. which thread it runs on. External tools' behaviour as measured.
@@ -54,6 +57,7 @@ timing its tests pin down; a design gap a better brief cannot close; a package t
 ## Review loop
 - Give the reviewer the diff command, the brief and the report, not your conclusions. Check the implementer's
   `red.txt` against its new tests first; tests never seen red go back before the review.
+- Check by name, not by the report's word: every new `fn` under `#[test]`/`#[rstest]` of the diff must be in `red.txt`.
 - Before sending a finding back, check it: declared errors, every caller, the call order, and library defaults
   (measure them). A finding that describes no defect is dropped, not fixed.
 - Blockers and Shoulds go back to the same implementer as `fixup!` commits, each fix with its test shown red first.

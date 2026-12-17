@@ -25,6 +25,9 @@ Implementers: read this before planning tests, not only when a test file opens.
 - Fakes behave like the real thing on every case a test relies on; a `//` comment names how that was checked.
 - An assertion must reject the broken state too: "the focus is on something below the field" also held for hidden
   fields. Name the exact widget, position or value.
+- "The widget is not there yet" is red for the first test of a view only; every other test of it is shown red by breaking the
+  line it is named for.
+- Layers (sheet, popup, dialog): test the frame in which one opens or closes, with the key still held, not only before and after.
 - Test names claim only what they assert. A test counting a registry compares with the registry, not a literal.
 - cargo-mutants does not mutate code inside closures (e.g. the eframe creator in `main.rs`): wiring there needs a
   window test that fails without it.
