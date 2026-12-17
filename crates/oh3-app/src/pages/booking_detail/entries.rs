@@ -15,6 +15,7 @@ use rust_i18n::t;
 use super::link;
 use crate::app::booking_entries::entries_linked_to;
 use crate::calendar::format;
+use crate::names::studio_name;
 use crate::pages::{BookingChange, PageContext, placed_action};
 use crate::studio_colors;
 use crate::style::{CALENDAR_DOT, FILTER_CHIP_GAP, FILTER_CHIP_PADDING, MIN_TOUCH, keep_focus_in_view};
@@ -76,7 +77,7 @@ struct Chip<'a> {
 impl<'a> Chip<'a> {
     fn new(entry: &'a CalendarEntry, day: Date, cx: &PageContext<'a>) -> Self {
         let studio = cx.studios.iter().find(|studio| studio.id == entry.studio);
-        let name = studio.map_or_else(|| t!("entry.studio_none"), |studio| studio.name.as_str().into());
+        let name = studio_name(cx.studios, entry.studio);
         let (start, end) = clip_to_day(&entry.time, day).unwrap_or_default();
         let kind = cx.entry_types.iter().find(|kind| Some(kind.id) == entry.kind);
         Self {

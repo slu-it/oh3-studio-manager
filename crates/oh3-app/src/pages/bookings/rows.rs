@@ -8,11 +8,10 @@ use jiff::civil::Date;
 use oh3_core::{
     BookedEntry, BookingStatus, BookingSummary, CustomerId, Studio, clip_to_day, is_upcoming, matches, sort_key,
 };
-use rust_i18n::t;
 
 use crate::app::directory::Directory;
 use crate::calendar::format;
-use crate::names::name_of;
+use crate::names::{name_of, studio_name};
 use crate::widgets::table::{Direction, Sort};
 
 /// A column of the bookings table.
@@ -187,11 +186,7 @@ pub(super) fn entries_text(entries: &[BookedEntry], day: Date, studios: &[Studio
         .into_iter()
         .filter_map(|entry| {
             let (start, end) = clip_to_day(&entry.time, day)?;
-            let studio = studios.iter().find(|studio| studio.id == entry.studio);
-            let studio = studio.map_or_else(
-                || t!("entry.studio_none").into_owned(),
-                |studio| studio.name.as_str().to_owned(),
-            );
+            let studio = studio_name(studios, entry.studio);
             Some(format!("{studio} {}", format::time_span(start, end)))
         })
         .collect();

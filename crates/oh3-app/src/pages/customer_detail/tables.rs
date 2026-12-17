@@ -7,6 +7,7 @@ use rust_i18n::t;
 
 use super::state::{CustomerPageState, Segment};
 use crate::calendar::format;
+use crate::names::studio_name;
 use crate::pages::PageContext;
 use crate::pages::bookings::{self, Listing};
 use crate::style::{MIN_TOUCH, ROW_HEIGHT};
@@ -181,10 +182,7 @@ fn entry_cell(entry: &CalendarEntry, column: EntryColumn, cx: &PageContext<'_>) 
             let (start, end) = clip_to_day(&entry.time, day).unwrap_or_default();
             format::time_span(start, end)
         }
-        EntryColumn::Studio => cx.studios.iter().find(|studio| studio.id == entry.studio).map_or_else(
-            || t!("entry.studio_none").into_owned(),
-            |studio| studio.name.as_str().to_owned(),
-        ),
+        EntryColumn::Studio => studio_name(cx.studios, entry.studio).into_owned(),
         EntryColumn::Kind => cx
             .entry_types
             .iter()

@@ -11,7 +11,7 @@ use rust_i18n::t;
 
 use crate::calendar::block::main_text;
 use crate::calendar::format;
-use crate::names::name_of;
+use crate::names::{name_of, studio_name};
 use crate::pages::{PageContext, placed_action};
 use crate::style::{HIGHLIGHT_INSET, MIN_TOUCH, keep_focus_in_view};
 use crate::widgets::list_row::{highlight, two_lines};
@@ -36,8 +36,7 @@ fn candidates(entries: &[CalendarEntry], day: Date) -> Vec<&CalendarEntry> {
 /// What the row of `entry` says: "10:00–12:00 Studio 1: Shooting", its title or else its customer after the colon; and, if
 /// it is for another customer than `booking`, which replaces them, "so far Meier", else nothing.
 fn texts(entry: &CalendarEntry, booking: &Booking, cx: &PageContext<'_>) -> (String, String) {
-    let studio = cx.studios.iter().find(|studio| studio.id == entry.studio);
-    let studio = studio.map_or_else(|| t!("entry.studio_none"), |studio| studio.name.as_str().into());
+    let studio = studio_name(cx.studios, entry.studio);
     let (start, end) = clip_to_day(&entry.time, booking.day).unwrap_or_default();
     let mut text = format!("{} {studio}", format::time_span(start, end));
     if let Some(main) = main_text(entry.details.title(), entry.link, cx.directory) {
