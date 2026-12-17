@@ -188,7 +188,7 @@ fn an_enter_that_opens_the_dialog_leaves_it_open_and_waiting_whatever_an_older_c
     assert_eq!(dialog(&harness), Some(("Kunde löschen?", true)), "the new answer");
 }
 
-const CHECK_FAILED: &str = "Es konnte nicht geprüft werden, ob der Kunde noch Buchungen hat.";
+const CHECK_FAILED: &str = "Es konnte nicht geprüft werden, ob der Kunde noch Buchungen oder Termine hat.";
 
 #[test]
 fn a_check_that_cannot_be_queued_fails_in_the_frame_it_is_asked() {

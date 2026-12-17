@@ -15,7 +15,7 @@ const TITLE: &str = "Kunde löschen?";
 const TEXT: &str =
     "„Anna Weber“ wird aus der Kundenliste entfernt. Bisherige Buchungen und Termine behalten den Namen.";
 const BLOCKED_TITLE: &str = "Kunde kann nicht gelöscht werden";
-const CHECK_FAILED: &str = "Es konnte nicht geprüft werden, ob der Kunde noch Buchungen hat.";
+const CHECK_FAILED: &str = "Es konnte nicht geprüft werden, ob der Kunde noch Buchungen oder Termine hat.";
 
 fn anna() -> Customer {
     customer(7, "Anna Weber", "", "")
@@ -237,7 +237,7 @@ fn a_failed_check_is_in_english() {
 
     assert!(has(
         &harness,
-        "Could not check whether the customer still has bookings."
+        "Could not check whether the customer still has bookings or entries."
     ));
 }
 

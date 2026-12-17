@@ -176,8 +176,8 @@ unknown = { de = "–", en = "–" }
 # The last row of the picker's list, without and with a search text.
 add = { de = "Neuer Kunde …", en = "New customer …" }
 add_named = { de = "„%{query}“ als neuen Kunden anlegen …", en = "Add \"%{query}\" as a new customer …" }
-# The delete dialog when the worker could not say whether the customer still has bookings.
-check_failed = { de = "Es konnte nicht geprüft werden, ob der Kunde noch Buchungen hat.", en = "Could not check whether the customer still has bookings." }
+# The delete dialog when the worker could not say whether the customer still has bookings or entries.
+check_failed = { de = "Es konnte nicht geprüft werden, ob der Kunde noch Buchungen oder Termine hat.", en = "Could not check whether the customer still has bookings or entries." }
 
 # A customer's page: the copy buttons beside the email and the phone, the two segments over its table, and the entries' table.
 copy_email = { de = "E-Mail kopieren", en = "Copy email" }

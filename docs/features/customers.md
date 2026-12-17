@@ -67,8 +67,8 @@ deleting, which archives (ADR 0014). A sheet picks a customer with the customer 
     2 entries from today on." (a part with 0 is left out; German singular and plural right), and only "Schließen"/"Close",
     which Escape and Enter press too.
   - A failed check arrives only as `Failed(Load)` (the banner), naming no customer: a waiting dialog then shows "Es
-    konnte nicht geprüft werden, ob der Kunde noch Buchungen hat."/"Could not check whether the customer still has
-    bookings." in place of its text, Delete disabled, Cancel the way out. An answer that comes later decides. A worker that
+    konnte nicht geprüft werden, ob der Kunde noch Buchungen oder Termine hat."/"Could not check whether the customer still
+    has bookings or entries." in place of its text, Delete disabled, Cancel the way out. An answer that comes later decides. A worker that
     is gone (the command cannot be queued, or it ended before it answered) is a failed check too, without the banner.
   - A refusal by the worker all the same (a second instance changed the data) shows in the banner (`Failed(Save)`).
 
