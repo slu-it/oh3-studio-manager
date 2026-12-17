@@ -44,18 +44,33 @@ fn cmd_n_opens_the_new_customer_sheet() {
     assert_eq!(sheet_title_shown(&harness), Some("Neuer Kunde"));
 }
 
-#[rstest::rstest]
-#[case::the_pencil("Anna Weber bearbeiten")]
-#[case::the_row(ANNA)]
-fn the_pencil_and_a_click_on_the_row_open_the_edit_sheet_of_that_customer(#[case] button: &str) {
+#[test]
+fn the_pencil_opens_the_edit_sheet_of_that_customer() {
     let (mut harness, _worker) = page(people());
 
-    harness.get_by_role_and_label(Role::Button, button).click();
+    harness
+        .get_by_role_and_label(Role::Button, "Anna Weber bearbeiten")
+        .click();
     harness.run();
 
     assert_eq!(sheet_title_shown(&harness), Some("Kunde bearbeiten"));
     let name = harness.get_by_role_and_label(Role::TextInput, "Name");
     assert_eq!(name.value().as_deref(), Some("Anna Weber"));
+}
+
+#[test]
+fn a_click_on_the_row_opens_the_page_of_that_customer_and_no_sheet() {
+    let (mut harness, _worker) = page(people());
+
+    harness.get_by_role_and_label(Role::Button, ANNA).click();
+    harness.run();
+
+    assert_eq!(crate::test_support::heading(&harness), "Anna Weber");
+    assert_eq!(sheet_title_shown(&harness), None);
+    let row = crate::test_support::sidebar_button(&harness, "Kunden")
+        .accesskit_node()
+        .toggled();
+    assert_eq!(row, Some(egui::accesskit::Toggled::True));
 }
 
 #[test]

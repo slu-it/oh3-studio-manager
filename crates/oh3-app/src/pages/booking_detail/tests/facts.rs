@@ -41,15 +41,16 @@ fn without_people_or_a_note_nothing_stands_for_them() {
 }
 
 #[test]
-fn the_customer_leads_to_their_sheet() {
+fn the_customer_leads_to_their_page_and_the_sidebar_goes_to_the_customers() {
     let (mut harness, _worker) = page_at("de", SIZE, hochzeit());
 
     harness.get_by_role_and_label(Role::Link, "Anna Weber").click();
     harness.run();
 
-    assert!(has_text(&harness, "Kunde bearbeiten"));
-    let name = harness.get_by_role_and_label(Role::TextInput, "Name").value();
-    assert_eq!(name.as_deref(), Some("Anna Weber"));
+    assert_eq!(heading(&harness), "Anna Weber");
+    assert!(!has_text(&harness, "Kunde bearbeiten"), "a sheet opened");
+    let row = sidebar_button(&harness, "Kunden").accesskit_node().toggled();
+    assert_eq!(row, Some(Toggled::True));
 }
 
 #[rstest]
@@ -115,19 +116,39 @@ fn of_a_long_note_three_lines_show_and_the_rest_scrolls() {
     assert!((moved - 60.0).abs() < 1.0, "scrolled by {moved}");
 }
 
-#[test]
-fn a_note_starts_at_its_top_after_the_one_of_another_booking_was_scrolled() {
+/// What was scrolled before the page of the booking opened.
+#[derive(Debug, Clone, Copy)]
+enum Before {
+    ItsCustomersNotes,
+    AnotherBookingsNote,
+}
+
+#[rstest]
+#[case::the_notes_of_its_customer(Before::ItsCustomersNotes)]
+#[case::the_note_of_another_booking(Before::AnotherBookingsNote)]
+fn a_note_starts_at_its_top_after_the_one_of_another_record_was_scrolled(#[case] before: Before) {
     let lines: Vec<String> = (1..=12).map(|n| format!("Zeile {n}")).collect();
     let note = lines.join("\n");
     let booking = |n, title| with_note(booked(n, 1, FRIDAY, Confirmed, title, ""), &note);
-    let showing = |n| {
+    let mut anna = customer(1, "Anna Weber", "", "");
+    let raw = RawCustomer {
+        name: "Anna Weber".to_owned(),
+        notes: note.clone(),
+        ..RawCustomer::default()
+    };
+    anna.details = CustomerDetails::parse(&raw).unwrap();
+    let showing = |page| {
         let (mut harness, worker) = app("de", SIZE, vec![booking(1, "Hochzeit"), booking(2, "Taufe")]);
-        harness.state_mut().go(Page::Booking(booking_id(n)));
+        worker.emit(StoreEvent::Customers(vec![anna.clone()]));
+        harness.state_mut().go(page);
         harness.run();
         (harness, worker)
     };
-    let expected = rect(&showing(1).0, &note);
-    let (mut harness, _worker) = showing(2);
+    let expected = rect(&showing(Page::Booking(booking_id(1))).0, &note);
+    let (mut harness, _worker) = showing(match before {
+        Before::ItsCustomersNotes => Page::Customer(anna.id),
+        Before::AnotherBookingsNote => Page::Booking(booking_id(2)),
+    });
     let shown = rect(&harness, &note);
     wheel(&mut harness, shown.left_top() + vec2(20.0, 30.0), 2000.0);
     assert!(rect(&harness, &note).top() < shown.top() - 100.0, "setup: not scrolled");

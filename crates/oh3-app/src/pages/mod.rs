@@ -109,7 +109,7 @@ pub(crate) fn show(ui: &mut egui::Ui, cx: &mut PageContext<'_>) {
         Page::Overview => overview::show(ui, cx),
         Page::Bookings => bookings::show(ui, cx),
         Page::Booking(id) => booking_detail::show(ui, cx, id),
-        Page::Customers => customers::show(ui, cx.customers, cx.directory, cx.dialogs),
+        Page::Customers => customers::show(ui, cx.customers, cx.directory, cx.dialogs, cx.navigation),
         Page::Customer(id) => customer_detail::show(ui, cx, id),
         Page::Studios => cx.reordered = self::studios::show(ui, cx.studios, cx.navigation, cx.dialogs),
         Page::Studio(id) => {

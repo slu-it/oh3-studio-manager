@@ -1,7 +1,7 @@
 //! The Customers page: a search field over a sortable table of the customers.
 
 use egui::Id;
-use oh3_core::Customer;
+use oh3_core::{Customer, Navigation, Page};
 use rust_i18n::t;
 
 use super::table_page;
@@ -78,7 +78,13 @@ fn columns() -> [table::Column<Column>; 3] {
 }
 
 /// Draws the page.
-pub(crate) fn show(ui: &mut egui::Ui, state: &mut CustomersState, directory: &Directory, dialogs: &mut Dialogs) {
+pub(crate) fn show(
+    ui: &mut egui::Ui,
+    state: &mut CustomersState,
+    directory: &Directory,
+    dialogs: &mut Dialogs,
+    navigation: &mut Navigation,
+) {
     let mut new_customer = table_page::keys(ui, dialogs, search_id());
     super::header(ui, &t!("nav.customers"), None, |ui| {
         new_customer |= table_page::new_button(ui, &t!("customer.new"));
@@ -132,8 +138,8 @@ pub(crate) fn show(ui: &mut egui::Ui, state: &mut CustomersState, directory: &Di
         *sort = next;
     }
     match outcome.action {
-        // Until the customer's page exists (P10), a click on a row opens the edit sheet.
-        Some((row, RowAction::Open | RowAction::Edit)) => dialogs.open_edit_customer(customer(row)),
+        Some((row, RowAction::Open)) => navigation.go(Page::Customer(customer(row).id)),
+        Some((row, RowAction::Edit)) => dialogs.open_edit_customer(customer(row)),
         Some((row, RowAction::Delete)) => dialogs.ask_delete_customer(customer(row)),
         None => {}
     }

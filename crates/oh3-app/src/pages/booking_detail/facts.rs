@@ -1,12 +1,11 @@
 //! The booking's data under its title: the customer, the day and the people in a row that wraps, and the note.
 
 use egui::{Id, Label, Ui};
-use oh3_core::Booking;
+use oh3_core::{Booking, Navigation, Page};
 
 use crate::app::directory::Directory;
 use crate::booking_text::people;
 use crate::calendar::format;
-use crate::dialogs::Dialogs;
 use crate::widgets::customer_picker::name_of;
 use crate::widgets::link;
 
@@ -15,16 +14,16 @@ const GAP: f32 = 24.0;
 /// How many lines of the note show; the others scroll.
 const NOTE_LINES: f32 = 3.0;
 
-/// Draws the facts of `booking`. A click on the customer opens their sheet, until customers have a page; a deleted one, and
+/// Draws the facts of `booking`. A click on the customer opens their page; a deleted one, and
 /// one the app does not know yet, is plain text.
-pub(super) fn show(ui: &mut Ui, booking: &Booking, directory: &Directory, dialogs: &mut Dialogs) {
+pub(super) fn show(ui: &mut Ui, booking: &Booking, directory: &Directory, navigation: &mut Navigation) {
     ui.horizontal_wrapped(|ui| {
         ui.spacing_mut().item_spacing.x = GAP;
         let name = name_of(directory, Some(booking.customer));
         match directory.customer(booking.customer) {
             Some(customer) if !customer.archived => {
                 if link::show(ui, &name).clicked() {
-                    dialogs.open_edit_customer(customer);
+                    navigation.go(Page::Customer(customer.id));
                 }
             }
             _ => {

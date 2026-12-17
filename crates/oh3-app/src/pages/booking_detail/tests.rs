@@ -15,8 +15,8 @@ use jiff::Timestamp;
 use jiff::civil::{Date, date};
 use oh3_core::BookingStatus::{Cancelled, Confirmed, Requested};
 use oh3_core::{
-    BookingInfo, BookingStatus, BookingSummary, CalendarEntry, Customer, EntryDetails, EntryLink, Language, Page,
-    RawBooking, RawDetails, StudioColor, TimeRange,
+    BookingInfo, BookingStatus, BookingSummary, CalendarEntry, Customer, CustomerDetails, EntryDetails, EntryLink,
+    Language, Page, RawBooking, RawCustomer, RawDetails, StudioColor, TimeRange,
 };
 use rstest::rstest;
 

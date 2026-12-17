@@ -41,7 +41,7 @@ pub(crate) fn show(ui: &mut Ui, cx: &mut PageContext<'_>, id: BookingId) {
         ui.spacing_mut().scroll = floating;
         let top = ui.cursor().top();
         header(ui, cx, summary);
-        facts::show(ui, booking, directory, cx.dialogs);
+        facts::show(ui, booking, directory, cx.navigation);
         let asked = entries::show(ui, cx, summary);
         let left = room - (ui.cursor().top() - top);
         let mut shown = day_view(ui, cx, booking, left);
