@@ -11,12 +11,13 @@ use std::collections::HashSet;
 
 use egui::{Context, Id, RichText, Ui};
 use jiff::civil::Date;
-use oh3_core::{Booking, BookingDraft, BookingErrors, BookingId, BookingStatus, CustomerId, NewBooking};
+use oh3_core::{
+    Booking, BookingDraft, BookingErrors, BookingId, BookingStatus, CustomerId, NewBooking, booking_upcoming_for,
+};
 use rust_i18n::t;
 
 use self::ids::{Field, Ids};
-pub(in crate::dialogs) use self::logic::live_with_deleted_customer;
-use self::logic::{Outcome, outcome, refused};
+use self::logic::{Outcome, outcome};
 use super::fields as common;
 use super::saving::{SaveState, WaitingSheet};
 use super::sheet_frame::{Answer, Contents, SheetFrame, Warning};
@@ -85,7 +86,7 @@ pub(super) struct BookingSheet {
 impl BookingSheet {
     /// The sheet for a new booking, filled in as `draft`.
     pub(super) fn add(draft: BookingDraft, opening: u64) -> Self {
-        Self::new(None, false, draft, opening)
+        Self::new(None, draft, opening)
     }
 
     /// The sheet for a new booking that an entry's sheet asks for: on the entry's day, which cannot be changed here.
@@ -103,23 +104,16 @@ impl BookingSheet {
         sheet
     }
 
-    /// The sheet for editing `booking`; `tolerated`: it may keep its deleted customer, as it was live with them when it
-    /// opened ([`live_with_deleted_customer`]).
-    pub(super) fn edit(booking: &Booking, tolerated: bool, opening: u64) -> Self {
-        Self::new(
-            Some(booking.id),
-            tolerated,
-            BookingDraft::from_booking(booking),
-            opening,
-        )
+    /// The sheet for editing `booking`.
+    pub(super) fn edit(booking: &Booking, opening: u64) -> Self {
+        Self::new(Some(booking.id), BookingDraft::from_booking(booking), opening)
     }
 
-    fn new(editing: Option<BookingId>, tolerated: bool, draft: BookingDraft, opening: u64) -> Self {
+    fn new(editing: Option<BookingId>, draft: BookingDraft, opening: u64) -> Self {
         Self {
             frame: SheetFrame::new(opening),
             form: Form {
                 editing,
-                tolerated,
                 day_fixed: false,
                 initial: draft.clone(),
                 draft,
@@ -216,8 +210,6 @@ impl BookingSheet {
 struct Form {
     /// The booking being edited; `None` for a new one.
     editing: Option<BookingId>,
-    /// Whether the booking may keep a deleted customer: it was active and upcoming with them when the sheet opened.
-    tolerated: bool,
     /// Whether the day cannot be changed: it is the day of the entry the booking is added for.
     day_fixed: bool,
     /// The draft as the sheet opened with: an edit equal to it closes without a command, and its day tells whether the
@@ -327,8 +319,7 @@ impl Form {
         // Of the draft as the frame began: a change of the status or the day shows it in the next frame.
         common::error_line(
             ui,
-            self.refused(known)
-                .then(|| t!("booking.error_customer_deleted").into_owned()),
+            self.refused(known).then(|| t!("customer.error_deleted").into_owned()),
         );
     }
 
@@ -352,24 +343,14 @@ impl Form {
             .map_or(0, |summary| summary.entries.len())
     }
 
-    /// Whether the draft's customer is deleted, as far as the app knows.
-    fn customer_deleted(&self, directory: &Directory) -> bool {
-        self.draft
-            .customer
-            .and_then(|id| directory.customer(id))
-            .is_some_and(|customer| customer.archived)
-    }
-
-    /// Whether the draft is refused for its deleted customer.
+    /// Whether the draft is refused for its deleted customer: it would become an upcoming booking of theirs (ADR 0014).
     fn refused(&self, known: &Known<'_>) -> bool {
-        let draft = &self.draft;
-        refused(
-            self.customer_deleted(known.directory),
-            draft.status,
-            draft.day,
-            known.today,
-            self.tolerated,
-        )
+        let upcoming_for = |draft: &BookingDraft| {
+            let customer = draft.customer?;
+            booking_upcoming_for(customer, draft.status, draft.day, known.today)
+        };
+        let before = self.editing.and_then(|_| upcoming_for(&self.initial));
+        known.directory.refuses(before, upcoming_for(&self.draft))
     }
 
     /// What Save does now.

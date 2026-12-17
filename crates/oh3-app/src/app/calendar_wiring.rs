@@ -5,13 +5,14 @@ use jiff::Timestamp;
 use jiff::civil::Date;
 use oh3_core::{
     CORE_HOURS, CalendarEntry, CalendarMode, EntryDraft, EntryId, EntryLink, HourSpan, MonthWeeks, NewEntry, Page,
-    Quarter, StudioId, TimeRange,
+    Quarter, StudioId, TimeRange, entry_upcoming_for,
 };
+use oh3_storage::StorageError;
 
 use super::OH3App;
 use crate::calendar::{CalendarAction, CalendarOutput, Scope, State};
 use crate::settings::{CalendarSettings, Settings};
-use crate::store::{StoreCommand, Watch};
+use crate::store::{Failure, StoreCommand, Watch};
 
 impl OH3App {
     /// This app on another clock (view tests); the calendar starts again on its today.
@@ -180,11 +181,20 @@ impl OH3App {
         shown.find(|entry| entry.id == id)
     }
 
-    /// Stores the entry `id` at `time` with nothing else changed, and shows it there at once.
+    /// Stores the entry `id` at `time` with nothing else changed, and shows it there at once. A time refused for its deleted
+    /// customer is not sent: the entry stays where it is, and the banner says why.
     fn reschedule(&mut self, id: EntryId, time: TimeRange) {
         let Some(entry) = self.shown_entry(id) else {
             return;
         };
+        let booking = self.directory.booking_of(entry.link);
+        let upcoming_for = |time| entry_upcoming_for(entry.link, time, booking, self.today());
+        let after = upcoming_for(&time);
+        if let Some(id) = after.filter(|_| self.directory.refuses(upcoming_for(&entry.time), after)) {
+            let refused = StorageError::UpcomingForDeletedCustomer { id };
+            self.last_error = Some(Failure::save(&refused));
+            return;
+        }
         let update = NewEntry {
             studio: entry.studio,
             kind: entry.kind,

@@ -169,6 +169,8 @@ picker = { de = "Kunde, %{name}", en = "Customer, %{name}" }
 none = { de = "Kein Kunde", en = "No customer" }
 choose = { de = "Kunde wählen", en = "Choose customer" }
 deleted = { de = "%{name} (gelöscht)", en = "%{name} (deleted)" }
+# Under the customer in a sheet: a deleted customer would get an upcoming booking or entry.
+error_deleted = { de = "Dieser Kunde ist gelöscht. Bitte einen anderen wählen.", en = "This customer is deleted. Please choose another." }
 # A customer the app knows only by id, because their list could not be read.
 unknown = { de = "–", en = "–" }
 # The last row of the picker's list, without and with a search text.
@@ -225,9 +227,8 @@ edit_title = { de = "Buchung bearbeiten", en = "Edit booking" }
 note = { de = "Notiz", en = "Note" }
 # Above the buttons when the save failed; the technical text follows below it.
 save_failed = { de = "Die Buchung konnte nicht gespeichert werden.", en = "The booking could not be saved." }
-# Under the customer: nobody was picked yet; or the customer was deleted and the booking would be active and upcoming.
+# Under the customer: nobody was picked yet.
 error_customer = { de = "Bitte einen Kunden wählen", en = "Please choose a customer" }
-error_customer_deleted = { de = "Dieser Kunde ist gelöscht. Bitte einen anderen wählen.", en = "This customer is deleted. Please choose another." }
 # Under the date of a booking whose day changed: its entries move with it.
 moves_one = { de = "Der Termin der Buchung zieht mit um.", en = "The booking's entry moves along." }
 moves_many = { de = "Die %{count} Termine der Buchung ziehen mit um.", en = "The booking's %{count} entries move along." }

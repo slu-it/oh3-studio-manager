@@ -1,10 +1,12 @@
 //! What the app says when a deleted customer would get something upcoming, with a real database: today is Wednesday 16 December 2026.
 
-use super::drag::point;
+use super::drag::{button, point};
+use super::entry_sheet::{answer, week_watch};
 use super::*;
 use crate::app::OH3App;
 use crate::startup::Startup;
-use crate::test_support::{content_buttons, customer, drag, week_settings};
+use crate::store::{FakeWorker, Store, StoreCommand, StoreEvent};
+use crate::test_support::{content_buttons, customer, drag, press_and_move, week_settings};
 use oh3_core::{CustomerId, EntryLink, Language, NewBooking, NewEntry, StudioName};
 use oh3_storage::Database;
 use std::sync::mpsc::{Receiver, channel};
@@ -82,7 +84,7 @@ fn app_on(db: Database) -> (Harness<'static, OH3App>, Receiver<()>) {
 #[rstest::rstest]
 #[case::to_friday("Fr 18.12.", true)]
 #[case::to_tuesday("Di 15.12.", false)]
-fn a_past_entry_of_a_deleted_customer_dragged_into_the_future_goes_back_with_the_banner(
+fn a_past_entry_of_a_deleted_customer_dragged_into_the_future_stays_with_the_banner(
     #[case] header: &str,
     #[case] refused: bool,
 ) {
@@ -113,6 +115,81 @@ fn a_past_entry_of_a_deleted_customer_dragged_into_the_future_goes_back_with_the
             .unwrap();
         assert_eq!(oh3_core::local(stored[0].time.start()).0, date(2026, 12, 15));
     }
+}
+
+/// The app in `locale` on Wednesday with a fake worker, in the Week mode, and an entry of the deleted Anna on `day` from 10:00
+/// to 12:00 in studio A; the commands so far are drained.
+fn with_entry_of_anna(locale: &str, day: Date) -> (Harness<'static, OH3App>, FakeWorker, CalendarEntry) {
+    rust_i18n::set_locale(locale);
+    let (store, worker) = Store::fake();
+    let app = OH3App::with_store(store)
+        .with_clock(wednesday)
+        .with_settings(week_settings(), Language::German);
+    let mut harness = Harness::builder()
+        .with_size(vec2(1200.0, 800.0))
+        .with_context_setup(crate::style::apply)
+        .build_ui_state(|ui, app: &mut OH3App| app.show(ui), app);
+    let mut anna = customer(1, "Anna", "", "");
+    anna.archived = true;
+    let own = CalendarEntry {
+        link: EntryLink::Standalone(Some(anna.id)),
+        ..entry(1, 1, day, "10:00", "12:00", "Shooting", None)
+    };
+    worker.emit(StoreEvent::Studios(vec![coloured(1, "A", StudioColor::Blue)]));
+    worker.emit(StoreEvent::Customers(vec![anna]));
+    answer(&mut harness, &worker, week_watch(), vec![own.clone()]);
+    worker.commands();
+    (harness, worker, own)
+}
+
+// The app asks the rule itself, as the sheet does: the entry does not move first and then go back.
+#[rstest::rstest]
+#[case::german("de", "Mo 14.12.", "Fr 18.12.", BANNER, SENTENCE)]
+#[case::english(
+    "en",
+    "Mon 14 Dec",
+    "Fri 18 Dec",
+    "The change could not be saved.",
+    "Anna has been deleted. New or upcoming entries are not possible for this customer."
+)]
+fn a_drag_the_rule_refuses_is_not_sent_and_moves_nothing(
+    #[case] locale: &str,
+    #[case] from: &str,
+    #[case] to: &str,
+    #[case] title: &str,
+    #[case] sentence: &str,
+) {
+    let (mut harness, worker, own) = with_entry_of_anna(locale, TODAY);
+    let (at, target) = (point(&harness, from, "10:40"), point(&harness, to, "10:40"));
+
+    press_and_move(&mut harness, at, target);
+    button(&mut harness, target, false);
+
+    // The very frame of the drop, before any answer could come.
+    assert_eq!(harness.state().entries(), [own]);
+    harness.run();
+    harness.get_by_label(title);
+    harness.get_by_label(sentence);
+    assert!(block_in(&harness, "Shooting, 10:00–12:00, A", from));
+    assert_eq!(worker.commands(), []);
+}
+
+#[test]
+fn an_entry_that_is_upcoming_for_a_deleted_customer_already_can_be_dragged_on() {
+    let (mut harness, worker, own) = with_entry_of_anna("de", date(2026, 12, 17));
+    let (from, to) = (
+        point(&harness, "Do 17.12.", "10:40"),
+        point(&harness, "Fr 18.12.", "10:40"),
+    );
+
+    drag(&mut harness, from, to);
+
+    let sent = worker.commands();
+    assert!(
+        matches!(sent.as_slice(), [StoreCommand::UpdateEntry(id, ..)] if *id == own.id),
+        "{sent:?}"
+    );
+    assert!(harness.query_by_label(BANNER).is_none());
 }
 
 // Her booking is still to come, as a second running app can leave it; the app sends the link, storage refuses it.

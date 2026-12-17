@@ -45,8 +45,8 @@ fn the_question_names_the_customer_and_day_the_sheet_opened_with_not_the_unsaved
 fn the_question_is_english_in_english() {
     let summary = stored();
     let shown = summary.clone();
-    let mut harness = sheet_of("en", vec![summary], move |dialogs, directory| {
-        dialogs.open_edit_booking(&shown, TODAY, directory);
+    let mut harness = sheet_of("en", vec![summary], move |dialogs| {
+        dialogs.open_edit_booking(&shown);
     });
 
     click_button(&mut harness, "Delete");
@@ -110,8 +110,8 @@ fn the_cancelled_booking_question_is_english_in_english() {
     let mut summary = with_entry(with_entry(stored(), 1, 8, 9), 1, 10, 11);
     summary.booking.status = oh3_core::BookingStatus::Cancelled;
     let shown = summary.clone();
-    let mut harness = sheet_of("en", vec![summary], move |dialogs, directory| {
-        dialogs.open_edit_booking(&shown, TODAY, directory);
+    let mut harness = sheet_of("en", vec![summary], move |dialogs| {
+        dialogs.open_edit_booking(&shown);
     });
 
     click_button(&mut harness, "Delete");
@@ -124,8 +124,8 @@ fn the_cancelled_booking_question_for_one_entry_is_english_too() {
     let mut summary = with_entry(stored(), 1, 8, 9);
     summary.booking.status = oh3_core::BookingStatus::Cancelled;
     let shown = summary.clone();
-    let mut harness = sheet_of("en", vec![summary], move |dialogs, directory| {
-        dialogs.open_edit_booking(&shown, TODAY, directory);
+    let mut harness = sheet_of("en", vec![summary], move |dialogs| {
+        dialogs.open_edit_booking(&shown);
     });
 
     click_button(&mut harness, "Delete");

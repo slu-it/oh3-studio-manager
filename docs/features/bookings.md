@@ -84,9 +84,10 @@ Title "Neue Buchung"/"New booking" or "Buchung bearbeiten"/"Edit booking". Field
 - **Personen/People** (a whole number 1 to 999, optional), **Titel/Title** (focused on open, at most 100 characters),
   **Notiz/Note** (at most 2000). Enter saves from People and Title, not from the Note.
 - **Deleted customer:** a booking that is not cancelled and is today or later may not have a deleted customer ("Dieser
-  Kunde ist gelöscht. Bitte einen anderen wählen."), unless it was already exactly that when the sheet opened (then it
-  may stay, and return to that state). Past or cancelled bookings keep their deleted customer. The error shows at once
-  and blocks Save; it follows the draft of the previous frame (`booking_sheet/logic.rs`).
+  Kunde ist gelöscht. Bitte einen anderen wählen."), unless the stored booking was already upcoming for the same
+  customer (then it may stay so, and return to that state). Past or cancelled bookings keep their deleted customer. The
+  error shows at once and blocks Save; it follows the draft of the previous frame. The rule is `oh3_core::refused_for_deleted` (ADR 0014), which
+  the entry sheet asks too (`Directory::refuses`) and storage checks again.
 - **Save** is disabled while the draft is invalid; an edit with no change closes without a command. The sheet stays open
   and locked until the worker answers; a failure shows "Die Buchung konnte nicht gespeichert werden." and the technical
   text, and keeps the input.

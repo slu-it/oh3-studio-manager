@@ -73,7 +73,9 @@ Where the studio's data lives and how the app opens it. Decision and reasons: AD
       `InvalidBooking`.
     - Adding needs a customer who is not archived; an update may keep the archived one the booking has, otherwise
       `CustomerNotFound`. An update that changes the day moves the booking's entries with it, or fails with
-      `EntryCannotMove` and changes nothing (ADR 0014). An unknown or archived booking is `BookingNotFound`.
+      `EntryCannotMove` and changes nothing (ADR 0014). An update that makes it an upcoming booking of an archived customer,
+      which it was not before, is `UpcomingForDeletedCustomer` ("today" is a parameter). An unknown or archived booking is
+      `BookingNotFound`.
     - Indexes: `bookings_by_customer (customer_id)`, `bookings_by_day (day)`.
   - `calendar_entries` (migration 4, `WITHOUT ROWID`):
     - `id`: the `EntryId`, a UUIDv7 as a 16-byte BLOB (same `CHECK`).
@@ -82,7 +84,8 @@ Where the studio's data lives and how the app opens it. Decision and reasons: AD
       `EntryTypeNotFound` (checked by a SELECT in the write transaction; the foreign key would not say which).
     - `customer_id REFERENCES customers (id)`, `booking_id REFERENCES bookings (id)`: the entry's link (`EntryLink`). At
       most one is set (`CHECK`); both NULL: an entry without customer. Adding, updating and `link_entry` check the link
-      (ADR 0014): `BookingNotFound`, `EntryNotOnBookingDay`, `CustomerNotFound`.
+      (ADR 0014): `BookingNotFound`, `EntryNotOnBookingDay`, `CustomerNotFound`, and `UpcomingForDeletedCustomer` where an
+      archived customer would get an upcoming entry that was not one of theirs before ("today" is a parameter).
     - `starts_at`, `ends_at`: the half-open range [start, end) as UTC Unix seconds (ADR 0013), `INTEGER NOT NULL`
       with `CHECK (typeof(…) = 'integer')`, `ends_at > starts_at` and `ends_at - starts_at <= 90000`. Whole seconds:
       a fraction of a second is truncated. A text that is no number is refused. The length limit is 25 hours

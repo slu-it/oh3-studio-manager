@@ -42,8 +42,8 @@ upcoming for them already (written by a second app instance, say) can still be c
 - The rule is one function in `oh3-core` (`refused_for_deleted`, with `booking_upcoming_for` and `entry_upcoming_for`).
   Storage checks it inside the write transaction when it changes a booking and when it adds, changes or links an entry;
   "today" (Berlin) is a parameter, as for archiving. A new booking needs no check of its own: it cannot be for a deleted
-  customer at all. The sheets ask the same function, so they refuse what storage would, with one exception: a customer deleted
-  while the sheet of a new booking on a past day is open shows as a failed save.
+  customer at all. The sheets and a drag in the calendar ask the same function first, so they refuse what storage
+  would, with one exception: a customer deleted while the sheet of a new booking on a past day is open shows as a failed save.
 - A refusal that reaches the error banner names the customer in the user's language instead of the technical text with its id
   (`Failure::deleted_customer`), because an ordinary action leads there.
 

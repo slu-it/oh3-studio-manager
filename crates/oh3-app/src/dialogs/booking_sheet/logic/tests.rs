@@ -1,5 +1,5 @@
 use super::*;
-use jiff::civil::date;
+use jiff::civil::{Date, date};
 use oh3_core::{BookingDraft, BookingStatus, CustomerId, RawBooking};
 use rstest::rstest;
 
@@ -12,44 +12,6 @@ fn draft(customer: bool) -> BookingDraft {
         status: BookingStatus::Confirmed,
         text: RawBooking::default(),
     }
-}
-
-#[rstest]
-// Deleted customer, active, today or later: refused, unless it was so when the sheet opened.
-#[case::today(true, BookingStatus::Confirmed, TODAY, false, true)]
-#[case::tomorrow(true, BookingStatus::Requested, date(2026, 12, 15), false, true)]
-#[case::paid_in_a_year(true, BookingStatus::Paid, date(2027, 12, 14), false, true)]
-#[case::done_upcoming(true, BookingStatus::Done, TODAY, false, true)]
-// Past, or cancelled: may keep the deleted customer.
-#[case::yesterday(true, BookingStatus::Confirmed, date(2026, 12, 13), false, false)]
-#[case::cancelled_today(true, BookingStatus::Cancelled, TODAY, false, false)]
-#[case::cancelled_next_week(true, BookingStatus::Cancelled, date(2026, 12, 21), false, false)]
-// A customer who is not deleted is never the reason.
-#[case::live_customer(false, BookingStatus::Confirmed, TODAY, false, false)]
-// It was exactly that when the sheet opened.
-#[case::tolerated(true, BookingStatus::Confirmed, TODAY, true, false)]
-fn a_deleted_customer_is_refused_for_an_active_upcoming_booking_unless_it_was_one_already(
-    #[case] deleted: bool,
-    #[case] status: BookingStatus,
-    #[case] day: Date,
-    #[case] tolerated: bool,
-    #[case] expected: bool,
-) {
-    assert_eq!(refused(deleted, status, day, TODAY, tolerated), expected);
-}
-
-#[rstest]
-#[case::active_upcoming(true, BookingStatus::Confirmed, TODAY, true)]
-#[case::past(true, BookingStatus::Confirmed, date(2026, 12, 13), false)]
-#[case::cancelled(true, BookingStatus::Cancelled, TODAY, false)]
-#[case::not_deleted(false, BookingStatus::Confirmed, TODAY, false)]
-fn the_sheet_keeps_a_deleted_customer_only_of_a_booking_that_was_active_and_upcoming_when_it_opened(
-    #[case] deleted: bool,
-    #[case] status: BookingStatus,
-    #[case] day: Date,
-    #[case] expected: bool,
-) {
-    assert_eq!(live_with_deleted_customer(deleted, status, day, TODAY), expected);
 }
 
 #[test]

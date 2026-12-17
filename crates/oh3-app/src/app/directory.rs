@@ -2,7 +2,10 @@
 
 use std::collections::HashMap;
 
-use oh3_core::{Booking, BookingId, BookingStatus, BookingSummary, Customer, CustomerId, EntryLink, moved_to_day};
+use oh3_core::{
+    Booking, BookingId, BookingStatus, BookingSummary, Customer, CustomerId, EntryLink, moved_to_day,
+    refused_for_deleted,
+};
 
 /// The customers and bookings, each list with the place of every id in it. The places are worked out once per list that
 /// arrives, not per frame, because these lists grow over the years.
@@ -110,6 +113,13 @@ impl Directory {
     /// The customer `id`, also an archived one: past bookings and entries name them.
     pub(crate) fn customer(&self, id: CustomerId) -> Option<&Customer> {
         self.customer_at.get(&id).and_then(|at| self.customers.get(*at))
+    }
+
+    /// Whether a change would give a deleted customer something upcoming ([`refused_for_deleted`]), as far as the app knows:
+    /// `before` and `after` are the customers the changed booking or entry is upcoming for. Storage checks it again.
+    pub(crate) fn refuses(&self, before: Option<CustomerId>, after: Option<CustomerId>) -> bool {
+        let customer = after.and_then(|id| self.customer(id));
+        refused_for_deleted(before, after, customer.is_some_and(|customer| customer.archived))
     }
 
     /// The customer an entry with `link` is for: its own or its booking's.

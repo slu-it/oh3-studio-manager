@@ -1,5 +1,5 @@
 //! The entry sheet: add an entry or edit one (ADR 0013). A modal with the studio, type, date, times, booking, customer,
-//! title and a note; inline errors from [`EntryDraft::validate`], a warning (not an error) while another
+//! title and a note; inline errors from [`EntryDraft::validate`] and for a deleted customer, a warning (not an error) while another
 //! entry of the studio shares time with this one, and Delete when editing.
 
 mod booking;
@@ -7,6 +7,8 @@ mod booking;
 mod booking_tests;
 #[cfg(test)]
 mod customer_tests;
+#[cfg(test)]
+mod deleted_customer_tests;
 #[cfg(test)]
 mod dropdown_tests;
 #[cfg(test)]
@@ -38,7 +40,7 @@ use std::collections::HashSet;
 
 use oh3_core::{
     Booking, BookingId, CustomerId, DetailErrors, DraftErrors, EntryDraft, EntryId, EntryLink, NewEntry, Quarter,
-    TimeRange, day_range,
+    TimeRange, day_range, entry_upcoming_for,
 };
 use rust_i18n::t;
 
@@ -167,7 +169,7 @@ impl EntrySheet {
                     .map(|id| self.form.delete_request(id, known.directory));
                 Step::Open
             }
-            Answer::Save => match self.form.outcome() {
+            Answer::Save => match self.form.outcome(known) {
                 // Save is disabled while the draft is invalid, so only Enter gets here: it shows every error.
                 Outcome::Invalid => {
                     self.form.attempted = true;
@@ -260,8 +262,8 @@ impl Contents for Form {
         vec![Ids::new(opening).title]
     }
 
-    fn valid(&self, _known: &Known<'_>) -> bool {
-        self.outcome() != Outcome::Invalid
+    fn valid(&self, known: &Known<'_>) -> bool {
+        self.outcome(known) != Outcome::Invalid
     }
 
     fn editing(&self) -> bool {
@@ -298,8 +300,20 @@ impl Form {
     }
 
     /// What Save does now.
-    fn outcome(&self) -> Outcome {
-        outcome(self.editing, self.check(), !self.changed())
+    fn outcome(&self, known: &Known<'_>) -> Outcome {
+        outcome(self.editing, self.check(), self.refused(known), !self.changed())
+    }
+
+    /// Whether the draft is refused for a deleted customer: it would become an upcoming entry of theirs, its own or its
+    /// booking's (ADR 0014). Not as long as its time is not valid.
+    fn refused(&self, known: &Known<'_>) -> bool {
+        let upcoming_for = |link, time: Option<TimeRange>| {
+            let booking = booking_in(link).and_then(|id| self.known_booking(id, known.directory));
+            entry_upcoming_for(link, &time?, booking, known.today)
+        };
+        let before = upcoming_for(self.initial.link, self.stored);
+        let time = self.kept_time().or_else(|| self.draft.time().ok());
+        known.directory.refuses(before, upcoming_for(self.draft.link, time))
     }
 
     /// Whether the draft is another than the sheet opened with.
@@ -412,11 +426,17 @@ impl Form {
     }
 
     /// Who the entry is for: picked here, or, of an entry that is part of a booking, the booking's customer and how many
-    /// people come, to read.
+    /// people come, to read. Under it the error of a deleted customer.
     fn customer(&mut self, ui: &mut Ui, known: &Known<'_>, ids: &Ids) {
         ui.label(t!("customer.field"));
-        let customer = match self.draft.link {
-            EntryLink::Standalone(customer) => customer,
+        match self.draft.link {
+            EntryLink::Standalone(customer) => {
+                match self.customer.show(ui, ids.customer, customer, false, known.directory) {
+                    Some(Choice::Picked(customer)) => self.draft.link = EntryLink::Standalone(customer),
+                    Some(Choice::New(name)) => self.new_customer = Some(name),
+                    None => {}
+                }
+            }
             EntryLink::Booking(id) => {
                 let text = self.known_booking(id, known.directory).map(|booking| {
                     let name = self.customer.name(booking.customer, known.directory);
@@ -426,14 +446,12 @@ impl Form {
                     }
                 });
                 ui.label(text.unwrap_or_else(|| t!("customer.unknown").into_owned()));
-                return;
             }
-        };
-        match self.customer.show(ui, ids.customer, customer, false, known.directory) {
-            Some(Choice::Picked(customer)) => self.draft.link = EntryLink::Standalone(customer),
-            Some(Choice::New(name)) => self.new_customer = Some(name),
-            None => {}
         }
+        common::error_line(
+            ui,
+            self.refused(known).then(|| t!("customer.error_deleted").into_owned()),
+        );
     }
 
     /// The title with its error line; `focus` is (take the keyboard focus, scroll into view).

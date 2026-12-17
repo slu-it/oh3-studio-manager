@@ -93,7 +93,7 @@ fn bookings_table(
     bookings: &[BookingSummary],
     visit: u64,
 ) -> bool {
-    let (directory, studios, today) = (cx.directory, cx.studios, local(cx.now).0);
+    let (directory, studios) = (cx.directory, cx.studios);
     let sort = cx.customer_page.sort;
     let booking = |row: usize| -> &BookingSummary { &bookings[rows[row]] };
     let columns = bookings::columns(ui.ctx(), false);
@@ -119,7 +119,7 @@ fn bookings_table(
     match outcome.action {
         None => {}
         Some((row, RowAction::Open)) => cx.navigation.go(Page::Booking(booking(row).booking.id)),
-        Some((row, RowAction::Edit)) => cx.dialogs.open_edit_booking(booking(row), today, directory),
+        Some((row, RowAction::Edit)) => cx.dialogs.open_edit_booking(booking(row)),
         Some((row, RowAction::Delete)) => cx.dialogs.ask_delete_booking(booking(row), directory),
     }
     outcome.gained_focus

@@ -12,7 +12,7 @@ use crate::calendar::{block, format};
 /// What pressing Save (or Enter) does.
 #[derive(Debug, Clone, PartialEq)]
 pub(super) enum Outcome {
-    /// The draft is not valid; Save is disabled.
+    /// The draft is not valid or refused; Save is disabled.
     Invalid,
     /// Editing, and nothing changed: close without a command.
     Unchanged,
@@ -21,12 +21,20 @@ pub(super) enum Outcome {
 }
 
 /// The outcome of saving the draft that checked to `checked`, as an edit of `editing` (`unchanged`: the draft is what
-/// the sheet opened with) or as a new entry.
-pub(super) fn outcome(editing: Option<EntryId>, checked: Result<NewEntry, DraftErrors>, unchanged: bool) -> Outcome {
+/// the sheet opened with) or as a new entry. `refused` (it would be an upcoming entry of a deleted customer) makes it
+/// invalid.
+pub(super) fn outcome(
+    editing: Option<EntryId>,
+    checked: Result<NewEntry, DraftErrors>,
+    refused: bool,
+    unchanged: bool,
+) -> Outcome {
     let Ok(new) = checked else {
         return Outcome::Invalid;
     };
-    if editing.is_some() && unchanged {
+    if refused {
+        Outcome::Invalid
+    } else if editing.is_some() && unchanged {
         Outcome::Unchanged
     } else {
         Outcome::Send(Box::new(new))

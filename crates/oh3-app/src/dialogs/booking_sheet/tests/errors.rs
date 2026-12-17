@@ -182,8 +182,8 @@ fn a_changed_day_of_a_booking_with_entries_says_that_they_move_along(#[case] cou
 
 #[test]
 fn the_hint_is_english_in_english_and_absent_without_entries_or_for_a_new_booking() {
-    let mut harness = sheet_of("en", vec![with_entries(2)], |dialogs, directory| {
-        dialogs.open_edit_booking(&with_entries(2), TODAY, directory);
+    let mut harness = sheet_of("en", vec![with_entries(2)], |dialogs| {
+        dialogs.open_edit_booking(&with_entries(2));
     });
     pick_day(&mut harness, "Date, Sunday 20 December 2026", "Monday 21 December 2026");
     assert!(has(&harness, "The booking's 2 entries move along."));
@@ -291,11 +291,45 @@ fn a_booking_that_was_active_and_upcoming_with_a_deleted_customer_may_stay_so() 
     );
 }
 
+// Another running app deleted her: the booking was upcoming for her before, so storage takes it as well.
+#[test]
+fn an_upcoming_booking_whose_customer_is_deleted_while_the_sheet_is_open_may_stay_theirs() {
+    let mut harness = edit_sheet(&stored());
+    type_into(&mut harness, "Titel", "!");
+    let anna = Customer {
+        archived: true,
+        ..anna()
+    };
+
+    harness.state_mut().directory.replace_customers(vec![anna]);
+    harness.run();
+
+    assert!(has(&harness, "Kunde, Anna Weber (gelöscht)"), "setup");
+    assert!(!has(&harness, DELETED) && !save_is_disabled(&harness));
+}
+
+#[test]
+fn a_new_booking_for_a_customer_who_is_deleted_while_the_sheet_is_open_is_refused() {
+    let mut harness = sheet_of("de", Vec::new(), |dialogs| {
+        dialogs.open_new_booking_for(TODAY, customer_id(1));
+    });
+    assert!(!has(&harness, DELETED), "setup");
+
+    let anna = Customer {
+        archived: true,
+        ..anna()
+    };
+    harness.state_mut().directory.replace_customers(vec![anna]);
+    harness.run();
+
+    assert!(has(&harness, DELETED) && save_is_disabled(&harness));
+}
+
 #[test]
 fn the_deleted_customer_error_is_english_in_english() {
     let summary = dora_on(date(2026, 12, 20), BookingStatus::Cancelled);
-    let mut harness = sheet_of("en", vec![summary.clone()], move |dialogs, directory| {
-        dialogs.open_edit_booking(&summary, TODAY, directory);
+    let mut harness = sheet_of("en", vec![summary.clone()], move |dialogs| {
+        dialogs.open_edit_booking(&summary);
     });
 
     open_status(&mut harness);

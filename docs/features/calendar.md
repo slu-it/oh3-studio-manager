@@ -172,7 +172,13 @@ day, named "Datum, Montag, 14. Dezember 2026" for screen readers, that opens the
 date), Start and End dropdowns (every quarter hour; End up to 24:00; moving Start moves End along, keeping the
 duration, capped at 24:00), the Booking, the Customer, Title and a Note of four to eight rows. The customer is chosen with the customer
 picker (`customers.md`), "Kein Kunde"/"No customer" allowed; another customer is a change like any other. A deleted customer
-stays with the entry, marked "(gelöscht)"/"(deleted)", until another one is picked. "New customer …" in the picker opens the customer sheet above the entry sheet, which keeps everything typed and takes no keys
+stays with the entry, marked "(gelöscht)"/"(deleted)", until another one is picked. But they get no upcoming entry that was not
+upcoming for them before (ADR 0014): a past entry moved to today or later, one taken out of a cancelled booking, one put into an
+upcoming booking of theirs. Then "Dieser Kunde ist gelöscht. Bitte einen anderen wählen."/"This customer is deleted. Please
+choose another." stands under the customer at once and Save is disabled, until another customer, none, or another day or
+booking is picked. An entry dragged there stays in its place and nothing is sent; the banner says that the change could not be saved, and below it
+"Anna Weber ist gelöscht. Neue oder künftige Termine sind für diesen Kunden nicht möglich."/"Anna Weber has been deleted. New
+or upcoming entries are not possible for this customer.", as for any refusal of storage for a deleted customer. "New customer …" in the picker opens the customer sheet above the entry sheet, which keeps everything typed and takes no keys
 meanwhile. Saved, the new customer is selected, by the name given until the list of customers has them; cancelled, the
 selection stays as it was.
 At 1200 × 800 the sheet of a new entry does not scroll (its fields are 7 pt apart instead of 10, `FIELD_GAP`).
@@ -186,7 +192,8 @@ with "…" at the end in the field and in the list; a screen reader says the sta
   booking) and the date is locked: its button is disabled, with "Der Tag gehört zur Buchung. Er lässt sich dort
   ändern."/"The day belongs to the booking. Change it there." under it.
 - **"Ohne Buchung"** frees the date and makes the booking's customer the entry's own. A deleted customer is kept only if the
-  stored entry was for them already, itself or through its booking (storage refuses any other, ADR 0014); else nobody.
+  stored entry was for them already, itself or through its booking (storage refuses any other, ADR 0014); else nobody. Kept
+  from a cancelled booking that is still to come, they are refused with the error above.
 - **"Neue Buchung …"** opens the booking sheet above, on the draft's day, which is locked there, and for the draft's customer
   (not a deleted one). Saved, the new booking is selected, from what was saved until the app's list has it; cancelled, the
   selection stays. When the entry sheet is cancelled after that, the booking stays, without entries.

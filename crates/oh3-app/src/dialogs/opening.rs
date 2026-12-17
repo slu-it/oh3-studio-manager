@@ -2,8 +2,8 @@
 
 use jiff::civil::Date;
 use oh3_core::{
-    Booking, BookingDraft, BookingStatus, BookingSummary, CalendarEntry, Customer, CustomerId, EntryDraft, EntryId,
-    EntryType, Studio, TimeRange,
+    BookingDraft, BookingStatus, BookingSummary, CalendarEntry, Customer, CustomerId, EntryDraft, EntryId, EntryType,
+    Studio, TimeRange, booking_upcoming_for,
 };
 
 use super::{Asking, Dialogs, booking_sheet, confirm, customer_sheet, entry_sheet, sheet, type_sheet};
@@ -81,17 +81,15 @@ impl Dialogs {
         self.booking_sheet = Some(booking_sheet::BookingSheet::add_for_entry(preset, self.openings));
     }
 
-    /// Opens the sheet to edit the booking in `summary`; `today` and the customers in `directory` tell whether it may keep
-    /// a customer who was deleted.
-    pub(crate) fn open_edit_booking(&mut self, summary: &BookingSummary, today: Date, directory: &Directory) {
-        let booking = &summary.booking;
-        let tolerated = live_with_deleted_customer(booking, booking.status, today, directory);
+    /// Opens the sheet to edit the booking in `summary`.
+    pub(crate) fn open_edit_booking(&mut self, summary: &BookingSummary) {
         self.openings += 1;
         self.booking_for_entry = false;
-        self.booking_sheet = Some(booking_sheet::BookingSheet::edit(booking, tolerated, self.openings));
+        self.booking_sheet = Some(booking_sheet::BookingSheet::edit(&summary.booking, self.openings));
     }
 
-    /// Opens the sheet of the booking in `summary` with `status` picked, if the sheet would refuse that status: it shows why.
+    /// Opens the sheet of the booking in `summary` with `status` picked, if that status is refused for its deleted customer
+    /// ([`Directory::refuses`]): it shows why.
     /// Returns whether it would; else the status can be saved as it is.
     pub(crate) fn open_refused_status(
         &mut self,
@@ -101,11 +99,11 @@ impl Dialogs {
         directory: &Directory,
     ) -> bool {
         let booking = &summary.booking;
-        let live = |status| live_with_deleted_customer(booking, status, today, directory);
-        if live(booking.status) || !live(status) {
+        let upcoming_for = |status| booking_upcoming_for(booking.customer, status, booking.day, today);
+        if !directory.refuses(upcoming_for(booking.status), upcoming_for(status)) {
             return false;
         }
-        self.open_edit_booking(summary, today, directory);
+        self.open_edit_booking(summary);
         if let Some(sheet) = &mut self.booking_sheet {
             sheet.pick_status(status);
         }
@@ -180,12 +178,4 @@ impl Dialogs {
     pub(super) fn ask_delete_customer_named(&mut self, id: CustomerId, name: String) {
         self.confirm = Some(confirm::ConfirmDelete::new(confirm::Target::Customer { id, name }));
     }
-}
-
-/// Whether `booking` with `status` would be active and upcoming for a deleted customer
-/// ([`booking_sheet::live_with_deleted_customer`]).
-fn live_with_deleted_customer(booking: &Booking, status: BookingStatus, today: Date, directory: &Directory) -> bool {
-    let customer = directory.customer(booking.customer);
-    let deleted = customer.is_some_and(|customer| customer.archived);
-    booking_sheet::live_with_deleted_customer(deleted, status, booking.day, today)
 }

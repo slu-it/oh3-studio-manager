@@ -58,26 +58,22 @@ pub(in crate::dialogs) fn stored() -> BookingSummary {
 pub(in crate::dialogs) fn sheet_of(
     locale: &str,
     bookings: Vec<BookingSummary>,
-    open: impl FnOnce(&mut Dialogs, &Directory),
+    open: impl FnOnce(&mut Dialogs),
 ) -> Harness<'static, Fixture> {
-    let directory = Directory::of(people(), bookings.clone());
-    harness_with(
-        locale,
-        TALL,
-        |dialogs| open(dialogs, &directory),
-        |fixture| fixture.directory = Directory::of(people(), bookings),
-    )
+    harness_with(locale, TALL, open, |fixture| {
+        fixture.directory = Directory::of(people(), bookings);
+    })
 }
 
 pub(in crate::dialogs) fn new_sheet(locale: &str) -> Harness<'static, Fixture> {
-    sheet_of(locale, Vec::new(), |dialogs, _| dialogs.open_new_booking(TODAY))
+    sheet_of(locale, Vec::new(), |dialogs| dialogs.open_new_booking(TODAY))
 }
 
 /// The sheet editing `summary`.
 pub(in crate::dialogs) fn edit_sheet(summary: &BookingSummary) -> Harness<'static, Fixture> {
     let shown = summary.clone();
-    sheet_of("de", vec![summary.clone()], move |dialogs, directory| {
-        dialogs.open_edit_booking(&shown, TODAY, directory);
+    sheet_of("de", vec![summary.clone()], move |dialogs| {
+        dialogs.open_edit_booking(&shown);
     })
 }
 
@@ -418,9 +414,8 @@ fn undo_in_one_sheet_does_not_bring_back_text_of_an_earlier_one() {
         let mut harness = if edit { edit_sheet(&summary) } else { new_sheet("de") };
         type_into(&mut harness, "Titel", "getippt");
         click_button(&mut harness, "Abbrechen");
-        let directory = Directory::of(people(), vec![summary.clone()]);
         if edit {
-            harness.state_mut().dialogs.open_edit_booking(&shown, TODAY, &directory);
+            harness.state_mut().dialogs.open_edit_booking(&shown);
         } else {
             harness.state_mut().dialogs.open_new_booking(TODAY);
         }

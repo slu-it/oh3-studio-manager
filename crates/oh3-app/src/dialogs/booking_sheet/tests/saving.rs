@@ -10,8 +10,8 @@ use rstest::rstest;
 fn the_edit_sheet_is_titled_edit_booking_in_english() {
     let summary = stored();
     let shown = summary.clone();
-    let harness = sheet_of("en", vec![summary], move |dialogs, directory| {
-        dialogs.open_edit_booking(&shown, TODAY, directory);
+    let harness = sheet_of("en", vec![summary], move |dialogs| {
+        dialogs.open_edit_booking(&shown);
     });
 
     harness.get_by_role_and_label(Role::Label, "Edit booking");

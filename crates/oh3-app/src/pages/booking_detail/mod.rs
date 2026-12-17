@@ -97,7 +97,7 @@ fn header(ui: &mut Ui, cx: &mut PageContext<'_>, summary: &BookingSummary) {
         cx.navigation.go(Page::Bookings);
     }
     match asked {
-        Some(RowAction::Edit) => cx.dialogs.open_edit_booking(summary, today, cx.directory),
+        Some(RowAction::Edit) => cx.dialogs.open_edit_booking(summary),
         Some(RowAction::Delete) => cx.dialogs.ask_delete_booking(summary, cx.directory),
         Some(RowAction::Open) | None => {}
     }

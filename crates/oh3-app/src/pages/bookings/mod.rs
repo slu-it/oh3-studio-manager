@@ -265,7 +265,7 @@ pub(crate) fn show(ui: &mut egui::Ui, cx: &mut PageContext<'_>) {
     match outcome.action {
         None => {}
         Some((row, RowAction::Open)) => cx.navigation.go(Page::Booking(booking(row).booking.id)),
-        Some((row, RowAction::Edit)) => dialogs.open_edit_booking(booking(row), today, directory),
+        Some((row, RowAction::Edit)) => dialogs.open_edit_booking(booking(row)),
         Some((row, RowAction::Delete)) => dialogs.ask_delete_booking(booking(row), directory),
     }
 }

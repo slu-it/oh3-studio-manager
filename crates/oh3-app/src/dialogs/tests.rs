@@ -160,7 +160,7 @@ fn dialogs_are_open_from_the_moment_any_sheet_or_dialog_is_asked_for() {
                 "",
                 "",
             );
-            d.open_edit_booking(&summary, jiff::civil::date(2026, 12, 14), &Directory::default());
+            d.open_edit_booking(&summary);
         }),
         ("delete booking dialog", |d, _, _| {
             let summary = crate::test_support::booked(

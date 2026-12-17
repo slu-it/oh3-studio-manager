@@ -1,7 +1,6 @@
-//! What the booking sheet's Save does and which drafts it refuses: its rules without its widgets.
+//! What the booking sheet's Save does and how many entries move along: its rules without its widgets.
 
-use jiff::civil::Date;
-use oh3_core::{BookingErrors, BookingStatus, NewBooking, is_upcoming};
+use oh3_core::{BookingErrors, NewBooking};
 use rust_i18n::t;
 
 /// What pressing Save (or Enter) does.
@@ -15,8 +14,8 @@ pub(super) enum Outcome {
     Send(Box<NewBooking>),
 }
 
-/// The outcome of saving the draft that checked to `checked`: `refused` (its customer is deleted, see [`refused`]) makes
-/// it invalid; `unchanged` is whether the draft is what the sheet opened with, which an edit closes without a command.
+/// The outcome of saving the draft that checked to `checked`: `refused` (it is an upcoming booking of a deleted customer)
+/// makes it invalid; `unchanged` is whether the draft is what the sheet opened with, which an edit closes without a command.
 pub(super) fn outcome(
     checked: Result<NewBooking, BookingErrors>,
     refused: bool,
@@ -33,23 +32,6 @@ pub(super) fn outcome(
     } else {
         Outcome::Send(Box::new(new))
     }
-}
-
-/// Whether a booking with a deleted customer (`deleted`) is live: not cancelled, and today's or later. Such a booking
-/// would send a deleted customer a visit. A sheet opened on one may keep the customer, as it was already so.
-pub(in crate::dialogs) fn live_with_deleted_customer(
-    deleted: bool,
-    status: BookingStatus,
-    day: Date,
-    today: Date,
-) -> bool {
-    deleted && status.occupies() && is_upcoming(day, today)
-}
-
-/// Whether a draft is refused: its customer is deleted (`deleted`) and the booking is active and upcoming, which was not
-/// already so when the sheet opened (`tolerated`: the sheet opened live with the deleted customer).
-pub(super) fn refused(deleted: bool, status: BookingStatus, day: Date, today: Date, tolerated: bool) -> bool {
-    live_with_deleted_customer(deleted, status, day, today) && !tolerated
 }
 
 /// The hint under the date: the booking's `count` entries move along with its day; none without entries.

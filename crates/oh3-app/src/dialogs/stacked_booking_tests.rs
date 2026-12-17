@@ -415,7 +415,7 @@ fn after_an_escape_held_on_the_booking_sheet_enter_opens_the_list_and_does_not_s
 #[case::a_new_one(|dialogs: &mut Dialogs| dialogs.open_new_booking(jiff::civil::date(2026, 12, 14)))]
 #[case::an_edit(|dialogs: &mut Dialogs| {
     let summary = booked(5, 1, jiff::civil::date(2026, 12, 14), BookingStatus::Paid, "", "2");
-    dialogs.open_edit_booking(&summary, jiff::civil::date(2026, 12, 14), &directory());
+    dialogs.open_edit_booking(&summary);
 })]
 fn a_booking_sheet_that_no_entry_asked_for_hands_its_booking_to_none_and_has_a_free_day(
     #[case] open: fn(&mut Dialogs),
