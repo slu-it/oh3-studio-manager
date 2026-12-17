@@ -1,6 +1,25 @@
 //! The patterns an entry type is drawn with on calendar blocks, chips and previews (ADR 0015).
 
 use egui::{Color32, Pos2, Rect, pos2};
+use oh3_core::TypePattern;
+use rust_i18n::t;
+
+/// The pattern's name in the current language.
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "the type sheet's picker and the list use it (ADR 0015, P3)")
+)]
+pub(crate) fn name(pattern: TypePattern) -> String {
+    // Literal keys, so the locale file's keys can be found by searching the code.
+    let name = match pattern {
+        TypePattern::Plain => t!("pattern.plain"),
+        TypePattern::Stripes => t!("pattern.stripes"),
+        TypePattern::ReverseStripes => t!("pattern.reverse_stripes"),
+        TypePattern::Dots => t!("pattern.dots"),
+        TypePattern::WideStripes => t!("pattern.wide_stripes"),
+    };
+    name.into_owned()
+}
 
 /// Where a striped block's stripes may go: `rect` shrunk so that the rect's corners stay inside its rounded corners of
 /// `radius` (an axis-aligned clip does not follow them) and a stripe `width` wide does not reach the edge.

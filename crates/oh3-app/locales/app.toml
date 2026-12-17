@@ -280,6 +280,14 @@ blue = { de = "Blau", en = "Blue" }
 purple = { de = "Lila", en = "Purple" }
 pink = { de = "Pink", en = "Pink" }
 
+# The names of the entry type patterns (ADR 0015).
+[pattern]
+plain = { de = "Ohne", en = "None" }
+stripes = { de = "Streifen", en = "Stripes" }
+reverse_stripes = { de = "Gegenstreifen", en = "Reverse stripes" }
+dots = { de = "Punkte", en = "Dots" }
+wide_stripes = { de = "Breite Streifen", en = "Wide stripes" }
+
 # The banner above the page when a change could not be saved.
 [banner]
 save_failed = { de = "Die Änderung konnte nicht gespeichert werden.", en = "The change could not be saved." }

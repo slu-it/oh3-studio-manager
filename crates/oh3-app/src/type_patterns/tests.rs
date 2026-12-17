@@ -1,4 +1,4 @@
-//! Tests of the patterns' geometry and colour.
+//! Tests of the patterns' geometry, colour and names.
 
 use super::*;
 use rstest::rstest;
@@ -75,4 +75,14 @@ fn no_stripe_lies_a_whole_step_past_the_bottom_right_corner() {
     let rect = Rect::from_min_max(pos2(0.0, 0.0), pos2(step + step, step));
 
     assert_eq!(stripes(rect, 8.0).len(), 4);
+}
+
+#[rstest]
+#[case::german("de", ["Ohne", "Streifen", "Gegenstreifen", "Punkte", "Breite Streifen"])]
+#[case::english("en", ["None", "Stripes", "Reverse stripes", "Dots", "Wide stripes"])]
+fn every_pattern_has_its_name_in_the_language(#[case] locale: &str, #[case] expected: [&str; 5]) {
+    // nextest runs every test in its own process, so setting the global locale here cannot leak into other tests.
+    rust_i18n::set_locale(locale);
+
+    assert_eq!(TypePattern::ALL.map(name), expected);
 }
