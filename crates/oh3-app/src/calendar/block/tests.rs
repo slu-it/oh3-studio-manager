@@ -371,3 +371,35 @@ fn the_dashes_go_around_in_the_middle_of_the_outline_with_the_blocks_corners() {
     assert!(path.iter().all(|at| middle.expand(1e-3).contains(*at)), "{path:?}");
     assert_eq!(path.first(), path.last(), "not closed");
 }
+
+#[test]
+fn an_icon_reaches_down_by_its_height_and_takes_its_width_and_the_gap() {
+    assert_eq!(
+        Beside::new(10.0, egui::vec2(26.0, 30.0)),
+        Beside {
+            bottom: 40.0,
+            room: 30.0
+        }
+    );
+}
+
+// A line that starts above the icon's bottom is beside it; one that starts at its bottom or lower has the whole width.
+#[rstest]
+#[case::the_first_line(0.0, 70.0)]
+#[case::the_second_line_still_beside_it(39.9, 70.0)]
+#[case::a_line_starting_at_its_bottom(40.0, 100.0)]
+#[case::a_line_below_it(55.0, 100.0)]
+fn a_line_beside_the_icon_leaves_it_room(#[case] top: f32, #[case] room: f32) {
+    let icon = Beside {
+        bottom: 40.0,
+        room: 30.0,
+    };
+    assert_eq!(line_room(100.0, top, Some(icon)), room);
+    assert_eq!(line_room(100.0, top, None), 100.0);
+    assert_eq!(line_room(20.0, top, Some(icon)), (20.0 - room_taken(top)).max(0.0));
+}
+
+/// What the icon of [`a_line_beside_the_icon_leaves_it_room`] takes from a line at `top`.
+fn room_taken(top: f32) -> f32 {
+    if top < 40.0 { 30.0 } else { 0.0 }
+}

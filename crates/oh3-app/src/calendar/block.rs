@@ -104,8 +104,8 @@ fn paint_lines(ui: &egui::Ui, painter: &egui::Painter, block: &Block<'_>) {
                 .filter(|(icon, _)| text_rect.top() + icon.size().y <= block.rect.bottom())
         })
     });
-    // The lines that start beside the icon, above its bottom, leave it room.
-    let (mut beside, mut below) = (0.0, text_rect.top());
+    // The lines that start beside the icon leave it room.
+    let mut beside = None;
     match icon {
         Some((icon, Place::Alone)) => {
             let at = pos2(text_rect.center().x - icon.size().x / 2.0, text_rect.top());
@@ -113,7 +113,7 @@ fn paint_lines(ui: &egui::Ui, painter: &egui::Painter, block: &Block<'_>) {
             return;
         }
         Some((icon, Place::Beside)) => {
-            (beside, below) = (room_of(&icon), text_rect.top() + icon.size().y);
+            beside = Some(Beside::new(text_rect.top(), icon.size()));
             let at = pos2(text_rect.right() - icon.size().x, text_rect.top());
             text_painter.galley(at, icon, mark);
         }
@@ -127,12 +127,38 @@ fn paint_lines(ui: &egui::Ui, painter: &egui::Painter, block: &Block<'_>) {
         if last && !whole || top >= block.rect.bottom() {
             break;
         }
-        let room = (width - if top < below { beside } else { 0.0 }).max(0.0);
+        let room = line_room(width, top, beside);
         let galley = WidgetText::from(text).into_galley(ui, Some(TextWrapMode::Truncate), room, style);
         let height = galley.size().y;
         text_painter.galley(pos2(text_rect.left(), top), galley, mark);
         top += height;
     }
+}
+
+/// The status icon at a block's top right, as far as the lines beside it care.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Beside {
+    /// Where the icon ends; a line that starts above it is beside it.
+    bottom: f32,
+    /// What the icon takes from such a line ([`room_of`]).
+    room: f32,
+}
+
+impl Beside {
+    /// The icon `size` big, at the top `top` of a block's text.
+    fn new(top: f32, size: egui::Vec2) -> Beside {
+        Beside {
+            bottom: top + size.y,
+            room: size.x + ICON_GAP,
+        }
+    }
+}
+
+/// The width a line that starts at `top` has in a block's text `width`: less what the icon `beside` takes, if the line
+/// starts above the icon's bottom; a line starting there or lower is below it and has the whole width.
+fn line_room(width: f32, top: f32, beside: Option<Beside>) -> f32 {
+    let taken = beside.filter(|icon| top < icon.bottom).map_or(0.0, |icon| icon.room);
+    (width - taken).max(0.0)
 }
 
 /// How much of the studio's colour the fill of a requested booking's entry has; the rest is the panel.
@@ -199,7 +225,7 @@ fn only_dots(galley: &Galley) -> bool {
 
 /// How much of its line `icon` takes from the text beside it.
 pub(crate) fn room_of(icon: &Galley) -> f32 {
-    icon.size().x + ICON_GAP
+    Beside::new(0.0, icon.size()).room
 }
 
 /// The colours an entry's block, chip and preview are drawn in.

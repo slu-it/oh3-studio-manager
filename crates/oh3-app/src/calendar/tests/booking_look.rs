@@ -87,6 +87,14 @@ fn a_block_shows_its_bookings_status_at_its_top_right_and_says_it(
         assert!(!rect.intersects(icon), "{text} {rect:?} under {icon:?}");
         assert_eq!(text_color, color);
     }
+    // Below the icon a line has the block's whole width again: the time under a type's line and the title is not cut.
+    if kind.is_some() {
+        assert_eq!(
+            elided(&harness, "10:00–13:00"),
+            [false],
+            "the time is cut beside no icon"
+        );
+    }
 }
 
 #[rstest]
