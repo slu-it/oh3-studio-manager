@@ -1,4 +1,6 @@
-//! A customer's page. The whole page scrolls where the window is too low for it.
+//! A customer's page: their contact data and notes. The whole page scrolls where the window is too low for it.
+
+mod facts;
 
 use egui::{ScrollArea, Sides, Ui};
 use egui_phosphor::regular::{CARET_LEFT, PENCIL_SIMPLE, PLUS, TRASH};
@@ -24,6 +26,7 @@ pub(crate) fn show(ui: &mut Ui, cx: &mut PageContext<'_>, id: CustomerId) {
     area.show(ui, |ui| {
         ui.spacing_mut().scroll = floating;
         header(ui, cx, customer);
+        facts::show(ui, customer);
     });
 }
 

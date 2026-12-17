@@ -12,6 +12,7 @@ use jiff::Timestamp;
 use jiff::civil::date;
 use oh3_core::{BookingSummary, Customer, Language, Page, StudioColor};
 
+mod facts;
 mod header;
 
 /// The default window.
@@ -96,6 +97,11 @@ fn has_text(harness: &Harness<'static, OH3App>, text: &str) -> bool {
 fn click(harness: &mut Harness<'static, OH3App>, label: &str) {
     harness.get_by_role_and_label(Role::Button, label).click();
     harness.run();
+}
+
+/// The rect of the node labelled `label`.
+fn rect(harness: &Harness<'static, OH3App>, label: &str) -> Rect {
+    harness.get_by_label(label).rect()
 }
 
 /// The commands the worker got since the last call, but for the watches.

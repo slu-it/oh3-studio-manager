@@ -177,6 +177,10 @@ add_named = { de = "„%{query}“ als neuen Kunden anlegen …", en = "Add \"%{
 # The delete dialog when the worker could not say whether the customer still has bookings.
 check_failed = { de = "Es konnte nicht geprüft werden, ob der Kunde noch Buchungen hat.", en = "Could not check whether the customer still has bookings." }
 
+# A customer's page: the copy buttons beside the email and the phone.
+copy_email = { de = "E-Mail kopieren", en = "Copy email" }
+copy_phone = { de = "Telefon kopieren", en = "Copy phone" }
+
 # The Bookings page and the booking sheet.
 [booking]
 new = { de = "Neue Buchung", en = "New booking" }
