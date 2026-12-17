@@ -484,3 +484,42 @@ fn clicking_a_block_reports_open_entry() {
         [CalendarAction::OpenEntry(EntryId(uuid::Uuid::from_u128(7)))]
     );
 }
+
+// The mark is at the end of the name, so a line too short for both says whose it is before it says that they are deleted.
+#[rstest::rstest]
+#[case::a_block(CalendarMode::Week, "", "Maximiliane von Hohenstein")]
+#[case::a_chip(CalendarMode::Month, "10:00 ", "10:00 Maximiliane von Hohenstein")]
+fn a_deleted_customer_is_marked_and_the_mark_is_cut_first(
+    #[case] mode: CalendarMode,
+    #[case] before: &str,
+    #[case] whole: &str,
+) {
+    let name = "Maximiliane von Hohenstein";
+    let mut gone = crate::test_support::customer(1, name, "", "");
+    gone.archived = true;
+    let own = CalendarEntry {
+        link: oh3_core::EntryLink::Standalone(Some(gone.id)),
+        ..entry(1, 1, TODAY, "10:00", "12:00", "", None)
+    };
+    let fixture = Fixture {
+        directory: Directory::of_customers(vec![gone]),
+        ..Fixture::new().mode(mode).entries(vec![own])
+    };
+
+    let harness = fixture.harness("de");
+
+    harness.get_by_label(&format!("{name} (gelöscht), 10:00–12:00, A"));
+    let marked = format!("{whole} (gelöscht)");
+    let shown: Vec<String> = crate::test_support::shapes(&harness)
+        .into_iter()
+        .filter_map(|shape| match shape {
+            egui::Shape::Text(text) if text.galley.text() == marked => Some(text.galley.rows[0].text()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(shown.len(), 1, "{shown:?}");
+    assert!(
+        shown[0].starts_with(&format!("{before}Maxim")) && shown[0].ends_with('…'),
+        "{shown:?}"
+    );
+}

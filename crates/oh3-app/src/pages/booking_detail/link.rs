@@ -41,7 +41,7 @@ fn texts(entry: &CalendarEntry, booking: &Booking, cx: &PageContext<'_>) -> (Str
     let mut text = format!("{} {studio}", format::time_span(start, end));
     if let Some(main) = main_text(entry.details.title(), entry.link, cx.directory) {
         text.push_str(": ");
-        text.push_str(main);
+        text.push_str(&main);
     }
     let so_far = match entry.link {
         EntryLink::Standalone(Some(customer)) if customer != booking.customer => {

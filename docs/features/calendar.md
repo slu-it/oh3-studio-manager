@@ -114,7 +114,8 @@ the sheet, the blocks and chips, and the dragging below.
   the column inset 1 pt, corners 4 pt, filled in the studio's colour; text in black or white, whichever contrasts more
   (ADR 0012): the type's name (small, only for a known type), the main text, then "10:00–12:00" (small) if it fits whole.
   The main text (`block::main_text`) is the title, else the booking's title, else the name of the customer the entry is for
-  (its own, or its booking's; a deleted customer's plain name too), else nothing; each line truncated, all clipped to the block. A striped type adds 45° stripes
+  (its own, or its booking's), a deleted one with the mark at its end as everywhere ("Anna Weber (gelöscht)"/"(deleted)"; a line
+  too short for it cuts the mark first), else nothing; each line truncated, all clipped to the block. A striped type adds 45° stripes
   8 pt apart and 3 pt wide in the fill moved 40 % away from the text colour (toward white under black text, so text over
   a stripe contrasts at least as much as over the fill), clipped to the block shrunk by r·(1−1/√2) + 1.5 pt so no stripe
   leaves the rounded corners. Entries of unknown studios are not drawn. Each block is its own button: "Shooting,

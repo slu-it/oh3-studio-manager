@@ -34,23 +34,26 @@ const fn booked(n: u128) -> EntryLink {
 const NOBODY: EntryLink = EntryLink::Standalone(None::<CustomerId>);
 
 #[rstest]
-#[case::a_title("Shooting", NOBODY, Some("Shooting"))]
-#[case::a_title_before_the_customer("Shooting", own(1), Some("Shooting"))]
-#[case::a_title_before_the_bookings("Shooting", booked(7), Some("Shooting"))]
-#[case::the_bookings_title("", booked(7), Some("Hochzeit"))]
-#[case::the_customer("", own(1), Some("Anna Weber"))]
-#[case::the_bookings_customer("", booked(5), Some("Anna Weber"))]
-#[case::a_deleted_customer("", own(3), Some("Carla Alt"))]
-#[case::a_booking_of_a_deleted_customer("", booked(6), Some("Carla Alt"))]
-#[case::nobody("", NOBODY, None)]
-#[case::a_customer_not_in_the_list("", own(9), None)]
-#[case::a_booking_not_in_the_list("", booked(9), None)]
+#[case::a_title("de", "Shooting", NOBODY, Some("Shooting"))]
+#[case::a_title_before_the_customer("de", "Shooting", own(1), Some("Shooting"))]
+#[case::a_title_before_the_bookings("de", "Shooting", booked(7), Some("Shooting"))]
+#[case::the_bookings_title("de", "", booked(7), Some("Hochzeit"))]
+#[case::the_customer("de", "", own(1), Some("Anna Weber"))]
+#[case::the_bookings_customer("de", "", booked(5), Some("Anna Weber"))]
+#[case::a_deleted_customer("de", "", own(3), Some("Carla Alt (gelöscht)"))]
+#[case::a_booking_of_a_deleted_customer("en", "", booked(6), Some("Carla Alt (deleted)"))]
+#[case::nobody("de", "", NOBODY, None)]
+#[case::a_customer_not_in_the_list("de", "", own(9), None)]
+#[case::a_booking_not_in_the_list("de", "", booked(9), None)]
 fn the_main_text_is_the_title_else_the_bookings_title_else_the_name_of_the_customer(
+    #[case] locale: &str,
     #[case] title: &str,
     #[case] link: EntryLink,
     #[case] expected: Option<&str>,
 ) {
-    assert_eq!(main_text(title, link, &directory()), expected);
+    rust_i18n::set_locale(locale);
+
+    assert_eq!(main_text(title, link, &directory()).as_deref(), expected);
 }
 
 #[rstest]

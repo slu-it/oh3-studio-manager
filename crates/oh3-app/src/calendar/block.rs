@@ -1,5 +1,6 @@
 //! One entry block: its text, its stripes, how a screen reader names it, and painting it as a button of its own.
 
+use std::borrow::Cow;
 use std::sync::Arc;
 
 use egui::accesskit::Role;
@@ -13,6 +14,7 @@ use rust_i18n::t;
 
 use crate::app::directory::Directory;
 use crate::booking_status;
+use crate::names::shown_name;
 use crate::studio_colors::{self, contrast_mark};
 use crate::style::{BLOCK_CORNER, FADED_OPACITY, STRIPE_SPACING, STRIPE_WIDTH};
 
@@ -31,7 +33,7 @@ pub(crate) struct Block<'a> {
     /// Its type's name, if it has a known type.
     pub(crate) kind: Option<&'a str>,
     /// Its [`main_text`].
-    pub(crate) main: Option<&'a str>,
+    pub(crate) main: Option<Cow<'a, str>>,
     /// "10:00–12:00".
     pub(crate) time: String,
     /// Its studio's name.
@@ -51,7 +53,13 @@ pub(crate) fn show(ui: &egui::Ui, id: Id, block: &Block<'_>) -> egui::Response {
         WidgetInfo::labeled(
             Role::Button,
             ui.is_enabled(),
-            accessible_label(block.main, &block.time, block.studio, block.kind, block.status),
+            accessible_label(
+                block.main.as_deref(),
+                &block.time,
+                block.studio,
+                block.kind,
+                block.status,
+            ),
         )
     });
     if !ui.is_rect_visible(block.rect) {
@@ -81,7 +89,7 @@ fn paint_lines(ui: &egui::Ui, painter: &egui::Painter, block: &Block<'_>) {
     let text_painter = painter.with_clip_rect(block.rect.intersect(painter.clip_rect()));
     let text_rect = block.rect.shrink2(TEXT_PADDING);
     let width = text_rect.width().max(0.0);
-    let mut lines = [(block.kind, TextStyle::Small), (block.main, TextStyle::Body)]
+    let mut lines = [(block.kind, TextStyle::Small), (block.main.as_deref(), TextStyle::Body)]
         .into_iter()
         .filter_map(|(text, style)| Some((text?, style)))
         .chain([(block.time.as_str(), TextStyle::Small)])
@@ -294,15 +302,17 @@ fn dash_path(rect: Rect) -> Vec<Pos2> {
 }
 
 /// The text that tells an entry with the title `title` and the link `link` from others: the title, else its booking's,
-/// else the name of the customer it is for (its own or its booking's, a deleted one's too), else nothing.
-pub(crate) fn main_text<'a>(title: &'a str, link: EntryLink, directory: &'a Directory) -> Option<&'a str> {
+/// else the name of the customer it is for (its own or its booking's), marked at its end if they were deleted
+/// ([`shown_name`]), else nothing.
+pub(crate) fn main_text<'a>(title: &'a str, link: EntryLink, directory: &'a Directory) -> Option<Cow<'a, str>> {
     let of_booking = || directory.booking_of(link).map(|booking| booking.details.title());
-    let of_customer = || directory.customer_of(link).map(|customer| customer.details.name());
+    let of_customer = || directory.customer_of(link).map(shown_name);
     let filled = |text: &&str| !text.is_empty();
     Some(title)
         .filter(filled)
         .or_else(|| of_booking().filter(filled))
-        .or_else(of_customer)
+        .map(Cow::Borrowed)
+        .or_else(|| of_customer().map(Cow::Owned))
 }
 
 /// The block's accessible name: `<main text>, 10:00–12:00, <studio>`, then `, <type>` when typed and `, booking confirmed`

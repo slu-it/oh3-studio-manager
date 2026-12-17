@@ -320,7 +320,7 @@ fn chip(
     let response = ui.interact(rect, ui.scope_id().with(("month chip", entry.id, date)), Sense::click());
     response.widget_info(|| {
         let label = block::accessible_label(
-            main,
+            main.as_deref(),
             &format::time_span(start, end),
             studio.name.as_str(),
             kind.map(|kind| kind.name.as_str()),
@@ -332,7 +332,7 @@ fn chip(
     let look = day_blocks::look(ui, grid.data, entry, studio, kind);
     let painter = ui.painter();
     look.paint(painter, rect);
-    let text = chip_text(start, main);
+    let text = chip_text(start, main.as_deref());
     let inner = rect.shrink2(block::TEXT_PADDING);
     let painter = painter.with_clip_rect(rect.intersect(painter.clip_rect()));
     // In the middle of the chip's height, starting at `left`.

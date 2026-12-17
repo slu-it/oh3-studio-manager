@@ -1,6 +1,8 @@
 //! What Save does, how the end follows the start, and which entries the draft overlaps: the sheet's rules without
 //! its widgets.
 
+use std::borrow::Cow;
+
 use jiff::civil::Date;
 use oh3_core::{CalendarEntry, DraftErrors, EntryDraft, EntryId, NewEntry, Quarter, TimeRange, overlapping};
 use rust_i18n::t;
@@ -73,8 +75,7 @@ pub(super) fn overlaps<'a>(
 /// "10:00–12:00 Title" for the warning: the entry's part of `day`; its main text, else "Entry".
 pub(super) fn overlap_line(entry: &CalendarEntry, day: Date, directory: &Directory) -> String {
     let (start, end) = oh3_core::clip_to_day(&entry.time, day).unwrap_or((0, 0));
-    let text = block::main_text(entry.details.title(), entry.link, directory)
-        .map_or_else(|| t!("calendar.entry").into_owned(), str::to_owned);
+    let text = block::main_text(entry.details.title(), entry.link, directory).unwrap_or_else(|| t!("calendar.entry"));
     format!("{} {text}", format::time_span(start, end))
 }
 
@@ -92,7 +93,7 @@ impl Form {
         let initial = &self.initial;
         let label = block::main_text(&initial.details.title, initial.link, directory).map_or_else(
             || format::time_span(initial.start.minutes(), initial.end.minutes()),
-            str::to_owned,
+            Cow::into_owned,
         );
         DeleteRequest {
             id,

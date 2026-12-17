@@ -263,9 +263,10 @@ fn in_a_short_window_the_open_customer_list_is_whole_and_moving_in_it_does_not_s
 }
 
 #[rstest]
-#[case::her_own(ANNA)]
-#[case::of_her_booking(EntryLink::Booking(booking_id(5)))]
-fn an_overlapping_entry_without_a_title_is_listed_by_its_customer(#[case] link: EntryLink) {
+#[case::her_own(ANNA, "Anna Weber")]
+#[case::of_her_booking(EntryLink::Booking(booking_id(5)), "Anna Weber")]
+#[case::of_a_deleted_customer(EntryLink::Standalone(Some(customer_id(3))), "Carla Alt (gelöscht)")]
+fn an_overlapping_entry_without_a_title_is_listed_by_its_customer(#[case] link: EntryLink, #[case] name: &str) {
     let other = CalendarEntry {
         link,
         ..entry(8, 1, "12:00", "12:30", "")
@@ -274,13 +275,17 @@ fn an_overlapping_entry_without_a_title_is_listed_by_its_customer(#[case] link: 
     harness.state_mut().entries = vec![other];
     harness.run();
 
-    harness.get_by_label("12:00–12:30 Anna Weber");
+    harness.get_by_label(&format!("12:00–12:30 {name}"));
 }
 
 #[rstest]
-#[case::her_own(ANNA)]
-#[case::of_her_booking(EntryLink::Booking(booking_id(5)))]
-fn the_delete_dialog_names_an_entry_without_a_title_by_the_customer_it_was_opened_with(#[case] link: EntryLink) {
+#[case::her_own(ANNA, "Anna Weber")]
+#[case::of_her_booking(EntryLink::Booking(booking_id(5)), "Anna Weber")]
+#[case::of_a_deleted_customer(EntryLink::Standalone(Some(customer_id(3))), "Carla Alt (gelöscht)")]
+fn the_delete_dialog_names_an_entry_without_a_title_by_the_customer_it_was_opened_with(
+    #[case] link: EntryLink,
+    #[case] name: &str,
+) {
     let stored = CalendarEntry {
         link,
         ..titled(7, 1, "")
@@ -292,5 +297,7 @@ fn the_delete_dialog_names_an_entry_without_a_title_by_the_customer_it_was_opene
 
     click_button(&mut harness, "Löschen");
 
-    harness.get_by_label("„Anna Weber“ am Montag, 14. Dezember 2026 wird endgültig gelöscht.");
+    harness.get_by_label(&format!(
+        "„{name}“ am Montag, 14. Dezember 2026 wird endgültig gelöscht."
+    ));
 }
