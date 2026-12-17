@@ -6,6 +6,7 @@ mod booking_text;
 mod calendar;
 mod customer_rows;
 mod dialogs;
+mod names;
 mod pages;
 mod settings;
 mod sidebar;

@@ -23,7 +23,8 @@ use super::saving::{SaveState, WaitingSheet};
 use super::sheet_frame::{Answer, Contents, SheetFrame, Warning};
 use super::{Known, Step};
 use crate::app::directory::Directory;
-use crate::widgets::customer_picker::{Choice, CustomerPicker, name_of};
+use crate::names::name_of;
+use crate::widgets::customer_picker::{Choice, CustomerPicker};
 use crate::widgets::status_dropdown;
 
 /// The booking Save asks the dialogs to send: the one being edited, if any, and its checked values.

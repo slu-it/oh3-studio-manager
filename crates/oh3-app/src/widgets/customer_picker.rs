@@ -10,7 +10,7 @@ use egui::{
     Atom, Button, Frame, Id, Key, Modifiers, Popup, PopupCloseBehavior, Rect, Response, Sense, Shape, Ui, UiBuilder,
     Vec2, WidgetInfo, vec2,
 };
-use oh3_core::{Customer, CustomerId};
+use oh3_core::CustomerId;
 use rust_i18n::t;
 
 use self::list::{List, Row, Rows, moved};
@@ -18,6 +18,7 @@ use super::list_row::add_row;
 use super::search_field;
 use crate::app::directory::Directory;
 use crate::customer_rows::{BY_NAME, RowCache};
+use crate::names::shown_name;
 use crate::style::{MIN_TOUCH, keep_focus_in_view};
 
 /// Space between the search field, the list and the row below it that adds a customer.
@@ -289,23 +290,6 @@ fn paint_arrow(ui: &Ui, button: &Response, room: Rect) {
     let rect = Rect::from_center_size(room.center(), size);
     ui.painter()
         .add(Shape::rotated_triangle(rect, 0.0, visuals.fg_stroke.color));
-}
-
-/// The customer's name as a sheet shows it: marked if the customer was deleted.
-pub(crate) fn shown_name(customer: &Customer) -> String {
-    let name = customer.details.name();
-    if customer.archived {
-        t!("customer.deleted", name = name).into_owned()
-    } else {
-        name.to_owned()
-    }
-}
-
-/// The name of `customer` as a sheet or a table shows it; "unknown" when there is none or the app does not know them.
-pub(crate) fn name_of(directory: &Directory, customer: Option<CustomerId>) -> String {
-    customer
-        .and_then(|id| directory.customer(id))
-        .map_or_else(|| t!("customer.unknown").into_owned(), shown_name)
 }
 
 #[cfg(test)]

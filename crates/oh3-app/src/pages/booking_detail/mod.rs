@@ -15,8 +15,8 @@ use super::{BookingChange, PageContext, action};
 use crate::app::booking_entries::around_booking;
 use crate::app::directory::Directory;
 use crate::calendar::{self, CalendarAction, CalendarData, CalendarOutput, Scope};
+use crate::names::name_of;
 use crate::style::{MIN_DAY_VIEW, MIN_TOUCH, destructive};
-use crate::widgets::customer_picker::name_of;
 use crate::widgets::list_row::RowAction;
 use crate::widgets::status_dropdown::{self, Choice};
 

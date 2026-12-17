@@ -11,9 +11,9 @@ use rust_i18n::t;
 
 use crate::calendar::block::main_text;
 use crate::calendar::format;
+use crate::names::name_of;
 use crate::pages::{PageContext, placed_action};
 use crate::style::{HIGHLIGHT_INSET, MIN_TOUCH, keep_focus_in_view};
-use crate::widgets::customer_picker::name_of;
 use crate::widgets::list_row::{highlight, two_lines};
 
 /// Width of the list: it fits beside the sidebar in the narrowest window, 800 wide.

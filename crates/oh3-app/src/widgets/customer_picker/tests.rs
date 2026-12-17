@@ -4,6 +4,7 @@ use super::*;
 use crate::test_support::{customer, customer_id, focused_name};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
+use oh3_core::Customer;
 use rstest::rstest;
 
 /// What the picker was given and returned.

@@ -6,7 +6,7 @@ use oh3_core::{Booking, Navigation, Page};
 use crate::app::directory::Directory;
 use crate::booking_text::people;
 use crate::calendar::format;
-use crate::widgets::customer_picker::name_of;
+use crate::names::name_of;
 use crate::widgets::link;
 
 /// Space between two facts in the row.

@@ -12,7 +12,7 @@ use rust_i18n::t;
 
 use crate::app::directory::Directory;
 use crate::calendar::format;
-use crate::widgets::customer_picker::name_of;
+use crate::names::name_of;
 use crate::widgets::table::{Direction, Sort};
 
 /// A column of the bookings table.
