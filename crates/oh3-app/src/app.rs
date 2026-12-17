@@ -39,7 +39,10 @@ pub(crate) struct OH3App {
     /// `entries`, which the calendars draw: a cancelled booking's entries are only here. Whoever draws the watched
     /// booking's entries takes them from both lists by their link (`booking_entries::entries_linked_to`).
     booking_entries: Vec<CalendarEntry>,
-    /// The time ranges and the booking the views asked for.
+    /// The standalone entries of the watched customer with that customer, whose page is open; `None` until the worker has
+    /// answered and when no customer is watched. Apart from `entries`, which holds the watched ranges only.
+    customer_entries: Option<(CustomerId, Vec<CalendarEntry>)>,
+    /// The time ranges, the booking and the customer the views asked for.
     watch: Watch,
     /// The entry the sheet's pending edit replaced in the lists, for putting it back if the save fails.
     unsaved: Option<(SaveId, CalendarEntry)>,
@@ -126,6 +129,7 @@ impl OH3App {
             entries: Vec::new(),
             entries_known: false,
             booking_entries: Vec::new(),
+            customer_entries: None,
             watch: Watch::default(),
             unsaved: None,
             status_saves: Vec::new(),
@@ -188,7 +192,7 @@ impl OH3App {
     /// Asks for the entries in `watch`. A different watch than the current one is sent to the worker; a new calendar
     /// range clears the entries (none is confirmed for it yet), while another sheet day alone keeps them until the
     /// answer arrives (the calendar behind the sheet stays as it was). Another booking clears only the booking's
-    /// entries. The same watch does nothing, so views call this every frame.
+    /// entries, another customer only the customer's. The same watch does nothing, so views call this every frame.
     pub(crate) fn watch(&mut self, watch: Watch) {
         if watch != self.watch {
             if watch.calendar != self.watch.calendar {
@@ -197,6 +201,9 @@ impl OH3App {
             }
             if watch.booking != self.watch.booking {
                 self.booking_entries.clear();
+            }
+            if watch.customer != self.watch.customer {
+                self.customer_entries = None;
             }
             self.watch = watch;
             self.send(StoreCommand::Watch(watch));
@@ -376,6 +383,8 @@ mod store_events;
 
 #[cfg(test)]
 mod booking_tests;
+#[cfg(test)]
+mod customer_page_tests;
 #[cfg(test)]
 mod customer_tests;
 #[cfg(test)]

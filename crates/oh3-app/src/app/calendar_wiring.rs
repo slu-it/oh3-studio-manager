@@ -97,6 +97,10 @@ impl OH3App {
         self.watch(Watch {
             calendar: shown.map(|output| output.range).or(self.watch.calendar),
             booking: scope.and_then(Scope::booking),
+            customer: match self.navigation.page() {
+                Page::Customer(id) => Some(id),
+                _ => None,
+            },
             ..self.watch
         });
         if let Some(output) = shown

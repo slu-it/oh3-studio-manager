@@ -33,7 +33,10 @@ impl OH3App {
                         self.saved(save, result);
                     }
                 }
-                StoreEvent::Customers(customers) => self.directory.set_customers(customers),
+                StoreEvent::Customers(customers) => {
+                    self.navigation.customers_changed(&customers);
+                    self.directory.set_customers(customers);
+                }
                 StoreEvent::Bookings(bookings) => {
                     self.navigation.bookings_changed(&bookings);
                     self.directory.set_bookings(bookings);
@@ -45,7 +48,12 @@ impl OH3App {
                         self.booking_entries = entries;
                     }
                 }
-                StoreEvent::CustomerEntries(..) => {}
+                // Another customer's page was open when these were read.
+                StoreEvent::CustomerEntries(customer, entries) => {
+                    if self.watch.customer == Some(customer) {
+                        self.customer_entries = Some((customer, entries));
+                    }
+                }
                 StoreEvent::CustomerUpcoming(id, upcoming) => self.customer_upcoming = Some((id, upcoming)),
                 StoreEvent::Failed(failure) => {
                     tracing::warn!(?failure, "storage failed");
