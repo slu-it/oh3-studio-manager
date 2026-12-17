@@ -5,6 +5,7 @@ use crate::style::BODY;
 use crate::test_support::focused_name;
 use egui::accesskit::Role;
 use egui::output::OutputCommand;
+use egui_phosphor::regular::{ENVELOPE_SIMPLE, PHONE};
 use rstest::rstest;
 
 /// Anna with the notes `notes`.
@@ -45,14 +46,24 @@ fn email_and_phone_stand_under_the_title_each_with_a_copy_button(
     let (harness, _worker) = page_at(locale, SIZE, 1, people(), vec![]);
 
     let title = harness.get_by_role(Role::Heading).rect();
-    let (email, phone) = (rect(&harness, "anna@example.com"), rect(&harness, "+49 30 1234"));
+    let (email_name, phone_name) = if locale == "de" {
+        ("E-Mail", "Telefon")
+    } else {
+        ("Email", "Phone")
+    };
+    let (email, phone) = (
+        rect(&harness, &format!("{email_name} anna@example.com")),
+        rect(&harness, &format!("{phone_name} +49 30 1234")),
+    );
     let (copy_email, copy_phone) = (button(&harness, copy_email), button(&harness, copy_phone));
     // One row, as the facts of a booking: the phone after the email's button.
     assert!(title.bottom() <= email.top(), "{title:?} {email:?}");
-    assert!(copy_email.right() < phone.left(), "{copy_email:?} {phone:?}");
+    // The second fact starts with its icon.
+    let phone_icon = painted(&harness, PHONE).0;
+    assert!(copy_email.right() < phone_icon.left(), "{copy_email:?} {phone_icon:?}");
     assert!(
-        (phone.left() - copy_email.right() - 24.0).abs() < 1.5,
-        "a gap of 24 between the facts: {copy_email:?} {phone:?}"
+        (phone_icon.left() - copy_email.right() - 24.0).abs() < 1.5,
+        "a gap of 24 between the facts: {copy_email:?} {phone_icon:?}"
     );
     assert!((email.center().y - phone.center().y).abs() < 1.0, "{email:?} {phone:?}");
     for (text, copy) in [(email, copy_email), (phone, copy_phone)] {
@@ -138,7 +149,7 @@ fn a_short_note_is_as_tall_as_its_lines() {
     let (harness, _worker) = page_at("de", SIZE, 1, with_notes("Nebelmaschine\nund Torte"), vec![]);
 
     let note = rect(&harness, "Nebelmaschine\nund Torte");
-    assert!(note.top() >= rect(&harness, "+49 30 1234").bottom(), "{note:?}");
+    assert!(note.top() >= rect(&harness, "Telefon +49 30 1234").bottom(), "{note:?}");
     assert!((2.0 * BODY..3.0 * BODY).contains(&note.height()), "{note:?}");
     // What follows the note is as far down as its two lines make it, not as the five lines of the tallest note.
     let tab = |harness: &Harness<'static, OH3App>| {
@@ -194,7 +205,7 @@ fn a_long_email_is_cut_before_its_copy_button_which_stays_in_the_page() {
     people[0] = customer(1, "Anna Weber", &email, "+49 30 1234");
     let (harness, _worker) = page_at("de", SMALL, 1, people, vec![]);
 
-    let text = rect(&harness, &email);
+    let text = rect(&harness, &format!("E-Mail {email}"));
     let copy = button(&harness, "E-Mail kopieren");
     assert!(text.right() <= copy.left(), "{text:?} {copy:?}");
     assert!(
@@ -218,8 +229,14 @@ fn a_fact_that_does_not_fit_beside_the_other_goes_to_the_next_row_with_its_butto
     people[0] = customer(1, "Anna Weber", &email, "+49 30 1234");
     let (harness, _worker) = page_at("de", SMALL, 1, people, vec![]);
 
-    let (text, copy) = (rect(&harness, &email), button(&harness, "E-Mail kopieren"));
-    let (phone, copy_phone) = (rect(&harness, "+49 30 1234"), button(&harness, "Telefon kopieren"));
+    let (text, copy) = (
+        rect(&harness, &format!("E-Mail {email}")),
+        button(&harness, "E-Mail kopieren"),
+    );
+    let (phone, copy_phone) = (
+        rect(&harness, "Telefon +49 30 1234"),
+        button(&harness, "Telefon kopieren"),
+    );
     assert!(
         text.bottom() <= phone.top(),
         "the phone is on the next row: {text:?} {phone:?}"
@@ -230,4 +247,42 @@ fn a_fact_that_does_not_fit_beside_the_other_goes_to_the_next_row_with_its_butto
     );
     assert!(copy_phone.left() - phone.right() < 20.0, "{phone:?} {copy_phone:?}");
     assert!((text.center().y - copy.center().y).abs() < 1.0, "{text:?} {copy:?}");
+}
+
+/// Where the text `text` was painted in the last frame, and its colour.
+fn painted(harness: &Harness<'static, OH3App>, text: &str) -> (Rect, egui::Color32) {
+    let found: Vec<_> = crate::test_support::shapes(harness)
+        .into_iter()
+        .filter_map(|shape| match shape {
+            egui::Shape::Text(shape) if shape.galley.text() == text => Some((
+                shape.galley.rect.translate(shape.pos.to_vec2()),
+                // `layout_no_wrap` puts the colour into the layout job; `painter.galley` passes it only as the fallback.
+                match shape.galley.job.sections[0].format.color {
+                    egui::Color32::PLACEHOLDER => shape.fallback_color,
+                    color => color,
+                },
+            )),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(found.len(), 1, "{text:?} painted {found:?}");
+    found[0]
+}
+
+#[rstest]
+#[case::the_email(ENVELOPE_SIMPLE, "E-Mail anna@example.com")]
+#[case::the_phone(PHONE, "Telefon +49 30 1234")]
+fn each_fact_has_its_icon_in_the_weak_colour_before_its_value_in_the_same_row(#[case] icon: &str, #[case] label: &str) {
+    let (harness, _worker) = anna();
+
+    let (glyph, color) = painted(&harness, icon);
+    let value = rect(&harness, label);
+    assert!(glyph.right() <= value.left(), "{glyph:?} {value:?}");
+    assert!(value.left() - glyph.right() < 20.0, "{glyph:?} {value:?}");
+    assert!((glyph.center().y - value.center().y).abs() < 2.0, "{glyph:?} {value:?}");
+    assert_eq!(color, harness.ctx.global_style().visuals.weak_text_color());
+    assert!(
+        harness.query_by_label_contains(icon).is_none(),
+        "a screen reader would read the icon"
+    );
 }
