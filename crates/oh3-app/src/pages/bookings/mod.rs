@@ -229,6 +229,8 @@ pub(crate) fn show(ui: &mut egui::Ui, cx: &mut PageContext<'_>) {
         dialogs.open_new_booking(today);
     }
     let BookingsState { listing, sort, cache } = state;
+    // A click beside the open status filter closes it and is none on the table under it. Read before that closes the list.
+    let list_open = egui::Popup::is_any_open(ui.ctx());
     controls(ui, listing, sort);
     ui.add_space(ui.spacing().item_spacing.y);
     search_field::show(
@@ -259,6 +261,9 @@ pub(crate) fn show(ui: &mut egui::Ui, cx: &mut PageContext<'_>) {
         |row, column| cell(booking(row), column, directory, studios),
         |row| labels(booking(row), directory),
     );
+    if list_open {
+        return;
+    }
     if let Some(next) = outcome.sort {
         *sort = next;
     }

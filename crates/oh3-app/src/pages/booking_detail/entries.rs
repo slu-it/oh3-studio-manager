@@ -21,8 +21,10 @@ use crate::studio_colors;
 use crate::style::{CALENDAR_DOT, FILTER_CHIP_GAP, FILTER_CHIP_PADDING, MIN_TOUCH, keep_focus_in_view};
 
 /// What the user asked for that the page does.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub(super) enum Asked {
+    /// The sheet of this entry of the booking.
+    Entry(Box<CalendarEntry>),
     /// A new entry of the booking.
     NewEntry,
     /// The booking's day in the Overview.
@@ -30,7 +32,7 @@ pub(super) enum Asked {
 }
 
 /// Draws the entries of the booking in `summary`, by start, in a row that wraps, or that there are none, and the buttons
-/// after them. A click on an entry opens its sheet.
+/// after them. Returns what the user asked for, if anything.
 pub(super) fn show(ui: &mut Ui, cx: &mut PageContext<'_>, summary: &BookingSummary) -> Option<Asked> {
     let day = summary.booking.day;
     let mut own = entries_linked_to(summary.booking.id, cx.entries, cx.booking_entries);
@@ -42,7 +44,7 @@ pub(super) fn show(ui: &mut Ui, cx: &mut PageContext<'_>, summary: &BookingSumma
     ui.horizontal_wrapped(|ui| {
         for entry in &own {
             if chip(ui, row, &Chip::new(entry, day, cx)).clicked() {
-                cx.dialogs.open_edit_entry(entry);
+                asked = Some(Asked::Entry(Box::new((*entry).clone())));
             }
         }
         // The list of bookings may know of entries that are still to come.

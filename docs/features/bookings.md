@@ -16,7 +16,8 @@ customer was deleted.
   lists move on at midnight.
 - **Status filter** (`widgets/status_dropdown.rs`): "Alle Status"/"All statuses", then Requested, Confirmed, Paid, Done,
   Cancelled, each with its icon (`booking_status.rs`: Angefragt question mark, Bestätigt check, Bezahlt euro,
-  Abgeschlossen chequered flag, Storniert prohibition sign).
+  Abgeschlossen chequered flag, Storniert prohibition sign). A click beside the open list closes it and is none on the table
+  under it (`Popup::is_any_open`, read before the list closes, as in `calendar::show`).
 - **Search:** the shared search field (`pages/table_page.rs` has the "new" button and the keys both table pages use),
   every word must be contained in the customer's name (also a deleted customer's), the title or the note, ignoring
   case (`oh3_core::matches`). Empty results: "Keine Treffer"/"No matches" with a search text or a status;
@@ -46,7 +47,8 @@ Opened by a click on a row of the table and by "Zur Buchung"/"Open booking" in a
   deleted), the table opens by itself.
 - **Header:** the booking's title, else its customer's name; beside it the status as a dropdown; "Bearbeiten"/"Edit" (the
   sheet below) and "Löschen"/"Delete" (the same question as the table's bin). A page less than 724 pt wide has no room for
-  all in a row: Edit and Delete are in the row of the way back then.
+  all in a row: Edit and Delete are in the row of the way back then. A click beside an open list (the status, "Termin
+  zuordnen") closes it and is none on what lies under it: the customer, the entries, the buttons after them, the day view.
 - **Another status is saved at once** (`SaveBooking` with nothing else changed, `app/booking_changes.rs`) and shown at once,
   here, in the table and in the calendars (`Directory::set_status`). If the save fails, the banner says so and the status is
   the old one again, also when no list follows. Of two quick changes the last one shows until it is answered, whatever
@@ -63,7 +65,7 @@ Opened by a click on a row of the table and by "Zur Buchung"/"Open booking" in a
   - **"Termin zuordnen"/"Link entry"** opens a list of the entries of the day that are in no booking (those that begin on it), by start:
     "10:00–12:00 Studio 1: Shooting" (the title, else the customer). If such an entry is for another customer, who is replaced
     by the booking's, "bisher Meier"/"so far Meier" stands under it. A click sends `LinkEntry` and closes the list, as Escape
-    and a click beside it do (which is no click on the day view under it). None: "Keine freien Termine an diesem
+    and a click beside it do. None: "Keine freien Termine an diesem
     Tag"/"No unassigned entries on this day"; while the day's entries are not known, the list says that instead.
   - **"Im Kalender zeigen"/"Show in calendar"** opens the Overview in the Day mode on the booking's date; the mode stays, as if
     the user had picked it.

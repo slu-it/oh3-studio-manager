@@ -28,6 +28,53 @@ fn the_status_filter_keeps_one_status_and_all_statuses_takes_it_off() {
     assert_eq!(rows(&harness), [ALT, PORTRAETS, HOCHZEIT, ANGEFRAGT, WEIHNACHT]);
 }
 
+/// In the row of the first booking, between the open list and the row's icons.
+fn in_the_first_row(harness: &Harness<'static, OH3App>) -> egui::Pos2 {
+    content_buttons(harness, HOCHZEIT)[0].rect().lerp_inside(vec2(0.8, 0.5))
+}
+
+fn on_its_trash(harness: &Harness<'static, OH3App>) -> egui::Pos2 {
+    let trash = "Buchung von Anna Weber am Mittwoch, 16. Dezember 2026 löschen";
+    content_buttons(harness, trash)[0].rect().center()
+}
+
+fn on_a_title(harness: &Harness<'static, OH3App>) -> egui::Pos2 {
+    content_buttons(harness, "Termine")[0].rect().center()
+}
+
+/// What a click in the table can do: open a page, open a dialog, sort.
+fn outcome(harness: &mut Harness<'static, OH3App>) -> (String, bool, Vec<String>) {
+    let dialog = harness.state_mut().dialogs_mut().is_open();
+    (heading(harness), dialog, rows(harness))
+}
+
+#[rstest::rstest]
+#[case::a_row(in_the_first_row)]
+#[case::a_rows_icon(on_its_trash)]
+#[case::a_title(on_a_title)]
+fn a_click_beside_the_open_status_filter_closes_it_and_is_none_on_the_table(
+    #[case] place: fn(&Harness<'static, OH3App>) -> egui::Pos2,
+) {
+    let (mut harness, _worker) = page();
+    let at = place(&harness);
+    let before = outcome(&mut harness);
+    harness.get_by_role_and_label(Role::ComboBox, "Alle Status").click();
+    harness.run();
+    let list = harness.get_by_role_and_label(Role::Button, "Storniert").rect();
+    assert!(list.right() < at.x, "setup: {list:?} covers {at:?}");
+
+    crate::test_support::drag(&mut harness, at, at);
+    assert!(
+        harness.query_by_role_and_label(Role::Button, "Storniert").is_none(),
+        "the list is still open"
+    );
+    assert_eq!(outcome(&mut harness), before);
+
+    // The next one is.
+    crate::test_support::drag(&mut harness, at, at);
+    assert_ne!(outcome(&mut harness), before);
+}
+
 #[test]
 fn the_period_the_status_and_the_search_combine() {
     let (mut harness, _worker) = page();

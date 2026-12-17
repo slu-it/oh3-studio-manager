@@ -337,6 +337,38 @@ fn a_click_beside_the_open_dropdown_only_closes_it() {
     assert!(!harness.state_mut().dialogs_mut().is_open(), "a sheet opened");
 }
 
+/// The list opens over the facts and the entries, beside which it leaves room. It stands further right beside a longer `title`.
+#[rstest]
+#[case::the_customer("Anna Weber", "Hochzeit")]
+#[case::an_entry("09:00–10:00 A", "Hochzeit")]
+#[case::a_new_entry("Neuer Termin", "Hochzeit im Garten hinter dem Haus")]
+#[case::the_calendar("Im Kalender zeigen", "Hochzeit")]
+fn a_click_beside_the_open_dropdown_is_none_on_what_is_under_the_header(#[case] label: &str, #[case] title: &str) {
+    let booking = booked(1, 1, FRIDAY, Confirmed, title, "");
+    let (mut harness, _worker) = showing(booking, vec![], vec![own(entry(1, 1, "09:00", "10:00", "", None))]);
+    let node = |harness: &Harness<'static, OH3App>| harness.query_by_label(label).map(|node| node.rect().center());
+    let at = node(&harness).unwrap();
+    harness.get_by_role(Role::ComboBox).click();
+    harness.run();
+    let list = button(&harness, "Storniert");
+    assert!(
+        !list.expand(20.0).x_range().contains(at.x),
+        "setup: {list:?} covers {at:?}"
+    );
+    let shown = |harness: &mut Harness<'static, OH3App>| {
+        let dialog = harness.state_mut().dialogs_mut().is_open();
+        (heading(harness), dialog)
+    };
+
+    crate::test_support::drag(&mut harness, at, at);
+    assert!(harness.query_by_role_and_label(Role::Button, "Storniert").is_none());
+    assert_eq!(shown(&mut harness), (title.to_owned(), false));
+
+    // The next one is.
+    crate::test_support::drag(&mut harness, at, at);
+    assert_ne!(shown(&mut harness), (title.to_owned(), false));
+}
+
 #[test]
 fn edit_opens_the_bookings_sheet() {
     let (mut harness, _worker) = page(full());

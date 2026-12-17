@@ -1,7 +1,7 @@
 //! The booking's data under its title: the customer, the day and the people in a row that wraps, and the note.
 
 use egui::{Id, Label, Ui};
-use oh3_core::{Booking, Navigation, Page};
+use oh3_core::{Booking, CustomerId};
 
 use crate::app::directory::Directory;
 use crate::booking_text::people;
@@ -14,16 +14,17 @@ const GAP: f32 = 24.0;
 /// How many lines of the note show; the others scroll.
 const NOTE_LINES: f32 = 3.0;
 
-/// Draws the facts of `booking`. A click on the customer opens their page; a deleted one, and
-/// one the app does not know yet, is plain text.
-pub(super) fn show(ui: &mut Ui, booking: &Booking, directory: &Directory, navigation: &mut Navigation) {
+/// Draws the facts of `booking`. Returns the customer when they were clicked; a deleted one, and one the app does not know
+/// yet, is plain text.
+pub(super) fn show(ui: &mut Ui, booking: &Booking, directory: &Directory) -> Option<CustomerId> {
+    let mut clicked = None;
     ui.horizontal_wrapped(|ui| {
         ui.spacing_mut().item_spacing.x = GAP;
         let name = name_of(directory, Some(booking.customer));
         match directory.customer(booking.customer) {
             Some(customer) if !customer.archived => {
                 if link::show(ui, &name).clicked() {
-                    navigation.go(Page::Customer(customer.id));
+                    clicked = Some(customer.id);
                 }
             }
             _ => {
@@ -38,4 +39,5 @@ pub(super) fn show(ui: &mut Ui, booking: &Booking, directory: &Directory, naviga
     });
     let id = Id::unique(("booking note", booking.id));
     super::super::note::show(ui, id, booking.details.note(), NOTE_LINES);
+    clicked
 }

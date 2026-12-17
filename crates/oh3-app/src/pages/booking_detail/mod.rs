@@ -31,7 +31,8 @@ pub(crate) fn show(ui: &mut Ui, cx: &mut PageContext<'_>, id: BookingId) {
         return;
     };
     let booking = &summary.booking;
-    // A click beside an open list closes it and is none on the day view under it. Read before that closes the list.
+    // A click beside an open list closes it and is none on what lies under it: the facts, the entries and the day view. Read
+    // before that closes the list.
     let list_open = Popup::is_any_open(ui.ctx());
     let room = ui.available_height();
     // A solid scroll bar takes its own room right of the page; egui's default floating one lies over the day view's.
@@ -41,20 +42,25 @@ pub(crate) fn show(ui: &mut Ui, cx: &mut PageContext<'_>, id: BookingId) {
         ui.spacing_mut().scroll = floating;
         let top = ui.cursor().top();
         header(ui, cx, summary);
-        facts::show(ui, booking, directory, cx.navigation);
+        let customer = facts::show(ui, booking, directory);
         let asked = entries::show(ui, cx, summary);
         let left = room - (ui.cursor().top() - top);
         let mut shown = day_view(ui, cx, booking, left);
         if list_open {
             shown.action = None;
-        }
-        match asked {
-            Some(Asked::NewEntry) => shown.action = Some(CalendarAction::NewEntry),
-            Some(Asked::Calendar) => {
-                cx.calendars.overview.show_day(booking.day);
-                cx.navigation.go(Page::Overview);
+        } else {
+            if let Some(customer) = customer {
+                cx.navigation.go(Page::Customer(customer));
             }
-            None => {}
+            match asked {
+                Some(Asked::NewEntry) => shown.action = Some(CalendarAction::NewEntry),
+                Some(Asked::Calendar) => {
+                    cx.calendars.overview.show_day(booking.day);
+                    cx.navigation.go(Page::Overview);
+                }
+                Some(Asked::Entry(entry)) => cx.dialogs.open_edit_entry(&entry),
+                None => {}
+            }
         }
         cx.calendar_output = Some(shown);
     });
