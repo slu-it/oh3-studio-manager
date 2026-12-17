@@ -135,9 +135,9 @@ pub(super) fn warning_box(ui: &mut Ui, title: &str, lines: &[String]) {
 pub(super) fn field_error(error: FieldError) -> String {
     match error {
         FieldError::TooLong { max } => t!("entry.error_too_long", max = max),
-        FieldError::InvalidPhone => t!("entry.error_phone"),
-        FieldError::InvalidEmail => t!("entry.error_email"),
-        FieldError::InvalidPeople => t!("entry.error_people"),
+        FieldError::InvalidPhone => t!("customer.error_phone"),
+        FieldError::InvalidEmail => t!("customer.error_email"),
+        FieldError::InvalidPeople => t!("booking.error_people"),
     }
     .into_owned()
 }

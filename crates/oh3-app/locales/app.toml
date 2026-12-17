@@ -112,16 +112,11 @@ booking_open = { de = "Zur Buchung", en = "Open booking" }
 booking_open_hint = { de = "Erst speichern oder abbrechen", en = "Save or cancel first" }
 # Under the date while the entry is part of a booking.
 date_fixed = { de = "Der Tag gehört zur Buchung. Er lässt sich dort ändern.", en = "The day belongs to the booking. Change it there." }
-people_one = { de = "1 Person", en = "1 person" }
-people_many = { de = "%{count} Personen", en = "%{count} people" }
 # The inline errors under a field.
 error_no_studio = { de = "Bitte ein Studio wählen", en = "Please choose a studio" }
 error_end = { de = "Das Ende muss nach dem Beginn liegen", en = "The end must be after the start" }
 error_start_midnight = { de = "Beginn 24:00 ist nicht möglich", en = "A start of 24:00 is not possible" }
 error_too_long = { de = "Höchstens %{max} Zeichen", en = "At most %{max} characters" }
-error_phone = { de = "Nur Ziffern, Leerzeichen und + - / ( )", en = "Only digits, spaces and + - / ( )" }
-error_email = { de = "Bitte eine E-Mail-Adresse wie name@beispiel.de eingeben", en = "Please enter an email address like name@example.com" }
-error_people = { de = "Eine ganze Zahl von 1 bis 999", en = "A whole number from 1 to 999" }
 # Above the buttons while the worker has not yet answered a save for half a second.
 saving = { de = "Wird gespeichert …", en = "Saving …" }
 # Above the buttons when the save failed; the technical text follows below it.
@@ -149,6 +144,9 @@ new_title = { de = "Neuer Kunde", en = "New customer" }
 edit_title = { de = "Kunde bearbeiten", en = "Edit customer" }
 notes = { de = "Notizen", en = "Notes" }
 error_name = { de = "Bitte einen Namen eingeben", en = "Please enter a name" }
+# Under the phone and the email when they do not look like one.
+error_phone = { de = "Nur Ziffern, Leerzeichen und + - / ( )", en = "Only digits, spaces and + - / ( )" }
+error_email = { de = "Bitte eine E-Mail-Adresse wie name@beispiel.de eingeben", en = "Please enter an email address like name@example.com" }
 # Under the email field when another customer has the address; %{name} is that customer.
 email_taken = { de = "Diese E-Mail-Adresse hat schon %{name}", en = "%{name} already has this email address" }
 # The warning above the buttons while other customers share the name or the phone number.
@@ -203,6 +201,9 @@ status_title = { de = "Status", en = "Status" }
 date = { de = "Datum", en = "Date" }
 title = { de = "Titel", en = "Title" }
 people = { de = "Personen", en = "People" }
+# How many come, as the entry's sheet and the booking's page write it.
+people_one = { de = "1 Person", en = "1 person" }
+people_many = { de = "%{count} Personen", en = "%{count} people" }
 entries = { de = "Termine", en = "Entries" }
 no_entries = { de = "Noch keine Termine", en = "No entries yet" }
 # On the booking's page, after its entries.
@@ -229,6 +230,8 @@ note = { de = "Notiz", en = "Note" }
 save_failed = { de = "Die Buchung konnte nicht gespeichert werden.", en = "The booking could not be saved." }
 # Under the customer: nobody was picked yet.
 error_customer = { de = "Bitte einen Kunden wählen", en = "Please choose a customer" }
+# Under the number of people.
+error_people = { de = "Eine ganze Zahl von 1 bis 999", en = "A whole number from 1 to 999" }
 # Under the date of a booking whose day changed: its entries move with it.
 moves_one = { de = "Der Termin der Buchung zieht mit um.", en = "The booking's entry moves along." }
 moves_many = { de = "Die %{count} Termine der Buchung ziehen mit um.", en = "The booking's %{count} entries move along." }
