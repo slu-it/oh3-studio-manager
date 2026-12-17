@@ -3,7 +3,7 @@
 use egui::accesskit::Role;
 use egui::{Id, Sense, TextStyle, TextWrapMode, Ui, WidgetInfo, WidgetText, pos2, vec2};
 
-use crate::style::{CARD_CORNER, MIN_TOUCH};
+use crate::style::{CARD_CORNER, MIN_TOUCH, keep_focus_in_view};
 
 /// Narrowest a segment gets, so short labels do not make a cramped control.
 const MIN_SEGMENT_WIDTH: f32 = 120.0;
@@ -74,6 +74,7 @@ fn show_with_width<T: Copy + PartialEq>(
         let is_selected = value == selected;
         let response = ui.interact(rect, segment_id(id, index), Sense::click());
         response.widget_info(|| WidgetInfo::selected(Role::Button, ui.is_enabled(), is_selected, label));
+        keep_focus_in_view(&response);
         if ui.is_rect_visible(rect) {
             let visuals = ui.style().interact_selectable(&response, is_selected);
             if is_filled(is_selected, response.hovered(), response.has_focus()) {

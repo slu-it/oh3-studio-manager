@@ -2,6 +2,9 @@
 
 use super::*;
 use crate::test_support::focused_name;
+use egui::Key;
+use oh3_storage::Upcoming;
+use rstest::rstest;
 
 /// `count` bookings of customer `customer`, numbered from `first`, on consecutive days from 2020, titled "Titel n".
 fn many(customer: u128, first: u128, count: u128) -> Vec<BookingSummary> {
@@ -85,6 +88,116 @@ fn a_row_keeps_the_focus_when_bookings_come_before_it() {
     assert!(focused_name(&harness).is_some_and(|name| name.contains("Titel 2,")));
 }
 
+#[test]
+fn tab_reaches_every_control_of_the_page_in_the_smallest_window_and_keeps_it_in_view() {
+    let (mut harness, worker) = page_at("de", SMALL, 1, people(), many(1, 1, 6));
+    worker.emit(StoreEvent::CustomerEntries(customer_id(1), vec![]));
+    harness.run();
+    // The page: right of the sidebar, inside the margins around it and the harness's.
+    let view = Rect::from_min_max(egui::pos2(312.0, 28.0), egui::pos2(SMALL.x - 32.0, SMALL.y - 28.0)).expand(1.0);
+
+    let mut seen = Vec::new();
+    for _ in 0..60 {
+        harness.key_press(Key::Tab);
+        // The page and the table move to it over some frames.
+        harness.run_steps(40);
+        // The method path clippy suggests is not general enough over the node's lifetime and does not compile.
+        #[allow(clippy::redundant_closure_for_method_calls)]
+        let node = harness.query_by(|node| node.is_focused());
+        let Some(node) = node else { continue };
+        let name = node.accesskit_node().label().unwrap_or_default();
+        let rect = node.rect();
+        if rect.right() > 290.0 {
+            let shown = rect.intersect(view);
+            assert!(
+                shown.height() >= rect.height().min(44.0) - 1.0 && shown.width() >= 44.0,
+                "{name} is not in view: {rect:?} {view:?}"
+            );
+        }
+        seen.push(name);
+    }
+    for name in [
+        "Löschen",
+        "Bearbeiten",
+        "Neue Buchung",
+        "E-Mail kopieren",
+        "Telefon kopieren",
+        "Buchungen (6)",
+        "Termine (0)",
+    ] {
+        assert!(seen.iter().any(|seen| seen == name), "{name} not reached: {seen:?}");
+    }
+    // Every row is reached; each is found by the date in its name.
+    for day in 1..=6 {
+        let name = format!(" {day}.1.2020");
+        assert!(
+            seen.iter().any(|seen| seen.contains(&name)),
+            "{name} not reached: {seen:?}"
+        );
+    }
+}
+
+#[test]
+fn tab_brings_the_segments_into_view_on_a_page_whose_facts_fill_the_window() {
+    let raw = oh3_core::RawCustomer {
+        name: "Veranstaltungsgesellschaft für Hochzeiten und andere große Feste am See mbH".to_owned(),
+        email: format!("{}@example.com", "lange.adresse".repeat(3)),
+        phone: "+49 30 1234".to_owned(),
+        notes: "1\n2\n3\n4\n5".to_owned(),
+    };
+    let mut people = people();
+    people[0].details = oh3_core::CustomerDetails::parse(&raw).unwrap();
+    let (mut harness, _worker) = page_at("de", SMALL, 1, people, many(1, 1, 6));
+    let view = 28.0..=SMALL.y - 28.0;
+    assert!(
+        button(&harness, "Buchungen (6)").bottom() > *view.end(),
+        "setup: in view already"
+    );
+    harness.get_by_role_and_label(Role::Button, "Telefon kopieren").focus();
+    harness.run_steps(40);
+
+    harness.key_press(Key::Tab);
+    harness.run_steps(40);
+
+    assert_eq!(focused_name(&harness).as_deref(), Some("Buchungen (6)"));
+    let segment = button(&harness, "Buchungen (6)");
+    assert!(
+        view.contains(&segment.top()) && view.contains(&segment.bottom()),
+        "{segment:?} {view:?}"
+    );
+}
+
+#[test]
+fn the_page_stays_where_the_wheel_put_it_while_a_row_keeps_the_focus() {
+    let notes = (1..=5).map(|n| format!("Zeile {n}")).collect::<Vec<_>>().join("\n");
+    let (mut harness, worker) = page_at("de", SMALL, 1, super::facts::with_notes(&notes), many(1, 1, 6));
+    worker.emit(StoreEvent::CustomerEntries(customer_id(1), vec![]));
+    harness.run();
+    let top = rect(&harness, "Anna Weber").top();
+    for _ in 0..40 {
+        harness.key_press(Key::Tab);
+        harness.run_steps(40);
+        if focused_name(&harness).is_some_and(|name| name.contains(" 1.1.2020")) {
+            break;
+        }
+    }
+    assert!(
+        focused_name(&harness).is_some_and(|name| name.contains(" 1.1.2020")),
+        "setup: the last row has the focus"
+    );
+    let scrolled = rect(&harness, "Anna Weber").top();
+    assert!(
+        scrolled < top - 20.0,
+        "setup: the page followed the focus: {top} to {scrolled}"
+    );
+
+    // Over the facts, not over the table, whose own area would take the wheel.
+    wheel(&mut harness, egui::pos2(700.0, 60.0), -30.0);
+
+    let moved = rect(&harness, "Anna Weber").top() - scrolled;
+    assert!((moved - 30.0).abs() < 2.0, "the page moved by {moved}, not by 30");
+}
+
 /// The place of the page's heading.
 fn heading_rect(harness: &Harness<'static, OH3App>) -> Rect {
     harness.get_by_role(Role::Heading).rect()
@@ -125,4 +238,88 @@ fn in_the_smallest_window_three_bookings_are_whole_at_the_pages_end_and_nothing_
     }
     wheel(&mut harness, before[1].center(), 100.0);
     assert_eq!(rows(&harness), before, "the rows scrolled");
+}
+
+#[rstest]
+#[case::the_bookings(false)]
+#[case::the_entries(true)]
+fn tab_from_the_last_visible_row_brings_the_next_one_into_view_on_a_page_scrolled_to_its_top(#[case] entries: bool) {
+    let notes = super::facts::with_notes("1\n2\n3\n4\n5");
+    let (mut harness, worker) = page_at("de", SMALL, 1, notes, many(1, 1, 20));
+    let of_day = |n: u32| {
+        let day = date(2020, 1, 1) + jiff::Span::new().days(n - 1);
+        super::tables::entry(n.into(), day, ("10:00", "11:00"), 1, "Probe", None)
+    };
+    worker.emit(StoreEvent::CustomerEntries(
+        customer_id(1),
+        (1..=20).map(of_day).collect(),
+    ));
+    harness.run();
+    // Three rows show, the newest first: 20, 19 and 18 January 2020. The last control of the third one is its trash, where
+    // it has one.
+    let (segment, last) = if entries {
+        click(&mut harness, "Termine (20)");
+        ("Termine (20)", "Sa., 18.1.2020")
+    } else {
+        (
+            "Buchungen (20)",
+            "Buchung von Anna Weber am Samstag, 18. Januar 2020 löschen",
+        )
+    };
+    let first = heading_rect(&harness);
+    wheel(&mut harness, first.center(), 2000.0);
+    harness.get_by_label_contains(last).focus();
+    harness.run_steps(40);
+    assert!(
+        focused_name(&harness).is_some_and(|name| name.contains(last)),
+        "setup: {:?}",
+        focused_name(&harness)
+    );
+    wheel(&mut harness, egui::pos2(700.0, 60.0), -2000.0);
+    assert_eq!(heading_rect(&harness), first, "setup: not at the top");
+
+    harness.key_press(Key::Tab);
+    harness.run_steps(40);
+
+    let name = focused_name(&harness).unwrap_or_default();
+    assert!(name.contains("Fr., 17.1.2020"), "{name}");
+    let row = harness.get_by_label(&name).rect();
+    let view = button(&harness, segment).bottom()..=SMALL.y - 28.0;
+    assert!(
+        view.contains(&row.top()) && view.contains(&(row.bottom() - 0.1)),
+        "{row:?} {view:?}"
+    );
+}
+
+#[rstest]
+// Without notes the table begins so far up that the dialog's buttons lie over it.
+#[case::the_edit_sheet("Bearbeiten", "1\n2\n3\n4\n5")]
+#[case::the_delete_dialog("Löschen", "")]
+fn the_page_behind_a_sheet_stays_in_place_while_tab_moves_the_focus_in_it(#[case] opens: &str, #[case] notes: &str) {
+    let notes = super::facts::with_notes(notes);
+    let (mut harness, worker) = page_at("de", SMALL, 1, notes, many(1, 1, 20));
+    let first = heading_rect(&harness);
+    click(&mut harness, opens);
+    // The check the dialog waits for; its Delete button is enabled then.
+    let nothing = Upcoming {
+        bookings: 0,
+        entries: 0,
+    };
+    worker.emit(StoreEvent::CustomerUpcoming(customer_id(1), nothing));
+    harness.run();
+    let table = button(&harness, "Buchungen (20)").top();
+
+    let mut over_the_table = 0;
+    for _ in 0..8 {
+        harness.key_press(Key::Tab);
+        harness.run_steps(40);
+        // The method path clippy suggests is not general enough over the node's lifetime and does not compile.
+        #[allow(clippy::redundant_closure_for_method_calls)]
+        let focused = harness.query_by(|node| node.is_focused()).map(|node| node.rect());
+        over_the_table += i32::from(focused.is_some_and(|rect| rect.center().y > table));
+        assert_eq!(heading_rect(&harness), first, "{:?}", focused_name(&harness));
+    }
+    assert!(over_the_table > 0, "setup: no control lies over the table");
+    click(&mut harness, "Abbrechen");
+    assert_eq!(heading_rect(&harness), first);
 }

@@ -55,7 +55,7 @@ pub(super) fn show(ui: &mut Ui, cx: &mut PageContext<'_>, customer: &Customer, r
         .filter(|(whose, _)| *whose == customer.id)
         .map(|(_, entries)| entries);
     let mut segment = state.segment;
-    ui.scope_builder(UiBuilder::new().max_rect(rect), |ui| {
+    let shown = ui.scope_builder(UiBuilder::new().max_rect(rect), |ui| {
         let id = Id::unique(("customer segments", customer.id));
         ui.scope_builder(UiBuilder::new().scope_id(id), |ui| {
             let bookings_label = t!("customer.tab_bookings", count = rows.len()).into_owned();
@@ -72,19 +72,25 @@ pub(super) fn show(ui: &mut Ui, cx: &mut PageContext<'_>, customer: &Customer, r
         ui.scope_builder(UiBuilder::new().max_rect(body), |ui| match segment {
             Segment::Bookings => bookings_table(ui, cx, &listing, &rows, bookings),
             Segment::Entries => entries_table(ui, cx, customer, entries),
-        });
+        })
+        .inner
     });
     cx.customer_page.segment = segment;
+    // The table brings what gets the focus into its own view and keeps the request for itself: the page, which may be
+    // scrolled so that part of the table is out of its view, gets none.
+    if shown.inner {
+        ui.scroll_to_rect(rect, None);
+    }
 }
 
-/// The table of the bookings at `rows` (places in `bookings`).
+/// The table of the bookings at `rows` (places in `bookings`). Returns whether it gained the focus.
 fn bookings_table(
     ui: &mut Ui,
     cx: &mut PageContext<'_>,
     listing: &Listing,
     rows: &[usize],
     bookings: &[BookingSummary],
-) {
+) -> bool {
     let (directory, studios, today) = (cx.directory, cx.studios, local(cx.now).0);
     let sort = cx.customer_page.sort;
     let booking = |row: usize| -> &BookingSummary { &bookings[rows[row]] };
@@ -114,6 +120,7 @@ fn bookings_table(
         Some((row, RowAction::Edit)) => cx.dialogs.open_edit_booking(booking(row), today, directory),
         Some((row, RowAction::Delete)) => cx.dialogs.ask_delete_booking(booking(row), directory),
     }
+    outcome.gained_focus
 }
 
 /// The entries' columns: date, time, studio, type and title.
@@ -190,8 +197,13 @@ fn entry_cell(entry: &CalendarEntry, column: EntryColumn, cx: &PageContext<'_>) 
 }
 
 /// The table of the customer's standalone entries, newest first; `None` while they are not known. A click opens the
-/// Overview's day of the entry with its sheet.
-fn entries_table(ui: &mut Ui, cx: &mut PageContext<'_>, customer: &Customer, entries: Option<&[CalendarEntry]>) {
+/// Overview's day of the entry with its sheet. Returns whether the table gained the focus.
+fn entries_table(
+    ui: &mut Ui,
+    cx: &mut PageContext<'_>,
+    customer: &Customer,
+    entries: Option<&[CalendarEntry]>,
+) -> bool {
     // The worker sends them by start; the newest is first here.
     let newest_first: Vec<&CalendarEntry> = entries.unwrap_or_default().iter().rev().collect();
     let columns = entry_columns(ui.ctx());
@@ -225,4 +237,5 @@ fn entries_table(ui: &mut Ui, cx: &mut PageContext<'_>, customer: &Customer, ent
         cx.navigation.go(Page::Overview);
         cx.dialogs.open_edit_entry(entry);
     }
+    outcome.gained_focus
 }

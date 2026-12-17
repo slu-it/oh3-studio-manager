@@ -61,7 +61,10 @@ struct State {
     away: bool,
     /// Where the table was drawn.
     area: Rect,
+    /// What the table reported but for the focus.
     outcomes: Vec<Outcome<char>>,
+    /// In how many frames the table reported that it gained the focus.
+    gained_focus: usize,
     /// The rows `cell` was asked for in the last frame.
     asked: RefCell<Vec<usize>>,
     /// The rows `key` was asked for in the last frame.
@@ -89,6 +92,7 @@ impl Default for State {
             away: false,
             area: Rect::NOTHING,
             outcomes: Vec::new(),
+            gained_focus: 0,
             asked: RefCell::default(),
             asked_keys: RefCell::default(),
             asked_labels: RefCell::default(),
@@ -170,7 +174,7 @@ fn page(ui: &mut egui::Ui, state: &mut State) {
         empty: "No people yet",
         row_actions: state.row_actions,
     };
-    let outcome = show(
+    let mut outcome = show(
         ui,
         &table,
         |row| {
@@ -187,6 +191,7 @@ fn page(ui: &mut egui::Ui, state: &mut State) {
             }
         },
     );
+    state.gained_focus += usize::from(std::mem::take(&mut outcome.gained_focus));
     if outcome != Outcome::default() {
         state.outcomes.push(outcome);
     }
@@ -340,7 +345,7 @@ fn a_click_on_a_title_reports_the_order_it_asks_for_once(#[case] width: f32) {
         harness.state().outcomes,
         [Outcome {
             sort: Some(sort),
-            action: None
+            ..Outcome::default()
         }]
     );
 }
@@ -409,8 +414,8 @@ fn a_row_is_a_button_below_the_header_up_to_its_icons_named_by_the_cells_shown(
 
 fn opened(row: usize) -> Outcome<char> {
     Outcome {
-        sort: None,
         action: Some((row, RowAction::Open)),
+        ..Outcome::default()
     }
 }
 
@@ -459,8 +464,8 @@ fn a_click_on_an_icon_at_the_right_end_of_a_row_reports_its_action_once_and_neve
     assert_eq!(
         harness.state().outcomes,
         [Outcome {
-            sort: None,
-            action: Some((1, action))
+            action: Some((1, action)),
+            ..Outcome::default()
         }]
     );
 }

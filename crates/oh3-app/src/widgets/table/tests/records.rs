@@ -34,7 +34,13 @@ fn a_press_acts_on_the_record_pressed_at_its_new_place(#[case] name: &str, #[cas
     let outcomes = press_and_change(name, vec![2, 3, 0, 1]);
 
     let action = Some((0, action));
-    assert_eq!(outcomes, [Outcome { sort: None, action }]);
+    assert_eq!(
+        outcomes,
+        [Outcome {
+            action,
+            ..Outcome::default()
+        }]
+    );
 }
 
 #[rstest]

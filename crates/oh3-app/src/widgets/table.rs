@@ -11,13 +11,13 @@ use egui::accesskit::Role;
 use egui::scroll_area::{ScrollBarVisibility, State as ScrollState};
 use egui::style::ScrollStyle;
 use egui::{
-    Color32, Id, IdSalt, Rangef, Rect, RichText, Sense, TextStyle, TextWrapMode, UiBuilder, WidgetInfo, WidgetText,
-    pos2, vec2,
+    Color32, Id, IdSalt, Rangef, Rect, Response, RichText, Sense, TextStyle, TextWrapMode, UiBuilder, WidgetInfo,
+    WidgetText, pos2, vec2,
 };
 use egui_phosphor::regular::{CARET_DOWN, CARET_UP};
 use rust_i18n::t;
 
-use super::list_row::{RowAction, TEXT_INDENT, as_f32, hashed, highlight, row_rect, separator};
+use super::list_row::{RowAction, TEXT_INDENT, as_f32, gained_focus, hashed, highlight, row_rect, separator};
 use crate::style::{
     CARD_CORNER, HIGHLIGHT_INSET, MIN_TOUCH, ROW_HEIGHT, TABLE_CARET_GAP, TABLE_CELL_PADDING, sidebar_fill,
 };
@@ -119,6 +119,9 @@ pub(crate) struct Outcome<C> {
     pub(crate) sort: Option<Sort<C>>,
     /// The index of the row clicked, and what with.
     pub(crate) action: Option<(usize, RowAction)>,
+    /// Whether a title, a row or one of its icons gained the keyboard focus. The table scrolls the row into its own view; a
+    /// page that scrolls as a whole has to bring the table into its own.
+    pub(crate) gained_focus: bool,
 }
 
 impl<C> Default for Outcome<C> {
@@ -126,6 +129,7 @@ impl<C> Default for Outcome<C> {
         Self {
             sort: None,
             action: None,
+            gained_focus: false,
         }
     }
 }
@@ -154,13 +158,17 @@ pub(crate) fn show<C: Copy + Eq + Hash + Debug, K: Hash>(
         let width = area.width() - bar;
         let shown = layout(width, table.columns, table.row_actions);
         let header = Rect::from_min_size(area.min, vec2(width, MIN_TOUCH));
+        // The titles first: Tab goes from them to the rows.
+        let (sort, title_focused) = header_row(ui, table, &shown, header);
+        let (action, row_focused) = ui
+            .scope_builder(UiBuilder::new().max_rect(body), |ui| {
+                rows(ui, table, &shown, width, key, cell, labels)
+            })
+            .inner;
         Outcome {
-            sort: header_row(ui, table, &shown, header),
-            action: ui
-                .scope_builder(UiBuilder::new().max_rect(body), |ui| {
-                    rows(ui, table, &shown, width, key, cell, labels)
-                })
-                .inner,
+            sort,
+            action,
+            gained_focus: title_focused || row_focused,
         }
     })
     .inner
@@ -176,7 +184,8 @@ fn rows_height(count: usize) -> f32 {
     ROW_HEIGHT * as_f32(count)
 }
 
-/// The rows of `table`, `width` points wide, in a scroll area filling `ui`; returns the row clicked, and what with.
+/// The rows of `table`, `width` points wide, in a scroll area filling `ui`; returns the row clicked, and what with,
+/// and whether one of them gained the focus.
 fn rows<C: Copy + Eq + Hash + Debug, K: Hash>(
     ui: &mut egui::Ui,
     table: &Table<'_, C>,
@@ -185,7 +194,7 @@ fn rows<C: Copy + Eq + Hash + Debug, K: Hash>(
     key: impl Fn(usize) -> K,
     cell: impl Fn(usize, C) -> Cell,
     labels: impl Fn(usize) -> RowLabels,
-) -> Option<(usize, RowAction)> {
+) -> (Option<(usize, RowAction)>, bool) {
     let mut area = egui::ScrollArea::vertical().id_salt("rows");
     if let Some(offset) = follow_change(ui, table, ui.make_persistent_id(IdSalt::new("rows"))) {
         area = area.vertical_scroll_offset(offset);
@@ -207,7 +216,7 @@ fn rows<C: Copy + Eq + Hash + Debug, K: Hash>(
                 ui.scope_builder(UiBuilder::new().max_rect(rect), |ui| {
                     ui.label(RichText::new(table.empty).weak());
                 });
-                return None;
+                return (None, false);
             }
             let (card, _) = ui.allocate_exact_size(vec2(width, rows_height(table.rows)), Sense::hover());
             let drawn = drawn_rows(viewport.y_range(), table.rows);
@@ -215,7 +224,7 @@ fn rows<C: Copy + Eq + Hash + Debug, K: Hash>(
             // above and below the visible ones are taller than a corner.
             let part = Rect::from_min_size(row_rect(card, drawn.start).min, vec2(width, rows_height(drawn.len())));
             ui.painter().rect_filled(part, CARD_CORNER, sidebar_fill(ui.visuals()));
-            let mut action = None;
+            let (mut action, mut focused) = (None, false);
             for index in drawn {
                 let row = row_rect(card, index);
                 let id = ui.scope_id().with(("row", hashed(&key(index))));
@@ -224,11 +233,12 @@ fn rows<C: Copy + Eq + Hash + Debug, K: Hash>(
                 if let Some(done) = row::show(ui, id, row, shown, &cells, labels.as_ref()) {
                     action = Some((index, done));
                 }
+                focused |= gained_focus(ui, id);
                 if index + 1 < table.rows {
                     separator(ui, row);
                 }
             }
-            action
+            (action, focused)
         })
         .inner
 }
@@ -279,24 +289,27 @@ fn drawn_rows(visible: Rangef, rows: usize) -> Range<usize> {
     first.saturating_sub(OVERSCAN)..(end + OVERSCAN).min(rows)
 }
 
-/// The titles of the columns `shown`, over `row`; returns the order a click on one asks for.
+/// The titles of the columns `shown`, over `row`; returns the order a click on one asks for, and whether one of them gained
+/// the focus.
 fn header_row<C: Copy + Eq + Hash + Debug>(
     ui: &egui::Ui,
     table: &Table<'_, C>,
     shown: &[(C, Rangef)],
     row: Rect,
-) -> Option<Sort<C>> {
-    let mut sort = None;
+) -> (Option<Sort<C>>, bool) {
+    let (mut sort, mut focused) = (None, false);
     for column in table.columns {
         let Some(rect) = cell_rect(shown, column.key, row) else {
             continue;
         };
         let direction = (table.sort.column == column.key).then_some(table.sort.direction);
-        if title(ui, column, direction, rect) {
+        let title = title(ui, column, direction, rect);
+        if title.clicked() {
             sort = Some(next_sort(table.sort, column.key));
         }
+        focused |= title.gained_focus();
     }
-    sort
+    (sort, focused)
 }
 
 /// The cell of the column `key` in `row`, if the column is among those `shown`.
@@ -309,8 +322,8 @@ fn cell_rect<C: Copy + Eq>(shown: &[(C, Rangef)], key: C, row: Rect) -> Option<R
 }
 
 /// The header cell of `column` over `rect`: a button if the column is sortable, else plain text. `direction` is set if
-/// the rows are sorted by the column. Returns whether it was clicked.
-fn title<C: Hash + Debug>(ui: &egui::Ui, column: &Column<C>, direction: Option<Direction>, rect: Rect) -> bool {
+/// the rows are sorted by the column.
+fn title<C: Hash + Debug>(ui: &egui::Ui, column: &Column<C>, direction: Option<Direction>, rect: Rect) -> Response {
     let id = ui.scope_id().with(("title", &column.key));
     let (sense, role) = if column.sortable {
         (Sense::click(), Role::Button)
@@ -356,7 +369,7 @@ fn title<C: Hash + Debug>(ui: &egui::Ui, column: &Column<C>, direction: Option<D
         let top = rect.center().y - caret.size().y / 2.0;
         ui.painter().galley(pos2(end + TABLE_CARET_GAP, top), caret, color);
     }
-    response.clicked()
+    response
 }
 
 /// `text` on one line in `color`, starting at the left edge of `rect` and centred on its height. When it does not fit, it

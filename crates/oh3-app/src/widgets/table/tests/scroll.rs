@@ -90,7 +90,13 @@ fn the_header_stays_in_place_and_clickable_while_the_rows_scroll_under_it() {
         column: 'p',
         direction: Ascending,
     });
-    assert_eq!(harness.state().outcomes, [Outcome { sort, action: None }]);
+    assert_eq!(
+        harness.state().outcomes,
+        [Outcome {
+            sort,
+            ..Outcome::default()
+        }]
+    );
 }
 
 /// How far the rows are scrolled down.
@@ -250,4 +256,20 @@ fn the_scroll_bar_stays_in_place_in_the_first_frame_after_the_order_changed() {
     harness.step();
 
     assert_eq!(scroll_bars(&harness), [bar]);
+}
+
+#[rstest]
+#[case::a_title("Phone")]
+#[case::a_row("Name 1")]
+#[case::a_pencil("Edit 1")]
+#[case::a_trash("Delete 1")]
+fn the_table_reports_once_that_one_of_its_controls_gained_the_focus(#[case] name: &str) {
+    let mut harness = table(NARROW, State::default());
+    assert_eq!(harness.state().gained_focus, 0);
+
+    harness.get_by_role_and_label(Role::Button, name).focus();
+    harness.run_steps(5);
+
+    assert_eq!(focused(&harness).0, name);
+    assert_eq!(harness.state().gained_focus, 1);
 }

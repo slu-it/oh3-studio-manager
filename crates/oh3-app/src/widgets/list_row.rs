@@ -87,6 +87,20 @@ impl IconRects {
     }
 }
 
+/// The ids of the pencil and the trash of the row with the id `row`.
+fn icon_ids(row: Id) -> [Id; 2] {
+    [row.with("edit"), row.with("delete")]
+}
+
+/// Whether the row with the id `row`, its pencil or its trash gained the keyboard focus in this frame.
+pub(crate) fn gained_focus(ui: &egui::Ui, row: Id) -> bool {
+    let [edit, delete] = icon_ids(row);
+    ui.memory(|memory| {
+        let focused = memory.focused();
+        focused.is_some_and(|id| [row, edit, delete].contains(&id) && !memory.had_focus_last_frame(id))
+    })
+}
+
 /// The pencil and the trash of the row with the id `row`, with their accessible names; returns the one clicked.
 pub(crate) fn edit_and_delete(
     ui: &egui::Ui,
@@ -95,9 +109,10 @@ pub(crate) fn edit_and_delete(
     edit_label: &str,
     delete_label: &str,
 ) -> Option<RowAction> {
-    let edit = icon_button(ui, row.with("edit"), rects.edit, PENCIL_SIMPLE, None, edit_label);
+    let [edit, delete] = icon_ids(row);
+    let edit = icon_button(ui, edit, rects.edit, PENCIL_SIMPLE, None, edit_label);
     let red = destructive(ui.visuals());
-    let delete = icon_button(ui, row.with("delete"), rects.delete, TRASH, Some(red), delete_label);
+    let delete = icon_button(ui, delete, rects.delete, TRASH, Some(red), delete_label);
     if delete {
         Some(RowAction::Delete)
     } else if edit {
