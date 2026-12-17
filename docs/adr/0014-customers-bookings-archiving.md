@@ -64,12 +64,12 @@ deletes their rows.
 - An archived booking is no longer read. Whether an entry is archived is not stored on the entry: it follows from its
   booking, so the two cannot disagree. The calendar's read leaves out the entries of archived bookings, and those of
   cancelled ones, which return when the status changes back.
-- Amendment 2026-12-17: the customer's page lists the entries of their bookings too (those neither cancelled nor
-  archived), next to their standalone ones; `entries_of_customer` reads both.
 - An entry of an archived booking cannot be changed: `update_entry` and `link_entry` answer `EntryNotFound`, as for an
   entry that is not stored, so it cannot come back alone or in another booking.
 - Deleting a single entry stays a real delete, as does deleting a studio with its entries, those of archived and
   cancelled bookings included; `delete_entry` takes an entry of an archived booking too.
+- Amendment 2026-12-17: the customer's page lists the entries of their bookings too (those neither cancelled nor
+  archived), next to their standalone ones; `entries_of_customer` reads both.
 
 **The status** is stored by key (`requested`, `confirmed`, `paid`, `done`, `cancelled`) with a CHECK, as the studio
 colours are (ADR 0012). Any status can follow any other.

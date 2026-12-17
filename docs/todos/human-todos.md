@@ -10,6 +10,8 @@ a round adds its items to the topics they belong to.
 - [ ] Copy `tmp/dev-data` (and `~/Library/Application Support/de.oh3-studios.manager/` if you use the installed app)
       before starting a build that migrates the database. Migration 4 (customers and bookings) keeps studios, entry
       types and entries, but drops the old free-text customer data and people on entries.
+- [ ] A database made before ADR 0011 (integer studio ids, from before 2026-12-13) is not migrated: the list fails to load.
+      If one of yours is that old, delete `oh3-studio-manager.sqlite3*` there with the app closed.
 
 ## CI, release, install (never ran: the sandbox cannot run GitHub Actions or build a dmg)
 - [ ] Push `master`. The `ci` run is green on Linux and macOS and lists three package artifacts
@@ -20,7 +22,7 @@ a round adds its items to the topics they belong to.
       "Validate tag"; delete it afterwards.
 - [ ] Open the dmg, drag the app to Applications, start it. Expect a Gatekeeper warning (unsigned); open it via System
       Settings › Privacy & Security › "Open Anyway" (steps in `docs/releasing.md`). The database then exists in
-      `~/Library/Application Support/de.oh3-studios.manager/`.
+      `~/Library/Application Support/de.oh3-studios.manager/`. The window and the Dock show "OH3 Studio Manager".
 - [ ] `cargo run` works natively (rustup installs the pinned toolchain 1.100.1 on first use); `./local-dev.sh` keeps its
       data and settings in `tmp/dev-data`; with `brew install watchexec`, `./local-dev.sh --watch` restarts the window
       when a `.rs` file is saved and Ctrl-C stops everything (restart time acceptable?).
@@ -35,6 +37,8 @@ a round adds its items to the topics they belong to.
 - [ ] The close button and Cmd-Q quit at once (also with a sheet open and text typed: acceptable?); Console.app shows no
       "storage worker panicked".
 - [ ] The copy buttons on a customer's page put the email and the phone on the macOS clipboard (paste somewhere).
+- [ ] Live resizing by the window's edge (day and week view): the hour at the top stays in place without flicker; in a
+      very low window the hours stay readable and scroll.
 - [ ] Scroll bars with macOS "Show scroll bars: Always" and "When scrolling"; momentum scrolling feels right.
 - [ ] Text fields with a dead key pending (`´` then Enter) and with an input method composing (e.g. Japanese): Enter and
       Escape in the sheets do not save or cancel half-typed text; note anything odd.
@@ -50,8 +54,8 @@ a round adds its items to the topics they belong to.
 - [ ] Booking looks on blocks and chips in all eight colours: requested (paler, whole outline), cancelled on its booking's
       page (dashed outline, the dashes sharp), and on a booking's page the other entries at 25 % behind its own.
 - [ ] Status icons: Angefragt ?, Bestätigt calendar with check, Bezahlt €, Abgeschlossen check, Storniert prohibition
-      sign, told apart at a glance in the bookings table, the status filter's button (four icons in a row), the sheet's
-      dropdown, on blocks (also four side by side in the week view at 1200 wide) and on month chips.
+      sign, told apart at a glance in the bookings table, the status filter's button (four icons in a row) and its open
+      list (Abgeschlossen's check beside a ticked checkbox: confusing?), the sheet's dropdown, on blocks (also four side by side in the week view at 1200 wide) and on month chips.
 - [ ] Email and phone icons: size and baseline beside the text on a customer's page, in the picker's small second line
       (also in its highlighted row) and in the similar-customers warning.
 - [ ] Layers: the backdrops of two and three stacked sheets (dark enough, not too dark?); the segmented controls'
@@ -68,12 +72,15 @@ a round adds its items to the topics they belong to.
       a drag; Cmd-Tab away and Escape end it without a change; past the window's edge and back it never drops by itself.
 - [ ] Cursors: vertical resize over a block's edges (easy to hit on a 15- or 30-minute block?), the closed hand while
       moving, the open and closed hand on a studio's grip.
+- [ ] A tap that moves a little on the trackpad still counts as a click (rows, buttons, a studio's name).
 - [ ] If a touchscreen is at hand: a swipe scrolls (also from a block), a finger resting about 0.4 s then moving drags
       (is 0.4 s right?), a tap opens; a finger resting on a paler entry behind a booking's own does not move it.
 
 ## Keyboard shortcuts on the Mac keyboard
 - [ ] Cmd+N (new entry, customer or booking by page), Cmd+F (search), Cmd + `+`/`=`/`-` (calendar zoom); Cmd+0 does not
       scale the whole UI; ←/→, T, D, W, M in the calendar, silent while a sheet or a text field has the focus.
+- [ ] Held keys with the Mac's key repeat: holding Escape in a dialog closes only that layer; holding Enter on "Neuer
+      Kunde …" or "Neuer Termin" does not save the sheet it opens; Escape, then Enter after a moment, does not save.
 
 ## VoiceOver (the names are tested; whether VoiceOver reads them sensibly is not)
 - [ ] Sidebar and headings; the way back ("Zurück zu Kunden"); table rows ("Bestätigt, Mi., 16.12.2026, Anna Weber, …"),
@@ -81,7 +88,8 @@ a round adds its items to the topics they belong to.
       checkboxes); segments (selected or not).
 - [ ] The customer picker's button ("Kunde, …"), its rows ("Anna Weber, E-Mail …, Telefon …") and last row; moving the
       highlight with the arrows is not announced while the search field has the focus: a problem?
-- [ ] A customer's facts ("E-Mail anna@…") and copy buttons; a calendar block ("…, Buchung bestätigt"), a month chip,
+- [ ] A customers table row ends in the bare bookings count ("…, 2"): understandable? A customer's facts ("E-Mail
+      anna@…") and copy buttons; a calendar block ("…, Buchung bestätigt"), a month chip,
       the booking dropdown; the studio colour swatches as radio buttons ("Blau", selected).
 
 ## Real data size
