@@ -99,7 +99,7 @@ fn outline(received: &[StoreEvent]) -> Vec<String> {
 }
 
 #[test]
-fn a_watched_customer_is_answered_with_their_standalone_entries_by_start() {
+fn a_watched_customer_is_answered_with_their_own_entries_and_their_bookings_by_start() {
     let fixture = Fixture::new();
     let (store, signals) = start(Database::open_in(fixture.tmp.path()).unwrap());
     events(&store, &signals, START);
@@ -116,7 +116,7 @@ fn a_watched_customer_is_answered_with_their_standalone_entries_by_start() {
                 .unwrap()
         )]
     );
-    assert_eq!(outline(&received), ["customer entries: Frueh, Spaet"]);
+    assert_eq!(outline(&received), ["customer entries: Frueh, Teil, Spaet"]);
 }
 
 #[rstest]
@@ -142,7 +142,7 @@ fn a_watch_is_answered_with_the_customers_entries_only_when_the_customer_changed
 #[rstest]
 #[case::an_entry_is_deleted(
     |f: &Fixture| StoreCommand::DeleteEntry(f.late),
-    &["bookings: 1", "customer entries: Frueh"],
+    &["bookings: 1", "customer entries: Frueh, Teil"],
 )]
 #[case::a_studio_is_deleted(
     |f: &Fixture| StoreCommand::Delete(f.studio),
@@ -150,7 +150,7 @@ fn a_watch_is_answered_with_the_customers_entries_only_when_the_customer_changed
 )]
 #[case::an_entry_is_linked(
     |f: &Fixture| StoreCommand::LinkEntry(f.late, f.booking, TODAY),
-    &["bookings: 1", "customer entries: Frueh"],
+    &["bookings: 1", "customer entries: Frueh, Teil, Spaet"],
 )]
 fn what_changes_entries_sends_the_watched_customers_too(
     #[case] command: fn(&Fixture) -> StoreCommand,
@@ -162,6 +162,32 @@ fn what_changes_entries_sends_the_watched_customers_too(
     let received = answers(&store, &signals, command(&fixture));
 
     assert_eq!(outline(&received), expected);
+}
+
+#[test]
+fn cancelling_a_booking_of_the_watched_customer_drops_its_entries_and_confirming_it_brings_them_back() {
+    let fixture = Fixture::new();
+    let (store, signals) = fixture.start_watching(watching(fixture.anna));
+    let status = |status| StoreCommand::SaveBooking {
+        save: SaveId(1),
+        editing: Some(fixture.booking),
+        booking: Box::new(super::booking_tests::new_booking(fixture.anna, status)),
+        today: TODAY,
+    };
+
+    let cancelled = answers(&store, &signals, status(oh3_core::BookingStatus::Cancelled));
+    let confirmed = answers(&store, &signals, status(oh3_core::BookingStatus::Confirmed));
+
+    let last = |received: &[StoreEvent]| {
+        outline(received)
+            .into_iter()
+            .rfind(|line| line.starts_with("customer entries"))
+    };
+    assert_eq!(last(&cancelled).as_deref(), Some("customer entries: Frueh, Spaet"));
+    assert_eq!(
+        last(&confirmed).as_deref(),
+        Some("customer entries: Frueh, Teil, Spaet")
+    );
 }
 
 #[test]

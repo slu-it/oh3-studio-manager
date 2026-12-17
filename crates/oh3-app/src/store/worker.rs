@@ -130,7 +130,7 @@ impl Worker<'_> {
         }
     }
 
-    /// Sends the standalone entries of the watched customer; nothing without one.
+    /// Sends the entries of the watched customer (their own and their live bookings'); nothing without one.
     fn send_customer_entries(&self) {
         if let Some(customer) = self.watch.customer {
             self.emit_read(self.db.entries_of_customer(customer), |entries| {

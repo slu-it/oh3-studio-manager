@@ -35,9 +35,11 @@ const OF_BOOKING: &str = "booking_id = ?1
         AND EXISTS (SELECT 1 FROM bookings WHERE bookings.id = ?1 AND bookings.archived_at IS NULL)
     ORDER BY starts_at, id";
 
-/// The condition and order of [`Database::entries_of_customer`]: every entry of customer ?1 (only standalone ones have a
-/// customer of their own).
-const OF_CUSTOMER: &str = "customer_id = ?1 ORDER BY starts_at, id";
+/// The condition and order of [`Database::entries_of_customer`]: every standalone entry of customer ?1 and every entry
+/// of a booking of theirs that is neither archived nor of the status ?2 (cancelled).
+const OF_CUSTOMER: &str = "(customer_id = ?1 OR booking_id IN (SELECT id FROM bookings
+            WHERE customer_id = ?1 AND archived_at IS NULL AND status <> ?2))
+    ORDER BY starts_at, id";
 
 /// The statement that reads the entries with `condition`.
 fn select(condition: &str) -> String {
@@ -371,14 +373,16 @@ impl Database {
         checked(rows)
     }
 
-    /// Every standalone entry of `customer`, earliest start first, then by id; none for an unknown customer. Entries of
-    /// the customer's bookings are not among them.
+    /// Every standalone entry of `customer` and every entry of their bookings that are neither cancelled nor archived,
+    /// earliest start first, then by id; none for an unknown customer.
     ///
     /// # Errors
     /// [`StorageError::Query`]; [`StorageError::InvalidEntry`] if a stored entry breaks the entry rules.
     pub fn entries_of_customer(&self, customer: CustomerId) -> Result<Vec<CalendarEntry>, StorageError> {
         let mut stmt = self.conn.prepare(&select(OF_CUSTOMER)).map_err(query)?;
-        let rows = stmt.query_map([customer.0], Stored::read).map_err(query)?;
+        let rows = stmt
+            .query_map((customer.0, BookingStatus::Cancelled.key()), Stored::read)
+            .map_err(query)?;
         checked(rows)
     }
 

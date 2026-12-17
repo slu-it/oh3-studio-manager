@@ -330,27 +330,73 @@ fn a_bookings_entries_are_only_its_own_by_start_then_id() {
 }
 
 #[test]
-fn a_customers_entries_are_their_standalone_ones_by_start_then_id() {
+fn a_customers_entries_are_their_standalone_ones_and_those_of_their_live_bookings_by_start_then_id() {
     let tmp = tempfile::tempdir().unwrap();
     let db = open(&tmp);
     let studio = add_studio(&db, "A");
     let (anna, bert) = (add_customer(&db, "Anna"), add_customer(&db, "Bert"));
     let add = |time, link| db.add_entry(&linked(studio, time, link), TODAY).unwrap();
-    let late = add(
-        range("2026-03-30T12:00:00Z", "2026-03-30T13:00:00Z"),
-        EntryLink::Standalone(Some(anna)),
-    );
+    // An entry lies on its booking's day, so a past entry needs a booking of a past day.
+    let booking_on = |customer, status, day| {
+        db.add_booking(&NewBooking {
+            status,
+            ..new_booking(customer, day)
+        })
+        .unwrap()
+        .id
+    };
+    let booking_with = |customer, status| booking_on(customer, status, DAY);
+    let late_time = range("2026-03-30T12:00:00Z", "2026-03-30T13:00:00Z");
+    let past_time = range("2026-03-01T12:00:00Z", "2026-03-01T13:00:00Z");
+    let confirmed = booking_with(anna, BookingStatus::Confirmed);
+    let done = booking_with(anna, BookingStatus::Done);
+    let cancelled = booking_with(anna, BookingStatus::Cancelled);
+    let archived = booking_with(anna, BookingStatus::Confirmed);
+    let past_booking = booking_on(anna, BookingStatus::Confirmed, date(2026, 3, 1));
+    let berts = booking_with(bert, BookingStatus::Confirmed);
+
+    let late = add(late_time, EntryLink::Standalone(Some(anna)));
     let early = add(ten_to_eleven(), EntryLink::Standalone(Some(anna)));
-    let early_too = add(ten_to_eleven(), EntryLink::Standalone(Some(anna)));
+    let early_too = add(ten_to_eleven(), EntryLink::Booking(confirmed));
+    let past = add(past_time, EntryLink::Booking(past_booking));
+    let of_done = add(late_time, EntryLink::Booking(done));
     add(ten_to_eleven(), EntryLink::Standalone(Some(bert)));
     add(ten_to_eleven(), EntryLink::Standalone(None));
-    // Annas booking's entry is its booking's, not hers on her own.
-    add(ten_to_eleven(), EntryLink::Booking(add_booking(&db, anna)));
+    add(ten_to_eleven(), EntryLink::Booking(cancelled));
+    add(ten_to_eleven(), EntryLink::Booking(archived));
+    add(ten_to_eleven(), EntryLink::Booking(berts));
+    archive_raw(&db, "bookings", archived.0);
 
     let found = db.entries_of_customer(anna).unwrap();
 
-    assert_eq!(found, [early, early_too, late]);
+    assert_eq!(found, [past, early, early_too, late, of_done]);
     assert_eq!(db.entries_of_customer(CustomerId::new()).unwrap(), []);
+}
+
+// Each guard on its own: the booking is the customer's, and only its status or its archiving leaves the entry out.
+#[rstest]
+#[case::cancelled(BookingStatus::Cancelled, false)]
+#[case::archived(BookingStatus::Confirmed, true)]
+fn an_entry_of_a_booking_that_takes_no_time_is_not_the_customers(
+    #[case] status: BookingStatus,
+    #[case] archived: bool,
+) {
+    let tmp = tempfile::tempdir().unwrap();
+    let db = open(&tmp);
+    let studio = add_studio(&db, "A");
+    let anna = add_customer(&db, "Anna");
+    let booking = NewBooking {
+        status,
+        ..new_booking(anna, DAY)
+    };
+    let booking = db.add_booking(&booking).unwrap().id;
+    db.add_entry(&linked(studio, ten_to_eleven(), EntryLink::Booking(booking)), TODAY)
+        .unwrap();
+    if archived {
+        archive_raw(&db, "bookings", booking.0);
+    }
+
+    assert_eq!(db.entries_of_customer(anna).unwrap(), []);
 }
 
 // The page of a customer reads this after every change of entries (ADR 0008): it searches the customer's index.
@@ -364,7 +410,7 @@ fn a_customers_entries_are_searched_by_the_customer_index() {
         .prepare(&format!("EXPLAIN QUERY PLAN {}", select(OF_CUSTOMER)))
         .unwrap();
     let plan: Vec<String> = stmt
-        .query_map([0], |r| r.get(3))
+        .query_map((0, BookingStatus::Cancelled.key()), |r| r.get(3))
         .unwrap()
         .collect::<Result<_, _>>()
         .unwrap();
@@ -372,7 +418,13 @@ fn a_customers_entries_are_searched_by_the_customer_index() {
     assert_eq!(
         plan,
         [
+            "MULTI-INDEX OR",
+            "INDEX 1",
             "SEARCH calendar_entries USING INDEX entries_by_customer (customer_id=?)",
+            "INDEX 2",
+            "LIST SUBQUERY 1",
+            "SEARCH bookings USING INDEX bookings_by_customer (customer_id=?)",
+            "SEARCH calendar_entries USING INDEX entries_by_booking (booking_id=?)",
             "USE TEMP B-TREE FOR ORDER BY"
         ]
     );

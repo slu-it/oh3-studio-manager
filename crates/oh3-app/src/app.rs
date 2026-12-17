@@ -40,7 +40,7 @@ pub(crate) struct OH3App {
     /// `entries`, which the calendars draw: a cancelled booking's entries are only here. Whoever draws the watched
     /// booking's entries takes them from both lists by their link (`booking_entries::entries_linked_to`).
     booking_entries: Vec<CalendarEntry>,
-    /// The standalone entries of the watched customer with that customer, whose page is open; `None` until the worker has
+    /// The entries of the watched customer (their own and their live bookings') with that customer, whose page is open; `None` until the worker has
     /// answered and when no customer is watched. Apart from `entries`, which holds the watched ranges only.
     customer_entries: Option<(CustomerId, Vec<CalendarEntry>)>,
     /// The time ranges, the booking and the customer the views asked for.

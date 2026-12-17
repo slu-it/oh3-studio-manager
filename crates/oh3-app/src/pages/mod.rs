@@ -50,7 +50,7 @@ pub(crate) struct PageContext<'a> {
     pub(crate) entries_known: bool,
     /// The entries of the watched booking, whatever its status.
     pub(crate) booking_entries: &'a [CalendarEntry],
-    /// The standalone entries of the watched customer, with whose they are: `None` until the worker has answered, and
+    /// The entries of the watched customer (their own and their live bookings'), with whose they are: `None` until the worker has answered, and
     /// while another customer is watched they are not this page's.
     pub(crate) customer_entries: Option<(CustomerId, &'a [CalendarEntry])>,
     /// All customers and bookings, found by id.

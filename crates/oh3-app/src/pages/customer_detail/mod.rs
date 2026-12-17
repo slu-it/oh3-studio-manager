@@ -1,4 +1,4 @@
-//! A customer's page: their contact data and notes, and below them their bookings and their standalone entries. The whole
+//! A customer's page: their contact data and notes, and below them their bookings and their entries. The whole
 //! page scrolls where the window is too low for it.
 
 mod facts;
