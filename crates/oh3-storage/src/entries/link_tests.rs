@@ -7,6 +7,7 @@ use oh3_core::{
 use rstest::rstest;
 use rusqlite::types::Value;
 
+use crate::entries::{OF_CUSTOMER, select};
 use crate::test_support::{
     DAY, add_booking, add_customer, add_studio, archive_raw, everything, new_booking, new_entry, open, range,
     ten_to_eleven,
@@ -326,6 +327,55 @@ fn a_bookings_entries_are_only_its_own_by_start_then_id() {
 
     assert_eq!(db.entries_of_booking(booking).unwrap(), [early, early_too, late]);
     assert_eq!(db.entries_of_booking(BookingId::new()).unwrap(), []);
+}
+
+#[test]
+fn a_customers_entries_are_their_standalone_ones_by_start_then_id() {
+    let tmp = tempfile::tempdir().unwrap();
+    let db = open(&tmp);
+    let studio = add_studio(&db, "A");
+    let (anna, bert) = (add_customer(&db, "Anna"), add_customer(&db, "Bert"));
+    let add = |time, link| db.add_entry(&linked(studio, time, link)).unwrap();
+    let late = add(
+        range("2026-03-30T12:00:00Z", "2026-03-30T13:00:00Z"),
+        EntryLink::Standalone(Some(anna)),
+    );
+    let early = add(ten_to_eleven(), EntryLink::Standalone(Some(anna)));
+    let early_too = add(ten_to_eleven(), EntryLink::Standalone(Some(anna)));
+    add(ten_to_eleven(), EntryLink::Standalone(Some(bert)));
+    add(ten_to_eleven(), EntryLink::Standalone(None));
+    // Annas booking's entry is its booking's, not hers on her own.
+    add(ten_to_eleven(), EntryLink::Booking(add_booking(&db, anna)));
+
+    let found = db.entries_of_customer(anna).unwrap();
+
+    assert_eq!(found, [early, early_too, late]);
+    assert_eq!(db.entries_of_customer(CustomerId::new()).unwrap(), []);
+}
+
+// The page of a customer reads this after every change of entries (ADR 0008): it searches the customer's index.
+#[test]
+fn a_customers_entries_are_searched_by_the_customer_index() {
+    let tmp = tempfile::tempdir().unwrap();
+    let db = open(&tmp);
+
+    let mut stmt = db
+        .connection()
+        .prepare(&format!("EXPLAIN QUERY PLAN {}", select(OF_CUSTOMER)))
+        .unwrap();
+    let plan: Vec<String> = stmt
+        .query_map([0], |r| r.get(3))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+
+    assert_eq!(
+        plan,
+        [
+            "SEARCH calendar_entries USING INDEX entries_by_customer (customer_id=?)",
+            "USE TEMP B-TREE FOR ORDER BY"
+        ]
+    );
 }
 
 // Deletes and counts take every row, whatever the booking's state: nothing may be left behind that names the studio or
