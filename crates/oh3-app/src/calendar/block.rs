@@ -16,7 +16,7 @@ use crate::app::directory::Directory;
 use crate::booking_status;
 use crate::names::shown_name;
 use crate::studio_colors::{self, contrast_mark};
-use crate::style::{BLOCK_CORNER, FADED_OPACITY, STRIPE_SPACING, STRIPE_WIDTH};
+use crate::style::{BEHIND_OPACITY, BLOCK_CORNER, FADED_OPACITY, STRIPE_SPACING, STRIPE_WIDTH};
 
 /// Space between a block's edges and its text.
 pub(crate) const TEXT_PADDING: egui::Vec2 = egui::vec2(4.0, 2.0);
@@ -253,10 +253,12 @@ impl Look {
         }
     }
 
-    /// This look for an entry that is none of the booking whose page it is on: every part of it mixed with the panel to the
-    /// strength of a faded block, but opaque, so no hour line runs through it, and with a mark that is readable on the mix.
+    /// This look for an entry that is none of the booking whose page it is on: every part of it mixed with the panel to
+    /// [`BEHIND_OPACITY`], fainter than a dragged block's old place, but opaque, so no hour line runs through it, and with a
+    /// mark that is readable on the mix. The theme's weak text would recede further, but on the dark mix it stays far
+    /// under the contrast small text needs.
     pub(crate) fn behind(self, visuals: &egui::Visuals) -> Look {
-        let mix = |color| visuals.panel_fill.lerp_to_gamma(color, FADED_OPACITY);
+        let mix = |color| visuals.panel_fill.lerp_to_gamma(color, BEHIND_OPACITY);
         let fill = mix(self.fill);
         Look {
             fill,

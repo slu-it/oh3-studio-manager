@@ -93,6 +93,9 @@ pub(crate) const RESIZE_HANDLE: f32 = 8.0;
 const SELECTION_OPACITY: f32 = 0.3;
 /// How opaque an entry's block at its old place is while it is dragged.
 pub(crate) const FADED_OPACITY: f32 = 0.4;
+/// How far an entry that is none of the booking whose page it is on moves from the panel toward its own colours: far
+/// enough to see its studio, faint enough that the booking's own entries stand out.
+pub(crate) const BEHIND_OPACITY: f32 = 0.25;
 /// How far the calendar's hours outside the core hours move from the light panel colour toward the text colour.
 const OFF_HOURS_TINT: f32 = 0.04;
 /// How far they move from the dark panel colour toward black.

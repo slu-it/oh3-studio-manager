@@ -271,18 +271,19 @@ fn the_text_of_every_look_reaches_the_contrast_for_small_text_on_its_fill_and_it
 }
 
 #[test]
-fn a_look_behind_others_is_an_opaque_mix_of_40_percent_with_the_panel_in_all_its_parts() {
-    // 40 % of the way from the panel (27 and 248) to the blue, per channel.
+fn a_look_behind_others_is_an_opaque_mix_of_25_percent_with_the_panel_in_all_its_parts() {
+    // A quarter of the way from the panel (27 and 248) to the blue (10, 132, 255 and 0, 122, 255), per channel, rounded
+    // half up as egui does: 216.5 becomes 217.
     let expected = [
-        (egui::Visuals::dark(), Color32::from_rgb(20, 69, 118), Color32::WHITE),
-        (egui::Visuals::light(), Color32::from_rgb(149, 198, 251), Color32::BLACK),
+        (egui::Visuals::dark(), Color32::from_rgb(23, 53, 84), Color32::WHITE),
+        (egui::Visuals::light(), Color32::from_rgb(186, 217, 250), Color32::BLACK),
     ];
     for (visuals, fill, mark) in expected {
         let look = Look::new(StudioColor::Blue, true, None, &visuals).behind(&visuals);
         assert_eq!((look.fill, look.mark, look.outline), (fill, mark, None));
     }
     for visuals in THEMES.map(|visuals| visuals()) {
-        let mix = |color| visuals.panel_fill.lerp_to_gamma(color, 0.4);
+        let mix = |color| visuals.panel_fill.lerp_to_gamma(color, 0.25);
         for (what, look) in looks(&visuals) {
             let behind = look.behind(&visuals);
 

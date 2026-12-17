@@ -5,7 +5,7 @@ use super::drag::{button, dragging, new_range, point};
 use super::drag_touch::{lift, put_down, slide};
 use super::*;
 use crate::calendar::block::Look;
-use crate::style::FADED_OPACITY;
+use crate::style::{BEHIND_OPACITY, FADED_OPACITY};
 use crate::test_support::{booked, booking_id, cursor, customer, drag, entry_id, press_and_move, quarter, with_entry};
 use crate::{booking_status, studio_colors};
 use egui::{Key, Modifiers};
@@ -127,7 +127,7 @@ fn drawn(harness: &Harness<'static, Fixture>) -> [Vec<Drawn>; 2] {
         for (fill, how) in [
             (full, Drawn::Full),
             (full.gamma_multiply(FADED_OPACITY), Drawn::SeeThrough),
-            (visuals.panel_fill.lerp_to_gamma(full, FADED_OPACITY), Drawn::Behind),
+            (visuals.panel_fill.lerp_to_gamma(full, BEHIND_OPACITY), Drawn::Behind),
         ] {
             let count = crate::test_support::filled_rects(harness, fill).len();
             found.extend(std::iter::repeat_n(how, count));
