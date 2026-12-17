@@ -108,7 +108,7 @@ it (`name`, from the `[pattern]` table of `locales/app.toml`); the calendar's bl
 - **List legend:** every row of the entry types list has a swatch 28 × 18 pt, corner 3, in the leading slot where the
   Studios page has its dot (flat for plain, dimmed while its row is dragged like the dot). The slot is as wide as the
   widest leading item of the list, so labels and the add row's text start on one x; the Studios page's x is unchanged
-  (`ordered_list::Leading::{None, Dot, Pattern}`). The row shows the swatch and the type's name, nothing more: the
+  (`ordered_list::Leading::{Dot, Pattern}`). The row shows the swatch and the type's name, nothing more: the
   pattern's name is only for screen readers (`Row::accessible_suffix`, not painted), so a row's accessible name is
   "Shooting, Punkte" for a patterned type and "Shooting" for a plain one.
 

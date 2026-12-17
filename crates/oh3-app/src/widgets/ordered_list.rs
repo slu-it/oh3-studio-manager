@@ -33,10 +33,8 @@ const SWATCH: Vec2 = vec2(28.0, 18.0);
 const SWATCH_CORNER: f32 = 3.0;
 
 /// What stands in a row's leading slot.
-#[derive(Debug, Clone, Copy, Default, PartialEq)]
+#[derive(Debug, Clone, Copy)]
 pub(crate) enum Leading {
-    #[default]
-    None,
     /// A round dot of this colour.
     Dot(Color32),
     /// A small grey swatch with this pattern (flat for plain).
@@ -77,7 +75,6 @@ impl Leading {
     /// How wide the item is: what the list's leading slot has to hold.
     fn width(self) -> f32 {
         match self {
-            Self::None => 0.0,
             Self::Dot(_) => DOT,
             Self::Pattern(_) => SWATCH.x,
         }
@@ -244,10 +241,9 @@ fn name_area<Item>(ui: &egui::Ui, id: Id, rect: Rect, item: &Row<'_, Item>, slot
         if item.opens {
             highlight(ui, &response, rect.shrink2(HIGHLIGHT_INSET));
         }
-        // The leading slot is there without a dot too, so every label starts where the add row's text does.
+        // The leading slot is as wide as the list's widest item, so every label starts where the add row's text does.
         let (center, left) = leading_slot_at_least(ui, rect.left() + TEXT_INDENT, rect.center().y, slot);
         match item.leading {
-            Leading::None => {}
             Leading::Dot(dot) => {
                 let dot = if dimmed { dot.gamma_multiply(0.5) } else { dot };
                 studio_colors::dot(ui.painter(), center, DOT, dot);

@@ -1,5 +1,5 @@
-//! Tests of what only the generic list adds to the Studios page's: rows without a dot or with a pattern swatch, with
-//! an accessible suffix, and whose label is no button. The rest is tested through the Studios page.
+//! Tests of what only the generic list adds to the Studios page's: rows with a pattern swatch, with an accessible
+//! suffix, and whose label is no button. The rest is tested through the Studios page.
 
 use super::*;
 use crate::test_support::shapes;
@@ -17,6 +17,13 @@ struct State {
     /// Replaces the label.
     long_label: Option<String>,
     outcome: Outcome<u8>,
+}
+
+// The test rows' default: a plain pattern swatch, which paints only its grey rectangle.
+impl Default for Leading {
+    fn default() -> Self {
+        Self::Pattern(TypePattern::Plain)
+    }
 }
 
 fn list(state: State) -> Harness<'static, State> {
@@ -76,19 +83,6 @@ fn circles(harness: &Harness<'static, State>) -> usize {
         .into_iter()
         .filter(|shape| matches!(shape, egui::Shape::Circle(_)))
         .count()
-}
-
-#[test]
-fn a_row_without_a_dot_paints_none_and_starts_its_label_where_the_add_rows_text_starts() {
-    let harness = list(State {
-        opens: true,
-        ..State::default()
-    });
-
-    let label = text(&harness, "Ärger");
-    let add = text(&harness, "Add");
-    assert_eq!(circles(&harness), 0);
-    assert_eq!(label.2.left(), add.2.left());
 }
 
 #[test]
