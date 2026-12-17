@@ -80,6 +80,45 @@ pub const SEED_ENTRY_TYPES: [(EntryTypeId, &str); 5] = [
     ),
 ];
 
+/// One of the five tone-on-tone patterns an entry type's entries are drawn with (ADR 0015). No geometry here: the app
+/// owns how each is drawn.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum TypePattern {
+    #[default]
+    Plain,
+    Stripes,
+    ReverseStripes,
+    Dots,
+    WideStripes,
+}
+
+impl TypePattern {
+    /// Every pattern in the picker's order.
+    pub const ALL: [TypePattern; 5] = [
+        TypePattern::Plain,
+        TypePattern::Stripes,
+        TypePattern::ReverseStripes,
+        TypePattern::Dots,
+        TypePattern::WideStripes,
+    ];
+
+    /// The lowercase English key the database stores. It must never change for a released pattern.
+    pub fn key(self) -> &'static str {
+        match self {
+            TypePattern::Plain => "plain",
+            TypePattern::Stripes => "stripes",
+            TypePattern::ReverseStripes => "reverse_stripes",
+            TypePattern::Dots => "dots",
+            TypePattern::WideStripes => "wide_stripes",
+        }
+    }
+
+    /// The pattern with this exact key (case-sensitive); the inverse of [`TypePattern::key`].
+    pub fn from_key(key: &str) -> Option<TypePattern> {
+        TypePattern::ALL.into_iter().find(|p| p.key() == key)
+    }
+}
+
 /// A stored entry type: its name, and whether its entries are drawn striped.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EntryType {

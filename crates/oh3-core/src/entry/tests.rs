@@ -1,4 +1,4 @@
-//! Tests of entry ids, entry type names and the seed types.
+//! Tests of entry ids, entry type names and patterns, and the seed types.
 
 use rstest::rstest;
 use uuid::{Uuid, Variant};
@@ -87,6 +87,34 @@ fn type_names_over_50_characters_are_too_long(#[case] input: String) {
             max: MAX_TYPE_NAME_CHARS
         })
     );
+}
+
+#[test]
+fn every_pattern_is_found_again_by_its_key() {
+    for pattern in TypePattern::ALL {
+        assert_eq!(TypePattern::from_key(pattern.key()), Some(pattern));
+    }
+}
+
+#[test]
+fn the_pattern_keys_are_the_patterns_in_order() {
+    let keys: Vec<&str> = TypePattern::ALL.iter().map(|p| p.key()).collect();
+
+    assert_eq!(keys, ["plain", "stripes", "reverse_stripes", "dots", "wide_stripes"]);
+}
+
+#[rstest]
+#[case::capitalised("Stripes")]
+#[case::empty("")]
+#[case::unknown("grey")]
+#[case::leading_space(" plain")]
+fn other_texts_are_no_pattern_key(#[case] key: &str) {
+    assert_eq!(TypePattern::from_key(key), None);
+}
+
+#[test]
+fn the_default_pattern_is_plain() {
+    assert_eq!(TypePattern::default(), TypePattern::Plain);
 }
 
 fn name(text: &str) -> TypeName {

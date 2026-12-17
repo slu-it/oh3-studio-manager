@@ -26,7 +26,8 @@ pub use calendar::{
 pub use customer::{Customer, CustomerDetails, CustomerErrors, CustomerId, RawCustomer, email_owner, similar};
 pub use entry::{
     CalendarEntry, DetailErrors, DraftErrors, EntryDetails, EntryDraft, EntryId, EntryLink, EntryType, EntryTypeId,
-    MAX_TYPE_NAME_CHARS, NewEntry, RawDetails, SEED_ENTRY_TYPES, StudioError, TimeError, TypeName, overlapping,
+    MAX_TYPE_NAME_CHARS, NewEntry, RawDetails, SEED_ENTRY_TYPES, StudioError, TimeError, TypeName, TypePattern,
+    overlapping,
 };
 pub use language::Language;
 pub use navigation::{ConfigTab, Navigation, Page, Section};
