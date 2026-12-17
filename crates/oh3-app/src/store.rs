@@ -74,13 +74,14 @@ pub(crate) enum StoreCommand {
     CheckCustomer(CustomerId, Date),
 }
 
-/// The entries the UI shows: those of two time ranges, the calendar's visible one and the sheet's day, and those of
-/// the booking whose page is open. `None` is nothing.
+/// The entries the UI shows: those of two time ranges, the calendar's visible one and the sheet's day, those of the
+/// booking whose page is open and the standalone ones of the customer whose page is open. `None` is nothing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub(crate) struct Watch {
     pub(crate) calendar: Option<TimeRange>,
     pub(crate) sheet_day: Option<TimeRange>,
     pub(crate) booking: Option<BookingId>,
+    pub(crate) customer: Option<CustomerId>,
 }
 
 impl Watch {
@@ -114,6 +115,9 @@ pub(crate) enum StoreEvent {
     /// The entries of the watched booking, whatever its status. Apart from `Entries`, so that those of a cancelled
     /// booking never reach a calendar.
     BookingEntries(BookingId, Vec<CalendarEntry>),
+    /// The standalone entries of the watched customer, by start then id. Apart from `Entries`, which holds the watched
+    /// ranges only.
+    CustomerEntries(CustomerId, Vec<CalendarEntry>),
     /// The answer to [`StoreCommand::CountEntries`].
     EntryCount(CountOf, u64),
     /// The answer to [`StoreCommand::CheckCustomer`].
@@ -309,6 +313,8 @@ fn spawn_worker(work: Box<dyn FnOnce() + Send>) -> io::Result<JoinHandle<()>> {
 
 #[cfg(test)]
 mod booking_tests;
+#[cfg(test)]
+mod customer_entries_tests;
 #[cfg(test)]
 mod customer_tests;
 #[cfg(test)]

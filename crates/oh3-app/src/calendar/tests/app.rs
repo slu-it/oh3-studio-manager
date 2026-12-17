@@ -91,6 +91,7 @@ fn the_overview_draws_the_watched_entries() {
         calendar: Some(week_of(TODAY)),
         sheet_day: None,
         booking: None,
+        customer: None,
     };
 
     worker.emit(StoreEvent::Entries(
@@ -109,6 +110,7 @@ fn a_studio_page_shows_its_header_and_only_its_entries() {
         calendar: Some(week_of(TODAY)),
         sheet_day: None,
         booking: None,
+        customer: None,
     };
     worker.emit(StoreEvent::Entries(
         watch,

@@ -95,13 +95,14 @@ impl Worker<'_> {
                         self.send_entries();
                     }
                     self.send_booking_entries();
+                    self.send_customer_entries();
                 }
             }
         }
     }
 
     /// Watches `watch` from now on and sends the parts of it that differ from the last one; ranges that became empty are
-    /// answered with no entries, a booking no longer watched with nothing.
+    /// answered with no entries, a booking or customer no longer watched with nothing.
     fn change_watch(&mut self, watch: Watch) {
         let last = std::mem::replace(&mut self.watch, watch);
         if !watch.same_ranges(&last) {
@@ -109,6 +110,9 @@ impl Worker<'_> {
         }
         if watch.booking != last.booking {
             self.send_booking_entries();
+        }
+        if watch.customer != last.customer {
+            self.send_customer_entries();
         }
     }
 
@@ -125,6 +129,15 @@ impl Worker<'_> {
         if let Some(booking) = self.watch.booking {
             self.emit_read(self.db.entries_of_booking(booking), |entries| {
                 StoreEvent::BookingEntries(booking, entries)
+            });
+        }
+    }
+
+    /// Sends the standalone entries of the watched customer; nothing without one.
+    fn send_customer_entries(&self) {
+        if let Some(customer) = self.watch.customer {
+            self.emit_read(self.db.entries_of_customer(customer), |entries| {
+                StoreEvent::CustomerEntries(customer, entries)
             });
         }
     }

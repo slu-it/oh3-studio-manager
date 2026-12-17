@@ -288,17 +288,17 @@ fn a_command_without_a_watched_range_sends_no_entries() {
 
 #[rstest]
 #[case::only_the_calendar(calendar(day(30)), &["A", "B"])]
-#[case::only_the_sheet_day(Watch { calendar: None, sheet_day: Some(day(31)), booking: None }, &["C"])]
+#[case::only_the_sheet_day(Watch { calendar: None, sheet_day: Some(day(31)), booking: None, customer: None }, &["C"])]
 #[case::both_overlapping_each_entry_once(
-    Watch { calendar: Some(range("2026-03-30T00:00:00Z", "2026-04-01T00:00:00Z")), sheet_day: Some(day(30)), booking: None },
+    Watch { calendar: Some(range("2026-03-30T00:00:00Z", "2026-04-01T00:00:00Z")), sheet_day: Some(day(30)), booking: None, customer: None },
     &["A", "B", "C"],
 )]
 #[case::both_disjoint_merged_in_start_order(
-    Watch { calendar: Some(day(31)), sheet_day: Some(day(30)), booking: None },
+    Watch { calendar: Some(day(31)), sheet_day: Some(day(30)), booking: None, customer: None },
     &["A", "B", "C"],
 )]
 #[case::both_hitting_the_same_entry(
-    Watch { calendar: Some(range("2026-03-30T10:30:00Z", "2026-03-30T12:00:00Z")), sheet_day: Some(range("2026-03-30T10:00:00Z", "2026-03-30T10:15:00Z")), booking: None },
+    Watch { calendar: Some(range("2026-03-30T10:30:00Z", "2026-03-30T12:00:00Z")), sheet_day: Some(range("2026-03-30T10:00:00Z", "2026-03-30T10:15:00Z")), booking: None, customer: None },
     &["B"],
 )]
 fn a_watch_is_answered_with_the_entries_of_its_ranges(#[case] watch: Watch, #[case] expected: &[&str]) {
@@ -349,6 +349,7 @@ fn an_entry_read_through_both_ranges_arrives_once_whatever_the_read_order() {
         calendar: Some(range("2026-03-29T13:30:00Z", "2026-03-29T14:00:00Z")),
         sheet_day: Some(range("2026-03-29T12:00:00Z", "2026-03-29T12:30:00Z")),
         booking: None,
+        customer: None,
     };
 
     store.send(StoreCommand::Watch(watch));

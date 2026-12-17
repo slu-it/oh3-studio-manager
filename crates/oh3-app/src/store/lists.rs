@@ -9,7 +9,8 @@ pub(super) enum List {
     Types,
     Customers,
     Bookings,
-    /// What the watch asks for: the entries of its ranges, if it has any, then those of its booking, if it has one.
+    /// What the watch asks for: the entries of its ranges, if it has any, then those of its booking and of its customer, if
+    /// it has them.
     Entries,
 }
 

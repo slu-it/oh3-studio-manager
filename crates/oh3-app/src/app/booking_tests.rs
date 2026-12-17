@@ -82,6 +82,7 @@ fn watch(booking: Option<u128>) -> Watch {
         calendar: Some(oh3_core::day_range(date(2026, 3, 30))),
         sheet_day: None,
         booking: booking.map(booking_id),
+        customer: None,
     }
 }
 

@@ -45,6 +45,7 @@ fn watch_of(hours: i64) -> Watch {
         calendar: TimeRange::new(start, start + jiff::SignedDuration::from_hours(hours)),
         sheet_day: None,
         booking: None,
+        customer: None,
     }
 }
 

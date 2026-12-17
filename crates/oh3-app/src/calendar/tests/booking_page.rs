@@ -44,6 +44,7 @@ fn watch_of(day: Date) -> Watch {
         calendar: Some(oh3_core::day_range(day)),
         sheet_day: None,
         booking: Some(BOOKING),
+        customer: None,
     }
 }
 
@@ -103,6 +104,7 @@ fn the_page_watches_its_day_and_its_booking_while_it_is_open(#[case] next: Page,
         calendar,
         sheet_day: None,
         booking: None,
+        customer: None,
     };
     assert_eq!(worker.commands(), [StoreCommand::Watch(left)]);
 }

@@ -215,6 +215,7 @@ pub(super) fn week_watch() -> Watch {
         calendar: Some(week_of(TODAY)),
         sheet_day: None,
         booking: None,
+        customer: None,
     }
 }
 
@@ -248,6 +249,7 @@ fn a_click_on_a_month_chip_opens_the_edit_sheet_of_that_entry() {
         calendar: Some(CalendarView::new(CalendarMode::Month, TODAY).range()),
         sheet_day: None,
         booking: None,
+        customer: None,
     };
     answer(
         &mut harness,
@@ -311,6 +313,7 @@ fn the_app_watches_the_sheets_day_while_it_is_open_and_stops_when_it_closes() {
         calendar: Some(week_of(TODAY)),
         sheet_day: Some(oh3_core::day_range(TODAY)),
         booking: None,
+        customer: None,
     };
     assert_eq!(worker.commands(), [StoreCommand::Watch(day)]);
 
@@ -331,6 +334,7 @@ fn picking_another_date_in_the_sheet_watches_that_day() {
         calendar: Some(week_of(TODAY)),
         sheet_day: Some(oh3_core::day_range(date(2026, 12, 16))),
         booking: None,
+        customer: None,
     };
     assert_eq!(worker.commands(), [StoreCommand::Watch(day)]);
 }
@@ -343,6 +347,7 @@ fn the_overlap_warning_uses_the_entries_the_worker_answered_for_the_sheets_day()
         calendar: Some(week_of(TODAY)),
         sheet_day: Some(oh3_core::day_range(TODAY)),
         booking: None,
+        customer: None,
     };
     assert!(harness.query_by_label("Überschneidet sich mit:").is_none());
 

@@ -99,6 +99,7 @@ fn an_entry_moves_in_a_studios_column_of_the_combined_day_and_never_to_another_s
         calendar: Some(oh3_core::day_range(TODAY)),
         sheet_day: None,
         booking: None,
+        customer: None,
     };
     answer(&mut harness, &worker, watch, vec![shooting()]);
     worker.commands();

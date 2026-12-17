@@ -112,6 +112,7 @@ fn answer(
         calendar: Some(oh3_core::day_range(FRIDAY)),
         sheet_day: None,
         booking: Some(booking_id(1)),
+        customer: None,
     };
     worker.emit(StoreEvent::Entries(watch, entries));
     worker.emit(StoreEvent::BookingEntries(booking_id(1), booking_entries));

@@ -45,6 +45,7 @@ impl OH3App {
                         self.booking_entries = entries;
                     }
                 }
+                StoreEvent::CustomerEntries(..) => {}
                 StoreEvent::CustomerUpcoming(id, upcoming) => self.customer_upcoming = Some((id, upcoming)),
                 StoreEvent::Failed(failure) => {
                     tracing::warn!(?failure, "storage failed");
