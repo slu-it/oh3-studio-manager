@@ -56,6 +56,26 @@ fn a_query_like_a_phone_number_is_compared_by_digits(#[case] query: &str, #[case
     );
 }
 
+#[rstest]
+#[case::name_and_number("anna 0170", true)]
+#[case::number_and_name("0170 anna", true)]
+#[case::the_number_grouped_in_another_way("anna 01-701", true)]
+#[case::the_number_in_several_words("anna +49 170 11", true)]
+#[case::the_numbers_start_in_a_short_word("anna 0170 1", true)]
+#[case::two_parts_of_the_number_around_the_name("0170 anna 222", true)]
+#[case::a_number_in_the_name_and_the_phone_number("2026 0170", true)]
+#[case::another_name("berta 0170", false)]
+#[case::another_number("anna 0171", false)]
+#[case::one_of_two_numbers_is_another("0170 anna 999", false)]
+#[case::two_digits_beside_the_name("anna 70", false)]
+#[case::digits_in_a_word_with_letters("anna x0170", false)]
+fn a_number_beside_other_words_is_compared_with_the_phone_by_digits(#[case] query: &str, #[case] found: bool) {
+    assert_eq!(
+        matches(query, &["Anna 2026", ""], &["0170 111 222", "+49 170 11"]),
+        found
+    );
+}
+
 // The digits of two phones are not one number.
 #[test]
 fn a_phone_query_does_not_match_across_two_phones() {

@@ -101,20 +101,29 @@ pub(crate) fn digits(phone: &str) -> String {
     phone.chars().filter(char::is_ascii_digit).collect()
 }
 
-/// Whether a record with these `fields` and `phones` matches what the user typed into a search field. Every word of
-/// `query` (split at whitespace) must be contained in some field, ignoring case. A query that looks like a phone number
-/// (at least three ASCII digits, otherwise only spaces and `+ - / ( )`) also matches a phone whose digits contain the
-/// query's digits, however either is grouped. A blank query matches everything.
+/// Whether a record with these `fields` and `phones` matches what the user typed into a search field: every word of
+/// `query` (split at whitespace) must be found, in some field, ignoring case, or in a phone number. There only digits
+/// compare, however either is grouped: a word that looks like (a part of) a phone number, only ASCII digits and
+/// `+ - / ( )`, is found where a phone's digits contain its digits. A whole run of such words side by side is found too where
+/// they contain the digits of all of it joined ("+49 170 11"); parts of the run are not joined. Fewer than three digits are
+/// found in no phone. A blank query matches everything.
 pub fn matches(query: &str, fields: &[&str], phones: &[&str]) -> bool {
     let fields: Vec<String> = fields.iter().map(|field| field.to_lowercase()).collect();
+    let phones: Vec<String> = phones.iter().map(|phone| digits(phone)).collect();
     let in_some_field = |word: &str| fields.iter().any(|field| field.contains(word));
-    if query.to_lowercase().split_whitespace().all(in_some_field) {
-        return true;
-    }
-    let wanted = digits(query);
-    wanted.len() >= MIN_PHONE_QUERY_DIGITS
-        && query.chars().all(is_phone_char)
-        && phones.iter().any(|phone| digits(phone).contains(&wanted))
+    let in_some_phone = |number: &str| {
+        let wanted = digits(number);
+        wanted.len() >= MIN_PHONE_QUERY_DIGITS && phones.iter().any(|phone| phone.contains(&wanted))
+    };
+    let like_phone = |word: &str| word.chars().all(is_phone_char);
+    let query = query.to_lowercase();
+    let words: Vec<&str> = query.split_whitespace().collect();
+    // A run of words that look like numbers is either one number written with spaces, all of it joined, or each word counts
+    // on its own.
+    words.chunk_by(|a, b| like_phone(a) && like_phone(b)).all(|group| {
+        let number = |text: &str| like_phone(text) && in_some_phone(text);
+        number(&group.concat()) || group.iter().all(|word| in_some_field(word) || number(word))
+    })
 }
 
 /// The text to sort `text` by: lower case, common accented letters (ä é ç ñ …) as their base letter and ß as "ss", so

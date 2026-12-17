@@ -22,9 +22,8 @@ pub(crate) const BY_NAME: Sort<Column> = Sort {
 };
 
 /// The places in `customers` of the rows to show: the customers who are not archived and match `query` (every word in
-/// the name or the email; a query that looks like a phone number also matches by the phone's digits), in the order
-/// `sort` asks for. Texts sort by [`sort_key`], equal ones by id; customers without a value in the column come last in
-/// both directions.
+/// the name, the email or, as a number, in the phone: [`matches`]), in the order `sort` asks for. Texts sort by
+/// [`sort_key`], equal ones by id; customers without a value in the column come last in both directions.
 fn visible_rows(customers: &[Customer], query: &str, sort: Sort<Column>) -> Vec<usize> {
     let mut rows: Vec<(usize, String, &str)> = customers
         .iter()
