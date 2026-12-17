@@ -15,8 +15,8 @@ customer was deleted.
   before today; "Alle"/All. Today is the Berlin date of the app's clock; the page asks for a frame every minute so the
   lists move on at midnight.
 - **Status filter** (`widgets/status_dropdown.rs`): "Alle Status"/"All statuses", then Requested, Confirmed, Paid, Done,
-  Cancelled, each with its icon (`booking_status.rs`: Angefragt question mark, Bestätigt check, Bezahlt euro,
-  Abgeschlossen chequered flag, Storniert prohibition sign). A click beside the open list closes it and is none on the table
+  Cancelled, each with its icon (`booking_status.rs`: Angefragt question mark, Bestätigt calendar with check, Bezahlt euro,
+  Abgeschlossen check, Storniert prohibition sign). A click beside the open list closes it and is none on the table
   under it (`Popup::is_any_open`, read before the list closes, as in `calendar::show`).
 - **Search:** the shared search field (`pages/table_page.rs` has the "new" button and the keys both table pages use),
   every word must be contained in the customer's name (also a deleted customer's), the title or the note, ignoring

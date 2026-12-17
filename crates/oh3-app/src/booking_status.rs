@@ -1,7 +1,7 @@
 //! How a booking's status looks: its icon and its name. The bookings page, the sheets and the calendar's blocks and chips
 //! use them (ADR 0014).
 
-use egui_phosphor::regular::{CHECK, CURRENCY_EUR, FLAG_CHECKERED, PROHIBIT, QUESTION};
+use egui_phosphor::regular::{CALENDAR_CHECK, CHECK, CURRENCY_EUR, PROHIBIT, QUESTION};
 use oh3_core::BookingStatus;
 use rust_i18n::t;
 
@@ -9,9 +9,9 @@ use rust_i18n::t;
 pub(crate) fn glyph(status: BookingStatus) -> &'static str {
     match status {
         BookingStatus::Requested => QUESTION,
-        BookingStatus::Confirmed => CHECK,
+        BookingStatus::Confirmed => CALENDAR_CHECK,
         BookingStatus::Paid => CURRENCY_EUR,
-        BookingStatus::Done => FLAG_CHECKERED,
+        BookingStatus::Done => CHECK,
         BookingStatus::Cancelled => PROHIBIT,
     }
 }
@@ -47,9 +47,9 @@ mod tests {
 
     #[rstest]
     #[case::requested(BookingStatus::Requested, QUESTION)]
-    #[case::confirmed(BookingStatus::Confirmed, CHECK)]
+    #[case::confirmed(BookingStatus::Confirmed, CALENDAR_CHECK)]
     #[case::paid(BookingStatus::Paid, CURRENCY_EUR)]
-    #[case::done(BookingStatus::Done, FLAG_CHECKERED)]
+    #[case::done(BookingStatus::Done, CHECK)]
     #[case::cancelled(BookingStatus::Cancelled, PROHIBIT)]
     fn each_status_has_its_icon(#[case] status: BookingStatus, #[case] icon: &str) {
         assert_eq!(glyph(status), icon);
