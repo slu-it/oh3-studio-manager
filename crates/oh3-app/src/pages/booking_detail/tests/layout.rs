@@ -57,11 +57,12 @@ fn in_the_smallest_window_the_page_scrolls_to_a_grid_of_300_points() {
 }
 
 /// What Tab reaches on the page of [`day`], in this order. Delete comes before Edit, as on a studio's page.
-const STOPS: [&str; 15] = [
+const STOPS: [&str; 16] = [
     "Zurück zu Buchungen",
     "Löschen",
     "Bearbeiten",
     "Bestätigt",
+    "Bezahlt",
     "Anna Weber",
     "10:00–12:00 A",
     "20:00–22:00 B",

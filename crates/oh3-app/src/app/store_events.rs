@@ -26,10 +26,10 @@ impl OH3App {
                     }
                 }
                 StoreEvent::EntryCount(of, count) => self.entry_count = Some((of, count)),
-                // The sheet that sent the save shows its failure itself, so it is not the banner's; a status picked on a
-                // booking's page has no sheet.
+                // The sheet that sent the save shows its failure itself, so it is not the banner's; a status or paid
+                // picked on a booking's page has no sheet.
                 StoreEvent::Saved(save, result) => {
-                    if !self.status_saved(save, result.as_ref().err().cloned()) {
+                    if !self.quick_saved(save, result.as_ref().err().cloned()) {
                         self.saved(save, result);
                     }
                 }
@@ -40,7 +40,7 @@ impl OH3App {
                 StoreEvent::Bookings(bookings) => {
                     self.navigation.bookings_changed(&bookings);
                     self.directory.set_bookings(bookings);
-                    self.show_picked_statuses();
+                    self.show_picked();
                 }
                 // Another booking's page was open when these were read.
                 StoreEvent::BookingEntries(booking, entries) => {
@@ -68,9 +68,9 @@ impl OH3App {
         }
         // Before the page is drawn, which shows the status.
         if self.worker_gone() {
-            let picked: Vec<SaveId> = self.status_saves.iter().map(|waiting| waiting.save).collect();
+            let picked: Vec<SaveId> = self.quick_saves.iter().map(|waiting| waiting.save).collect();
             for save in picked {
-                self.status_saved(save, Some(gone()));
+                self.quick_saved(save, Some(gone()));
             }
         }
     }

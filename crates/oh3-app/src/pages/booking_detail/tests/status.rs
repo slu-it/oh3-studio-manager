@@ -5,28 +5,28 @@ use crate::store::{Failure, FailureKind, SaveId, SavedId};
 use oh3_core::BookingStatus::{Done, Editing};
 use oh3_core::NewBooking;
 
-const BANNER: &str = "Die Änderung konnte nicht gespeichert werden.";
+pub(super) const BANNER: &str = "Die Änderung konnte nicht gespeichert werden.";
 const SHEET: &str = "Buchung bearbeiten";
 
 /// The booking with every text filled in.
-fn full() -> BookingSummary {
+pub(super) fn full() -> BookingSummary {
     with_note(hochzeit(), "Nebelmaschine")
 }
 
 /// The status the header shows.
-fn status(harness: &Harness<'static, OH3App>) -> String {
+pub(super) fn status(harness: &Harness<'static, OH3App>) -> String {
     harness.get_by_role(Role::ComboBox).value().unwrap_or_default()
 }
 
 /// Opens the dropdown and picks `name`.
-fn pick(harness: &mut Harness<'static, OH3App>, name: &str) {
+pub(super) fn pick(harness: &mut Harness<'static, OH3App>, name: &str) {
     harness.get_by_role(Role::ComboBox).click();
     harness.run();
     click(harness, name);
 }
 
 /// The save `save` of `summary` with `status` and nothing else changed.
-fn save_of(save: u64, summary: &BookingSummary, status: BookingStatus) -> StoreCommand {
+pub(super) fn save_of(save: u64, summary: &BookingSummary, status: BookingStatus) -> StoreCommand {
     let booking = &summary.booking;
     StoreCommand::SaveBooking {
         save: SaveId(save),
@@ -43,23 +43,23 @@ fn save_of(save: u64, summary: &BookingSummary, status: BookingStatus) -> StoreC
 }
 
 /// [`full`], paid or not.
-fn full_paid(paid: bool) -> BookingSummary {
+pub(super) fn full_paid(paid: bool) -> BookingSummary {
     let mut summary = full();
     summary.booking.paid = paid;
     summary
 }
 
-fn with_status(mut summary: BookingSummary, status: BookingStatus) -> BookingSummary {
+pub(super) fn with_status(mut summary: BookingSummary, status: BookingStatus) -> BookingSummary {
     summary.booking.status = status;
     summary
 }
 
-fn failure() -> Failure {
+pub(super) fn failure() -> Failure {
     Failure::new(FailureKind::Save, "database is locked")
 }
 
 /// [`page_at`] with the commands so far drained.
-fn page(booking: BookingSummary) -> (Harness<'static, OH3App>, FakeWorker) {
+pub(super) fn page(booking: BookingSummary) -> (Harness<'static, OH3App>, FakeWorker) {
     let (harness, worker) = page_at("de", SIZE, booking);
     worker.commands();
     (harness, worker)
@@ -91,19 +91,20 @@ fn the_status_stands_beside_the_title_and_the_actions_at_the_right() {
 
 /// In a narrow window Edit and Delete are in the row of the way back, so that the title has room.
 #[rstest]
-#[case::wide(SIZE, false)]
-// The page is 724 points wide, or one less: the window less the sidebar, the margins and the harness's.
-#[case::just_wide_enough(vec2(724.0 + 280.0 + 48.0 + 16.0, 800.0), false)]
-#[case::just_too_narrow(vec2(723.0 + 280.0 + 48.0 + 16.0, 800.0), true)]
-#[case::narrow(vec2(800.0, 500.0), true)]
-fn a_long_title_wraps_beside_the_status(#[case] size: egui::Vec2, #[case] actions_above: bool) {
+#[case::wide(SIZE, false, 180.0)]
+// The page is 823 points wide, or one less: the window less the sidebar, the margins and the harness's.
+#[case::just_wide_enough(vec2(823.0 + 280.0 + 48.0 + 16.0, 800.0), false, 180.0)]
+#[case::just_too_narrow(vec2(822.0 + 280.0 + 48.0 + 16.0, 800.0), true, 180.0)]
+// The status and the checkbox take 330 of the page's 456 points: the title is as wide as is left.
+#[case::narrow(vec2(800.0, 500.0), true, 90.0)]
+fn a_long_title_wraps_beside_the_status(#[case] size: egui::Vec2, #[case] actions_above: bool, #[case] least: f32) {
     let long = "Hochzeit von Anna und Bert mit hundert Gästen aus aller Welt im Garten hinter dem Haus";
     let (harness, _worker) = page_at("de", size, booked(1, 1, FRIDAY, Done, long, ""));
 
     let title = harness.get_by_role(Role::Heading).rect();
     let dropdown = harness.get_by_role(Role::ComboBox).rect();
     let (edit, back) = (button(&harness, "Bearbeiten"), button(&harness, "Zurück zu Buchungen"));
-    assert!(title.height() > 60.0 && title.width() > 180.0, "{title:?}");
+    assert!(title.height() > 60.0 && title.width() > least, "{title:?}");
     assert!(title.right() < dropdown.left(), "{title:?} {dropdown:?}");
     assert!(dropdown.right() <= size.x - 24.0 - 8.0, "{dropdown:?}");
     if actions_above {

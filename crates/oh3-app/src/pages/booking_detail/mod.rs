@@ -5,7 +5,7 @@ mod entries;
 mod facts;
 mod link;
 
-use egui::{Id, Popup, Rect, ScrollArea, Sides, Ui, UiBuilder, vec2};
+use egui::{Checkbox, FontId, Id, Popup, Rect, ScrollArea, Sides, TextStyle, Ui, UiBuilder, vec2};
 use egui_phosphor::regular::{PENCIL_SIMPLE, TRASH};
 use oh3_core::{Booking, BookingId, BookingSummary, Page};
 use rust_i18n::t;
@@ -16,12 +16,13 @@ use crate::app::booking_entries::around_booking;
 use crate::app::directory::Directory;
 use crate::calendar::{self, CalendarAction, CalendarData, CalendarOutput, Scope};
 use crate::names::name_of;
-use crate::style::{MIN_DAY_VIEW, MIN_TOUCH, destructive};
+use crate::style::{MIN_DAY_VIEW, MIN_TOUCH, destructive, keep_focus_in_view};
 use crate::widgets::list_row::RowAction;
 use crate::widgets::status_dropdown;
 
-/// The narrowest page, in points, with the title, at least 200 wide, the status, Edit and Delete in one row, in German.
-const ONE_ROW: f32 = 724.0;
+/// The narrowest page, in points, with the title, at least 200 wide, the status, the paid checkbox, Edit and Delete in
+/// one row, in German.
+const ONE_ROW: f32 = 823.0;
 
 /// Draws the page of the booking `id`; nothing if it is not in the app's list. That cannot happen, because the app calls
 /// [`oh3_core::Navigation::bookings_changed`] with every new list and opens no other.
@@ -86,10 +87,16 @@ fn header(ui: &mut Ui, cx: &mut PageContext<'_>, summary: &BookingSummary) {
     };
     let back = |ui: &mut Ui| super::back_button(ui, &t!("nav.bookings"));
     let mut picked = None;
-    let width = status_dropdown::WIDTH + ui.spacing().item_spacing.x;
+    let mut paid = booking.paid;
+    let gap = ui.spacing().item_spacing.x;
+    let width = status_dropdown::WIDTH + gap + paid_width(ui) + gap;
     let status = |ui: &mut Ui| {
         let id = Id::unique(("booking status", booking.id));
         picked = status_dropdown::show(ui, (id, status_dropdown::WIDTH), None, booking.status);
+        // The checkbox is the first widget of the scope: its id comes from the booking.
+        let scope = UiBuilder::new().scope_id(Id::unique(("booking paid", booking.id)));
+        let checkbox = ui.scope_builder(scope, |ui| ui.add(Checkbox::new(&mut paid, t!("booking.paid"))));
+        keep_focus_in_view(&checkbox.inner);
     };
     let title = title(booking, cx.directory);
     let leave = if ui.available_width() < ONE_ROW {
@@ -115,6 +122,30 @@ fn header(ui: &mut Ui, cx: &mut PageContext<'_>, summary: &BookingSummary) {
     {
         cx.booking_change = Some(BookingChange::Status(booking.id, status));
     }
+    // Never refused: the flag does not make a booking upcoming (ADR 0016). It overrides a status change of the same
+    // frame, which one click cannot make.
+    if paid != booking.paid {
+        cx.booking_change = Some(BookingChange::Paid(booking.id, paid));
+    }
+}
+
+/// The width of the paid checkbox: the box, the space after it and the label, in the language where it is wider.
+fn paid_width(ui: &Ui) -> f32 {
+    let spacing = ui.spacing();
+    let font: FontId = TextStyle::Button.resolve(ui.style());
+    let label = ["de", "en"].map(|locale| t!("booking.paid", locale = locale).into_owned());
+    let text = label
+        .iter()
+        .map(|text| {
+            ui.fonts_mut(|fonts| {
+                fonts
+                    .layout_no_wrap(text.clone(), font.clone(), egui::Color32::PLACEHOLDER)
+                    .size()
+                    .x
+            })
+        })
+        .fold(0.0, f32::max);
+    spacing.icon_width + spacing.icon_spacing + text
 }
 
 /// The day view of all studios on the day of `booking`, with the zoom above it, `height` tall but with a grid of at least

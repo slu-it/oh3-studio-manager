@@ -48,8 +48,8 @@ pub(crate) struct OH3App {
     watch: Watch,
     /// The entry the sheet's pending edit replaced in the lists, for putting it back if the save fails.
     unsaved: Option<(SaveId, CalendarEntry)>,
-    /// The statuses picked on bookings' pages whose saves wait, in the order they were sent.
-    status_saves: Vec<booking_changes::StatusSave>,
+    /// The statuses and paid flags picked on bookings' pages whose saves wait, in the order they were sent.
+    quick_saves: Vec<booking_changes::QuickSave>,
     /// The last entry count the worker reported, and what it counted.
     entry_count: Option<(CountOf, u64)>,
     /// What the customer last checked still has from today on, for the delete dialog.
@@ -136,7 +136,7 @@ impl OH3App {
             customer_entries: None,
             watch: Watch::default(),
             unsaved: None,
-            status_saves: Vec::new(),
+            quick_saves: Vec::new(),
             entry_count: None,
             customer_upcoming: None,
             last_error: None,
@@ -215,9 +215,10 @@ impl OH3App {
         }
     }
 
-    /// Hands `command` to the storage worker and returns whether it was queued. A change that cannot be queued, as the
-    /// worker has ended, shows in the banner, unless it is a save: what waits for that says so itself (the sheet, or the
-    /// status picked on a booking's page). Without a database there is no worker: the command is logged and dropped.
+    /// Hands `command` to the storage worker and returns whether it was queued. A change that cannot be queued, as
+    /// the worker has ended, shows in the banner, unless it is a save: what waits for that says so itself (the sheet,
+    /// or the status or paid flag picked on a booking's page). Without a database there is no worker: the command is
+    /// logged and dropped.
     pub(crate) fn send(&mut self, command: StoreCommand) -> bool {
         let tell = command.changes() && command.save().is_none();
         let queued = match &self.state {
@@ -360,7 +361,7 @@ impl OH3App {
             self.send_from_dialogs(command);
         }
         self.open_booking();
-        let saving = self.dialogs.pending_saves().next().is_some() || !self.status_saves.is_empty();
+        let saving = self.dialogs.pending_saves().next().is_some() || !self.quick_saves.is_empty();
         if saving || self.dialogs.waits_for_check(self.customer_upcoming) {
             // A worker that panics calls no `notify`, so nothing would wake the window to see it is gone.
             ctx.request_repaint_after(ANSWER_POLL);

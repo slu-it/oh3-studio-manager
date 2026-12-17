@@ -1,5 +1,5 @@
-//! The booking sheet: add a booking or edit one (ADR 0014). A modal with the customer, the day, the status, whether it is
-//! paid, the number of people, a title and a note; inline errors from [`BookingDraft::validate`] and for a deleted
+//! The booking sheet: add a booking or edit one (ADR 0014). A modal with the customer, the day, the status, whether it
+//! is paid, the number of people, a title and a note; inline errors from [`BookingDraft::validate`] and for a deleted
 //! customer, a hint while a changed day moves the booking's entries along, and Delete when editing.
 
 mod ids;

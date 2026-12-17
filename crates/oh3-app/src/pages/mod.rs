@@ -35,6 +35,8 @@ pub(crate) enum BookingChange {
     Link(EntryId, BookingId),
     /// The booking gets this status, and nothing else of it changes.
     Status(BookingId, BookingStatus),
+    /// The booking is paid or not, and nothing else of it changes.
+    Paid(BookingId, bool),
 }
 
 /// What the pages read and change; the app builds it every frame. Pages that need more get a field here.
