@@ -12,6 +12,7 @@ use crate::test_support::{click_button, customer, customer_id, focused_name, pre
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable};
+use egui_phosphor::regular::{ENVELOPE_SIMPLE, PHONE};
 
 pub(super) fn anna() -> Customer {
     customer(1, "Anna Weber", "anna@example.com", "0170 111")
@@ -218,19 +219,47 @@ fn the_customer_being_edited_may_keep_her_email() {
 }
 
 #[test]
-fn similar_customers_show_in_a_warning_with_name_and_phone_and_save_still_works() {
+fn similar_customers_show_in_a_warning_with_name_email_and_phone_and_save_still_works() {
     let mut harness = new_sheet("de", vec![anna(), customer(2, "Bert", "", "")]);
 
     type_into(&mut harness, "Name", "anna weber");
 
     assert!(has(&harness, "Ähnliche Kunden:"));
-    assert!(has(&harness, "Anna Weber, 0170 111"));
+    assert!(has(&harness, "Anna Weber, E-Mail anna@example.com, Telefon 0170 111"));
     assert!(!has(&harness, "Bert"), "Bert is not similar");
     assert!(!save_is_disabled(&harness));
 }
 
+/// The texts painted in the last frame.
+fn painted_texts(harness: &Harness<'static, Fixture>) -> Vec<String> {
+    crate::test_support::shapes(harness)
+        .into_iter()
+        .filter_map(|shape| match shape {
+            egui::Shape::Text(shape) => Some(shape.galley.text().to_owned()),
+            _ => None,
+        })
+        .collect()
+}
+
 #[test]
-fn a_customer_without_a_phone_is_listed_by_name_alone_and_the_box_is_english_with_locale_en() {
+fn a_similar_customer_shows_her_name_then_her_email_and_phone_each_with_its_icon() {
+    let mut harness = new_sheet("en", vec![anna(), customer(2, "Anna Weber", "", "0170 5")]);
+
+    type_into(&mut harness, "Name", "anna weber");
+
+    let texts = painted_texts(&harness);
+    for line in [
+        format!("Anna Weber   {ENVELOPE_SIMPLE} anna@example.com   {PHONE} 0170 111"),
+        format!("Anna Weber   {PHONE} 0170 5"),
+    ] {
+        assert!(texts.contains(&line), "{line:?} not in {texts:?}");
+    }
+    assert!(has(&harness, "Anna Weber, Email anna@example.com, Phone 0170 111"));
+    assert!(has(&harness, "Anna Weber, Phone 0170 5"));
+}
+
+#[test]
+fn a_customer_without_an_email_or_a_phone_is_listed_by_name_alone_and_the_box_is_english_with_locale_en() {
     let mut harness = new_sheet("en", vec![customer(2, "Bert", "", "")]);
 
     type_into(&mut harness, "Name", "bert");

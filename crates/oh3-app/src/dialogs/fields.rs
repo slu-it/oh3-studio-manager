@@ -8,6 +8,7 @@ use jiff::civil::Date;
 use oh3_core::FieldError;
 use rust_i18n::t;
 
+use super::sheet_frame::WarningLine;
 use crate::calendar::format;
 use crate::style::{MIN_TOUCH, destructive, keep_focus_in_view};
 use crate::widgets::month_picker;
@@ -107,7 +108,7 @@ pub(super) fn error_line(ui: &mut Ui, error: Option<String>) {
 }
 
 /// The warning box: a warning icon and `title`, then the first lines, one row each, and the count of the rest.
-pub(super) fn warning_box(ui: &mut Ui, title: &str, lines: &[String]) {
+pub(super) fn warning_box(ui: &mut Ui, title: &str, lines: &[WarningLine]) {
     let accent = ui.visuals().selection.bg_fill;
     Frame::new()
         .fill(accent.gamma_multiply(0.35))
@@ -123,7 +124,8 @@ pub(super) fn warning_box(ui: &mut Ui, title: &str, lines: &[String]) {
                 ui.label(RichText::new(title).strong());
             });
             for line in lines.iter().take(WARNING_LINES) {
-                ui.add(egui::Label::new(line).truncate());
+                let label = ui.add(egui::Label::new(&line.shown).truncate());
+                label.widget_info(|| WidgetInfo::labeled(Role::Label, ui.is_enabled(), &line.spoken));
             }
             if let Some(more) = lines.len().checked_sub(WARNING_LINES).filter(|more| *more > 0) {
                 ui.label(t!("calendar.more", count = more));

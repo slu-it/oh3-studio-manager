@@ -52,7 +52,7 @@ use super::booking_sheet::Preset;
 use super::fields as common;
 use super::saving::{SaveState, WaitingSheet};
 use super::sheet::PADDING;
-use super::sheet_frame::{Answer, Contents, SheetFrame, Warning};
+use super::sheet_frame::{Answer, Contents, SheetFrame, Warning, WarningLine};
 use super::{Known, Step};
 use crate::booking_text::people;
 use crate::widgets::customer_picker::{Choice, CustomerPicker};
@@ -230,7 +230,7 @@ impl Contents for Form {
 
     /// The entries of the draft's studio that share time with it.
     fn warning(&self, known: &Known<'_>) -> Option<Warning> {
-        let lines: Vec<String> = overlaps(
+        let lines: Vec<WarningLine> = overlaps(
             self.editing,
             &self.draft,
             self.kept_time(),
@@ -238,7 +238,7 @@ impl Contents for Form {
             known.directory,
         )
         .into_iter()
-        .map(|entry| overlap_line(entry, self.draft.date, known.directory))
+        .map(|entry| WarningLine::plain(overlap_line(entry, self.draft.date, known.directory)))
         .collect();
         (!lines.is_empty()).then(|| Warning {
             title: t!("entry.overlap").into_owned(),

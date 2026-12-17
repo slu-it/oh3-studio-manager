@@ -16,11 +16,28 @@ use crate::style::MIN_TOUCH;
 /// Least height the fields' scroll area keeps in a short window.
 const MIN_FIELDS_HEIGHT: f32 = 3.0 * MIN_TOUCH;
 
+/// A line of the warning box: what is drawn, and what a screen reader says for it (they differ where the line has icons).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct WarningLine {
+    pub(super) shown: String,
+    pub(super) spoken: String,
+}
+
+impl WarningLine {
+    /// A line a screen reader says as it is drawn.
+    pub(super) fn plain(text: String) -> Self {
+        Self {
+            spoken: text.clone(),
+            shown: text,
+        }
+    }
+}
+
 /// The warning box above the buttons: its title and a line for each thing it warns of.
 #[derive(Debug)]
 pub(super) struct Warning {
     pub(super) title: String,
-    pub(super) lines: Vec<String>,
+    pub(super) lines: Vec<WarningLine>,
 }
 
 /// What a sheet puts into its frame.

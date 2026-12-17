@@ -19,8 +19,9 @@ use self::ids::{Field, Ids};
 use self::logic::{Checked, Outcome, check, outcome, similar_to};
 use super::fields as common;
 use super::saving::{SaveState, WaitingSheet};
-use super::sheet_frame::{Answer, Contents, SheetFrame, Warning};
+use super::sheet_frame::{Answer, Contents, SheetFrame, Warning, WarningLine};
 use super::{Known, Step};
+use crate::contact;
 
 /// The customer Save asks the dialogs to send: the one being edited, if any, and its checked data.
 #[derive(Debug)]
@@ -257,12 +258,16 @@ fn name_error(error: &NameError) -> String {
     }
 }
 
-/// A line of the similar-customers warning: the name and, if there is one, the phone number.
-fn similar_line(customer: &Customer) -> String {
-    let details = &customer.details;
-    if details.phone().is_empty() {
-        details.name().to_owned()
-    } else {
-        format!("{}, {}", details.name(), details.phone())
+/// A line of the similar-customers warning: the name and, if there are any, the email and the phone number with their
+/// icons.
+fn similar_line(customer: &Customer) -> WarningLine {
+    let name = customer.details.name();
+    let contact = contact::line(&customer.details);
+    if contact.shown.is_empty() {
+        return WarningLine::plain(name.to_owned());
+    }
+    WarningLine {
+        shown: format!("{name}   {}", contact.shown),
+        spoken: format!("{name}, {}", contact.spoken),
     }
 }
