@@ -104,8 +104,17 @@ highlights "Kunden". Top to bottom:
     labels}`, rows by `Listing` with the customer, all periods): newest day first, sortable; a click opens the booking's page, the
     pencil and the trash work as there. The number is that of all the customer's bookings. Empty: "Noch keine Buchungen".
   - **Entries:** the customer's standalone entries and the entries of their bookings that are neither cancelled nor archived,
-    past and upcoming alike (a cancelled or archived booking's are not listed, nor another customer's): status, date, time,
-    studio, type, title, newest first, not sortable; no pencil or trash. The status column comes first, an icon alone as on
+    past and upcoming alike (a cancelled or archived booking's are not listed, nor another customer's): status, date and
+    time, studio, type, title (`customer_detail/entries.rs`; the table code is `tables.rs`); no pencil or trash. Date and time
+    are one column "Datum & Uhrzeit"/"Date & time": the date as the bookings table writes it, one space, the time span
+    ("Do., 17.12.2026 15:00–17:00"); never dropped in a narrow window, fixed at the bookings' date width plus their time
+    width less one cell padding (both include their side paddings, so one is left between them). **Every column sorts** by a click on its title (caret on the sorted one, as on the bookings table): date
+    and time by the entry's start (ascending: oldest first), status by `BookingStatus::ALL` (no booking, no status), studio
+    by its name, type by its name, title by the shown title; texts by `sort_key` (case and umlauts), built once per sort, not
+    in the comparator. An empty value (no status, type or title) comes last in both directions; ties by start, newest first,
+    then by entry id. A visit starts newest first (date and time descending); the order is kept like the bookings' during the
+    visit (`CustomerPageState.entries_sort`, reset by `enter`), and each segment keeps its own when one switches. It is worked
+    out once per frame on the UI thread. The status column comes first, an icon alone as on
     the bookings table (glyph, the status name for screen readers and on hover, same title "Status") for an entry of a booking,
     empty for a standalone one. The title is the entry's, else its booking's (the calendar block's rule without the
     customer's name: the page is theirs). A click opens the Overview's day view on that date (Day mode), with the entry's studio
