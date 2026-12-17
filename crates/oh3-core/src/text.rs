@@ -102,13 +102,14 @@ pub(crate) fn digits(phone: &str) -> String {
 }
 
 /// Whether a record with these `fields` and `phones` matches what the user typed into a search field: every word of
-/// `query` (split at whitespace) must be found, in some field, ignoring case, or in a phone number. There only digits
+/// `query` (split at whitespace) must be found, in some field, folded as [`sort_key()`] folds (case, accents and ß do not
+/// count), or in a phone number. There only digits
 /// compare, however either is grouped: a word that looks like (a part of) a phone number, only ASCII digits and
 /// `+ - / ( )`, is found where a phone's digits contain its digits. A whole run of such words side by side is found too where
 /// they contain the digits of all of it joined ("+49 170 11"); parts of the run are not joined. Fewer than three digits are
 /// found in no phone. A blank query matches everything.
 pub fn matches(query: &str, fields: &[&str], phones: &[&str]) -> bool {
-    let fields: Vec<String> = fields.iter().map(|field| field.to_lowercase()).collect();
+    let fields: Vec<String> = fields.iter().map(|field| sort_key(field)).collect();
     let phones: Vec<String> = phones.iter().map(|phone| digits(phone)).collect();
     let in_some_field = |word: &str| fields.iter().any(|field| field.contains(word));
     let in_some_phone = |number: &str| {
@@ -116,7 +117,7 @@ pub fn matches(query: &str, fields: &[&str], phones: &[&str]) -> bool {
         wanted.len() >= MIN_PHONE_QUERY_DIGITS && phones.iter().any(|phone| phone.contains(&wanted))
     };
     let like_phone = |word: &str| word.chars().all(is_phone_char);
-    let query = query.to_lowercase();
+    let query = sort_key(query);
     let words: Vec<&str> = query.split_whitespace().collect();
     // A run of words that look like numbers is either one number written with spaces, all of it joined, or each word counts
     // on its own.
@@ -126,12 +127,14 @@ pub fn matches(query: &str, fields: &[&str], phones: &[&str]) -> bool {
     })
 }
 
-/// The text to sort `text` by: lower case, common accented letters (ä é ç ñ …) as their base letter and ß as "ss", so
-/// "Ärzte" stands between "Arzt" and "Auto".
+/// The text to sort and to search `text` by: lower case, common accented letters (ä é ç ñ …) as their base letter and ß as
+/// "ss", so "Ärzte" stands between "Arzt" and "Auto". A letter followed by combining marks (U+0300 to U+036F: "a" and
+/// "\u{308}", as macOS writes names of files) counts as the letter alone, so both ways of writing "ä" are alike.
 pub fn sort_key(text: &str) -> String {
     let mut key = String::with_capacity(text.len());
     for c in text.to_lowercase().chars() {
         match c {
+            '\u{300}'..='\u{36F}' => {}
             'ä' | 'á' | 'à' | 'â' => key.push('a'),
             'é' | 'è' | 'ê' => key.push('e'),
             'í' | 'ì' | 'î' => key.push('i'),

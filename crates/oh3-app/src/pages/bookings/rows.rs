@@ -140,19 +140,21 @@ fn none_last(value: Option<Timestamp>) -> (bool, Option<Timestamp>) {
     (value.is_none(), value)
 }
 
-/// Whether `summary` is in the period, has a ticked status and matches the search text of `listing`.
+/// Whether `summary` is in the period, has a ticked status and matches the search text of `listing`: in the customer's
+/// name, email or phone, as the customers table searches them, the title or the note.
 fn found(directory: &Directory, summary: &BookingSummary, today: Date, listing: &Listing) -> bool {
     let booking = &summary.booking;
-    let name = directory
-        .customer(booking.customer)
-        .map_or("", |customer| customer.details.name());
+    let details = directory.customer(booking.customer).map(|customer| &customer.details);
+    let (name, email, phone) = details.map_or(("", "", ""), |details| {
+        (details.name(), details.email(), details.phone())
+    });
     listing.customer.is_none_or(|customer| customer == booking.customer)
         && listing.period.contains(booking.day, today)
         && listing.status.contains(booking.status)
         && matches(
             &listing.query,
-            &[name, booking.details.title(), booking.details.note()],
-            &[],
+            &[name, email, booking.details.title(), booking.details.note()],
+            &[phone],
         )
 }
 

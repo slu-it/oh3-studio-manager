@@ -14,12 +14,27 @@ use super::*;
 #[case::words_split_at_any_whitespace("\tanna \n müller ", true)]
 #[case::one_word_in_no_field("anna schmidt", false)]
 #[case::in_no_field("schmidt", false)]
-// Umlauts are letters of their own here: only sorting treats ü as u.
-#[case::without_the_umlaut("muller", false)]
+// Searching folds as sorting does: ü is found as u.
+#[case::without_the_umlaut("muller", true)]
 #[case::right_to_left_override("an\u{202E}na", false)]
 #[case::nul("an\0na", false)]
 fn every_word_must_be_in_some_field(#[case] query: &str, #[case] found: bool) {
     assert_eq!(matches(query, &["Anna Müller", "am@EXAMPLE.de"], &[]), found);
+}
+
+// The query and the fields fold alike (`sort_key`): case, accents and ß do not count, nor whether a letter with a mark is
+// one character or the letter followed by a combining mark (as macOS gives in names of files, for example).
+#[rstest]
+#[case::without_the_umlaut("muller", "Anna Müller")]
+#[case::upper_case_without_the_umlaut("MULLER", "Anna Müller")]
+#[case::ss_for_sharp_s("strasse", "Hauptstraße")]
+#[case::upper_case_ss_for_sharp_s("STRASSE", "Hauptstraße")]
+#[case::sharp_s_for_ss("straße", "Hauptstrasse")]
+#[case::without_the_accent("elodie", "Élodie Martin")]
+#[case::a_decomposed_umlaut_in_the_query("a\u{308}nne", "Änne")]
+#[case::a_decomposed_umlaut_in_the_field("ÄNNE", "A\u{308}nne")]
+fn query_and_fields_fold_alike(#[case] query: &str, #[case] field: &str) {
+    assert!(matches(query, &[field], &[]));
 }
 
 // The words may not join across two fields, nor two fields into one.
@@ -118,6 +133,7 @@ fn a_query_of_10000_characters_is_compared_whole() {
 #[case::i("íìî", "iii")]
 #[case::c_and_n("çñÇÑ", "cncn")]
 #[case::other_letters_stay("Łukasz 📸 1\0", "łukasz 📸 1\0")]
+#[case::combining_marks_go("A\u{308}rzte e\u{301}\u{300}", "arzte e")]
 fn the_sort_key_is_lower_case_with_base_letters(#[case] text: &str, #[case] key: &str) {
     assert_eq!(sort_key(text), key);
 }

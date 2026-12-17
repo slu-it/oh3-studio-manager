@@ -34,8 +34,9 @@ customer was deleted.
   closes, as in `calendar::show`). The bookings table on a customer's page lists every status, cancelled ones too
   (`CustomerPageState::listing`; `Listing::default()` is every status, the Bookings page sets its start itself).
 - **Search:** the shared search field (`pages/table_page.rs` has the "new" button and the keys both table pages use),
-  every word must be contained in the customer's name (also a deleted customer's), the title or the note, ignoring
-  case (`oh3_core::matches`). Empty results: "Kein Status gewählt"/"No status selected" with no status ticked;
+  every word must be found in the customer's name, email or phone (also a deleted customer's), the title or the note,
+  with the rules of the customers' search (`oh3_core::matches`, `customers.md`: folded as for sorting, phones by
+  digits). Empty results: "Kein Status gewählt"/"No status selected" with no status ticked;
   "Keine Treffer"/"No matches" with a search text or other statuses ticked than at the start (all five too); else, also
   with the start's statuses, "Keine anstehenden/vergangenen Buchungen" or "Noch keine Buchungen".
 - **Table** (`widgets/table.rs`): columns Status (rank 0), Datum/Date (0), Kunde/Customer (0), Titel/Title (3),

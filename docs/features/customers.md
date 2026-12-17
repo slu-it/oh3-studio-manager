@@ -15,8 +15,9 @@ can still be edited; but a deleted customer gets nothing upcoming again (ADR 001
   suchen"/"Search name, phone or email" while empty, and, while it has text, an ✕ at its right end named "Suche
   leeren"/"Clear search" that clears it and keeps the focus in the field. Escape in the field clears the text and stays;
   in an empty field it leaves the field.
-- **Search:** at every keystroke, `oh3_core::matches`: every word must be found, in the name or the email (contained, ignoring
-  case) or in the phone. There a word of nothing but digits and `+ - / ( )` compares by its digits, at least three, however
+- **Search:** at every keystroke, `oh3_core::matches`: every word must be found, in the name or the email (contained,
+  folded as `sort_key` folds for sorting: case, accents and ß do not count, so "muller" finds "Müller" and "strasse"
+  "Straße", and an umlaut written as letter plus combining mark is the same as the single character) or in the phone. There a word of nothing but digits and `+ - / ( )` compares by its digits, at least three, however
   either is grouped; such words next to each other may be one number ("+49 170 11"). So "Anna 0170" finds Anna by her name
   and her phone. Archived customers never appear.
 - **Table** (`widgets/table.rs`, `ui-conventions.md`): columns Name (rank 0), E-Mail/Email (1), Telefon/Phone (2) and

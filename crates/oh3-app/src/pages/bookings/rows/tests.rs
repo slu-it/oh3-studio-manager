@@ -41,7 +41,7 @@ fn directory(bookings: Vec<BookingSummary>) -> Directory {
         vec![
             customer(1, "Anna Weber", "", ""),
             customer(2, "Ärzte Nord", "", ""),
-            customer(3, "Bert Braun", "", ""),
+            customer(3, "Bert Braun", "Bert@Example.com", "030 555 12"),
         ],
         bookings,
     )
@@ -176,13 +176,19 @@ fn a_default_listing_has_every_status() {
 #[rstest]
 #[case::customer_name("weber", &[1, 4])]
 #[case::customer_name_ignoring_case_and_umlaut_words("ÄRZTE", &[2])]
+#[case::customer_name_without_the_umlaut("arzte", &[2])]
+#[case::customer_email_ignoring_case("BERT@EXAMPLE", &[3])]
+#[case::customer_phone_by_its_digits("030-55512", &[3])]
 #[case::title("hochzeit", &[3])]
 #[case::note("Rechnung", &[4])]
 #[case::every_word_in_some_field("anna hochzeit", &[])]
 #[case::words_in_different_fields("weber rechnung", &[4])]
 #[case::nothing_found("zzz", &[])]
 #[case::a_blank_query_finds_all("  ", &[1, 2, 3, 4])]
-fn the_search_looks_at_the_customer_name_the_title_and_the_note(#[case] query: &str, #[case] expected: &[u128]) {
+fn the_search_looks_at_the_customers_name_email_and_phone_the_title_and_the_note(
+    #[case] query: &str,
+    #[case] expected: &[u128],
+) {
     let list = directory(vec![
         booking(1, 1, day(20)),
         of_customer(booking(2, 1, day(21)), 2),
