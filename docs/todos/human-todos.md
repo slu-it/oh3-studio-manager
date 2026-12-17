@@ -3,6 +3,28 @@
 Checks and decisions only the user can do (macOS, packaging, signing, real hardware). Newest section first.
 Tick a box when done, or write a note under the item; notes become bug reports for the next round.
 
+## 2026-12-17 — Changes after the first test (icons, contact data, entries, status filter)
+
+- [ ] Status icons at Retina size, both themes: Bestätigt is a calendar with a check, Abgeschlossen the plain check; both
+      told apart at a glance in the bookings table, on calendar blocks (also 30-minute ones) and on month chips.
+- [ ] A booking's page: the other entries at 25 % behind the booking's own, both themes. Still enough to see that the
+      studio is taken, yet clearly behind? Their text stays black or white for contrast: does it stand out too much?
+- [ ] Email and phone icons: size and baseline beside the text on the customer's page (body text), in the picker's
+      small second line and in the similar-customers warning; the picker's highlighted row. A long email in the picker
+      cuts the phone to "…": acceptable?
+- [ ] The similar-customers warning lists the phone before the email (the phone is what may have made them similar),
+      while the picker shows the email first: fine, or should both follow one order?
+- [ ] A customer's page, Termine: their own entries and those of their bookings, with the status icon; cancel one of
+      the bookings while the page is open: its entries go at once. "Buchungen (n)" counts all their bookings, the
+      customers table's "Buchungen" column only those not cancelled: confusing?
+- [ ] Customers table: the Buchungen column, sorted both ways; at 800 × 500 it goes first.
+- [ ] Bookings page: the filter starts without Storniert (four icons on the button); tick and untick with the mouse and
+      with Space, the list stays open; Escape closes it and the focus is back on the button; none ticked reads "Kein
+      Status" and the table "Kein Status gewählt". At 800 × 500 the filter wraps under the period control: does the list
+      fit? With the list open, a click on "Neue Buchung" closes it and also opens the sheet (as before this round):
+      should the click only close the list?
+- [ ] VoiceOver: the status filter's button and checkboxes, the facts' values ("E-Mail anna@…").
+
 ## 2026-12-17 — Fixes from the cross-package review (customers and bookings round, P11)
 
 - [ ] Delete a customer whose only entry was earlier this week, then drag that entry to a later day: it stays in its
@@ -81,15 +103,17 @@ Tick a box when done, or write a note under the item; notes become bug reports f
 ## 2026-12-16 — Bookings page, booking sheet, delete (customers and bookings round, P7)
 
 - [ ] The Bookings page on the Mac at 1200 × 800 and at 800 × 500, German and English, both themes: the sidebar row between
-      Overview and Customers; the controls row (period control, status dropdown; in a narrow window the dropdown wraps
+      Overview and Customers; the controls row (period control, status filter; in a narrow window the filter wraps
       below the control); the table's six columns (status as an icon alone under its centred title, its name as hover
       text; date never cut; "Änne Özdemir" and long studio names at 1200 × 800), which drop first (People, Title,
       Entries) at a narrow width; cancelled rows weak.
-- [ ] The status dropdown's open list: all five statuses with icons, whole inside the window, in the sheet as well.
+- [ ] The status lists: the page's filter (checkboxes) and the sheet's dropdown, all five statuses with icons, whole inside
+      the window.
 - [ ] The booking sheet: field order, the hint under the date while a booking with entries changes its day, the error
       under the customer for a deleted one, Delete left of Cancel, the stacked customer sheet and delete dialog.
 - [ ] Keys: Cmd+N on the page, Cmd+F; Enter in People and Title saves, in the Note it adds a line; Escape per layer.
-- [ ] VoiceOver: the rows ("Bestätigt, Mi., 16.12.2026, Anna Weber, …"), the status dropdown, the pencil and bin names.
+- [ ] VoiceOver: the rows ("Bestätigt, Mi., 16.12.2026, Anna Weber, …"), the status filter ("Status: Angefragt, Bestätigt, …", a list
+      of checkboxes), the pencil and bin names.
 - [ ] Leave the page open past midnight: the Upcoming list moves on by itself.
 
 ## 2026-12-16 — Customer picker, customer names in the calendar (customers and bookings round, P6)
@@ -106,7 +130,7 @@ Tick a box when done, or write a note under the item; notes become bug reports f
       too dark?), save and cancel; the new customer is selected, the typed title and note are still there.
 - [ ] Decide: Enter twice on a name nobody has saves the customer at once, with nothing but the name (the first Enter opens the sheet
       with the name, the second saves). Welcome as the fast way, or should the second Enter not count?
-- [ ] VoiceOver: the picker's button ("Kunde, …"), the rows (name and phone or email), the last row. Moving the highlight with the
+- [ ] VoiceOver: the picker's button ("Kunde, …"), the rows ("Anna Weber, E-Mail …, Telefon …"), the last row. Moving the highlight with the
       arrows is not announced while the search field has the focus: is that a problem?
 - [ ] In the delete dialog of an entry or a customer press Escape, then, after a moment, Enter: the dialog opens again and nothing
       is saved. Hold Escape there: only the dialog closes. Hold Enter on "Neuer Kunde …": the cursor stays in the name.
