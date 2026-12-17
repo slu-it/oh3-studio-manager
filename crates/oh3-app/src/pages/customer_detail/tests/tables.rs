@@ -1,4 +1,4 @@
-//! The two segments over the table, the bookings and the standalone entries.
+//! The two segments over the table, the bookings and the entries.
 
 use super::*;
 use crate::test_support::{flip_chips, shown_studios, with_entry};
@@ -311,4 +311,97 @@ fn the_entries_of_the_customer_shown_before_are_not_the_next_ones() {
     harness.run();
     harness.get_by_label("Die Termine sind noch nicht geladen");
     assert!(harness.query_by_label_contains("Probe").is_none());
+}
+
+/// Anna's page with her entries and entry 3, part of her booking 1 ("Hochzeit") without a title of its own, on 18 December
+/// from 10:00 to 12:00 in studio B.
+fn showing_with_a_booking_entry(locale: &str) -> (Harness<'static, OH3App>, FakeWorker) {
+    showing_with_a_booking_entry_titled(locale, "")
+}
+
+/// [`showing_with_a_booking_entry`] with the entry titled `title`.
+fn showing_with_a_booking_entry_titled(locale: &str, title: &str) -> (Harness<'static, OH3App>, FakeWorker) {
+    let (mut harness, worker) = page_at(locale, SIZE, 1, people(), bookings());
+    let mut booked = entry(3, date(2026, 12, 18), ("10:00", "12:00"), 2, title, None);
+    booked.link = EntryLink::Booking(oh3_core::BookingId(uuid::Uuid::from_u128(1)));
+    let mut all = entries();
+    all.push(booked);
+    worker.emit(StoreEvent::CustomerEntries(customer_id(1), all));
+    harness.run();
+    click(&mut harness, if locale == "de" { "Termine (3)" } else { "Entries (3)" });
+    (harness, worker)
+}
+
+#[test]
+fn a_booking_entry_shows_its_bookings_status_icon_and_title_and_a_standalone_one_nothing() {
+    let (harness, _worker) = showing_with_a_booking_entry("de");
+
+    assert_eq!(
+        rows(&harness, "2026"),
+        [
+            "Bestätigt, Fr., 18.12.2026, 10:00–12:00, B, Hochzeit",
+            "Do., 17.12.2026, 10:00–11:00, A, Event, Probe",
+            "Di., 1.12.2026, 14:00–15:00, B, Beratung",
+        ]
+    );
+    assert!(painted(&harness, "Status") && !has_title(&harness, Role::Button, "Status"));
+    assert!(
+        painted(&harness, crate::booking_status::glyph(Confirmed)),
+        "the icon of the booking's status"
+    );
+}
+
+#[test]
+fn the_status_icon_of_a_booking_entry_is_named_in_the_language() {
+    let (harness, _worker) = showing_with_a_booking_entry("en");
+
+    assert_eq!(
+        rows(&harness, "2026")[0],
+        "Confirmed, Fri 18 Dec 2026, 10:00–12:00, B, Hochzeit"
+    );
+}
+
+#[test]
+fn a_click_on_a_booking_entry_opens_the_overviews_day_with_its_sheet() {
+    let (mut harness, _worker) = showing_with_a_booking_entry("de");
+
+    harness.get_by_label_contains("18.12.2026").click();
+    harness.run();
+
+    assert_eq!(heading(&harness), "Übersicht");
+    assert!(has_text(&harness, "Termin bearbeiten"));
+    let calendar = harness.state().calendar();
+    assert_eq!(
+        (calendar.date(), calendar.mode()),
+        (date(2026, 12, 18), CalendarMode::Day)
+    );
+}
+
+#[test]
+fn a_booking_entry_with_a_title_of_its_own_shows_that_and_not_its_bookings() {
+    let (harness, _worker) = showing_with_a_booking_entry_titled("de", "Probe-Shooting");
+
+    assert_eq!(
+        rows(&harness, "2026")[0],
+        "Bestätigt, Fr., 18.12.2026, 10:00–12:00, B, Probe-Shooting"
+    );
+}
+
+#[test]
+fn a_booking_cancelled_before_the_next_entries_arrive_takes_its_entry_out_of_the_list_and_the_count() {
+    let (mut harness, worker) = showing_with_a_booking_entry("de");
+    let mut cancelled = bookings();
+    cancelled[0].booking.status = oh3_core::BookingStatus::Cancelled;
+
+    worker.emit(StoreEvent::Bookings(cancelled));
+    harness.run();
+
+    assert_eq!(
+        rows(&harness, "2026"),
+        [
+            "Do., 17.12.2026, 10:00–11:00, A, Event, Probe",
+            "Di., 1.12.2026, 14:00–15:00, B, Beratung",
+        ]
+    );
+    assert_eq!(selected(&harness, "Termine (2)"), Some(Toggled::True));
 }

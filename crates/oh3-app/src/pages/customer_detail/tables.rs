@@ -1,11 +1,12 @@
 //! The two segments of a customer's page and the table under them: their bookings, as on the Bookings page, or their
-//! standalone entries.
+//! entries.
 
 use egui::{Id, Ui, UiBuilder};
 use oh3_core::{BookingSummary, CalendarEntry, Customer, Page, clip_to_day, local};
 use rust_i18n::t;
 
 use super::state::{CustomerPageState, Segment};
+use crate::booking_status;
 use crate::calendar::format;
 use crate::names::studio_name;
 use crate::pages::PageContext;
@@ -13,7 +14,7 @@ use crate::pages::bookings::{self, Listing};
 use crate::style::{MIN_TOUCH, ROW_HEIGHT};
 use crate::widgets::list_row::{RowAction, hashed};
 use crate::widgets::segmented;
-use crate::widgets::table::{self, Cell, Direction, RowLabels, Sort, Table, Width};
+use crate::widgets::table::{self, Cell, Direction, Icon, RowLabels, Sort, Table, Width};
 
 /// Space left and right of the text of a segment.
 const SEGMENT_PADDING: f32 = 16.0;
@@ -21,6 +22,7 @@ const SEGMENT_PADDING: f32 = 16.0;
 /// A column of the entries' table.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 enum EntryColumn {
+    Status,
     Date,
     Time,
     Studio,
@@ -55,13 +57,20 @@ pub(super) fn show(ui: &mut Ui, cx: &mut PageContext<'_>, customer: &Customer, r
     let entries = cx
         .customer_entries
         .filter(|(whose, _)| *whose == customer.id)
-        .map(|(_, entries)| entries);
+        // Not those of a booking that is cancelled by now: the next list from the worker leaves them out too, but it comes
+        // after the booking's new status, or not at all if reading it fails.
+        .map(|(_, entries)| -> Vec<&CalendarEntry> {
+            entries
+                .iter()
+                .filter(|entry| directory.shows(entry.link, None))
+                .collect()
+        });
     let mut segment = state.segment;
     let shown = ui.scope_builder(UiBuilder::new().max_rect(rect), |ui| {
         let id = Id::unique(("customer segments", customer.id));
         ui.scope_builder(UiBuilder::new().scope_id(id), |ui| {
             let bookings_label = t!("customer.tab_bookings", count = rows.len()).into_owned();
-            let entries_label = entries.map_or_else(
+            let entries_label = entries.as_ref().map_or_else(
                 || t!("booking.entries").into_owned(),
                 |entries| t!("customer.tab_entries", count = entries.len()).into_owned(),
             );
@@ -73,7 +82,7 @@ pub(super) fn show(ui: &mut Ui, cx: &mut PageContext<'_>, customer: &Customer, r
         let body = egui::Rect::from_min_max(ui.cursor().min, rect.max);
         ui.scope_builder(UiBuilder::new().max_rect(body), |ui| match segment {
             Segment::Bookings => bookings_table(ui, cx, &listing, &rows, bookings, visit),
-            Segment::Entries => entries_table(ui, cx, customer, entries, visit),
+            Segment::Entries => entries_table(ui, cx, customer, entries.as_deref(), visit),
         })
         .inner
     });
@@ -126,7 +135,8 @@ fn bookings_table(
     outcome.gained_focus
 }
 
-/// The entries' columns: date, time, studio, type and title.
+/// The entries' columns: the booking's status, date, time, studio, type and title. The status is an icon alone, as wide as
+/// on the bookings' table, and is empty for a standalone entry; no column sorts.
 fn entry_columns(ctx: &egui::Context) -> Vec<table::Column<EntryColumn>> {
     let column = |key, title: String, width, rank| table::Column {
         key,
@@ -136,7 +146,17 @@ fn entry_columns(ctx: &egui::Context) -> Vec<table::Column<EntryColumn>> {
         sortable: false,
         centered: false,
     };
+    let status = t!("booking.status_title").into_owned();
     vec![
+        table::Column {
+            centered: true,
+            ..column(
+                EntryColumn::Status,
+                status.clone(),
+                Width::Fixed(bookings::title_width(ctx, &status)),
+                0,
+            )
+        },
         column(
             EntryColumn::Date,
             t!("booking.date").into_owned(),
@@ -177,6 +197,17 @@ fn entry_columns(ctx: &egui::Context) -> Vec<table::Column<EntryColumn>> {
 fn entry_cell(entry: &CalendarEntry, column: EntryColumn, cx: &PageContext<'_>) -> Cell {
     let day = local(entry.time.start()).0;
     let text = match column {
+        EntryColumn::Status => {
+            // The icon of the entry's booking, none for a standalone entry or one whose booking is not known yet.
+            let icon = cx.directory.booking_of(entry.link).map(|booking| Icon {
+                glyph: booking_status::glyph(booking.status),
+                name: booking_status::name(booking.status),
+            });
+            return Cell {
+                icon,
+                ..Cell::default()
+            };
+        }
         EntryColumn::Date => format::table_day(day),
         EntryColumn::Time => {
             let (start, end) = clip_to_day(&entry.time, day).unwrap_or_default();
@@ -188,7 +219,16 @@ fn entry_cell(entry: &CalendarEntry, column: EntryColumn, cx: &PageContext<'_>) 
             .iter()
             .find(|kind| Some(kind.id) == entry.kind)
             .map_or_else(String::new, |kind| kind.name.as_str().to_owned()),
-        EntryColumn::Title => entry.details.title().to_owned(),
+        // As the calendar's block does: the entry's title, else its booking's (the customer is the page's own).
+        EntryColumn::Title => Some(entry.details.title())
+            .filter(|title| !title.is_empty())
+            .or_else(|| {
+                cx.directory
+                    .booking_of(entry.link)
+                    .map(|booking| booking.details.title())
+            })
+            .unwrap_or_default()
+            .to_owned(),
     };
     Cell {
         text,
@@ -196,17 +236,17 @@ fn entry_cell(entry: &CalendarEntry, column: EntryColumn, cx: &PageContext<'_>) 
     }
 }
 
-/// The table of the customer's standalone entries, newest first; `None` while they are not known. A click opens the
-/// Overview's day of the entry with its sheet. Returns whether the table gained the focus.
+/// The table of the customer's entries, their own and those of their bookings, newest first; `None` while they are not
+/// known. A click opens the Overview's day of the entry with its sheet. Returns whether the table gained the focus.
 fn entries_table(
     ui: &mut Ui,
     cx: &mut PageContext<'_>,
     customer: &Customer,
-    entries: Option<&[CalendarEntry]>,
+    entries: Option<&[&CalendarEntry]>,
     visit: u64,
 ) -> bool {
     // The worker sends them by start; the newest is first here.
-    let newest_first: Vec<&CalendarEntry> = entries.unwrap_or_default().iter().rev().collect();
+    let newest_first: Vec<&CalendarEntry> = entries.unwrap_or_default().iter().rev().copied().collect();
     let columns = entry_columns(ui.ctx());
     let empty = if entries.is_some() {
         t!("booking.no_entries")
