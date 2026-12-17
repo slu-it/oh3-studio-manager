@@ -25,5 +25,6 @@ description: Plan a new feature with the user by asking until nothing is open, t
    not verified, timings per package.
 8. **Close the round:** lessons go where they belong (one-line rule in `.claude/rules/`, workflow step in a skill,
    role behaviour in `.claude/agents/`, the story in `docs/process-lessons.md` or the ADR); user checks go to
-   `docs/todos/human-todos.md` (newest section first; update older items the round changed); agent-side leftovers to
+   `docs/todos/human-todos.md` (only what needs the Mac or the user's decision, added to its topic; behaviour the tests
+   and the sandbox's app checks cover stays out; update items the round changed); agent-side leftovers to
    an open-follow-ups memory note; delete the round note.

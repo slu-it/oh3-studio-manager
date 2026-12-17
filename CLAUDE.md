@@ -29,7 +29,8 @@ UI strings are German and English (rust-i18n); code, docs and commits are Englis
 - Red before green. Lowest test level first; extend existing tests. Details: `.claude/rules/testing.md`.
 - Significant decisions → ADR in `docs/adr/`; features → `docs/features/`; undecided ideas → `docs/ideas/`; every doc
   gets an index row. A fix that replaces a mechanism updates its ADR and feature page.
-- What the sandbox cannot verify (macOS, packaging, signing, look on Retina) → `docs/todos/human-todos.md`.
+- What the sandbox cannot verify (macOS, packaging, signing, look on Retina, VoiceOver, trackpad) → `docs/todos/human-todos.md`,
+  by topic; behaviour that tests or the sandbox's app checks cover does not go there.
 - Big files: find with Grep, read ranges.
 - Commits: small, one logical step, imperative subject, compiles with its tests, no attribution. The main session
   commits finished steps on `master`; implementers commit on their worktree branch. Never push.
