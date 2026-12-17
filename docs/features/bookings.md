@@ -110,3 +110,15 @@ Title "Neue Buchung"/"New booking" or "Buchung bearbeiten"/"Edit booking". Field
 ## In the calendar
 Entries of a booking show its status as an icon and in their accessible name, those of a requested one are paler with an
 outline, and those of a cancelled one are in no calendar, only on the booking's page; they stay on the booking's day when dragged (`calendar.md`).
+
+## Code
+`crates/oh3-app/src/pages/bookings/`: `mod.rs` (the page, its columns and cells, also for a customer's page), `rows.rs`
+(which bookings show and in which order, `Listing`, `RowCache`), `widths.rs`; `pages/table_page.rs` (the "new" button and the keys
+of both table pages), `widgets/status_dropdown.rs`, `booking_status.rs` (icons and names), `booking_text.rs` (people),
+`names.rs` (customer and studio names). `pages/booking_detail/`: `mod.rs` (the page, its header and day view), `facts.rs`,
+`entries.rs` (chips and buttons), `link.rs` (the list to link from), with `app/booking_changes.rs` (a status or a link sent
+without a sheet) and `app/booking_entries.rs` (whose entries are drawn). The sheet: `dialogs/booking_sheet.rs` with
+`booking_sheet/{logic,ids}.rs`, opened in `dialogs/opening.rs`, deleted in `dialogs/confirm.rs` (`Target::Booking`). The store
+commands `SaveBooking`, `ArchiveBooking`, `LinkEntry` are in `store.rs`. Tests in `pages/{bookings,booking_detail}/tests/` and
+`dialogs/booking_sheet/tests/`. Strings `booking.*` in `crates/oh3-app/locales/app.toml`. Model:
+`crates/oh3-core/src/{booking,upcoming}.rs`.

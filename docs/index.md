@@ -32,7 +32,7 @@ Grep this file for your task's words; open only matching docs. Row format:
 | [0011 UUIDv7 ids](adr/0011-uuid-v7-ids.md) | Entity ids are UUIDv7 made by the app, stored as 16-byte BLOBs in WITHOUT ROWID tables; StudioId wraps Uuid | id, uuid, uuidv7, blob, primary key, without rowid, StudioId, sync, merge | ADR 0003, data-storage, sync-readiness |
 | [0012 Studio colours](adr/0012-studio-colours.md) | Eight named colours stored by key with a CHECK; RGB in studio_colors.rs; new colour = deferred-FK table rebuild | colour, color, palette, studio, swatch, key, check, migration, rebuild, defer_foreign_keys, rgb, dot | ADR 0003, ADR 0011, data-storage, studios |
 | [0013 Calendar time and bookings](adr/0013-calendar-time-and-bookings.md) | UTC instants stored as seconds, Berlin wall clock via jiff's tzdb, quarter grid, DST rules, seed type ids | calendar, booking, time zone, berlin, dst, jiff, tzdb, quarter, timestamp, unix seconds, seed types, week | ADR 0011, calendar, data-storage |
-| [0014 Customers, bookings, archiving](adr/0014-customers-bookings-archiving.md) | Entry link enum with CHECK, booking day as ISO text, archive instead of delete, status keys, unique e-mail | customer, booking, kunde, buchung, entry link, archive, archived_at, status, day, email, cancelled, migration 4 | ADR 0012, ADR 0013, data-storage, safety |
+| [0014 Customers, bookings, archiving](adr/0014-customers-bookings-archiving.md) | Entry link, booking day as text, archive instead of delete, a deleted customer gets nothing upcoming, unique e-mail | customer, booking, kunde, buchung, entry link, archive, archived_at, status, day, email, cancelled, migration 4 | ADR 0012, ADR 0013, data-storage, safety |
 
 ## Features
 
@@ -45,7 +45,7 @@ Grep this file for your task's words; open only matching docs. Row format:
 | [Entry types](features/entry-types.md) | Entry types tab: list, striped label, sheet and name rules, delete dialog with entry count, reorder | entry type, booking type, terminart, striped, gestreift, tab, sheet, delete, count, reorder, duplicate name | studios, configuration, ADR 0008, safety |
 | [Calendar](features/calendar.md) | Calendar views, toolbar, zoom, shortcuts, filter, watch, a booking's day, entry sheet, status icons, month picker, drag | calendar, day, week, month, pinch, shortcut, filter, entry sheet, booking status, go to date, overlap, drag | ADR 0013, ADR 0008, navigation, configuration |
 | [Bookings](features/bookings.md) | Bookings table, a booking's page (status, entries, link entry, day view), booking sheet, deleted-customer rule, archive | booking, buchung, status, period, page, link entry, show in calendar, sheet, customer, archive, delete, cmd+n | ADR 0014, customers, navigation, ui-conventions, calendar |
-| [Customers](features/customers.md) | Customers page, customer sheet, delete = archive after a check, picker, the customer's page | customer, kunde, picker, search, table, sort, sheet, email, similar, archive, delete, cmd+n | ADR 0014, navigation, ui-conventions, calendar |
+| [Customers](features/customers.md) | Customers page, sheet, picker, a customer's own page, delete = archive after a check, what a deleted customer keeps | customer, kunde, picker, search, table, customer's page, sheet, email, similar, archive, deleted customer, cmd+n | ADR 0014, navigation, ui-conventions, calendar |
 | [Studios](features/studios.md) | Studios page (list, rows, drag reorder); add, edit, delete: name rule, colour picker, dots, sheet, dialog, banner | studio, row, scroll, reorder, drag, add, edit, rename, delete, sheet, colour, swatch | ADR 0008, ADR 0009, ADR 0012, navigation, safety |
 
 ## Ideas
@@ -53,6 +53,7 @@ Grep this file for your task's words; open only matching docs. Row format:
 | Doc | Summary | Keywords | Related |
 |---|---|---|---|
 | [Calendar extras](ideas/calendar-extras.md) | Recurring entries, drag between studios, all-day, search, export, undo (not decided) | calendar, entry, booking, recurring, drag, autoscroll, all-day, search, export, ical, undo | calendar |
+| [Customer and booking extras](ideas/customer-and-booking-extras.md) | Merge two customers; photographers, services and prices on bookings (not decided) | customer, booking, merge, duplicate, photographer, service, price, invoice | ADR 0014, customers, bookings |
 | [Customer erasure](ideas/customer-erasure.md) | Erase a customer's personal data for good (GDPR), restore archived customers and bookings (not decided) | customer, booking, erase, delete, gdpr, dsgvo, privacy, archive, restore, retention | ADR 0014, safety |
 | [Dialog accessibility](ideas/dialog-accessibility.md) | Dialog or AlertDialog role named by the title for all sheets and the delete dialogs; egui Modal has none (not decided) | dialog, modal, sheet, accessibility, accesskit, screen reader, role | ADR 0009, studios |
 | [Sheets wait for the save](ideas/sheet-waits-for-save.md) | The studio and entry type sheets stay open until the worker confirms, as the entry sheet does (not decided) | sheet, save, failure, locked, saving, answer, studio, entry type, booking type | ADR 0008, calendar |

@@ -3,6 +3,18 @@
 Checks and decisions only the user can do (macOS, packaging, signing, real hardware). Newest section first.
 Tick a box when done, or write a note under the item; notes become bug reports for the next round.
 
+## 2026-12-17 — Fixes from the cross-package review (customers and bookings round, P11)
+
+- [ ] Delete a customer whose only entry was earlier this week, then drag that entry to a later day: it stays in its
+      place, and the banner names the customer ("… ist gelöscht. Neue oder künftige Termine sind für diesen Kunden nicht
+      möglich."). In the entry's sheet, pick a later day: the red
+      line under the customer, Save greyed; another customer or "Kein Kunde" clears it. Both themes.
+- [ ] A deleted customer's entry without a title reads "Anna Weber (gelöscht)" on blocks and chips; in a narrow block the
+      mark is cut first.
+- [ ] Hide a studio with the Overview's chips, then "Im Kalender zeigen" on a booking in it: its chip is on again, the others
+      are as they were.
+- [ ] On the Bookings page and on a booking's page open the status list and click beside it: only the list closes.
+
 ## 2026-12-17 — The customer's page (customers and bookings round, P10)
 
 - [ ] A customer's page at 1200 × 800 and at 800 × 500, German and English, both themes: the way back, the name, New booking,
@@ -60,7 +72,7 @@ Tick a box when done, or write a note under the item; notes become bug reports f
       Buchung": the date is free, the booking's customer is in the picker.
 - [ ] "Neue Buchung …", in it "Neuer Kunde …": three sheets above each other (backdrops: dark enough, not too dark?). Save from the
       top down; Escape closes one at a time.
-- [ ] "Zur Buchung" opens the Bookings page with the booking's sheet. Type in the title first: the button is grey and "Erst
+- [ ] "Zur Buchung" opens the booking's page. Type in the title first: the button is grey and "Erst
       speichern oder abbrechen" stands over it without anything moving.
 - [ ] Drag a booking's entry sideways in the week view with mouse, trackpad and finger: it stays in its column, up and down
       work. Is it clear enough why it does not go to another day?
@@ -115,8 +127,8 @@ Tick a box when done, or write a note under the item; notes become bug reports f
       line, the warning box "Ähnliche Kunden:" (with three and with more than three lines), the failure text after a
       locked database (see the entry sheet item above), the sheet in a window about 400 pt tall (fields scroll, buttons stay),
       Tab through the fields and buttons, a long name (100 characters).
-- [ ] Deleting: a customer without bookings or entries from today on can be deleted (the row disappears; the booking
-      lists show the name afterwards, once they exist); one with a booking or an entry today or later shows "Kunde kann
+- [ ] Deleting: a customer without bookings or entries from today on can be deleted (the row disappears; past
+      bookings and entries show the name with "(gelöscht)" afterwards); one with a booking or an entry today or later shows "Kunde kann
       nicht gelöscht werden" with the counts and only "Schließen"; the dialog looks the same in both themes and its
       buttons do not jump when the answer arrives. Also from the sheet, with the keyboard (Tab to "Löschen", Enter): the dialog
       stays open.

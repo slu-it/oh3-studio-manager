@@ -308,7 +308,7 @@ sheet whose fields scroll), `entry_sheet/logic.rs` (`Outcome`, `outcome`, `end_a
 `entry_sheet/ids.rs` (`Field`, `Ids`), `entry_sheet/booking.rs` (the booking field and its rules), `entry_sheet/fields.rs`
 (the other dropdowns), `dialogs/fields.rs` (text fields, error line,
 warning box), `dialogs/saving.rs` (`SaveState`: the wait for the worker's answer and its status lines); tests in
-`entry_sheet/booking/tests.rs`, `entry_sheet/{tests,flow_tests,booking_tests,open_booking_tests,customer_tests,enter_tests,error_tests,stored_time_tests,layout_tests,warning_tests,focus_tests,dropdown_tests,saving_tests}.rs`,
+`entry_sheet/booking/tests.rs`, `entry_sheet/{tests,flow_tests,booking_tests,open_booking_tests,customer_tests,deleted_customer_tests,enter_tests,error_tests,stored_time_tests,layout_tests,warning_tests,focus_tests,dropdown_tests,saving_tests}.rs`,
 `dialogs/{layer_tests,stacked_tests,stacked_booking_tests,three_sheets_tests}.rs` (the delete confirm and the customer and
 booking sheets above it);
 `dialogs/confirm.rs` (`Target::Entry`), `dialogs/enter.rs` (`enter_saves`, `enter_pressed`), `widgets/{month_picker,customer_picker}.rs`;
@@ -320,7 +320,7 @@ booking's page), `mod.rs` (`show`, `Scope`, `CalendarData`, `CalendarOutput`, `C
 point), `keys.rs` (shortcuts), `filter.rs` (the chips), `format.rs` (labels), `grid.rs` (geometry as pure functions: `Geometry`, `columns`,
 `column_entries`, offsets; painting with the sticky header row and axis; header cells out of view keep their
 screen-reader name and are not laid out; axis labels out of view are not painted), `block.rs` (text, name, look, stripes,
-status icon, painting); tests in `calendar/tests.rs`, `calendar/tests/` (grid, blocks, booking_look, booking_day, booking_page, month, zoom, keys, filter, app wiring) and
+status icon, painting); tests in `calendar/tests.rs`, `calendar/tests/` (grid, blocks, booking_look, booking_day, booking_page, month, zoom, keys, filter, deleted_customer, app wiring) and
 `calendar/{format,grid,block,month}/tests.rs`; window test `crates/oh3-app/tests/window_calendar.rs`.
 Dragging: `drag.rs` (pure: `Press`, `Pressed`, `Gesture`, `Drag`, `part_at`, `Drag::target`, `new_time`, `end`),
 `day_blocks.rs` (the blocks, what a press becomes, swipe, preview, drop), `OH3App::reschedule` and `OH3App::show_update`

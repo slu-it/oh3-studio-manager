@@ -1,7 +1,8 @@
 # Customers
 
 The Customers page lists everyone who books: a search field over a sortable table, a sheet to add and edit a customer, and
-deleting, which archives (ADR 0014). A sheet picks a customer with the customer picker. A customer has a page of their own (below). Customers are never erased: past bookings and entries keep the name.
+deleting, which archives (ADR 0014). A sheet picks a customer with the customer picker. A customer has a page of their own (below). Customers are never erased: past bookings and entries keep the name, marked "(gelöscht)"/"(deleted)" wherever it shows, and
+can still be edited; but a deleted customer gets nothing upcoming again (ADR 0014).
 
 ## Behaviour
 - **Sidebar and page:** the row "Kunden"/"Customers" sits between Bookings and Studios, has no chevron and no
@@ -103,7 +104,8 @@ highlights "Kunden". Top to bottom:
 - A booking cancelled, moved or deleted from here shows with the worker's next lists.
 
 ## Customer picker
-`widgets/customer_picker.rs`, used by the entry sheet (`calendar.md`); it knows nothing of entries.
+`widgets/customer_picker.rs`, used by the entry sheet (`calendar.md`) and the booking sheet (`bookings.md`); it knows
+nothing of entries and bookings.
 - **Button:** as wide as the row, 44 pt, the arrow of egui's dropdowns at its right end (painted here, egui does not offer it). It shows the customer's name, "%{name}
   (gelöscht)"/"%{name} (deleted)" for a deleted one, without one "Kein Kunde"/"No customer" or, where a customer is required,
   "Kunde wählen"/"Choose customer", and "–" for an id the app cannot name. Accessible name "Kunde, …"/"Customer, …".
@@ -127,8 +129,8 @@ highlights "Kunden". Top to bottom:
   and not at all when reading it fails).
 
 ## Code
-`crates/oh3-app/src/pages/customers/mod.rs` (page), `pages/customer_detail/{mod,facts,tables,state}.rs` (a customer's page), `customer_rows.rs` (filter and order, for the page and the picker), `widgets/search_field.rs`,
+`crates/oh3-app/src/pages/customers/mod.rs` (page), `pages/customer_detail/{mod,facts,tables,state}.rs` (a customer's page), `customer_rows.rs` (filter and order, for the page and the picker), `names.rs` (a customer's name as the app shows it, with the mark), `widgets/search_field.rs`,
 `widgets/customer_picker.rs` (button, popup, keys) and `customer_picker/list.rs` (rows, highlight, drawing),
 `dialogs/{customer_sheet,sheet_frame,confirm,fields}.rs`, `app/store_events.rs` (the failed check); the store commands
 `SaveCustomer`, `ArchiveCustomer`, `CheckCustomer` and their events are in `store.rs`. Strings `customer.*` in
-`crates/oh3-app/locales/app.toml`. Model: `crates/oh3-core/src/{customer,text}.rs`.
+`crates/oh3-app/locales/app.toml`. Model: `crates/oh3-core/src/{customer,text,upcoming}.rs`.
