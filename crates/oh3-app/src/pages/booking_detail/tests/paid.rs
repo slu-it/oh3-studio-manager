@@ -274,3 +274,24 @@ fn a_paid_change_of_an_upcoming_booking_of_a_deleted_customer_is_sent_and_not_re
     assert!(!harness.state_mut().dialogs_mut().is_open());
     assert!(ticked(&harness));
 }
+
+/// A title of one long word takes all the room it is left: the checkbox and the actions keep theirs.
+#[test]
+fn a_title_without_a_space_leaves_the_checkbox_its_room_in_one_row() {
+    let (harness, _worker) = page(booked(1, 1, FRIDAY, Confirmed, &"W".repeat(60), ""));
+
+    let title = harness.get_by_role(Role::Heading).rect();
+    let dropdown = harness.get_by_role(Role::ComboBox).rect();
+    let checkbox = harness.get_by_role_and_label(Role::CheckBox, PAID).rect();
+    let edit = button(&harness, "Bearbeiten");
+    assert!(title.height() > 60.0, "one line: {title:?}");
+    // The gaps are the spacing between widgets, twice between the checkbox and Edit: the left part's room ends one after it.
+    assert!(
+        (dropdown.left() - title.right() - 12.0).abs() < 0.5,
+        "{title:?} {dropdown:?}"
+    );
+    assert!(
+        (edit.left() - checkbox.right() - 24.0).abs() < 0.5,
+        "{checkbox:?} {edit:?}"
+    );
+}
