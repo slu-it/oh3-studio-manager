@@ -74,7 +74,7 @@ pub(crate) struct PageContext<'a> {
     pub(crate) bookings: &'a mut bookings::BookingsState,
     /// What the Customers page keeps while another page is shown.
     pub(crate) customers: &'a mut customers::CustomersState,
-    /// What a customer's page keeps.
+    /// What a customer's page keeps during a visit.
     pub(crate) customer_page: &'a mut customer_detail::CustomerPageState,
     /// The calendars of the Overview, of the studio pages and of the bookings' pages; each page draws its own.
     pub(crate) calendars: &'a mut Calendars,
@@ -101,7 +101,11 @@ impl<'a> PageContext<'a> {
 /// Draws the open page. A studio page whose studio is not in `studios` draws nothing; it cannot happen, because the
 /// app calls [`oh3_core::Navigation::studios_changed`] with every new list.
 pub(crate) fn show(ui: &mut egui::Ui, cx: &mut PageContext<'_>) {
-    match cx.navigation.page() {
+    let page = cx.navigation.page();
+    if !matches!(page, Page::Customer(_)) {
+        cx.customer_page.leave();
+    }
+    match page {
         Page::Overview => overview::show(ui, cx),
         Page::Bookings => bookings::show(ui, cx),
         Page::Booking(id) => booking_detail::show(ui, cx, id),

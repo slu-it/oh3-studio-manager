@@ -14,15 +14,16 @@ const NOTE_LINES: f32 = 5.0;
 /// Space between two facts in the row.
 const GAP: f32 = 24.0;
 
-/// Draws the email and the phone of `customer`, those that are not empty, in one row that wraps, and the notes.
-pub(super) fn show(ui: &mut Ui, customer: &Customer) {
+/// Draws the email and the phone of `customer`, those that are not empty, in one row that wraps, and the notes, which start
+/// at their top in each `visit`.
+pub(super) fn show(ui: &mut Ui, customer: &Customer, visit: u64) {
     let details = &customer.details;
     ui.horizontal_wrapped(|ui| {
         ui.spacing_mut().item_spacing.x = GAP;
         fact(ui, customer, "email", details.email(), &t!("customer.copy_email"));
         fact(ui, customer, "phone", details.phone(), &t!("customer.copy_phone"));
     });
-    let id = Id::unique(("customer notes", customer.id));
+    let id = Id::unique(("customer notes", customer.id, visit));
     super::super::note::show(ui, id, details.notes(), NOTE_LINES);
 }
 

@@ -25,15 +25,20 @@ pub(crate) fn show(ui: &mut Ui, cx: &mut PageContext<'_>, id: CustomerId) {
     let Some(customer) = directory.customer(id).filter(|customer| !customer.archived) else {
         return;
     };
+    cx.customer_page.enter(id);
+    let visit = cx.customer_page.visit();
     // A solid scroll bar takes its own room right of the page; what is inside keeps the bar it has on the other pages.
     let room = ui.available_height();
     let floating = std::mem::replace(&mut ui.spacing_mut().scroll, egui::style::ScrollStyle::solid());
-    let area = ScrollArea::vertical().id_salt(("customer page", id)).auto_shrink(false);
+    // Scroll positions are kept by the ids: with the visit in them, each visit starts at the top.
+    let area = ScrollArea::vertical()
+        .id_salt(("customer page", id, visit))
+        .auto_shrink(false);
     area.show(ui, |ui| {
         ui.spacing_mut().scroll = floating;
         let top = ui.cursor().top();
         header(ui, cx, customer);
-        facts::show(ui, customer);
+        facts::show(ui, customer, visit);
         // The table fills the rest of the window, but is never lower than a few rows. Measured in the page, not on the
         // screen: there it depends on how far the page is scrolled.
         let left = room - (ui.cursor().top() - top) - ui.spacing().item_spacing.y;

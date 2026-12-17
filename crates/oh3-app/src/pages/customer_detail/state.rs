@@ -1,4 +1,5 @@
-//! What a customer's page keeps: the segment, the order of the bookings and the rows worked out for it.
+//! What a customer's page keeps during one visit: the segment, the order of the bookings and the rows worked out for it.
+//! Another customer, or coming back after another page, starts a new visit.
 
 use oh3_core::CustomerId;
 
@@ -13,15 +14,20 @@ pub(super) enum Segment {
     Entries,
 }
 
-/// The newest day first.
+/// The newest day first: how a visit starts.
 pub(super) const NEWEST_FIRST: Sort<Column> = Sort {
     column: Column::Date,
     direction: Direction::Descending,
 };
 
-/// The page's state, kept by the app.
+/// The page's state, kept by the app. The tables keep their scroll position by their ids, so a visit counts in what they
+/// list: a new one starts at the top.
 #[derive(Debug)]
 pub(crate) struct CustomerPageState {
+    /// How many visits there were.
+    visit: u64,
+    /// Whose page is shown; `None` while another page is.
+    customer: Option<CustomerId>,
     pub(super) segment: Segment,
     pub(super) sort: Sort<Column>,
     pub(super) cache: RowCache,
@@ -30,6 +36,8 @@ pub(crate) struct CustomerPageState {
 impl Default for CustomerPageState {
     fn default() -> Self {
         Self {
+            visit: 0,
+            customer: None,
             segment: Segment::Bookings,
             sort: NEWEST_FIRST,
             cache: RowCache::default(),
@@ -38,6 +46,27 @@ impl Default for CustomerPageState {
 }
 
 impl CustomerPageState {
+    /// The page of `customer` is drawn: a new visit unless it is the one in progress.
+    pub(super) fn enter(&mut self, customer: CustomerId) {
+        if self.customer != Some(customer) {
+            *self = Self {
+                visit: self.visit + 1,
+                customer: Some(customer),
+                ..Self::default()
+            };
+        }
+    }
+
+    /// Another page is drawn: the next visit starts anew.
+    pub(crate) fn leave(&mut self) {
+        self.customer = None;
+    }
+
+    /// Which visit this is.
+    pub(super) fn visit(&self) -> u64 {
+        self.visit
+    }
+
     /// The bookings of `customer`, all periods: what the page's table lists.
     pub(super) fn listing(customer: CustomerId) -> Listing {
         Listing {
@@ -45,5 +74,72 @@ impl CustomerPageState {
             customer: Some(customer),
             ..Listing::default()
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::test_support::customer_id;
+
+    fn changed() -> CustomerPageState {
+        CustomerPageState {
+            segment: Segment::Entries,
+            sort: Sort {
+                column: Column::Title,
+                direction: Direction::Ascending,
+            },
+            ..CustomerPageState::default()
+        }
+    }
+
+    #[test]
+    fn a_visit_starts_with_the_bookings_newest_first() {
+        let mut state = CustomerPageState::default();
+
+        state.enter(customer_id(1));
+
+        assert_eq!((state.segment, state.sort), (Segment::Bookings, NEWEST_FIRST));
+    }
+
+    #[test]
+    fn the_same_customer_goes_on_with_their_visit() {
+        let mut state = changed();
+        state.enter(customer_id(1));
+        state.segment = Segment::Entries;
+        let visit = state.visit();
+
+        state.enter(customer_id(1));
+
+        assert_eq!((state.segment, state.visit()), (Segment::Entries, visit));
+    }
+
+    #[test]
+    fn another_customer_starts_a_new_visit() {
+        let mut state = CustomerPageState::default();
+        state.enter(customer_id(1));
+        state.segment = Segment::Entries;
+        state.sort = changed().sort;
+        let visit = state.visit();
+
+        state.enter(customer_id(2));
+
+        assert_eq!((state.segment, state.sort), (Segment::Bookings, NEWEST_FIRST));
+        assert_ne!(state.visit(), visit);
+    }
+
+    #[test]
+    fn coming_back_to_the_same_customer_after_another_page_starts_a_new_visit() {
+        let mut state = CustomerPageState::default();
+        state.enter(customer_id(1));
+        state.segment = Segment::Entries;
+        state.sort = changed().sort;
+        let visit = state.visit();
+
+        state.leave();
+        state.enter(customer_id(1));
+
+        assert_eq!((state.segment, state.sort), (Segment::Bookings, NEWEST_FIRST));
+        assert_ne!(state.visit(), visit);
     }
 }

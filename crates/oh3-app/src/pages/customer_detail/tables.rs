@@ -46,6 +46,7 @@ pub(super) fn show(ui: &mut Ui, cx: &mut PageContext<'_>, customer: &Customer, r
     let today = local(cx.now).0;
     let listing = CustomerPageState::listing(customer.id);
     let state = &mut *cx.customer_page;
+    let visit = state.visit();
     let sort = state.sort;
     let bookings = directory.bookings();
     let rows = state.cache.rows(directory, today, &listing, sort).to_vec();
@@ -70,8 +71,8 @@ pub(super) fn show(ui: &mut Ui, cx: &mut PageContext<'_>, customer: &Customer, r
         // The table fills what is left of the rect.
         let body = egui::Rect::from_min_max(ui.cursor().min, rect.max);
         ui.scope_builder(UiBuilder::new().max_rect(body), |ui| match segment {
-            Segment::Bookings => bookings_table(ui, cx, &listing, &rows, bookings),
-            Segment::Entries => entries_table(ui, cx, customer, entries),
+            Segment::Bookings => bookings_table(ui, cx, &listing, &rows, bookings, visit),
+            Segment::Entries => entries_table(ui, cx, customer, entries, visit),
         })
         .inner
     });
@@ -90,6 +91,7 @@ fn bookings_table(
     listing: &Listing,
     rows: &[usize],
     bookings: &[BookingSummary],
+    visit: u64,
 ) -> bool {
     let (directory, studios, today) = (cx.directory, cx.studios, local(cx.now).0);
     let sort = cx.customer_page.sort;
@@ -102,7 +104,7 @@ fn bookings_table(
             id: "customer bookings",
             columns: &columns,
             sort,
-            listing: hashed(listing),
+            listing: hashed(&(listing, visit)),
             rows: rows.len(),
             empty: &empty,
             row_actions: true,
@@ -203,6 +205,7 @@ fn entries_table(
     cx: &mut PageContext<'_>,
     customer: &Customer,
     entries: Option<&[CalendarEntry]>,
+    visit: u64,
 ) -> bool {
     // The worker sends them by start; the newest is first here.
     let newest_first: Vec<&CalendarEntry> = entries.unwrap_or_default().iter().rev().collect();
@@ -219,7 +222,7 @@ fn entries_table(
             id: "customer entries",
             columns: &columns,
             sort: ENTRIES_ORDER,
-            listing: hashed(&customer.id),
+            listing: hashed(&(customer.id, visit)),
             rows: newest_first.len(),
             empty: &empty,
             row_actions: false,

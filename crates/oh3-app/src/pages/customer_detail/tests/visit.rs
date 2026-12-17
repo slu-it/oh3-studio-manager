@@ -1,8 +1,9 @@
-//! What stays while the page is shown: the order, the focus and the place of the page; and a customer with very many bookings.
+//! What belongs to a visit: the segment, the order and the scroll position; and a customer with very many bookings.
 
 use super::*;
 use crate::test_support::focused_name;
 use egui::Key;
+use egui::accesskit::Toggled;
 use oh3_storage::Upcoming;
 use rstest::rstest;
 
@@ -16,9 +17,57 @@ fn many(customer: u128, first: u128, count: u128) -> Vec<BookingSummary> {
         .collect()
 }
 
+fn selected(harness: &Harness<'static, OH3App>, label: &str) -> Option<Toggled> {
+    harness
+        .query_all_by_role_and_label(Role::Button, label)
+        .find_map(|node| node.accesskit_node().toggled())
+}
+
 /// The top of the node labelled `label`.
 fn top(harness: &Harness<'static, OH3App>, label: &str) -> f32 {
     harness.get_by_label_contains(label).rect().top()
+}
+
+#[test]
+fn the_segment_and_the_order_are_for_the_visit_and_a_new_visit_starts_with_the_bookings_newest_first() {
+    let (mut harness, worker) = page_at("de", SIZE, 1, people(), many(1, 1, 3));
+    worker.emit(StoreEvent::CustomerEntries(customer_id(1), vec![]));
+    harness.run();
+    click(&mut harness, "Titel");
+    assert!(
+        top(&harness, "Titel 1,") < top(&harness, "Titel 3,"),
+        "setup: oldest first"
+    );
+    click(&mut harness, "Termine (0)");
+    assert_eq!(selected(&harness, "Termine (0)"), Some(Toggled::True), "setup");
+
+    harness.state_mut().go(Page::Customers);
+    harness.run();
+    harness.state_mut().go(Page::Customer(customer_id(1)));
+    harness.run();
+
+    assert_eq!(selected(&harness, "Buchungen (3)"), Some(Toggled::True));
+    assert!(
+        top(&harness, "Titel 3,") < top(&harness, "Titel 1,"),
+        "newest first again"
+    );
+}
+
+#[test]
+fn another_customer_starts_with_the_bookings_newest_first_too() {
+    let mut bookings = many(1, 1, 3);
+    bookings.extend(many(2, 10, 3));
+    let (mut harness, worker) = page_at("de", SIZE, 1, people(), bookings);
+    worker.emit(StoreEvent::CustomerEntries(customer_id(1), vec![]));
+    harness.run();
+    click(&mut harness, "Titel");
+    click(&mut harness, "Termine (0)");
+
+    harness.state_mut().go(Page::Customer(customer_id(2)));
+    harness.run();
+
+    assert_eq!(selected(&harness, "Buchungen (3)"), Some(Toggled::True));
+    assert!(top(&harness, "Titel 12,") < top(&harness, "Titel 10,"));
 }
 
 #[test]
@@ -63,6 +112,29 @@ fn in_the_smallest_window_the_page_scrolls_to_a_table_of_three_rows_under_the_se
     let end = SMALL.y - 28.0;
     // The control, 20 points of space, the titles and three rows, in all 252 points.
     assert!(((end - segments.top()) - 252.0).abs() < 1.0, "{segments:?}");
+}
+
+#[test]
+fn each_visit_and_each_customer_starts_at_the_top() {
+    let mut bookings = many(1, 1, 200);
+    bookings.extend(many(2, 1000, 200));
+    let (mut harness, _worker) = page_at("de", SIZE, 1, people(), bookings);
+    scroll(&mut harness, 3000.0);
+    assert!(
+        harness.query_by_label_contains("Titel 200,").is_none(),
+        "setup: scrolled away"
+    );
+
+    harness.state_mut().go(Page::Customer(customer_id(2)));
+    harness.run();
+    harness.get_by_label_contains("Titel 1199,");
+    scroll(&mut harness, 3000.0);
+    harness.state_mut().go(Page::Customers);
+    harness.run();
+    harness.state_mut().go(Page::Customer(customer_id(2)));
+    harness.run();
+
+    harness.get_by_label_contains("Titel 1199,");
 }
 
 #[test]
@@ -138,6 +210,46 @@ fn tab_reaches_every_control_of_the_page_in_the_smallest_window_and_keeps_it_in_
 }
 
 #[test]
+fn the_entries_table_starts_at_the_top_in_each_visit() {
+    let day = |n: i64| date(2020, 1, 1) + jiff::Span::new().days(n);
+    let entries: Vec<CalendarEntry> = (0..200)
+        .map(|n| {
+            super::tables::entry(
+                u128::try_from(n).unwrap() + 1,
+                day(n),
+                ("10:00", "11:00"),
+                1,
+                "Probe",
+                None,
+            )
+        })
+        .collect();
+    let (mut harness, worker) = page_at("de", SIZE, 1, people(), vec![]);
+    worker.emit(StoreEvent::CustomerEntries(customer_id(1), entries.clone()));
+    harness.run();
+    click(&mut harness, "Termine (200)");
+    let newest = day(199);
+    let first = format!("{}.{}.{}", newest.day(), newest.month(), newest.year());
+    harness.get_by_label_contains(&first);
+    scroll(&mut harness, 3000.0);
+    assert!(
+        harness.query_by_label_contains(&first).is_none(),
+        "setup: scrolled away"
+    );
+
+    harness.state_mut().go(Page::Customers);
+    harness.run();
+    harness.state_mut().go(Page::Customer(customer_id(1)));
+    harness.run();
+    // The worker answers the new watch.
+    worker.emit(StoreEvent::CustomerEntries(customer_id(1), entries));
+    harness.run();
+    click(&mut harness, "Termine (200)");
+
+    harness.get_by_label_contains(&first);
+}
+
+#[test]
 fn tab_brings_the_segments_into_view_on_a_page_whose_facts_fill_the_window() {
     let raw = oh3_core::RawCustomer {
         name: "Veranstaltungsgesellschaft für Hochzeiten und andere große Feste am See mbH".to_owned(),
@@ -198,9 +310,53 @@ fn the_page_stays_where_the_wheel_put_it_while_a_row_keeps_the_focus() {
     assert!((moved - 30.0).abs() < 2.0, "the page moved by {moved}, not by 30");
 }
 
+/// Twelve lines of notes, more than show at once.
+fn twelve_lines() -> String {
+    (1..=12).map(|n| format!("Zeile {n}")).collect::<Vec<_>>().join("\n")
+}
+
 /// The place of the page's heading.
 fn heading_rect(harness: &Harness<'static, OH3App>) -> Rect {
     harness.get_by_role(Role::Heading).rect()
+}
+
+#[test]
+fn coming_back_to_a_customer_whose_page_was_scrolled_shows_it_from_its_top() {
+    let (mut harness, _worker) = page_at("de", SMALL, 1, people(), many(1, 1, 20));
+    let first = heading_rect(&harness);
+    wheel(&mut harness, first.center(), 2000.0);
+    assert!(heading_rect(&harness).top() < first.top() - 5.0, "setup: not scrolled");
+
+    harness.state_mut().go(Page::Customers);
+    harness.run();
+    harness.state_mut().go(Page::Customer(customer_id(1)));
+    harness.run();
+
+    assert_eq!(heading_rect(&harness), first);
+}
+
+#[rstest]
+#[case::another_customer(2)]
+#[case::the_same_customer_again(1)]
+fn the_notes_start_at_their_top_after_those_of_the_last_visit_were_scrolled(#[case] next: u128) {
+    let notes = twelve_lines();
+    let mut both = super::facts::with_notes(&notes);
+    both[1].details = both[0].details.clone();
+    let expected = rect(&page_at("de", SIZE, next, both.clone(), vec![]).0, &notes);
+    let (mut harness, _worker) = page_at("de", SIZE, 1, both, vec![]);
+    let shown = rect(&harness, &notes);
+    wheel(&mut harness, shown.left_top() + vec2(20.0, 30.0), 2000.0);
+    assert!(
+        rect(&harness, &notes).top() < shown.top() - 100.0,
+        "setup: not scrolled"
+    );
+
+    harness.state_mut().go(Page::Customers);
+    harness.run();
+    harness.state_mut().go(Page::Customer(customer_id(next)));
+    harness.run();
+
+    assert_eq!(rect(&harness, &notes), expected);
 }
 
 #[test]

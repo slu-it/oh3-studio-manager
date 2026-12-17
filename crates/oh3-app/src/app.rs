@@ -67,7 +67,7 @@ pub(crate) struct OH3App {
     bookings_state: BookingsState,
     /// The Customers page's search text, order and rows, kept while another page is shown.
     customers_state: CustomersState,
-    /// What a customer's page keeps.
+    /// What a customer's page keeps during a visit.
     customer_page: CustomerPageState,
     /// The Overview's calendar and the studio pages' (one for all), sharing only the date, and the bookings' pages'.
     calendars: calendar_wiring::Calendars,
