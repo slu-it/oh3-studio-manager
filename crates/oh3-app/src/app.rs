@@ -214,16 +214,22 @@ impl OH3App {
         }
     }
 
-    /// Hands `command` to the storage worker and returns whether it was queued. Without a database there is none: the
-    /// command is logged and dropped.
-    pub(crate) fn send(&self, command: StoreCommand) -> bool {
-        match &self.state {
+    /// Hands `command` to the storage worker and returns whether it was queued. A change that cannot be queued, as the
+    /// worker has ended, shows in the banner, unless it is a save: what waits for that says so itself (the sheet, or the
+    /// status picked on a booking's page). Without a database there is no worker: the command is logged and dropped.
+    pub(crate) fn send(&mut self, command: StoreCommand) -> bool {
+        let tell = command.changes() && command.save().is_none();
+        let queued = match &self.state {
             State::Ready(store) => store.send(command),
             State::Failed(_) => {
                 tracing::warn!(?command, "no database; command dropped");
                 false
             }
+        };
+        if !queued && tell {
+            self.last_error = Some(store_events::gone());
         }
+        queued
     }
 
     /// Draws the main window: the sidebar and the open page, or only the startup error.
@@ -305,21 +311,27 @@ impl OH3App {
 
     /// Shows the studios in `order` at once and asks the worker to store it; `order` is a permutation of the current
     /// studio ids (the Studios page builds it from this list). The worker's next list replaces this optimistic one (the
-    /// old order, after a failure). The sidebar, drawn before the page, follows in the next frame: the release event of
+    /// old order, after a failure); without a worker the old order comes back at once. The sidebar, drawn before the page, follows in the next frame: the release event of
     /// the drop makes egui request one (`PointerState::wants_repaint`; the drop tests wait only for requested frames).
     fn reorder(&mut self, order: Vec<StudioId>) {
+        let before = self.studios.clone();
         self.studios
             .sort_by_key(|studio| order.iter().position(|id| *id == studio.id));
-        self.send(StoreCommand::Reorder(order));
+        if !self.send(StoreCommand::Reorder(order)) {
+            self.studios = before;
+        }
     }
 
     /// Shows the entry types in `order` at once and asks the worker to store it; `order` is a permutation of the
     /// current entry type ids (the types tab builds it from this list). The worker's next list replaces this
-    /// optimistic one (the old order, after a failure).
+    /// optimistic one (the old order, after a failure); without a worker the old order comes back at once.
     fn reorder_types(&mut self, order: Vec<EntryTypeId>) {
+        let before = self.entry_types.clone();
         self.entry_types
             .sort_by_key(|kind| order.iter().position(|id| *id == kind.id));
-        self.send(StoreCommand::ReorderTypes(order));
+        if !self.send(StoreCommand::ReorderTypes(order)) {
+            self.entry_types = before;
+        }
     }
 
     /// Draws the open sheet or dialog over the window and sends what the user confirmed.
@@ -398,6 +410,8 @@ mod customer_page_tests;
 mod customer_tests;
 #[cfg(test)]
 mod entry_tests;
+#[cfg(test)]
+mod gone_worker_tests;
 #[cfg(test)]
 mod studio_tests;
 
@@ -518,7 +532,7 @@ mod tests {
     #[test]
     fn send_hands_the_command_to_the_store() {
         let (store, worker) = Store::fake();
-        let app = OH3App::with_store(store);
+        let mut app = OH3App::with_store(store);
 
         app.send(StoreCommand::Delete(id(3)));
 

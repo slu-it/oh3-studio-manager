@@ -103,7 +103,7 @@ order the user arranged them by dragging (Reorder, below).
   no command, the dimmed row and the line gone; that new press works as usual.
 - **Confirmation:** the worker answers with the stored list, which replaces the shown order; after a failure (the
   ids no longer match the stored studios, or the database failed) the error banner shows and the old order comes back
-  with the worker's list. A list from an earlier command that arrives between the drop and the reorder's answer briefly
+  with the worker's list, or at once when there is no worker any more. A list from an earlier command that arrives between the drop and the reorder's answer briefly
   shows the old order; accepted, the reorder's own answer follows.
 - Not supported: reorder by keyboard, autoscroll while dragging near the page's edge, reorder in the sidebar
   (`ideas/studio-list-extras.md`). Nothing about a drag is stored; it lives in egui's drag state for the frame.

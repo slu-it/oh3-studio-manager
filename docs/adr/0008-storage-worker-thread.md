@@ -111,9 +111,10 @@ save at once and show a failure in the banner.
 "Entry" is a calendar entry from here on, "booking" the booking of ADR 0014. Customers and bookings grow over the years,
 so sending every list after every command, as the first amendment did, would read and copy more with every year of use.
 
-- Commands: `SaveCustomer` and `SaveBooking { save, editing, … }` like `SaveEntry`; `ArchiveCustomer(id, today, now)`
+- Commands: `SaveCustomer` and `SaveBooking { save, editing, … }` like `SaveEntry`; the saves of an entry and a booking,
+  `UpdateEntry` and `LinkEntry` carry today for the rule on deleted customers (ADR 0014); `ArchiveCustomer(id, today, now)`
   and `ArchiveBooking(id, now)`, whose date and time come from the app's clock (the worker reads none);
-  `LinkEntry(entry, booking)`; `CheckCustomer(id, today)`, a read answered with `CustomerUpcoming(id, Upcoming)` for
+  `LinkEntry(entry, booking, today)`; `CheckCustomer(id, today)`, a read answered with `CustomerUpcoming(id, Upcoming)` for
   the delete dialog. The dialog takes only an answer that came after it asked; a gone worker fails the check as it
   fails a save, and the app asks for a repaint about once a second while one waits.
 - Lists: `Customers` (archived ones included and flagged) and `Bookings` (those not archived, each with a summary of
@@ -149,6 +150,9 @@ so sending every list after every command, as the first amendment did, would rea
   and the status lines; a sheet implements `WaitingSheet`). Sheets can be stacked, each with at most one pending save;
   `Dialogs::saved` hands an answer to the sheet that waits for that id, `Dialogs::pending_saves` names all of them,
   and a gone worker fails every one in the same frame.
+- Any other change that cannot be queued because the worker has ended shows in the banner: `OH3App::send` is the one place,
+  for every command that names lists in `changes` and carries no save. A dragged entry goes back to its place then, and
+  a new order of studios or entry types to the old one, as no list will come to put them there.
 - The app keeps customers and bookings in a `Directory` (`app/directory.rs`), whose lookups by id are rebuilt only
   when a list arrives. An edited entry is shown at once in the calendar's entries and in the booking's, and a refused
   edit is put back in each list that still has it.

@@ -233,6 +233,21 @@ fn dragging_a_grip_reorders_at_once_and_sends_reorder_types() {
 }
 
 #[test]
+fn without_a_worker_the_old_order_comes_back_with_the_banner() {
+    let (mut harness, worker) = tab();
+    let before = harness.state().entry_types().to_vec();
+    let from = centre(&harness, "Ärger verschieben");
+    let below = content_button(&harness, "Umbau verschieben").rect();
+    drop(worker);
+
+    drag(&mut harness, from, egui::pos2(from.x, below.bottom() - 5.0));
+
+    assert_eq!(harness.state().entry_types(), before);
+    assert!(row_y(&harness, "Ärger") < row_y(&harness, "Shooting"));
+    harness.get_by_label("Die Änderung konnte nicht gespeichert werden.");
+}
+
+#[test]
 fn escape_keeps_the_order() {
     let (mut harness, worker) = tab();
     let from = centre(&harness, "Ärger verschieben");

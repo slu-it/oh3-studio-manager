@@ -311,6 +311,19 @@ fn after_a_failed_reorder_the_old_order_comes_back_with_the_banner() {
 }
 
 #[test]
+fn without_a_worker_the_old_order_comes_back_with_the_banner() {
+    let (mut harness, worker) = three();
+    let grip = centre(&harness, "C verschieben");
+    let to = Target::UpperHalf("A").pos(&harness, grip.x);
+    drop(worker);
+
+    drag(&mut harness, grip, to);
+
+    assert_eq!(shown_orders(&harness), unchanged());
+    harness.get_by_label("Die Änderung konnte nicht gespeichert werden.");
+}
+
+#[test]
 fn the_confirmed_new_order_stays() {
     let (mut harness, worker) = c_dropped_above_a();
 

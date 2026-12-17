@@ -469,6 +469,22 @@ fn an_edit_the_worker_never_answered_is_taken_back_when_the_worker_is_gone() {
 }
 
 #[test]
+fn an_entry_dragged_without_a_worker_goes_back_with_the_banner() {
+    let (mut harness, worker) = app_showing(vec![shooting()]);
+    let (from, to) = (
+        point(&harness, "Mo 14.12.", "10:40"),
+        point(&harness, "Do 17.12.", "14:10"),
+    );
+    drop(worker);
+
+    drag(&mut harness, from, to);
+
+    assert_eq!(harness.state().entries(), [shooting()]);
+    assert!(block_in(&harness, "Shooting, 10:00–12:00, B, Event", "Mo 14.12."));
+    harness.get_by_label("Die Änderung konnte nicht gespeichert werden.");
+}
+
+#[test]
 fn a_refused_edit_is_taken_back_even_when_no_list_follows() {
     let (mut harness, worker) = saving_an_edit();
 

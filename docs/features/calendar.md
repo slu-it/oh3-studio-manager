@@ -251,7 +251,8 @@ the month picker never becomes one, however far it moves).
   is the outermost 8 pt (`style::RESIZE_HANDLE`), at most a quarter of the block's height.
 - **Cannot be dragged:** an entry whose time the sheet cannot show exactly (off the 15-minute grid, across midnight;
   `drag::is_draggable`). It shows no resize cursor, does not move, and a click still opens it.
-- **The drop saves at once** (`Reschedule`; shown optimistically, ADR 0008) and changes only the time. A drop on the
+- **The drop saves at once** (`Reschedule`; shown optimistically, ADR 0008) and changes only the time. If it is refused, or
+  there is no worker any more to save it, the entry goes back and the banner says so. A drop on the
   entry's own time, or on a start or end that does not exist that day (from 02:00 to before 03:00 on the spring-forward
   day: the entry would be shown somewhere else), sends nothing. The duration is kept in wall-clock time, so an entry
   moved across the hour of a clock change is an hour shorter or longer in real time.

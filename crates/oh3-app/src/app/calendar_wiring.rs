@@ -181,10 +181,11 @@ impl OH3App {
         shown.find(|entry| entry.id == id)
     }
 
-    /// Stores the entry `id` at `time` with nothing else changed, and shows it there at once. A time refused for its deleted
-    /// customer is not sent: the entry stays where it is, and the banner says why.
+    /// Stores the entry `id` at `time` with nothing else changed, and shows it there at once; back where it was if there is
+    /// no worker to store it. A time refused for its deleted customer is not sent: the entry stays where it is, and the
+    /// banner says why.
     fn reschedule(&mut self, id: EntryId, time: TimeRange) {
-        let Some(entry) = self.shown_entry(id) else {
+        let Some(entry) = self.shown_entry(id).cloned() else {
             return;
         };
         let booking = self.directory.booking_of(entry.link);
@@ -203,7 +204,9 @@ impl OH3App {
             details: entry.details.clone(),
         };
         self.show_update(id, &update);
-        self.send(StoreCommand::UpdateEntry(id, Box::new(update), self.today()));
+        if !self.send(StoreCommand::UpdateEntry(id, Box::new(update), self.today())) {
+            self.show_entry(&entry);
+        }
     }
 
     /// Shows the entry `id` as `update` makes it before the worker has answered, in every list that has it and in the

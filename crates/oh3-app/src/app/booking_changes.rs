@@ -3,7 +3,6 @@
 use oh3_core::{BookingId, BookingStatus, EntryId, NewBooking};
 
 use super::OH3App;
-use super::store_events::gone;
 use crate::pages::BookingChange;
 use crate::store::{Failure, SaveId, StoreCommand};
 
@@ -28,9 +27,7 @@ impl OH3App {
 
     /// Puts `entry` into `booking`. The page follows with the worker's next lists; a failure shows in the banner.
     fn link_entry(&mut self, entry: EntryId, booking: BookingId) {
-        if !self.send(StoreCommand::LinkEntry(entry, booking, self.today())) {
-            self.last_error = Some(gone());
-        }
+        self.send(StoreCommand::LinkEntry(entry, booking, self.today()));
     }
 
     /// Saves `booking` with the status `picked` and nothing else changed, and shows it at once.

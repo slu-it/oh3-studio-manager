@@ -78,6 +78,23 @@ pub(crate) enum StoreCommand {
     CheckCustomer(CustomerId, Date),
 }
 
+impl StoreCommand {
+    /// The save of a sheet or of a picked status this is, if it is one: [`StoreEvent::Saved`] answers it.
+    pub(crate) fn save(&self) -> Option<SaveId> {
+        match self {
+            StoreCommand::SaveEntry { save, .. }
+            | StoreCommand::SaveCustomer { save, .. }
+            | StoreCommand::SaveBooking { save, .. } => Some(*save),
+            _ => None,
+        }
+    }
+
+    /// Whether it changes something, else it only reads.
+    pub(crate) fn changes(&self) -> bool {
+        !lists::changes(self).is_empty()
+    }
+}
+
 /// The entries the UI shows: those of two time ranges, the calendar's visible one and the sheet's day, those of the
 /// booking whose page is open and the standalone ones of the customer whose page is open. `None` is nothing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]

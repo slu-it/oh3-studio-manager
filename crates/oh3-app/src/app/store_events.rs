@@ -76,15 +76,11 @@ impl OH3App {
     }
 
     /// Sends what a sheet or dialog confirmed. A save of an edited entry shows its values at once, keeping the entry it
-    /// replaced; a command that cannot be queued fails the save it carries, or the check of a customer it asks for.
+    /// replaced; a command that cannot be queued fails the save it carries, or the check of a customer it asks for (any other
+    /// change is told by [`OH3App::send`]).
     pub(super) fn send_from_dialogs(&mut self, command: StoreCommand) {
         let check = matches!(command, StoreCommand::CheckCustomer(..));
-        let save = match &command {
-            StoreCommand::SaveEntry { save, .. }
-            | StoreCommand::SaveCustomer { save, .. }
-            | StoreCommand::SaveBooking { save, .. } => Some(*save),
-            _ => None,
-        };
+        let save = command.save();
         if let StoreCommand::SaveEntry {
             save,
             editing: Some(id),
@@ -156,7 +152,7 @@ impl OH3App {
     }
 }
 
-/// The failure of a save whose worker is not running.
+/// The failure of a change whose worker is not running.
 pub(super) fn gone() -> Failure {
     Failure::new(FailureKind::Save, "the storage worker is not running")
 }
