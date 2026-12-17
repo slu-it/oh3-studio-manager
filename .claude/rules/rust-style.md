@@ -16,4 +16,5 @@ paths:
 - Exact rules, not heuristics: decide by what a value is (a flag, an expected value, a parsed structure).
 - Keep files under ~500 lines; split by responsibility before adding to one near 550.
 - Link a function in docs as [`name()`]: a bare [`name`] that is also a std macro (`line`, `matches`, `write`, …) is
-  ambiguous and fails `cargo doc` in `full-build.sh`, which `verify.sh` does not run.
+  ambiguous and fails `cargo doc` in `full-build.sh`, which `verify.sh` does not run. So does a link from production
+  docs to an item that exists only under `#[cfg(test)]`.

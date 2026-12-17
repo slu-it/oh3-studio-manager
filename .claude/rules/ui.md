@@ -14,3 +14,5 @@ paths:
   counter: a widget that comes or goes before them moves the focus or a press to the neighbour (`docs/ui-conventions.md`).
 - State kept by egui (scroll offset, open popup) is shared by all records whose ids are equal: test with two records.
 - Run tests through `verify.sh`, never `cargo test` (the i18n locale is process-global; ADR 0005).
+- A line kept free so that buttons don't move reserves the tallest text it can show at the width it wraps at, not one
+  line: test it with a text that wraps.
