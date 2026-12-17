@@ -49,8 +49,12 @@ Read the finished brief against the plan's Decisions: a brief that says somethin
 6. Docs to update (a package that replaces an API or command: grep `docs/` for its name and list every hit),
    7. docs to read (with sections), so it skips the index.
 8. Base commit: paste the output of `git rev-parse master`, never type a hash. Its display number (ADR 0006) and its
-   scratch folder (`<session scratchpad>/<package>`), both named explicitly. Worktrees share the target dir: after
-   building in a second checkout, `touch` the sources before the next verify, or a stale binary runs.
+   scratch folder (`<session scratchpad>/<package>`), both named explicitly. The agent's prompt itself (not only the
+   brief) says: "if `git log -1` is not <base>, `git reset --hard <base>` first". Worktrees share the target dir
+   (`/etc/sandbox-persistent.sh` sets one `CARGO_TARGET_DIR` for every shell): after building in a second checkout,
+   `touch` the sources before the next verify, or a stale binary runs. While an implementer builds, the main session
+   runs its own `verify.sh`/`run-app.sh` with `BASH_ENV= CARGO_TARGET_DIR=$ROOT/target/sandbox-main`; else the
+   other checkout swaps the test binary mid-run ("Permission denied", foreign results). Remove that dir at round end.
 9. The interactions the plan decided (which thread does what, who starts and stops background work, which package
    owns which migration), repeated in every brief that provides or uses them.
 
