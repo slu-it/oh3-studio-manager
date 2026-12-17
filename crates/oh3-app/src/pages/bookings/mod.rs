@@ -12,7 +12,7 @@ use crate::widgets::list_row::{RowAction, hashed};
 use crate::widgets::status_dropdown::{self, Choice};
 use crate::widgets::table::{self, Cell, Icon, RowLabels, Sort, Table, Width};
 use crate::widgets::{search_field, segmented};
-use rows::{Column, Listing, Period, RowCache};
+pub(in crate::pages) use rows::{Column, Listing, Period, RowCache};
 
 /// Space left and right of the text of a period's segment.
 const SEGMENT_PADDING: f32 = 16.0;
@@ -54,8 +54,9 @@ fn search_id() -> Id {
 }
 
 /// The columns, in the order they show: the status as an icon alone and the date as wide as its widest text, the people
-/// as wide as their title, and the rest of the room shared by the customer, the title and the entries.
-fn columns(ctx: &egui::Context) -> [table::Column<Column>; 6] {
+/// as wide as their title, and the rest of the room shared by the customer (`with_customer`: not on that customer's own
+/// page, where the title is never dropped), the title and the entries.
+pub(in crate::pages) fn columns(ctx: &egui::Context, with_customer: bool) -> Vec<table::Column<Column>> {
     let column = |key, title: String, width, rank, centered| table::Column {
         key,
         title,
@@ -67,7 +68,7 @@ fn columns(ctx: &egui::Context) -> [table::Column<Column>; 6] {
     let title_width = |title: &str| Width::Fixed(widths::title_width(ctx, title));
     let status = t!("booking.status_title").into_owned();
     let people = t!("booking.people").into_owned();
-    [
+    let all = [
         column(Column::Status, status.clone(), title_width(&status), 0, true),
         column(
             Column::Date,
@@ -90,7 +91,8 @@ fn columns(ctx: &egui::Context) -> [table::Column<Column>; 6] {
             Column::Title,
             t!("booking.title").into_owned(),
             Width::Share { weight: 1.6, min: 90.0 },
-            3,
+            // Without the customer column the title takes the customer's place: the last share column to go.
+            if with_customer { 3 } else { 0 },
             false,
         ),
         column(Column::People, people.clone(), title_width(&people), 4, false),
@@ -104,11 +106,19 @@ fn columns(ctx: &egui::Context) -> [table::Column<Column>; 6] {
             1,
             false,
         ),
-    ]
+    ];
+    all.into_iter()
+        .filter(|column| with_customer || column.key != Column::Customer)
+        .collect()
 }
 
 /// The text of a column's cell for `summary`; a cancelled booking's whole row is weak.
-fn cell(summary: &BookingSummary, column: Column, directory: &Directory, studios: &[Studio]) -> Cell {
+pub(in crate::pages) fn cell(
+    summary: &BookingSummary,
+    column: Column,
+    directory: &Directory,
+    studios: &[Studio],
+) -> Cell {
     let booking = &summary.booking;
     let weak = !booking.status.occupies();
     match column {
@@ -170,7 +180,7 @@ fn empty_text(listing: &Listing) -> String {
 }
 
 /// The accessible names of a row's pencil and trash: the booking by its customer and day.
-fn labels(summary: &BookingSummary, directory: &Directory) -> RowLabels {
+pub(in crate::pages) fn labels(summary: &BookingSummary, directory: &Directory) -> RowLabels {
     let customer = rows::customer_text(directory, summary);
     let date = format::day_label(summary.booking.day);
     RowLabels {
@@ -232,7 +242,7 @@ pub(crate) fn show(ui: &mut egui::Ui, cx: &mut PageContext<'_>) {
     let rows = cache.rows(directory, today, listing, *sort);
     let booking = |row: usize| -> &BookingSummary { &bookings[rows[row]] };
     let empty = empty_text(listing);
-    let columns = columns(ui.ctx());
+    let columns = columns(ui.ctx(), true);
     let outcome = table::show(
         ui,
         &Table {

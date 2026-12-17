@@ -5,7 +5,9 @@ use std::cmp::Ordering;
 
 use jiff::Timestamp;
 use jiff::civil::Date;
-use oh3_core::{BookedEntry, BookingStatus, BookingSummary, Studio, clip_to_day, is_upcoming, matches, sort_key};
+use oh3_core::{
+    BookedEntry, BookingStatus, BookingSummary, CustomerId, Studio, clip_to_day, is_upcoming, matches, sort_key,
+};
 use rust_i18n::t;
 
 use crate::app::directory::Directory;
@@ -15,7 +17,7 @@ use crate::widgets::table::{Direction, Sort};
 
 /// A column of the bookings table.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub(super) enum Column {
+pub(in crate::pages) enum Column {
     Status,
     Date,
     Customer,
@@ -26,7 +28,7 @@ pub(super) enum Column {
 
 /// Which bookings by their day, against today.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
-pub(super) enum Period {
+pub(in crate::pages) enum Period {
     /// Today and later.
     #[default]
     Upcoming,
@@ -37,7 +39,7 @@ pub(super) enum Period {
 
 impl Period {
     /// The order the table has after the user switched to this period: the nearest day first, the past the other way.
-    pub(super) fn sort(self) -> Sort<Column> {
+    pub(in crate::pages) fn sort(self) -> Sort<Column> {
         let direction = match self {
             Period::Upcoming | Period::All => Direction::Ascending,
             Period::Past => Direction::Descending,
@@ -58,12 +60,14 @@ impl Period {
     }
 }
 
-/// What picks the bookings: the period, the status filter and the search text.
+/// What picks the bookings: the period, the status filter, the search text and, on a customer's page, the customer.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Default)]
-pub(super) struct Listing {
-    pub(super) period: Period,
-    pub(super) status: Option<BookingStatus>,
-    pub(super) query: String,
+pub(in crate::pages) struct Listing {
+    pub(in crate::pages) period: Period,
+    pub(in crate::pages) status: Option<BookingStatus>,
+    pub(in crate::pages) query: String,
+    /// Only this customer's bookings: a customer's page lists those.
+    pub(in crate::pages) customer: Option<CustomerId>,
 }
 
 /// What a column sorts a booking by.
@@ -128,7 +132,8 @@ fn found(directory: &Directory, summary: &BookingSummary, today: Date, listing: 
     let name = directory
         .customer(booking.customer)
         .map_or("", |customer| customer.details.name());
-    listing.period.contains(booking.day, today)
+    listing.customer.is_none_or(|customer| customer == booking.customer)
+        && listing.period.contains(booking.day, today)
         && listing.status.is_none_or(|status| status == booking.status)
         && matches(
             &listing.query,
@@ -205,7 +210,7 @@ struct Seen {
 
 /// The rows to show, kept until something they depend on changes.
 #[derive(Debug, Default)]
-pub(super) struct RowCache {
+pub(in crate::pages) struct RowCache {
     seen: Option<Seen>,
     rows: Vec<usize>,
     computed: u32,
@@ -213,7 +218,7 @@ pub(super) struct RowCache {
 
 impl RowCache {
     /// The places in `directory.bookings()` of the rows to show ([`visible_rows`]).
-    pub(super) fn rows(
+    pub(in crate::pages) fn rows(
         &mut self,
         directory: &Directory,
         today: Date,

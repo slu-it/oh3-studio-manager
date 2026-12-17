@@ -126,6 +126,26 @@ fn the_past_in_its_order_has_the_newest_day_first() {
 }
 
 #[test]
+fn a_customers_listing_keeps_their_bookings_only_and_otherwise_every_customers_show() {
+    let list = directory(vec![
+        of_customer(booking(1, 1, day(1)), 2),
+        booking(2, 1, day(20)),
+        of_customer(booking(3, 1, day(10)), 2),
+        of_customer(booking(4, 1, day(5)), 3),
+    ]);
+    let of = |customer| Listing {
+        customer,
+        ..listing(Period::All)
+    };
+    let customer = crate::test_support::customer_id;
+
+    assert_eq!(shown(&list, TODAY, &of(Some(customer(2))), BY_DATE), [1, 3]);
+    assert_eq!(shown(&list, TODAY, &of(Some(customer(1))), BY_DATE), [2]);
+    assert_eq!(shown(&list, TODAY, &of(Some(customer(9))), BY_DATE), Vec::<u128>::new());
+    assert_eq!(shown(&list, TODAY, &of(None), BY_DATE), [1, 4, 3, 2]);
+}
+
+#[test]
 fn the_status_filter_keeps_that_status_only() {
     let list = directory(vec![
         with_status(booking(1, 1, day(20)), BookingStatus::Paid),
