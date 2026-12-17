@@ -112,7 +112,7 @@ order the user arranged them by dragging (Reorder, below).
 `crates/oh3-app/src/dialogs/` (sheet, confirmation, `Dialogs` state; `name_field.rs`: the name field, Enter rules and
 hint line the studio and entry type sheets share), `widgets/banner.rs`, `widgets/swatches.rs` (the colour picker),
 `studio_colors.rs` (the colours' values, names, check colour and the dot), `style.rs` (the rows' leading slot shared by
-the dot and the add row's plus), `pages/studio_detail.rs`, `pages/studios.rs` (the page: builds the rows; its view
+the dot and the add row's plus, wider when the list leads with the entry types' swatches), `pages/studio_detail.rs`, `pages/studios.rs` (the page: builds the rows; its view
 tests are in `pages/studios/tests.rs`, `dot_tests.rs` and `scroll_tests.rs`), `widgets/ordered_list.rs` (the list: card,
 rows, add row, scroll), `widgets/list_row.rs` (shared with the table: pencil and trash, highlight, separator) and
 `widgets/ordered_list/drag.rs` (grip, insertion line, `drop_gap` and `new_index`: where a drop lands; view tests of the

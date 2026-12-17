@@ -86,12 +86,30 @@ it (`name`, from the `[pattern]` table of `locales/app.toml`); the calendar's bl
 
 ## Picker and list
 
-(P3) — to follow.
+- **Swatch:** a rounded rectangle 36 × 24 pt, corner `BLOCK_CORNER` (4), centred in a 44 × 44 hit area, filled with
+  the neutral grey #8E8E93 (iOS system grey; the same in both themes, `type_patterns::GREY_LIGHT`/`GREY_DARK`) with the
+  pattern on it in `type_patterns::color(grey, contrast_mark(grey))`. `type_patterns::swatch` paints grey and pattern,
+  for the picker and the list alike. A patterned colour on every type would clash with the studio colours of the
+  blocks; grey says "this is about the pattern only".
+- **Picker** (`widgets/pattern_swatches.rs`, built like the studio sheet's colour swatches): five swatches in
+  `TypePattern::ALL` order, wrapping when narrow. Selected: a 2-pt ring in the text colour 2 pt outside the rectangle
+  (corner grown by the gap) and the Phosphor check in `contrast_mark(grey)`; hover and focus take the icon buttons'
+  highlight. Each is a radio button named `type_patterns::name(pattern)` with its selected state and a Tab stop; Space
+  and Enter pick it, and Enter on a swatch does not save (`enter_saves`). The sheet stores the choice only with Save.
+- **Shared note:** under the picker one weak small line, "Auch bei: Mietstudio, Event"/"Also used by: Mietstudio,
+  Event": the other confirmed types with the selected pattern in list order (`type_sheet::shared_with`), nothing for
+  plain, the edited type left out. The full text is shown, so it may wrap to two lines in the 440-pt sheet. The line's
+  height is reserved as the tallest of the notes the four non-plain patterns would show, laid out at the sheet's width
+  (`name_field::reserved_line`, which `hint_line` shares), so the buttons do not move when the selection changes. The
+  note informs; it does not block.
+- **List legend:** every row of the entry types list has a swatch 28 × 18 pt, corner 3, in the leading slot where the
+  Studios page has its dot (flat for plain, dimmed while its row is dragged like the dot). The slot is as wide as the
+  widest leading item of the list, so labels and the add row's text start on one x; the Studios page's x is unchanged
+  (`ordered_list::Leading::{None, Dot, Pattern}`). The row shows the swatch and the type's name, nothing more: the
+  pattern's name is only for screen readers (`Row::accessible_suffix`, not painted), so a row's accessible name is
+  "Shooting, Punkte" for a patterned type and "Shooting" for a plain one.
 
 ## Consequences
 
-- Until the patterns are picked, every pattern but plain is labelled "gestreift" in the entry types tab and shown as
-  the ticked "Gestreift darstellen" box in the type sheet; ticking the box gives `stripes`, unticking `plain`, and an
-  edit that leaves the box alone keeps the type's pattern.
 - The set of patterns cannot be extended without a release that bumps the schema version; older apps then refuse the
   file.
