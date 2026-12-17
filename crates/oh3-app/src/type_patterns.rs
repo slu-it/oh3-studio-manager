@@ -96,8 +96,9 @@ pub(crate) fn dots(rect: Rect, spacing: f32) -> Vec<Pos2> {
     dots_within(rect, spacing, rect)
 }
 
-/// The centres of [`dots`] that lie within `visible`, found without going through the dots outside it; the grid stays
-/// anchored at `rect`'s top left, whatever `visible` is.
+/// The centres of the dots of a hex grid with `spacing` between neighbours, the first at `rect`'s top left, that lie
+/// within `rect` and `visible`, found without going through the dots outside `visible`: the grid stays anchored at
+/// `rect`'s top left, whatever `visible` is.
 pub(crate) fn dots_within(rect: Rect, spacing: f32, visible: Rect) -> Vec<Pos2> {
     let row_step = spacing * HEX_ROW;
     let first_row = first_index((visible.top() - rect.top()) / row_step);
