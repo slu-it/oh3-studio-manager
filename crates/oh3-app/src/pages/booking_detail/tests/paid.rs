@@ -78,9 +78,10 @@ fn the_checkbox_shows_the_stored_flag_and_is_english_in_english() {
     harness.get_by_role_and_label(Role::CheckBox, "Paid");
 }
 
-/// In a window narrower than the one row, Edit and Delete move up and the checkbox stays beside the status.
+/// In a window narrower than the one row, Edit and Delete move up and the checkbox goes under the status, so that the
+/// title keeps its room.
 #[test]
-fn below_one_row_the_checkbox_stays_beside_the_status() {
+fn below_one_row_the_checkbox_is_under_the_status_and_the_actions_are_up() {
     let size = vec2(800.0, 500.0);
     let (harness, _worker) = page_at("de", size, full());
 
@@ -88,16 +89,32 @@ fn below_one_row_the_checkbox_stays_beside_the_status() {
     let checkbox = harness.get_by_role_and_label(Role::CheckBox, PAID).rect();
     let (edit, back) = (button(&harness, "Bearbeiten"), button(&harness, "Zurück zu Buchungen"));
     assert!(
-        (checkbox.center().y - dropdown.center().y).abs() < 1.0,
+        (checkbox.left() - dropdown.left()).abs() < 0.5,
         "{dropdown:?} {checkbox:?}"
     );
-    assert!(checkbox.left() > dropdown.right(), "{dropdown:?} {checkbox:?}");
+    assert!(checkbox.top() >= dropdown.bottom(), "{dropdown:?} {checkbox:?}");
     assert!((edit.center().y - back.center().y).abs() < 1.0, "{edit:?} {back:?}");
-    assert!(checkbox.right() <= size.x - 24.0 - 8.0, "{checkbox:?} in the page");
     // The room kept for it is the whole checkbox: it is not squeezed.
     let (wide, _worker) = page(full());
     let whole = wide.get_by_role_and_label(Role::CheckBox, PAID).rect().width();
     assert!((checkbox.width() - whole).abs() < 0.5, "{checkbox:?} against {whole}");
+}
+
+/// The focus stays with the checkbox by its id when the window crosses the width of one row.
+#[test]
+fn the_focus_stays_on_the_checkbox_when_the_layout_changes() {
+    let (mut harness, _worker) = page(full());
+    harness.get_by_role_and_label(Role::CheckBox, PAID).focus();
+    harness.run();
+
+    harness.set_size(vec2(800.0, 500.0));
+    harness.run_steps(8);
+
+    assert_eq!(crate::test_support::focused_name(&harness).as_deref(), Some(PAID));
+    assert!(
+        harness.get_by_role_and_label(Role::CheckBox, PAID).rect().top()
+            >= harness.get_by_role(Role::ComboBox).rect().bottom()
+    );
 }
 
 /// The table and the other pages read the directory: the edit sheet takes the booking from it.

@@ -64,8 +64,10 @@ Opened by a click on a row of the table and by "Zur Buchung"/"Open booking" in a
   deleted), the table opens by itself.
 - **Header:** the booking's title, else its customer's name; beside it the status as a dropdown and, right after it, the checkbox
   "Bezahlt"/"Paid"; "Bearbeiten"/"Edit" (the sheet below) and "Löschen"/"Delete" (the same question as the table's bin). A page
-  less than 823 pt wide has no room for all in a row: Edit and Delete are in the row of the way back then, the checkbox stays
-  beside the status (the title gets what is left; the room kept for the checkbox is that of the wider of the two labels). A click beside an open list (the status, "Termin
+  less than 823 pt wide has no room for all in a row (title at least 200 wide, status, checkbox, Edit and Delete, in German): Edit
+  and Delete are in the row of the way back then, and the checkbox is under the status, left-aligned with it, so that the title
+  keeps its room (the header is one row taller). The checkbox has the same id in both layouts, so the focus stays with it when a
+  resize changes the layout. Tab goes from the status to the checkbox in both. A click beside an open list (the status, "Termin
   zuordnen") closes it and is none on what lies under it: the customer, the entries, the buttons after them, the day view.
 - **Another status, and the paid checkbox, are saved at once** (`SaveBooking` with nothing else changed, `app/booking_changes.rs`)
   and shown at once, here, in the table and in the calendars (`Directory::set_status`, `Directory::set_paid`). If the save

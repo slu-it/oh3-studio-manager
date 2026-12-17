@@ -7,7 +7,7 @@ mod link;
 
 use egui::{Checkbox, FontId, Id, Popup, Rect, ScrollArea, Sides, TextStyle, Ui, UiBuilder, vec2};
 use egui_phosphor::regular::{PENCIL_SIMPLE, TRASH};
-use oh3_core::{Booking, BookingId, BookingSummary, Page};
+use oh3_core::{Booking, BookingId, BookingStatus, BookingSummary, Page};
 use rust_i18n::t;
 
 use self::entries::Asked;
@@ -89,23 +89,28 @@ fn header(ui: &mut Ui, cx: &mut PageContext<'_>, summary: &BookingSummary) {
     let mut picked = None;
     let mut paid = booking.paid;
     let gap = ui.spacing().item_spacing.x;
-    let width = status_dropdown::WIDTH + gap + paid_width(ui) + gap;
+    let one_row = ui.available_width() >= ONE_ROW;
+    // Beside the status where the page has room for one row, else under it, so that the title keeps its room.
+    let width = status_dropdown::WIDTH + gap + if one_row { paid_width(ui) + gap } else { 0.0 };
     let status = |ui: &mut Ui| {
-        let id = Id::unique(("booking status", booking.id));
-        picked = status_dropdown::show(ui, (id, status_dropdown::WIDTH), None, booking.status);
-        // The checkbox is the first widget of the scope: its id comes from the booking.
-        let scope = UiBuilder::new().scope_id(Id::unique(("booking paid", booking.id)));
-        let checkbox = ui.scope_builder(scope, |ui| ui.add(Checkbox::new(&mut paid, t!("booking.paid"))));
-        keep_focus_in_view(&checkbox.inner);
+        if one_row {
+            picked = status_dropdown_of(ui, booking);
+            paid_checkbox(ui, booking.id, &mut paid);
+        } else {
+            ui.vertical(|ui| {
+                picked = status_dropdown_of(ui, booking);
+                paid_checkbox(ui, booking.id, &mut paid);
+            });
+        }
     };
     let title = title(booking, cx.directory);
-    let leave = if ui.available_width() < ONE_ROW {
-        let (leave, ()) = Sides::new().show(ui, back, actions);
-        super::header_with(ui, &title, None, (width, status), |_| {});
-        leave
-    } else {
+    let leave = if one_row {
         let leave = back(ui);
         super::header_with(ui, &title, None, (width, status), &mut actions);
+        leave
+    } else {
+        let (leave, ()) = Sides::new().show(ui, back, actions);
+        super::header_with(ui, &title, None, (width, status), |_| {});
         leave
     };
     if leave {
@@ -127,6 +132,20 @@ fn header(ui: &mut Ui, cx: &mut PageContext<'_>, summary: &BookingSummary) {
     if paid != booking.paid {
         cx.booking_change = Some(BookingChange::Paid(booking.id, paid));
     }
+}
+
+/// The status dropdown of `booking`; the status the user picked this frame.
+fn status_dropdown_of(ui: &mut Ui, booking: &Booking) -> Option<BookingStatus> {
+    let id = Id::unique(("booking status", booking.id));
+    status_dropdown::show(ui, (id, status_dropdown::WIDTH), None, booking.status)
+}
+
+/// The paid checkbox of the booking `booking`. Its id comes from the booking, in both layouts of the header.
+fn paid_checkbox(ui: &mut Ui, booking: BookingId, paid: &mut bool) {
+    // The checkbox is the first widget of the scope.
+    let scope = UiBuilder::new().scope_id(Id::unique(("booking paid", booking)));
+    let checkbox = ui.scope_builder(scope, |ui| ui.add(Checkbox::new(paid, t!("booking.paid"))));
+    keep_focus_in_view(&checkbox.inner);
 }
 
 /// The width of the paid checkbox: the box, the space after it and the label, in the language where it is wider.

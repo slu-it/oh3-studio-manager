@@ -91,20 +91,19 @@ fn the_status_stands_beside_the_title_and_the_actions_at_the_right() {
 
 /// In a narrow window Edit and Delete are in the row of the way back, so that the title has room.
 #[rstest]
-#[case::wide(SIZE, false, 180.0)]
+#[case::wide(SIZE, false)]
 // The page is 823 points wide, or one less: the window less the sidebar, the margins and the harness's.
-#[case::just_wide_enough(vec2(823.0 + 280.0 + 48.0 + 16.0, 800.0), false, 180.0)]
-#[case::just_too_narrow(vec2(822.0 + 280.0 + 48.0 + 16.0, 800.0), true, 180.0)]
-// The status and the checkbox take 330 of the page's 456 points: the title is as wide as is left.
-#[case::narrow(vec2(800.0, 500.0), true, 90.0)]
-fn a_long_title_wraps_beside_the_status(#[case] size: egui::Vec2, #[case] actions_above: bool, #[case] least: f32) {
+#[case::just_wide_enough(vec2(823.0 + 280.0 + 48.0 + 16.0, 800.0), false)]
+#[case::just_too_narrow(vec2(822.0 + 280.0 + 48.0 + 16.0, 800.0), true)]
+#[case::narrow(vec2(800.0, 500.0), true)]
+fn a_long_title_wraps_beside_the_status(#[case] size: egui::Vec2, #[case] actions_above: bool) {
     let long = "Hochzeit von Anna und Bert mit hundert Gästen aus aller Welt im Garten hinter dem Haus";
     let (harness, _worker) = page_at("de", size, booked(1, 1, FRIDAY, Done, long, ""));
 
     let title = harness.get_by_role(Role::Heading).rect();
     let dropdown = harness.get_by_role(Role::ComboBox).rect();
     let (edit, back) = (button(&harness, "Bearbeiten"), button(&harness, "Zurück zu Buchungen"));
-    assert!(title.height() > 60.0 && title.width() > least, "{title:?}");
+    assert!(title.height() > 60.0 && title.width() > 180.0, "{title:?}");
     assert!(title.right() < dropdown.left(), "{title:?} {dropdown:?}");
     assert!(dropdown.right() <= size.x - 24.0 - 8.0, "{dropdown:?}");
     if actions_above {
