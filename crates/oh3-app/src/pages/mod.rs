@@ -5,6 +5,7 @@ pub(crate) mod bookings;
 pub(crate) mod configuration;
 pub(crate) mod customers;
 pub(crate) mod entry_types;
+mod note;
 pub(crate) mod overview;
 pub(crate) mod studio_detail;
 pub(crate) mod studios;

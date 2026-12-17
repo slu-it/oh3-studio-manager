@@ -1,6 +1,6 @@
 //! The booking's data under its title: the customer, the day and the people in a row that wraps, and the note.
 
-use egui::{Label, ScrollArea, TextStyle, Ui};
+use egui::{Id, Label, Ui};
 use oh3_core::Booking;
 
 use crate::app::directory::Directory;
@@ -37,23 +37,6 @@ pub(super) fn show(ui: &mut Ui, booking: &Booking, directory: &Directory, dialog
             ui.add(Label::new(people(count)).extend());
         }
     });
-    note(ui, booking.details.note());
-}
-
-/// The note, as tall as its lines but at most [`NOTE_LINES`]; nothing for an empty one.
-fn note(ui: &mut Ui, note: &str) {
-    if note.is_empty() {
-        return;
-    }
-    let height = NOTE_LINES * ui.text_style_height(&TextStyle::Body);
-    ui.scope(|ui| {
-        // A bar of its own room that shows whenever there is more: the floating one shows only under the pointer.
-        ui.spacing_mut().scroll = egui::style::ScrollStyle::solid();
-        ScrollArea::vertical()
-            .id_salt("note")
-            .max_height(height)
-            .min_scrolled_height(height)
-            .auto_shrink([false, true])
-            .show(ui, |ui| ui.label(note));
-    });
+    let id = Id::unique(("booking note", booking.id));
+    super::super::note::show(ui, id, booking.details.note(), NOTE_LINES);
 }
