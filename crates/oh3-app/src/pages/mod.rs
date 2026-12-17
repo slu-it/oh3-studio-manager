@@ -3,6 +3,7 @@
 mod booking_detail;
 pub(crate) mod bookings;
 pub(crate) mod configuration;
+pub(crate) mod customer_detail;
 pub(crate) mod customers;
 pub(crate) mod entry_types;
 mod note;
@@ -99,7 +100,7 @@ pub(crate) fn show(ui: &mut egui::Ui, cx: &mut PageContext<'_>) {
         Page::Bookings => bookings::show(ui, cx),
         Page::Booking(id) => booking_detail::show(ui, cx, id),
         Page::Customers => customers::show(ui, cx.customers, cx.directory, cx.dialogs),
-        Page::Customer(_) => {}
+        Page::Customer(id) => customer_detail::show(ui, cx, id),
         Page::Studios => cx.reordered = self::studios::show(ui, cx.studios, cx.navigation, cx.dialogs),
         Page::Studio(id) => {
             if let Some(studio) = cx.studios.iter().find(|studio| studio.id == id) {

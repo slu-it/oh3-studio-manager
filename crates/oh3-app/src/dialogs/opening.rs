@@ -57,9 +57,20 @@ impl Dialogs {
 
     /// Opens the sheet for a new booking on `today`, for nobody yet.
     pub(crate) fn open_new_booking(&mut self, today: Date) {
+        self.open_new_booking_as(BookingDraft::on(today));
+    }
+
+    /// Opens the sheet for a new booking on `today` for `customer`.
+    pub(crate) fn open_new_booking_for(&mut self, today: Date, customer: CustomerId) {
+        self.open_new_booking_as(BookingDraft {
+            customer: Some(customer),
+            ..BookingDraft::on(today)
+        });
+    }
+
+    fn open_new_booking_as(&mut self, draft: BookingDraft) {
         self.openings += 1;
         self.booking_for_entry = false;
-        let draft = BookingDraft::on(today);
         self.booking_sheet = Some(booking_sheet::BookingSheet::add(draft, self.openings));
     }
 
