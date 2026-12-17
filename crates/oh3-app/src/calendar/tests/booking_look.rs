@@ -77,12 +77,10 @@ fn a_block_shows_its_bookings_status_at_its_top_right_and_says_it(
     let inside = block.shrink2(TEXT_PADDING);
     assert!((icon.right() - inside.right()).abs() < 0.5, "{icon:?} {inside:?}");
     assert!((icon.top() - inside.top()).abs() < 0.5, "{icon:?} {inside:?}");
-    // Twice the small text's size, so it reads at a glance; the lines beside it, the first two, make room for it.
-    let single = single_icon_height(&harness, status);
-    assert!(
-        (icon.height() - 2.0 * single).abs() < 2.0,
-        "not double {single}: {icon:?}"
-    );
+    // One and a half times the small text's size, so it reads at a glance; the lines beside it, the first two, make room
+    // for it.
+    let large = icon_height(&harness, status, 1.5 * crate::style::SMALL);
+    assert!((icon.height() - large).abs() < 0.5, "not {large}: {icon:?}");
     assert_eq!(color, look_of(&harness, TypePattern::Plain, status).mark);
     for text in [first_line, "Shooting", "10:00–13:00"] {
         let (rect, text_color, _) = painted_one(&harness, text);
@@ -119,7 +117,7 @@ fn a_long_title_is_cut_before_the_icon_beside_it_and_not_below_it(
         // The title under the type's line begins where the icon ends.
         assert!(!text.intersects(icon.shrink(0.1)), "{text:?} under {icon:?}");
         if mode == CalendarMode::Week {
-            // The block's icon is two lines of small text tall: the title under the type's line starts beside it too
+            // The block's icon is taller than a line of small text: the title under the type's line starts beside it too
             // and is cut before it, as the first line is.
             let gap = icon.left() - text.right();
             assert!((0.0..12.0).contains(&gap), "day {day}: {text:?} {icon:?}");
@@ -162,7 +160,8 @@ fn cut_lines(harness: &Harness<'static, Fixture>, text: &str) -> Vec<String> {
 #[case::too_narrow_for_both(3, "S…", false)]
 #[case::dots_alone(4, "…", true)]
 #[case::dots_alone_in_a_narrower_one(5, "…", true)]
-#[case::too_narrow_for_the_icon(6, "…", false)]
+#[case::dots_alone_with_the_small_icon(6, "…", true)]
+#[case::too_narrow_for_the_icon(8, "…", false)]
 fn in_a_block_too_narrow_for_both_the_text_wins_over_the_icon_and_the_icon_over_dots(
     #[case] lanes: u128,
     #[case] left: &str,
@@ -249,9 +248,9 @@ fn the_icon_stands_for_a_type_of_which_egui_leaves_only_the_dots(
     assert_eq!(shown, expected);
 }
 
-/// The height of the icon of `status` at the size of small text, as a chip and a low block show it.
-fn single_icon_height(harness: &Harness<'static, Fixture>, status: BookingStatus) -> f32 {
-    let font = egui::FontId::proportional(crate::style::SMALL);
+/// The height of the icon of `status` at the font size `size`.
+fn icon_height(harness: &Harness<'static, Fixture>, status: BookingStatus, size: f32) -> f32 {
+    let font = egui::FontId::proportional(size);
     let glyph = booking_status::glyph(status).to_owned();
     harness
         .ctx
@@ -261,16 +260,19 @@ fn single_icon_height(harness: &Harness<'static, Fixture>, status: BookingStatus
 /// The icon's size in a block.
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum IconSize {
-    Double,
-    Single,
+    /// One and a half times the small text's size.
+    Large,
+    /// Three quarters of the small text's size.
+    Small,
 }
 
-/// The block is an hour tall at a zoom that makes it `room` points taller than the icon of size `of` under the top padding
-/// needs: the double icon where it fits, else the single one, else none.
+/// The block is half an hour tall at a zoom that makes it `room` points taller than the icon of size `of` under the top
+/// padding needs: the large icon where it fits, else the small one, else none. (An hour is never lower than
+/// `MIN_HOUR_HEIGHT`, which leaves an hour's block room for the small icon.)
 #[rstest]
-#[case::the_double_fits(IconSize::Double, 0.5, Some(IconSize::Double))]
-#[case::only_the_single_fits(IconSize::Double, -0.5, Some(IconSize::Single))]
-#[case::not_even_the_single(IconSize::Single, -0.5, None)]
+#[case::the_large_fits(IconSize::Large, 0.5, Some(IconSize::Large))]
+#[case::only_the_small_fits(IconSize::Large, -0.5, Some(IconSize::Small))]
+#[case::not_even_the_small(IconSize::Small, -0.5, None)]
 fn a_block_too_low_for_the_icon_shows_it_smaller_or_leaves_it_out(
     #[case] of: IconSize,
     #[case] room: f32,
@@ -278,19 +280,18 @@ fn a_block_too_low_for_the_icon_shows_it_smaller_or_leaves_it_out(
 ) {
     let status = BookingStatus::Paid;
     let week = |hours| {
-        let entries = vec![in_booking(1, "10:00", "11:00", None)];
+        let entries = vec![in_booking(1, "10:00", "10:30", None)];
         let fixture = calendar(CalendarMode::Week, status, entries).span(hours);
-        // Low enough that the day's 24 hours need not be taller than the icon.
+        // Low enough that the day's 24 hours need not be taller than twice the icon.
         fixture.harness_sized("de", vec2(1000.0, 480.0))
     };
     let tall = week(6.0);
     let body = tall.state().state.hour_height() * 6.0;
-    let single = single_icon_height(&tall, status);
     let height = |size| match size {
-        IconSize::Double => icons(&tall, status)[0].0.height(),
-        IconSize::Single => single,
+        IconSize::Large => icon_height(&tall, status, 1.5 * crate::style::SMALL),
+        IconSize::Small => icon_height(&tall, status, 0.75 * crate::style::SMALL),
     };
-    let hour_height = height(of) + TEXT_PADDING.y + room + 2.0 * crate::style::BLOCK_INSET;
+    let hour_height = 2.0 * (height(of) + TEXT_PADDING.y + room + 2.0 * crate::style::BLOCK_INSET);
 
     let harness = week(body / hour_height);
 
@@ -333,7 +334,7 @@ fn a_chip_shows_its_bookings_status_before_the_time_and_says_it(
     assert!((text.left() - icon.right() - 4.0).abs() < 0.5, "{text:?} {icon:?}");
     // A chip is one line of small text: its icon keeps that size.
     assert!(
-        (icon.height() - single_icon_height(&harness, status)).abs() < 0.5,
+        (icon.height() - icon_height(&harness, status, crate::style::SMALL)).abs() < 0.5,
         "{icon:?}"
     );
     assert!(chip.contains_rect(text), "{text:?} out of {chip:?}");

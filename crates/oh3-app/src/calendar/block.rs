@@ -83,10 +83,10 @@ pub(crate) fn show(ui: &egui::Ui, id: Id, block: &Block<'_>) -> egui::Response {
     response
 }
 
-/// The sizes a block's status icon is tried in ([`choose`]): twice the small text, so that it reads at a glance, else, in a
-/// block too low or too narrow for that (half an hour at the default zoom, four side by side in the Week), the small
-/// text's own.
-const BLOCK_ICON_SIZES: [f32; 2] = [2.0 * SMALL, SMALL];
+/// The sizes a block's status icon is tried in ([`choose`]): one and a half times the small text, so that it reads at a
+/// glance, else, in a block too low or too narrow for that (half an hour at the default zoom; about 18 pt of text, as
+/// four side by side in the Week at 1200 wide), three quarters of it.
+const BLOCK_ICON_SIZES: [f32; 2] = [1.5 * SMALL, 0.75 * SMALL];
 
 /// The lines of `block` and the icon of its status: at the top right beside the first lines, or in the middle of the top
 /// instead of all lines where the first would be nothing but dots.

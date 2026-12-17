@@ -128,10 +128,10 @@ the sheet, the blocks and chips, and the dragging below.
   10:00–12:00, Studio A, Event" (main text, else "Termin"/"Entry"; the type only when typed); a click reports
   `OpenEntry`; a focused block gets the selection stroke.
 - **Of a booking** (blocks and chips; the preview while dragging takes only their `block::Look`): the status of the
-  booking as its icon (`booking_status.rs`) in the text's colour: at a block's top right at twice the small text's size,
+  booking as its icon (`booking_status.rs`) in the text's colour: at a block's top right at one and a half times the small text's size,
   so it reads at a glance, with the lines that start beside it (the first two) cut before it; where that would leave one
-  of those lines nothing but the "…", or the block is too low for it (half an hour at the default zoom), at the small
-  text's size beside the first line alone (`BLOCK_ICON_SIZES`, `block::choose`); on a chip, one line of small text,
+  of those lines nothing but the "…", or the block is too low for it (half an hour at the default zoom), at three
+  quarters of the small text's size beside the first line alone (`BLOCK_ICON_SIZES`, `block::choose`); on a chip, one line of small text,
   before the time at the small size. Left out where the line has no room for it and one character (with the "…" that says
   it is cut), or the block is too low even for the small one. Where a block is so narrow that nothing but the "…" is left of its first line (four entries side by
   side in the Week; decided by the text as egui cuts it, which leaves the first character a little later than its width would

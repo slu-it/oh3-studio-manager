@@ -61,8 +61,9 @@ a round adds its items to the topics they belong to.
 - [ ] Status icons: Angefragt ?, Bestätigt calendar with check, Bezahlt €, Abgeschlossen check, Storniert prohibition
       sign, told apart at a glance in the bookings table, the status filter's button (four icons in a row) and its open
       list (Abgeschlossen's check beside a ticked checkbox: confusing?), the sheet's dropdown, on blocks and on month
-      chips. On blocks at twice the small text's size beside the first two lines: readable, not too heavy? In half-hour
-      and narrow blocks (four side by side in the week view at 1200 wide) the small size.
+      chips. On blocks at one and a half times the small text's size beside the first two lines: readable, not too heavy?
+      In half-hour and narrow blocks (four side by side in the week view at 1200 wide) three quarters of it: still
+      readable?
 - [ ] Email and phone icons: size and baseline beside the text on a customer's page, in the picker's small second line
       (also in its highlighted row) and in the similar-customers warning.
 - [ ] Layers: the backdrops of two and three stacked sheets (dark enough, not too dark?); the segmented controls'
