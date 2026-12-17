@@ -19,6 +19,8 @@ use jiff::civil::{Date, date};
 use oh3_core::{BookingStatus, CalendarEntry, at};
 
 const ERROR: &str = "Dieser Kunde ist gelöscht. Bitte einen anderen wählen.";
+/// The error while the entry is in a booking: the sheet has no customer field then, only another booking helps.
+const BOOKING_ERROR: &str = "Der Kunde dieser Buchung ist gelöscht. Bitte eine andere Buchung wählen.";
 const SUNDAY: Date = date(2026, 12, 13);
 
 /// Carla, who was deleted.
@@ -170,8 +172,10 @@ fn an_entry_put_into_an_upcoming_booking_of_a_deleted_customer_is_refused_until_
 ) {
     pick(&mut harness, "Buchung", "Abgeschlossen, Carla Alt (gelöscht), 1 Person");
 
-    // With the customer field left out, the error stands under the booking, which names the deleted customer.
-    let error = harness.get_by_label(ERROR).rect();
+    // With the customer field left out, the error stands under the booking, which names the deleted customer, and asks
+    // for another booking.
+    assert!(!has_text(&harness, ERROR));
+    let error = harness.get_by_label(BOOKING_ERROR).rect();
     let booking = harness.get_by_role_and_label(Role::ComboBox, "Buchung").rect();
     assert!(
         booking.bottom() <= error.top() && error.top() < booking.bottom() + MIN_TOUCH,
@@ -181,5 +185,5 @@ fn an_entry_put_into_an_upcoming_booking_of_a_deleted_customer_is_refused_until_
     assert!(save_is_disabled(&harness));
 
     pick(&mut harness, "Buchung", "Ohne Buchung");
-    assert!(!has_text(&harness, ERROR) && !save_is_disabled(&harness));
+    assert!(!has_text(&harness, ERROR) && !has_text(&harness, BOOKING_ERROR) && !save_is_disabled(&harness));
 }

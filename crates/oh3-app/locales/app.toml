@@ -171,6 +171,8 @@ choose = { de = "Kunde wählen", en = "Choose customer" }
 deleted = { de = "%{name} (gelöscht)", en = "%{name} (deleted)" }
 # Under the customer in a sheet: a deleted customer would get an upcoming booking or entry.
 error_deleted = { de = "Dieser Kunde ist gelöscht. Bitte einen anderen wählen.", en = "This customer is deleted. Please choose another." }
+# The same under the booking of an entry, which has no customer field then.
+error_deleted_booking = { de = "Der Kunde dieser Buchung ist gelöscht. Bitte eine andere Buchung wählen.", en = "This booking's customer is deleted. Please choose another booking." }
 # A customer the app knows only by id, because their list could not be read.
 unknown = { de = "–", en = "–" }
 # The last row of the picker's list, without and with a search text.

@@ -176,13 +176,14 @@ The sheet has: Studio and Type dropdowns (type "none" allowed; studio with its c
 in a sheet less than 360 pt wide, the date (a button showing the
 day, named "Datum, Montag, 14. Dezember 2026" for screen readers, that opens the month picker, `widgets/month_picker.rs`, the same widget the toolbar's range label opens to go to a
 date), Start and End dropdowns (every quarter hour; End up to 24:00; moving Start moves End along, keeping the
-duration, capped at 24:00), the Booking, the Customer, Title and a Note of four to eight rows. The customer is chosen with the customer
+duration, capped at 24:00), the Booking, the Customer (only while the entry is in no booking), Title and a Note of four to eight rows. The customer is chosen with the customer
 picker (`customers.md`), "Kein Kunde"/"No customer" allowed; another customer is a change like any other. A deleted customer
 stays with the entry, marked "(gelöscht)"/"(deleted)", until another one is picked. But they get no upcoming entry that was not
 upcoming for them before (ADR 0014): a past entry moved to today or later, one taken out of a cancelled booking, one put into an
 upcoming booking of theirs. Then "Dieser Kunde ist gelöscht. Bitte einen anderen wählen."/"This customer is deleted. Please
 choose another." stands under the customer at once and Save is disabled, until another customer, none, or another day or
-booking is picked. An entry dragged there stays in its place and nothing is sent; the banner says that the change could not be saved, and below it
+booking is picked; in a booking, which has no customer field, "Der Kunde dieser Buchung ist gelöscht. Bitte eine andere
+Buchung wählen."/"This booking's customer is deleted. Please choose another booking." stands under the booking. An entry dragged there stays in its place and nothing is sent; the banner says that the change could not be saved, and below it
 "Anna Weber ist gelöscht. Neue oder künftige Termine sind für diesen Kunden nicht möglich."/"Anna Weber has been deleted. New
 or upcoming entries are not possible for this customer.", as for any refusal of storage for a deleted customer. "New customer …" in the picker opens the customer sheet above the entry sheet, which keeps everything typed and takes no keys
 meanwhile. Saved, the new customer is selected, by the name given until the list of customers has them; cancelled, the

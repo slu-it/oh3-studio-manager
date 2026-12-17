@@ -424,9 +424,13 @@ impl Form {
         common::error_line(ui, errors.time.filter(|_| shown).map(fields::time_error));
     }
 
-    /// Who the entry is for, picked here; of an entry that is part of a booking nothing, as the booking's item names its
-    /// customer and people already. Under it, or under the booking, the error of a deleted customer.
+    /// Who the entry is for, picked here. None for an entry in a booking: the booking's item names its customer and
+    /// people already. Under it, or under the booking, the error of a deleted customer.
     fn customer(&mut self, ui: &mut Ui, known: &Known<'_>, ids: &Ids) {
+        let error = match self.draft.link {
+            EntryLink::Standalone(_) => t!("customer.error_deleted"),
+            EntryLink::Booking(_) => t!("customer.error_deleted_booking"),
+        };
         if let EntryLink::Standalone(customer) = self.draft.link {
             ui.label(t!("customer.field"));
             match self.customer.show(ui, ids.customer, customer, false, known.directory) {
@@ -435,10 +439,7 @@ impl Form {
                 None => {}
             }
         }
-        common::error_line(
-            ui,
-            self.refused(known).then(|| t!("customer.error_deleted").into_owned()),
-        );
+        common::error_line(ui, self.refused(known).then(|| error.into_owned()));
     }
 
     /// The title with its error line; `focus` is (take the keyboard focus, scroll into view).
