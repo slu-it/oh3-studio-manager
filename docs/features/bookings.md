@@ -15,24 +15,24 @@ customer was deleted.
   before today; "Alle"/All. Today is the Berlin date of the app's clock; the page asks for a frame every minute so the
   lists move on at midnight.
 - **Status filter** (`widgets/status_filter.rs`, a set of statuses `booking_status::StatusSet`): a button as wide as the
-  status dropdown, with its arrow, opens a list with a checkbox for each status in the order Requested, Confirmed, Paid,
-  Done, Cancelled, each with its icon (`booking_status.rs`: Angefragt question mark, Bestätigt calendar with check, Bezahlt
-  euro, Abgeschlossen check, Storniert prohibition sign) and name. A tick or an untick changes the table at once and
-  leaves the list open; a click beside the list or Escape closes it. The page starts with every status but Storniert/
-  Cancelled ticked; the choice survives switching pages, not a restart. The button shows "Alle Status"/"All statuses"
-  with all five, the icon and name of a single one, the icons alone of two to four (at the start four), and "Kein
-  Status"/"No status" with none (`booking.no_status`). Its accessible name is "Status: " and the ticked names
-  (`booking.status_filter_name`), or "Alle Status"/"Kein Status" alone; its hover text and value are the names. Keys:
-  the button is one Tab stop, Space or Enter opens the list, Tab and Shift+Tab move through the checkboxes, Space ticks
-  the focused one, Escape closes. Tab after the last checkbox goes on to the search field and closes the list behind it
-  (when the keyboard focus moves to a widget outside the button and the list while it is open), so the next Escape is the
-  search field's; a focus that was elsewhere when the list opened (a screen reader) leaves it open. Each checkbox's id
-  comes from its status. When the list closes while the keyboard focus was on the button or in the list (also by a click
-  on the button), the focus goes back to the button (egui ends it at Escape; a dropdown loses it); a mouse user's click
-  beside the list focuses nothing.
-  A click beside the open list closes it and is none on the table under it (`Popup::is_any_open`, read before the list
-  closes, as in `calendar::show`). The bookings table on a customer's page lists every status, cancelled ones too
-  (`CustomerPageState::listing`; `Listing::default()` is every status, the Bookings page sets its start itself).
+  status dropdown, with its arrow, opens a list with a checkbox for each status in the order Requested, Confirmed,
+  Editing, Done, Cancelled, each with its icon (`booking_status.rs`: Angefragt question mark, Bestätigt calendar with
+  check, Nachbearbeitung magic wand, Abgeschlossen check, Storniert prohibition sign) and name. A tick or an untick
+  changes the table at once and leaves the list open; a click beside the list or Escape closes it. The page starts with
+  every status but Storniert/Cancelled ticked; the choice survives switching pages, not a restart. The button shows
+  "Alle Status"/"All statuses" with all five, the icon and name of a single one, the icons alone of two to four (at the
+  start four), and "Kein Status"/"No status" with none (`booking.no_status`). Its accessible name is "Status: " and the
+  ticked names (`booking.status_filter_name`), or "Alle Status"/"Kein Status" alone; its hover text and value are the
+  names. Keys: the button is one Tab stop, Space or Enter opens the list, Tab and Shift+Tab move through the checkboxes,
+  Space ticks the focused one, Escape closes. Tab after the last checkbox goes on to the search field and closes the
+  list behind it (when the keyboard focus moves to a widget outside the button and the list while it is open), so the
+  next Escape is the search field's; a focus that was elsewhere when the list opened (a screen reader) leaves it open.
+  Each checkbox's id comes from its status. When the list closes while the keyboard focus was on the button or in the
+  list (also by a click on the button), the focus goes back to the button (egui ends it at Escape; a dropdown loses it);
+  a mouse user's click beside the list focuses nothing. A click beside the open list closes it and is none on the table
+  under it (`Popup::is_any_open`, read before the list closes, as in `calendar::show`). The bookings table on a
+  customer's page lists every status, cancelled ones too (`CustomerPageState::listing`; `Listing::default()` is every
+  status, the Bookings page sets its start itself).
 - **Search:** the shared search field (`pages/table_page.rs` has the "new" button and the keys both table pages use),
   every word must be found in the customer's name, email or phone (also a deleted customer's), the title or the note,
   with the rules of the customers' search (`oh3_core::matches`, `customers.md`: folded as for sorting, phones by

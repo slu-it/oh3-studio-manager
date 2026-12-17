@@ -73,6 +73,7 @@ deletes their rows.
 
 **The status** is stored by key (`requested`, `confirmed`, `paid`, `done`, `cancelled`) with a CHECK, as the studio
 colours are (ADR 0012). Any status can follow any other.
+- Amendment 2026-12-17: `paid` is a flag and `editing` a status since migration 6, ADR 0016.
 
 **One e-mail address, one active customer.** Compared ignoring case by the app (`email_owner`) inside the write
 transaction, as the names of entry types are, not by a UNIQUE index: SQLite's `NOCASE` folds ASCII only, an empty

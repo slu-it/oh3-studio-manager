@@ -9,7 +9,7 @@ Where the studio's data lives and how the app opens it. Decision and reasons: AD
   - `OH3_DATA_DIR` replaces the folder (development; `./local-dev.sh` uses `tmp/dev-data`).
 - The same folder holds `settings.ron`, the language and theme choices and the window geometry
   ([configuration](configuration.md)).
-- The schema is migrated to the version the app knows (currently 5).
+- The schema is migrated to the version the app knows (currently 6).
   A data file made before ADR 0011 (schema 1 with integer ids, local dev runs only) is not migrated: the studio list
   fails to load and Add fails. Delete it.
 - Tables:
@@ -63,10 +63,14 @@ Where the studio's data lives and how the app opens it. Decision and reasons: AD
       (`DuplicateCustomerEmail`). Changing an unknown or archived customer is `CustomerNotFound`.
     - `archive_customer` fails with `CustomerHasUpcoming` while the customer has bookings from today on that are neither
       cancelled nor archived, or entries of their own that end after today began (`customer_upcoming` counts both).
-  - `bookings` (migration 4, `WITHOUT ROWID`):
+  - `bookings` (migration 4, `WITHOUT ROWID`; rebuilt by migration 6 with `paid` and the status `editing`, ADR 0016):
     - `id`: the `BookingId` (same `CHECK`). `customer_id`: `NOT NULL REFERENCES customers (id)`.
     - `day`: the Berlin date as text, `2026-03-30`, with `CHECK (date(day) IS day)` (what it accepts: ADR 0014).
-    - `status`: `requested`, `confirmed`, `paid`, `done` or `cancelled` (`CHECK`).
+    - `status`: `requested`, `confirmed`, `editing`, `done` or `cancelled` (`CHECK`). The key `paid` of schema 4 and 5
+      is gone: migration 6 made every `paid` booking, archived ones too, `confirmed` with `paid = 1`.
+    - `paid` (migration 6): `INTEGER NOT NULL DEFAULT 0 CHECK (paid IN (0, 1))`, whether the booking is paid, whatever
+      its status. Adding and updating write it; the rule for deleted customers does not look at it, so the payment of an
+      upcoming booking of a deleted customer can still be changed.
     - `people`: NULL (unknown) or an integer from 1 to 999 (`CHECK`). The column's INTEGER affinity turns a digit text
       such as `'3'` into the number 3 before the CHECK runs, so it is stored as an integer; `'drei'`, `2.5`, 0 and 1000
       are refused.
