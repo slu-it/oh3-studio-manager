@@ -53,7 +53,7 @@ Opened by a click on a row of the table and by "Zur Buchung"/"Open booking" in a
   list comes in between; if it fails too, the booking has the last status that was saved. Where the sheet would refuse the status (it
   would make a booking active and upcoming for a deleted customer), nothing is saved: the sheet opens with that status picked and
   the error (`Dialogs::open_refused_status`).
-- **Facts:** the customer as a link to their sheet (until customers have a page; a deleted one is plain text with the mark),
+- **Facts:** the customer as a link to their page (`customers.md`; a deleted one is plain text with the mark),
   the long day label and the people, in a row that wraps; below it the note, up to three lines high, then it scrolls.
 - **Entries:** a chip each, by start: the studio's dot, "10:00–12:00 Studio 1" and the type; a click opens its sheet. "Noch
   keine Termine"/"No entries yet" shows only when the app's list of bookings has none either: while the entries are still to come, or could not

@@ -30,6 +30,14 @@
   made from the record. (`id_salt` and `push_id` do not help: the count goes into those ids too.) A part that is there or not
   can count for one id either way: `ui.scope`, or `skip_ahead_auto_ids(1)` without it, as the banner above the page does.
 
+- **Scroll positions** are kept by the id of the scroll area, which is made of the ids of the `Ui`s around it, not of the
+  scroll areas around it: an area inside a page's area with a fixed salt has one position for all records. Give an area that shows
+  a record an id made from the record (`pages/note.rs` takes it from its caller), and from the visit where each visit starts at
+  the top. Exception: the day view on a booking's page keeps its sideways offset from one booking to the next, as the studio
+  columns are the same.
+- What fills the rest of a page that scrolls is measured from the top of the page's content, never by its place on the screen,
+  which depends on how far the page is scrolled.
+
 ## Tables
 - `widgets/table.rs` shows records with several fields that the user searches and sorts (customers, bookings), up to
   many thousand rows: only the rows in view and two above and below are drawn. `widgets/ordered_list.rs` is for a short
@@ -51,6 +59,8 @@
 - Screen readers: a row is one button named by the cells shown, an icon by its `name`; a sorted title says its direction.
   Name the pencil and the trash with the record ("Edit Anna Weber"). Rows out of view are not in the accessibility tree,
   nor are dropped columns.
+- The table scrolls the row that gets the keyboard focus into its own view, and no scroll area around it hears of that. A page
+  that scrolls as a whole brings the table into its view when `Outcome::gained_focus` says so.
 - A table page has the search field of `widgets/search_field.rs` above it (magnifier, hint, ✕ that clears, Escape clears
   and then leaves). The caller keeps the search text, the sort and a `RowCache`-like cache of the row order (recomputed
   only when the list, the text or the sort changed) in a state struct that outlives the page (`CustomersState`).

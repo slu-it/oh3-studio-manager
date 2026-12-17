@@ -1,7 +1,8 @@
 # 0008. Storage worker thread: one thread owns the database, the UI holds the last confirmed list
 
 - **Status:** Accepted; amended 2026-12-13 (bookings); amended 2026-12-16 (the booking sheet waits for the save);
-  amended 2026-12-16 (customers and bookings: each command names its lists; a save without a sheet)
+  amended 2026-12-16 (customers and bookings: each command names its lists; a save without a sheet);
+  amended 2026-12-17 (the watched customer)
 - Since 2026-12-16 the code calls a booking of this ADR a calendar entry (`CalendarEntry`); only the last amendment
   means the bookings of ADR 0014.
 - **Date:** 2026-12-13
@@ -164,5 +165,16 @@ so sending every list after every command, as the first amendment did, would rea
 - **A booking saved in a sheet** replaces the one in the `Directory` as soon as its save is answered (`Dialogs::saved` returns it),
   with the entries of its summary moved to its day, as storage moves them. If the list cannot be read after the save, the app would go on with the old
   booking, and a status picked then, which sends all its data, would take the edit back.
+- The watched customer (2026-12-17): `Watch.customer` names the customer whose page is open, and every page but the customer's
+  clears it (`calendar_shown` sets it from the open page). Their standalone entries come in an event of their own,
+  `CustomerEntries(customer, list)`, by start then id (`entries_of_customer`): `Entries` holds the watched ranges only, and
+  the customer's entries may lie anywhere. A new watch is answered with it only when the customer differs from the last one's
+  (none any more: nothing), and it is sent again with the `Entries` list, that is after every command that names `Entries`
+  (the table above): the entry commands, `SaveBooking`, `ArchiveBooking` and the delete of a studio or type. A read that fails
+  is a `Failed(Load)` in its place. The app keeps the list with the customer it belongs to (`customer_entries`), drops
+  an answer for another customer than the watched one, and clears it when the watched customer changes. The page asks
+  `PageContext::customer_entries` and takes the list only when it is for its own customer: the frame in which the page
+  changes still holds the one before. `None` is not "no entries": until the answer is there, or when the read failed, the page
+  says the entries are not loaded.
 - `OH3App::entries_known` says whether `entries` are an answer for the calendar's range: a view that would say "there are none"
   asks it first, because a failed read sends no list.

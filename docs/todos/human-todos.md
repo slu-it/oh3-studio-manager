@@ -3,6 +3,27 @@
 Checks and decisions only the user can do (macOS, packaging, signing, real hardware). Newest section first.
 Tick a box when done, or write a note under the item; notes become bug reports for the next round.
 
+## 2026-12-17 — The customer's page (customers and bookings round, P10)
+
+- [ ] A customer's page at 1200 × 800 and at 800 × 500, German and English, both themes: the way back, the name, New booking,
+      Edit and Delete (at 800 × 500 the buttons are in a row under the name), email and phone with their copy buttons, the
+      notes (five lines), the two segments and the table. Nothing overlaps; the table fills the rest of the window and at
+      800 × 500 the whole page scrolls to a table of three rows.
+- [ ] The copy buttons: on the Mac the email and the phone are on the clipboard after a click (paste somewhere). The icon reads as
+      "copy".
+- [ ] The segmented control "Buchungen (3) | Termine (2)": selected segment clearly filled in both themes, the number right.
+- [ ] Tab through the page at 800 × 500 with the keyboard: the focus ring is always in view, also on the last row of the
+      table (the page scrolls to the table, the table to the row).
+- [ ] At 800 × 500 scroll a customer's page and their long notes to the end, go to the table and open the same customer, then
+      another one: page and notes start at the top each time. Enlarge the window while the page is scrolled to its end: the name
+      is in view again and the page no longer scrolls.
+- [ ] At 800 × 500 open a customer's page several times: the page's scroll bar may slide in at each visit and make the page
+      narrower over the first frames. Not disturbing?
+- [ ] A customer with hundreds of bookings: the wheel and the trackpad scroll the table, at its end the page; no stutter.
+- [ ] A click on an entry opens the Overview on that day with the entry's sheet; Cancel leaves the Overview on that day.
+- [ ] VoiceOver: the way back says "Zurück zu Kunden"; the copy buttons say "E-Mail kopieren"/"Telefon kopieren"; the segments
+      say selected or not.
+
 ## 2026-12-16 — The booking's page (customers and bookings round, P9)
 
 - [ ] A booking's page at 1200 × 800 and at 800 × 500, German and English, both themes: the way back, the title with the status

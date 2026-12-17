@@ -33,16 +33,25 @@
   "Buchungen"/"Bookings" with "Neue Buchung"/"New booking" (the controls, the search field and the table, `bookings.md`).
   A booking (`Page::Booking`, "The booking's page" in `bookings.md`): the way back ("‹ Buchungen"/"‹ Bookings"), then its
   title with the status, Edit and Delete, its data, its entries and the day view.
-  Customers: "Kunden"/"Customers" with "Neuer Kunde"/"New customer" (the search field and the table, `customers.md`). Studio
+  Customers: "Kunden"/"Customers" with "Neuer Kunde"/"New customer" (the search field and the table, `customers.md`).
+  A customer (`Page::Customer`, "The customer's page" in `customers.md`): the way back ("‹ Kunden"/"‹ Customers"), the name with
+  New booking, Edit and Delete, the contact data and notes, and under them the bookings and the standalone entries. Studio
   detail: the studio's name, after a dot in its colour, then the studio's calendar (`calendar.md`); both calendars share
   their date; each keeps its own mode and zoom.
   Configuration: "Einstellungen"/"Configuration" (its tab control switches between the tabs, `configuration.md`).
-- **Deleted studio or booking:** when the confirmed studio list no longer contains the open studio, the Studios page opens;
-  when the confirmed bookings no longer contain the open one, the Bookings page (`Navigation::bookings_changed`).
+- **Deleted studio, booking or customer:** when the confirmed studio list no longer contains the open studio, the Studios page
+  opens; when the confirmed bookings no longer contain the open one, the Bookings page (`Navigation::bookings_changed`); when the
+  customer list no longer has the open customer, or has them flagged `archived` (deleted customers stay in the list), the
+  Customers page (`Navigation::customers_changed`).
 - **A booking's page** belongs to the row "Buchungen"/"Bookings", which stays highlighted. Ways to it: a row of the Bookings
   table, "Zur Buchung"/"Open booking" in an entry's sheet. Ways from it: the button above the title
   (`pages::back_button`, named "Zurück zu Buchungen"/"Back to Bookings" for screen readers), which opens the table as it was
   left, and "Im Kalender zeigen"/"Show in calendar", which opens the Overview.
+- **A customer's page** belongs to the row "Kunden"/"Customers", which stays highlighted. Ways to it: a row of the Customers table,
+  the customer on a booking's page (a deleted one stays plain text). Ways from it: the button above the name
+  (`pages::back_button`, "Zurück zu Kunden"/"Back to Customers") to the table, a row of its bookings (the booking's page) and a
+  row of its entries (the Overview in the Day mode on that date, with the entry's sheet). There is no history: the way back
+  always opens the table, also when the page was reached from a booking.
 - **Startup:** Overview, all submenus collapsed. Navigation is not persisted.
 
 ## Key bindings

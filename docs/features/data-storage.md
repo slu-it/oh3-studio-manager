@@ -105,6 +105,9 @@ Where the studio's data lives and how the app opens it. Decision and reasons: AD
       nothing. `delete_entry` still deletes it.
     - `entries_of_booking(id)` returns a booking's entries whatever its status, none for an archived one. The counts and
       the deletes take every row, those of cancelled and archived bookings included.
+    - `entries_of_customer(id)` returns the customer's standalone entries (`customer_id = id`, so those of their bookings
+      are not among them) by start then id, also for an archived customer; it searches `entries_by_customer` and sorts the
+      few rows found (a test pins the query plan).
   - No reference has an `ON DELETE` (or `ON UPDATE`) action, on purpose. Migrations run inside one transaction with
     `foreign_keys` ON, and dropping a table deletes its rows first: a `CASCADE` would delete every entry, a `SET NULL`
     untype them, as soon as a later migration rebuilds `studios`, `entry_types`, `customers` or `bookings` (e.g. to
@@ -123,7 +126,7 @@ Where the studio's data lives and how the app opens it. Decision and reasons: AD
 studio methods (`studios`, `add_studio`, `update_studio` (name and colour together), `delete_studio` (with its
 entries), `reorder_studios`) in `studios.rs`; entry type methods (`entry_types`, `add_entry_type`,
 `update_entry_type`, `delete_entry_type`, `reorder_entry_types`) in `entry_types.rs`; entry methods (`entries_in`,
-`entries_of_booking`, `add_entry`, `update_entry`, `link_entry`, `delete_entry`, `entry_count_for_studio`,
+`entries_of_booking`, `entries_of_customer`, `add_entry`, `update_entry`, `link_entry`, `delete_entry`, `entry_count_for_studio`,
 `entry_count_for_type`) in `entries.rs`; customer methods (`customers`, `add_customer`, `update_customer`,
 `customer_upcoming`, `archive_customer`) in `customers.rs`; booking methods (`bookings`, `add_booking`,
 `update_booking`, `archive_booking`) in `bookings.rs`; the write transaction and the delete/reorder of ordered tables

@@ -1,8 +1,7 @@
 # Customers
 
 The Customers page lists everyone who books: a search field over a sortable table, a sheet to add and edit a customer, and
-deleting, which archives (ADR 0014). A sheet picks a customer with the customer picker. The customer's own page follows later (a click on a row opens the edit sheet until
-then). Customers are never erased: past bookings and entries keep the name.
+deleting, which archives (ADR 0014). A sheet picks a customer with the customer picker. A customer has a page of their own (below). Customers are never erased: past bookings and entries keep the name.
 
 ## Behaviour
 - **Sidebar and page:** the row "Kunden"/"Customers" sits between Bookings and Studios, has no chevron and no
@@ -21,8 +20,8 @@ then). Customers are never erased: past bookings and entries keep the name.
 - **Table** (`widgets/table.rs`, `ui-conventions.md`): columns Name (rank 0), E-Mail/Email (1), Telefon/Phone (2), all
   sortable, starting with Name ascending. Order: `oh3_core::sort_key` of the column's text (case and umlauts ignored),
   then the id (also when descending); customers with no value in the column come last in both directions. A pencil
-  ("%{name} bearbeiten"/"Edit %{name}") and a trash ("%{name} löschen"/"Delete %{name}") per row; the pencil and a click on
-  the row open the edit sheet. Empty: "Noch keine Kunden"/"No customers yet", with a search text "Keine Treffer"/"No
+  ("%{name} bearbeiten"/"Edit %{name}") and a trash ("%{name} löschen"/"Delete %{name}") per row; the pencil opens the edit
+  sheet, a click on the row the customer's page. Empty: "Noch keine Kunden"/"No customers yet", with a search text "Keine Treffer"/"No
   matches". The row key is the `CustomerId`, so a press and the keyboard focus stay with their customer when rows move;
   the table's listing value is the search text, so a new search starts at the top.
 - **Rows are computed once per change:** `customer_rows.rs` has the pure function `visible_rows` (filter and order)
@@ -72,6 +71,35 @@ then). Customers are never erased: past bookings and entries keep the name.
     is gone (the command cannot be queued, or it ended before it answered) is a failed check too, without the banner.
   - A refusal by the worker all the same (a second instance changed the data) shows in the banner (`Failed(Save)`).
 
+## The customer's page (`pages/customer_detail/`)
+Opened by a click on a row of the table and by the customer on a booking's page (`Page::Customer`, `navigation.md`); the sidebar
+highlights "Kunden". Top to bottom:
+- **The way back**, "‹ Kunden"/"‹ Customers", to the table. When the customer is deleted while the page is open, the table opens by
+  itself (`Navigation::customers_changed`: the app's list keeps deleted customers, flagged `archived`).
+- **Header:** the name; "Neue Buchung"/"New booking" (the booking sheet for this customer, on today), "Bearbeiten"/"Edit" (the
+  customer sheet) and "Löschen"/"Delete" (the delete dialog above). Beside the name if it keeps 200 pt; else in the row of the way
+  back; else, in the smallest window, in a row of their own under the name, from the left (Tab goes in the order seen).
+- **Facts:** email and phone in one row that wraps, as the facts of a booking, each with a copy button right after it ("E-Mail kopieren"/"Copy
+  email", "Telefon kopieren"/"Copy phone"; the text goes to the system clipboard); the pair is one block, which goes to the next
+  row as a whole, and a text longer than the row is cut; empty ones are left out. Then the notes, up to five lines high, then they scroll
+  (`pages/note.rs`, shared with the booking's page). Each pair has an id of its own, made from the customer, so the keyboard focus
+  stays on a copy button when the other fact comes or goes.
+- **Segments** "Buchungen (3) | Termine (2)"/"Bookings (3) | Entries (2)" (`widgets/segmented.rs`) and one table filling the rest of
+  the window, at least three whole rows high (the page scrolls where that does not fit; a control of the table that gets the
+  focus brings the table into the page's view, by `Outcome::gained_focus`). Bookings is the first segment, also when empty.
+  - **Bookings:** the Bookings page's table without the Customer column (the title then is never dropped, so it shows in the smallest window), the same code (`pages::bookings::{columns, cell,
+    labels}`, rows by `Listing` with the customer, all periods): newest day first, sortable; a click opens the booking's page, the
+    pencil and the trash work as there. The number is that of all the customer's bookings. Empty: "Noch keine Buchungen".
+  - **Entries:** the customer's standalone entries (not those of their bookings): date, time, studio, type, title, newest first,
+    not sortable; no pencil or trash. A click opens the Overview's day view on that date (Day mode) and the entry's sheet. They come
+    from the worker's `CustomerEntries` (ADR 0008), not from the lists the calendars use. While they are not known (the answer is
+    still to come, or reading failed) the segment has no number ("Termine") and the table says "Die Termine sind noch nicht
+    geladen"/"The entries are not loaded yet", never "none"; known and empty: "Noch keine Termine"/"No entries yet".
+  - **A visit:** the segment, the sort and the scroll position last until the page is left or another customer opens
+    (`CustomerPageState`, kept by the app, `enter`/`leave`). The tables' `listing` value and the ids of the page's and the notes'
+    scroll areas hold the customer and the visit number, so each visit starts at the top, with Bookings and the newest first.
+- A booking cancelled, moved or deleted from here shows with the worker's next lists.
+
 ## Customer picker
 `widgets/customer_picker.rs`, used by the entry sheet (`calendar.md`); it knows nothing of entries.
 - **Button:** as wide as the row, 44 pt, the arrow of egui's dropdowns at its right end (painted here, egui does not offer it). It shows the customer's name, "%{name}
@@ -97,7 +125,7 @@ then). Customers are never erased: past bookings and entries keep the name.
   and not at all when reading it fails).
 
 ## Code
-`crates/oh3-app/src/pages/customers/mod.rs` (page), `customer_rows.rs` (filter and order, for the page and the picker), `widgets/search_field.rs`,
+`crates/oh3-app/src/pages/customers/mod.rs` (page), `pages/customer_detail/{mod,facts,tables,state}.rs` (a customer's page), `customer_rows.rs` (filter and order, for the page and the picker), `widgets/search_field.rs`,
 `widgets/customer_picker.rs` (button, popup, keys) and `customer_picker/list.rs` (rows, highlight, drawing),
 `dialogs/{customer_sheet,sheet_frame,confirm,fields}.rs`, `app/store_events.rs` (the failed check); the store commands
 `SaveCustomer`, `ArchiveCustomer`, `CheckCustomer` and their events are in `store.rs`. Strings `customer.*` in
