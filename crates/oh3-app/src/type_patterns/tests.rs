@@ -273,3 +273,73 @@ fn dots_are_painted_only_where_the_painters_clip_shows_them() {
     assert_eq!(centres, expected);
     assert_ne!(centres, []);
 }
+
+/// The shapes `swatch` puts on a 36 × 24 rect.
+fn swatch_shapes(pattern: TypePattern, dark: bool) -> Vec<egui::Shape> {
+    let mut harness = egui_kittest::Harness::new_ui(move |ui| {
+        let rect = Rect::from_min_size(pos2(10.0, 10.0), egui::vec2(36.0, 24.0));
+        swatch(&ui.painter().with_clip_rect(Rect::EVERYTHING), rect, 4.0, pattern, dark);
+    });
+    harness.run();
+    harness
+        .output()
+        .shapes
+        .iter()
+        .map(|clipped| clipped.shape.clone())
+        .collect()
+}
+
+#[rstest]
+fn a_swatch_is_a_rounded_rect_of_the_same_grey_in_both_themes(#[values(true, false)] dark: bool) {
+    let grey = Color32::from_rgb(0x8E, 0x8E, 0x93);
+
+    let fills: Vec<(Rect, f32)> = swatch_shapes(TypePattern::Plain, dark)
+        .into_iter()
+        .filter_map(|shape| match shape {
+            egui::Shape::Rect(rect) if rect.fill == grey => Some((rect.rect, f32::from(rect.corner_radius.nw))),
+            _ => None,
+        })
+        .collect();
+
+    let rect = Rect::from_min_size(pos2(10.0, 10.0), egui::vec2(36.0, 24.0));
+    assert_eq!(fills, [(rect, 4.0)]);
+}
+
+#[rstest]
+fn a_swatch_paints_its_pattern_in_the_greys_pattern_colour(
+    #[values(
+        TypePattern::Stripes,
+        TypePattern::ReverseStripes,
+        TypePattern::Dots,
+        TypePattern::WideStripes
+    )]
+    pattern: TypePattern,
+) {
+    let grey = Color32::from_rgb(0x8E, 0x8E, 0x93);
+    let mark = crate::studio_colors::contrast_mark(grey);
+    let expected = color(grey, mark);
+
+    let shapes = swatch_shapes(pattern, false);
+
+    let own = |shape: &&egui::Shape| match shape {
+        egui::Shape::LineSegment { stroke, .. } => stroke.color == expected,
+        egui::Shape::Circle(circle) => circle.fill == expected,
+        _ => false,
+    };
+    assert_ne!(shapes.iter().filter(own).count(), 0, "{shapes:?}");
+}
+
+#[test]
+fn a_plain_swatch_paints_no_pattern() {
+    let grey = Color32::from_rgb(0x8E, 0x8E, 0x93);
+    let expected = color(grey, crate::studio_colors::contrast_mark(grey));
+
+    let shapes = swatch_shapes(TypePattern::Plain, false);
+
+    let own = |shape: &&egui::Shape| match shape {
+        egui::Shape::LineSegment { stroke, .. } => stroke.color == expected,
+        egui::Shape::Circle(circle) => circle.fill == expected,
+        _ => false,
+    };
+    assert_eq!(shapes.iter().filter(own).count(), 0, "{shapes:?}");
+}

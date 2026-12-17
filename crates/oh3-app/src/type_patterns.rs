@@ -5,12 +5,16 @@ use egui::{Color32, Painter, Pos2, Rect, Stroke, pos2};
 use oh3_core::TypePattern;
 use rust_i18n::t;
 
+use crate::studio_colors::contrast_mark;
 use crate::style::{DOT_RADIUS, DOT_SPACING, STRIPE_SPACING, STRIPE_WIDTH, WIDE_STRIPE_SPACING, WIDE_STRIPE_WIDTH};
 
 /// The pattern's name in the current language.
 #[cfg_attr(
     not(test),
-    expect(dead_code, reason = "the type sheet's picker and the list use it (ADR 0015, P3)")
+    expect(
+        dead_code,
+        reason = "used by the type sheet and the list in the next commits (ADR 0015)"
+    )
 )]
 pub(crate) fn name(pattern: TypePattern) -> String {
     // Literal keys, so the locale file's keys can be found by searching the code.
@@ -158,6 +162,51 @@ pub(crate) fn paint(painter: &Painter, rect: Rect, corner: f32, pattern: TypePat
     for segment in lines(clip, spacing, rising) {
         painter.line_segment(segment, stroke);
     }
+}
+
+/// The neutral grey of the type swatches in the light theme: iOS system grey; the same in both themes.
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "used by the type sheet and the list in the next commits (ADR 0015)"
+    )
+)]
+const GREY_LIGHT: Color32 = Color32::from_rgb(0x8E, 0x8E, 0x93);
+/// The neutral grey of the type swatches in the dark theme: iOS system grey; the same in both themes.
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "used by the type sheet and the list in the next commits (ADR 0015)"
+    )
+)]
+const GREY_DARK: Color32 = Color32::from_rgb(0x8E, 0x8E, 0x93);
+
+/// The neutral grey of the type swatches in a theme.
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "used by the type sheet and the list in the next commits (ADR 0015)"
+    )
+)]
+pub(crate) fn grey(dark: bool) -> Color32 {
+    if dark { GREY_DARK } else { GREY_LIGHT }
+}
+
+/// A type swatch over `rect` with corners rounded by `corner`: the neutral grey of the theme with `pattern` on it.
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "used by the type sheet and the list in the next commits (ADR 0015)"
+    )
+)]
+pub(crate) fn swatch(painter: &Painter, rect: Rect, corner: f32, pattern: TypePattern, dark: bool) {
+    let grey = grey(dark);
+    painter.rect_filled(rect, corner, grey);
+    paint(painter, rect, corner, pattern, color(grey, contrast_mark(grey)));
 }
 
 #[cfg(test)]
