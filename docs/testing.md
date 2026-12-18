@@ -12,7 +12,19 @@
 
 `.claude/scripts/verify.sh` formats, runs clippy and runs the chosen tests with cargo-nextest, then prints a digest.
 Arguments: a crate name (`oh3-storage`), a nextest filter expression (`-E 'test(/locale/)'`), or `--changed` for the
-crates changed against `master` and their dependents.
+crates changed against `master` and their dependents. With crates selected (and no `-E`, `--ui` or `--no-lint`), it
+finishes with `cargo doc` for them, rustdoc warnings denied (`doc: OK`, else `verify: FAILED (doc)`). A compile error
+in a test ends `verify: FAILED (clippy)`, or `verify: FAILED (compile)` with `--no-lint`, where clippy does not
+compile first.
+
+## Workflow script tests
+
+The scripts in `.claude/scripts` have bash tests in `.claude/scripts/tests/test-*.sh`; `tests/run.sh` runs them all
+and ends `script-tests: OK` (`full-build.sh` runs it too). `tests/lib.sh` gives each test a fixture git repository
+holding a copy of the scripts (`make_fixture_repo`), fake tools first on `PATH` (`fake_bin`, e.g. a `cargo` that
+prints canned nextest lines and records its arguments), a temp `CARGO_TARGET_DIR`, and the `expect_*` helpers.
+Red first as for Rust tests: the case fails on its assertion before the script change. Canned output uses lines
+copied from real logs.
 
 ## Generated docs
 
