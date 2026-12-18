@@ -371,3 +371,35 @@ fn todays_part_without_bars_has_no_conflict_in_its_name_and_no_hover_text() {
         .count();
     assert_eq!(tooltips, 0);
 }
+
+/// Shooting in A from 10:00 to 12:00 in booking 5 and Portrait in B from 12:00 in booking `second`: one booking's
+/// entries follow each other without a break, two bookings' need one.
+#[rstest]
+#[case::one_booking(5, false)]
+#[case::two_bookings(6, true)]
+fn entries_of_one_booking_back_to_back_are_not_marked(#[case] second: u128, #[case] marks: bool) {
+    let booking = |n: u128| EntryLink::Booking(BookingId(uuid::Uuid::from_u128(n)));
+    let mut entries = vec![
+        event(1, 1, TODAY, "10:00", "12:00", "Shooting"),
+        event(2, 2, TODAY, "12:00", "13:00", "Portrait"),
+    ];
+    entries[0].link = booking(5);
+    entries[1].link = booking(second);
+    let mut fixture = staffed(entries);
+    fixture.directory = Directory::of(
+        vec![crate::test_support::customer(1, "Anna", "", "")],
+        vec![
+            crate::test_support::booked(5, 1, TODAY, oh3_core::BookingStatus::Confirmed, "", ""),
+            crate::test_support::booked(6, 1, TODAY, oh3_core::BookingStatus::Confirmed, "", ""),
+        ],
+    );
+
+    let harness = fixture.harness("de");
+
+    let marked_blocks = [
+        marked(&harness, "Shooting, 10:00–12:00, A, Event, Buchung bestätigt"),
+        marked(&harness, "Portrait, 12:00–13:00, B, Event, Buchung bestätigt"),
+    ];
+    assert_eq!(marked_blocks, [marks, marks]);
+    assert_eq!(polygons(&harness, amber(&harness)).len(), if marks { 2 } else { 0 });
+}
