@@ -44,6 +44,7 @@ fn app() -> OH3App {
 #[case::update_type(StoreCommand::UpdateType(type_id(1), type_fields("T", TypePattern::Plain, true)))]
 #[case::delete_type(StoreCommand::DeleteType(type_id(1)))]
 #[case::reorder_types(StoreCommand::ReorderTypes(vec![type_id(1)]))]
+#[case::set_people_working(StoreCommand::SetPeopleWorking(PeopleWorking::MIN))]
 #[case::move_entry(StoreCommand::UpdateEntry(ENTRY, entry(), TODAY))]
 #[case::delete_entry(StoreCommand::DeleteEntry(ENTRY))]
 #[case::link_entry(StoreCommand::LinkEntry(ENTRY, booking_id(1), TODAY))]
@@ -54,6 +55,18 @@ fn a_change_that_cannot_be_queued_shows_in_the_banner(#[case] command: StoreComm
 
     assert!(!app.send(command));
 
+    assert_eq!(app.last_error, Some(gone()));
+}
+
+#[test]
+fn a_number_of_people_working_that_cannot_be_queued_is_taken_back() {
+    let mut app = app();
+    let [two, three] = [2, 3].map(|n| PeopleWorking::new(n).unwrap());
+    app.people_working = Some(two);
+
+    app.set_people_working(three);
+
+    assert_eq!(app.people_working, Some(two));
     assert_eq!(app.last_error, Some(gone()));
 }
 

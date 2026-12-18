@@ -18,6 +18,7 @@ studios = { de = "Studios", en = "Studios" }
 configuration = { de = "Einstellungen", en = "Configuration" }
 display = { de = "Darstellung", en = "Display" }
 entry_types = { de = "Terminarten", en = "Entry types" }
+planning = { de = "Planung", en = "Planning" }
 # Accessible names of the chevron buttons; %{name} is the section's label.
 expand = { de = "%{name} aufklappen", en = "Expand %{name}" }
 collapse = { de = "%{name} zuklappen", en = "Collapse %{name}" }
@@ -49,6 +50,15 @@ theme = { de = "Erscheinungsbild", en = "Theme" }
 system = { de = "System", en = "System" }
 light = { de = "Hell", en = "Light" }
 dark = { de = "Dunkel", en = "Dark" }
+
+# The Planning tab: the number of people working (ADR 0018).
+[planning]
+people = { de = "Personen im Dienst", en = "People working" }
+# The number's accessible name; the number shows the count alone.
+people_value = { de = "Personen im Dienst: %{count}", en = "People working: %{count}" }
+fewer = { de = "Weniger", en = "Fewer" }
+more = { de = "Mehr", en = "More" }
+explanation = { de = "So viele Termine, die eine Person aus dem Team binden, können gleichzeitig laufen. Nach jedem braucht die Person 15 Minuten Pause. Kalender und Termin-Dialog warnen ab heute, wo das nicht reicht.", en = "This many entries that need a team member can run at the same time. After each, that person needs a 15-minute break. From today on, the calendar and the entry sheet warn where this is not enough." }
 
 # Buttons shared by the sheet, the dialog and the detail page.
 [action]

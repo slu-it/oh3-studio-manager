@@ -1,6 +1,6 @@
 //! The Configuration page: a tab control and the open tab.
 
-use oh3_core::{ConfigTab, EntryType, EntryTypeId, LanguageChoice, Navigation, Page, ThemeChoice};
+use oh3_core::{ConfigTab, EntryType, EntryTypeId, LanguageChoice, Navigation, Page, PeopleWorking, ThemeChoice};
 use rust_i18n::t;
 
 use crate::dialogs::Dialogs;
@@ -8,18 +8,28 @@ use crate::settings::Settings;
 use crate::widgets::segmented;
 
 /// The tabs in the order the sidebar's submenu and the tab control list them.
-pub(crate) const TABS: [ConfigTab; 2] = [ConfigTab::Display, ConfigTab::EntryTypes];
+pub(crate) const TABS: [ConfigTab; 3] = [ConfigTab::Display, ConfigTab::EntryTypes, ConfigTab::Planning];
 
 /// The label of `tab`: its sidebar row and its segment.
 pub(crate) fn tab_label(tab: ConfigTab) -> String {
     match tab {
         ConfigTab::Display => t!("nav.display"),
         ConfigTab::EntryTypes => t!("nav.entry_types"),
+        ConfigTab::Planning => t!("nav.planning"),
     }
     .into_owned()
 }
 
-/// Draws the page; returns the new order of all entry type ids when the user dropped a type in a new place.
+/// What the user changed on the page this frame.
+#[derive(Debug, Default, PartialEq)]
+pub(crate) struct Changes {
+    /// The new order of all entry type ids when the user dropped a type in a new place.
+    pub(crate) reordered_types: Option<Vec<EntryTypeId>>,
+    /// The number of people working the user stepped to.
+    pub(crate) people_working: Option<PeopleWorking>,
+}
+
+/// Draws the page, with `people` working as the worker last said.
 pub(crate) fn show(
     ui: &mut egui::Ui,
     tab: ConfigTab,
@@ -27,7 +37,8 @@ pub(crate) fn show(
     settings: &mut Settings,
     types: &[EntryType],
     dialogs: &mut Dialogs,
-) -> Option<Vec<EntryTypeId>> {
+    people: Option<PeopleWorking>,
+) -> Changes {
     super::header(ui, &t!("nav.configuration"), None, |_| {});
     let mut shown = tab;
     let tabs = TABS.map(|tab| (tab, tab_label(tab)));
@@ -39,9 +50,16 @@ pub(crate) fn show(
     match tab {
         ConfigTab::Display => {
             display(ui, settings);
-            None
+            Changes::default()
         }
-        ConfigTab::EntryTypes => super::entry_types::show(ui, types, dialogs),
+        ConfigTab::EntryTypes => Changes {
+            reordered_types: super::entry_types::show(ui, types, dialogs),
+            ..Changes::default()
+        },
+        ConfigTab::Planning => Changes {
+            people_working: super::planning::show(ui, people),
+            ..Changes::default()
+        },
     }
 }
 
@@ -66,11 +84,11 @@ fn display(ui: &mut egui::Ui, settings: &mut Settings) {
     });
 }
 
-/// A settings row: the label above its control.
-fn row(ui: &mut egui::Ui, label: &str, control: impl FnOnce(&mut egui::Ui) -> bool) {
+/// A settings row: the label above its control; returns what the control returns.
+pub(super) fn row<R>(ui: &mut egui::Ui, label: &str, control: impl FnOnce(&mut egui::Ui) -> R) -> R {
     ui.add_space(ui.spacing().item_spacing.y);
     ui.label(label);
-    control(ui);
+    control(ui)
 }
 
 #[cfg(test)]
@@ -117,22 +135,42 @@ mod tests {
         harness.get_by_label("Erscheinungsbild");
     }
 
-    #[test]
-    fn clicking_the_entry_types_segment_opens_that_tab() {
+    #[rstest]
+    #[case::entry_types("Terminarten", "Planung", "Terminart hinzufügen")]
+    #[case::planning("Planung", "Terminarten", "Personen im Dienst")]
+    fn clicking_a_segment_opens_that_tab(#[case] label: &str, #[case] other: &str, #[case] content: &str) {
         let mut harness = on_configuration(Settings::default(), Language::German);
 
-        nth_content_button(&harness, "Terminarten", 0).click();
+        nth_content_button(&harness, label, 0).click();
         harness.run();
 
-        assert!(is_selected(&nth_content_button(&harness, "Terminarten", 0)), "segment");
+        assert!(is_selected(&nth_content_button(&harness, label, 0)), "segment");
         assert!(
             !is_selected(&nth_content_button(&harness, "Darstellung", 0)),
-            "other segment"
+            "display segment"
         );
+        assert!(!is_selected(&nth_content_button(&harness, other, 0)), "other segment");
         assert!(harness.query_by_label("Sprache").is_none(), "display tab still shown");
-        // The sidebar follows: its Terminarten row is the selected one.
-        let rows: Vec<_> = crate::test_support::sidebar_buttons(&harness, "Terminarten");
+        harness.get_by_label(content);
+        // The sidebar follows: its row is the selected one.
+        let rows: Vec<_> = crate::test_support::sidebar_buttons(&harness, label);
         assert!(is_selected(&rows[0]), "sidebar row");
+    }
+
+    #[test]
+    fn the_planning_tab_is_the_third_segment_and_the_third_sidebar_row() {
+        let harness = on_configuration(Settings::default(), Language::German);
+
+        let x = |label: &str| nth_content_button(&harness, label, 0).rect().left();
+        assert!(
+            x("Darstellung") < x("Terminarten") && x("Terminarten") < x("Planung"),
+            "segments"
+        );
+        let y = |label: &str| crate::test_support::sidebar_buttons(&harness, label)[0].rect().top();
+        assert!(
+            y("Darstellung") < y("Terminarten") && y("Terminarten") < y("Planung"),
+            "sidebar rows"
+        );
     }
 
     #[test]

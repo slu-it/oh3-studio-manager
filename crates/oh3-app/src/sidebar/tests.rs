@@ -47,6 +47,11 @@ fn the_chevron_points_down_while_expanded(#[case] expanded: bool, #[case] icon: 
     Some(Section::Configuration),
     Row::Tab(ConfigTab::EntryTypes)
 )]
+#[case::planning_tab(
+    Page::Configuration(ConfigTab::Planning),
+    Some(Section::Configuration),
+    Row::Tab(ConfigTab::Planning)
+)]
 #[case::tab_collapsed(Page::Configuration(ConfigTab::Display), None, Row::Configuration)]
 #[case::tab_other_open(Page::Configuration(ConfigTab::Display), Some(Section::Studios), Row::Configuration)]
 fn the_open_pages_row_is_highlighted_or_its_section_while_collapsed(

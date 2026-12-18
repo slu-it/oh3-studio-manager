@@ -185,6 +185,12 @@ impl OH3App {
         &self.entry_types
     }
 
+    /// The number of people working, as last confirmed by the storage worker or set by the user since.
+    #[cfg(test)]
+    pub(crate) fn people_working(&self) -> Option<PeopleWorking> {
+        self.people_working
+    }
+
     /// The entries of the current watch, as last confirmed by the storage worker.
     #[cfg(test)]
     pub(crate) fn entries(&self) -> &[CalendarEntry] {
@@ -286,51 +292,63 @@ impl OH3App {
                     ui.skip_ahead_auto_ids(1);
                 }
                 let before = self.settings;
-                let (reordered, reordered_types, booking_change, shown) = egui::CentralPanel::default()
-                    .frame(egui::Frame::central_panel(ui.style()).inner_margin(style::CONTENT_MARGIN))
-                    .show(ui, |ui| {
-                        if let Some(failure) = &self.last_error {
-                            // A scope counts for one id, as the line below does without a banner: the page's widgets keep
-                            // theirs, and the focus, when the banner comes or goes.
-                            if ui.scope(|ui| banner::show(ui, failure, &self.directory)).inner {
-                                self.last_error = None;
+                let (reordered, reordered_types, set_people_working, booking_change, shown) =
+                    egui::CentralPanel::default()
+                        .frame(egui::Frame::central_panel(ui.style()).inner_margin(style::CONTENT_MARGIN))
+                        .show(ui, |ui| {
+                            if let Some(failure) = &self.last_error {
+                                // A scope counts for one id, as the line below does without a banner: the page's widgets keep
+                                // theirs, and the focus, when the banner comes or goes.
+                                if ui.scope(|ui| banner::show(ui, failure, &self.directory)).inner {
+                                    self.last_error = None;
+                                }
+                            } else {
+                                ui.skip_ahead_auto_ids(1);
                             }
-                        } else {
-                            ui.skip_ahead_auto_ids(1);
-                        }
-                        let mut cx = PageContext {
-                            studios: &self.studios,
-                            entry_types: &self.entry_types,
-                            entries: &self.entries,
-                            entries_known: self.entries_known,
-                            booking_entries: &self.booking_entries,
-                            customer_entries: self
-                                .customer_entries
-                                .as_ref()
-                                .map(|(customer, entries)| (*customer, entries.as_slice())),
-                            directory: &self.directory,
-                            navigation: &mut self.navigation,
-                            settings: &mut self.settings,
-                            dialogs: &mut self.dialogs,
-                            reordered: None,
-                            reordered_types: None,
-                            booking_change: None,
-                            bookings: &mut self.bookings_state,
-                            customers: &mut self.customers_state,
-                            customer_page: &mut self.customer_page,
-                            calendars: &mut self.calendars,
-                            now,
-                            calendar_output: None,
-                        };
-                        pages::show(ui, &mut cx);
-                        (cx.reordered, cx.reordered_types, cx.booking_change, cx.calendar_output)
-                    })
-                    .inner;
+                            let mut cx = PageContext {
+                                studios: &self.studios,
+                                entry_types: &self.entry_types,
+                                entries: &self.entries,
+                                entries_known: self.entries_known,
+                                booking_entries: &self.booking_entries,
+                                customer_entries: self
+                                    .customer_entries
+                                    .as_ref()
+                                    .map(|(customer, entries)| (*customer, entries.as_slice())),
+                                directory: &self.directory,
+                                navigation: &mut self.navigation,
+                                settings: &mut self.settings,
+                                dialogs: &mut self.dialogs,
+                                reordered: None,
+                                reordered_types: None,
+                                people_working: self.people_working,
+                                set_people_working: None,
+                                booking_change: None,
+                                bookings: &mut self.bookings_state,
+                                customers: &mut self.customers_state,
+                                customer_page: &mut self.customer_page,
+                                calendars: &mut self.calendars,
+                                now,
+                                calendar_output: None,
+                            };
+                            pages::show(ui, &mut cx);
+                            (
+                                cx.reordered,
+                                cx.reordered_types,
+                                cx.set_people_working,
+                                cx.booking_change,
+                                cx.calendar_output,
+                            )
+                        })
+                        .inner;
                 if let Some(order) = reordered {
                     self.reorder(order);
                 }
                 if let Some(order) = reordered_types {
                     self.reorder_types(order);
+                }
+                if let Some(people) = set_people_working {
+                    self.set_people_working(people);
                 }
                 if let Some(change) = booking_change {
                     self.change_booking(change);
@@ -367,6 +385,17 @@ impl OH3App {
             .sort_by_key(|kind| order.iter().position(|id| *id == kind.id));
         if !self.send(StoreCommand::ReorderTypes(order)) {
             self.entry_types = before;
+        }
+    }
+
+    /// Shows `people` working at once and asks the worker to store it. The worker answers with the stored number whether it
+    /// stored this one or not, so a failure (shown in the banner) brings the old number back; without a worker it comes
+    /// back at once.
+    fn set_people_working(&mut self, people: PeopleWorking) {
+        let before = self.people_working;
+        self.people_working = Some(people);
+        if !self.send(StoreCommand::SetPeopleWorking(people)) {
+            self.people_working = before;
         }
     }
 

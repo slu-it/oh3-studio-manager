@@ -38,10 +38,6 @@ pub(crate) enum StoreCommand {
     DeleteType(EntryTypeId),
     ReorderTypes(Vec<EntryTypeId>),
     /// Stores the number of people working (ADR 0018).
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the Planning tab that sends it comes with its own package")
-    )]
     SetPeopleWorking(PeopleWorking),
     // The records to save are boxed (`NewEntry`, `CustomerDetails`, `NewBooking`): inline, the largest of them would
     // set the size of every command, and of the dialogs' enums holding one.

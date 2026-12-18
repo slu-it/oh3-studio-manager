@@ -8,6 +8,7 @@ pub(crate) mod customers;
 pub(crate) mod entry_types;
 mod note;
 pub(crate) mod overview;
+mod planning;
 pub(crate) mod studio_detail;
 pub(crate) mod studios;
 mod table_page;
@@ -16,8 +17,8 @@ use egui::accesskit::Role;
 use egui_phosphor::regular::CARET_LEFT;
 use jiff::Timestamp;
 use oh3_core::{
-    BookingId, BookingStatus, CalendarEntry, CustomerId, EntryId, EntryType, EntryTypeId, Navigation, Page, Studio,
-    StudioId,
+    BookingId, BookingStatus, CalendarEntry, CustomerId, EntryId, EntryType, EntryTypeId, Navigation, Page,
+    PeopleWorking, Studio, StudioId,
 };
 use rust_i18n::t;
 
@@ -70,6 +71,10 @@ pub(crate) struct PageContext<'a> {
     /// Set by the Configuration page's entry types tab when the user dropped a type in a new place: the new order of
     /// all entry type ids.
     pub(crate) reordered_types: Option<Vec<EntryTypeId>>,
+    /// The number of people working as the worker last said; none until it has.
+    pub(crate) people_working: Option<PeopleWorking>,
+    /// Set by the Configuration page's Planning tab when the user stepped the number of people working: the new number.
+    pub(crate) set_people_working: Option<PeopleWorking>,
     /// Set by a booking's page when the user changed something without a sheet.
     pub(crate) booking_change: Option<BookingChange>,
     /// What the Bookings page keeps while another page is shown.
@@ -129,7 +134,17 @@ pub(crate) fn show(ui: &mut egui::Ui, cx: &mut PageContext<'_>) {
             }
         }
         Page::Configuration(tab) => {
-            cx.reordered_types = configuration::show(ui, tab, cx.navigation, cx.settings, cx.entry_types, cx.dialogs);
+            let changes = configuration::show(
+                ui,
+                tab,
+                cx.navigation,
+                cx.settings,
+                cx.entry_types,
+                cx.dialogs,
+                cx.people_working,
+            );
+            cx.reordered_types = changes.reordered_types;
+            cx.set_people_working = changes.people_working;
         }
     }
 }

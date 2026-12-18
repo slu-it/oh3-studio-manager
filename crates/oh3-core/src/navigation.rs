@@ -9,6 +9,8 @@ pub enum ConfigTab {
     Display,
     /// The entry types: their names and patterns.
     EntryTypes,
+    /// The planning: how many people work.
+    Planning,
 }
 
 /// A page of the content area.
@@ -205,6 +207,12 @@ mod tests {
     #[case::studio_from_configuration(Some(Section::Configuration), Page::Studio(id(4)), Some(Section::Studios))]
     #[case::configuration(None, Page::Configuration(ConfigTab::Display), Some(Section::Configuration))]
     #[case::entry_types(None, Page::Configuration(ConfigTab::EntryTypes), Some(Section::Configuration))]
+    #[case::planning(None, Page::Configuration(ConfigTab::Planning), Some(Section::Configuration))]
+    #[case::planning_from_studios(
+        Some(Section::Studios),
+        Page::Configuration(ConfigTab::Planning),
+        Some(Section::Configuration)
+    )]
     #[case::entry_types_from_studios(
         Some(Section::Studios),
         Page::Configuration(ConfigTab::EntryTypes),
@@ -240,6 +248,7 @@ mod tests {
     #[case::from_the_studios(Page::Studios, Page::Overview, Page::Bookings)]
     #[case::from_a_studio(Page::Studio(id(4)), Page::Overview, Page::Bookings)]
     #[case::from_the_configuration(Page::Configuration(ConfigTab::Display), Page::Overview, Page::Bookings)]
+    #[case::from_the_planning(Page::Configuration(ConfigTab::Planning), Page::Overview, Page::Bookings)]
     #[case::from_a_booking_that_came_from_the_overview(Page::Booking(booking_id(5)), Page::Overview, Page::Overview)]
     #[case::from_a_booking_that_came_from_the_bookings(Page::Booking(booking_id(5)), Page::Bookings, Page::Bookings)]
     fn a_booking_opened_remembers_where_it_came_from(
@@ -296,6 +305,7 @@ mod tests {
     #[case::bookings(Page::Bookings, &[], Page::Bookings)]
     #[case::customers(Page::Customers, &[], Page::Customers)]
     #[case::configuration(Page::Configuration(ConfigTab::Display), &[], Page::Configuration(ConfigTab::Display))]
+    #[case::planning(Page::Configuration(ConfigTab::Planning), &[], Page::Configuration(ConfigTab::Planning))]
     fn a_deleted_open_studio_opens_the_studios_page(#[case] page: Page, #[case] ids: &[u128], #[case] expected: Page) {
         let studios: Vec<Studio> = ids.iter().map(|&n| studio(n)).collect();
         let mut nav = at(page, Some(Section::Studios));
