@@ -1,6 +1,6 @@
 //! Staffing conflicts: where more entries keep a team member busy than people are working (ADR 0018).
 
-use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use jiff::{SignedDuration, Timestamp};
 
@@ -136,7 +136,8 @@ impl EntryConflicts {
 /// the partners found.
 pub fn conflicts(busy: &[Busy], people: PeopleWorking) -> Conflicts {
     let people = usize::from(people.get());
-    let changes = changes(busy);
+    let cuts = cuts(busy);
+    let changes = changes(busy, &cuts);
     let mut found: Vec<Found> = vec![Found::default(); busy.len()];
     overlaps(busy, &changes, people, &mut found);
     back_to_back(&changes, people, &mut found);
@@ -165,6 +166,28 @@ fn free_at(entry: &Busy) -> Timestamp {
     entry.time.end().checked_add(BREAK).unwrap_or(Timestamp::MAX)
 }
 
+/// Where each entry's break is cut short, by index: at the earliest start of another entry of its booking in its break
+/// (`end <= start < end + BREAK`), else `None`. The person goes straight on to that entry: the same customer needs no
+/// break in between (ADR 0018, same booking). Standalone entries are never cut. Per booking by sorted starts.
+fn cuts(busy: &[Busy]) -> Vec<Option<Timestamp>> {
+    let mut starts: HashMap<BookingId, Vec<Timestamp>> = HashMap::new();
+    for entry in busy {
+        if let Some(booking) = entry.booking {
+            starts.entry(booking).or_default().push(entry.time.start());
+        }
+    }
+    for booking in starts.values_mut() {
+        booking.sort_unstable();
+    }
+    busy.iter()
+        .map(|entry| {
+            let starts = starts.get(&entry.booking?)?;
+            let next = starts.get(starts.partition_point(|&start| start < entry.time.end()))?;
+            (*next < free_at(entry)).then_some(*next)
+        })
+        .collect()
+}
+
 /// What happens to an entry at an instant, in the order the sweeps take them at the same instant.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Change {
@@ -177,7 +200,8 @@ enum Change {
 }
 
 /// Every entry's start, end and free instants with the entry's index, by instant, then starts before ends before frees.
-fn changes(busy: &[Busy]) -> Vec<(Timestamp, Change, usize)> {
+/// An entry is free at its cut (`cuts`, by index) where it has one, else [`BREAK`] after its end.
+fn changes(busy: &[Busy], cuts: &[Option<Timestamp>]) -> Vec<(Timestamp, Change, usize)> {
     let mut changes: Vec<(Timestamp, Change, usize)> = busy
         .iter()
         .enumerate()
@@ -185,7 +209,7 @@ fn changes(busy: &[Busy]) -> Vec<(Timestamp, Change, usize)> {
             [
                 (entry.time.start(), Change::Start, index),
                 (entry.time.end(), Change::End, index),
-                (free_at(entry), Change::Free, index),
+                (cuts[index].unwrap_or_else(|| free_at(entry)), Change::Free, index),
             ]
         })
         .collect();

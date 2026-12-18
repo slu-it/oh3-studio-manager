@@ -510,3 +510,5 @@ fn a_draft_conflicts_with_the_stored_entries_but_its_own(#[case] draft: Busy, #[
 
     assert_eq!(draft_conflicts(draft, &stored, people(1)), expected);
 }
+
+mod same_booking;
