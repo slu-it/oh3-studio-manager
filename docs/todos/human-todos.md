@@ -76,6 +76,14 @@ a round adds its items to the topics they belong to.
       hover and focus highlight, the focus ring), the overdue day in the warning colour (orange: read as "late"?), the
       collapsed strip with its small count; the count pill on the sidebar's Overview row, selected and not (number
       sharp, ends round inside the highlight).
+- [ ] Staffing conflicts (ADR 0018): the warning tape (6 pt, amber or red with black or white stripes) on all eight
+      studio colours, in 15- and 30-minute blocks and behind a booking's own entries (mixed with the panel: still
+      noticed?); text cut cleanly at the tape; the 4-pt tape on month chips; the drag preview's time tag below its top
+      bar. Amber and red told apart at a glance?
+- [ ] The Planning tab's stepper (− number +) and its disabled look at 1 and 9; the person icon after a type's name in
+      the entry types list; the checkbox "Bindet eine Person aus dem Team" and its (i) in the entry type sheet; the entry
+      sheet with both warning boxes ("+N weitere" on the title row), and the tighter title row of every warning box (the
+      similar-customers one too).
 
 ## Trackpad, mouse, touch
 - [ ] Pinch over the calendar zooms the hours around the pointer (day, week) and steps the month view's weeks;
@@ -93,6 +101,11 @@ a round adds its items to the topics they belong to.
       (is 0.4 s right?), a tap opens; a finger resting on a paler entry behind a booking's own does not move it.
 - [ ] The (i) icon beside "Titel" with the trackpad (and a finger, if at hand): easy to hit (its target is 44 wide but only
       as tall as the label's row)? Hover shows the text, a tap opens it, a tap beside it closes it.
+
+- [ ] Staffing: a marked block explains itself only on hover (which entry, which kind); on a touchscreen the entry
+      sheet's box does. Enough? The (i) beside "Bindet eine Person aus dem Team": its 44-pt target also covers the
+      last letters of the checkbox's text, so a click on "…Team" opens the popup instead of ticking the box. A problem
+      with the trackpad?
 
 ## Keyboard shortcuts on the Mac keyboard
 - [ ] Cmd+N (new entry, customer or booking by page), Cmd+F (search), Cmd + `+`/`=`/`-` (calendar zoom); Cmd+0 does not
@@ -119,9 +132,15 @@ a round adds its items to the topics they belong to.
       Zahlungen zuklappen" and "Offene Zahlungen aufklappen, 3 offen"; the sidebar row "Übersicht, 3 offen"; the way back
       "Zurück zur Übersicht" on a booking opened from the Overview.
 
+- [ ] Staffing: a marked block or chip ends in ", Personalkonflikt"; an entry types row ("Fotoshooting, bindet eine
+      Person"); the stepper ("Weniger", "Mehr", "Personen im Dienst: 2"); the checkbox and its (i); the warning box's
+      lines ("Überschneidung: 12:30–14:00 Familie Kaya, Studio C").
+
 ## Real data size
 - [ ] With a copy of real data or some hundred customers and bookings: searching, sorting and scrolling the tables and
       typing in the customer picker without lag on the Mac.
+- [ ] Staffing marks with a full month of flagged entries (the sweep took 0.7 ms for 2 000 entries in the sandbox,
+      cached between frames): the month view and dragging an entry in a busy week without lag on the Mac.
 - [ ] The unpaid panel with some hundred unpaid bookings (old Done ones from before the paid flag show too): scrolling
       and Tab through the cards without lag on the Mac.
 
@@ -144,3 +163,6 @@ a round adds its items to the topics they belong to.
 - [ ] With the unpaid panel open the Overview's calendar is 280 pt narrower: at 1200 × 800 its toolbar takes three rows,
       at 800 × 500 it is cut at the left until the panel is collapsed (kept so on purpose, ADR 0017). Still right after
       some days of use?
+- [ ] Staffing conflicts: one number of people working for every day (per weekday or per date are ideas in
+      `docs/ideas/staffing-extras.md`). Right for now? Migration 7 flagged only Fotoshooting: should Event or
+      All-You-Can-Shoot need a team member too (Einstellungen › Terminarten)?
