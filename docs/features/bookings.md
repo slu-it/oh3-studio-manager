@@ -2,7 +2,8 @@
 
 The Bookings page lists what customers booked: a period switch, a status filter, a payment filter and a search field over a sortable table,
 a page for each booking, and a sheet to add and edit one. Deleting archives (ADR 0014). A booking belongs to one customer and one day and
-has a status, an optional number of people, a title and a note, and any number of calendar entries, which are put into it
+has a status, whether it is paid, an optional number of people, a title and a note, and any number of calendar entries,
+which are put into it
 in the entry sheet or on the booking's page (a booking without entries shows "Noch keine Termine"/"No entries yet"). Past bookings keep the customer's name, also after the
 customer was deleted.
 
@@ -55,8 +56,10 @@ customer was deleted.
   "Keine Treffer"/"No matches" with a search text, a payment filter other than "Alle Zahlungen" or other statuses ticked
   than at the start (all five too); else, also with the start's statuses, "Keine anstehenden/vergangenen Buchungen" or "Noch keine Buchungen".
 - **Table** (`widgets/table.rs`): columns Status (rank 0), Bezahlt/Paid (2), Datum/Date (0), Kunde/Customer (0), Titel/Title (3),
-  Personen/People (4), Termine/Entries (1); the highest rank drops first in a narrow window: People, Title, Paid, Entries. At
-  the default window width of 1200 the People column is dropped already; it shows from about 1210 (German).
+  Personen/People (4), Termine/Entries (1); the highest rank drops first in a narrow window: People, Title, Paid,
+  Entries. In the app's default window (1200 × 800) all columns show, and Title and Entries are narrow:
+  "Studio 1 08:00–09:00" is cut there (the user accepted this for the Paid column; the test harness at 1200 drops
+  People already).
   - **Status** is the icon alone, in the middle of a column as wide as its title with the padding and the sort caret; the
     title stands in the middle too (`Column::centered`). The status name is the cell's hover text and the first part of
     the row's accessible name ("Bestätigt, Nicht bezahlt, Mi., 16.12.2026, …"; an icon with a name and no text, `Cell`).
@@ -70,7 +73,7 @@ customer was deleted.
   - **Date** is as wide as the widest date of the language (all weekdays and months, two-digit days; measured once per
     language and style, `pages/bookings/widths.rs`), so no date is cut. It reads "Di., 1.6.2027"/"Tue 1 Jun 2027".
   - **People** is as wide as its title with the padding and the caret. Customer, Title and Entries share the rest by
-    the weights 2.2, 1.6 and 3.2 (least 100, 90 and 150); at 1200 × 800 "Änne Özdemir" and "STUDIO 1 14:00–16:00" show uncut.
+    the weights 2.2, 1.6 and 3.2 (least 100, 90 and 150); at 1200 × 800 "Änne Özdemir" shows uncut.
   - The order starts with the date: ascending for Upcoming and All, descending for Past (switching the period resets it).
     Ties go by day, the first start (none last) and the id, in either direction; a missing value comes last in both
     directions. A cancelled row is entirely weak. The Customer cell names a deleted customer "Name (gelöscht)". A pencil

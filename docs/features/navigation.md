@@ -32,7 +32,7 @@
   "Studios" (the list of all studios with open, edit, delete and add, `studios.md`). Bookings:
   "Buchungen"/"Bookings" with "Neue Buchung"/"New booking" (the controls, the search field and the table, `bookings.md`).
   A booking (`Page::Booking`, "The booking's page" in `bookings.md`): the way back ("‹ Buchungen"/"‹ Bookings"), then its
-  title with the status, Edit and Delete, its data, its entries and the day view.
+  title with the status, the paid checkbox, Edit and Delete, its data, its entries and the day view.
   Customers: "Kunden"/"Customers" with "Neuer Kunde"/"New customer" (the search field and the table, `customers.md`).
   A customer (`Page::Customer`, "The customer's page" in `customers.md`): the way back ("‹ Kunden"/"‹ Customers"), the name with
   New booking, Edit and Delete, the contact data and notes, and under them the bookings and the entries (their own and

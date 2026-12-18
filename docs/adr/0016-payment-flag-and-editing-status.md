@@ -34,12 +34,13 @@ table again under its own name with the columns of migration 4 plus `paid INTEGE
 drop the copy. A booking with the status `paid` becomes `confirmed` with `paid = 1`; every other keeps its status with
 `paid = 0`; archived rows too. The schema version rises to 6, so an older app refuses the file (ADR 0003).
 
-**The UI** (built in later steps):
+**The UI** (as built; details in `features/bookings.md`):
 - the bookings table gets a column "Bezahlt"/"Paid";
 - the Bookings page gets a payment filter: "Alle Zahlungen"/"Any payment", "Bezahlt"/"Paid", "Offen"/"Unpaid"; its
   accessible name is "Zahlung: …"/"Payment: …";
 - the booking sheet and the booking's page get a checkbox for paid; on the booking's page it is saved at once, like the
-  status;
+  status, and stands beside the status, or under it on a page narrower than 823 pt, so the title keeps its room
+  (ADR 0009);
 - the calendar shows the status only, not the payment;
 - the to-do list for editing is reached by the existing filters: the period Vergangen/Past or Alle/All and only
   Nachbearbeitung ticked.
