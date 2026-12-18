@@ -71,7 +71,8 @@ pub(crate) struct PageContext<'a> {
     /// Set by the Configuration page's entry types tab when the user dropped a type in a new place: the new order of
     /// all entry type ids.
     pub(crate) reordered_types: Option<Vec<EntryTypeId>>,
-    /// The number of people working as the worker last said; none until it has.
+    /// The number of people working as the worker last said, or as the last step set it at once, before the worker answered;
+    /// none until it has said.
     pub(crate) people_working: Option<PeopleWorking>,
     /// Set by the Configuration page's Planning tab when the user stepped the number of people working: the new number.
     pub(crate) set_people_working: Option<PeopleWorking>,

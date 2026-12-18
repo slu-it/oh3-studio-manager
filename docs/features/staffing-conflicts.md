@@ -61,7 +61,7 @@ Where the entries ask for more team members than are working, the calendar marks
 - On a booking's page the entries behind the booking's own have their bars and stripes mixed with the panel to 25 %
   (`BEHIND_OPACITY`), as the rest of their look (`Look::behind`); the booking's own have full marks. While an entry is dragged,
   its old place shows no marks (see Dragging); the month view's chips have a stripe instead (see Month). The entry
-  sheet comes later.
+  sheet has its own box (see Entry sheet).
 
 ## Dragging
 - While an entry is moved or resized in the Day or Week grid, the conflicts are those the entries would have after the
@@ -112,11 +112,16 @@ Where the entries ask for more team members than are working, the calendar marks
 - A second warning box under the studio overlap box (`entry.staffing_title`, "Nicht genug Personen im Dienst (N):" /
   "Not enough people working (N):", N the number of people working). It only warns: Save still works.
 - It shows when the draft's type needs a person, the number of people working is known, its time (the kept one, else the
-  draft's) is valid, its day is today or later (`shown_on`), the draft is not an entry of a cancelled booking, and it has
-  a partner. The draft stands in for the edited entry (a new one is a fresh id), at the stored time where the sheet keeps
+  draft's) is valid, its time ends after the start of today (some part of it lies on today or later), the draft is not an
+  entry of a cancelled booking, and it has a partner. A time that ends exactly at today's midnight does not reach today.
+  The sheet is about the entry as a whole: once any part of its time is today or later it warns for every partner, also
+  when the conflict lies only on yesterday's part, where the calendar marks nothing (it marks today's part of a
+  yesterday-to-today entry, so the sheet agrees with it there).
+  The draft stands in for the edited entry (a new one is a fresh id), at the stored time where the sheet keeps
   it, else at its own. The other entries are those that keep someone busy, in all studios, without a cancelled booking's:
   `busy_of`, the function the calendar counts with too (`staffing_marks::busy_of`).
-- One line per partner, each once: the overlaps first, then the short breaks (starts or ends too close, one list), each by
+- One line per partner, each once (the core never has a partner in two of an entry's groups, so the sheet does not
+  deduplicate): the overlaps first, then the short breaks (starts or ends too close, one list), each by
   start, then id. The kind comes first, so a cut line keeps it: "Überschneidung: 12:00–14:00 Hochzeit Müller, Studio B" /
   "Keine 15 Min. Pause: …" (EN "Overlap: …", "No 15-min break: …"). The time is the partner's part of the draft's day; a
   partner that has none there shows its start's day with the short date in front ("Di 15.12. 00:00–01:00 …"). The text is
@@ -134,7 +139,8 @@ Where the entries ask for more team members than are working, the calendar marks
   (`app/calendar_wiring.rs`, `with_breaks`): an end that close before the first day shown, or a start that close after the
   last, decides a back-to-back mark on the days shown. The grid and the month still draw only their days
   (`clip_to_range` in `grid::column_entries`);
-  the entry sheet's overlap warning goes by the draft's own time, and a booking's page's entries and its "Link entry" list by
+  the entry sheet's day is the draft's day joined with the kept time, if there is one (it may run over midnight, `EntrySheet::watched_range`),
+  so the staffing warning has the entries a break around that time too; the entry sheet's overlap warning goes by the kept time if there is one, else the draft's own, and a booking's page's entries and its "Link entry" list by
   the start's day, so none of them shows the extra entries.
 
 ## Cost
@@ -148,7 +154,7 @@ Where the entries ask for more team members than are working, the calendar marks
 ## Code
 - `crates/oh3-app/src/calendar/staffing_marks.rs`: `Staffing` (the conflicts and today, handed to the grid and the month), `conflicts`
   and `conflicts_moved` (the kept result), `of_part`, `marked`, `stripe`, `shown_on`, `part_marks` and `bars` (pure geometry), `clipped` (a bar cut to the rounded
-  block), `tape_stripes`, `Inset`, `Marked::paint`, `hover_text`, `name_conflict`; tests in `calendar/staffing_marks/tests.rs`.
+  block), `tape_stripes`, `Inset`, `Marked::paint`, `hover_text`, `name_conflict`; tests in `calendar/staffing_marks/{tests,tape_tests}.rs`.
 - Entry sheet: `dialogs/entry_sheet/logic.rs` (`staffing_lines`, `partners`, `staffing_line`), `calendar::busy_of`, `Form::warnings` in
   `dialogs/entry_sheet.rs`, `Known.people_working` (`dialogs/mod.rs`); strings `entry.staffing_*`; tests in
   `entry_sheet/{staffing_tests,warning_tests,layout_tests}.rs`.
@@ -156,5 +162,5 @@ Where the entries ask for more team members than are working, the calendar marks
 - Wiring: `CalendarData::people_working` (from `PageContext::calendar_data`), `calendar::show`, `grid::Grid::people`,
   `day_blocks::{aim, conflicts, blocks, follow}`, `block::Block::staffing`, `month::MonthGrid::staffing`; `app/calendar_wiring.rs` (`with_breaks`). Strings `calendar.staffing_*`
   in `locales/app.toml`.
-- View tests in `calendar/tests/{staffing,drag_staffing,month_staffing}.rs`, the app's wiring in `calendar/tests/{app,booking_page,entry_sheet}.rs`.
-- Core: `oh3_core::{busy_entries, conflicts, Conflicts, EntryConflicts, PeopleWorking, BREAK}` (ADR 0018).
+- View tests in `calendar/tests/{staffing,staffing_text,drag_staffing,month_staffing}.rs`, the app's wiring in `calendar/tests/{app,booking_page,entry_sheet}.rs`.
+- Core: `oh3_core::{busy_entries, conflicts, draft_conflicts, Busy, Conflicts, EntryConflicts, PeopleWorking, BREAK}` (ADR 0018).

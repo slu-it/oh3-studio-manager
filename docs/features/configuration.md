@@ -22,7 +22,7 @@
   number is a label named "Personen im Dienst: 2"/"People working: 2". The number is 1 to 9: `−` is disabled at 1 and `+`
   at 9 (`PeopleWorking::fewer()`/`more()` return none). Until the worker has said the stored number the number shows "–"
   and both buttons are disabled. A click shows the new number at once and sends `SetPeopleWorking(n)`; nothing asks
-  first, it is reversible. The worker sends the stored number again after every command, so a failure shows in the error
+  first, it is reversible. The worker sends the stored number again after every `SetPeopleWorking`, so a failure shows in the error
   banner and the stored number comes back. The buttons' ids come from fixed names (`people-fewer`, `people-more`), so the
   focus stays on `+` while the number changes (Space twice gives two steps). A button that reaches its limit (9 or 1) is disabled and loses the focus, so the other button takes it when the stepped one had it. The page reports the step through
   `PageContext::set_people_working`; `app.rs` (`set_people_working`) applies and sends it.

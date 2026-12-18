@@ -31,7 +31,8 @@ pub(crate) struct OH3App {
     studios: Vec<Studio>,
     /// All entry types in the user's order, as the storage worker last reported them.
     entry_types: Vec<EntryType>,
-    /// The number of people working, as the storage worker last reported it; `None` until it has (ADR 0018).
+    /// The number of people working, as the storage worker last reported it; `None` until it has (ADR 0018). A step on the
+    /// Configuration page sets it at once, before the worker answers.
     people_working: Option<PeopleWorking>,
     /// All customers and bookings, as the storage worker last reported them, found by id.
     directory: Directory,

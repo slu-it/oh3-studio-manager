@@ -362,8 +362,8 @@ status icon, painting), `crates/oh3-app/src/type_patterns.rs` (the patterns' geo
 types' sheet and list); tests in `calendar/tests.rs`, `calendar/tests/` (grid, blocks, patterns, booking_look, booking_day, booking_page, month, zoom, keys, filter, deleted_customer, app wiring) and
 `calendar/{format,grid,block,month}/tests.rs`; window test `crates/oh3-app/tests/window_calendar.rs`.
 Staffing marks: `staffing_marks.rs` (where a block's bars go, painting them, hover text, the kept conflicts) and
-`crates/oh3-app/src/staffing_colors.rs` (their colours); tests in `calendar/staffing_marks/tests.rs` and
-`calendar/tests/staffing.rs` ([staffing conflicts](staffing-conflicts.md)).
+`crates/oh3-app/src/staffing_colors.rs` (their colours); tests in `calendar/staffing_marks/{tests,tape_tests}.rs` and
+`calendar/tests/{staffing,staffing_text}.rs` ([staffing conflicts](staffing-conflicts.md)).
 Dragging: `drag.rs` (pure: `Press`, `Pressed`, `Gesture`, `Drag`, `part_at`, `Drag::target`, `new_time`, `end`),
 `day_blocks.rs` (the blocks, what a press becomes, swipe, preview, drop), `OH3App::reschedule` and `OH3App::show_update`
 (a moved or edited entry shown at once); tests in `calendar/drag/tests.rs` and
