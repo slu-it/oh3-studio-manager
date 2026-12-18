@@ -5,6 +5,8 @@
 - Amended 2026-12-16 by [0014](0014-customers-bookings-archiving.md): the table is `calendar_entries` and its index
   `entries_by_start`; the range read leaves out entries of cancelled and archived bookings; the day of the new bookings
   is a civil date stored as text, not an instant; `CustomerId` and `BookingId` read the clock and OS randomness too.
+- Amended 2026-12-18 by [0019](0019-schema-baseline-and-diagram.md): migration 3 is folded into one baseline
+  migration; the schema version restarted at 1.
 - **Date:** 2026-12-13
 
 ## Context

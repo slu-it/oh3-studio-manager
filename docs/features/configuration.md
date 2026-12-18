@@ -30,8 +30,8 @@
   Space.
 
 ## Persistence
-- The number of people working is not in `settings.ron`: it is a row of the database's planning table (migration 7,
-  [data storage](data-storage.md)), so that every machine on the same data warns alike (ADR 0018).
+- The number of people working is not in `settings.ron`: it is a row of the database's planning table
+  ([data storage](data-storage.md)), so that every machine on the same data warns alike (ADR 0018).
 - The choices are saved by eframe (on exit and every 30 s) as strings `language` (`system|de|en`) and `theme`
   (`system|light|dark`) in `settings.ron`, together with the calendars' mode and zoom, once for the Overview and
   once for the studio pages: `overview_mode`/`studio_mode` (`day|week|month`), `*_hours` (the zoom's hours as a

@@ -1,6 +1,8 @@
 # 0014. Customers and bookings: the entry's link, the booking's day, archiving instead of deleting
 
 - **Status:** Accepted
+- Amended 2026-12-18 by [0019](0019-schema-baseline-and-diagram.md): migration 4 is folded into one baseline
+  migration; the schema version restarted at 1.
 - **Date:** 2026-12-16
 
 ## Context

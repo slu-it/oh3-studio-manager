@@ -1,6 +1,8 @@
 # 0003. Storage: one SQLite file in the OS data directory, own migration runner
 
 - **Status:** Accepted; amended 2026-12-13 (bookings, migration 3: references without actions and the rebuild rule)
+- Amended 2026-12-18 by [0019](0019-schema-baseline-and-diagram.md): migrations 1 to 7 became one baseline migration
+  (schema version 1), append-only from release 1.0 on; a generated schema diagram.
 - Since 2026-12-16 the code calls a booking of this ADR a calendar entry (`CalendarEntry`).
 - Amended 2026-12-16 by [0014](0014-customers-bookings-archiving.md): migration 4 replaces `booking_types` and
   `bookings` with `entry_types` and `calendar_entries` and adds `customers` and a new `bookings`.
@@ -53,8 +55,8 @@ id>`. `rusqlite_migration` 2.9 (the usual migration crate) required rusqlite 0.4
 
 ## Consequences
 
-Migration 1 creates the `studios` table (studio management), migration 2 adds its `color` column (ADR 0012), migration 3
-creates `booking_types` (with the five seed types) and `bookings` (ADR 0013); its methods
+Since ADR 0019 one baseline migration creates every table; before it, migration 1 created `studios`, and later ones
+added the rest (ADR 0012 to 0018). The table methods
 live in `oh3-storage/src/studios.rs` as an `impl Database` block, one module per table. Writes that touch several rows
 (delete with renumbering, reorder) run in an `IMMEDIATE` transaction. `oh3-storage` now depends on `oh3-core` for the
 model types it stores and returns (`Studio`, `StudioColor`, `StudioId`, `StudioName`), and re-checks a stored name with
@@ -64,4 +66,5 @@ when they come up). The macOS location is verified only by the user (human-todo)
 
 Studio ids are UUIDv7s the app makes, stored as 16-byte BLOBs, so a deleted studio's id is never handed out again
 and held ids (navigation, open sheet or dialog, bookings) can never point at another studio: ADR 0011.
-The append-only rule applies from the first release on; migration 1 was amended before it (nothing had shipped).
+The append-only rule applies from release 1.0 on; before it, the pre-1.0 migrations were folded into one baseline
+(ADR 0019).

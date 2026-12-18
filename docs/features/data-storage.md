@@ -9,11 +9,13 @@ Where the studio's data lives and how the app opens it. Decision and reasons: AD
   - `OH3_DATA_DIR` replaces the folder (development; `./local-dev.sh` uses `tmp/dev-data`).
 - The same folder holds `settings.ron`, the language and theme choices and the window geometry
   ([configuration](configuration.md)).
-- The schema is migrated to the version the app knows (currently 7).
-  A data file made before ADR 0011 (schema 1 with integer ids, local dev runs only) is not migrated: the studio list
-  fails to load and Add fails. Delete it.
+- The schema is migrated to the version the app knows (currently 1: the baseline of 2026-12-18, ADR 0019). A file
+  of the pre-1.0 history (versions 2 to 7, test data only) is refused as too new; a development file at the old
+  version 1 is not caught, and the studio list then fails to load. Delete either.
+- Diagram of all tables, columns, rules, references and indexes, generated from a new database by a test:
+  [database schema](../diagrams/database-schema.md).
 - Tables:
-  - `studios` (migration 1, `WITHOUT ROWID`): `id`, `name`, `position`; `color` since migration 2.
+  - `studios` (`WITHOUT ROWID`): `id`, `name`, `position`, `color`.
     - `id`: the `StudioId`, a UUIDv7 the app makes when adding (ADR 0011), stored as a 16-byte BLOB (`CHECK
       (typeof(id) = 'blob' AND length(id) = 16)`; `hex(id)` shows it in the `sqlite3` CLI). A deleted studio's id is
       never handed out again. Studios on the same position (only by editing the file) are listed in id order.
@@ -22,22 +24,17 @@ Where the studio's data lives and how the app opens it. Decision and reasons: AD
       space, then trims and counts, so a pasted "Studio⏎A" becomes "Studio A". A `CHECK` guards the file as well:
       `length(name) BETWEEN 1 AND 100` and no NUL (SQLite's `length()` stops counting at a NUL). Reading parses
       every stored name again: one with surrounding spaces is trimmed, an empty or too long one is an error.
-    - `color` (migration 2): the key of a `StudioColor` (`red`, `orange`, `yellow`, `green`, `teal`, `blue`, `purple`,
-      `pink`), never RGB (ADR 0012). `NOT NULL DEFAULT 'blue'` with a `CHECK` on the eight keys; studios that existed
-      before the migration are blue. Reading maps the key back; an unknown one is `InvalidStudioColor`.
+    - `color`: the key of a `StudioColor` (`red`, `orange`, `yellow`, `green`, `teal`, `blue`, `purple`, `pink`),
+      never RGB (ADR 0012). `NOT NULL DEFAULT 'blue'` with a `CHECK` on the eight keys. Reading maps the key back; an
+      unknown one is `InvalidStudioColor`.
     - `position`: the user's order, 0-based and contiguous (0..n-1). A new studio comes last; deleting one moves
       the ones after it up; a reorder must list every studio exactly once, otherwise nothing changes. No UNIQUE
       index on it, so a reorder can rewrite the positions one by one inside its transaction.
     - Deleting a studio deletes its entries first, in the same transaction; an unknown studio is
       `StudioNotFound` and nothing changes.
-  - Migration 3 made the entry types and entries as `booking_types` and `bookings`; migration 4 moved their rows to
-    `entry_types` and `calendar_entries` and dropped the customer texts and the number of people the entries had. The
-    `bookings` of today is a new table (ADR 0014). Migration 5 replaced the entry types' `striped` with `pattern`
-    (ADR 0015). Migration 7 added the entry types' `needs_person` and the `planning` table (ADR 0018).
-  - `entry_types` (migration 4, `WITHOUT ROWID`): `id`, `name`, `position`; `pattern` since migration 5, `needs_person`
-    since migration 7.
+  - `entry_types` (`WITHOUT ROWID`): `id`, `name`, `position`, `pattern`, `needs_person`.
     - `id`: the `EntryTypeId`, a UUIDv7 as a 16-byte BLOB like the studios' (same `CHECK`). The five seeds
-      migration 3 inserted (Fotoshooting, Mietstudio, All-You-Can-Shoot, Blockiert, Event, positions 0 to 4, all
+      the migration inserts (Fotoshooting, Mietstudio, All-You-Can-Shoot, Blockiert, Event, positions 0 to 4, all
       plain) have the fixed ids of `oh3_core::SEED_ENTRY_TYPES` (ADR 0013), so every database has the same ids
       for them; a test compares the two.
     - `name`: trimmed, 1 to 50 characters, no control characters (`TypeName::parse`); a `CHECK` guards length and NUL
@@ -45,30 +42,28 @@ Where the studio's data lives and how the app opens it. Decision and reasons: AD
       by the app inside the write transaction, not by SQL: adding or renaming to a taken name is
       `DuplicateTypeName` and nothing is written. Renaming a type to its own name in other case is allowed. Reading
       parses every stored name again; a broken one is `InvalidTypeName`.
-    - `pattern` (migration 5): the key of a `TypePattern` (`plain`, `stripes`, `reverse_stripes`, `dots`,
-      `wide_stripes`), the pattern the type's entries are drawn with (ADR 0015). `NOT NULL DEFAULT 'plain'` with a
-      `CHECK` on the five keys. Migration 5 gave the types that were striped (`striped = 1`) `stripes` and every other
-      `plain`, then dropped `striped`. Reading maps the key back; an unknown one is `InvalidTypePattern`.
-    - `needs_person` (migration 7): whether the type's entries keep a team member busy (ADR 0018). `INTEGER NOT NULL
-      DEFAULT 0 CHECK (needs_person IN (0, 1))`. Migration 7 flagged the seed "Fotoshooting" by its fixed id
-      (`SEED_ENTRY_TYPES`), so a renamed seed is flagged too and a deleted one flags nothing; every other type starts
-      unflagged. Adding and updating a type write it together with name and pattern (`TypeFields`). The INTEGER
-      affinity turns a digit text such as `'1'` into the number before the CHECK runs, so it is stored as an integer;
-      `2`, `-1`, `'ja'` and NULL are refused.
+    - `pattern`: the key of a `TypePattern` (`plain`, `stripes`, `reverse_stripes`, `dots`, `wide_stripes`), the
+      pattern the type's entries are drawn with (ADR 0015). `NOT NULL DEFAULT 'plain'` with a `CHECK` on the five
+      keys. Reading maps the key back; an unknown one is `InvalidTypePattern`.
+    - `needs_person`: whether the type's entries keep a team member busy (ADR 0018). `INTEGER NOT NULL DEFAULT 0
+      CHECK (needs_person IN (0, 1))`. Of the seeds only "Fotoshooting" is flagged, by its fixed id. Adding and
+      updating a type write it together with name and pattern (`TypeFields`). The INTEGER affinity turns a digit text
+      such as `'1'` into the number before the CHECK runs, so it is stored as an integer; `2`, `-1`, `'ja'` and NULL
+      are refused.
     - `position`: the user's order, as for studios (new last, delete moves up, reorder lists every type once or
       fails with `TypeReorderMismatch`).
     - Deleting a type sets `type_id` of its entries to NULL first, in the same transaction; the entries stay. An
       unknown type is `EntryTypeNotFound` and nothing changes.
-  - `planning` (migration 7): the studio's planning settings that every machine must agree on, in exactly one row
+  - `planning`: the studio's planning settings that every machine must agree on, in exactly one row
     (ADR 0018).
-    - `id`: `INTEGER PRIMARY KEY CHECK (id = 1)`, so a second row is refused. Migration 7 inserts the row.
+    - `id`: `INTEGER PRIMARY KEY CHECK (id = 1)`, so a second row is refused. The migration inserts the row.
     - `people_working`: how many people work, `INTEGER NOT NULL DEFAULT 1` with `CHECK (typeof(people_working) =
-      'integer' AND people_working BETWEEN 1 AND 9)`; 1 after the migration. As for `bookings.people`, a digit text such
+      'integer' AND people_working BETWEEN 1 AND 9)`; 1 in a new database. As for `bookings.people`, a digit text such
       as `'3'` is stored as the number; 0, 10, `2.5`, `'drei'` and NULL are refused.
     - `people_working()` reads it as a `PeopleWorking`; without the row it is `PlanningMissing`, a stored number outside
       1 to 9 (only by editing the file with the CHECKs off) `InvalidPeopleWorking`. `set_people_working()` updates
       the row; without it, `PlanningMissing` and nothing is written.
-  - `customers` (migration 4, `WITHOUT ROWID`):
+  - `customers` (`WITHOUT ROWID`):
     - `id`: the `CustomerId`, a UUIDv7 as a 16-byte BLOB (same `CHECK`).
     - `name`: required, the rule and the `CHECK` of the studios' names. `email` (up to 200 characters), `phone` (40),
       `notes` (2000, several lines): `TEXT NOT NULL DEFAULT ''`, checked by `CustomerDetails::parse` (oh3-core), not by
@@ -79,12 +74,12 @@ Where the studio's data lives and how the app opens it. Decision and reasons: AD
       (`DuplicateCustomerEmail`). Changing an unknown or archived customer is `CustomerNotFound`.
     - `archive_customer` fails with `CustomerHasUpcoming` while the customer has bookings from today on that are neither
       cancelled nor archived, or entries of their own that end after today began (`customer_upcoming` counts both).
-  - `bookings` (migration 4, `WITHOUT ROWID`; rebuilt by migration 6 with `paid` and the status `editing`, ADR 0016):
+  - `bookings` (`WITHOUT ROWID`; ADR 0014, payment flag and status `editing`: ADR 0016):
     - `id`: the `BookingId` (same `CHECK`). `customer_id`: `NOT NULL REFERENCES customers (id)`.
     - `day`: the Berlin date as text, `2026-03-30`, with `CHECK (date(day) IS day)` (what it accepts: ADR 0014).
-    - `status`: `requested`, `confirmed`, `editing`, `done` or `cancelled` (`CHECK`). The key `paid` of schema 4 and 5
-      is gone: migration 6 made every `paid` booking, archived ones too, `confirmed` with `paid = 1`.
-    - `paid` (migration 6): `INTEGER NOT NULL DEFAULT 0 CHECK (paid IN (0, 1))`, whether the booking is paid, whatever
+    - `status`: `requested`, `confirmed`, `editing`, `done` or `cancelled` (`CHECK`). Payment is no status but the
+      flag below.
+    - `paid`: `INTEGER NOT NULL DEFAULT 0 CHECK (paid IN (0, 1))`, whether the booking is paid, whatever
       its status. Adding and updating write it; the rule for deleted customers does not look at it, so the payment of an
       upcoming booking of a deleted customer can still be changed.
     - `people`: NULL (unknown) or an integer from 1 to 999 (`CHECK`). The column's INTEGER affinity turns a digit text
@@ -101,7 +96,7 @@ Where the studio's data lives and how the app opens it. Decision and reasons: AD
       which it was not before, is `UpcomingForDeletedCustomer` ("today" is a parameter). An unknown or archived booking is
       `BookingNotFound`.
     - Indexes: `bookings_by_customer (customer_id)`, `bookings_by_day (day)`.
-  - `calendar_entries` (migration 4, `WITHOUT ROWID`):
+  - `calendar_entries` (`WITHOUT ROWID`):
     - `id`: the `EntryId`, a UUIDv7 as a 16-byte BLOB (same `CHECK`).
     - `studio_id`: `NOT NULL REFERENCES studios (id)`. `type_id`: `REFERENCES entry_types (id)`, NULL for an entry
       without type. Adding or updating an entry whose studio or type is not stored is `StudioNotFound` /
@@ -139,7 +134,7 @@ Where the studio's data lives and how the app opens it. Decision and reasons: AD
       OR), and sorts the rows found (a test pins the query plan).
   - No reference has an `ON DELETE` (or `ON UPDATE`) action, on purpose. Migrations run inside one transaction with
     `foreign_keys` ON, and dropping a table deletes its rows first: a `CASCADE` would delete every entry, a `SET NULL`
-    untype them, as soon as a later migration rebuilds `studios`, `entry_types`, `customers` or `bookings` (e.g. to
+    untype them, as soon as a migration after 1.0 rebuilds `studios`, `entry_types`, `customers` or `bookings` (e.g. to
     add a colour, ADR 0012, or a status). The deletes above do the work in the app instead. Such a rebuild follows the
     rule in the `MIGRATIONS` doc comment: `PRAGMA defer_foreign_keys = ON` first; copy the rows to a plain copy table;
     drop the table; create it again under its own name with the new definition; insert the rows back; create the

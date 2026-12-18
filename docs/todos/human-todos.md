@@ -7,11 +7,10 @@ Tick a box when done, or write a note under the item; notes become bug reports f
 a round adds its items to the topics they belong to.
 
 ## Before the first start of a new build
-- [ ] Copy `tmp/dev-data` (and `~/Library/Application Support/de.oh3-studios.manager/` if you use the installed app)
-      before starting a build that migrates the database. Migration 4 (customers and bookings) keeps studios, entry
-      types and entries, but drops the old free-text customer data and people on entries.
-- [ ] A database made before ADR 0011 (integer studio ids, from before 2026-12-13) is not migrated: the list fails to load.
-      If one of yours is that old, delete `oh3-studio-manager.sqlite3*` there with the app closed.
+- [ ] The schema restarted at version 1 (ADR 0019, one baseline migration); older databases are not migrated. With the
+      app closed, delete `oh3-studio-manager.sqlite3`, `-wal` and `-shm` in `tmp/dev-data` and, if you used the
+      installed app, in `~/Library/Application Support/de.oh3-studios.manager/`. Otherwise the app shows "schema too
+      new" (or, for a file from before 2026-12-13, fails to load the studios).
 
 ## CI, release, install (never ran: the sandbox cannot run GitHub Actions or build a dmg)
 - [ ] Push `master`. The `ci` run is green on Linux and macOS and lists three package artifacts

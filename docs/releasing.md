@@ -30,6 +30,9 @@ as pre-release. Release files do not expire.
 
 Local checks of the scripts: `packaging/test-packaging.sh`.
 
+From release 1.0 on, `MIGRATIONS` (`crates/oh3-storage/src/migrations.rs`) is append-only: a released migration is
+never edited or reordered, because the studio's database already ran it (ADR 0003, ADR 0019).
+
 ## First start of an unsigned build on macOS
 
 The builds are only ad-hoc signed (no Apple developer account yet), so macOS warns once.

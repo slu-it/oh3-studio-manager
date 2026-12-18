@@ -14,6 +14,13 @@
 Arguments: a crate name (`oh3-storage`), a nextest filter expression (`-E 'test(/locale/)'`), or `--changed` for the
 crates changed against `master` and their dependents.
 
+## Generated docs
+
+`docs/diagrams/database-schema.md` is generated from a fresh database (ADR 0019). The test
+`the_schema_diagram_in_docs_is_up_to_date` (oh3-storage) fails when it is out of date. After a schema change, run
+`OH3_UPDATE_DIAGRAMS=1 .claude/scripts/verify.sh oh3-storage -E 'test(schema_diagram)'` and commit the new file with
+the migration.
+
 ## Choosing the test level
 
 Logic lives in `oh3-core` or in plain functions/structs, tested as unit tests. A view gets a kittest test per

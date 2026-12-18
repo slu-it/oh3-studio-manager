@@ -2,6 +2,8 @@
 
 - **Status:** Accepted
 - Since 2026-12-16 the code calls a booking of this ADR a calendar entry (`CalendarEntry`).
+- Amended 2026-12-18 by [0019](0019-schema-baseline-and-diagram.md): migration 2 is folded into one baseline
+  migration; the schema version restarted at 1.
 - **Date:** 2026-12-13
 
 ## Context

@@ -1,6 +1,8 @@
 # 0018. Staffing conflicts: entries that keep a team member busy, people working, one sweep
 
 - **Status:** Accepted; amended 2026-12-18 (same booking)
+- Amended 2026-12-18 by [0019](0019-schema-baseline-and-diagram.md): migration 7 is folded into one baseline
+  migration; the schema version restarted at 1.
 - **Date:** 2026-12-18
 
 ## Context
