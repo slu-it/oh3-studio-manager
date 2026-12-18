@@ -158,7 +158,11 @@ a round adds its items to the topics they belong to.
       light theme?
 - [ ] At 800 × 500 a customer's page may get its scroll bar over the first frames of a visit (the page narrows a little):
       disturbing?
-- [ ] An app icon (the .app has none; macOS shows a generic one).
+- [ ] The app icon (ADR 0020) on Retina in Finder, Dock, Launchpad/Apps, ⌘-Tab and the dmg window: sharp, and does it
+      fit beside other apps in light and dark mode?
+- [ ] The Dock icon while the app runs is the same as before launch (the app sets it at runtime too).
+- [ ] On the studio Mac's macOS version: does macOS 26 frame it in a grey squircle? If so, an asset catalog
+      (ADR 0020) is next.
 - [ ] When to set up signing and notarization (Apple Developer account), before the first productive use.
 - [ ] With the unpaid panel open the Overview's calendar is 280 pt narrower: at 1200 × 800 its toolbar takes three rows,
       at 800 × 500 it is cut at the left until the panel is collapsed (kept so on purpose, ADR 0017). Still right after

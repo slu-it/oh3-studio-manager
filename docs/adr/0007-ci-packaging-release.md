@@ -31,8 +31,9 @@ releases. There is no Apple developer account yet. The workflows cannot run in t
   | taiki-e/install-action (cargo-nextest) | v2.91.1 | `062d82859d20a0f57c83c675991076a8024f2d02` |
 
 - **Packaging by hand-written scripts** in `packaging/` instead of cargo-bundle or cargo-packager: no extra tool to
-  install or trust, every step visible, and the `.app` is three files (`Info.plist`, the binary, an empty
-  `Resources/`). The scripts are testable on Linux (`test-packaging.sh`, `package-macos.sh --app-only`).
+  install or trust, every step visible, and the `.app` is three files (`Info.plist`, the binary,
+  `Resources/AppIcon.icns` from ADR 0020). The scripts are testable on Linux
+  (`test-packaging.sh`, `package-macos.sh --app-only`).
 - **Signing:** only an ad-hoc signature (`codesign --force --deep --sign -`), so Apple Silicon shows "unverified
   developer" and offers "Open Anyway" rather than "damaged". No signing identity, no notarization.
 - **Builds from `master`** keep their package artifacts 7 days, names include the first 7 characters of the commit.
@@ -53,6 +54,6 @@ releases. There is no Apple developer account yet. The workflows cannot run in t
 - The workflows, the dmg and the app on a real Mac are unverifiable in the sandbox; first real run and a manual
   install are in `docs/todos/human-todos.md`.
 - Users see the Gatekeeper warning on first start until signing and notarization are added (needs a developer
-  account; a later ADR). No app icon yet.
+  account; a later ADR). The app icon: ADR 0020.
 - Linux builds do not run on distributions older than ubuntu-24.04; a musl or older-glibc build is a later option.
 - Action versions go stale; bump them in one commit and update the table.

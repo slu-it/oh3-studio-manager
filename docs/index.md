@@ -12,7 +12,7 @@ Grep this file for your task's words; open only matching docs. Row format:
 | [Safety](safety.md) | Rules protecting the studio's data: files, DB, destructive actions, commands, network, secrets | data loss, database, schema, network, secrets, delete | ADR 0003 |
 | [UI conventions](ui-conventions.md) | Strings, i18n keys, theme colours, touch sizes, icons, popups, tables, long-running work, stacked sheets, stored state | ui, i18n, strings, theme, dark, threads, touch, icons, table, sheet, focus, popup | ADR 0005, ADR 0009 |
 | [Process lessons](process-lessons.md) | Incidents behind the agent-workflow rules, for humans | process, incidents, lessons, hooks, rules | ADR 0001 |
-| [Releasing](releasing.md) | Master builds, making a tagged release, first start of the unsigned macOS build, data folders | release, tag, version, dmg, gatekeeper, unsigned, packaging, ci artifacts | ADR 0007 |
+| [Releasing](releasing.md) | Master builds, making a tagged release, first start of the unsigned macOS build, data folders | release, tag, version, dmg, gatekeeper, unsigned, packaging, ci artifacts, icon, make-icons | ADR 0007, ADR 0020 |
 
 ## ADRs
 
@@ -25,7 +25,7 @@ Grep this file for your task's words; open only matching docs. Row format:
 | [0004 egui with wgpu](adr/0004-egui-wgpu.md) | egui/eframe 0.38, wgpu renderer; measured under Xvfb with lavapipe; WAYLAND_DISPLAY workaround | egui, eframe, wgpu, renderer, xvfb, wayland, lavapipe, theme | main-window |
 | [0005 i18n](adr/0005-i18n-rust-i18n.md) | rust-i18n v2 TOML file with de+en per key, language from OS locale, completeness test | i18n, rust-i18n, german, english, locale, translation, strings, build.rs, rebuild | ui-conventions |
 | [0006 Headless UI testing](adr/0006-headless-ui-testing.md) | egui_kittest for views, one Xvfb window smoke test, run-app.sh, display numbers | kittest, ui tests, xvfb, window test, screenshots, display numbers | testing |
-| [0007 CI, packaging, release](adr/0007-ci-packaging-release.md) | Reusable build workflow, pinned actions, scripted .app/dmg/tar.gz, ad-hoc signing, tag release with version check | ci, github actions, release, packaging, dmg, codesign, semver, tag | releasing |
+| [0007 CI, packaging, release](adr/0007-ci-packaging-release.md) | Reusable build workflow, pinned actions, scripted .app/dmg/tar.gz, ad-hoc signing, tag release with version check | ci, github actions, release, packaging, dmg, codesign, semver, tag, icon, icns | releasing, ADR 0020 |
 | [0008 Storage worker thread](adr/0008-storage-worker-thread.md) | One `oh3-storage` thread owns the Database; a command names the lists sent again; watch, counts; sheets wait for a save | storage worker, thread, store, channel, request_repaint, fake, save, answer, worker gone, watch, changed lists, directory | ui-conventions, ADR 0018 |
 | [0009 Touch-ready design](adr/0009-touch-ready-design.md) | 17/28-pt text, 44-pt targets, 280-pt sidebar accordion, page header with actions, Phosphor icons with labels | touch, ipad, hig, sizes, sidebar, accordion, header, icons, phosphor, style, accessibility | navigation, ui-conventions |
 | [0010 Settings via eframe persistence](adr/0010-settings-eframe-persistence.md) | settings.ron in the data dir via eframe persistence; keys language/theme; window geometry; OH3_THEME wins | settings, persistence, eframe, ron, language, theme, window size, settings.ron, OH3_DATA_DIR | configuration, ADR 0005 |
@@ -38,6 +38,7 @@ Grep this file for your task's words; open only matching docs. Row format:
 | [0017 Unpaid list and way back](adr/0017-unpaid-list-and-way-back.md) | The Overview gets a panel of unpaid, not cancelled bookings; a booking opened from the Overview leads back to it | unpaid, offen, offene zahlungen, overview, panel, card, overdue, überfällig, way back, back, origin, badge | ADR 0016, ADR 0009, unpaid-list, navigation, bookings |
 | [0018 Staffing conflicts](adr/0018-staffing-conflicts.md) | Flagged types keep a person busy plus 15 min; people working 1–9 in the database; overlap and back-to-back marks | staffing, personal, team, people working, back-to-back, break, overlap, conflict, needs person, bindet eine person, booking, chain | ADR 0013, ADR 0015, entry-types, calendar |
 | [0019 Schema baseline, diagram](adr/0019-schema-baseline-and-diagram.md) | Pre-1.0 migrations folded into one baseline (version 1, start fresh); generated Mermaid ER diagram + golden test | migration, baseline, schema, user_version, append-only, diagram, mermaid, erd, golden test, OH3_UPDATE_DIAGRAMS | ADR 0003, data-storage, database-schema |
+| [0020 App icon](adr/0020-app-icon.md) | OH3 icon traced from the website logo; SVG master, generated icns (own writer) and runtime PNG, `with_icon` | icon, icns, app icon, dock, logo, svg, rsvg-convert, potrace, with_icon, make-icons | ADR 0007, releasing |
 
 ## Features
 

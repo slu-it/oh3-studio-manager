@@ -30,6 +30,9 @@ as pre-release. Release files do not expire.
 
 Local checks of the scripts: `packaging/test-packaging.sh`.
 
+After changing `packaging/icon/AppIcon.svg`, run `packaging/icon/make-icons.sh` (needs `rsvg-convert`) and commit both
+outputs, `packaging/macos/AppIcon.icns` and `crates/oh3-app/assets/app-icon.png` (ADR 0020).
+
 From release 1.0 on, `MIGRATIONS` (`crates/oh3-storage/src/migrations.rs`) is append-only: a released migration is
 never edited or reordered, because the studio's database already ran it (ADR 0003, ADR 0019).
 
