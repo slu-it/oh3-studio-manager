@@ -133,15 +133,15 @@ fn of(booking: u128, entry: Busy) -> Busy {
     1,
     vec![],
 )]
-#[case::more_of_the_booking_starting_than_breaks_it_cuts(
+#[case::of_two_starts_at_once_the_lower_id_takes_the_break(
     vec![
         of(X, busy(1, "10:00", "12:00")),
-        of(X, busy(2, "12:00", "13:00")),
         of(X, busy(3, "12:00", "13:00")),
+        of(X, busy(2, "12:00", "13:00")),
         of(Y, busy(4, "10:00", "12:00")),
     ],
     2,
-    vec![(2, starts(&[4])), (3, starts(&[4])), (4, ends(&[2, 3]))],
+    vec![(3, starts(&[4])), (4, ends(&[3]))],
 )]
 #[case::a_second_start_of_the_booking_after_the_cut(
     vec![
@@ -152,6 +152,56 @@ fn of(booking: u128, entry: Busy) -> Busy {
     ],
     2,
     vec![(3, starts(&[4])), (4, ends(&[3]))],
+)]
+#[case::one_start_takes_one_of_two_breaks(
+    vec![
+        of(X, busy(1, "10:00", "12:00")),
+        of(X, busy(2, "10:00", "12:00")),
+        of(X, busy(3, "12:00", "13:00")),
+        of(Y, busy(4, "12:05", "13:00")),
+    ],
+    2,
+    vec![(2, ends(&[4])), (4, starts(&[2]))],
+)]
+#[case::one_start_takes_one_of_two_breaks_in_another_order(
+    vec![
+        of(Y, busy(4, "12:05", "13:00")),
+        of(X, busy(3, "12:00", "13:00")),
+        of(X, busy(2, "10:00", "12:00")),
+        of(X, busy(1, "10:00", "12:00")),
+    ],
+    2,
+    vec![(2, ends(&[4])), (4, starts(&[2]))],
+)]
+#[case::of_two_breaks_ending_together_the_earlier_start_is_taken(
+    vec![
+        of(X, busy(1, "10:00", "12:00")),
+        of(X, busy(2, "09:00", "12:00")),
+        of(X, busy(3, "12:00", "13:00")),
+        of(Y, busy(4, "12:05", "13:00")),
+    ],
+    2,
+    vec![(1, ends(&[4])), (4, starts(&[1]))],
+)]
+#[case::the_start_takes_the_break_that_ended_last(
+    vec![
+        of(X, busy(1, "10:00", "11:58")),
+        of(X, busy(2, "10:00", "12:00")),
+        of(X, busy(3, "12:05", "13:00")),
+        of(Y, busy(4, "12:07", "13:00")),
+    ],
+    2,
+    vec![(1, ends(&[4])), (4, starts(&[1]))],
+)]
+#[case::the_start_takes_the_break_that_ended_last_the_other_way(
+    vec![
+        of(X, busy(1, "10:00", "12:00")),
+        of(X, busy(2, "10:00", "11:58")),
+        of(X, busy(3, "12:05", "13:00")),
+        of(Y, busy(4, "12:07", "13:00")),
+    ],
+    2,
+    vec![(2, ends(&[4])), (4, starts(&[2]))],
 )]
 fn the_entries_of_one_booking_follow_each_other_without_a_break(
     #[case] entries: Vec<Busy>,

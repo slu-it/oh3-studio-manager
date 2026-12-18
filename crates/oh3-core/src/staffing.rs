@@ -1,12 +1,14 @@
 //! Staffing conflicts: where more entries keep a team member busy than people are working (ADR 0018).
 
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::cmp::Reverse;
+use std::collections::{BTreeMap, BTreeSet, BinaryHeap, HashMap, HashSet};
 
 use jiff::{SignedDuration, Timestamp};
 
 use crate::{BookingId, CalendarEntry, EntryId, EntryLink, EntryType, EntryTypeId, TimeRange};
 
-/// How long an entry keeps its team member busy after it ends: the break before the next one.
+/// How long an entry keeps its team member busy after it ends: the break before the next one. Shorter where an entry of
+/// the same booking starts in it and takes that person on (ADR 0018, same booking).
 pub const BREAK: SignedDuration = SignedDuration::from_mins(15);
 
 /// The number of people working, 1 to 9.
@@ -129,18 +131,20 @@ impl EntryConflicts {
 
 /// The staffing conflicts of every entry in `busy` with `people` working. All studios count together: one team.
 ///
-/// An entry keeps a person busy from its start until [`BREAK`] after its end. An overlap is where more entries run
-/// than people work; each entry is marked with the part of it that runs there. A back-to-back conflict is a start that
-/// cuts other entries' breaks while more entries are busy (running or in their break) than people work: those in their
-/// break end too close, those starting start too close. A sweep over the starts, ends and break ends: O(n log n) plus
-/// the partners found.
+/// An entry keeps a person busy from its start until [`BREAK`] after its end. An entry of a booking that starts in the
+/// break of another entry of the same booking takes that person on: the break ends at its start, the two never mark each
+/// other, and its start cuts no other break. Each start takes at most one break, the one that ended last. An overlap is
+/// where more entries run than people work; each entry is marked with the part of it that runs there. A back-to-back
+/// conflict is a start that cuts other entries' breaks while more entries are busy (running or in their break) than
+/// people work: those in their break end too close, those starting start too close. A sweep over the starts, ends and
+/// break ends: O(n log n) plus the partners found.
 pub fn conflicts(busy: &[Busy], people: PeopleWorking) -> Conflicts {
     let people = usize::from(people.get());
-    let cuts = cuts(busy);
-    let changes = changes(busy, &cuts);
+    let hand_overs = hand_overs(busy);
+    let changes = changes(busy, &hand_overs.cuts);
     let mut found: Vec<Found> = vec![Found::default(); busy.len()];
     overlaps(busy, &changes, people, &mut found);
-    back_to_back(&changes, &continuations(busy, &cuts), people, &mut found);
+    back_to_back(&changes, &hand_overs.continues, people, &mut found);
     let by_entry = busy
         .iter()
         .zip(found)
@@ -161,56 +165,65 @@ pub fn draft_conflicts(draft: Busy, busy: &[Busy], people: PeopleWorking) -> Ent
         .unwrap_or_default()
 }
 
-/// When `entry` stops keeping its person busy: [`BREAK`] after its end (the last instant if that is past jiff's range).
+/// When `entry` stops keeping its person busy after a full break: [`BREAK`] after its end (the last instant if that is
+/// past jiff's range). A break an entry of the same booking takes ends sooner, at that entry's start ([`hand_overs()`]).
 fn free_at(entry: &Busy) -> Timestamp {
     entry.time.end().checked_add(BREAK).unwrap_or(Timestamp::MAX)
 }
 
-/// Where each entry's break is cut short, by index: at the earliest start of another entry of its booking in its break
-/// (`end <= start < end + BREAK`), else `None`. The person goes straight on to that entry: the same customer needs no
-/// break in between (ADR 0018, same booking). Standalone entries are never cut. Per booking by sorted starts.
-fn cuts(busy: &[Busy]) -> Vec<Option<Timestamp>> {
-    let mut starts: HashMap<BookingId, Vec<Timestamp>> = HashMap::new();
-    for entry in busy {
-        if let Some(booking) = entry.booking {
-            starts.entry(booking).or_default().push(entry.time.start());
-        }
-    }
-    for booking in starts.values_mut() {
-        booking.sort_unstable();
-    }
-    busy.iter()
-        .map(|entry| {
-            let starts = starts.get(&entry.booking?)?;
-            let next = starts.get(starts.partition_point(|&start| start < entry.time.end()))?;
-            (*next < free_at(entry)).then_some(*next)
-        })
-        .collect()
+/// The hand-overs within bookings (ADR 0018, same booking), by index into `busy`: where an entry's break ends early because
+/// an entry of its booking starts in it and takes its person on, and which entries' starts take a break so.
+#[derive(Debug)]
+struct HandOvers {
+    /// Where the entry's break ends: at the start of the entry that took it; `None` for a full break.
+    cuts: Vec<Option<Timestamp>>,
+    /// Whether the entry's start took a break: the person who was there goes straight on, nobody else is needed.
+    continues: Vec<bool>,
 }
 
-/// Which entries, by index, continue their booking where its person goes straight on: at the entry's start the booking
-/// has as many breaks cut (`cuts`, by index) as entries starting, or more. Such a start keeps the person who was there
-/// busy and needs no other: it cuts nobody else's break. Where more of a booking's entries start than breaks it cuts,
-/// which of them takes the person on is not known, and all of them count as starts.
-fn continuations(busy: &[Busy], cuts: &[Option<Timestamp>]) -> Vec<bool> {
-    // Per booking and instant: the breaks cut there and the entries starting there.
-    let mut at: HashMap<(BookingId, Timestamp), (usize, usize)> = HashMap::new();
-    for (entry, cut) in busy.iter().zip(cuts) {
+/// Matches each start of a booking's entries to at most one break of the same booking that it lies in (`end <= start <
+/// end + BREAK`) and no other start took: only one person can go on to an entry. Of several such breaks it takes the one
+/// that ended last (the person who just finished goes straight on, the others rest), on a tie the one that started
+/// first, then the lower id. Starts are taken in time order, then by id. Breaks no start takes stay full; standalone
+/// entries never hand over. Per booking, a heap of the open breaks by end: O(n log n).
+fn hand_overs(busy: &[Busy]) -> HandOvers {
+    let mut by_booking: HashMap<BookingId, Vec<usize>> = HashMap::new();
+    for (index, entry) in busy.iter().enumerate() {
         if let Some(booking) = entry.booking {
-            at.entry((booking, entry.time.start())).or_default().1 += 1;
-            if let Some(cut) = *cut {
-                at.entry((booking, cut)).or_default().0 += 1;
-            }
+            by_booking.entry(booking).or_default().push(index);
         }
     }
-    busy.iter()
-        .map(|entry| {
-            entry.booking.is_some_and(|booking| {
-                at.get(&(booking, entry.time.start()))
-                    .is_some_and(|&(cut, starting)| cut >= starting)
-            })
-        })
-        .collect()
+    let mut hand_overs = HandOvers {
+        cuts: vec![None; busy.len()],
+        continues: vec![false; busy.len()],
+    };
+    for entries in by_booking.values() {
+        let mut by_end = entries.clone();
+        by_end.sort_unstable_by_key(|&index| busy[index].time.end());
+        let mut by_start = entries.clone();
+        by_start.sort_unstable_by_key(|&index| (busy[index].time.start(), busy[index].id));
+        let mut ended = by_end.into_iter().peekable();
+        let mut open = BinaryHeap::new();
+        for index in by_start {
+            let start = busy[index].time.start();
+            while let Some(done) = ended.next_if(|&done| busy[done].time.end() <= start) {
+                let entry = &busy[done];
+                open.push((entry.time.end(), Reverse(entry.time.start()), Reverse(entry.id), done));
+            }
+            let Some(&(.., last)) = open.peek() else {
+                continue;
+            };
+            // The break that ended last ends last: once it is over, so is every other open one.
+            if free_at(&busy[last]) <= start {
+                open.clear();
+                continue;
+            }
+            open.pop();
+            hand_overs.cuts[last] = Some(start);
+            hand_overs.continues[index] = true;
+        }
+    }
+    hand_overs
 }
 
 /// What happens to an entry at an instant, in the order the sweeps take them at the same instant.
@@ -225,7 +238,7 @@ enum Change {
 }
 
 /// Every entry's start, end and free instants with the entry's index, by instant, then starts before ends before frees.
-/// An entry is free at its cut (`cuts`, by index) where it has one, else [`BREAK`] after its end.
+/// An entry is free where its break was taken (`cuts`, by index, from [`hand_overs()`]), else [`BREAK`] after its end.
 fn changes(busy: &[Busy], cuts: &[Option<Timestamp>]) -> Vec<(Timestamp, Change, usize)> {
     let mut changes: Vec<(Timestamp, Change, usize)> = busy
         .iter()
@@ -334,8 +347,8 @@ fn answer(busy: &[Busy], changes: &[(Timestamp, Change, usize)], queries: &mut [
 
 /// Marks the back-to-back conflicts: at each instant entries start, if more entries are busy (running, the starting
 /// ones too, or in their break) than `people` work, those in their break end too close to those starting, and those
-/// starting start too close to those in their break. A start that continues its booking (`continues`, by index) keeps
-/// the person who was there: it counts as running but cuts no break and is not marked.
+/// starting start too close to those in their break. A start that took a break of its booking (`continues`, by index,
+/// from [`hand_overs()`]) keeps the person who was there: it counts as running but cuts no break and is not marked.
 fn back_to_back(changes: &[(Timestamp, Change, usize)], continues: &[bool], people: usize, found: &mut [Found]) {
     let mut running = 0_usize;
     let mut breaks = BTreeSet::new();

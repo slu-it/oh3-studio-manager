@@ -447,6 +447,11 @@ fn dense(n: u128) -> Busy {
 fn an_entry_never_has_one_partner_in_two_of_the_groups(#[case] working: u8) {
     let entries: Vec<Busy> = (0..300).map(dense).collect();
     let found = conflicts(&entries, people(working));
+    // One start takes one break: as many starts go straight on as breaks are cut.
+    let hand_overs = hand_overs(&entries);
+    let cut = hand_overs.cuts.iter().flatten().count();
+    let continuing = hand_overs.continues.iter().filter(|&&continues| continues).count();
+    assert_eq!((cut > 5, continuing), (true, cut));
     let mixed = found
         .by_entry
         .values()
