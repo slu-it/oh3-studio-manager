@@ -241,26 +241,40 @@ fn a_partner_on_both_sides_of_the_break_is_listed_once() {
     assert!(!found[0].1);
 }
 
+/// The quarter `text` ("HH:MM", "24:00" for the end of the day) names.
+fn quarter_of(text: &str) -> Quarter {
+    if text == "24:00" {
+        return Quarter::END_OF_DAY;
+    }
+    let (hour, minute) = text.split_once(':').unwrap();
+    quarter(hour.parse().unwrap(), minute.parse().unwrap())
+}
+
 #[rstest]
-#[case::the_next_day(DAY.tomorrow().unwrap(), ("00:00", "01:00"), "Keine 15 Min. Pause: Di 15.12. 00:00–01:00 Fruehstueck, A")]
+#[case::the_next_day(
+    DAY.tomorrow().unwrap(), ("00:00", "01:00"), ("23:00", "24:00"),
+    "Keine 15 Min. Pause: Di 15.12. 00:00–01:00 Fruehstueck, A"
+)]
+#[case::the_day_before(
+    DAY.yesterday().unwrap(), ("23:00", "24:00"), ("00:00", "01:00"),
+    "Keine 15 Min. Pause: So 13.12. 23:00–24:00 Fruehstueck, A"
+)]
 fn a_partner_on_another_day_has_its_date_in_front(
     #[case] day: Date,
     #[case] partner: (&str, &str),
+    #[case] draft: (&str, &str),
     #[case] line: &str,
 ) {
-    let mut early = staffed(10, 1, partner, "Fruehstueck");
-    early.time = {
-        let (from, to) = partner;
-        let at = |text: &str| {
-            let (hour, minute) = text.split_once(':').unwrap();
-            oh3_core::at(day, quarter(hour.parse().unwrap(), minute.parse().unwrap()))
-        };
-        TimeRange::new(at(from), at(to)).unwrap()
-    };
+    let mut early = staffed(10, 1, ("12:00", "13:00"), "Fruehstueck");
+    early.time = TimeRange::new(
+        oh3_core::at(day, quarter_of(partner.0)),
+        oh3_core::at(day, quarter_of(partner.1)),
+    )
+    .unwrap();
     let world = World::new(vec![early]);
     let draft = EntryDraft {
-        start: quarter(23, 0),
-        end: Quarter::END_OF_DAY,
+        start: quarter_of(draft.0),
+        end: quarter_of(draft.1),
         ..draft_of(Some(1))
     };
 
@@ -320,4 +334,34 @@ fn a_partner_of_a_studio_not_in_the_list_is_named_with_the_placeholder() {
     let lines = world.lines(None, &draft_of(Some(1)), None);
 
     assert_eq!(lines, ["Überschneidung: 12:30–13:30 Eins, –"]);
+}
+
+#[rstest]
+#[case::cancelled(BookingStatus::Cancelled, 0)]
+#[case::requested(BookingStatus::Requested, 1)]
+fn a_draft_of_a_cancelled_booking_warns_of_nothing(#[case] status: BookingStatus, #[case] count: usize) {
+    let mut world = World::new(vec![staffed(10, 1, ("12:30", "13:30"), "Eins")]);
+    world
+        .directory
+        .replace_bookings(vec![booked(5, 1, DAY, status, "", "")]);
+    let draft = EntryDraft {
+        link: EntryLink::Booking(BookingId(uuid::Uuid::from_u128(5))),
+        ..draft_of(Some(1))
+    };
+
+    assert_eq!(world.lines(None, &draft, None).len(), count);
+}
+
+#[rstest]
+#[case::one_partner_is_two_busy_with_two_people(1, 0)]
+#[case::two_partners_are_three_busy_with_two_people(2, 2)]
+fn the_number_of_people_working_decides_when_it_is_too_many(#[case] partners: u128, #[case] count: usize) {
+    let mut world = World::new(
+        (1..=partners)
+            .map(|n| staffed(n + 10, 1, ("12:30", "13:30"), "Eins"))
+            .collect(),
+    );
+    world.people = PeopleWorking::new(2);
+
+    assert_eq!(world.lines(None, &draft_of(Some(1)), None).len(), count);
 }

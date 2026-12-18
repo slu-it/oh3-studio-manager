@@ -2,19 +2,17 @@
 //! its widgets.
 
 use std::borrow::Cow;
-use std::collections::HashSet;
 
 use jiff::civil::Date;
 use oh3_core::{
     Booking, Busy, CalendarEntry, CustomerId, DraftErrors, EntryConflicts, EntryDraft, EntryId, EntryLink, NewEntry,
-    Quarter, TimeRange, busy_entries, draft_conflicts, overlapping,
+    Quarter, TimeRange, draft_conflicts, overlapping,
 };
 use rust_i18n::t;
 
 use super::Form;
 use crate::app::directory::Directory;
-use crate::calendar::staffing_marks::shown_on;
-use crate::calendar::{block, format};
+use crate::calendar::{block, busy_of, format, shown_on};
 use crate::dialogs::Known;
 use crate::dialogs::sheet_frame::WarningLine;
 use crate::names::studio_name;
@@ -104,18 +102,11 @@ pub(super) fn staffing_lines(
     let (Some(people), Ok(time), true) = (known.people_working, time, flagged) else {
         return Vec::new();
     };
-    if !shown_on(draft.date, known.today) {
+    // An entry of a cancelled booking keeps nobody busy, so it has nothing to warn of either.
+    if !shown_on(draft.date, known.today) || !known.directory.shows(draft.link, None) {
         return Vec::new();
     }
-    // As the calendar does: a cancelled booking's entries keep nobody busy.
-    let cancelled: HashSet<EntryId> = known
-        .entries
-        .iter()
-        .filter(|entry| !known.directory.shows(entry.link, None))
-        .map(|entry| entry.id)
-        .collect();
-    let mut busy = busy_entries(known.entries, known.entry_types);
-    busy.retain(|entry| !cancelled.contains(&entry.id));
+    let busy = busy_of(known.entries, known.entry_types, known.directory);
     // A new entry has no id yet: a fresh one is in no list, so nothing is taken out for it.
     let own = Busy {
         id: editing.unwrap_or_else(EntryId::new),

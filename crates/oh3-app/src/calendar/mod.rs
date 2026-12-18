@@ -11,7 +11,7 @@ pub(crate) mod format;
 pub(crate) mod grid;
 mod keys;
 pub(crate) mod month;
-pub(crate) mod staffing_marks;
+mod staffing_marks;
 mod state;
 mod toolbar;
 mod zoom;
@@ -29,6 +29,7 @@ use oh3_core::{
 
 use grid::{Geometry, Grid};
 use rust_i18n::t;
+pub(crate) use staffing_marks::{busy_of, shown_on};
 pub(crate) use state::State;
 
 use crate::app::directory::Directory;

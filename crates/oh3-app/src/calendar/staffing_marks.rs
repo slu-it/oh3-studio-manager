@@ -10,12 +10,13 @@ use egui::{Color32, Id, Pos2, Rect, Shape, Stroke, pos2};
 use jiff::Timestamp;
 use jiff::civil::Date;
 use oh3_core::{
-    Busy, CalendarEntry, Conflicts, EntryConflicts, EntryId, PeopleWorking, TimeRange, busy_entries, clip_to_range,
-    day_range, local,
+    Busy, CalendarEntry, Conflicts, EntryConflicts, EntryId, EntryType, PeopleWorking, TimeRange, busy_entries,
+    clip_to_range, day_range, local,
 };
 use rust_i18n::t;
 
 use super::{CalendarData, block, format};
+use crate::app::directory::Directory;
 use crate::names::studio_name;
 use crate::staffing_colors::{self, ConflictKind};
 use crate::style::{BEHIND_OPACITY, BLOCK_CORNER};
@@ -66,13 +67,19 @@ pub(crate) fn conflicts_moved(
 
 /// The entries of `data` that keep someone busy; a cancelled booking's keep nobody, also on its own page.
 fn busy(data: &CalendarData<'_>) -> Vec<Busy> {
-    let cancelled: HashSet<EntryId> = data
-        .entries
+    busy_of(data.entries, data.entry_types, data.directory)
+}
+
+/// The entries among `entries` whose type in `types` needs a person, without those of a cancelled booking (they keep
+/// nobody busy, also on the booking's own page: [`Directory::shows`](crate::app::directory::Directory::shows) with no
+/// page). The calendar and the entry sheet both count the same entries.
+pub(crate) fn busy_of(entries: &[CalendarEntry], types: &[EntryType], directory: &Directory) -> Vec<Busy> {
+    let cancelled: HashSet<EntryId> = entries
         .iter()
-        .filter(|entry| !data.directory.shows(entry.link, None))
+        .filter(|entry| !directory.shows(entry.link, None))
         .map(|entry| entry.id)
         .collect();
-    let mut busy = busy_entries(data.entries, data.entry_types);
+    let mut busy = busy_entries(entries, types);
     busy.retain(|entry| !cancelled.contains(&entry.id));
     busy
 }
