@@ -12,7 +12,8 @@ Past work must keep the name of the customer it was for, also after the customer
 Words: a **calendar entry** (`CalendarEntry`, German "Kalendereintrag") is a time in a studio; a **booking** (`Booking`,
 "Buchung") is the new record with 0..n entries. German says "Eintrag" where the calendar itself is on screen (its
 toolbar, block names, month cells) or a sentence names the calendar, and "Kalendereintrag" everywhere else; the booking
-page's buttons under its "Kalendereinträge" heading use the short form ("Neuer Eintrag", "Eintrag zuordnen"). English
+page's buttons beside its entry chips use the short form ("Neuer Eintrag", "Eintrag zuordnen"): the page shows the
+booking's day in the calendar below them, and the long form did not fit in one row at 1200 × 800. English
 follows: "entry" where German says "Eintrag", "calendar entry" where it says "Kalendereintrag". The fallback name of an
 entry without a title (`calendar.entry`) is always the short "Eintrag" / "Entry", wherever it appears, the entry sheet's
 overlap and staffing lines included. The German word was "Termin" before. An entry type is an "Eintragsart". Documents
