@@ -12,7 +12,8 @@ Where the studio's data lives and how the app opens it. Decision and reasons: AD
 - The schema is migrated to the version the app knows (currently 1: the baseline of 2026-12-18, ADR 0019). A file
   of the pre-1.0 history (versions 2 to 7, test data only) is refused as too new; a development file at the old
   version 1 is not caught, and the studio list then fails to load. Delete either.
-- Diagram of all tables, columns, rules, references and indexes, generated from a new database by a test:
+- Diagram of all tables, columns, rules and references, generated from a new database by a test:
+  [database schema diagram](../diagrams/database-schema.mmd) (Mermaid); table rules and indexes:
   [database schema](../diagrams/database-schema.md).
 - Tables:
   - `studios` (`WITHOUT ROWID`): `id`, `name`, `position`, `color`.

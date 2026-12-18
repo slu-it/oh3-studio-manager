@@ -5,61 +5,7 @@
 
 The tables a new database gets (schema version 1). Rules and their reasons: [Data storage](../features/data-storage.md).
 
-```mermaid
-erDiagram
-    bookings {
-        BLOB id PK "NOT NULL; CHECK (typeof(id) = 'blob' AND length(id) = 16)"
-        BLOB customer_id FK "NOT NULL"
-        TEXT day "NOT NULL; CHECK (date(day) IS day)"
-        INTEGER people "CHECK (people IS NULL OR (typeof(people) = 'integer' AND people BETWEEN 1 AND 999))"
-        TEXT title "NOT NULL; DEFAULT ''"
-        TEXT note "NOT NULL; DEFAULT ''"
-        TEXT status "NOT NULL; CHECK (status IN ('requested','confirmed','editing','done','cancelled'))"
-        INTEGER archived_at "CHECK (archived_at IS NULL OR typeof(archived_at) = 'integer')"
-        INTEGER paid "NOT NULL; DEFAULT 0; CHECK (paid IN (0, 1))"
-    }
-    calendar_entries {
-        BLOB id PK "NOT NULL; CHECK (typeof(id) = 'blob' AND length(id) = 16)"
-        BLOB studio_id FK "NOT NULL"
-        BLOB type_id FK
-        INTEGER starts_at "NOT NULL; CHECK (typeof(starts_at) = 'integer')"
-        INTEGER ends_at "NOT NULL; CHECK (typeof(ends_at) = 'integer' AND ends_at > starts_at AND ends_at - starts_at <= 90000)"
-        TEXT title "NOT NULL; DEFAULT ''"
-        TEXT note "NOT NULL; DEFAULT ''"
-        BLOB customer_id FK
-        BLOB booking_id FK
-    }
-    customers {
-        BLOB id PK "NOT NULL; CHECK (typeof(id) = 'blob' AND length(id) = 16)"
-        TEXT name "NOT NULL; CHECK (length(name) BETWEEN 1 AND 100 AND instr(name, char(0)) = 0)"
-        TEXT email "NOT NULL; DEFAULT ''"
-        TEXT phone "NOT NULL; DEFAULT ''"
-        TEXT notes "NOT NULL; DEFAULT ''"
-        INTEGER archived_at "CHECK (archived_at IS NULL OR typeof(archived_at) = 'integer')"
-    }
-    entry_types {
-        BLOB id PK "NOT NULL; CHECK (typeof(id) = 'blob' AND length(id) = 16)"
-        TEXT name "NOT NULL; CHECK (length(name) BETWEEN 1 AND 50 AND instr(name, char(0)) = 0)"
-        INTEGER position "NOT NULL"
-        TEXT pattern "NOT NULL; DEFAULT 'plain'; CHECK (pattern IN ('plain', 'stripes', 'reverse_stripes', 'dots', 'wide_stripes'))"
-        INTEGER needs_person "NOT NULL; DEFAULT 0; CHECK (needs_person IN (0, 1))"
-    }
-    planning {
-        INTEGER id PK "NOT NULL; CHECK (id = 1)"
-        INTEGER people_working "NOT NULL; DEFAULT 1; CHECK (typeof(people_working) = 'integer' AND people_working BETWEEN 1 AND 9)"
-    }
-    studios {
-        BLOB id PK "NOT NULL; CHECK (typeof(id) = 'blob' AND length(id) = 16)"
-        TEXT name "NOT NULL; CHECK (length(name) BETWEEN 1 AND 100 AND instr(name, char(0)) = 0)"
-        INTEGER position "NOT NULL"
-        TEXT color "NOT NULL; DEFAULT 'blue'; CHECK (color IN ('red','orange','yellow','green','teal','blue','purple','pink'))"
-    }
-    customers ||--o{ bookings : customer_id
-    bookings |o--o{ calendar_entries : booking_id
-    customers |o--o{ calendar_entries : customer_id
-    studios ||--o{ calendar_entries : studio_id
-    entry_types |o--o{ calendar_entries : type_id
-```
+The ER diagram is in [database-schema.mmd](database-schema.mmd): every column with its type, PK/FK, NOT NULL, DEFAULT and CHECK, and every reference with its cardinality. Open it in a Mermaid editor such as mermaid.live or in an IDE with a Mermaid plugin.
 
 ## Table rules
 

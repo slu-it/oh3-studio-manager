@@ -16,9 +16,10 @@ crates changed against `master` and their dependents.
 
 ## Generated docs
 
-`docs/diagrams/database-schema.md` is generated from a fresh database (ADR 0019). The test
-`the_schema_diagram_in_docs_is_up_to_date` (oh3-storage) fails when it is out of date. After a schema change, run
-`OH3_UPDATE_DIAGRAMS=1 .claude/scripts/verify.sh oh3-storage -E 'test(schema_diagram)'` and commit the new file with
+`docs/diagrams/database-schema.md` and the diagram it links to, `docs/diagrams/database-schema.mmd`, are generated
+from a fresh database (ADR 0019). The test `the_schema_diagram_in_docs_is_up_to_date` (oh3-storage) fails when either
+is out of date. After a schema change, run
+`OH3_UPDATE_DIAGRAMS=1 .claude/scripts/verify.sh oh3-storage -E 'test(schema_diagram)'` and commit both files with
 the migration.
 
 ## Choosing the test level
