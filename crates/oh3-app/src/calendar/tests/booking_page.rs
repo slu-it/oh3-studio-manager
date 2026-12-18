@@ -110,6 +110,27 @@ fn the_page_watches_its_day_and_its_booking_while_it_is_open(#[case] next: Page,
 }
 
 #[test]
+fn the_number_of_people_working_from_the_worker_marks_the_blocks_on_the_page() {
+    let (mut harness, worker) = overview(BookingStatus::Confirmed);
+    super::app::one_person_for_events(&worker);
+    let typed = |entry: CalendarEntry| CalendarEntry {
+        kind: Some(crate::test_support::type_id(1)),
+        ..entry
+    };
+
+    go(&mut harness, Page::Booking(BOOKING));
+    answer(
+        &mut harness,
+        &worker,
+        watch_of(WEDNESDAY),
+        vec![typed(own()), typed(other())],
+    );
+
+    let own = "Shooting, 14:00–16:00, A, Event, Buchung bestätigt, Personalkonflikt";
+    harness.get_by_role_and_label(Role::Button, own);
+}
+
+#[test]
 fn visiting_the_page_changes_neither_date_nor_mode_nor_zoom_of_the_other_calendars() {
     let (mut harness, _worker) = overview(BookingStatus::Confirmed);
     click(&mut harness, "Woche");

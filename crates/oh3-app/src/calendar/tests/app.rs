@@ -166,6 +166,42 @@ fn the_grid_settles_at_nine_when_the_hour_height_changes_with_the_page() {
     );
 }
 
+/// Emits the type "Event" (1), which needs a person, and one person working.
+pub(super) fn one_person_for_events(worker: &FakeWorker) {
+    let mut event = crate::test_support::kind(1, "Event", oh3_core::TypePattern::Plain);
+    event.needs_person = true;
+    worker.emit(StoreEvent::EntryTypes(vec![event]));
+    worker.emit(StoreEvent::PeopleWorking(oh3_core::PeopleWorking::MIN));
+}
+
+#[rstest::rstest]
+#[case::the_overview(None)]
+#[case::a_studio_page(Some("A"))]
+fn the_number_of_people_working_from_the_worker_marks_the_blocks(#[case] studio: Option<&str>) {
+    let (mut harness, worker) = app();
+    if let Some(studio) = studio {
+        click_sidebar(&mut harness, "Studios");
+        click_sidebar(&mut harness, studio);
+    }
+    one_person_for_events(&worker);
+    let watch = Watch {
+        calendar: Some(week_of(TODAY)),
+        sheet_day: None,
+        booking: None,
+        customer: None,
+    };
+    worker.emit(StoreEvent::Entries(
+        watch,
+        vec![
+            entry(1, 1, TODAY, "10:00", "12:00", "Shooting", Some(1)),
+            entry(2, 2, TODAY, "11:00", "13:00", "Portrait", Some(1)),
+        ],
+    ));
+    harness.run();
+
+    harness.get_by_role_and_label(Role::Button, "Shooting, 10:00–12:00, A, Event, Personalkonflikt");
+}
+
 #[test]
 fn the_mode_and_zoom_are_saved() {
     let (mut harness, _worker) = app();

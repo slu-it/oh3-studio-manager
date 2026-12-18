@@ -101,7 +101,7 @@ impl<'a> PageContext<'a> {
             directory: self.directory,
             hidden: None,
             booking: None,
-            people_working: None,
+            people_working: self.people_working,
         }
     }
 }
