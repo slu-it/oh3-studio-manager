@@ -1,0 +1,55 @@
+# 0017. Unpaid list on the Overview and the way back from a booking
+
+- **Status:** Accepted
+- **Date:** 2026-12-18
+
+## Context
+
+Since [ADR 0016](0016-payment-flag-and-editing-status.md) payment is a flag of every booking, and the only way to the
+money still owed is the Bookings table's payment filter. The Overview, the start page, shows only the calendar. A
+booking's page has one way back, to the table, and `docs/features/navigation.md` has no history; a booking opened from
+the Overview would lead to a page the user did not come from. The panel's 44 pt buttons follow
+[ADR 0009](0009-touch-ready-design.md).
+
+## Decision
+
+In `oh3-core`, toolkit-free and pure (no store, no migration): `unpaid(bookings)` and `is_overdue(day, today)`;
+`Navigation` remembers the origin of a booking's page. The UI parts are built by later packages and recorded here.
+
+**Which bookings.** Unpaid and not cancelled, past and future, ascending by day, then the start of the first entry (a
+booking without entries after those with), then id: the tie rule of the Bookings table. Old Done bookings from before
+migration 6 show too; the user ticks them off, there is no data change. Overdue is a day before today (the Berlin date
+of the app's clock); today is not overdue (`is_overdue` is the complement of `is_upcoming`).
+
+**Panel.** Only on the Overview, at the window's right over its full height, 280 pt (the sidebar's width) in the
+sidebar's shade. A title row with a 44 × 44 caret-right collapse button left of "Offene Zahlungen" / "Unpaid bookings";
+scrolling cards with 8 pt gaps; when empty "Alle Buchungen sind bezahlt" / "All bookings are paid". Collapsed, it is a
+strip as narrow as a 44 pt button plus margins, with a caret-left button and the count below it (none at 0). Open or
+collapsed is stored in `settings.ron`, open on the first start; the panel never collapses by itself in narrow windows.
+Tab order: sidebar, panel, page.
+
+**Card.** Status icon and date ("Di., 1.6.2027", in the theme's warning colour when overdue), the customer ("Name
+(gelöscht)" for a deleted one), the title in weak text or the line left out; each line is cut with "…". One button
+for screen readers, named "Bestätigt, Di., 1.6.2027, Anna Weber, Shooting" plus ", Überfällig" when overdue;
+click, Space or Enter opens the booking.
+
+**Way back.** `Navigation::go` for a booking's page: opened from the Overview, the way back is the Overview; opened from
+another booking's page, it stays as it was; from any other page it is the Bookings. `Navigation::back()` reads it
+(Overview or Bookings). With the Overview as origin the back button reads "‹ Übersicht" / "‹ Overview" and opens the
+Overview, the sidebar highlights "Übersicht", and a deleted booking opens the Overview instead of the Bookings.
+"Im Kalender zeigen" is unchanged. This is the one exception to "no history" in navigation: one remembered page, not
+a stack.
+
+**Sidebar.** The "Übersicht" row shows the count of unpaid bookings as a pill (none at 0), named "Übersicht, 3 offen".
+
+## Alternatives
+
+- A way back to every origin (a history): rejected for now, kept as an idea.
+- Collapsing the panel automatically in narrow windows: rejected, the user decides by the button.
+
+## Consequences
+
+- The calendar on the Overview loses 280 pt while the panel is open: about 590 pt remain at 1200 × 800.
+- The owed money is one look away; the old way (payment filter) stays.
+- The "no history" rule of `docs/features/navigation.md` gets one exception; the feature pages are updated with the
+  packages that build the UI.

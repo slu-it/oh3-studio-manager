@@ -35,6 +35,7 @@ Grep this file for your task's words; open only matching docs. Row format:
 | [0014 Customers, bookings, archiving](adr/0014-customers-bookings-archiving.md) | Entry link, booking day as text, archive instead of delete, a deleted customer gets nothing upcoming, unique e-mail | customer, booking, kunde, buchung, entry link, archive, archived_at, status, day, email, cancelled, migration 4 | ADR 0012, ADR 0013, data-storage, safety |
 | [0015 Entry type patterns](adr/0015-entry-type-patterns.md) | Five patterns per entry type stored by key; migration 5: striped becomes stripes; drawn by type_patterns.rs | pattern, muster, entry type, terminart, striped, stripes, dots, key, check, migration 5, drop column, rebuild | ADR 0012, ADR 0013, data-storage, entry-types |
 | [0016 Payment flag, status Editing](adr/0016-payment-flag-and-editing-status.md) | Paid is a flag of every booking, status Editing replaces Paid; migration 6: paid becomes confirmed + flag | paid, bezahlt, payment, zahlung, editing, nachbearbeitung, status, migration 6, rebuild, flag | ADR 0012, ADR 0014, data-storage, bookings |
+| [0017 Unpaid list and way back](adr/0017-unpaid-list-and-way-back.md) | The Overview gets a panel of unpaid, not cancelled bookings; a booking opened from the Overview leads back to it | unpaid, offen, offene zahlungen, overview, panel, card, overdue, überfällig, way back, back, origin, badge | ADR 0016, ADR 0009, navigation, bookings |
 
 ## Features
 
