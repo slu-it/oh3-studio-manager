@@ -31,7 +31,7 @@ Where the entries ask for more team members than are working, the calendar marks
   conflict, so what a part shows does not depend on which other days the view shows.
 
 ## Marks on day and week blocks
-- Bars 4 pt thick, inside the block (it keeps its size), cut to its rounded corners (`style::BLOCK_CORNER`):
+- Bars 6 pt thick, inside the block (it keeps its size), cut to its rounded corners (`style::BLOCK_CORNER`):
   - **amber** along the **top** edge of the part that holds the entry's start, when it starts too close;
   - **amber** along the **bottom** edge of the part that holds its end, when it ends too close; a part that holds neither
     (the middle of a split entry) has none;
@@ -39,19 +39,26 @@ Where the entries ask for more team members than are working, the calendar marks
     end.
   Both kinds can sit on one block; red is painted after amber, so it lies over it where a side bar meets the top or the
   bottom bar.
-- Each bar has a 1-pt rim toward the block's fill, black or white, whichever contrasts more with the bar
-  (`studio_colors::contrast_mark`), so it reads on every studio colour. The bar reaches at least 3:1 against its rim in
-  both themes (test `every_mark_reaches_three_to_one_against_its_rim_in_both_themes`).
+- Each bar is a warning tape: the bar's colour with diagonal stripes in black or white, whichever contrasts more with
+  the bar's colour (`studio_colors::contrast_mark`), so it reads on every studio colour, also where a studio's colour is
+  close to the bar's. The stripes are 4 pt wide and 8 pt apart, measured along the bar's length (horizontally on the top
+  and the bottom bar, vertically on a side bar), at 45°, rising to the right on every bar. They are anchored to the
+  block's top left corner, so they keep their place on the block while the grid scrolls or the block is dragged, and each
+  is cut to the bar and the block's rounded shape (`staffing_marks::tape_stripes`). The bar's colour reaches at least 3:1
+  against its stripes in both themes (test `every_mark_reaches_three_to_one_against_its_stripes_in_both_themes`). There is
+  no rim.
 - Colours (`staffing_colors.rs`, a dark and a light value each, as ADR 0012 does for the studios):
 
-  | mark | light | dark | rim |
+  | mark | light | dark | stripes |
   |---|---|---|---|
   | amber (back-to-back) | #C77700 | #FFB020 | black |
   | red (overlap) | #C62828 | #FF5A52 | white (light), black (dark) |
-- Painted after the fill and the pattern and before the text and the status icon, so the text stays on top. In a short
-  block the top bar runs under the top 3 pt of the first line (the text sits 2 pt below the block's top); the glyphs'
-  room above their letters is mostly empty, so the text is left on top.
-- On a booking's page the entries behind the booking's own have their bars and rims mixed with the panel to 25 %
+- Painted after the fill and the pattern and before the text and the status icon. The text never lies on a bar: a part's
+  text area (and with it the status icon) keeps 6 pt more from each edge that carries a bar in that part. A top bar
+  moves the text 6 pt down, any side bar narrows it by 6 pt on both sides for the whole part (not per span), a bottom bar
+  ends it 6 pt higher, so the time line drops out sooner where it no longer fits (`staffing_marks::Inset`,
+  `Marked::inset`, used by `block::paint_lines`).
+- On a booking's page the entries behind the booking's own have their bars and stripes mixed with the panel to 25 %
   (`BEHIND_OPACITY`), as the rest of their look (`Look::behind`); the booking's own have full marks. While an entry is dragged,
   its old place shows no marks (see Dragging); the month view's chips have a stripe instead (see Month). The entry
   sheet comes later.
@@ -60,7 +67,8 @@ Where the entries ask for more team members than are working, the calendar marks
 - While an entry is moved or resized in the Day or Week grid, the conflicts are those the entries would have after the
   drop: the dragged entry runs at the drag's target (the quarter hours the preview shows, on the target column's day), its
   stored time does not count. The studio does not matter to the rule.
-  - The preview (the target rectangle) carries the marks of its entry at the target, as a block does. Every other block
+  - The preview (the target rectangle) carries the marks of its entry at the target, as a block does; its time tag sits
+    below the top bar if it has one (6 pt lower), so it does not hide it. Every other block
     shows the marks it would then have: one that would conflict gains them, one that would be freed loses them. Their hover
     text and name follow.
   - The old place (the faded block) shows no marks while the drag is in progress.
@@ -76,8 +84,9 @@ Where the entries ask for more team members than are working, the calendar marks
   (`Grid::people`), so during a drag the stored list is not swept as well.
 
 ## Month
-- A chip of an entry with a conflict on that day has a 3-pt stripe on its left edge, inside the chip and cut to its rounded
-  corner, with the same 1-pt rim as a block's bars: red if the entry has an overlap span on that day, else amber (a
+- A chip of an entry with a conflict on that day has a 4-pt stripe on its left edge, inside the chip and cut to its rounded
+  corner, as a tape like a block's bars (the stripes are 4 pt wide and 8 pt apart along the chip's height, anchored to
+  its top left corner), and its text starts 4 pt further right, right of the stripe: red if the entry has an overlap span on that day, else amber (a
   back-to-back mark). Only on days from today on (`shown_on`), and only where that day's part would carry a bar on the Week
   grid (an entry across midnight that conflicts on the first day only has the stripe on that day's chip).
 - The chip's accessible name ends with ", Personalkonflikt" / ", staffing conflict" like a block's
@@ -139,11 +148,11 @@ Where the entries ask for more team members than are working, the calendar marks
 ## Code
 - `crates/oh3-app/src/calendar/staffing_marks.rs`: `Staffing` (the conflicts and today, handed to the grid and the month), `conflicts`
   and `conflicts_moved` (the kept result), `of_part`, `marked`, `stripe`, `shown_on`, `part_marks` and `bars` (pure geometry), `clipped` (a bar cut to the rounded
-  block), `Marked::paint`, `hover_text`, `name_conflict`; tests in `calendar/staffing_marks/tests.rs`.
+  block), `tape_stripes`, `Inset`, `Marked::paint`, `hover_text`, `name_conflict`; tests in `calendar/staffing_marks/tests.rs`.
 - Entry sheet: `dialogs/entry_sheet/logic.rs` (`staffing_lines`, `partners`, `staffing_line`), `calendar::busy_of`, `Form::warnings` in
   `dialogs/entry_sheet.rs`, `Known.people_working` (`dialogs/mod.rs`); strings `entry.staffing_*`; tests in
   `entry_sheet/{staffing_tests,warning_tests,layout_tests}.rs`.
-- `crates/oh3-app/src/staffing_colors.rs`: `ConflictKind`, `fill`, `rim`.
+- `crates/oh3-app/src/staffing_colors.rs`: `ConflictKind`, `fill`, `stripe`.
 - Wiring: `CalendarData::people_working` (from `PageContext::calendar_data`), `calendar::show`, `grid::Grid::people`,
   `day_blocks::{aim, conflicts, blocks, follow}`, `block::Block::staffing`, `month::MonthGrid::staffing`; `app/calendar_wiring.rs` (`with_breaks`). Strings `calendar.staffing_*`
   in `locales/app.toml`.
