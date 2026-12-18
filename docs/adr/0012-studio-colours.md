@@ -14,8 +14,9 @@ colour has to survive light and dark theme, and the file may be read by a newer 
 Measured:
 - SQLite accepts `ALTER TABLE studios ADD COLUMN color TEXT NOT NULL DEFAULT 'blue' CHECK (...)` on the `WITHOUT
   ROWID` table, and the rows that exist get `'blue'`
-  (test `studios_of_a_version_1_database_turn_blue_when_it_is_migrated`: a version 1 file with two studios is opened
-  and both read back blue, names and order kept, `user_version` at the current version).
+  (test `studios_of_a_version_1_database_turn_blue_when_it_is_migrated`, removed by ADR 0019 with the upgrade path: a
+  version 1 file with two studios is opened and both read back blue, names and order kept, `user_version` at the
+  current version).
 - The CHECK refuses `'grey'`, `'Blue'` and `''` (test `the_table_refuses_colours_that_are_no_key`).
 
 Read: SQLite cannot alter a CHECK constraint on an existing column; changing it needs a rebuilt table.

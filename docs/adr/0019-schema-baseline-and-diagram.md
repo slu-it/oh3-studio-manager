@@ -52,5 +52,5 @@ at a glance.
   `features/data-storage.md` describes the columns and rules without the history. The older ADRs (0003, 0012–0016,
   0018) keep their migration numbers as history and point here.
 - A schema change now has one more step: regenerate the diagram, or the test fails and names the command.
-- Test data on the user's Mac and in `tmp/dev-data` was deleted before the next start (human-todo).
+- Test data on the user's Mac and in `tmp/dev-data` is deleted by the user before the next start (human-todo).
 - GitHub's bundled Mermaid version is unknown. Whether GitHub draws the diagram is checked after the next push.

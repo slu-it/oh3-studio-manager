@@ -68,7 +68,8 @@ Where the studio's data lives and how the app opens it. Decision and reasons: AD
     - `name`: required, the rule and the `CHECK` of the studios' names. `email` (up to 200 characters), `phone` (40),
       `notes` (2000, several lines): `TEXT NOT NULL DEFAULT ''`, checked by `CustomerDetails::parse` (oh3-core), not by
       SQL. Reading parses a row again; a broken one is `InvalidCustomer`.
-    - `archived_at`: NULL, or the UTC Unix second it was archived. Rows are never deleted. `customers()` returns
+    - `archived_at`: NULL, or the UTC Unix second it was archived (`CHECK (archived_at IS NULL OR typeof(archived_at) =
+      'integer')`). Rows are never deleted. `customers()` returns
       archived ones too, flagged.
     - An e-mail address belongs to one active customer, ignoring case; the app checks it in the write transaction
       (`DuplicateCustomerEmail`). Changing an unknown or archived customer is `CustomerNotFound`.

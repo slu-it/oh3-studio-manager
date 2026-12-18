@@ -9,8 +9,9 @@ a round adds its items to the topics they belong to.
 ## Before the first start of a new build
 - [ ] The schema restarted at version 1 (ADR 0019, one baseline migration); older databases are not migrated. With the
       app closed, delete `oh3-studio-manager.sqlite3`, `-wal` and `-shm` in `tmp/dev-data` and, if you used the
-      installed app, in `~/Library/Application Support/de.oh3-studios.manager/`. Otherwise the app shows "schema too
-      new" (or, for a file from before 2026-12-13, fails to load the studios).
+      installed app, in `~/Library/Application Support/de.oh3-studios.manager/`. Otherwise the app says the database
+      "stammt von einer neueren Version von OH3 Studio Manager" ("was written by a newer version"), or, for a file at
+      the old version 1 (2026-12-13 or earlier), fails to load the studios.
 
 ## CI, release, install (never ran: the sandbox cannot run GitHub Actions or build a dmg)
 - [ ] Push `master`. The `ci` run is green on Linux and macOS and lists three package artifacts

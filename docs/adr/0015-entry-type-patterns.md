@@ -17,10 +17,10 @@ Measured (SQLite 3.55.0, the bundled one):
 - `ALTER TABLE entry_types DROP COLUMN striped` is accepted although the column has a CHECK of its own (`striped IN
   (0, 1)`). Nothing is rebuilt, so the references of `calendar_entries.type_id` are untouched. Test
   `a_version_4_file_keeps_its_types_and_entries_and_its_striped_type_gets_stripes`
-  (`crates/oh3-storage/src/migrations/version_5_tests.rs`): a version 4 file with a striped and a plain type of the
-  user's and entries of a seed, of both and one untyped is opened; ids, names, positions and every entry with its
-  `type_id` are kept, the striped type reads `stripes` and every other `plain`, the columns are `id, name, position,
-  pattern`, `PRAGMA foreign_key_check` is empty and `user_version` is 5.
+  (`crates/oh3-storage/src/migrations/version_5_tests.rs`, removed by ADR 0019 with the upgrade path): a version 4
+  file with a striped and a plain type of the user's and entries of a seed, of both and one untyped is opened; ids,
+  names, positions and every entry with its `type_id` are kept, the striped type reads `stripes` and every other
+  `plain`, the columns are `id, name, position, pattern`, `PRAGMA foreign_key_check` is empty and `user_version` is 5.
 - The CHECK refuses `'Dots'`, `'grey'` and `''` (test `the_table_refuses_patterns_that_are_no_key`).
 
 Read: SQLite cannot alter a CHECK constraint on an existing column; changing it needs a rebuilt table (as for the
