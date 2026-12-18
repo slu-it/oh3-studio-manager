@@ -12,7 +12,7 @@ use rust_i18n::t;
 
 use super::Form;
 use crate::app::directory::Directory;
-use crate::calendar::{block, busy_of, format, shown_on};
+use crate::calendar::{block, busy_of, format};
 use crate::dialogs::Known;
 use crate::dialogs::sheet_frame::WarningLine;
 use crate::names::studio_name;
@@ -87,7 +87,7 @@ pub(super) fn overlap_line(entry: &CalendarEntry, day: Date, directory: &Directo
 
 /// The lines of the staffing warning (ADR 0018): the other entries the draft shares staffing trouble with, overlaps first,
 /// then those whose break it cuts or that cut its own; none when the draft's type needs nobody, the people working are not
-/// known, its time is not valid or its day is before today. The draft takes the place of `editing` (a new entry has none)
+/// known, its time is not valid or its time ends at or before today's midnight. The draft takes the place of `editing` (a new entry has none)
 /// among every studio's entries that keep someone busy, at `kept`, the stored time, instead of its own where there is one.
 pub(super) fn staffing_lines(
     editing: Option<EntryId>,
@@ -102,8 +102,9 @@ pub(super) fn staffing_lines(
     let (Some(people), Ok(time), true) = (known.people_working, time, flagged) else {
         return Vec::new();
     };
+    // The calendar marks the part of an entry on today or later: so does the sheet, by the last day the time touches.
     // An entry of a cancelled booking keeps nobody busy, so it has nothing to warn of either.
-    if !shown_on(draft.date, known.today) || !known.directory.shows(draft.link, None) {
+    if oh3_core::day_range(known.today).start() >= time.end() || !known.directory.shows(draft.link, None) {
         return Vec::new();
     }
     let busy = busy_of(known.entries, known.entry_types, known.directory);

@@ -29,7 +29,7 @@ use oh3_core::{
 
 use grid::{Geometry, Grid};
 use rust_i18n::t;
-pub(crate) use staffing_marks::{busy_of, shown_on};
+pub(crate) use staffing_marks::busy_of;
 pub(crate) use state::State;
 
 use crate::app::directory::Directory;

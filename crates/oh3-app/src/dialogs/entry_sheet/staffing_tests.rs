@@ -153,6 +153,46 @@ fn a_kept_time_stands_in_for_the_drafts(#[case] partner: (&str, &str), #[case] c
     assert_eq!(lines.len(), count, "{lines:?}");
 }
 
+/// An entry kept from 23:00 on `from_day` to `end_hour` the next day (a draft cannot hold a time over midnight) with a
+/// flagged partner from 23:30 to 00:30 overlapping it: it warns when its end is after today's midnight; an end at 00:00
+/// sharp does not touch today.
+#[rstest]
+#[case::ending_today(date(2026, 12, 13), 1, 1)]
+#[case::ending_at_todays_midnight(date(2026, 12, 13), 0, 0)]
+#[case::ending_before_today(date(2026, 12, 12), 1, 0)]
+fn a_kept_time_reaching_today_warns_though_the_drafts_day_is_before(
+    #[case] from_day: Date,
+    #[case] end_hour: u8,
+    #[case] count: usize,
+) {
+    let next = from_day.tomorrow().unwrap();
+    let partner = CalendarEntry {
+        kind: Some(type_id(1)),
+        time: TimeRange::new(
+            oh3_core::at(from_day, quarter(23, 30)),
+            oh3_core::at(next, quarter(0, 30)),
+        )
+        .unwrap(),
+        ..entry(11, 1, "12:00", "13:00", "Eins")
+    };
+    let world = World::new(vec![partner]);
+    let kept = TimeRange::new(
+        oh3_core::at(from_day, quarter(23, 0)),
+        oh3_core::at(next, quarter(end_hour, 0)),
+    )
+    .unwrap();
+    let draft = EntryDraft {
+        date: from_day,
+        start: quarter(23, 0),
+        end: quarter(23, 45),
+        ..draft_of(Some(1))
+    };
+
+    let lines = world.lines(Some(eid(10)), &draft, Some(kept));
+
+    assert_eq!(lines.len(), count, "{lines:?}");
+}
+
 #[test]
 fn a_partner_of_another_studio_is_named_with_its_studio() {
     let world = World::new(vec![staffed(10, 2, ("12:30", "13:30"), "Zwei")]);
