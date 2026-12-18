@@ -49,7 +49,11 @@ a stack.
 
 ## Consequences
 
-- The calendar on the Overview loses 280 pt while the panel is open: about 590 pt remain at 1200 × 800.
+- The calendar on the Overview loses 280 pt while the panel is open: about 590 pt remain at 1200 × 800, where its
+  toolbar wraps into two rows of buttons and the range label a row of its own (collapsed: one row of buttons and the
+  label below). At 800 × 500 with the panel open the page keeps about 240 pt and its toolbar is clipped at the left
+  edge ("Heute" and ‹ cut off); collapsed, it wraps without clipping. Measured in the real app; the user decided to keep
+  it so: no automatic collapse, the user collapses the panel by hand in a narrow window.
 - The owed money is one look away; the old way (payment filter) stays.
 - The "no history" rule of `docs/features/navigation.md` gets one exception; the feature pages are updated with the
   packages that build the UI.
