@@ -57,8 +57,6 @@ const APCA_CHANNEL_WEIGHTS: [f32; 3] = [0.212_672_9, 0.715_152_2, 0.072_175];
 const APCA_BLACK_THRESHOLD: f32 = 0.022;
 /// Exponent of the black clamp's lift.
 const APCA_BLACK_EXPONENT: f32 = 1.414;
-/// Luminances closer than this have no contrast.
-const APCA_DELTA_MIN: f32 = 0.0005;
 /// Exponent of the background luminance for dark text on a light background (normal polarity).
 const APCA_NORMAL_BACKGROUND: f32 = 0.56;
 /// Exponent of the text luminance for dark text on a light background.
@@ -88,26 +86,24 @@ fn apca_luminance(color: Color32) -> f32 {
 }
 
 /// Signed APCA 0.0.98G-4g lightness contrast Lc of `text` on `background`: positive for dark text on a light
-/// background, negative for light on dark, 0 where there is none.
+/// background, negative for light on dark, 0 where there is none. (The reference's early 0 for luminances closer than
+/// 0.0005 is left out: S stays under 0.01 there, below the 0.1 clip.)
 pub(crate) fn apca_lc(text: Color32, background: Color32) -> f32 {
     let (yt, yb) = (apca_luminance(text), apca_luminance(background));
-    if (yb - yt).abs() < APCA_DELTA_MIN {
-        return 0.0;
-    }
     if yb > yt {
-        let s = (yb.powf(APCA_NORMAL_BACKGROUND) - yt.powf(APCA_NORMAL_TEXT)) * APCA_SCALE;
-        if s < APCA_LOW_CLIP {
-            0.0
-        } else {
-            (s - APCA_OFFSET) * 100.0
-        }
+        clipped((yb.powf(APCA_NORMAL_BACKGROUND) - yt.powf(APCA_NORMAL_TEXT)) * APCA_SCALE)
     } else {
-        let s = (yb.powf(APCA_REVERSE_BACKGROUND) - yt.powf(APCA_REVERSE_TEXT)) * APCA_SCALE;
-        if s > -APCA_LOW_CLIP {
-            0.0
-        } else {
-            (s + APCA_OFFSET) * 100.0
-        }
+        clipped((yb.powf(APCA_REVERSE_BACKGROUND) - yt.powf(APCA_REVERSE_TEXT)) * APCA_SCALE)
+    }
+}
+
+/// The scaled difference `s` (positive in normal, negative in reverse polarity) as Lc: 0 under the clip, else moved
+/// `APCA_OFFSET` toward 0 and scaled to a percentage.
+fn clipped(s: f32) -> f32 {
+    if s.abs() < APCA_LOW_CLIP {
+        0.0
+    } else {
+        (s - APCA_OFFSET.copysign(s)) * 100.0
     }
 }
 
@@ -186,13 +182,21 @@ mod tests {
         );
     }
 
-    // Reference values of the APCA reference implementation (apca-w3 0.1.9, README).
+    // The first four are values of the APCA reference implementation (apca-w3 0.1.9, README); the others are computed
+    // from the formula (the five after them).
     #[rstest::rstest]
     #[case::grey_on_white(Color32::from_rgb(0x88, 0x88, 0x88), Color32::WHITE, 63.056)]
     #[case::white_on_grey(Color32::WHITE, Color32::from_rgb(0x88, 0x88, 0x88), -68.541)]
     #[case::black_on_white(Color32::BLACK, Color32::WHITE, 106.04)]
     #[case::white_on_black(Color32::WHITE, Color32::BLACK, -107.88)]
-    fn apca_lc_follows_the_reference(#[case] text: Color32, #[case] background: Color32, #[case] expected: f32) {
+    // Computed from the formula by hand (not in the README): text darker than 0.022 is lifted by the soft clamp.
+    #[case::near_black_on_white(Color32::from_rgb(0x11, 0x11, 0x11), Color32::WHITE, 105.364)]
+    #[case::white_on_near_black(Color32::WHITE, Color32::from_rgb(0x11, 0x11, 0x11), -107.379)]
+    // Too little contrast to read: under the 0.1 clip, in both polarities, and none for the same colour.
+    #[case::dark_on_a_little_lighter(Color32::from_rgb(0xB0, 0xB0, 0xB0), Color32::from_rgb(0xB8, 0xB8, 0xB8), 0.0)]
+    #[case::light_on_a_little_darker(Color32::from_rgb(0xB8, 0xB8, 0xB8), Color32::from_rgb(0xB0, 0xB0, 0xB0), 0.0)]
+    #[case::same_colour(Color32::from_rgb(0x20, 0x40, 0x60), Color32::from_rgb(0x20, 0x40, 0x60), 0.0)]
+    fn apca_lc_follows_the_formula(#[case] text: Color32, #[case] background: Color32, #[case] expected: f32) {
         let lc = apca_lc(text, background);
 
         assert!(
@@ -201,7 +205,8 @@ mod tests {
         );
     }
 
-    // The teal cases decide `>=` against a bias: white 55.0 against black 54.1 in light, black in dark.
+    // Teal light decides `>=` against a bias: white 55.0 against black 54.1, so a bias toward black of 0.96 Lc or more
+    // would flip it. Teal dark only rejects a bias toward white of more than about 23 Lc.
     #[rstest::rstest]
     #[case::blue_light(StudioColor::Blue, false, Color32::WHITE)]
     #[case::orange_light(StudioColor::Orange, false, Color32::BLACK)]
