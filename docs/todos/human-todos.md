@@ -111,7 +111,7 @@ a round adds its items to the topics they belong to.
 - [ ] Cmd+N (new entry, customer or booking by page), Cmd+F (search), Cmd + `+`/`=`/`-` (calendar zoom); Cmd+0 does not
       scale the whole UI; ←/→, T, D, W, M in the calendar, silent while a sheet or a text field has the focus.
 - [ ] Held keys with the Mac's key repeat: holding Escape in a dialog closes only that layer; holding Enter on "Neuer
-      Kunde …" or "Neuer Termin" does not save the sheet it opens; Escape, then Enter after a moment, does not save.
+      Kunde …" or "Neuer Eintrag" does not save the sheet it opens; Escape, then Enter after a moment, does not save.
 
 ## VoiceOver (the names are tested; whether VoiceOver reads them sensibly is not)
 - [ ] Sidebar and headings; the way back ("Zurück zu Kunden"); table rows
@@ -165,4 +165,4 @@ a round adds its items to the topics they belong to.
       some days of use?
 - [ ] Staffing conflicts: one number of people working for every day (per weekday or per date are ideas in
       `docs/ideas/staffing-extras.md`). Right for now? Migration 7 flagged only Fotoshooting: should Event or
-      All-You-Can-Shoot need a team member too (Einstellungen › Terminarten)?
+      All-You-Can-Shoot need a team member too (Einstellungen › Eintragsarten)?

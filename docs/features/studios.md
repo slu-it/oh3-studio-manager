@@ -44,8 +44,8 @@ order the user arranged them by dragging (Reorder, below).
   click outside the sheet does nothing, so typed text is not lost by a stray click.
 - **Delete confirmation:** a modal "Studio löschen?"/"Delete studio?" naming the studio (as it was when the dialog
   opened) and saying it is deleted permanently and cannot be undone. Opening it asks the worker to count the studio's
-  entries (`CountEntries`, once); when the count for this studio arrives a second line says "Sein 1 Termin wird mit
-  gelöscht."/"Its 1 entry will be deleted too." or "Seine n Termine werden mit gelöscht."/"Its n entries will be
+  entries (`CountEntries`, once); when the count for this studio arrives a second line says "Sein 1 Kalendereintrag wird mit
+  gelöscht."/"Its 1 calendar entry will be deleted too." or "Seine n Kalendereinträge werden mit gelöscht."/"Its n calendar entries will be
   deleted too."; none for 0 entries or while the count has not arrived (a count of another target is ignored, and
   a count from before the opening never shows: the app forgets the last count when a dialog opens). The line's height
   is reserved from the start, so the buttons do not move when it arrives. Buttons in the shared row, right-aligned:

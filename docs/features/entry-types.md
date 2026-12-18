@@ -7,7 +7,7 @@ type can be flagged as keeping a team member busy (`needs_person`); its entries 
 conflicts (ADR 0018).
 
 ## Behaviour
-- **Tab:** Configuration > "Terminarten"/"Entry types" (sidebar sub row, or the second segment of the tab control;
+- **Tab:** Configuration > "Eintragsarten"/"Entry types" (sidebar sub row, or the second segment of the tab control;
   `configuration.md`). The list is the Studios page's (inset-grouped card, 48-pt rows, separators, hover and focus look,
   add row last: `studios.md`, shared code `widgets/ordered_list.rs`), with these differences: instead of the dot a
   grey swatch 28 × 18 pt with the type's pattern (flat for plain), the labels and the add row's text starting after it;
@@ -18,16 +18,16 @@ conflicts (ADR 0018).
   (Regular) in the label's colour, painted only, with no node of its own (`Row::trailing_icon`; the label is cut to leave it
   room); its row's name then ends with ", bindet eine Person"/", needs a team member" after the pattern
   ("Shooting, Punkte, bindet eine Person"; "Shooting, bindet eine Person" for a plain one). Then pencil ("X bearbeiten"/"Edit X"), trash ("X
-  löschen"/"Delete X") and the drag grip ("X verschieben"/"Move X"). The add row is "Terminart hinzufügen"/"Add entry
-  type"; without types the weak hint "Noch keine Terminarten"/"No entry types yet" shows above the card. The rows are
+  löschen"/"Delete X") and the drag grip ("X verschieben"/"Move X"). The add row is "Eintragsart hinzufügen"/"Add entry
+  type"; without types the weak hint "Noch keine Eintragsarten"/"No entry types yet" shows above the card. The rows are
   the last confirmed list of the worker (`app.entry_types`), or a dropped new order until the worker confirms it.
 - **Reorder:** dragging a grip works as on the Studios page; the drop shows the new order at once and sends
   `ReorderTypes` with all ids.
 - **Name rule:** 1 to 50 characters after trimming (`MAX_TYPE_NAME_CHARS`); no other type may have the same name
   ignoring case, Unicode-aware ("ÄRGER" is "Ärger", `TypeName::same_as`). A type may change its own name to another
   case.
-- **The sheet:** the studio sheet's modal (centred, dimmed backdrop, buttons row), titled "Neue Terminart"/"New entry
-  type" or "Terminart bearbeiten"/"Edit entry type", with the label "Name" and a text field (focused on open), the
+- **The sheet:** the studio sheet's modal (centred, dimmed backdrop, buttons row), titled "Neue Eintragsart"/"New entry
+  type" or "Eintragsart bearbeiten"/"Edit entry type", with the label "Name" and a text field (focused on open), the
   label "Muster"/"Pattern" over the five pattern swatches (Plain selected for a new type, the type's pattern when
   editing; `widgets/pattern_swatches.rs`), a line "Auch bei: Mietstudio, Event"/"Also used by: Mietstudio, Event"
   naming the other types with the chosen pattern (none for plain or when no other has it; the full text, so it may
@@ -36,22 +36,22 @@ conflicts (ADR 0018).
   Cancel/Save. The choices are stored only by Save. The checkbox is unticked for a new type and has the type's flag when
   editing; it and the icon are each at least 44 pt tall, and ticking it moves nothing (the row is always there). The
   icon (`dialogs/info_icon.rs`, as on the entry sheet's title) is named "Hinweis zur Person aus dem Team"/"About the team
-  member" and shows, on hover and as a popup on a click, a tap or Space/Enter: "Termine dieser Art brauchen die ganze Zeit
-  eine Person aus dem Team und danach 15 Minuten Pause. Kalender und Termin-Dialog warnen, wenn dafür nicht genug
-  Personen im Dienst sind (Einstellungen › Planung)."/"Entries of this type need a team member the whole time, then a
+  member" and shows, on hover and as a popup on a click, a tap or Space/Enter: "Kalendereinträge dieser Art brauchen die ganze Zeit
+  eine Person aus dem Team und danach 15 Minuten Pause. Kalender und Eintragsdialog warnen, wenn dafür nicht genug
+  Personen im Dienst sind (Einstellungen › Planung)."/"Calendar entries of this type need a team member the whole time, then a
   15-minute break. The calendar and the entry sheet warn when there are not enough people working for that
   (Configuration › Planning)." (ADR 0018).
   While the name cannot be saved a hint shows below the field and Save is disabled: "Bitte einen Namen eingeben"/"Please
   enter a name" (empty), "Der Name darf höchstens 50 Zeichen lang sein"/"The name may have at most 50 characters" (too
-  long) or "Diese Terminart gibt es schon"/"This entry type already exists" (another type has the name). Save sends
+  long) or "Diese Eintragsart gibt es schon"/"This entry type already exists" (another type has the name). Save sends
   `AddType(fields)` or `UpdateType(id, fields)` (`TypeFields`: name, pattern, `needs_person`); an edit that changes
   neither name, pattern nor flag closes without a command; one that changes only the flag sends `UpdateType`.
   A duplicate name that slips past this check (another instance) comes back as a failed save in the error banner.
-- **Delete confirmation:** a modal "Terminart löschen?"/"Delete entry type?" with "„X“ wird endgültig
+- **Delete confirmation:** a modal "Eintragsart löschen?"/"Delete entry type?" with "„X“ wird endgültig
   gelöscht."/"\"X\" will be deleted permanently." and a second line from the count of entries of that type, which
-  opening the dialog asks the worker for (`CountEntries(Type(id))`, once): "Kein Termin nutzt diese Terminart."/"No
-  entry uses this entry type." (0), "1 Termin verliert seine Terminart."/"1 entry will lose its entry type.", "n
-  Termine verlieren ihre Terminart."/"n entries will lose their entry type.". The line appears when the count
+  opening the dialog asks the worker for (`CountEntries(Type(id))`, once): "Kein Kalendereintrag nutzt diese Eintragsart."/"No
+  calendar entry uses this entry type." (0), "1 Kalendereintrag verliert seine Eintragsart."/"1 calendar entry will lose its entry type.", "n
+  Kalendereinträge verlieren ihre Eintragsart."/"n calendar entries will lose their entry type.". The line appears when the count
   arrives; a count of another target is ignored, and a count from before the opening never shows (the app forgets the
   last count when a dialog opens). The line's height is reserved from the start, so the buttons do not move. Buttons:
   Cancel (emphasised, default) and Delete (destructive), which sends `DeleteType(id)` (`docs/safety.md`); Escape

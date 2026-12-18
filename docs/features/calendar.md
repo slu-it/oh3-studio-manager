@@ -21,7 +21,7 @@ the sheet, the blocks and chips, and the dragging below.
 - **Toolbar** (one row at the default window size on a studio's page; every target at least 44 × 44 pt). Left group at the left edge:
   "Heute"/"Today" · ‹ ("Zurück"/"Previous") · › ("Weiter"/"Next") · a segmented control "Tag"/"Day" | "Woche"/"Week" |
   "Monat"/"Month". Right group at the right edge: zoom − ("Verkleinern"/"Zoom out") and + ("Vergrößern"/"Zoom in") as
-  icon buttons · "Neuer Termin"/"New entry" (plus icon and text; disabled without studios). The range label is
+  icon buttons · "Neuer Eintrag"/"New entry" (plus icon and text; disabled without studios). The range label is
   centred in the space between the groups, so a change of mode or date moves no button and not the label's centre.
   Tab order follows the picture: Today … Month, label, −, +, New entry. The right group's width is measured from
   its texts and paddings before anything is drawn (no last-frame width), the groups and the label are drawn into
@@ -31,7 +31,7 @@ the sheet, the blocks and chips, and the dragging below.
   entry stays at the right. The choice depends on the window and the language only, never on the label, the mode or
   the date. At 1200 × 800 a studio's page has 872 pt of content, the left group is 357 pt, the right 240 pt (German):
   274 pt free. The Overview shares the width with the [panel of unpaid bookings](unpaid-list.md) (measured in the real
-  app, 1200 × 800, German): with the panel open, row 1 holds Heute ‹ › at the left and −, +, Neuer Termin at the
+  app, 1200 × 800, German): with the panel open, row 1 holds Heute ‹ › at the left and −, +, Neuer Eintrag at the
   right, row 2 Tag/Woche/Monat, the range label a row of its own below; with the panel collapsed to its strip, the
   buttons are one row and the label a row of its own. At 800 × 500 with the panel open the page keeps about 240 pt and
   its toolbar is clipped at the left edge ("Heute" and ‹ cut off); collapsed it wraps without clipping. The user
@@ -85,13 +85,13 @@ the sheet, the blocks and chips, and the dragging below.
   of `CalendarView::days()` (six weeks from the Monday on or before the 1st) in a vertically scrolling area, seven
   columns of equal width. The rows share the body height by the month zoom: `MonthWeeks` weeks fill it (default 6 =
   the whole grid; fewer = taller rows, the grid scrolls). A cell: a button of its own named "<long day label>, <n>
-  Termine" / "<…>, <n> entries" (0: "keine Termine" / "no entries"; 1: "1 Termin" / "1 entry"); the day
+  Einträge" / "<…>, <n> entries" (0: "keine Einträge" / "no entries"; 1: "1 Eintrag" / "1 entry"); the day
   number top left in a 24-pt slot (days of other months in `weak_text_color`; today as the number in
   `selection.stroke` colour on a circle filled `selection.bg_fill`); below it chips, one per entry touching the day
   (`clip_to_day`), sorted by start on that day, then studio sidebar order, then id. A chip: 20 pt tall, 4-pt corners,
   the studio colour, "10:00 Title" (a block's main text; just the time without one; the start is the day's part's) in
   `contrast_mark`, small, truncated with "…", before it the icon of its booking's status (see Blocks), its type's pattern drawn as on blocks (`Look::paint`); a
-  button named like a block ("Titel/Kunde/Termin, 10:00–12:00, Studio, Terminart, Buchung bestätigt"). When not all fit, as many as leave one line free are drawn
+  button named like a block ("Titel/Kunde/Eintrag, 10:00–12:00, Studio, Eintragsart, Buchung bestätigt"). When not all fit, as many as leave one line free are drawn
   and the last line is "+N weitere" / "+N more" in the accent colour (`month::fit`; chips not drawn are not buttons).
   In a cell too short for any chip line, "+N weitere" is right-aligned in the number row instead. Where the words do not
   fit the line, "+N" alone is drawn (screen readers still get the whole text).
@@ -134,7 +134,7 @@ the sheet, the blocks and chips, and the dragging below.
   the dots' centres lie within the block shrunk by r·(1−1/√2) plus the dot's radius, and a dot is cut only by the block
   shrunk by r·(1−1/√2), so a dot is whole and nothing leaves the rounded corners. Only the part of a block the screen
   shows is worked out (`dots_within`; the grid stays anchored at the clip's top left). Entries of unknown studios are not drawn. Each block is its own button: "Shooting,
-  10:00–12:00, Studio A, Event" (main text, else "Termin"/"Entry"; the type only when typed); a click reports
+  10:00–12:00, Studio A, Event" (main text, else "Eintrag"/"Entry"; the type only when typed); a click reports
   `OpenEntry`; a focused block gets the selection stroke. Where entries need more team members than work, from today on,
   blocks carry amber and red bars, a hover text naming the other entries and ", Personalkonflikt" / ", staffing conflict"
   at the end of their name ([staffing conflicts](staffing-conflicts.md)).
@@ -168,7 +168,7 @@ the sheet, the blocks and chips, and the dragging below.
     the booking, its date locked.
   - It opens an hour before the booking's first entry, else at 9:00 (`calendar/booking_day.rs`; from the list of bookings, which is
     there before the entries are). A cancelled booking's entries show here all the same, and left of the zoom stands "Storniert:
-    Die Termine stehen nicht im Kalender."/"Cancelled: the entries are not in the calendar.".
+    Die Einträge stehen nicht im Kalender."/"Cancelled: the entries are not in the calendar.".
   - It has a state of its own (`Calendars::booking`): its date comes from the booking in every frame and goes to no other
     calendar, nor does theirs come here. Its zoom lasts while the app runs and is not stored.
   - It watches the booking's day and the booking (`Watch.booking`), whose entries arrive apart (ADR 0008).
@@ -211,8 +211,8 @@ upcoming booking of theirs. Then "Dieser Kunde ist gelöscht. Bitte einen andere
 choose another." stands under the customer at once and Save is disabled, until another customer, none, or another day or
 booking is picked; in a booking, which has no customer field, "Der Kunde dieser Buchung ist gelöscht. Bitte eine andere
 Buchung wählen."/"This booking's customer is deleted. Please choose another booking." stands under the booking. An entry dragged there stays in its place and nothing is sent; the banner says that the change could not be saved, and below it
-"Anna Weber ist gelöscht. Neue oder künftige Termine sind für diesen Kunden nicht möglich."/"Anna Weber has been deleted. New
-or upcoming entries are not possible for this customer.", as for any refusal of storage for a deleted customer. "New customer …" in the picker opens the customer sheet above the entry sheet, which keeps everything typed and takes no keys
+"Anna Weber ist gelöscht. Neue oder künftige Kalendereinträge sind für diesen Kunden nicht möglich."/"Anna Weber has been deleted. New
+or upcoming calendar entries are not possible for this customer.", as for any refusal of storage for a deleted customer. "New customer …" in the picker opens the customer sheet above the entry sheet, which keeps everything typed and takes no keys
 meanwhile. Saved, the new customer is selected, by the name given until the list of customers has them; cancelled, the
 selection stays as it was.
 At 1200 × 800 the sheet of a new entry does not scroll (its fields are 7 pt apart instead of 10, `FIELD_GAP`).

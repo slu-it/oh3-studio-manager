@@ -4,7 +4,7 @@ The Bookings page lists what customers booked: a period switch, a status filter,
 a page for each booking, and a sheet to add and edit one. Deleting archives (ADR 0014). A booking belongs to one customer and one day and
 has a status, whether it is paid, an optional number of people, a title and a note, and any number of calendar entries,
 which are put into it
-in the entry sheet or on the booking's page (a booking without entries shows "Noch keine Termine"/"No entries yet"). Past bookings keep the customer's name, also after the
+in the entry sheet or on the booking's page (a booking without entries shows "Noch keine Kalendereinträge"/"No calendar entries yet"). Past bookings keep the customer's name, also after the
 customer was deleted.
 
 ## Behaviour
@@ -56,7 +56,7 @@ customer was deleted.
   "Keine Treffer"/"No matches" with a search text, a payment filter other than "Alle Zahlungen" or other statuses ticked
   than at the start (all five too); else, also with the start's statuses, "Keine anstehenden/vergangenen Buchungen" or "Noch keine Buchungen".
 - **Table** (`widgets/table.rs`): columns Status (rank 0), Bezahlt/Paid (2), Datum/Date (0), Kunde/Customer (0), Titel/Title (3),
-  Personen/People (4), Termine/Entries (1); the highest rank drops first in a narrow window: People, Title, Paid,
+  Personen/People (4), Kalendereinträge/Calendar entries (1); the highest rank drops first in a narrow window: People, Title, Paid,
   Entries. In the app's default window (1200 × 800) all columns show, and Title and Entries are narrow:
   "Studio 1 08:00–09:00" is cut there (the user accepted this for the Paid column; the test harness at 1200 drops
   People already).
@@ -94,7 +94,7 @@ booking" in an entry's sheet (`Page::Booking`, `navigation.md`). Top to bottom:
   less than 823 pt wide has no room for all in a row (title at least 200 wide, status, checkbox, Edit and Delete, in German): Edit
   and Delete are in the row of the way back then, and the checkbox is under the status, left-aligned with it, so that the title
   keeps its room (the header is one row taller). The checkbox has the same id in both layouts, so the focus stays with it when a
-  resize changes the layout. Tab goes from the status to the checkbox in both. A click beside an open list (the status, "Termin
+  resize changes the layout. Tab goes from the status to the checkbox in both. A click beside an open list (the status, "Eintrag
   zuordnen") closes it and is none on what lies under it: the customer, the entries, the buttons after them, the day view.
 - **Another status, and the paid checkbox, are saved at once** (`SaveBooking` with nothing else changed, `app/booking_changes.rs`)
   and shown at once, here, in the table and in the calendars (`Directory::set_status`, `Directory::set_paid`). If the save
@@ -109,15 +109,15 @@ booking" in an entry's sheet (`Page::Booking`, `navigation.md`). Top to bottom:
 - **Facts:** the customer as a link to their page (`customers.md`; a deleted one is plain text with the mark),
   the long day label and the people, in a row that wraps; below it the note, up to three lines high, then it scrolls.
 - **Entries:** a chip each, by start: the studio's dot, "10:00–12:00 Studio 1" and the type; a click opens its sheet. "Noch
-  keine Termine"/"No entries yet" shows only when the app's list of bookings has none either: while the entries are still to come, or could not
+  keine Kalendereinträge"/"No calendar entries yet" shows only when the app's list of bookings has none either: while the entries are still to come, or could not
   be read, the row says nothing. After the chips:
-  - **"Neuer Termin"/"New entry"** (also Cmd/Ctrl+N): the entry sheet for this booking, on its day, in the first studio: today at
+  - **"Neuer Eintrag"/"New entry"** (also Cmd/Ctrl+N): the entry sheet for this booking, on its day, in the first studio: today at
     the next full hour, on another day at 10:00, when the core hours begin. Disabled without studios.
-  - **"Termin zuordnen"/"Link entry"** opens a list of the entries of the day that are in no booking (those that begin on it), by start:
+  - **"Eintrag zuordnen"/"Link entry"** opens a list of the entries of the day that are in no booking (those that begin on it), by start:
     "10:00–12:00 Studio 1: Shooting" (the title, else the customer). If such an entry is for another customer, who is replaced
     by the booking's, "bisher Meier"/"currently Meier" stands under it. A click sends `LinkEntry` and closes the list, as Escape
-    and a click beside it do. None: "Keine freien Termine an diesem
-    Tag"/"No unassigned entries on this day"; while the day's entries are not known, the list says that instead.
+    and a click beside it do. None: "Keine freien Kalendereinträge an diesem
+    Tag"/"No unassigned calendar entries on this day"; while the day's entries are not known, the list says that instead.
   - **"Im Kalender zeigen"/"Show in calendar"** opens the Overview in the Day mode on the booking's date; the mode stays, as if
     the user had picked it. The studios of the booking's entries that the Overview's filter hides are shown again; the rest
     of the filter stays.
@@ -138,8 +138,8 @@ Title "Neue Buchung"/"New booking" or "Buchung bearbeiten"/"Edit booking". Field
 - **Kunde/Customer:** the customer picker (`customers.md`), required. No customer: "Bitte einen Kunden wählen" once the user
   picked or tried to save. "Neuer Kunde …" opens the customer sheet above this one; the saved customer is the booking's.
 - **Datum/Date:** the date button and month picker shared with the entry sheet (`dialogs/fields.rs`, `date_field`); a new
-  booking starts on today. While editing, a changed day shows under it "Der Termin der Buchung zieht mit um."/"Die %{count}
-  Termine der Buchung ziehen mit um." (The booking's entry moves along / The booking's %{count} entries move along.),
+  booking starts on today. While editing, a changed day shows under it "Der Kalendereintrag der Buchung zieht mit um."/"Die %{count}
+  Kalendereinträge der Buchung ziehen mit um." (The booking's calendar entry moves along / The booking's %{count} calendar entries move along.),
   when the booking has entries. A save that cannot move an entry (a time the clock skips) fails like any save; the worker's
   text is shown.
 - **Status:** the dropdown with icons, "Bestätigt" for a new booking.
@@ -157,9 +157,9 @@ Title "Neue Buchung"/"New booking" or "Buchung bearbeiten"/"Edit booking". Field
   and locked until the worker answers; a failure shows "Die Buchung konnte nicht gespeichert werden." and the technical
   text, and keeps the input.
 - **Delete** (editing only, left of Cancel) asks "Buchung löschen?"/"Delete booking?": "Die Buchung von %{customer} am
-  %{date} wird gelöscht." (the customer and day the sheet opened with) and, with entries, "1 Termin verschwindet aus dem
-  Kalender."/"%{count} Termine verschwinden aus dem Kalender."; for a cancelled booking, whose entries are not in the
-  calendar, "Auch der Termin der Buchung wird gelöscht."/"Auch die %{count} Termine der Buchung werden gelöscht." (Its entries will be deleted
+  %{date} wird gelöscht." (the customer and day the sheet opened with) and, with entries, "1 Eintrag verschwindet aus dem
+  Kalender."/"%{count} Einträge verschwinden aus dem Kalender."; for a cancelled booking, whose entries are not in the
+  calendar, "Auch der Kalendereintrag der Buchung wird gelöscht."/"Auch die %{count} Kalendereinträge der Buchung werden gelöscht." (Its calendar entries will be deleted
   too.) Cancel is the default. Confirming sends
   `ArchiveBooking(id, now)` and closes the sheet; the bin of a row asks the same.
 - **From an entry** (`calendar.md`, "The booking"): "Neue Buchung …" in the entry sheet opens this sheet above it

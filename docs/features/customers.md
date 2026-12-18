@@ -72,16 +72,16 @@ can still be edited; but a deleted customer gets nothing upcoming again (ADR 001
   for the same customer, the first check's answer counts until the second one's arrives; nothing wrong is deleted, because
   the worker checks again when it archives.
   - Until the answer: "Kunde löschen?"/"Delete customer?", "„%{name}“ wird aus der Kundenliste entfernt. Bisherige
-    Buchungen und Termine behalten den Namen.", Delete disabled; the buttons stay in place when the customer turns out
+    Buchungen und Kalendereinträge behalten den Namen.", Delete disabled; the buttons stay in place when the customer turns out
     to be free.
   - Nothing upcoming: Delete sends `ArchiveCustomer(id, today, now)` and closes the dialog, and the sheet it was asked from.
   - Bookings (neither cancelled nor archived) or standalone entries from today on: "Kunde kann nicht gelöscht
-    werden"/"Customer cannot be deleted", "„%{name}“ hat ab heute noch 1 Buchung und 2 Termine."/"… still has 1 booking and
-    2 entries from today on." (a part with 0 is left out; German singular and plural right), and only "Schließen"/"Close",
+    werden"/"Customer cannot be deleted", "„%{name}“ hat ab heute noch 1 Buchung und 2 Kalendereinträge."/"… still has 1 booking and
+    2 calendar entries from today on." (a part with 0 is left out; German singular and plural right), and only "Schließen"/"Close",
     which Escape and Enter press too.
   - A failed check arrives only as `Failed(Load)` (the banner), naming no customer: a waiting dialog then shows "Es
-    konnte nicht geprüft werden, ob der Kunde noch Buchungen oder Termine hat."/"Could not check whether the customer still
-    has bookings or entries." in place of its text, Delete disabled, Cancel the way out. An answer that comes later decides. A worker that
+    konnte nicht geprüft werden, ob der Kunde noch Buchungen oder Kalendereinträge hat."/"Could not check whether the customer still
+    has bookings or calendar entries." in place of its text, Delete disabled, Cancel the way out. An answer that comes later decides. A worker that
     is gone (the command cannot be queued, or it ended before it answered) is a failed check too, without the banner.
   - A refusal by the worker all the same (a second instance changed the data) shows in the banner (`Failed(Save)`).
 
@@ -99,7 +99,7 @@ highlights "Kunden". Top to bottom:
   block, which goes to the next row as a whole, and a text longer than the row is cut; empty ones are left out. Then the
   notes, up to five lines high, then they scroll (`pages/note.rs`, shared with the booking's page). Each pair has an id
   of its own, made from the customer, so the keyboard focus stays on a copy button when the other fact comes or goes.
-- **Segments** "Buchungen (3) | Termine (2)"/"Bookings (3) | Entries (2)" (`widgets/segmented.rs`) and one table filling the rest of
+- **Segments** "Buchungen (3) | Kalendereinträge (2)"/"Bookings (3) | Calendar entries (2)" (`widgets/segmented.rs`) and one table filling the rest of
   the window, at least three whole rows high (the page scrolls where that does not fit; a control of the table that gets the
   focus brings the table into the page's view, by `Outcome::gained_focus`). Bookings is the first segment, also when empty.
   - **Bookings:** the Bookings page's table without the Customer column (the title then is never dropped, so it shows in
@@ -124,8 +124,8 @@ highlights "Kunden". Top to bottom:
     shown again if the filter hides it, and the entry's sheet. They come from the worker's `CustomerEntries` (ADR 0008),
     not from the lists the calendars use; an entry of a booking cancelled since that list came is left out at once
     (`Directory::shows`, as in the calendars), before the worker's next list. While they are not known (the answer is
-    still to come, or reading failed) the segment has no number ("Termine") and the table says "Die Termine sind noch nicht
-    geladen"/"The entries are not loaded yet", never "none"; known and empty: "Noch keine Termine"/"No entries yet".
+    still to come, or reading failed) the segment has no number ("Kalendereinträge") and the table says "Die Kalendereinträge sind noch nicht
+    geladen"/"The calendar entries are not loaded yet", never "none"; known and empty: "Noch keine Kalendereinträge"/"No calendar entries yet".
   - **A visit:** the segment, the sort and the scroll position last until the page is left or another customer opens
     (`CustomerPageState`, kept by the app, `enter`/`leave`). The tables' `listing` value and the ids of the page's and the notes'
     scroll areas hold the customer and the visit number, so each visit starts at the top, with Bookings and the newest first.

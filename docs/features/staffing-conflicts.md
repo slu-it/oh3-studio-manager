@@ -107,7 +107,7 @@ Where the entries ask for more team members than are working, the calendar marks
   - „Keine 15 Minuten Pause nach „Titel“ (Studio, bis 10:00)“ / `No 15-minute break after "Title" (Studio, until 10:00)`
   - „Keine 15 Minuten Pause vor „Titel“ (Studio, ab 12:00)“ / `No 15-minute break before "Title" (Studio, from 12:00)`
 
-  The title is the partner's main text (`block::main_text`), else "Termin" / "Entry". Times are Berlin wall clock; a time on
+  The title is the partner's main text (`block::main_text`), else "Eintrag" / "Entry". Times are Berlin wall clock; a time on
   another day than the block part's has that day before it ("So 13.12. 23:00" / "Sun 13 Dec 23:00"), the midnight that ends
   the part's day is "24:00". At most three lines, then "+N weitere" / "+N more". A partner the calendar's entries do not
   hold is left out. The entry sheet explains it too ([below](#entry-sheet)).
@@ -132,7 +132,7 @@ Where the entries ask for more team members than are working, the calendar marks
   start, then id. The kind comes first, so a cut line keeps it: "Überschneidung: 12:00–14:00 Hochzeit Müller, Studio B" /
   "Keine 15 Min. Pause: …" (EN "Overlap: …", "No 15-min break: …"). The time is the partner's part of the draft's day; a
   partner that has none there shows its start's day with the short date in front ("Di 15.12. 00:00–01:00 …"). The text is
-  the main text, else "Termin" / "Entry". The spoken text is the shown text.
+  the main text, else "Eintrag" / "Entry". The spoken text is the shown text.
 - Lines per box: three and "+N weitere" / "+N more" on a row of its own for one box, like the overlap box. While both
   boxes show, each shows one line and its count right-aligned on the title row (`WARNINGS_TOGETHER_LINES` in the sheet
   frame, `warning_box` in `dialogs/fields.rs`), so that the fields (three rows at least), both boxes and the buttons fit

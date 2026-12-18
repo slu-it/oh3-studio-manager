@@ -9,8 +9,14 @@ Until schema 3 a calendar entry carried its customer as free text (name, phone, 
 studio wants customers as records of their own, and bookings that group several entries of one customer on one day.
 Past work must keep the name of the customer it was for, also after the customer is deleted in the app.
 
-Words: a **calendar entry** (`CalendarEntry`, German "Termin") is a time in a studio; a **booking** (`Booking`,
-"Buchung") is the new record with 0..n entries. Documents up to ADR 0013 say "booking" for what is now an entry.
+Words: a **calendar entry** (`CalendarEntry`, German "Kalendereintrag") is a time in a studio; a **booking** (`Booking`,
+"Buchung") is the new record with 0..n entries. German says "Eintrag" where the calendar itself is on screen (its
+toolbar, block names, month cells) or a sentence names the calendar, and "Kalendereintrag" everywhere else; the booking
+page's buttons under its "Kalendereinträge" heading use the short form ("Neuer Eintrag", "Eintrag zuordnen"). English
+follows: "entry" where German says "Eintrag", "calendar entry" where it says "Kalendereintrag". The fallback name of an
+entry without a title (`calendar.entry`) is always the short "Eintrag" / "Entry", wherever it appears, the entry sheet's
+overlap and staffing lines included. The German word was "Termin" before. An entry type is an "Eintragsart". Documents
+up to ADR 0013 say "booking" for what is now an entry.
 
 Measured with SQLite 3.55.0 (the bundled one), a table with `day TEXT NOT NULL CHECK (date(day) IS day)`:
 - All 3,652,425 days from 0000-01-01 to 9999-12-31 are accepted; all 67,575 combinations of year, month and a day from
