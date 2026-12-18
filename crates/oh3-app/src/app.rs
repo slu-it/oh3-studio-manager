@@ -403,6 +403,11 @@ pub(crate) mod calendar_wiring;
 pub(crate) mod directory;
 mod startup_error;
 mod store_events;
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "the Overview's panel of unpaid bookings reads it from the next commit on")
+)]
+pub(crate) mod unpaid_list;
 
 #[cfg(test)]
 mod booking_tests;
