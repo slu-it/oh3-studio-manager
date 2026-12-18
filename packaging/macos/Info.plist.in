@@ -8,6 +8,8 @@
 	<string>OH3 Studio Manager</string>
 	<key>CFBundleIdentifier</key>
 	<string>de.oh3-studios.manager</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
 	<key>CFBundleExecutable</key>
 	<string>oh3-studio-manager</string>
 	<key>CFBundlePackageType</key>

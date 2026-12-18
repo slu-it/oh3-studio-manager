@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# package-macos.sh — builds "OH3 Studio Manager.app" from the macOS binary, signs it ad-hoc, wraps it in a dmg.
+# package-macos.sh — builds "OH3 Studio Manager.app" from the macOS binary (with the app icon, macos/AppIcon.icns),
+# signs it ad-hoc, wraps it in a dmg.
 #
 # Usage:
 #   package-macos.sh <binary> <version> <out-dir> <name> [--app-only]
@@ -13,7 +14,7 @@
 # Exit codes: 0 ok, 1 packing failed (also: hdiutil failed 3 times), 2 binary or macOS tool missing, 3 usage error.
 
 set -eu
-[ "$#" -eq 4 ] || { [ "$#" -eq 5 ] && [ "$5" = "--app-only" ]; } || { sed -n '2,14p' "$0"; exit 3; }
+[ "$#" -eq 4 ] || { [ "$#" -eq 5 ] && [ "$5" = "--app-only" ]; } || { sed -n '2,15p' "$0"; exit 3; }
 binary="$1" version="$2" out="$3" name="$4" app_only="${5:-}"
 here="$(cd "$(dirname "$0")" && pwd)"
 [ -f "$binary" ] || { echo "package-macos: binary '$binary' not found" >&2; exit 2; }
@@ -34,6 +35,7 @@ rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 install -m 755 "$binary" "$app/Contents/MacOS/oh3-studio-manager"
 sed "s/@VERSION@/$numeric/g" "$here/macos/Info.plist.in" > "$app/Contents/Info.plist"
+install -m 644 "$here/macos/AppIcon.icns" "$app/Contents/Resources/AppIcon.icns"
 echo "$app"
 [ -z "$app_only" ] || exit 0
 
