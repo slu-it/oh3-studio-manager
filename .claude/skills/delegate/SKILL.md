@@ -52,8 +52,9 @@ Read the finished brief against the plan's Decisions: a brief that says somethin
    `verify.sh --ui` too: the window tests read pixels at fixed places.
 6. Docs to update (a package that replaces an API or command: grep `docs/` for its name and list every hit),
    7. docs to read (with sections), so it skips the index.
-8. The agent's prompt names the red log's form: one line per new test function and rstest case, its full name and
-   its failure (a summary such as "all 18 red" is sent back before the review).
+8. The agent's prompt names `prove-red.sh` (writes the red log, one line per new test and rstest case) and
+   `check-red.sh <base> --red <file>` (its last line goes into the report); a hand-written or summarised red log is
+   sent back before the review.
 9. Base commit: paste the output of `git rev-parse master`, never type a hash. Its display number (ADR 0006) and its
    scratch folder (`<session scratchpad>/<package>`), both named explicitly. The agent's prompt itself (not only the
    brief) says: "if `git log -1` is not <base>, `git reset --hard <base>` first". Worktrees share the target dir
@@ -65,9 +66,11 @@ Read the finished brief against the plan's Decisions: a brief that says somethin
    owns which migration), repeated in every brief that provides or uses them.
 
 ## Review loop
-- Give the reviewer the diff command, the brief and the report, not your conclusions. Check the implementer's
-  `red.txt` against its new tests first; tests never seen red go back before the review.
-- Check by name, not by the report's word: every new `fn` under `#[test]`/`#[rstest]` of the diff must be in `red.txt`.
+- Give the reviewer the diff command, the brief and the report, not your conclusions. Run
+  `.claude/scripts/check-red.sh <base> --red <red.txt>` before the review; tests never seen red (any `missing:` line)
+  go back before the review.
+- The check is by name, done by the script, not by the report's word: every new `fn` under
+  `#[test]`/`#[rstest]`/`#[tokio::test]` of the diff, and every rstest case, needs its line in the red log.
 - Before sending a finding back, check it: declared errors, every caller, the call order, and library defaults
   (measure them). A finding that describes no defect is dropped, not fixed.
 - Blockers and Shoulds go back to the same implementer as `fixup!` commits, each fix with its test shown red first.

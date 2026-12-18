@@ -8,8 +8,8 @@ paths:
 
 Implementers: read this before planning tests, not only when a test file opens.
 
-- Red before green: each test fails on its assertion before its code exists. A compile error or a `todo!()` panic is
-  not red. A test that passes at once gets a sharper input, never a weaker assertion.
+- Red before green: each test fails on its assertion before its code exists, shown with `prove-red.sh`. A compile
+  error or a `todo!()` panic is not red. A test that passes at once gets a sharper input, never a weaker assertion.
 - Guards, filters and wiring lines get their test last, one at a time, so the red proves only that guard decides.
 - A fix starts with a test that fails on the unfixed code.
 - Every mutant surviving `mutation-check.sh` is killed by a better test, removed as dead code, or accepted with the

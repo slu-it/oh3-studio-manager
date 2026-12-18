@@ -12,13 +12,16 @@ Start by checking your branch contains the brief's base commit (`git merge-base 
 worktree may start from a stale commit instead; if your branch has no commits of yours yet, `git reset --hard <base>`.
 
 Process:
-1. Red before green, per behaviour: write the test, run `.claude/scripts/verify.sh --no-lint <crate> -E '<filter>'`
-   and see it fail on its assertion (not a compile error, not `todo!()`). Append the red line to `red.txt` in your
-   scratch folder before writing that behaviour's code. A test written after its code is shown red by a scratch
-   edit that breaks the line it covers; never leave one unseen. Guards and wiring lines get their test last, one at
-   a time.
+1. Red before green, per behaviour: write the test, run `.claude/scripts/prove-red.sh --red <scratch>/red.txt
+   <crate> -E '<filter>'`: it runs the test, and appends the red line (the script's form, never hand-written) for
+   each test that fails on its assertion (not a compile error, not `todo!()`); do it before writing that behaviour's
+   code. A test written after its code is shown red with `--break <path>:<line> [--with '<text>']` on the line it
+   covers (the script restores the file; not inside the file's inline `#[cfg(test)]` module); window tests: add
+   `--ui --display <n>`; never leave one unseen. Guards and wiring lines get their test last, one at a time.
 2. Implement until green. Then one `.claude/scripts/verify.sh --changed` (add the brief's extra targets; window
    tests: `--ui --display <number from the brief>`) and read the digest; the last line must be `verify: OK`.
+   Then `.claude/scripts/check-red.sh <base> --red <scratch>/red.txt`: its last line must be `check-red: OK (…)`
+   and goes into the report, with every `not runnable here:` line (a test for another OS: the reviewer decides).
 3. Update the docs the brief names (ADR, feature page, `docs/index.md` row, `docs/architecture.md` row).
 4. Commit: small commits, one logical step each, imperative subject, each compiling with its tests. No attribution.
 5. Review fixes: `fixup!` commits that autosquash cleanly onto the base. Check on a throwaway branch

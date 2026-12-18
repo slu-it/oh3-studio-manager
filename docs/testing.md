@@ -26,6 +26,23 @@ prints canned nextest lines and records its arguments), a temp `CARGO_TARGET_DIR
 Red first as for Rust tests: the case fails on its assertion before the script change. Canned output uses lines
 copied from real logs.
 
+## Red first
+
+A new test is shown red with `.claude/scripts/prove-red.sh --red <file> [<crate>…] -E '<filter>'`: it runs the
+filter through `verify.sh --no-lint` and appends one line per test that fails on its assertion (compile errors,
+`todo!()` panics, an empty filter and tests that stay green are not red), in the form
+`<test path>\t<before-code | broken <path>:<line>>\t<panic message>\t<binary id>` (the binary id as nextest prints
+it: `oh3-core`, `oh3-app::bin/oh3-studio-manager`, `oh3-app::window_smoke`). For a test written after its code,
+`--break <path>:<line> [--with '<text>']` breaks the line it covers for the run and restores the file. The red log
+is written only by this script; `.claude/scripts/check-red.sh <base> --red <file>` lists every new test (and rstest
+case) of the diff without a line in it and ends `check-red: OK (…)` when none is missing. A line counts only for the
+test of its full path (the module path from the file, `#[path]` and inline modules, then the function) and only with
+the binary id of a binary that test runs in; a line without a binary id counts for nothing. An rstest needs one red
+line per `#[case]` (its runs under `#[values]` count once per case); a case added to an old rstest needs the line of
+its position (`case_<n>`); a `#[values]`-only rstest one line per function.
+A test under `#[cfg(target_os = …)]` for another OS cannot run here: `check-red.sh` lists it as `not runnable here:`
+for the report instead of asking for a line.
+
 ## Generated docs
 
 `docs/diagrams/database-schema.md` and the diagram it links to, `docs/diagrams/database-schema.mmd`, are generated
