@@ -14,6 +14,8 @@ pub(crate) const FILE_NAME: &str = "settings.ron";
 const LANGUAGE_KEY: &str = "language";
 /// Storage key of the theme choice.
 const THEME_KEY: &str = "theme";
+/// Storage key of whether the Overview's unpaid panel is open: `true` or `false`.
+const UNPAID_OPEN_KEY: &str = "overview_unpaid_open";
 
 /// The mode and zoom one page (the Overview or the studio pages) keeps for its calendar.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -72,16 +74,20 @@ pub(crate) struct Settings {
     pub(crate) theme: ThemeChoice,
     pub(crate) overview: CalendarSettings,
     pub(crate) studio: CalendarSettings,
+    /// Whether the Overview's panel of unpaid bookings is open, not collapsed to its strip.
+    pub(crate) unpaid_open: bool,
 }
 
 impl Default for Settings {
-    /// System language and theme; the Overview in the Day view, the studio pages in the Week view.
+    /// System language and theme; the Overview in the Day view with the unpaid panel open, the studio pages in the Week
+    /// view.
     fn default() -> Self {
         Self {
             language: LanguageChoice::default(),
             theme: ThemeChoice::default(),
             overview: CalendarSettings::in_mode(CalendarMode::Day),
             studio: CalendarSettings::in_mode(CalendarMode::Week),
+            unpaid_open: true,
         }
     }
 }
@@ -97,15 +103,28 @@ impl Settings {
             theme: read(THEME_KEY).map_or_else(Default::default, |code| ThemeChoice::from_code(&code)),
             overview: CalendarSettings::read(&read, OVERVIEW_PREFIX, default.overview),
             studio: CalendarSettings::read(&read, STUDIO_PREFIX, default.studio),
+            unpaid_open: read(UNPAID_OPEN_KEY)
+                .and_then(|flag| flag_of(&flag))
+                .unwrap_or(default.unpaid_open),
         }
     }
 
-    /// Writes the choices and both calendars' mode and zoom; eframe flushes them to the file.
+    /// Writes the choices, both calendars' mode and zoom and the unpaid panel's flag; eframe flushes them to the file.
     pub(crate) fn save(self, storage: &mut dyn eframe::Storage) {
         storage.set_string(LANGUAGE_KEY, self.language.code().to_owned());
         storage.set_string(THEME_KEY, self.theme.code().to_owned());
         self.overview.write(storage, OVERVIEW_PREFIX);
         self.studio.write(storage, STUDIO_PREFIX);
+        storage.set_string(UNPAID_OPEN_KEY, self.unpaid_open.to_string());
+    }
+}
+
+/// The flag stored as `true` or `false`; `None` for anything else.
+fn flag_of(stored: &str) -> Option<bool> {
+    match stored {
+        "true" => Some(true),
+        "false" => Some(false),
+        _ => None,
     }
 }
 
@@ -205,6 +224,7 @@ pub(crate) mod tests {
         assert_eq!(settings.theme, ThemeChoice::System);
         assert_eq!(settings.overview.mode, CalendarMode::Day);
         assert_eq!(settings.studio.mode, CalendarMode::Week);
+        assert!(settings.unpaid_open, "the unpaid panel starts closed");
         for set in [settings.overview, settings.studio] {
             assert_eq!(set.span.hours(), 14.0);
             assert_eq!(set.weeks.weeks(), 6);
@@ -351,6 +371,42 @@ pub(crate) mod tests {
         assert_eq!(storage.get_string("language").as_deref(), Some(language.code()));
         assert_eq!(storage.get_string("theme").as_deref(), Some(theme.code()));
         assert_eq!(Settings::load(Some(&storage)), settings);
+    }
+
+    #[rstest]
+    #[case::collapsed(false, "false")]
+    #[case::open(true, "true")]
+    fn the_unpaid_panel_flag_is_saved_and_loads_again(#[case] open: bool, #[case] stored: &str) {
+        let settings = Settings {
+            unpaid_open: open,
+            ..Settings::default()
+        };
+        let mut storage = MemoryStorage::default();
+
+        settings.save(&mut storage);
+
+        assert_eq!(storage.get_string("overview_unpaid_open").as_deref(), Some(stored));
+        assert_eq!(Settings::load(Some(&storage)), settings);
+    }
+
+    /// Loading cannot tell `true` from a bad value, which gives the default `true` too.
+    #[test]
+    fn a_stored_true_is_read_as_true() {
+        assert_eq!(flag_of("true"), Some(true));
+    }
+
+    #[rstest]
+    #[case::missing(None)]
+    #[case::garbage(Some("yes"))]
+    #[case::wrong_case(Some("False"))]
+    #[case::empty(Some(""))]
+    fn a_missing_or_bad_unpaid_panel_flag_gives_open(#[case] stored: Option<&str>) {
+        let mut storage = stored_calendar("overview", "month", "8", "3");
+        if let Some(value) = stored {
+            storage.set_string("overview_unpaid_open", value.to_owned());
+        }
+
+        assert!(Settings::load(Some(&storage)).unpaid_open);
     }
 
     /// The commands the context queued for the window during one pass.
