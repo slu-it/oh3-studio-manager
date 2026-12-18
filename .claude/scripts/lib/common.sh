@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # common.sh — sourced by the scripts in .claude/scripts; not run on its own.
 # Sets ROOT (repository root) and, inside the agent sandbox, a CARGO_TARGET_DIR of its own so Linux sandbox builds
 # never clobber the user's macOS host builds in target/ (ADR 0002).
