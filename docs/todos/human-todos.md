@@ -72,6 +72,10 @@ a round adds its items to the topics they belong to.
       selected segment; the focus ring and the focused swatch's highlight (faint in the dark theme?).
 - [ ] The (i) icon beside "Titel" in the booking and entry sheets: big enough to notice, faint enough not to distract?
       Its focus ring and hover highlight, and the grey placeholder in the empty title (told apart from a typed title?).
+- [ ] The Overview's panel of unpaid bookings (ADR 0017): its shade beside the calendar, the cards (lighter on it, the
+      hover and focus highlight, the focus ring), the overdue day in the warning colour (orange: read as "late"?), the
+      collapsed strip with its small count; the count pill on the sidebar's Overview row, selected and not (number
+      sharp, ends round inside the highlight).
 
 ## Trackpad, mouse, touch
 - [ ] Pinch over the calendar zooms the hours around the pointer (day, week) and steps the month view's weeks;
@@ -111,10 +115,15 @@ a round adds its items to the topics they belong to.
       Gegenstreifen").
 - [ ] The (i) icon beside "Titel" ("Hinweis zum Titel"): does VoiceOver read its description (the fallback rule)? Does it
       read the empty title field's placeholder (the customer's name or the booking's title)?
+- [ ] The unpaid panel: a card ("Bestätigt, Do., 17.12.2026, Anna Weber, Shooting, Überfällig"), the buttons "Offene
+      Zahlungen zuklappen" and "Offene Zahlungen aufklappen, 3 offen"; the sidebar row "Übersicht, 3 offen"; the way back
+      "Zurück zur Übersicht" on a booking opened from the Overview.
 
 ## Real data size
 - [ ] With a copy of real data or some hundred customers and bookings: searching, sorting and scrolling the tables and
       typing in the customer picker without lag on the Mac.
+- [ ] The unpaid panel with some hundred unpaid bookings (old Done ones from before the paid flag show too): scrolling
+      and Tab through the cards without lag on the Mac.
 
 ## Decide
 - [ ] Enter twice on a name nobody has in the customer picker saves the customer at once with only the name. Welcome as
@@ -132,3 +141,6 @@ a round adds its items to the topics they belong to.
       disturbing?
 - [ ] An app icon (the .app has none; macOS shows a generic one).
 - [ ] When to set up signing and notarization (Apple Developer account), before the first productive use.
+- [ ] With the unpaid panel open the Overview's calendar is 280 pt narrower: at 1200 × 800 its toolbar takes three rows,
+      at 800 × 500 it is cut at the left until the panel is collapsed (kept so on purpose, ADR 0017). Still right after
+      some days of use?
