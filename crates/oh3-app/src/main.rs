@@ -19,6 +19,7 @@ mod style;
 mod test_support;
 mod theme;
 mod type_patterns;
+mod unpaid_panel;
 mod widgets;
 
 use rust_i18n::t;

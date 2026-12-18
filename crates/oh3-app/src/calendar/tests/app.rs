@@ -50,7 +50,10 @@ pub(super) fn week_of(monday: Date) -> TimeRange {
 
 #[test]
 fn the_overview_shows_its_title_then_the_toolbar_then_this_week_with_today_marked() {
-    let (harness, _worker) = app();
+    let (mut harness, _worker) = app();
+    // The calendar as wide as at the acceptance size without the unpaid panel, which takes the sidebar's width.
+    harness.set_size(vec2(1200.0 + crate::style::SIDEBAR_WIDTH, 800.0));
+    harness.run();
 
     assert_eq!(heading(&harness), "Übersicht");
     let title = harness.get_by_role(Role::Heading).rect();
@@ -62,7 +65,7 @@ fn the_overview_shows_its_title_then_the_toolbar_then_this_week_with_today_marke
     );
     let accent = harness.ctx.global_style().visuals.hyperlink_color;
     assert_eq!(painted_one(&harness, "Mo 14.12.").1, accent);
-    // At the window's default size the toolbar is one row.
+    // With the calendar as wide as that the toolbar is one row.
     let rows: Vec<f32> = super::TOOLBAR
         .map(|label| rect_of(&harness, Role::Button, label).center().y)
         .into();

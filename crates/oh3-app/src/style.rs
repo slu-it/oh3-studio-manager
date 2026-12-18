@@ -6,6 +6,19 @@ use egui_phosphor::regular::PLUS;
 
 /// Width of the sidebar, in points.
 pub(crate) const SIDEBAR_WIDTH: f32 = 280.0;
+/// Space between the Overview's unpaid panel's edges and its content, left and right.
+const UNPAID_MARGIN_X: i8 = 12;
+/// Space between the unpaid panel's edges and its content: 12 pt left and right, 8 pt top and bottom.
+pub(crate) const UNPAID_MARGIN: egui::Margin = egui::Margin::symmetric(UNPAID_MARGIN_X, 8);
+/// Width of the line egui draws between a side panel and the page, inside the panel's width: egui's noninteractive
+/// stroke, which the themes keep.
+const PANEL_SEPARATOR: f32 = 1.0;
+/// Width of the collapsed unpaid panel: its expand button, the margins beside it and the line beside the page.
+pub(crate) const UNPAID_STRIP_WIDTH: f32 = MIN_TOUCH + 2.0 * UNPAID_MARGIN_X as f32 + PANEL_SEPARATOR;
+/// Gap between two cards of the unpaid panel.
+pub(crate) const UNPAID_CARD_GAP: f32 = 8.0;
+/// Space between an unpaid card's edges and its text, on every side.
+pub(crate) const CARD_PADDING: f32 = 10.0;
 /// Height of a top-level sidebar row.
 pub(crate) const ROW_HEIGHT: f32 = 48.0;
 /// Height of a submenu row.

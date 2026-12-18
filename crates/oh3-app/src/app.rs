@@ -1,10 +1,11 @@
 //! The main window.
 
 use jiff::Timestamp;
-use oh3_core::{CalendarEntry, CustomerId, EntryType, EntryTypeId, Language, Navigation, Studio, StudioId};
+use oh3_core::{CalendarEntry, CustomerId, EntryType, EntryTypeId, Language, Navigation, Page, Studio, StudioId};
 use oh3_storage::{StorageError, Upcoming};
 
 use self::directory::Directory;
+use self::unpaid_list::UnpaidList;
 use crate::dialogs::{Dialogs, Known};
 use crate::pages::PageContext;
 use crate::pages::bookings::BookingsState;
@@ -14,7 +15,7 @@ use crate::settings::{self, Settings};
 use crate::startup::Startup;
 use crate::store::{CountOf, Failure, SaveId, Store, StoreCommand, Watch};
 use crate::widgets::banner;
-use crate::{pages, sidebar, style};
+use crate::{pages, sidebar, style, unpaid_panel};
 
 /// How often the window looks again while a save or a check waits, to notice a worker that ended without a word.
 const ANSWER_POLL: std::time::Duration = std::time::Duration::from_secs(1);
@@ -30,6 +31,8 @@ pub(crate) struct OH3App {
     entry_types: Vec<EntryType>,
     /// All customers and bookings, as the storage worker last reported them, found by id.
     directory: Directory,
+    /// The ids of the unpaid bookings in `directory`, for the Overview's panel.
+    unpaid: UnpaidList,
     /// The entries in the time ranges of the current watch, as the storage worker last reported them; empty until it has
     /// answered. Whose entry it is, its link says, never the list that holds it: an edit that changes the link stays in
     /// the lists the entry was in until the worker answers.
@@ -108,6 +111,12 @@ impl OH3App {
         Self::with_state(State::Ready(store), Settings::default(), Language::German)
     }
 
+    /// The open page and where a booking's page leads back to.
+    #[cfg(test)]
+    pub(crate) fn navigation(&self) -> &Navigation {
+        &self.navigation
+    }
+
     /// The display settings as the user last picked them.
     #[cfg(test)]
     pub(crate) fn settings(&self) -> Settings {
@@ -130,6 +139,7 @@ impl OH3App {
             studios: Vec::new(),
             entry_types: Vec::new(),
             directory: Directory::default(),
+            unpaid: UnpaidList::default(),
             entries: Vec::new(),
             entries_known: false,
             booking_entries: Vec::new(),
@@ -234,9 +244,11 @@ impl OH3App {
         queued
     }
 
-    /// Draws the main window: the sidebar and the open page, or only the startup error.
+    /// Draws the main window: the sidebar, the open page and on the Overview the panel of unpaid bookings, or only the
+    /// startup error.
     pub(crate) fn show(&mut self, ui: &mut egui::Ui) {
         self.apply_store_events();
+        self.unpaid.update(&self.directory);
         let now = (self.clock)();
         match &self.state {
             State::Ready(_) => {
@@ -251,6 +263,17 @@ impl OH3App {
                     .show(ui, |ui| {
                         sidebar::show(ui, &mut self.navigation, &self.studios, &mut self.dialogs);
                     });
+                if self.navigation.page() == Page::Overview {
+                    let open = &mut self.settings.unpaid_open;
+                    if let Some(id) = unpaid_panel::show(ui, self.unpaid.ids(), &self.directory, now, open) {
+                        self.navigation.go(Page::Booking(id));
+                        // The page would be drawn in the panel's width this once: show the frame drawn again without it.
+                        ui.ctx().request_discard("a card opened a booking");
+                    }
+                } else {
+                    // The panel counts for one id either way: the page's widgets keep theirs when it comes or goes.
+                    ui.skip_ahead_auto_ids(1);
+                }
                 let before = self.settings;
                 let (reordered, reordered_types, booking_change, shown) = egui::CentralPanel::default()
                     .frame(egui::Frame::central_panel(ui.style()).inner_margin(style::CONTENT_MARGIN))
@@ -403,10 +426,6 @@ pub(crate) mod calendar_wiring;
 pub(crate) mod directory;
 mod startup_error;
 mod store_events;
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the Overview's panel of unpaid bookings reads it from the next commit on")
-)]
 pub(crate) mod unpaid_list;
 
 #[cfg(test)]

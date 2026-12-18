@@ -12,7 +12,7 @@ use common::{POLL, WINDOW_DEADLINE, WindowCapture, start_app, wait_for_window, w
 
 #[test]
 #[ignore = "needs an X display; run via .claude/scripts/verify.sh --ui"]
-fn the_sidebar_and_the_content_area_are_painted_in_different_colours() {
+fn the_sidebar_and_the_content_area_are_painted_in_different_colours_and_the_unpaid_panel_in_the_sidebars() {
     assert!(
         std::env::var_os("DISPLAY").is_some(),
         "DISPLAY is not set; use verify.sh --ui"
@@ -22,18 +22,21 @@ fn the_sidebar_and_the_content_area_are_painted_in_different_colours() {
     let mut app = start_app(home.path(), Some(&data));
     let window = wait_for_window(&mut app).expect("the window comes up");
     let capture = WindowCapture::new(window);
-    // Near the bottom corners, away from rows, text and the page's content. The first frames may not be painted
-    // yet, so poll until the two differ or the deadline passes.
+    // Near the bottom corners, away from rows, text and the page's content: the sidebar at the left; the Overview's
+    // panel of unpaid bookings at the right, open on the first start and 280 pt wide (`style::SIDEBAR_WIDTH`, the scale
+    // factor of the Xvfb display is 1); between them the content area, sampled in its bottom and right margins
+    // (`style::CONTENT_MARGIN`, 20 and 24 pt), left of the panel. The first frames may not be painted yet, so poll until
+    // the colours are as expected or the deadline passes.
     let start = Instant::now();
     let mut colours = None;
     while start.elapsed() < WINDOW_DEADLINE {
-        colours = capture.pixels(|w, h| vec![(20, h - 20), (w - 20, h - 20)]);
-        if colours.as_ref().is_some_and(|c| c[0] != c[1]) {
+        colours = capture.pixels(|w, h| vec![(20, h - 20), (w - 280 - 12, h - 10), (w - 20, h - 20)]);
+        if colours.as_ref().is_some_and(|c| c[0] != c[1] && c[2] == c[0]) {
             return;
         }
         std::thread::sleep(POLL);
     }
-    panic!("sidebar and content area never differed in colour: {colours:?}");
+    panic!("sidebar, content area and panel never were two colours, the panel the sidebar's: {colours:?}");
 }
 
 #[test]

@@ -13,12 +13,15 @@ use jiff::Timestamp;
 use oh3_core::{EntryDetails, NewEntry, Quarter, StudioColor, StudioName, TimeRange, at, local};
 use oh3_storage::Database;
 
-/// An x in the single studio column of the combined Day view at 1200 × 800, right of the block's text.
-const COLUMN_X: u16 = 900;
+/// An x in the single studio column of the combined Day view at 1200 × 800, right of the block's text: the content area
+/// ends at 1200 − 280 (the panel of unpaid bookings, open on the first start) − 24 (the page's margin) = 896.
+const COLUMN_X: u16 = 800;
 
-/// Pixels of a two-hour block at the default zoom: 14 hours fill a body about 620 pt tall (window 800 less the page's
-/// margins, title, toolbar and header row), so about 88; the bounds leave room for the now line and rounding.
-const BLOCK_PIXELS: std::ops::RangeInclusive<usize> = 60..=120;
+/// Pixels of a two-hour block at the default zoom: 14 hours fill a body about 390 pt tall (window 800 less the page's
+/// margins, title, toolbar and header row; beside the open panel of unpaid bookings the toolbar takes three rows,
+/// `docs/features/calendar.md`), so about 56 (measured 56 in both themes); the bounds leave room for the now line and
+/// rounding.
+const BLOCK_PIXELS: std::ops::RangeInclusive<usize> = 40..=80;
 
 #[rstest::rstest]
 // Green's fill per theme, as `studio_colors::fill` has it.
@@ -52,7 +55,8 @@ fn an_entry_today_is_painted_in_its_studios_colour_on_the_overview(#[case] theme
     )
     .unwrap();
     drop(db);
-    // The Day view: the one studio's column spans the content area. The format eframe writes (`window_settings.rs`).
+    // The Day view: the one studio's column spans the content area left of the panel. The format eframe writes
+    // (`window_settings.rs`).
     std::fs::write(
         data.join("settings.ron"),
         format!("{{\n    \"theme\": \"{theme}\",\n    \"overview_mode\": \"day\",\n}}"),
