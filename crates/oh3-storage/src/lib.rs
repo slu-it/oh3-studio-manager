@@ -9,6 +9,8 @@ mod entry_types;
 mod error;
 mod migrations;
 mod planning;
+#[cfg(test)]
+mod schema_diagram;
 mod studios;
 #[cfg(test)]
 mod test_support;
