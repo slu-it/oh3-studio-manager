@@ -32,6 +32,7 @@ mod saving_tests;
 mod stored_time_tests;
 #[cfg(test)]
 pub(super) mod tests;
+mod text_fields;
 #[cfg(test)]
 mod warning_tests;
 
@@ -39,8 +40,8 @@ use egui::{Context, Id, RichText, Ui};
 use std::collections::HashSet;
 
 use oh3_core::{
-    Booking, BookingId, CustomerId, DetailErrors, DraftErrors, EntryDraft, EntryId, EntryLink, NewEntry, Quarter,
-    TimeRange, day_range, entry_upcoming_for,
+    Booking, BookingId, CustomerId, DraftErrors, EntryDraft, EntryId, EntryLink, NewEntry, Quarter, TimeRange,
+    day_range, entry_upcoming_for,
 };
 use rust_i18n::t;
 
@@ -440,24 +441,6 @@ impl Form {
             }
         }
         common::error_line(ui, self.refused(known).then(|| error.into_owned()));
-    }
-
-    /// The title with its error line; `focus` is (take the keyboard focus, scroll into view).
-    fn title_field(&mut self, ui: &mut Ui, ids: &Ids, errors: &DetailErrors, focus: (bool, bool)) {
-        let label = t!("entry.title");
-        let response = common::text_line(ui, ids.title, &label, &mut self.draft.details.title, focus);
-        self.touch(Field::Title, response.changed());
-        let shown = self.shows(Field::Title);
-        common::error_line(ui, errors.title.filter(|_| shown).map(common::field_error));
-    }
-
-    /// The note: four rows, growing to eight, then scrolling.
-    fn note(&mut self, ui: &mut Ui, ids: &Ids, errors: &DetailErrors) {
-        let scroll = Id::unique(("entry_note_scroll", ids.opening));
-        let field = common::note_field(ui, ids.note, scroll, &t!("entry.note"), &mut self.draft.details.note);
-        self.touch(Field::Note, field.changed());
-        let shown = self.shows(Field::Note);
-        common::error_line(ui, errors.note.filter(|_| shown).map(common::field_error));
     }
 }
 
