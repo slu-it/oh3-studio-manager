@@ -9,8 +9,10 @@ use super::*;
 use crate::{EntryDetails, EntryLink, EntryTypeId, Quarter, StudioId, TypeName, TypePattern, at};
 
 const DAY: Date = date(2026, 6, 1);
+const NEXT_DAY: Date = date(2026, 6, 2);
 
-/// The instant the Berlin wall clock shows `hm` ("HH:MM", any minute) on `day`.
+/// Berlin midnight of `day` plus the minutes of `hm` ("HH:MM", any minute): the wall time `hm` only on days without a
+/// clock change.
 fn wall(day: Date, hm: &str) -> Timestamp {
     let (hour, minute) = hm.split_once(':').unwrap();
     let minutes: i64 = hour.parse::<i64>().unwrap() * 60 + minute.parse::<i64>().unwrap();
@@ -25,10 +27,55 @@ fn id(n: u128) -> EntryId {
 
 /// Entry `n` from `start` to `end` on [`DAY`].
 fn busy(n: u128, start: &str, end: &str) -> Busy {
+    busy_across(n, (DAY, start), (DAY, end))
+}
+
+/// Entry `n` from `start` to `end`, each on its own day.
+fn busy_across(n: u128, start: (Date, &str), end: (Date, &str)) -> Busy {
     Busy {
         id: id(n),
-        time: TimeRange::new(wall(DAY, start), wall(DAY, end)).unwrap(),
+        time: TimeRange::new(wall(start.0, start.1), wall(end.0, end.1)).unwrap(),
     }
+}
+
+fn ids(ns: &[u128]) -> Vec<EntryId> {
+    ns.iter().map(|&n| id(n)).collect()
+}
+
+fn people(n: u8) -> PeopleWorking {
+    PeopleWorking::new(n).unwrap()
+}
+
+/// Running over others from `start` to `end` on [`DAY`], with `partners`.
+fn overlap(start: &str, end: &str, partners: &[u128]) -> EntryConflicts {
+    EntryConflicts {
+        overlaps: vec![busy(0, start, end).time],
+        overlap_partners: ids(partners),
+        ..EntryConflicts::default()
+    }
+}
+
+fn ends(partners: &[u128]) -> EntryConflicts {
+    EntryConflicts {
+        ends_too_close: ids(partners),
+        ..EntryConflicts::default()
+    }
+}
+
+fn starts(partners: &[u128]) -> EntryConflicts {
+    EntryConflicts {
+        starts_too_close: ids(partners),
+        ..EntryConflicts::default()
+    }
+}
+
+/// Every marked entry's number and conflicts, by number.
+fn marked(conflicts: &Conflicts) -> Vec<(u128, EntryConflicts)> {
+    conflicts
+        .by_entry
+        .iter()
+        .map(|(entry, marks)| (entry.0.as_u128(), marks.clone()))
+        .collect()
 }
 
 fn entry_type(n: u128, needs_person: bool) -> EntryType {
@@ -40,13 +87,13 @@ fn entry_type(n: u128, needs_person: bool) -> EntryType {
     }
 }
 
-/// Entry `n` of type `kind` in studio `studio`, 10:00 to 11:00 on [`DAY`].
-fn calendar_entry(n: u128, kind: Option<u128>) -> CalendarEntry {
+/// Entry `n` of type `kind` in studio `n`, from `start` to `end` on [`DAY`].
+fn calendar_entry(n: u128, kind: Option<u128>, start: &str, end: &str) -> CalendarEntry {
     CalendarEntry {
         id: id(n),
-        studio: StudioId(Uuid::from_u128(1)),
+        studio: StudioId(Uuid::from_u128(n)),
         kind: kind.map(|k| EntryTypeId(Uuid::from_u128(k))),
-        time: busy(n, "10:00", "11:00").time,
+        time: busy(n, start, end).time,
         link: EntryLink::Standalone(None),
         details: EntryDetails::default(),
     }
@@ -87,7 +134,10 @@ const UNKNOWN: u128 = 3;
 #[case::no_type(None, false)]
 fn only_entries_of_a_type_that_needs_a_person_keep_one_busy(#[case] kind: Option<u128>, #[case] kept: bool) {
     let types = [entry_type(FLAGGED, true), entry_type(UNFLAGGED, false)];
-    let entries = [calendar_entry(7, kind), calendar_entry(8, Some(FLAGGED))];
+    let entries = [
+        calendar_entry(7, kind, "10:00", "11:00"),
+        calendar_entry(8, Some(FLAGGED), "10:00", "11:00"),
+    ];
 
     let expected: Vec<Busy> = entries
         .iter()
@@ -98,4 +148,224 @@ fn only_entries_of_a_type_that_needs_a_person_keep_one_busy(#[case] kind: Option
         })
         .collect();
     assert_eq!(busy_entries(&entries, &types), expected);
+}
+
+#[rstest]
+#[case::changeover(
+    vec![busy(1, "10:00", "12:00"), busy(2, "12:00", "13:00")],
+    1,
+    vec![(1, ends(&[2])), (2, starts(&[1]))],
+)]
+#[case::start_in_the_last_minute_of_the_break(
+    vec![busy(1, "10:00", "12:00"), busy(2, "12:14", "13:00")],
+    1,
+    vec![(1, ends(&[2])), (2, starts(&[1]))],
+)]
+#[case::start_after_the_break(vec![busy(1, "10:00", "12:00"), busy(2, "12:15", "13:00")], 1, vec![])]
+#[case::overlap_then_a_break_that_overlaps(
+    vec![busy(1, "10:00", "12:00"), busy(2, "11:00", "13:00")],
+    1,
+    vec![
+        (1, EntryConflicts { ends_too_close: ids(&[2]), ..overlap("11:00", "12:00", &[2]) }),
+        (2, overlap("11:00", "12:00", &[1])),
+    ],
+)]
+#[case::chain_with_two_people(
+    vec![busy(1, "10:00", "12:00"), busy(2, "12:00", "14:00"), busy(3, "14:00", "16:00")],
+    2,
+    vec![],
+)]
+#[case::two_changeovers_at_once(
+    vec![busy(1, "10:00", "12:00"), busy(2, "12:00", "14:00"), busy(3, "10:00", "12:00"), busy(4, "12:00", "14:00")],
+    2,
+    vec![(1, ends(&[3, 2, 4])), (2, starts(&[1, 3, 4])), (3, ends(&[1, 2, 4])), (4, starts(&[1, 3, 2]))],
+)]
+#[case::two_changeovers_in_another_order(
+    vec![busy(4, "12:00", "14:00"), busy(3, "10:00", "12:00"), busy(2, "12:00", "14:00"), busy(1, "10:00", "12:00")],
+    2,
+    vec![(1, ends(&[3, 2, 4])), (2, starts(&[1, 3, 4])), (3, ends(&[1, 2, 4])), (4, starts(&[1, 3, 2]))],
+)]
+#[case::one_running_through_a_changeover(
+    vec![busy(1, "10:00", "12:00"), busy(3, "11:00", "13:00"), busy(2, "12:05", "14:00")],
+    2,
+    vec![(1, ends(&[3, 2])), (2, starts(&[1, 3]))],
+)]
+#[case::three_way_overlap_with_two_people(
+    vec![busy(1, "10:00", "12:00"), busy(2, "11:00", "13:00"), busy(3, "11:30", "12:30")],
+    2,
+    vec![
+        (1, EntryConflicts { ends_too_close: ids(&[2, 3]), ..overlap("11:30", "12:00", &[2, 3]) }),
+        (2, overlap("11:30", "12:00", &[1, 3])),
+        (3, overlap("11:30", "12:00", &[1, 2])),
+    ],
+)]
+#[case::three_way_overlap_with_three_people(
+    vec![busy(1, "10:00", "12:00"), busy(2, "11:00", "13:00"), busy(3, "11:30", "12:30")],
+    3,
+    vec![],
+)]
+#[case::two_overlaps_in_one_long_entry(
+    vec![busy(1, "10:00", "16:00"), busy(2, "11:00", "12:00"), busy(3, "14:00", "15:00")],
+    1,
+    vec![
+        (
+            1,
+            EntryConflicts {
+                overlaps: vec![busy(0, "11:00", "12:00").time, busy(0, "14:00", "15:00").time],
+                overlap_partners: ids(&[2, 3]),
+                ..EntryConflicts::default()
+            },
+        ),
+        (2, EntryConflicts { ends_too_close: ids(&[1]), ..overlap("11:00", "12:00", &[1]) }),
+        (3, EntryConflicts { ends_too_close: ids(&[1]), ..overlap("14:00", "15:00", &[1]) }),
+    ],
+)]
+#[case::two_overlaps_in_another_order(
+    vec![busy(3, "14:00", "15:00"), busy(2, "11:00", "12:00"), busy(1, "10:00", "16:00")],
+    1,
+    vec![
+        (
+            1,
+            EntryConflicts {
+                overlaps: vec![busy(0, "11:00", "12:00").time, busy(0, "14:00", "15:00").time],
+                overlap_partners: ids(&[2, 3]),
+                ..EntryConflicts::default()
+            },
+        ),
+        (2, EntryConflicts { ends_too_close: ids(&[1]), ..overlap("11:00", "12:00", &[1]) }),
+        (3, EntryConflicts { ends_too_close: ids(&[1]), ..overlap("14:00", "15:00", &[1]) }),
+    ],
+)]
+#[case::partners_starting_inside_an_overlap(
+    vec![busy(4, "15:00", "16:00"), busy(3, "11:30", "12:30"), busy(2, "11:00", "12:00"), busy(1, "10:00", "13:00")],
+    1,
+    vec![
+        (1, overlap("11:00", "12:30", &[2, 3])),
+        (2, overlap("11:00", "12:00", &[1, 3])),
+        (3, EntryConflicts { ends_too_close: ids(&[1]), ..overlap("11:30", "12:30", &[1, 2]) }),
+    ],
+)]
+#[case::across_midnight(
+    vec![
+        busy_across(1, (DAY, "23:00"), (DAY, "23:55")),
+        busy_across(2, (NEXT_DAY, "00:05"), (NEXT_DAY, "01:00")),
+    ],
+    1,
+    vec![(1, ends(&[2])), (2, starts(&[1]))],
+)]
+fn more_entries_busy_than_people_working_are_marked(
+    #[case] entries: Vec<Busy>,
+    #[case] working: u8,
+    #[case] expected: Vec<(u128, EntryConflicts)>,
+) {
+    assert_eq!(marked(&conflicts(&entries, people(working))), expected);
+}
+
+#[test]
+fn entries_that_keep_nobody_busy_never_conflict() {
+    let types = [entry_type(FLAGGED, true), entry_type(UNFLAGGED, false)];
+    let entries = [
+        calendar_entry(1, Some(FLAGGED), "10:00", "12:00"),
+        calendar_entry(2, Some(UNFLAGGED), "11:00", "13:00"),
+        calendar_entry(3, Some(UNKNOWN), "11:00", "13:00"),
+        calendar_entry(4, None, "11:00", "13:00"),
+    ];
+
+    assert!(conflicts(&busy_entries(&entries, &types), people(1)).is_empty());
+}
+
+#[test]
+fn the_conflicts_of_an_entry_are_found_by_its_id() {
+    let found = conflicts(
+        &[
+            busy(1, "10:00", "12:00"),
+            busy(2, "12:00", "13:00"),
+            busy(3, "15:00", "16:00"),
+        ],
+        people(1),
+    );
+
+    assert_eq!(
+        (found.is_empty(), found.of(id(1)), found.of(id(3))),
+        (false, Some(&ends(&[2])), None)
+    );
+}
+
+#[rstest]
+#[case::nothing(EntryConflicts::default(), true)]
+#[case::overlap_span(EntryConflicts { overlaps: vec![busy(0, "10:00", "11:00").time], ..EntryConflicts::default() }, false)]
+#[case::overlap_partner(EntryConflicts { overlap_partners: ids(&[1]), ..EntryConflicts::default() }, false)]
+#[case::ends_too_close(ends(&[1]), false)]
+#[case::starts_too_close(starts(&[1]), false)]
+fn an_entry_has_no_conflict_exactly_when_it_has_no_mark(#[case] marks: EntryConflicts, #[case] empty: bool) {
+    assert_eq!(marks.is_empty(), empty);
+}
+
+/// Entry `n` of the long pattern: every two hours from [`DAY`] on, an hour long, except that every tenth runs until 10
+/// minutes before the next and every hundredth (from the fifth on) 30 minutes into the next.
+fn patterned(n: u128) -> Busy {
+    let start = wall(DAY, "00:00")
+        .checked_add(jiff::SignedDuration::from_hours(2 * i64::try_from(n).unwrap()))
+        .unwrap();
+    let minutes = match (n % 10, n % 100) {
+        (0, _) => 110,
+        (_, 5) => 150,
+        _ => 60,
+    };
+    let end = start.checked_add(jiff::SignedDuration::from_mins(minutes)).unwrap();
+    Busy {
+        id: id(n),
+        time: TimeRange::new(start, end).unwrap(),
+    }
+}
+
+#[test]
+fn ten_thousand_entries_are_marked_where_the_pattern_conflicts() {
+    let entries: Vec<Busy> = (0..10_000).map(patterned).collect();
+
+    let mut expected = Vec::new();
+    for n in 0..10_000 {
+        let next_start = patterned(n + 1).time.start();
+        let marks = match (n % 10, n % 100) {
+            (0, _) => ends(&[n + 1]),
+            (1, _) => starts(&[n - 1]),
+            (_, 5) => EntryConflicts {
+                overlaps: vec![TimeRange::new(next_start, patterned(n).time.end()).unwrap()],
+                overlap_partners: ids(&[n + 1]),
+                ends_too_close: ids(&[n + 1]),
+                ..EntryConflicts::default()
+            },
+            (_, 6) => EntryConflicts {
+                overlaps: vec![TimeRange::new(patterned(n).time.start(), patterned(n - 1).time.end()).unwrap()],
+                overlap_partners: ids(&[n - 1]),
+                ..EntryConflicts::default()
+            },
+            _ => continue,
+        };
+        expected.push((n, marks));
+    }
+    assert_eq!(marked(&conflicts(&entries, people(1))), expected);
+}
+
+/// Entry `n` from `start` to `end` minutes before the last instant jiff has.
+fn before_the_last_instant(n: u128, start: i64, end: i64) -> Busy {
+    let before = |minutes| {
+        Timestamp::MAX
+            .checked_sub(jiff::SignedDuration::from_mins(minutes))
+            .unwrap()
+    };
+    Busy {
+        id: id(n),
+        time: TimeRange::new(before(start), before(end)).unwrap(),
+    }
+}
+
+#[test]
+fn a_break_past_the_last_instant_lasts_until_it() {
+    let entries = [before_the_last_instant(1, 120, 10), before_the_last_instant(2, 5, 0)];
+
+    assert_eq!(
+        marked(&conflicts(&entries, people(1))),
+        [(1, ends(&[2])), (2, starts(&[1]))]
+    );
 }
