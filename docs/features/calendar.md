@@ -90,7 +90,7 @@ the sheet, the blocks and chips, and the dragging below.
   `selection.stroke` colour on a circle filled `selection.bg_fill`); below it chips, one per entry touching the day
   (`clip_to_day`), sorted by start on that day, then studio sidebar order, then id. A chip: 20 pt tall, 4-pt corners,
   the studio colour, "10:00 Title" (a block's main text; just the time without one; the start is the day's part's) in
-  `contrast_mark`, small, truncated with "…", before it the icon of its booking's status (see Blocks), its type's pattern drawn as on blocks (`Look::paint`); a
+  `contrast_mark` (ADR 0021), small, truncated with "…", before it the icon of its booking's status (see Blocks), its type's pattern drawn as on blocks (`Look::paint`); a
   button named like a block ("Titel/Kunde/Eintrag, 10:00–12:00, Studio, Eintragsart, Buchung bestätigt"). When not all fit, as many as leave one line free are drawn
   and the last line is "+N weitere" / "+N more" in the accent colour (`month::fit`; chips not drawn are not buttons).
   In a cell too short for any chip line, "+N weitere" is right-aligned in the number row instead. Where the words do not
@@ -121,8 +121,8 @@ the sheet, the blocks and chips, and the dragging below.
 - **Blocks:** per column and day, the entries of the column's studio (combined Week: all studios) clipped to the day (an
   entry across midnight is a block up to 24:00 in one column and one from 00:00 in the next, each named with its day's
   part; a zero-length part is drawn a minute long), side by side where they overlap (`lanes`), each the lane's share of
-  the column inset 1 pt, corners 4 pt, filled in the studio's colour; text in black or white, whichever contrasts more
-  (ADR 0012): the type's name (small, only for a known type), the main text, then "10:00–12:00" (small) if it fits whole.
+  the column inset 1 pt, corners 4 pt, filled in the studio's colour; text in black or white by APCA contrast (ADR 0021: white on red, blue, purple, pink and the light teal, black on the
+  others): the type's name (small, only for a known type), the main text, then "10:00–12:00" (small) if it fits whole.
   The main text (`block::main_text`) is the title, else the booking's title, else the name of the customer the entry is for
   (its own, or its booking's), a deleted one with the mark at its end as everywhere ("Anna Weber (gelöscht)"/"(deleted)"; a line
   too short for it cuts the mark first), else nothing; each line truncated, all clipped to the block. The type's pattern (ADR 0015, `type_patterns.rs`) is drawn in
@@ -152,14 +152,13 @@ the sheet, the blocks and chips, and the dragging below.
   hours), a 1.5 pt outline in the full colour inside the edge, text and icon in the theme's strongest text colour
   (`strong_text_color`: white, or black in the light theme; its normal text colour has under 4.5:1 on these fills), the
   type's pattern as above, moved away from that text colour. An entry of a **cancelled** booking, drawn only on the booking's page, has the studio's
-  colour at 60 % over the panel's, black or white text, and a dashed outline in the full colour (5 pt dashes, 4 pt gaps). All other statuses look like an entry on its own. An entry whose booking the
+  colour at 60 % over the panel's, black or white text (`contrast_mark` of the full colour, ADR 0021), and a dashed outline in the full colour (5 pt dashes, 4 pt gaps). All other statuses look like an entry on its own. An entry whose booking the
   app does not know (its list is still to come) is drawn as one on its own, without a customer.
 - **On a booking's page** (`Scope::Booking`, with `CalendarData::booking`): the Day of the booking's date with a column per studio,
   and above it only the zoom, at the right edge: no date navigation, no mode, no filter, no New entry (the page has one).
   - The booking's own entries look as everywhere; all others stand behind them: every part of their look (fill,
     pattern, outline) is mixed with the panel at 25 % (`BEHIND_OPACITY`), opaque, so no hour line runs through. Their
-    text and status icon are greyed too, so that they do not read as the booking's: black or white, whichever
-    contrasts more, moved toward the fill as far as it keeps 3:1 on the fill and the pattern (`greyed_mark`): at least
+    text and status icon are greyed too, so that they do not read as the booking's: black or white (by APCA, ADR 0021), moved toward the fill as far as it keeps 3:1 on the fill and the pattern (`greyed_mark`): at least
     3:1 on the lower of the two, in every colour and both themes (`Look::behind`). The theme's weak text is no option: it is see-through and
     reaches only about 1.8:1 on the darkest dark mix.
     (The old place of a dragged entry stays see-through at 40 %.) Both kinds come by start then id, so Tab goes down a

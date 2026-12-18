@@ -1,6 +1,6 @@
 # 0012. Studio colours: eight fixed, named colours stored by key
 
-- **Status:** Accepted
+- **Status:** Accepted; amended by [0021](0021-apca-marks.md)
 - Since 2026-12-16 the code calls a booking of this ADR a calendar entry (`CalendarEntry`).
 - Amended 2026-12-18 by [0019](0019-schema-baseline-and-diagram.md): migration 2 is folded into one baseline
   migration; the schema version restarted at 1.
@@ -37,9 +37,9 @@ Read: SQLite cannot alter a CHECK constraint on an existing column; changing it 
     one, but `from_key` and the picker read `ALL`, so a colour missing there can neither be read back nor picked.
   - `oh3-app`: its light and dark value in `studio_colors::fill` and its arm in `studio_colors::name`, and its names
     (de and en) in the `[color]` table of `locales/app.toml`.
-  - The mark (the swatch's check, a calendar block's text): nothing to decide; `contrast_mark` picks black or white,
-    whichever contrasts more, and `the_mark_on_every_fill_reaches_the_contrast_for_small_text` checks the new fill
-    reaches 4.5:1. A fill on which neither does needs another value.
+  - The mark (the swatch's check, a calendar block's text): nothing to decide; `contrast_mark` picks black or white
+    by APCA contrast (ADR 0021), and `the_mark_on_every_fill_reaches_the_contrast_for_small_text` checks the new fill
+    reaches |Lc| 50. A fill on which neither does needs another value.
   - `oh3-storage`: a table-rebuild migration with the longer CHECK, following the rebuild rule in the `MIGRATIONS`
     doc comment (bookings reference `studios` since migration 3): `PRAGMA defer_foreign_keys = ON;` as the first
     statement; `CREATE TABLE studios_copy AS SELECT … FROM studios;`; `DROP TABLE studios;`; `CREATE TABLE studios
@@ -95,3 +95,6 @@ Read: SQLite cannot alter a CHECK constraint on an existing column; changing it 
   Amended 2026-12-17: on a booking's page the entries that are not its own are mixed with the panel at 25 %, and their
   text is that black or white moved toward the fill as far as it keeps 3:1 on the fill and the pattern
   (`block::greyed_mark`), so they recede behind the booking's own; see `docs/features/calendar.md`.
+  Amended 2026-12-18 by [0021](0021-apca-marks.md): `contrast_mark` picks by APCA lightness contrast, not the WCAG 2
+  ratio: white on red, blue, purple, pink and the light teal, black on orange, yellow, green and the dark teal, at
+  least |Lc| 55. The "black everywhere" and the 4.5:1 above are the rule before that.

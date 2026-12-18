@@ -47,7 +47,7 @@ a round adds its items to the topics they belong to.
 - [ ] Text and icons are sharp; every icon renders (Phosphor font), none shows as a box. Sidebar, cards, rows and sheets
       read as iPad-like; the red of Löschen and the bins; the selection in the sidebar.
 - [ ] Studio colours: the eight swatches, the dots (sidebar, lists, titles, chips); red vs pink and teal vs blue told
-      apart; black block text on all eight; a blue dot on the blue sidebar selection is visible.
+      apart; white block text on red, blue, purple, pink and light teal, black on the rest (ADR 0021); a blue dot on the blue sidebar selection is visible.
 - [ ] Calendar: grid and half-hour lines, the now line and its dot, the off-hours shade, the selected range's tint, a
       dragged entry's faded original and time tag, patterned types (faint on yellow), the month view's day numbers and
       chips.

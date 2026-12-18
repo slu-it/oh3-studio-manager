@@ -45,8 +45,8 @@ Where the entries ask for more team members than are working, the calendar marks
     end.
   Both kinds can sit on one block; red is painted after amber, so it lies over it where a side bar meets the top or the
   bottom bar.
-- Each bar is a warning tape: the bar's colour with diagonal stripes in black or white, whichever contrasts more with
-  the bar's colour (`studio_colors::contrast_mark`), so it reads on every studio colour, also where a studio's colour is
+- Each bar is a warning tape: the bar's colour with diagonal stripes in black or white by APCA contrast with
+  the bar's colour (`studio_colors::contrast_mark`, ADR 0021), so it reads on every studio colour, also where a studio's colour is
   close to the bar's. The stripes are 4 pt wide and 8 pt apart, measured along the bar's length (horizontally on the top
   and the bottom bar, vertically on a side bar), at 45°, rising to the right on every bar. They are anchored to the
   block's top left corner, so they keep their place on the block while the grid scrolls or the block is dragged, and each
@@ -57,8 +57,8 @@ Where the entries ask for more team members than are working, the calendar marks
 
   | mark | light | dark | stripes |
   |---|---|---|---|
-  | amber (back-to-back) | #C77700 | #FFB020 | black |
-  | red (overlap) | #C62828 | #FF5A52 | white (light), black (dark) |
+  | amber (back-to-back) | #C77700 | #FFB020 | white (light), black (dark) |
+  | red (overlap) | #C62828 | #FF5A52 | white |
 - Painted after the fill and the pattern and before the text and the status icon. The text never lies on a bar: a part's
   text area (and with it the status icon) keeps 6 pt more from each edge that carries a bar in that part. A top bar
   moves the text 6 pt down, any side bar narrows it by 6 pt on both sides for the whole part (not per span), a bottom bar
