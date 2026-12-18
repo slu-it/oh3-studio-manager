@@ -45,7 +45,8 @@ Read the finished brief against the plan's Decisions: a brief that says somethin
    near 500 lines: name the new file to split into); the input on which only each new guard decides; the
    failing-on-master test for a fix; hostile inputs.
 5. Test targets beyond `verify.sh --changed`; whether the package needs the window-test mutation run (wiring only
-   window tests reach).
+   window tests reach). A package that changes what the window shows where (a panel, a margin, a page's layout) runs
+   `verify.sh --ui` too: the window tests read pixels at fixed places.
 6. Docs to update (a package that replaces an API or command: grep `docs/` for its name and list every hit),
    7. docs to read (with sections), so it skips the index.
 8. Base commit: paste the output of `git rev-parse master`, never type a hash. Its display number (ADR 0006) and its

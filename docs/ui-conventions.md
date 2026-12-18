@@ -31,7 +31,10 @@
   or less before a button hands its id, and the focus, to its neighbour. A control that comes after a part of varying length
   gets an id of its own: `pages::placed_action` in a row that wraps, `UiBuilder::scope_id` for a group, `ui.interact` with an id
   made from the record. (`id_salt` and `push_id` do not help: the count goes into those ids too.) A part that is there or not
-  can count for one id either way: `ui.scope`, or `skip_ahead_auto_ids(1)` without it, as the banner above the page does.
+  can count for one id either way: `ui.scope`, or `skip_ahead_auto_ids(1)` without it, as the banner above the page does
+  and the app on pages without the Overview's side panel (`Panel::show` takes one id of the window's `Ui`). A click that
+  takes the user to a page laid out in another width (a card of that panel) asks `request_discard`, so no frame shows
+  the new page in the old width.
 
 - **Lists that open from a button:** a dropdown (egui's `ComboBox`) closes at a pick. A list that ticks several
   (`widgets/status_filter.rs`, a `ComboBox` with `PopupCloseBehavior::CloseOnClickOutside` and a checkbox per item, ids from
