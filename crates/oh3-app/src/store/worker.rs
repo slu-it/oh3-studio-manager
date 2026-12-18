@@ -87,6 +87,7 @@ impl Worker<'_> {
                 List::Types => self.emit_read(self.db.entry_types(), StoreEvent::EntryTypes),
                 List::Customers => self.emit_read(self.db.customers(), StoreEvent::Customers),
                 List::Bookings => self.emit_read(self.db.bookings(), StoreEvent::Bookings),
+                List::Planning => self.emit_read(self.db.people_working(), StoreEvent::PeopleWorking),
                 List::Entries => {
                     if !self.watch.same_ranges(&Watch::default()) {
                         self.send_entries();
@@ -224,6 +225,7 @@ fn execute(db: &Database, command: StoreCommand) -> Executed {
         StoreCommand::UpdateType(id, fields) => db.update_entry_type(id, &fields),
         StoreCommand::DeleteType(id) => db.delete_entry_type(id),
         StoreCommand::ReorderTypes(order) => db.reorder_entry_types(&order),
+        StoreCommand::SetPeopleWorking(people) => db.set_people_working(people),
         StoreCommand::UpdateEntry(id, entry, today) => db.update_entry(id, &entry, today),
         StoreCommand::DeleteEntry(id) => db.delete_entry(id),
         StoreCommand::LinkEntry(id, booking, today) => db.link_entry(id, booking, today),

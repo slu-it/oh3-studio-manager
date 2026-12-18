@@ -14,7 +14,7 @@ use jiff::Timestamp;
 use jiff::civil::Date;
 use oh3_core::{
     BookingId, BookingSummary, CalendarEntry, Customer, CustomerDetails, CustomerId, EntryId, EntryType, EntryTypeId,
-    NewBooking, NewEntry, Studio, StudioColor, StudioId, StudioName, TimeRange, TypeFields,
+    NewBooking, NewEntry, PeopleWorking, Studio, StudioColor, StudioId, StudioName, TimeRange, TypeFields,
 };
 use oh3_storage::{Database, StorageError, Upcoming};
 
@@ -37,6 +37,12 @@ pub(crate) enum StoreCommand {
     UpdateType(EntryTypeId, TypeFields),
     DeleteType(EntryTypeId),
     ReorderTypes(Vec<EntryTypeId>),
+    /// Stores the number of people working (ADR 0018).
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "the Planning tab that sends it comes with its own package")
+    )]
+    SetPeopleWorking(PeopleWorking),
     // The records to save are boxed (`NewEntry`, `CustomerDetails`, `NewBooking`): inline, the largest of them would
     // set the size of every command, and of the dialogs' enums holding one.
     // Writes that could give a deleted customer something upcoming carry today, the Berlin date, for that rule
@@ -133,6 +139,8 @@ pub(crate) enum StoreEvent {
     Customers(Vec<Customer>),
     /// All bookings that are not archived, with a summary of their entries.
     Bookings(Vec<BookingSummary>),
+    /// The number of people working, as stored.
+    PeopleWorking(PeopleWorking),
     /// The entries meeting either range of that watch, each once, ordered by start then id.
     Entries(Watch, Vec<CalendarEntry>),
     /// The entries of the watched booking, whatever its status. Apart from `Entries`, so that those of a cancelled
@@ -214,7 +222,8 @@ pub(crate) struct Store {
 
 impl Store {
     /// Spawns the worker thread (name "oh3-storage"), which owns `db`. It first sends the current studios, entry types,
-    /// customers and bookings. After every event it calls `notify` (the app passes `request_repaint`).
+    /// customers, bookings and the number of people working. After every event it calls `notify` (the app passes
+    /// `request_repaint`).
     pub(crate) fn start(db: Database, notify: impl Fn() + Send + 'static) -> Store {
         Self::start_with(db, notify, spawn_worker)
     }
@@ -358,5 +367,7 @@ mod customer_entries_tests;
 mod customer_tests;
 #[cfg(test)]
 mod entry_tests;
+#[cfg(test)]
+mod planning_tests;
 #[cfg(test)]
 mod tests;

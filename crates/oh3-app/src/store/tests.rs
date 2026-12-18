@@ -19,8 +19,8 @@ pub(super) fn start(db: Database) -> (Store, Receiver<()>) {
     (store, signals)
 }
 
-/// How many events the worker sends when it starts.
-pub(super) const START: usize = 4;
+/// How many events the worker sends when it starts: one per list.
+pub(super) const START: usize = lists::AT_START.len();
 
 /// Today, for the commands that carry it: the day of most entries of the store's tests.
 pub(super) const TODAY: Date = jiff::civil::date(2026, 3, 30);
@@ -56,7 +56,7 @@ pub(super) fn events(store: &Store, signals: &Receiver<()>, count: usize) -> Vec
 }
 
 #[test]
-fn start_sends_the_studios_types_customers_and_bookings_and_no_entries() {
+fn start_sends_the_studios_types_customers_bookings_and_people_working_and_no_entries() {
     let tmp = tempfile::tempdir().unwrap();
     let db = Database::open_in(tmp.path()).unwrap();
     let studios = vec![
@@ -76,9 +76,10 @@ fn start_sends_the_studios_types_customers_and_bookings_and_no_entries() {
         StoreEvent::EntryTypes(types),
         StoreEvent::Customers(customers),
         StoreEvent::Bookings(bookings),
+        StoreEvent::PeopleWorking(people),
     ] = received.as_slice()
     else {
-        panic!("expected studios, types, customers, bookings, got {received:?}");
+        panic!("expected studios, types, customers, bookings, people working, got {received:?}");
     };
     assert_eq!(sent, &studios);
     let ids: Vec<EntryTypeId> = types.iter().map(|kind| kind.id).collect();
@@ -91,6 +92,7 @@ fn start_sends_the_studios_types_customers_and_bookings_and_no_entries() {
             entries: vec![]
         }]
     );
+    assert_eq!(people.get(), 1);
 }
 
 #[rstest]
@@ -202,6 +204,7 @@ fn a_list_that_cannot_be_read_at_start_is_a_load_failure() {
         StoreEvent::EntryTypes(_),
         StoreEvent::Customers(_),
         StoreEvent::Bookings(_),
+        StoreEvent::PeopleWorking(_),
     ] = received.as_slice()
     else {
         panic!("expected the failure, then the other lists, got {received:?}");
@@ -312,7 +315,7 @@ fn a_command_sent_right_before_dropping_the_store_is_still_executed() {
 fn notify_is_called_once_per_event() {
     let tmp = tempfile::tempdir().unwrap();
     let (store, signals) = start(Database::open_in(tmp.path()).unwrap());
-    // Four events at start, one for a watch, one for a count, four for a failing command (failure, studios, bookings,
+    // The events at start, one for a watch, one for a count, four for a failing command (failure, studios, bookings,
     // entries).
     let mut received = events(&store, &signals, START);
     store.send(StoreCommand::Watch(Watch {
@@ -327,7 +330,7 @@ fn notify_is_called_once_per_event() {
 
     drop(store);
 
-    assert_eq!(received.len(), 10, "{received:?}");
+    assert_eq!(received.len(), START + 6, "{received:?}");
     assert_eq!(signals.try_iter().count(), 0, "notify calls beyond the events");
 }
 

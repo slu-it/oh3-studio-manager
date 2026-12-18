@@ -1,6 +1,6 @@
 //! The table of ADR 0008: the lists each command may have changed.
 
-use super::List::{Bookings, Customers, Entries, Studios, Types};
+use super::List::{Bookings, Customers, Entries, Planning, Studios, Types};
 use super::*;
 use crate::store::booking_tests::new_booking;
 use crate::store::customer_tests::details;
@@ -8,8 +8,8 @@ use crate::store::{CountOf, SaveId, Watch};
 use crate::test_support::{id, name, type_fields, type_id};
 use jiff::Timestamp;
 use jiff::civil::date;
-use oh3_core::TypePattern;
 use oh3_core::{BookingId, BookingStatus, CustomerId, EntryDetails, EntryId, EntryLink, NewEntry, StudioColor};
+use oh3_core::{PeopleWorking, TypePattern};
 use uuid::Uuid;
 
 /// The place of `command`'s kind among [`KINDS`]. Exhaustive: a new command does not compile until it has a number, and
@@ -35,11 +35,12 @@ fn kind(command: &StoreCommand) -> usize {
         StoreCommand::Watch(_) => 16,
         StoreCommand::CountEntries(_) => 17,
         StoreCommand::CheckCustomer(..) => 18,
+        StoreCommand::SetPeopleWorking(_) => 19,
     }
 }
 
 /// How many numbers [`kind`] gives.
-const KINDS: usize = 19;
+const KINDS: usize = 20;
 
 #[test]
 fn every_command_names_the_lists_it_may_have_changed() {
@@ -111,6 +112,7 @@ fn every_command_names_the_lists_it_may_have_changed() {
         (StoreCommand::Watch(Watch::default()), &[]),
         (StoreCommand::CountEntries(CountOf::Studio(id(1))), &[]),
         (StoreCommand::CheckCustomer(customer, today), &[]),
+        (StoreCommand::SetPeopleWorking(PeopleWorking::MAX), &[Planning]),
     ];
 
     for (number, (command, lists)) in table.iter().enumerate() {

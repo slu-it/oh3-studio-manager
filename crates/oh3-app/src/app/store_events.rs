@@ -17,6 +17,7 @@ impl OH3App {
                     self.studios = studios;
                 }
                 StoreEvent::EntryTypes(types) => self.entry_types = types,
+                StoreEvent::PeopleWorking(_) => {}
                 // An answer for earlier ranges (the user navigated on) is stale. One for these ranges counts even if the
                 // booking changed since: the worker sends no second one for that.
                 StoreEvent::Entries(watch, entries) => {

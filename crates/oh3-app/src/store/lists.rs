@@ -12,17 +12,25 @@ pub(super) enum List {
     /// What the watch asks for: the entries of its ranges, if it has any, then those of its booking and of its customer, if
     /// it has them.
     Entries,
+    /// The number of people working.
+    Planning,
 }
 
 /// Lists in the order they are sent.
 pub(super) type Lists = &'static [List];
 
 /// What the worker sends when it starts; nothing is watched yet.
-pub(super) const AT_START: Lists = &[List::Studios, List::Types, List::Customers, List::Bookings];
+pub(super) const AT_START: Lists = &[
+    List::Studios,
+    List::Types,
+    List::Customers,
+    List::Bookings,
+    List::Planning,
+];
 
 /// The lists `command` may have changed, whether it succeeded or not; none for a command that only reads.
 pub(super) fn changes(command: &StoreCommand) -> Lists {
-    use List::{Bookings, Customers, Entries, Studios, Types};
+    use List::{Bookings, Customers, Entries, Planning, Studios, Types};
     match command {
         StoreCommand::Add(..) | StoreCommand::Update(..) | StoreCommand::Reorder(_) => &[Studios],
         // Deletes the studio's entries, which the bookings' summaries name.
@@ -37,6 +45,7 @@ pub(super) fn changes(command: &StoreCommand) -> Lists {
         | StoreCommand::UpdateEntry(..)
         | StoreCommand::DeleteEntry(_)
         | StoreCommand::LinkEntry(..) => &[Bookings, Entries],
+        StoreCommand::SetPeopleWorking(_) => &[Planning],
         StoreCommand::Watch(_) | StoreCommand::CountEntries(_) | StoreCommand::CheckCustomer(..) => &[],
     }
 }

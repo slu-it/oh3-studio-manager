@@ -256,6 +256,7 @@ fn customers_that_cannot_be_read_at_start_are_a_load_failure_in_their_place() {
         StoreEvent::EntryTypes(_),
         StoreEvent::Failed(sent),
         StoreEvent::Bookings(_),
+        StoreEvent::PeopleWorking(_),
     ] = received.as_slice()
     else {
         panic!("expected the failure in place of the customers, got {received:?}");
