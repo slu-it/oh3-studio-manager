@@ -424,7 +424,8 @@ fn ten_thousand_entries_are_marked_where_the_pattern_conflicts() {
 }
 
 /// Entry `n` of the dense pattern: starts every 25 minutes (n * 25 + (n * n) % 40 minutes after midnight of [`DAY`]) and
-/// runs 20 to 100 minutes, so that overlaps, short breaks and both at once come in every mix.
+/// runs 20 to 100 minutes, so that overlaps, short breaks and both at once come in every mix. Every fourth stands alone;
+/// the others belong to bookings of up to three entries in a row (n / 3), so that some of them follow each other.
 fn dense(n: u128) -> Busy {
     let from = i64::try_from(n * 25 + (n * n) % 40).unwrap();
     let length = 20 + i64::try_from((n * 7) % 5).unwrap() * 20;
@@ -435,7 +436,7 @@ fn dense(n: u128) -> Busy {
     Busy {
         id: id(n),
         time: TimeRange::new(start, end).unwrap(),
-        booking: None,
+        booking: (n % 4 != 3).then(|| BookingId(Uuid::from_u128(n / 3))),
     }
 }
 
