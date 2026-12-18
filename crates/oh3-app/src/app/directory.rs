@@ -1,4 +1,4 @@
-//! All customers and bookings the storage worker last sent, found by id.
+//! All customers and bookings the storage worker last sent, found by id, and a booking saved in a sheet before its list comes.
 
 use std::collections::HashMap;
 
@@ -40,23 +40,33 @@ impl Directory {
 
 impl Directory {
     /// Replaces the booking with the id of `booking` by it until the next list comes, with its entries on its day, as storage
-    /// moves them; nothing for one it does not have.
+    /// moves them. One the list lacks (a booking just added) is appended without entries, as the last one: it is found by id
+    /// at once, and the next list replaces it.
     pub(super) fn set_booking(&mut self, booking: Booking) {
         let summary = self
             .booking_at
             .get(&booking.id)
             .and_then(|at| self.bookings.get_mut(*at));
-        if let Some(summary) = summary {
-            // Not onto the day they are on: that would change a time in the hour that happens twice.
-            if summary.booking.day != booking.day {
-                for entry in &mut summary.entries {
-                    // Storage saves no booking whose entries cannot all move.
-                    entry.time = moved_to_day(&entry.time, booking.day).unwrap_or(entry.time);
-                }
+        match summary {
+            None => {
+                self.booking_at.insert(booking.id, self.bookings.len());
+                self.bookings.push(BookingSummary {
+                    booking,
+                    entries: Vec::new(),
+                });
             }
-            summary.booking = booking;
-            self.bookings_generation += 1;
+            Some(summary) => {
+                // Not onto the day they are on: that would change a time in the hour that happens twice.
+                if summary.booking.day != booking.day {
+                    for entry in &mut summary.entries {
+                        // Storage saves no booking whose entries cannot all move.
+                        entry.time = moved_to_day(&entry.time, booking.day).unwrap_or(entry.time);
+                    }
+                }
+                summary.booking = booking;
+            }
         }
+        self.bookings_generation += 1;
     }
 
     /// Gives the booking `id` the status `status` until the next list comes; nothing for one it does not have.
@@ -153,7 +163,8 @@ impl Directory {
             .is_none_or(|booking| booking.status.occupies() || page == Some(booking.id))
     }
 
-    /// All bookings as the worker sent them, cancelled ones included, archived ones not.
+    /// All bookings as the worker sent them, cancelled ones included, archived ones not; a booking just added in a sheet
+    /// comes last, without entries, until the next list.
     pub(crate) fn bookings(&self) -> &[BookingSummary] {
         &self.bookings
     }

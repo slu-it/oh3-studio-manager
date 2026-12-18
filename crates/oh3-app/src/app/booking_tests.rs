@@ -185,6 +185,39 @@ fn a_booking_or_status_shown_before_its_list_is_a_generation_of_its_own_and_so_i
 }
 
 #[test]
+fn a_booking_set_that_the_list_lacks_is_found_by_id_without_entries_until_the_next_list_replaces_it() {
+    use BookingStatus::{Confirmed, Editing};
+    let mut directory = Directory::of(Vec::new(), vec![booking(1, Confirmed)]);
+    let generation = directory.bookings_generation();
+
+    directory.set_booking(booking(2, Editing).booking);
+
+    assert_eq!(directory.booking(booking_id(2)), Some(&booking(2, Editing)));
+    assert_eq!(
+        directory.booking(booking_id(1)),
+        Some(&booking(1, Confirmed)),
+        "the others keep their place"
+    );
+    assert_eq!(directory.bookings(), [booking(1, Confirmed), booking(2, Editing)]);
+    assert_eq!(directory.bookings_generation(), generation + 1);
+
+    let mut with_entry = booking(2, Editing);
+    with_entry.entries.push(oh3_core::BookedEntry {
+        id: EntryId(Uuid::from_u128(1)),
+        studio: id(1),
+        time: TimeRange::new(
+            "2026-03-30T08:00:00Z".parse().unwrap(),
+            "2026-03-30T09:00:00Z".parse().unwrap(),
+        )
+        .unwrap(),
+    });
+    directory.set_bookings(vec![with_entry.clone(), booking(1, Confirmed)]);
+
+    assert_eq!(directory.bookings(), [with_entry.clone(), booking(1, Confirmed)]);
+    assert_eq!(directory.booking(booking_id(2)), Some(&with_entry));
+}
+
+#[test]
 fn set_paid_changes_the_flag_of_a_known_booking_only() {
     let mut directory = Directory::of(Vec::new(), vec![booking(1, BookingStatus::Confirmed)]);
     let generation = directory.bookings_generation();

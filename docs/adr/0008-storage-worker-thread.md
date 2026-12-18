@@ -154,7 +154,7 @@ so sending every list after every command, as the first amendment did, would rea
   for every command that names lists in `changes` and carries no save. A dragged entry goes back to its place then, and
   a new order of studios or entry types to the old one, as no list will come to put them there.
 - The app keeps customers and bookings in a `Directory` (`app/directory.rs`), whose lookups by id are rebuilt only
-  when a list arrives. An edited entry is shown at once in the calendar's entries and in the booking's, and a refused
+  when a list arrives (a booking added in a sheet is put in at once, see below). An edited entry is shown at once in the calendar's entries and in the booking's, and a refused
   edit is put back in each list that still has it.
 - An entry's `link` decides whose entry it is, never which list holds it. An edit that changes the link leaves the entry
   in the lists it was in until the worker answers: one unlinked from the watched booking is still among the booking's,
@@ -169,7 +169,8 @@ so sending every list after every command, as the first amendment did, would rea
   after all, and the next list shows it despite the banner. With the worker gone every one of them fails, before the page is
   drawn.
 - **A booking saved in a sheet** replaces the one in the `Directory` as soon as its save is answered (`Dialogs::saved` returns it),
-  with the entries of its summary moved to its day, as storage moves them. If the list cannot be read after the save, the app would go on with the old
+  with the entries of its summary moved to its day, as storage moves them. A new booking the list lacks is added without
+  entries, as the last one, until the next list replaces it (its page can open at once). If the list cannot be read after the save, the app would go on with the old
   booking, and a status picked then, which sends all its data, would take the edit back.
 - The watched customer (2026-12-17): `Watch.customer` names the customer whose page is open, and every page but the customer's
   clears it (`calendar_shown` sets it from the open page). Their entries and those of their live bookings come in an event of their own,
