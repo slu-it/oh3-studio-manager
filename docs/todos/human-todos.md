@@ -131,6 +131,8 @@ a round adds its items to the topics they belong to.
 - [ ] The unpaid panel: a card ("Bestätigt, Do., 17.12.2026, Anna Weber, Shooting, Überfällig"), the buttons "Offene
       Zahlungen zuklappen" and "Offene Zahlungen aufklappen, 3 offen"; the sidebar row "Übersicht, 3 offen"; the way back
       "Zurück zur Übersicht" on a booking opened from the Overview.
+- [ ] A booking opened from a customer's page: the way back "Zurück zu Anna Weber" (full name, also where the button
+      shows it cut with "…"); after saving a new booking, does VoiceOver tell that the booking's page opened?
 
 - [ ] Staffing: a marked block or chip ends in ", Personalkonflikt"; an entry types row ("Fotoshooting, bindet eine
       Person"); the stepper ("Weniger", "Mehr", "Personen im Dienst: 2"); the checkbox and its (i); the warning box's

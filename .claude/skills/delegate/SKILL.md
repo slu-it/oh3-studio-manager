@@ -39,7 +39,8 @@ timing its tests pin down; a design gap a better brief cannot close; a package t
 ## The brief (the implementer knows nothing else)
 Read the finished brief against the plan's Decisions: a brief that says something else wins unnoticed until the last review.
 1. Goal and acceptance criteria as observable behaviour.
-2. Files and types to touch; anything else needs a stop-and-report.
+2. Files and types to touch; anything else needs a stop-and-report. Every claim about what existing code does (a call
+   order, what a setter does with an unknown id, which keys a page has) is read in that code first, not assumed.
 3. Signatures and behaviour of new API, incl. which thread it runs on. External tools' behaviour as measured.
 4. Tests per behaviour with their level; the function to extract from a widget; existing test files to extend (one
    near 500 lines: name the new file to split into); the input on which only each new guard decides; the
