@@ -16,7 +16,7 @@ Where the entries ask for more team members than are working, the calendar marks
 ## What counts
 - The calendar works the rule out from every entry it has, before any filter: the studios the Overview's filter hides,
   the other studios on a studio's page, and the entries behind the booking's own on a booking's page all count
-  (`calendar::show`, from `CalendarData::entries`).
+  (`grid::show` through `day_blocks::conflicts`, and `calendar::show_month`, from `CalendarData::entries`).
 - A cancelled booking's entries never count, on every page: also on that booking's own page, where they are drawn, they
   neither mark nor are marked (`Directory::shows` with no page). That covers the frames between a status change and the
   worker's next list too.
@@ -52,9 +52,38 @@ Where the entries ask for more team members than are working, the calendar marks
   block the top bar runs under the top 3 pt of the first line (the text sits 2 pt below the block's top); the glyphs'
   room above their letters is mostly empty, so the text is left on top.
 - On a booking's page the entries behind the booking's own have their bars and rims mixed with the panel to 25 %
-  (`BEHIND_OPACITY`), as the rest of their look (`Look::behind`); the booking's own have full marks. The old place of a
-  dragged entry keeps its marks, faded with it (40 %). Live marks while dragging, the month view's chips and the entry
-  sheet come later.
+  (`BEHIND_OPACITY`), as the rest of their look (`Look::behind`); the booking's own have full marks. While an entry is dragged,
+  its old place shows no marks (see Dragging); the month view's chips have a stripe instead (see Month). The entry
+  sheet comes later.
+
+## Dragging
+- While an entry is moved or resized in the Day or Week grid, the conflicts are those the entries would have after the
+  drop: the dragged entry runs at the drag's target (the quarter hours the preview shows, on the target column's day), its
+  stored time does not count. The studio does not matter to the rule.
+  - The preview (the target rectangle) carries the marks of its entry at the target, as a block does. Every other block
+    shows the marks it would then have: one that would conflict gains them, one that would be freed loses them. Their hover
+    text and name follow.
+  - The old place (the faded block) shows no marks while the drag is in progress.
+  - A target on a day before today shows no marks on the preview (`shown_on`); other blocks on today or later keep theirs.
+  - A range selected for a new entry changes nothing: it has no type yet. Neither does a press that has not become a drag,
+    nor a drag that is cancelled (Escape, a second finger): in the frame it ends the marks are those of the stored times.
+- The target is worked out first in each frame, from that frame's pointer, inside the grid's scroll area where the content's
+  origin is known (`day_blocks::aim`), and the conflicts, the blocks and the preview all go by it: the marks never lag a
+  frame behind the preview. In the frame of the drop the marks show the target, in the next the stored time.
+- The sweep runs once a frame, on the list with the dragged entry's time swapped
+  (`staffing_marks::conflicts_moved`; a type that needs nobody, or a cancelled booking, changes nothing). The kept result's
+  key is the list's content, so it is a miss only while the target changes. The grid works the conflicts out itself
+  (`Grid::people`), so during a drag the stored list is not swept as well.
+
+## Month
+- A chip of an entry with a conflict on that day has a 3-pt stripe on its left edge, inside the chip and cut to its rounded
+  corner, with the same 1-pt rim as a block's bars: red if the entry has an overlap span on that day, else amber (a
+  back-to-back mark). Only on days from today on (`shown_on`), and only where that day's part would carry a bar on the Week
+  grid (an entry across midnight that conflicts on the first day only has the stripe on that day's chip).
+- The chip's accessible name ends with ", Personalkonflikt" / ", staffing conflict" like a block's
+  (`staffing_marks::name_conflict`). There is no hover text on a chip: a click opens the sheet, which will explain.
+- The month gets the conflicts as the grid does, from every entry, whichever studio the filter hides
+  (`MonthGrid::staffing`, worked out in `calendar::show_month`).
 
 ## Hover text and name
 - Hovering a block part with bars shows one line per partner: the overlaps first, then the entries it starts too close
@@ -87,12 +116,12 @@ Where the entries ask for more team members than are working, the calendar marks
   changes an entry's time in its list in place (`OH3App::show_entry`), and a booking's page builds its list anew each frame.
 
 ## Code
-- `crates/oh3-app/src/calendar/staffing_marks.rs`: `Staffing` (the conflicts and today, handed to the grid), `conflicts`
-  (the kept result), `of_part`, `shown_on`, `part_marks` and `bars` (pure geometry), `clipped` (a bar cut to the rounded
+- `crates/oh3-app/src/calendar/staffing_marks.rs`: `Staffing` (the conflicts and today, handed to the grid and the month), `conflicts`
+  and `conflicts_moved` (the kept result), `of_part`, `marked`, `stripe`, `shown_on`, `part_marks` and `bars` (pure geometry), `clipped` (a bar cut to the rounded
   block), `Marked::paint`, `hover_text`, `name_conflict`; tests in `calendar/staffing_marks/tests.rs`.
 - `crates/oh3-app/src/staffing_colors.rs`: `ConflictKind`, `fill`, `rim`.
-- Wiring: `CalendarData::people_working` (from `PageContext::calendar_data`), `calendar::show`, `grid::Grid::staffing`,
-  `day_blocks::blocks`, `block::Block::staffing`; `app/calendar_wiring.rs` (`with_breaks`). Strings `calendar.staffing_*`
+- Wiring: `CalendarData::people_working` (from `PageContext::calendar_data`), `calendar::show`, `grid::Grid::people`,
+  `day_blocks::{aim, conflicts, blocks, follow}`, `block::Block::staffing`, `month::MonthGrid::staffing`; `app/calendar_wiring.rs` (`with_breaks`). Strings `calendar.staffing_*`
   in `locales/app.toml`.
-- View tests in `calendar/tests/staffing.rs`, the app's wiring in `calendar/tests/{app,booking_page,entry_sheet}.rs`.
+- View tests in `calendar/tests/{staffing,drag_staffing,month_staffing}.rs`, the app's wiring in `calendar/tests/{app,booking_page,entry_sheet}.rs`.
 - Core: `oh3_core::{busy_entries, conflicts, Conflicts, EntryConflicts, PeopleWorking, BREAK}` (ADR 0018).

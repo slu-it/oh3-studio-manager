@@ -95,6 +95,8 @@ the sheet, the blocks and chips, and the dragging below.
   and the last line is "+N weitere" / "+N more" in the accent colour (`month::fit`; chips not drawn are not buttons).
   In a cell too short for any chip line, "+N weitere" is right-aligned in the number row instead. Where the words do not
   fit the line, "+N" alone is drawn (screen readers still get the whole text).
+  A chip of an entry with a staffing conflict on its day has a 3-pt red or amber stripe on its left edge and ", Personalkonflikt" at the end
+  of its name, from today on ([staffing conflicts](staffing-conflicts.md)).
   A click on a chip reports `OpenEntry`; a click on the cell's free area or on "+N" opens the Day view of that date
   (the day view then scrolls to 09:00 as for any change of date). A studio's page shows only its studio's chips. Pure
   geometry and ordering in `calendar/month.rs`: `row_height`, `cell_rect`, `capacity`, `fit`, `sort_chips`,
@@ -298,6 +300,8 @@ the month picker never becomes one, however far it moves).
 - **Meanwhile** the calendar's shortcuts, the zoom keys and a pinch do nothing. The mouse wheel scrolls, and the preview
   follows the content under the pointer. The grid does not scroll by itself at its edge (`ideas/calendar-extras.md`).
 - **Cursor:** vertical resize over a handle and while resizing, the grabbing hand while moving.
+- **Staffing marks** while dragging: the preview and the other blocks show the marks they would have after the drop, the
+  old place none ([staffing conflicts](staffing-conflicts.md)).
 - **Touch:** a finger that moves within 0.4 s (`drag::TOUCH_HOLD`) swipes: the grid scrolls both ways, also from a block,
   and nothing changes. A finger that rested longer drags as the mouse does, except on an entry that cannot be dragged,
   where it scrolls. A tap is a click, however long. A second finger ends the drag or the swipe, and two never start one.
