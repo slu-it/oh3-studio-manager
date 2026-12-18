@@ -8,8 +8,8 @@
 ## Theme
 - The theme follows the Display setting (System = the OS theme; ADR 0010). Prefer `ui.visuals()` semantic colours.
   Every hard-coded colour has a dark and a light value. Studio colours come from `crates/oh3-app/src/studio_colors.rs`
-  (a light and a dark value each, ADR 0012), chosen by `visuals.dark_mode`. Colours are verified only in the real app,
-  in both themes.
+  (a light and a dark value each, ADR 0012), chosen by `visuals.dark_mode`. The staffing marks' amber and red come from
+  `crates/oh3-app/src/staffing_colors.rs` the same way. Colours are verified only in the real app, in both themes.
 
 ## Touch-ready
 - The app is built for touch as well as mouse (ADR 0009): sizes come from `crates/oh3-app/src/style.rs` (text sizes,

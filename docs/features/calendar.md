@@ -133,7 +133,9 @@ the sheet, the blocks and chips, and the dragging below.
   shrunk by r·(1−1/√2), so a dot is whole and nothing leaves the rounded corners. Only the part of a block the screen
   shows is worked out (`dots_within`; the grid stays anchored at the clip's top left). Entries of unknown studios are not drawn. Each block is its own button: "Shooting,
   10:00–12:00, Studio A, Event" (main text, else "Termin"/"Entry"; the type only when typed); a click reports
-  `OpenEntry`; a focused block gets the selection stroke.
+  `OpenEntry`; a focused block gets the selection stroke. Where entries need more team members than work, from today on,
+  blocks carry amber and red bars, a hover text naming the other entries and ", Personalkonflikt" / ", staffing conflict"
+  at the end of their name ([staffing conflicts](staffing-conflicts.md)).
 - **Of a booking** (blocks and chips; the preview while dragging takes only their `block::Look`): the status of the
   booking as its icon (`booking_status.rs`) in the text's colour: at a block's top right at one and a half times the small text's size,
   so it reads at a glance, with the lines that start beside it (the first two) cut before it; where that would leave one
@@ -172,8 +174,10 @@ the sheet, the blocks and chips, and the dragging below.
     entries that are only in the booking's list.
 - **No studios:** the grid without entries and the hint "Lege zuerst ein Studio an"/"Add a studio first" centred in
   the body (the month too); New entry disabled; no chips.
-- **Watch:** every frame the shown page reports the range of its days; the app watches it (`OH3App::watch`, only a
-  change is sent). The entries of one watched booking arrive apart from these (`Watch.booking`, ADR 0008), so a cancelled
+- **Watch:** every frame the shown page reports the range of its days; the app watches it and 15 minutes before and after
+  it, as it does the entry sheet's day (`with_breaks`: the staffing rule needs an end or a start that close to the days
+  shown, [staffing conflicts](staffing-conflicts.md)); only a change is sent (`OH3App::watch`). The grid and the month
+  draw only their days. The entries of one watched booking arrive apart from these (`Watch.booking`, ADR 0008), so a cancelled
   booking's entries never show in the Overview or on a studio's page. Entries for a new range arrive a frame or more later; the grid is empty meanwhile.
 
 ## Creating, editing and deleting entries
@@ -351,6 +355,9 @@ screen-reader name and are not laid out; axis labels out of view are not painted
 status icon, painting), `crates/oh3-app/src/type_patterns.rs` (the patterns' geometry, colour and names; also for the entry
 types' sheet and list); tests in `calendar/tests.rs`, `calendar/tests/` (grid, blocks, patterns, booking_look, booking_day, booking_page, month, zoom, keys, filter, deleted_customer, app wiring) and
 `calendar/{format,grid,block,month}/tests.rs`; window test `crates/oh3-app/tests/window_calendar.rs`.
+Staffing marks: `staffing_marks.rs` (where a block's bars go, painting them, hover text, the kept conflicts) and
+`crates/oh3-app/src/staffing_colors.rs` (their colours); tests in `calendar/staffing_marks/tests.rs` and
+`calendar/tests/staffing.rs` ([staffing conflicts](staffing-conflicts.md)).
 Dragging: `drag.rs` (pure: `Press`, `Pressed`, `Gesture`, `Drag`, `part_at`, `Drag::target`, `new_time`, `end`),
 `day_blocks.rs` (the blocks, what a press becomes, swipe, preview, drop), `OH3App::reschedule` and `OH3App::show_update`
 (a moved or edited entry shown at once); tests in `calendar/drag/tests.rs` and
