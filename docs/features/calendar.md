@@ -250,7 +250,9 @@ as they opened; changing one of them sends the times of the sheet (ADR 0013). Wh
 the same studio (touching is no overlap; the edited entry never overlaps itself), a warning box lists them
 ("10:00–12:00" and the main text, else "Entry"); it only warns, Save still works. The box shows three lines of
 one row each (long titles are cut) and "+N weitere" for the rest; the footer's height is measured from the last frame,
-so the fields scroll and the buttons stay in the window. For this the app watches the sheet's day as well
+so the fields scroll and the buttons stay in the window. Under it, while the draft's type needs a person and too few people
+work for it, a second box ("Nicht genug Personen im Dienst (N):") lists the entries it has staffing trouble with, in all
+studios; it warns only too ([staffing conflicts](staffing-conflicts.md#entry-sheet)). For this the app watches the sheet's day as well
 (`Watch.sheet_day`, set while the sheet is open and cleared on close; a change of only the sheet's day keeps the
 calendar's entries on screen until the answer comes). Edit has Delete on the left, which opens the entry delete
 confirm (the main text, else the time, and the day, all as the sheet opened; no count line, `docs/safety.md`); confirming sends `DeleteEntry` and
@@ -340,7 +342,7 @@ into view (and the grid, where the page around it scrolls too) below the header 
 ## Code
 Entry sheet: `crates/oh3-app/src/dialogs/entry_sheet.rs` (`EntrySheet`, its `Form`), `dialogs/sheet_frame.rs` (`SheetFrame`:
 the layout with the footer height measured from the last frame, the Enter and Escape guards and the buttons, shared by every
-sheet whose fields scroll), `entry_sheet/logic.rs` (`Outcome`, `outcome`, `end_after_moving_start`, overlaps),
+sheet whose fields scroll), `entry_sheet/logic.rs` (`Outcome`, `outcome`, `end_after_moving_start`, overlaps, `staffing_lines`),
 `entry_sheet/ids.rs` (`Field`, `Ids`), `entry_sheet/booking.rs` (the booking field and its rules), `entry_sheet/fields.rs`
 (the other dropdowns), `dialogs/fields.rs` (text fields, error line,
 warning box), `dialogs/saving.rs` (`SaveState`: the wait for the worker's answer and its status lines); tests in
