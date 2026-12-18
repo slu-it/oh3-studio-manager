@@ -8,7 +8,7 @@ use rust_i18n::t;
 use super::Known;
 use super::buttons::{Choice, Look, button_row_with};
 use super::enter::{enter_pressed, enter_saves};
-use super::fields::warning_box;
+use super::fields::{WARNING_LINES, warning_box};
 use super::saving::SaveState;
 use super::sheet::{PADDING, WIDTH, WINDOW_GAP};
 use crate::style::MIN_TOUCH;
@@ -16,6 +16,10 @@ use crate::widgets::keys::{self, drop_presses};
 
 /// Least height the fields' scroll area keeps in a short window.
 const MIN_FIELDS_HEIGHT: f32 = 3.0 * MIN_TOUCH;
+
+/// The lines each warning box shows while there are two: the rest is counted, so that both boxes, the fields and the
+/// buttons fit the smallest window (800 × 500).
+const WARNINGS_TOGETHER_LINES: usize = 1;
 
 /// A line of the warning box: what is drawn, and what a screen reader says for it (they differ where the line has icons).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -219,8 +223,14 @@ impl SheetFrame {
             ui.ctx().request_repaint();
         }
 
+        // Two boxes together would leave a short window no room for the fields: each shows one line then.
+        let per_box = if warnings.len() > 1 {
+            WARNINGS_TOGETHER_LINES
+        } else {
+            WARNING_LINES
+        };
         for warning in &warnings {
-            warning_box(ui, &warning.title, &warning.lines);
+            warning_box(ui, &warning.title, &warning.lines, per_box);
         }
         self.saving.status(ui, &contents.save_failed());
         let enter = enter_saves(

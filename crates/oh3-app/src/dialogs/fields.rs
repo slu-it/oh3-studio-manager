@@ -130,8 +130,8 @@ pub(super) fn error_line(ui: &mut Ui, error: Option<String>) {
     }
 }
 
-/// The warning box: a warning icon and `title`, then the first lines, one row each, and the count of the rest.
-pub(super) fn warning_box(ui: &mut Ui, title: &str, lines: &[WarningLine]) {
+/// The warning box: a warning icon and `title`, then the first `shown` lines, one row each, and the count of the rest.
+pub(super) fn warning_box(ui: &mut Ui, title: &str, lines: &[WarningLine], shown: usize) {
     let accent = ui.visuals().selection.bg_fill;
     Frame::new()
         .fill(accent.gamma_multiply(0.35))
@@ -146,11 +146,11 @@ pub(super) fn warning_box(ui: &mut Ui, title: &str, lines: &[WarningLine]) {
                 ui.label(RichText::new(WARNING).color(ui.visuals().selection.stroke.color));
                 ui.label(RichText::new(title).strong());
             });
-            for line in lines.iter().take(WARNING_LINES) {
+            for line in lines.iter().take(shown) {
                 let label = ui.add(egui::Label::new(&line.shown).truncate());
                 label.widget_info(|| WidgetInfo::labeled(Role::Label, ui.is_enabled(), &line.spoken));
             }
-            if let Some(more) = lines.len().checked_sub(WARNING_LINES).filter(|more| *more > 0) {
+            if let Some(more) = lines.len().checked_sub(shown).filter(|more| *more > 0) {
                 ui.label(t!("calendar.more", count = more));
             }
         });

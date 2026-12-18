@@ -149,7 +149,7 @@ fn an_entry_of_a_cancelled_booking_overlaps_nothing(#[case] status: BookingStatu
 const STAFFING_TITLE: &str = "Nicht genug Personen im Dienst (1):";
 
 /// A flagged-type entry (the type Event, which needs a person) of studio `studio` from `start` to `end`.
-fn staffed(n: u128, studio: u128, start: &str, end: &str, title: &str) -> CalendarEntry {
+pub(super) fn staffed(n: u128, studio: u128, start: &str, end: &str, title: &str) -> CalendarEntry {
     CalendarEntry {
         kind: Some(type_id(1)),
         ..entry(n, studio, start, end, title)
@@ -157,7 +157,7 @@ fn staffed(n: u128, studio: u128, start: &str, end: &str, title: &str) -> Calend
 }
 
 /// The sheet of a new entry of the type Event in `size`, with one person working and `entries` known.
-fn staffing_sheet(size: egui::Vec2, entries: Vec<CalendarEntry>) -> Harness<'static, Fixture> {
+pub(super) fn staffing_sheet(size: egui::Vec2, entries: Vec<CalendarEntry>) -> Harness<'static, Fixture> {
     let draft = EntryDraft {
         kind: Some(type_id(1)),
         ..new_draft()
@@ -276,25 +276,6 @@ fn saving_still_sends_with_the_staffing_box_shown() {
     crate::test_support::click_button(&mut harness, "Speichern");
 
     assert_eq!(harness.state().sent.len(), 1, "{:?}", harness.state().sent);
-}
-
-/// With three lines in each box the 800 × 500 window is too short: the fields keep their three rows (`layout_tests`), so the
-/// buttons end 11 points below it.
-#[test]
-fn the_buttons_stay_in_a_short_window_with_both_boxes_of_two_long_lines_each() {
-    let entries = (1..=2)
-        .map(|n| staffed(n + 10, 1, "12:00", "13:00", &"x".repeat(100)))
-        .collect();
-    let harness = staffing_sheet(WINDOW, entries);
-
-    let save = harness.get_by_role_and_label(Role::Button, "Speichern").rect();
-    let overlap = harness.get_by_label("Überschneidet sich mit:").rect();
-    let staffing = harness.get_by_label(STAFFING_TITLE).rect();
-
-    let window = egui::Rect::from_min_size(egui::Pos2::ZERO, WINDOW);
-    assert!(window.contains_rect(save), "{save:?} outside {window:?}");
-    assert!(overlap.bottom() <= staffing.top(), "{overlap:?} {staffing:?}");
-    assert!(staffing.bottom() < save.top(), "{staffing:?} above {save:?}");
 }
 
 #[test]

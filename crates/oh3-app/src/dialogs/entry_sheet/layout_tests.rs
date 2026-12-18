@@ -1,6 +1,7 @@
 //! The sheet's sizes: its width, the fields' widths, the area the fields scroll in, and the note's height.
 
 use super::tests::*;
+use super::warning_tests::{staffed, staffing_sheet};
 use crate::style::MIN_TOUCH;
 use egui::accesskit::Role;
 use egui_kittest::Harness;
@@ -263,4 +264,35 @@ fn the_info_icon_is_a_button_with_a_name_and_the_text_of_the_entry_title() {
     let label = rect(&harness, Role::Label, "Titel");
     assert!(icon.rect().left() < label.right() + 12.0 && icon.rect().right() > label.right());
     assert!(icon.rect().bottom() <= rect(&harness, Role::TextInput, "Titel").top());
+}
+
+#[test]
+fn both_warning_boxes_with_six_lines_each_keep_the_buttons_in_the_minimum_window() {
+    let size = egui::vec2(800.0, 500.0);
+    // Six entries of studio A in the flagged type, the same hour as the draft (studio A, type Event): six overlaps and
+    // six staffing partners, each with a title that needs a whole row.
+    let entries = (1..=6)
+        .map(|n| staffed(n + 10, 1, "12:00", "13:00", &"x".repeat(100)))
+        .collect();
+    let harness = staffing_sheet(size, entries);
+
+    let save = rect(&harness, Role::Button, "Speichern");
+
+    assert_eq!(
+        harness.query_all_by_label("+5 weitere").count(),
+        2,
+        "one count in each box"
+    );
+    // The sheet is 25 points too tall for its padding to stay intact (the fields keep their three rows, each box is 96 high
+    // with its one line and its count): the buttons are still in the window.
+    let window = egui::Rect::from_min_size(egui::Pos2::ZERO, size);
+    assert!(window.contains_rect(save), "{save:?} outside {window:?}");
+}
+
+#[test]
+fn a_single_warning_box_keeps_three_lines() {
+    let entries = (1..=6).map(|n| staffed(n + 10, 2, "12:00", "13:00", "T")).collect();
+    let harness = staffing_sheet(egui::vec2(800.0, 1400.0), entries);
+
+    harness.get_by_label("+3 weitere");
 }
