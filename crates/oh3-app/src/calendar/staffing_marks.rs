@@ -439,4 +439,6 @@ pub(crate) fn tape_stripes(bar: Rect, block: Rect) -> Vec<Vec<Pos2>> {
 }
 
 #[cfg(test)]
+mod tape_tests;
+#[cfg(test)]
 mod tests;
