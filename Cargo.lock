@@ -2640,7 +2640,7 @@ dependencies = [
 
 [[package]]
 name = "oh3-app"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "eframe",
  "egui",
@@ -2663,7 +2663,7 @@ dependencies = [
 
 [[package]]
 name = "oh3-core"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "jiff",
  "rstest",
@@ -2672,7 +2672,7 @@ dependencies = [
 
 [[package]]
 name = "oh3-storage"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "dirs",
  "jiff",
