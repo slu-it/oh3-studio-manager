@@ -245,6 +245,23 @@ fn only_entries_of_a_type_that_needs_a_person_keep_one_busy(#[case] kind: Option
         (3, EntryConflicts { ends_too_close: ids(&[1]), ..overlap("11:30", "12:30", &[1, 2]) }),
     ],
 )]
+#[case::an_overlap_from_the_end_of_another(
+    vec![busy(1, "10:00", "12:00"), busy(2, "12:00", "13:00"), busy(3, "12:00", "13:00")],
+    1,
+    vec![
+        (2, EntryConflicts { ends_too_close: ids(&[3]), ..overlap("12:00", "13:00", &[3]) }),
+        (3, EntryConflicts { ends_too_close: ids(&[2]), ..overlap("12:00", "13:00", &[2]) }),
+    ],
+)]
+#[case::a_start_where_an_overlap_ends(
+    vec![busy(1, "10:00", "12:00"), busy(2, "11:00", "12:00"), busy(3, "12:00", "13:00")],
+    1,
+    vec![
+        (1, EntryConflicts { ends_too_close: ids(&[2, 3]), ..overlap("11:00", "12:00", &[2]) }),
+        (2, EntryConflicts { ends_too_close: ids(&[1, 3]), ..overlap("11:00", "12:00", &[1]) }),
+        (3, starts(&[1, 2])),
+    ],
+)]
 #[case::across_midnight(
     vec![
         busy_across(1, (DAY, "23:00"), (DAY, "23:55")),
