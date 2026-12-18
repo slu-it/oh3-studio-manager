@@ -140,7 +140,7 @@ pub fn conflicts(busy: &[Busy], people: PeopleWorking) -> Conflicts {
     let changes = changes(busy, &cuts);
     let mut found: Vec<Found> = vec![Found::default(); busy.len()];
     overlaps(busy, &changes, people, &mut found);
-    back_to_back(&changes, people, &mut found);
+    back_to_back(&changes, &continuations(busy, &cuts), people, &mut found);
     let by_entry = busy
         .iter()
         .zip(found)
@@ -184,6 +184,31 @@ fn cuts(busy: &[Busy]) -> Vec<Option<Timestamp>> {
             let starts = starts.get(&entry.booking?)?;
             let next = starts.get(starts.partition_point(|&start| start < entry.time.end()))?;
             (*next < free_at(entry)).then_some(*next)
+        })
+        .collect()
+}
+
+/// Which entries, by index, continue their booking where its person goes straight on: at the entry's start the booking
+/// has as many breaks cut (`cuts`, by index) as entries starting, or more. Such a start keeps the person who was there
+/// busy and needs no other: it cuts nobody else's break. Where more of a booking's entries start than breaks it cuts,
+/// which of them takes the person on is not known, and all of them count as starts.
+fn continuations(busy: &[Busy], cuts: &[Option<Timestamp>]) -> Vec<bool> {
+    // Per booking and instant: the breaks cut there and the entries starting there.
+    let mut at: HashMap<(BookingId, Timestamp), (usize, usize)> = HashMap::new();
+    for (entry, cut) in busy.iter().zip(cuts) {
+        if let Some(booking) = entry.booking {
+            at.entry((booking, entry.time.start())).or_default().1 += 1;
+            if let Some(cut) = *cut {
+                at.entry((booking, cut)).or_default().0 += 1;
+            }
+        }
+    }
+    busy.iter()
+        .map(|entry| {
+            entry.booking.is_some_and(|booking| {
+                at.get(&(booking, entry.time.start()))
+                    .is_some_and(|&(cut, starting)| cut >= starting)
+            })
         })
         .collect()
 }
@@ -309,8 +334,9 @@ fn answer(busy: &[Busy], changes: &[(Timestamp, Change, usize)], queries: &mut [
 
 /// Marks the back-to-back conflicts: at each instant entries start, if more entries are busy (running, the starting
 /// ones too, or in their break) than `people` work, those in their break end too close to those starting, and those
-/// starting start too close to those in their break.
-fn back_to_back(changes: &[(Timestamp, Change, usize)], people: usize, found: &mut [Found]) {
+/// starting start too close to those in their break. A start that continues its booking (`continues`, by index) keeps
+/// the person who was there: it counts as running but cuts no break and is not marked.
+fn back_to_back(changes: &[(Timestamp, Change, usize)], continues: &[bool], people: usize, found: &mut [Found]) {
     let mut running = 0_usize;
     let mut breaks = BTreeSet::new();
     for group in changes.chunk_by(|a, b| a.0 == b.0) {
@@ -326,16 +352,20 @@ fn back_to_back(changes: &[(Timestamp, Change, usize)], people: usize, found: &m
                 }
             }
         }
-        let starting = &group[..group.partition_point(|&(_, change, _)| change == Change::Start)];
+        if running + breaks.len() <= people {
+            continue;
+        }
+        let starting = group[..group.partition_point(|&(_, change, _)| change == Change::Start)]
+            .iter()
+            .map(|&(_, _, index)| index)
+            .filter(|&index| !continues[index]);
         // Without a start there is nothing to mark; skipping those instants keeps the walk over the breaks within the
         // partners found.
-        if !starting.is_empty() && running + breaks.len() > people {
+        if starting.clone().next().is_some() {
             for &cut in &breaks {
-                found[cut]
-                    .ends_too_close
-                    .extend(starting.iter().map(|&(_, _, index)| index));
+                found[cut].ends_too_close.extend(starting.clone());
             }
-            for &(_, _, index) in starting {
+            for index in starting {
                 found[index].starts_too_close.extend(breaks.iter().copied());
             }
         }
