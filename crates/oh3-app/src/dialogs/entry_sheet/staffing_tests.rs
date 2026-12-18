@@ -369,3 +369,24 @@ fn the_number_of_people_working_decides_when_it_is_too_many(#[case] partners: u1
 
     assert_eq!(world.lines(None, &draft_of(Some(1)), None).len(), count);
 }
+
+/// Eins (11:00 to 12:00, booking 5) and the new draft from 12:00 to 13:00 in booking `booking`: the same booking's needs
+/// no break after Eins, another booking's does.
+#[rstest]
+#[case::the_same_booking(5, 0)]
+#[case::another_booking(6, 1)]
+fn a_draft_right_after_an_entry_of_its_booking_does_not_warn(#[case] booking: u128, #[case] count: usize) {
+    let mut before = staffed(10, 2, ("11:00", "12:00"), "Eins");
+    before.link = EntryLink::Booking(BookingId(uuid::Uuid::from_u128(5)));
+    let mut world = World::new(vec![before]);
+    world.directory.replace_bookings(vec![
+        booked(5, 1, DAY, BookingStatus::Confirmed, "", ""),
+        booked(6, 1, DAY, BookingStatus::Confirmed, "", ""),
+    ]);
+    let draft = EntryDraft {
+        link: EntryLink::Booking(BookingId(uuid::Uuid::from_u128(booking))),
+        ..draft_of(Some(1))
+    };
+
+    assert_eq!(world.lines(None, &draft, None).len(), count);
+}

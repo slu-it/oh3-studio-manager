@@ -105,7 +105,8 @@ fn part_span(entry: &CalendarEntry, day: Date) -> String {
 /// The lines of the staffing warning (ADR 0018): the other entries the draft shares staffing trouble with, overlaps first,
 /// then those whose break it cuts or that cut its own; none when the draft's type needs nobody, the people working are not
 /// known, its time is not valid or its time ends at or before today's midnight. The draft takes the place of `editing` (a new entry has none)
-/// among every studio's entries that keep someone busy, at `kept`, the stored time, instead of its own where there is one.
+/// among every studio's entries that keep someone busy, at `kept`, the stored time, instead of its own where there is one,
+/// with its link's booking: right after an entry of its own booking it needs no break.
 pub(super) fn staffing_lines(
     editing: Option<EntryId>,
     draft: &EntryDraft,
@@ -129,7 +130,10 @@ pub(super) fn staffing_lines(
     let own = Busy {
         id: editing.unwrap_or_else(EntryId::new),
         time,
-        booking: None,
+        booking: match draft.link {
+            EntryLink::Booking(booking) => Some(booking),
+            EntryLink::Standalone(_) => None,
+        },
     };
     let conflicts = draft_conflicts(own, &busy, people);
     partners(&conflicts, known.entries)
