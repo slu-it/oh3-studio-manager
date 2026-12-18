@@ -11,6 +11,7 @@ pub(crate) mod format;
 pub(crate) mod grid;
 mod keys;
 pub(crate) mod month;
+mod staffing_marks;
 mod state;
 mod toolbar;
 mod zoom;
@@ -22,7 +23,8 @@ use std::time::Duration;
 use jiff::Timestamp;
 use jiff::civil::Date;
 use oh3_core::{
-    BookingId, CalendarEntry, CalendarMode, EntryId, EntryLink, EntryType, Quarter, Studio, StudioId, TimeRange,
+    BookingId, CalendarEntry, CalendarMode, EntryId, EntryLink, EntryType, PeopleWorking, Quarter, Studio, StudioId,
+    TimeRange,
 };
 
 use grid::{Geometry, Grid};
@@ -70,6 +72,8 @@ pub(crate) struct CalendarData<'a> {
     /// The booking whose page shows this calendar, as [`Scope::Booking`] says too: its entries are drawn also while it is
     /// cancelled, and only they can be dragged. `None`: no such page.
     pub(crate) booking: Option<BookingId>,
+    /// The number of people working, for the staffing marks (ADR 0018); `None` until the worker has said: no marks.
+    pub(crate) people_working: Option<PeopleWorking>,
 }
 
 impl CalendarData<'_> {
@@ -168,6 +172,13 @@ pub(crate) fn show(
     } else {
         None
     };
+    // From every entry, before the filter: hidden studios, other studios and the entries behind count too (one team).
+    let conflicts = data
+        .people_working
+        .map(|people| staffing_marks::conflicts(ui.ctx(), data, people));
+    let staffing = conflicts
+        .as_deref()
+        .map(|conflicts| staffing_marks::Staffing { conflicts, today });
     let data = filtered.as_ref().unwrap_or(data);
     state.note_shown(scope, booking_day::top_hour(booking, data.directory));
     let screen = ui.available_rect_before_wrap();
@@ -211,6 +222,7 @@ pub(crate) fn show(
                     data,
                     today,
                     now_minutes,
+                    staffing,
                     screen,
                     hint: hint.as_deref(),
                 },

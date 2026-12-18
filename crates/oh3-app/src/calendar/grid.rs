@@ -10,6 +10,7 @@ use oh3_core::{
 };
 
 use super::drag::Press;
+use super::staffing_marks::Staffing;
 use super::{CalendarAction, CalendarData, Scope, day_blocks, format};
 use crate::studio_colors;
 use crate::style::{
@@ -245,6 +246,8 @@ pub(crate) struct Grid<'a> {
     /// Today and the minute of now on the Berlin wall clock: the now line.
     pub(crate) today: Date,
     pub(crate) now_minutes: u16,
+    /// The staffing conflicts of the entries, as of today: `None` while the number of people working is not known.
+    pub(crate) staffing: Option<Staffing<'a>>,
     /// Where the grid's viewport is on the screen: the rest of the page.
     pub(crate) screen: Rect,
     /// What the body says instead of columns' content: there is no studio, or none is selected.

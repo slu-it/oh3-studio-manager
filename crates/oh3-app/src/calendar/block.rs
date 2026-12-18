@@ -12,6 +12,7 @@ use egui::{
 use oh3_core::{BookingStatus, EntryLink, StudioColor, TypePattern};
 use rust_i18n::t;
 
+use super::staffing_marks::{self, Marked};
 use crate::app::directory::Directory;
 use crate::booking_status;
 use crate::names::shown_name;
@@ -41,6 +42,8 @@ pub(crate) struct Block<'a> {
     pub(crate) studio: &'a str,
     /// Whether its entry is being dragged: the block is its old place.
     pub(crate) faded: bool,
+    /// Its staffing marks; `None` without a conflict shown on its day.
+    pub(crate) staffing: Option<Marked>,
 }
 
 /// Draws `block` as a button of its own (`id`), clipped to `ui`'s clip rect: the fill with rounded corners, its type's
@@ -51,17 +54,17 @@ pub(crate) struct Block<'a> {
 pub(crate) fn show(ui: &egui::Ui, id: Id, block: &Block<'_>) -> egui::Response {
     let response = ui.interact(block.rect, id, Sense::click_and_drag());
     response.widget_info(|| {
-        WidgetInfo::labeled(
-            Role::Button,
-            ui.is_enabled(),
-            accessible_label(
-                block.main.as_deref(),
-                &block.time,
-                block.studio,
-                block.kind,
-                block.status,
-            ),
-        )
+        let mut label = accessible_label(
+            block.main.as_deref(),
+            &block.time,
+            block.studio,
+            block.kind,
+            block.status,
+        );
+        if block.staffing.is_some() {
+            staffing_marks::name_conflict(&mut label);
+        }
+        WidgetInfo::labeled(Role::Button, ui.is_enabled(), label)
     });
     if !ui.is_rect_visible(block.rect) {
         return response;
@@ -71,6 +74,9 @@ pub(crate) fn show(ui: &egui::Ui, id: Id, block: &Block<'_>) -> egui::Response {
         painter.multiply_opacity(FADED_OPACITY);
     }
     block.look.paint(&painter, block.rect);
+    if let Some(marked) = &block.staffing {
+        marked.paint(&painter, block.rect, ui.visuals());
+    }
     paint_lines(ui, &painter, block);
     if response.has_focus() {
         painter.rect_stroke(

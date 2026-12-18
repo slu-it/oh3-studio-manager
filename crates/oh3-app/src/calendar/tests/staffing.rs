@@ -1,0 +1,350 @@
+//! The staffing marks on the day and week grid's blocks (ADR 0018): which blocks are marked, their bars, their hover text
+//! and their names.
+
+use super::drag::point;
+use super::*;
+use crate::staffing_colors::{self, ConflictKind};
+use crate::style::{BEHIND_OPACITY, FADED_OPACITY};
+use crate::test_support::{press_and_move, shapes};
+use oh3_core::{BookingId, EntryLink, PeopleWorking};
+use rstest::rstest;
+
+/// Tuesday 15 December 2026, 11:30 in Berlin: Monday is yesterday.
+fn tuesday() -> Timestamp {
+    "2026-12-15T10:30:00Z".parse().unwrap()
+}
+
+const TUESDAY: Date = date(2026, 12, 15);
+
+/// The Week of all studios with `entries`, one person working, and "Event" (type 1) needing one.
+fn staffed(entries: Vec<CalendarEntry>) -> Fixture {
+    let mut fixture = Fixture::new().entries(entries);
+    fixture.types[0].needs_person = true;
+    fixture.people = PeopleWorking::new(1);
+    fixture
+}
+
+/// Entry `n` of the type "Event" in `studio` on `day`.
+fn event(n: u128, studio: u128, day: Date, start: &str, end: &str, title: &str) -> CalendarEntry {
+    entry(n, studio, day, start, end, title, Some(1))
+}
+
+/// Shooting in A from 10:00 to 12:00 and Portrait in B from 11:00 to 13:00 on `day`: they overlap from 11:00 to 12:00.
+fn overlapping(day: Date) -> Vec<CalendarEntry> {
+    vec![
+        event(1, 1, day, "10:00", "12:00", "Shooting"),
+        event(2, 2, day, "11:00", "13:00", "Portrait"),
+    ]
+}
+
+/// The bounds of every convex polygon painted filled with `color`, in the order painted.
+fn polygons(harness: &Harness<'static, Fixture>, color: Color32) -> Vec<Rect> {
+    shapes(harness)
+        .into_iter()
+        .filter_map(|shape| match shape {
+            egui::Shape::Path(path) if path.fill == color => Some(Rect::from_points(&path.points)),
+            _ => None,
+        })
+        .collect()
+}
+
+fn dark(harness: &Harness<'static, Fixture>) -> bool {
+    harness.ctx.global_style().visuals.dark_mode
+}
+
+fn amber(harness: &Harness<'static, Fixture>) -> Color32 {
+    staffing_colors::fill(ConflictKind::BackToBack, dark(harness))
+}
+
+fn red(harness: &Harness<'static, Fixture>) -> Color32 {
+    staffing_colors::fill(ConflictKind::Overlap, dark(harness))
+}
+
+/// Whether the button `name` (without the suffix) is there with ", Personalkonflikt" at its end, or without it.
+fn marked(harness: &Harness<'static, Fixture>, name: &str) -> bool {
+    let with = harness.query_all_by_label(&format!("{name}, Personalkonflikt")).count();
+    let without = harness.query_all_by_label(name).count();
+    assert_eq!(with + without, 1, "{name}: {with} marked, {without} not");
+    with == 1
+}
+
+#[test]
+fn both_entries_of_an_overlap_say_so_at_the_end_of_their_names_and_an_entry_needing_nobody_does_not() {
+    let mut entries = overlapping(TODAY);
+    entries.push(entry(3, 2, TODAY, "10:00", "11:00", "Frei", Some(2)));
+
+    let harness = staffed(entries).harness("de");
+
+    assert!(marked(&harness, "Shooting, 10:00–12:00, A, Event"));
+    assert!(marked(&harness, "Portrait, 11:00–13:00, B, Event"));
+    assert!(!marked(&harness, "Frei, 10:00–11:00, B, Blockiert"));
+}
+
+#[test]
+fn the_name_says_staffing_conflict_in_english() {
+    let harness = staffed(overlapping(TODAY)).harness("en");
+
+    harness.get_by_label("Shooting, 10:00–12:00, A, Event, staffing conflict");
+}
+
+#[test]
+fn until_the_number_of_people_working_is_known_nothing_is_marked() {
+    let mut fixture = staffed(overlapping(TODAY));
+    fixture.people = None;
+
+    let harness = fixture.harness("de");
+
+    assert!(!marked(&harness, "Shooting, 10:00–12:00, A, Event"));
+    assert_eq!(polygons(&harness, red(&harness)), []);
+}
+
+#[test]
+fn yesterdays_blocks_are_not_marked_while_todays_hours_that_are_past_are() {
+    let mut entries = overlapping(TODAY);
+    entries.extend([
+        event(3, 1, TUESDAY, "09:00", "10:00", "Früh"),
+        event(4, 2, TUESDAY, "09:30", "10:30", "Später"),
+    ]);
+    let mut fixture = staffed(entries);
+    fixture.now = tuesday();
+
+    let harness = fixture.harness("de");
+
+    assert!(!marked(&harness, "Shooting, 10:00–12:00, A, Event"));
+    assert!(!marked(&harness, "Portrait, 11:00–13:00, B, Event"));
+    assert!(marked(&harness, "Früh, 09:00–10:00, A, Event"));
+    assert!(marked(&harness, "Später, 09:30–10:30, B, Event"));
+    let tuesday = rect_of(&harness, Role::Label, "Di 15.12.").x_range();
+    let bars = polygons(&harness, red(&harness));
+    assert_eq!(bars.len(), 4, "{bars:?}");
+    assert!(bars.iter().all(|bar| tuesday.contains(bar.center().x)), "{bars:?}");
+}
+
+#[test]
+fn an_entry_across_midnight_is_marked_only_on_todays_part() {
+    let entries = vec![
+        entry_between(1, 1, (TODAY, "23:00"), (TUESDAY, "01:00"), "Nacht", Some(1)),
+        entry_between(2, 2, (TODAY, "23:00"), (TUESDAY, "01:00"), "Auch", Some(1)),
+    ];
+    let mut fixture = staffed(entries).span(24.0);
+    fixture.now = tuesday();
+
+    let harness = fixture.harness("de");
+
+    assert!(!marked(&harness, "Nacht, 23:00–24:00, A, Event"));
+    assert!(marked(&harness, "Nacht, 00:00–01:00, A, Event"));
+    let tuesday = rect_of(&harness, Role::Label, "Di 15.12.").x_range();
+    let bars = polygons(&harness, red(&harness));
+    assert_eq!(bars.len(), 4, "{bars:?}");
+    assert!(bars.iter().all(|bar| tuesday.contains(bar.center().x)), "{bars:?}");
+}
+
+#[test]
+fn a_studio_page_marks_an_entry_that_overlaps_another_studios() {
+    let harness = staffed(overlapping(TODAY)).scope(Scope::Studio(id(1))).harness("de");
+
+    assert!(marked(&harness, "Shooting, 10:00–12:00, A, Event"));
+}
+
+#[test]
+fn the_overview_marks_an_entry_whose_partners_studio_the_filter_hides() {
+    let mut harness = staffed(overlapping(TODAY)).harness("de");
+
+    harness.get_by_role_and_label(Role::CheckBox, "B").click();
+    harness.run();
+
+    assert_eq!(
+        harness.query_all_by_label_contains("Portrait").count(),
+        0,
+        "B is hidden"
+    );
+    assert!(marked(&harness, "Shooting, 10:00–12:00, A, Event"));
+}
+
+#[test]
+fn on_a_bookings_page_the_entry_behind_is_marked_with_bars_mixed_with_the_panel() {
+    let mut entries = overlapping(TODAY);
+    entries[0].link = EntryLink::Booking(BookingId(uuid::Uuid::from_u128(5)));
+    let mut fixture = staffed(entries).of_booking(5);
+    fixture.directory = Directory::of(
+        vec![crate::test_support::customer(1, "Anna", "", "")],
+        vec![crate::test_support::booking(5, 1, TODAY)],
+    );
+
+    let harness = fixture.harness("de");
+
+    assert!(marked(&harness, "Portrait, 11:00–13:00, B, Event"));
+    let panel = harness.ctx.global_style().visuals.panel_fill;
+    let behind = panel.lerp_to_gamma(red(&harness), BEHIND_OPACITY);
+    let own = rect_of(
+        &harness,
+        Role::Button,
+        "Shooting, 10:00–12:00, A, Event, Buchung bestätigt, Personalkonflikt",
+    );
+    let other = rect_of(
+        &harness,
+        Role::Button,
+        "Portrait, 11:00–13:00, B, Event, Personalkonflikt",
+    );
+    let in_block = |bars: Vec<Rect>, block: Rect| bars.len() == 2 && bars.iter().all(|bar| block.contains_rect(*bar));
+    assert!(
+        in_block(polygons(&harness, red(&harness)), own),
+        "the booking's own: full red"
+    );
+    assert!(in_block(polygons(&harness, behind), other), "the one behind: mixed");
+}
+
+#[test]
+fn a_block_has_its_bars_inside_its_edges_each_with_a_rim_painted_before_its_text() {
+    // Shooting starts in Pause's break while Portrait runs: it starts too close and overlaps.
+    let entries = vec![
+        event(1, 1, TODAY, "10:00", "12:00", "Shooting"),
+        event(2, 2, TODAY, "11:00", "13:00", "Portrait"),
+        event(3, 2, TODAY, "09:00", "10:00", "Pause"),
+    ];
+    let harness = staffed(entries).span(24.0).harness("de");
+    let block = rect_of(
+        &harness,
+        Role::Button,
+        "Shooting, 10:00–12:00, A, Event, Personalkonflikt",
+    );
+
+    let ambers = polygons(&harness, amber(&harness));
+    let reds = polygons(&harness, red(&harness));
+
+    let top = Rect::from_min_max(block.min, pos2(block.right(), block.top() + 4.0));
+    assert!(ambers.contains(&top), "{ambers:?} has no {top:?}");
+    let left = reds
+        .iter()
+        .find(|bar| (bar.left() - block.left()).abs() < 0.01)
+        .expect("a red bar at the left edge");
+    assert_eq!((left.width(), left.bottom()), (4.0, block.bottom()), "{left:?}");
+    // From the 11:00 line, where Portrait starts and the overlap with it.
+    let eleven = point(&harness, "Mo 14.12.", "11:00").y;
+    assert!(
+        (left.top() - eleven).abs() < 0.01,
+        "{left:?} starts off the 11:00 line at {eleven}"
+    );
+    let rim = staffing_colors::rim(ConflictKind::BackToBack, dark(&harness));
+    let rims = polygons(&harness, rim);
+    let rimmed = Rect::from_min_max(block.min, pos2(block.right(), block.top() + 5.0));
+    assert!(rims.contains(&rimmed), "{rims:?} has no {rimmed:?}");
+    let order = |found: &dyn Fn(&egui::Shape) -> bool| shapes(&harness).iter().position(found).unwrap();
+    let bar = order(&|shape| matches!(shape, egui::Shape::Path(path) if path.fill == amber(&harness)));
+    let text = order(&|shape| matches!(shape, egui::Shape::Text(text) if text.galley.text() == "Shooting"));
+    assert!(bar < text, "bar at {bar}, text at {text}");
+}
+
+#[test]
+fn the_old_place_of_a_dragged_entry_keeps_its_bars_faded() {
+    let mut harness = staffed(overlapping(TODAY)).harness("de");
+    let block = rect_of(
+        &harness,
+        Role::Button,
+        "Shooting, 10:00–12:00, A, Event, Personalkonflikt",
+    );
+    let (from, to) = (block.center(), point(&harness, "Mo 14.12.", "16:00"));
+
+    press_and_move(&mut harness, from, to);
+
+    let faded = red(&harness).gamma_multiply(FADED_OPACITY);
+    let block = rect_of(
+        &harness,
+        Role::Button,
+        "Shooting, 10:00–12:00, A, Event, Personalkonflikt",
+    );
+    let bars = polygons(&harness, faded);
+    assert!(
+        bars.len() == 2 && bars.iter().all(|bar| block.contains_rect(*bar)),
+        "{bars:?} in {block:?}"
+    );
+}
+
+#[test]
+fn hovering_a_marked_block_names_its_partners_overlaps_first_and_then_how_many_more() {
+    // X overlaps O1 and O2, starts in P's break and ends where Q starts.
+    let entries = vec![
+        event(1, 1, TODAY, "10:00", "12:00", "X"),
+        event(2, 2, TODAY, "11:00", "11:30", "O2"),
+        event(3, 2, TODAY, "10:00", "10:30", "O1"),
+        event(4, 2, TODAY, "09:00", "10:00", "P"),
+        event(5, 2, TODAY, "12:00", "13:00", "Q"),
+    ];
+    let mut harness = staffed(entries).span(24.0).harness("de");
+    let block = rect_of(&harness, Role::Button, "X, 10:00–12:00, A, Event, Personalkonflikt");
+
+    harness.hover_at(block.center());
+    harness.run_steps(8); // a tooltip waits until the pointer rests
+
+    let text = [
+        "Überschneidung mit „O1“ (B, 10:00–10:30)",
+        "Überschneidung mit „O2“ (B, 11:00–11:30)",
+        "Keine 15 Minuten Pause nach „P“ (B, bis 10:00)",
+        "+1 weitere",
+    ]
+    .join("\n");
+    assert_eq!(painted(&harness, &text).len(), 1, "no tooltip {text:?}");
+}
+
+#[rstest]
+#[case::the_partner_moves_away(|fixture: &mut Fixture| {
+    fixture.entries[1] = event(2, 2, TODAY, "14:00", "15:00", "Portrait");
+})]
+#[case::a_second_person_works(|fixture: &mut Fixture| fixture.people = PeopleWorking::new(2))]
+fn the_marks_follow_the_entries_and_the_number_of_people(#[case] change: fn(&mut Fixture)) {
+    let mut harness = staffed(overlapping(TODAY)).harness("de");
+    assert!(marked(&harness, "Shooting, 10:00–12:00, A, Event"), "setup");
+
+    change(harness.state_mut());
+    harness.run();
+
+    assert!(!marked(&harness, "Shooting, 10:00–12:00, A, Event"));
+}
+
+#[test]
+fn a_cancelled_bookings_entries_neither_mark_nor_are_marked_on_its_own_page() {
+    let booking = |n: u128| EntryLink::Booking(BookingId(uuid::Uuid::from_u128(n)));
+    let mut entries = vec![
+        event(1, 1, TODAY, "10:00", "12:00", "Shooting"),
+        event(2, 2, TODAY, "12:00", "13:00", "Portrait"),
+    ];
+    entries[0].link = booking(5);
+    entries[1].link = booking(6);
+    let mut fixture = staffed(entries).of_booking(5);
+    fixture.directory = Directory::of(
+        vec![crate::test_support::customer(1, "Anna", "", "")],
+        vec![
+            crate::test_support::booked(5, 1, TODAY, oh3_core::BookingStatus::Cancelled, "", ""),
+            crate::test_support::booked(6, 1, TODAY, oh3_core::BookingStatus::Confirmed, "", ""),
+        ],
+    );
+
+    let harness = fixture.harness("de");
+
+    assert!(!marked(&harness, "Shooting, 10:00–12:00, A, Event, Buchung storniert"));
+    assert!(!marked(&harness, "Portrait, 12:00–13:00, B, Event, Buchung bestätigt"));
+    assert_eq!(polygons(&harness, amber(&harness)), []);
+}
+
+#[test]
+fn todays_part_without_bars_has_no_conflict_in_its_name_and_no_hover_text() {
+    // Lang overlaps Kurz yesterday only; its part today holds no bar.
+    let entries = vec![
+        entry_between(1, 1, (TODAY, "20:00"), (TUESDAY, "01:00"), "Lang", Some(1)),
+        event(2, 2, TODAY, "21:00", "22:00", "Kurz"),
+    ];
+    let mut fixture = staffed(entries).span(24.0);
+    fixture.now = tuesday();
+    let mut harness = fixture.harness("de");
+    assert!(!marked(&harness, "Lang, 00:00–01:00, A, Event"));
+
+    let today = rect_of(&harness, Role::Button, "Lang, 00:00–01:00, A, Event");
+    harness.hover_at(today.center());
+    harness.run_steps(8); // a tooltip waits until the pointer rests
+
+    let tooltips = shapes(&harness)
+        .into_iter()
+        .filter(|shape| matches!(shape, egui::Shape::Text(text) if text.galley.text().starts_with("Überschneidung")))
+        .count();
+    assert_eq!(tooltips, 0);
+}

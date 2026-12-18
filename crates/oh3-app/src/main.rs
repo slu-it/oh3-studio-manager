@@ -11,6 +11,7 @@ mod names;
 mod pages;
 mod settings;
 mod sidebar;
+mod staffing_colors;
 mod startup;
 mod store;
 mod studio_colors;

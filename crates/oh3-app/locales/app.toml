@@ -387,6 +387,12 @@ more = { de = "+%{count} weitere", en = "+%{count} more" }
 # A block's accessible name: main text, time, studio and, for a typed entry, the type.
 block = { de = "%{text}, %{time}, %{studio}", en = "%{text}, %{time}, %{studio}" }
 block_typed = { de = "%{text}, %{time}, %{studio}, %{kind}", en = "%{text}, %{time}, %{studio}, %{kind}" }
+# The end of a block's accessible name when its entry has a staffing conflict (ADR 0018).
+staffing_conflict = { de = "Personalkonflikt", en = "staffing conflict" }
+# A block's hover text, one line per partner: it overlaps it, it starts in its break, it ends where the partner's break is cut.
+staffing_overlap = { de = "Überschneidung mit „%{text}“ (%{studio}, %{start}–%{end})", en = "Overlaps \"%{text}\" (%{studio}, %{start}–%{end})" }
+staffing_after = { de = "Keine 15 Minuten Pause nach „%{text}“ (%{studio}, bis %{end})", en = "No 15-minute break after \"%{text}\" (%{studio}, until %{end})" }
+staffing_before = { de = "Keine 15 Minuten Pause vor „%{text}“ (%{studio}, ab %{start})", en = "No 15-minute break before \"%{text}\" (%{studio}, from %{start})" }
 
 [calendar.weekday]
 mon = { de = "Montag", en = "Monday" }

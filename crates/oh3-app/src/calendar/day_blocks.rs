@@ -2,11 +2,12 @@
 //! moves or resizes an entry.
 
 use egui::{Color32, CursorIcon, Pos2, Rect, Response, TextStyle, WidgetText, style::ScrollAnimation, vec2};
-use oh3_core::{BookingStatus, CalendarEntry, EntryId, EntryType, Studio, TypePattern, lanes};
+use oh3_core::{BookingStatus, CalendarEntry, EntryId, EntryType, Studio, TypePattern, day_range, lanes};
 
 use super::block::{self, Block, Look, TEXT_PADDING};
 use super::drag::{self, Drag, End, Gesture, Part, Press, Pressed, Target};
 use super::grid::{Grid, column_entries};
+use super::staffing_marks::{self, Marked};
 use super::{CalendarAction, CalendarData, format};
 use crate::studio_colors::{self, contrast_mark};
 use crate::style::{BLOCK_CORNER, CALENDAR_HEADER_HEIGHT, TIME_AXIS_WIDTH, selection_fill};
@@ -34,6 +35,7 @@ pub(super) fn blocks(
     let mut out = Blocks::default();
     for (index, column) in grid.columns.iter().enumerate() {
         let column_rect = grid.geometry.column_rect(index);
+        let day = day_range(column.date);
         let items = column_entries(*column, grid.data);
         let keyed: Vec<(usize, u16, u16)> = items
             .iter()
@@ -47,9 +49,12 @@ pub(super) fn blocks(
             };
             let rect = grid
                 .geometry
-                .block_rect(column_rect, start, end, placement.lane, placement.lanes);
+                .block_rect(column_rect, start, end, placement.lane, placement.lanes)
+                .translate(origin.to_vec2());
+            let conflicts = staffing_marks::of_part(grid.staffing, entry.id, column.date);
+            let y_at = |minutes: u16| origin.y + grid.geometry.y_at(f32::from(minutes));
             let block = Block {
-                rect: rect.translate(origin.to_vec2()),
+                rect,
                 look: look(ui, grid.data, entry, studio, kind),
                 status: status(grid.data, entry),
                 kind: kind.map(|kind| kind.name.as_str()),
@@ -57,9 +62,25 @@ pub(super) fn blocks(
                 time: format::time_span(start, end),
                 studio: studio.name.as_str(),
                 faded: drag.is_some_and(|drag| drag.entry() == Some(entry.id)),
+                // A part without bars says nothing of the conflict: it lies on another part's day.
+                staffing: conflicts
+                    .map(|conflicts| Marked {
+                        bars: staffing_marks::bars(
+                            rect,
+                            &staffing_marks::part_marks(conflicts, &entry.time, &day),
+                            y_at,
+                        ),
+                        behind: !grid.data.is_own(entry),
+                    })
+                    .filter(|marked| !marked.bars.is_empty()),
             };
             let id = ui.scope_id().with(("calendar block", entry.id, column.date));
-            let response = block::show(ui, id, &block);
+            let mut response = block::show(ui, id, &block);
+            if let Some(conflicts) = conflicts.filter(|_| block.staffing.is_some()) {
+                response = response.on_hover_ui(|ui| {
+                    ui.label(staffing_marks::hover_text(conflicts, column.date, grid.data));
+                });
+            }
             keep_block_in_view(ui, &response);
             out.focused |= response.gained_focus();
             if response.clicked() {

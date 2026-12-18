@@ -27,6 +27,7 @@ mod pages;
 mod patterns;
 mod resize;
 mod slots;
+mod staffing;
 mod toolbar_row;
 mod zoom;
 
@@ -63,6 +64,8 @@ pub(super) struct Fixture {
     pub(super) directory: Directory,
     /// The booking whose page the calendar is on.
     pub(super) booking: Option<oh3_core::BookingId>,
+    /// The number of people working: `None` as long as the worker has not said.
+    pub(super) people: Option<oh3_core::PeopleWorking>,
     pub(super) now: Timestamp,
     /// Whether the shortcuts are enabled: no dialog is open.
     pub(super) shortcuts: bool,
@@ -89,6 +92,7 @@ impl Fixture {
             entries: Vec::new(),
             directory: Directory::default(),
             booking: None,
+            people: None,
             now: now(),
             shortcuts: true,
             field: None,
@@ -186,6 +190,7 @@ impl Fixture {
                         directory: &fixture.directory,
                         hidden: None,
                         booking: fixture.booking,
+                        people_working: fixture.people,
                     };
                     if let Some(text) = &mut fixture.field {
                         ui.add(egui::TextEdit::singleline(text).hint_text("Notiz"));
