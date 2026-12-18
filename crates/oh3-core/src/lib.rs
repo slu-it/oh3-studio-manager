@@ -13,6 +13,7 @@ mod navigation;
 mod settings;
 mod studio;
 mod text;
+mod unpaid;
 mod upcoming;
 
 pub use booking::{
@@ -34,4 +35,5 @@ pub use navigation::{ConfigTab, Navigation, Page, Section};
 pub use settings::{LanguageChoice, ThemeChoice};
 pub use studio::{MAX_NAME_CHARS, NameError, Studio, StudioColor, StudioId, StudioName, moved};
 pub use text::{FieldError, matches, sort_key};
-pub use upcoming::{booking_upcoming_for, entry_upcoming_for, is_upcoming, refused_for_deleted};
+pub use unpaid::unpaid;
+pub use upcoming::{booking_upcoming_for, entry_upcoming_for, is_overdue, is_upcoming, refused_for_deleted};

@@ -11,6 +11,11 @@ pub fn is_upcoming(day: Date, today: Date) -> bool {
     day >= today
 }
 
+/// Whether `day` is past: before `today`. The complement of [`is_upcoming`].
+pub fn is_overdue(day: Date, today: Date) -> bool {
+    day < today
+}
+
 /// The customer who has a booking of `customer` on `day` with `status` still to come: `customer`, unless it is cancelled
 /// or its day is over.
 pub fn booking_upcoming_for(customer: CustomerId, status: BookingStatus, day: Date, today: Date) -> Option<CustomerId> {

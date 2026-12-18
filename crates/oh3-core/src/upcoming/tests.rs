@@ -22,6 +22,14 @@ fn bookings_are_upcoming_from_today_on(#[case] day: Date, #[case] upcoming: bool
 }
 
 #[rstest]
+#[case::yesterday(YESTERDAY, true)]
+#[case::today(TODAY, false)]
+#[case::tomorrow(date(2026, 6, 2), false)]
+fn bookings_are_overdue_before_today(#[case] day: Date, #[case] overdue: bool) {
+    assert_eq!(is_overdue(day, TODAY), overdue);
+}
+
+#[rstest]
 #[case::today(BookingStatus::Confirmed, TODAY, Some(ANNA))]
 #[case::requested(BookingStatus::Requested, TODAY, Some(ANNA))]
 #[case::done(BookingStatus::Done, TODAY, Some(ANNA))]
