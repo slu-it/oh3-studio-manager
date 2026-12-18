@@ -180,11 +180,16 @@ sheet (`dialogs/entry_sheet.rs`, a modal like the studio sheet):
   column's studio (the page's studio on a studio page). A block is on top of the slot, so a click on a block edits it.
 - **A click on a block or a month chip** (`OpenEntry`): the edit sheet of that entry.
 
-The sheet has: Studio and Type dropdowns (type "none" allowed; studio with its colour dot) side by side, or under each other
+The sheet has: the Title first, with an info icon by its label ("Optional. Without a title, the entry shows its booking's
+title, else the customer's name.", see `docs/ui-conventions.md`; Tab goes icon, Title, Studio) and the focus on open; its
+placeholder, while it is empty, is what the calendar shows for the entry without a title (`calendar/block.rs::main_text`),
+from the draft as it is in that frame: in a booking, the booking's title, else its customer's name; standalone, the
+customer's name, marked "(gelöscht)" if they were deleted; without a customer, none. A booking or customer just added from
+the sheet counts, and a pick shows in the placeholder in the frame of the click. Then Studio and Type dropdowns (type "none" allowed; studio with its colour dot) side by side, or under each other
 in a sheet less than 360 pt wide, the date (a button showing the
 day, named "Datum, Montag, 14. Dezember 2026" for screen readers, that opens the month picker, `widgets/month_picker.rs`, the same widget the toolbar's range label opens to go to a
 date), Start and End dropdowns (every quarter hour; End up to 24:00; moving Start moves End along, keeping the
-duration, capped at 24:00), the Booking, the Customer (only while the entry is in no booking), Title and a Note of four to eight rows. The customer is chosen with the customer
+duration, capped at 24:00), the Booking, the Customer (only while the entry is in no booking) and a Note of four to eight rows. The customer is chosen with the customer
 picker (`customers.md`), "Kein Kunde"/"No customer" allowed; another customer is a change like any other. A deleted customer
 stays with the entry, marked "(gelöscht)"/"(deleted)", until another one is picked. But they get no upcoming entry that was not
 upcoming for them before (ADR 0014): a past entry moved to today or later, one taken out of a cancelled booking, one put into an
