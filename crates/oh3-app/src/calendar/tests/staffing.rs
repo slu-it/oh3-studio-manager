@@ -291,19 +291,37 @@ fn hovering_a_marked_block_names_its_partners_overlaps_first_and_then_how_many_m
     assert_eq!(painted(&harness, &text).len(), 1, "no tooltip {text:?}");
 }
 
+/// The directory with the customer of booking 5 and that booking in `status`.
+fn directory_with_booking(status: oh3_core::BookingStatus) -> Directory {
+    Directory::of(
+        vec![crate::test_support::customer(1, "Anna", "", "")],
+        vec![crate::test_support::booked(5, 1, TODAY, status, "", "")],
+    )
+}
+
 #[rstest]
 #[case::the_partner_moves_away(|fixture: &mut Fixture| {
     fixture.entries[1] = event(2, 2, TODAY, "14:00", "15:00", "Portrait");
 })]
 #[case::a_second_person_works(|fixture: &mut Fixture| fixture.people = PeopleWorking::new(2))]
-fn the_marks_follow_the_entries_and_the_number_of_people(#[case] change: fn(&mut Fixture)) {
-    let mut harness = staffed(overlapping(TODAY)).harness("de");
-    assert!(marked(&harness, "Shooting, 10:00–12:00, A, Event"), "setup");
+#[case::the_type_needs_nobody_any_more(|fixture: &mut Fixture| fixture.types[0].needs_person = false)]
+#[case::the_booking_of_an_entry_is_cancelled(|fixture: &mut Fixture| {
+    fixture.directory = directory_with_booking(oh3_core::BookingStatus::Cancelled);
+})]
+fn the_marks_follow_what_they_are_worked_out_from(#[case] change: fn(&mut Fixture)) {
+    let mut entries = overlapping(TODAY);
+    entries[0].link = EntryLink::Booking(BookingId(uuid::Uuid::from_u128(5)));
+    let mut fixture = staffed(entries);
+    fixture.directory = directory_with_booking(oh3_core::BookingStatus::Confirmed);
+    let mut harness = fixture.harness("de");
+    let marked_blocks =
+        |harness: &Harness<'static, Fixture>| harness.query_all_by_label_contains("Personalkonflikt").count();
+    assert_eq!(marked_blocks(&harness), 2, "setup");
 
     change(harness.state_mut());
     harness.run();
 
-    assert!(!marked(&harness, "Shooting, 10:00–12:00, A, Event"));
+    assert_eq!(marked_blocks(&harness), 0);
 }
 
 #[test]
