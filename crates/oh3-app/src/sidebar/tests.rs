@@ -74,13 +74,25 @@ fn the_open_pages_row_is_highlighted_or_its_section_while_collapsed(
 #[rstest]
 #[case::from_the_overview(Page::Overview, Row::Overview)]
 #[case::from_the_table(Page::Bookings, Row::Bookings)]
-#[case::from_a_customer(Page::Customers, Row::Bookings)]
+#[case::from_the_customers(Page::Customers, Row::Bookings)]
+#[case::from_a_customer(Page::Customer(customer_id(4)), Row::Customers)]
 fn a_bookings_page_highlights_the_row_of_its_way_back(#[case] from: Page, #[case] row: Row) {
     let mut nav = Navigation::default();
     nav.go(from);
     nav.go(Page::Booking(booking_id(3)));
 
     assert_eq!(highlighted(&nav), row);
+}
+
+#[test]
+fn a_bookings_page_whose_customer_origin_is_gone_highlights_the_customers() {
+    let mut nav = Navigation::default();
+    nav.go(Page::Customer(customer_id(4)));
+    nav.go(Page::Booking(booking_id(3)));
+    nav.customers_changed(&[]);
+    assert_eq!(nav.back(), Page::Customers, "setup");
+
+    assert_eq!(highlighted(&nav), Row::Customers);
 }
 
 /// [`harness_with`] the studios A (1) and B (2).
