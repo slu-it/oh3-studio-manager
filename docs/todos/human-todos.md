@@ -70,6 +70,8 @@ a round adds its items to the topics they belong to.
       (also in its highlighted row) and in the similar-customers warning.
 - [ ] Layers: the backdrops of two and three stacked sheets (dark enough, not too dark?); the segmented controls'
       selected segment; the focus ring and the focused swatch's highlight (faint in the dark theme?).
+- [ ] The (i) icon beside "Titel" in the booking and entry sheets: big enough to notice, faint enough not to distract?
+      Its focus ring and hover highlight, and the grey placeholder in the empty title (told apart from a typed title?).
 
 ## Trackpad, mouse, touch
 - [ ] Pinch over the calendar zooms the hours around the pointer (day, week) and steps the month view's weeks;
@@ -85,6 +87,8 @@ a round adds its items to the topics they belong to.
 - [ ] A tap that moves a little on the trackpad still counts as a click (rows, buttons, a studio's name).
 - [ ] If a touchscreen is at hand: a swipe scrolls (also from a block), a finger resting about 0.4 s then moving drags
       (is 0.4 s right?), a tap opens; a finger resting on a paler entry behind a booking's own does not move it.
+- [ ] The (i) icon beside "Titel" with the trackpad (and a finger, if at hand): easy to hit (its target is 44 wide but only
+      as tall as the label's row)? Hover shows the text, a tap opens it, a tap beside it closes it.
 
 ## Keyboard shortcuts on the Mac keyboard
 - [ ] Cmd+N (new entry, customer or booking by page), Cmd+F (search), Cmd + `+`/`=`/`-` (calendar zoom); Cmd+0 does not
@@ -105,6 +109,8 @@ a round adds its items to the topics they belong to.
       the booking dropdown; the studio colour swatches as radio buttons ("Blau", selected); the pattern swatches
       ("Punkte", selected) and the note "Auch bei: …" in the entry type sheet; an entry types row ("Mietstudio,
       Gegenstreifen").
+- [ ] The (i) icon beside "Titel" ("Hinweis zum Titel"): does VoiceOver read its description (the fallback rule)? Does it
+      read the empty title field's placeholder (the customer's name or the booking's title)?
 
 ## Real data size
 - [ ] With a copy of real data or some hundred customers and bookings: searching, sorting and scrolling the tables and
