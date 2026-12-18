@@ -423,3 +423,61 @@ fn enter_on_the_booking_opens_its_list_and_saves_nothing_and_escape_closes_only_
     assert!(!has_text(&harness, NEW), "the list is still open");
     assert_eq!((sent(&harness), is_open(&harness)), (Vec::new(), true));
 }
+
+#[test]
+fn picking_a_booking_changes_the_placeholder_to_its_title_or_its_customer() {
+    let mut harness = new(own(1));
+    assert_eq!(title_placeholder(&harness).as_deref(), Some("Anna Weber"), "setup");
+
+    pick(&mut harness, "Buchung", WEDDING);
+    assert_eq!(
+        title_placeholder(&harness).as_deref(),
+        Some("Hochzeit"),
+        "a booking with a title"
+    );
+    assert_eq!(painted_in_title(&harness), ["Hochzeit"]);
+
+    pick(&mut harness, "Buchung", ANNAS);
+    assert_eq!(
+        title_placeholder(&harness).as_deref(),
+        Some("Anna Weber"),
+        "a booking without"
+    );
+}
+
+#[test]
+fn a_booking_of_a_deleted_customer_without_a_title_has_the_marked_name_and_taking_the_entry_out_of_it_has_none() {
+    let mut harness = new(in_booking(8));
+    assert_eq!(
+        title_placeholder(&harness).as_deref(),
+        Some("Carla Alt (gelöscht)"),
+        "setup"
+    );
+
+    pick(&mut harness, "Buchung", "Ohne Buchung");
+
+    assert_eq!(title_placeholder(&harness), None);
+    assert_eq!(painted_in_title(&harness), Vec::<String>::new());
+}
+
+/// The title is drawn above the dropdown: the frame of the click that picks must still show the new placeholder.
+#[test]
+fn the_frame_of_the_click_that_picks_a_booking_already_shows_its_title_as_placeholder() {
+    let mut harness = new(own(1));
+    point_at(&mut harness, Role::ComboBox, "Buchung");
+    let pos = harness.get_by_role_and_label(Role::Button, WEDDING).rect().center();
+    harness.hover_at(pos);
+    harness.run();
+    for pressed in [true, false] {
+        harness.event(egui::Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        });
+        harness.step();
+    }
+
+    assert_eq!(title_placeholder(&harness).as_deref(), Some("Hochzeit"));
+    assert_eq!(painted_in_title(&harness), ["Hochzeit"]);
+}

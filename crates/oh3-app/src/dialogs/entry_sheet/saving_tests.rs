@@ -445,26 +445,41 @@ fn short_saving_sheet() -> Harness<'static, Fixture> {
     harness
 }
 
-/// Whether the title field lies between the heading and the failure text, where the fields are shown.
-fn title_is_shown(harness: &Harness<'static, Fixture>) -> Result<(), String> {
+/// Whether the note field lies between the heading and the failure text, where the fields are shown.
+fn note_is_shown(harness: &Harness<'static, Fixture>) -> Result<(), String> {
     let heading = harness.get_by_role_and_label(Role::Label, "Neuer Termin").rect();
     let failure = harness.get_by_label(FAILED).rect();
-    let title = text_field(harness, "Titel").rect();
-    if title.top() >= heading.bottom() && title.bottom() <= failure.top() {
+    let note = harness.get_by_role_and_label(Role::MultilineTextInput, "Notiz").rect();
+    if note.top() >= heading.bottom() && note.bottom() <= failure.top() {
         Ok(())
     } else {
-        Err(format!("{title:?} outside {}..{}", heading.bottom(), failure.top()))
+        Err(format!("{note:?} outside {}..{}", heading.bottom(), failure.top()))
     }
 }
 
+/// The note at the end of the fields has the focus in a short window and Save fails: the footer grows, and the note,
+/// which gets the focus back, is not left below the area's new edge.
 #[test]
 fn the_field_that_gets_the_focus_back_is_shown_whole_above_the_failure_text() {
-    let mut harness = short_saving_sheet();
+    let mut harness = sheet_in(
+        "de",
+        egui::vec2(800.0, 420.0),
+        |dialogs| dialogs.open_new_entry(new_draft()),
+        Vec::new(),
+    );
+    harness.run_steps(5);
+    // Scrolled down to the note, the last field, as for a user who typed there.
+    let note = harness.get_by_role_and_label(Role::MultilineTextInput, "Notiz");
+    note.focus();
+    harness.run_steps(8);
+    harness.get_by_role_and_label(Role::Button, "Speichern").click();
+    harness.run();
+    assert_eq!(sent(&harness).len(), 1, "setup");
 
     answer(&mut harness, 1, Err(refused()));
     harness.run_steps(5);
 
-    assert_eq!(title_is_shown(&harness), Ok(()));
+    assert_eq!(note_is_shown(&harness), Ok(()));
 }
 
 #[test]
@@ -483,12 +498,13 @@ fn a_user_who_scrolls_after_a_failure_is_not_pulled_back() {
     harness.event(egui::Event::MouseWheel {
         unit: egui::MouseWheelUnit::Point,
         source: egui::MouseWheelSource::Wheel,
-        delta: egui::vec2(0.0, 400.0),
+        delta: egui::vec2(0.0, -400.0),
         phase: egui::TouchPhase::Move,
         modifiers: egui::Modifiers::NONE,
     });
     harness.run_steps(10);
 
     let after = text_field(&harness, "Titel").rect().top();
-    assert!(after > before + 100.0, "pulled back: {before} -> {after}");
+    // The title is the first field now, so the user scrolls down, away from it.
+    assert!(after < before - 100.0, "pulled back: {before} -> {after}");
 }

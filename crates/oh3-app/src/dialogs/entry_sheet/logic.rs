@@ -4,7 +4,10 @@
 use std::borrow::Cow;
 
 use jiff::civil::Date;
-use oh3_core::{CalendarEntry, DraftErrors, EntryDraft, EntryId, NewEntry, Quarter, TimeRange, overlapping};
+use oh3_core::{
+    Booking, CalendarEntry, CustomerId, DraftErrors, EntryDraft, EntryId, EntryLink, NewEntry, Quarter, TimeRange,
+    overlapping,
+};
 use rust_i18n::t;
 
 use super::Form;
@@ -77,6 +80,26 @@ pub(super) fn overlap_line(entry: &CalendarEntry, day: Date, directory: &Directo
     let (start, end) = oh3_core::clip_to_day(&entry.time, day).unwrap_or((0, 0));
     let text = block::main_text(entry.details.title(), entry.link, directory).unwrap_or_else(|| t!("calendar.entry"));
     format!("{} {text}", format::time_span(start, end))
+}
+
+/// The placeholder of an empty title: what the entry shows without one, as [`block::main_text`] gives it: its booking's
+/// title, else the name of the customer it is for (`name` gives a customer's shown name, `None` for an unknown one).
+/// `booking` is the booking of `link`, if the sheet knows it. No placeholder for a standalone entry without a customer.
+pub(super) fn title_hint(
+    link: EntryLink,
+    booking: Option<&Booking>,
+    name: impl Fn(CustomerId) -> Option<String>,
+) -> Option<String> {
+    let of_booking = || {
+        booking
+            .map(|booking| booking.details.title())
+            .filter(|title| !title.is_empty())
+    };
+    let customer = match link {
+        EntryLink::Standalone(customer) => customer,
+        EntryLink::Booking(_) => booking.map(|booking| booking.customer),
+    };
+    of_booking().map(str::to_owned).or_else(|| name(customer?))
 }
 
 /// What Delete asks the dialogs to confirm: the entry as it was when the sheet opened.

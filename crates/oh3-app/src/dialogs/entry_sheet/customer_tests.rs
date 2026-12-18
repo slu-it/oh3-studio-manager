@@ -9,7 +9,7 @@ use super::tests::*;
 use super::*;
 use crate::app::directory::Directory;
 use crate::style::MIN_TOUCH;
-use crate::test_support::{booking, click_button, customer, customer_id, press};
+use crate::test_support::{booking, click_button, customer, customer_id, painted_in_field, placeholder_of, press};
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable};
@@ -313,4 +313,50 @@ fn the_delete_dialog_names_an_entry_without_a_title_by_the_customer_it_was_opene
     harness.get_by_label(&format!(
         "„{name}“ am Montag, 14. Dezember 2026 wird endgültig gelöscht."
     ));
+}
+
+const ANNAS_ROW: &str = "Anna Weber, Telefon 0170 111";
+
+#[test]
+fn the_title_of_an_entry_for_a_customer_has_their_name_as_placeholder_until_one_is_typed() {
+    let mut harness = sheet("de", |dialogs| {
+        dialogs.open_new_entry(EntryDraft {
+            link: ANNA,
+            ..new_draft()
+        });
+    });
+
+    assert_eq!(placeholder_of(&harness, "Titel").as_deref(), Some("Anna Weber"));
+    assert_eq!(painted_in_field(&harness, "Titel"), ["Anna Weber"]);
+
+    type_into(&mut harness, "Titel", "Shooting");
+    assert_eq!(
+        painted_in_field(&harness, "Titel"),
+        ["Shooting"],
+        "typed text replaces the placeholder"
+    );
+}
+
+#[test]
+fn an_entry_without_a_customer_has_no_placeholder_and_the_one_picked_gives_it() {
+    let mut harness = sheet("de", |dialogs| dialogs.open_new_entry(new_draft()));
+    assert_eq!(placeholder_of(&harness, "Titel"), None);
+    assert_eq!(painted_in_field(&harness, "Titel"), Vec::<String>::new());
+
+    pick_customer(&mut harness, "Kunde, Kein Kunde", ANNAS_ROW);
+
+    assert_eq!(placeholder_of(&harness, "Titel").as_deref(), Some("Anna Weber"));
+}
+
+/// The title is drawn above the picker: the frame of the click that picks must still show the new name.
+#[test]
+fn the_frame_of_the_click_that_picks_a_customer_already_shows_the_name_as_placeholder() {
+    let mut harness = sheet("de", |dialogs| dialogs.open_new_entry(new_draft()));
+    click_button(&mut harness, "Kunde, Kein Kunde");
+    harness.get_by_role_and_label(Role::Button, ANNAS_ROW).click();
+
+    harness.step();
+
+    assert_eq!(placeholder_of(&harness, "Titel").as_deref(), Some("Anna Weber"));
+    assert_eq!(painted_in_field(&harness, "Titel"), ["Anna Weber"]);
 }

@@ -111,7 +111,7 @@ fn a_short_window_with_an_overlap_warning_still_shows_the_warning_and_the_button
 }
 
 #[test]
-fn the_focused_title_is_in_view_when_the_overlap_warning_is_known_at_opening() {
+fn the_title_is_between_the_heading_and_the_overlap_warning_when_the_warning_is_known_at_opening() {
     let harness = crowded(WINDOW, 1);
 
     let heading = harness.get_by_role_and_label(Role::Label, "Neuer Termin").rect();

@@ -440,3 +440,27 @@ pub(crate) fn focused_name<S>(harness: &Harness<'static, S>) -> Option<String> {
         .query_by(|node| node.is_focused())
         .map(|node| node.accesskit_node().label().unwrap_or_default())
 }
+
+/// The placeholder the text input labelled `label` names for a screen reader; none while it has none.
+pub(crate) fn placeholder_of<S>(harness: &Harness<'static, S>, label: &str) -> Option<String> {
+    harness
+        .get_by_role_and_label(Role::TextInput, label)
+        .accesskit_node()
+        .placeholder()
+        .filter(|text| !text.is_empty())
+        .map(str::to_owned)
+}
+
+/// The texts painted inside the text input labelled `label` in the last frame.
+pub(crate) fn painted_in_field<S>(harness: &Harness<'static, S>, label: &str) -> Vec<String> {
+    let field = harness.get_by_role_and_label(Role::TextInput, label).rect();
+    shapes(harness)
+        .into_iter()
+        .filter_map(|shape| match shape {
+            egui::Shape::Text(text) if field.contains(text.pos) => {
+                Some(text.galley.text().to_owned()).filter(|text| !text.is_empty())
+            }
+            _ => None,
+        })
+        .collect()
+}

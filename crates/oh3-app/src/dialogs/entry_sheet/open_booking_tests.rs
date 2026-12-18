@@ -156,7 +156,7 @@ fn in_a_short_window_the_focus_brings_the_field_into_view(#[case] role: Role, #[
     let entry = stored(in_booking(5));
     let mut harness = harness_with(
         "de",
-        egui::vec2(800.0, 400.0),
+        egui::vec2(800.0, 330.0),
         |dialogs| dialogs.open_edit_entry(&entry),
         |fixture| {
             confirm(fixture, Vec::new());
@@ -179,10 +179,10 @@ fn in_a_short_window_the_focus_brings_the_field_into_view(#[case] role: Role, #[
     assert!(top(&harness) >= heading, "{} above {heading}", top(&harness));
 }
 
-// Under the booking comes the customer, or, of an entry in a booking, which has no customer field, the title.
+// Under the booking comes the customer, or, of an entry in a booking, which has no customer field, the note.
 #[rstest]
 #[case::without_the_button(own(1), "Kunde")]
-#[case::with_the_button(in_booking(5), "Titel")]
+#[case::with_the_button(in_booking(5), "Notiz")]
 fn the_next_field_follows_the_booking_at_the_distance_of_any_two_fields(#[case] link: EntryLink, #[case] next: &str) {
     let harness = edit(link);
     let gap = |above: &str, below: &str| {

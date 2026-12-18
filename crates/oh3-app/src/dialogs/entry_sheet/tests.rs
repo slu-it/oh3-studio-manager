@@ -129,8 +129,8 @@ pub(in crate::dialogs) fn has_text(harness: &Harness<'static, Fixture>, text: &s
     harness.query_by_label(text).is_some()
 }
 
-const LABELS_DE: [&str; 7] = ["Studio", "Terminart", "Datum", "Beginn", "Ende", "Kunde", "Titel"];
-const LABELS_EN: [&str; 7] = ["Studio", "Entry type", "Date", "Start", "End", "Customer", "Title"];
+const LABELS_DE: [&str; 7] = ["Titel", "Studio", "Terminart", "Datum", "Beginn", "Ende", "Kunde"];
+const LABELS_EN: [&str; 7] = ["Title", "Studio", "Entry type", "Date", "Start", "End", "Customer"];
 
 #[rstest]
 #[case::german("de", "Neuer Termin", LABELS_DE, "Notiz", "Ohne Terminart")]
@@ -155,7 +155,7 @@ fn a_new_sheet_shows_its_title_and_its_fields_top_to_bottom_with_labels_above(
     names.push(note);
     let tops = tops(&names);
     // Studio and type share a row, and so do Start and End; every other label is below the one before it.
-    for (left, right) in [(0, 1), (3, 4)] {
+    for (left, right) in [(1, 2), (4, 5)] {
         assert!(
             (tops[left] - tops[right]).abs() < 1.0,
             "not in one row: {names:?} {tops:?}"
@@ -165,11 +165,15 @@ fn a_new_sheet_shows_its_title_and_its_fields_top_to_bottom_with_labels_above(
         .iter()
         .copied()
         .enumerate()
-        .filter(|(i, _)| ![1, 4].contains(i))
+        .filter(|(i, _)| ![2, 5].contains(i))
         .map(|(_, y)| y)
         .collect();
     assert!(column.windows(2).all(|pair| pair[0] < pair[1]), "{names:?} {tops:?}");
-    assert_eq!(combo_value(&harness, labels[1]), no_kind);
+    assert_eq!(combo_value(&harness, labels[2]), no_kind);
+    // The title's field, not only its label, is above the studio dropdown.
+    let field = harness.get_by_role_and_label(Role::TextInput, labels[0]).rect();
+    let studio = harness.get_by_role_and_label(Role::ComboBox, labels[1]).rect();
+    assert!(field.bottom() < studio.top(), "{field:?} not above {studio:?}");
 }
 
 #[test]
@@ -393,4 +397,14 @@ pub(super) fn draft_with(studio: Option<u128>, start: Quarter, end: Quarter) -> 
         end,
         ..new_draft()
     }
+}
+
+/// The placeholder of the title field.
+pub(super) fn title_placeholder(harness: &Harness<'static, Fixture>) -> Option<String> {
+    crate::test_support::placeholder_of(harness, "Titel")
+}
+
+/// The texts painted inside the title field in the last frame.
+pub(super) fn painted_in_title(harness: &Harness<'static, Fixture>) -> Vec<String> {
+    crate::test_support::painted_in_field(harness, "Titel")
 }

@@ -4,7 +4,7 @@ use super::tests::*;
 use crate::style::MIN_TOUCH;
 use egui::accesskit::Role;
 use egui_kittest::Harness;
-use egui_kittest::kittest::Queryable;
+use egui_kittest::kittest::{NodeT as _, Queryable};
 use oh3_core::TypePattern;
 use rstest::rstest;
 
@@ -216,7 +216,8 @@ fn a_short_window_scrolls_the_fields_and_keeps_the_buttons_in_view() {
     let save = harness.get_by_role_and_label(Role::Button, "Speichern").rect();
     let cancel = harness.get_by_role_and_label(Role::Button, "Abbrechen").rect();
     let heading = harness.get_by_role_and_label(Role::Label, "Neuer Termin").rect();
-    let studio = harness.get_by_role_and_label(Role::Label, "Studio").rect();
+    let title = harness.get_by_role_and_label(Role::Label, "Titel").rect();
+    let note = harness.get_by_role_and_label(Role::Label, "Notiz").rect();
 
     let window = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 420.0));
     assert!(
@@ -224,10 +225,15 @@ fn a_short_window_scrolls_the_fields_and_keeps_the_buttons_in_view() {
         "{save:?} {cancel:?}"
     );
     assert!(window.contains_rect(heading), "{heading:?}");
-    // The title has the focus, so the fields are scrolled down to it.
+    // The title, the first field, has the focus: the fields start at their top, and the note at their end is below the
+    // window.
     assert!(
-        studio.bottom() < heading.bottom(),
-        "the first field is not scrolled out above the heading's end: {studio:?} {heading:?}"
+        title.top() >= heading.bottom() && title.bottom() <= save.top(),
+        "the title is not in view below the heading: {title:?} {heading:?}"
+    );
+    assert!(
+        note.top() > window.bottom(),
+        "the note is not scrolled out below: {note:?}"
     );
 }
 
@@ -243,4 +249,18 @@ fn a_tall_window_shows_all_fields_without_scrolling_and_the_buttons_stay_put() {
     // The note ends just above the buttons: the fields' area is no taller than they are.
     let gap = before.top() - note.bottom();
     assert!((0.0..40.0).contains(&gap), "{note:?} {before:?}");
+}
+
+#[test]
+fn the_info_icon_is_a_button_with_a_name_and_the_text_of_the_entry_title() {
+    let harness = sheet_of(egui::vec2(800.0, 1400.0));
+
+    let icon = harness.get_by_role_and_label(Role::Button, "Hinweis zum Titel");
+    assert_eq!(
+        icon.accesskit_node().description().as_deref(),
+        Some("Optional. Ohne Titel zeigt der Termin den Titel seiner Buchung, sonst den Namen des Kunden.")
+    );
+    let label = rect(&harness, Role::Label, "Titel");
+    assert!(icon.rect().left() < label.right() + 12.0 && icon.rect().right() > label.right());
+    assert!(icon.rect().bottom() <= rect(&harness, Role::TextInput, "Titel").top());
 }

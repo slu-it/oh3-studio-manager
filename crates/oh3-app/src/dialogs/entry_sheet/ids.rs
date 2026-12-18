@@ -18,6 +18,7 @@ pub(super) struct Ids {
     pub(super) booking: Id,
     pub(super) customer: Id,
     pub(super) title: Id,
+    pub(super) title_info: Id,
     pub(super) note: Id,
     pub(super) opening: u64,
 }
@@ -28,6 +29,7 @@ impl Ids {
             booking: Id::unique(("entry_booking", opening)),
             customer: Id::unique(("entry_customer", opening)),
             title: Id::unique(("entry_title", opening)),
+            title_info: Id::unique(("entry_title_info", opening)),
             note: Id::unique(("entry_note", opening)),
             opening,
         }

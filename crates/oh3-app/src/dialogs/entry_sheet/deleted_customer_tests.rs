@@ -85,10 +85,10 @@ fn a_past_entry_of_a_deleted_customer_moved_to_today_is_refused_with_the_error_u
     let customer = harness
         .get_by_role_and_label(Role::Button, "Kunde, Carla Alt (gelöscht)")
         .rect();
-    let title = harness.get_by_role_and_label(Role::TextInput, "Titel").rect();
+    let note = harness.get_by_role_and_label(Role::Label, "Notiz").rect();
     assert!(
-        customer.bottom() <= error.top() && error.bottom() <= title.top(),
-        "{customer:?} {error:?} {title:?}"
+        customer.bottom() <= error.top() && error.bottom() <= note.top(),
+        "{customer:?} {error:?} {note:?}"
     );
     assert!(save_is_disabled(&harness));
     text_field(&harness, "Titel").focus();

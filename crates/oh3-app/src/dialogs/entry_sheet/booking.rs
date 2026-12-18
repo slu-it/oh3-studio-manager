@@ -213,6 +213,10 @@ impl Form {
             Some(Choice::New) => self.add_booking = true,
             None => {}
         }
+        if matches!(picked, Some(Choice::Alone | Choice::Booking(_))) {
+            // The title above has drawn its placeholder from the link before the pick: draw this frame again.
+            ui.ctx().request_discard("title placeholder");
+        }
     }
 
     /// The button in `rect` with the id `id` that opens the booking `booking`, disabled while the sheet has changes, which would be lost. The hint

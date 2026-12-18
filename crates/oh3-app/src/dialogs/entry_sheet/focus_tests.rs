@@ -36,7 +36,7 @@ fn focused_rect(harness: &Harness<'static, Fixture>) -> Option<egui::Rect> {
 }
 
 #[test]
-fn the_focused_title_is_in_view_when_the_sheet_opens_in_a_short_window() {
+fn the_title_is_in_view_below_the_heading_when_the_sheet_opens_in_a_short_window() {
     let harness = short_sheet();
 
     let (top, bottom) = visible_band(&harness);
@@ -120,4 +120,61 @@ fn tab_back_to_a_long_note_brings_its_area_into_view() {
         label.bottom() >= top && label.bottom() + 8.0 * row + 16.0 <= bottom,
         "note below {label:?} outside {top}..{bottom}"
     );
+}
+
+#[test]
+fn the_title_has_the_focus_when_the_sheet_opens_in_a_tall_window() {
+    let harness = sheet_in(
+        "de",
+        egui::vec2(800.0, 1400.0),
+        |d| d.open_new_entry(new_draft()),
+        Vec::new(),
+    );
+
+    assert_eq!(super::super::tests::focused(&harness).as_deref(), Some("Titel"));
+}
+
+#[test]
+fn tab_goes_from_the_info_icon_to_the_title_and_on_to_the_studio() {
+    let mut harness = sheet_in(
+        "de",
+        egui::vec2(800.0, 1400.0),
+        |d| d.open_new_entry(new_draft()),
+        Vec::new(),
+    );
+    harness.get_by_role_and_label(Role::Button, "Hinweis zum Titel").focus();
+    harness.run();
+    let focused = |harness: &Harness<'static, Fixture>| super::super::tests::focused(harness).unwrap_or_default();
+    assert_eq!(focused(&harness), "Hinweis zum Titel", "setup");
+
+    harness.key_press(egui::Key::Tab);
+    harness.run();
+    assert_eq!(focused(&harness), "Titel");
+
+    harness.key_press(egui::Key::Tab);
+    harness.run();
+    assert!(
+        harness.get_by_role_and_label(Role::ComboBox, "Studio").is_focused(),
+        "the studio dropdown, not {}",
+        focused(&harness)
+    );
+}
+
+#[test]
+fn escape_with_the_info_popup_open_closes_the_popup_and_not_the_sheet() {
+    let mut harness = sheet_in(
+        "de",
+        egui::vec2(800.0, 1400.0),
+        |d| d.open_new_entry(new_draft()),
+        Vec::new(),
+    );
+    harness.get_by_role_and_label(Role::Button, "Hinweis zum Titel").click();
+    harness.run_steps(10);
+    assert!(egui::Popup::is_any_open(&harness.ctx), "setup");
+
+    crate::dialogs::layer_tests::hold_frame(&mut harness, egui::Key::Escape);
+    harness.run_steps(5);
+
+    assert!(!egui::Popup::is_any_open(&harness.ctx), "popup closed");
+    assert!(super::flow_tests::is_open(&harness), "sheet closed too");
 }

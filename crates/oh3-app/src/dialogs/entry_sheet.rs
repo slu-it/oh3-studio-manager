@@ -20,6 +20,8 @@ mod fields;
 mod flow_tests;
 #[cfg(test)]
 mod focus_tests;
+#[cfg(test)]
+mod hint_tests;
 mod ids;
 #[cfg(test)]
 mod layout_tests;
@@ -250,11 +252,11 @@ impl Contents for Form {
         let ids = Ids::new(opening);
         let errors = self.check().err().unwrap_or_default();
         ui.spacing_mut().item_spacing.y = FIELD_GAP;
+        self.title_field(ui, known, &ids, &errors.details, focus);
         self.studio_and_kind(ui, known, &ids, &errors);
         self.when(ui, known, &ids, &errors);
         self.booking(ui, known, &ids);
         self.customer(ui, known, &ids);
-        self.title_field(ui, &ids, &errors.details, focus);
         self.note(ui, &ids, &errors.details);
     }
 
@@ -435,7 +437,11 @@ impl Form {
         if let EntryLink::Standalone(customer) = self.draft.link {
             ui.label(t!("customer.field"));
             match self.customer.show(ui, ids.customer, customer, false, known.directory) {
-                Some(Choice::Picked(customer)) => self.draft.link = EntryLink::Standalone(customer),
+                Some(Choice::Picked(customer)) => {
+                    self.draft.link = EntryLink::Standalone(customer);
+                    // The title above has drawn its placeholder from the customer before the pick: draw this frame again.
+                    ui.ctx().request_discard("title placeholder");
+                }
                 Some(Choice::New(name)) => self.new_customer = Some(name),
                 None => {}
             }

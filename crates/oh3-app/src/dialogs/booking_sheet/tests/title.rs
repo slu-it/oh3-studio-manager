@@ -3,6 +3,7 @@
 
 use super::*;
 use crate::dialogs::layer_tests::hold_frame;
+use crate::test_support::{painted_in_field, placeholder_of};
 
 const ICON: &str = "Hinweis zum Titel";
 const INFO: &str = "Optional. Ohne Titel zeigt die Buchung den Namen des Kunden.";
@@ -14,29 +15,6 @@ fn icon<'h>(harness: &'h Harness<'static, Fixture>) -> egui_kittest::Node<'h> {
 
 fn title_rect(harness: &Harness<'static, Fixture>) -> egui::Rect {
     text_input(harness, "Titel").rect()
-}
-
-/// The placeholder the title field names for a screen reader.
-fn placeholder(harness: &Harness<'static, Fixture>) -> Option<String> {
-    text_input(harness, "Titel")
-        .accesskit_node()
-        .placeholder()
-        .filter(|text| !text.is_empty())
-        .map(str::to_owned)
-}
-
-/// The texts painted inside the title field in the last frame.
-fn painted_in_title(harness: &Harness<'static, Fixture>) -> Vec<String> {
-    let field = title_rect(harness);
-    crate::test_support::shapes(harness)
-        .into_iter()
-        .filter_map(|shape| match shape {
-            egui::Shape::Text(text) if field.contains(text.pos) => {
-                Some(text.galley.text().to_owned()).filter(|text| !text.is_empty())
-            }
-            _ => None,
-        })
-        .collect()
 }
 
 fn sheet_with_anna() -> Harness<'static, Fixture> {
@@ -62,20 +40,20 @@ fn the_title_is_above_the_customer_and_has_the_focus_on_open() {
 #[test]
 fn the_placeholder_is_the_name_of_the_customer_picked_in_that_frame() {
     let mut harness = new_sheet("de");
-    assert_eq!(placeholder(&harness), None, "no customer");
+    assert_eq!(placeholder_of(&harness, "Titel"), None, "no customer");
     assert_eq!(
-        painted_in_title(&harness),
+        painted_in_field(&harness, "Titel"),
         Vec::<String>::new(),
         "no customer, nothing painted"
     );
 
     pick(&mut harness, "Kunde, Kunde wählen", ANNA_ROW);
-    assert_eq!(placeholder(&harness).as_deref(), Some(ANNA));
-    assert_eq!(painted_in_title(&harness), [ANNA]);
+    assert_eq!(placeholder_of(&harness, "Titel").as_deref(), Some(ANNA));
+    assert_eq!(painted_in_field(&harness, "Titel"), [ANNA]);
 
     pick(&mut harness, "Kunde, Anna Weber", "Bert Braun");
-    assert_eq!(placeholder(&harness).as_deref(), Some("Bert Braun"));
-    assert_eq!(painted_in_title(&harness), ["Bert Braun"]);
+    assert_eq!(placeholder_of(&harness, "Titel").as_deref(), Some("Bert Braun"));
+    assert_eq!(painted_in_field(&harness, "Titel"), ["Bert Braun"]);
 }
 
 #[test]
@@ -84,7 +62,10 @@ fn the_edit_sheet_of_a_deleted_customers_booking_shows_the_marked_name() {
     summary.booking.details = BookingInfo::parse(&RawBooking::default()).unwrap();
     let harness = edit_sheet(&summary);
 
-    assert_eq!(placeholder(&harness).as_deref(), Some("Dora Gone (gelöscht)"));
+    assert_eq!(
+        placeholder_of(&harness, "Titel").as_deref(),
+        Some("Dora Gone (gelöscht)")
+    );
 }
 
 #[test]
@@ -216,8 +197,8 @@ fn the_frame_of_the_click_that_picks_a_customer_already_shows_the_name_as_placeh
 
     harness.step();
 
-    assert_eq!(placeholder(&harness).as_deref(), Some(ANNA));
-    assert_eq!(painted_in_title(&harness), [ANNA]);
+    assert_eq!(placeholder_of(&harness, "Titel").as_deref(), Some(ANNA));
+    assert_eq!(painted_in_field(&harness, "Titel"), [ANNA]);
 }
 
 #[test]
