@@ -16,3 +16,5 @@ paths:
 - Run tests through `verify.sh`, never `cargo test` (the i18n locale is process-global; ADR 0005).
 - A line kept free so that buttons don't move reserves the tallest text it can show at the width it wraps at, not one
   line: test it with a text that wraps.
+- What fits at a window size (which columns show, what is cut) is measured in the real app before it is asked or
+  documented: the egui_kittest harness at the same size lays out a few points differently.
