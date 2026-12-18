@@ -93,7 +93,9 @@ impl Conflicts {
 }
 
 /// The staffing conflicts of one entry. The partners are the other entries, earliest start first (then by id), each
-/// once.
+/// once. No entry is a partner in two of the three groups: an overlap partner runs while the entry does, one in
+/// `starts_too_close` ended before it starts and one in `ends_too_close` starts after it ends (the entry sheet and the
+/// hover text rely on it).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct EntryConflicts {
     /// The times, within the entry's own, where more entries run than people work; sorted and apart.

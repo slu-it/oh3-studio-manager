@@ -397,6 +397,49 @@ fn ten_thousand_entries_are_marked_where_the_pattern_conflicts() {
     assert_eq!(marked(&conflicts(&entries, people(1))), expected);
 }
 
+/// Entry `n` of the dense pattern: starts every 25 minutes (n * 25 + (n * n) % 40 minutes after midnight of [`DAY`]) and
+/// runs 20 to 100 minutes, so that overlaps, short breaks and both at once come in every mix.
+fn dense(n: u128) -> Busy {
+    let from = i64::try_from(n * 25 + (n * n) % 40).unwrap();
+    let length = 20 + i64::try_from((n * 7) % 5).unwrap() * 20;
+    let start = wall(DAY, "00:00")
+        .checked_add(jiff::SignedDuration::from_mins(from))
+        .unwrap();
+    let end = start.checked_add(jiff::SignedDuration::from_mins(length)).unwrap();
+    Busy {
+        id: id(n),
+        time: TimeRange::new(start, end).unwrap(),
+    }
+}
+
+#[rstest]
+#[case::one_person(1)]
+#[case::two_people(2)]
+#[case::three_people(3)]
+fn an_entry_never_has_one_partner_in_two_of_the_groups(#[case] working: u8) {
+    let entries: Vec<Busy> = (0..300).map(dense).collect();
+    let found = conflicts(&entries, people(working));
+    let mixed = found
+        .by_entry
+        .values()
+        .filter(|marks| {
+            let groups = [&marks.overlap_partners, &marks.starts_too_close, &marks.ends_too_close];
+            groups.iter().filter(|group| !group.is_empty()).count() > 1
+        })
+        .count();
+    assert!(mixed > 5, "the pattern mixes groups on {mixed} entries only");
+
+    for (entry, marks) in &found.by_entry {
+        let groups = [&marks.overlap_partners, &marks.starts_too_close, &marks.ends_too_close];
+        for (a, group) in groups.iter().enumerate() {
+            for other in &groups[a + 1..] {
+                let shared: Vec<_> = group.iter().filter(|partner| other.contains(partner)).collect();
+                assert_eq!(shared, Vec::<&EntryId>::new(), "{entry:?} {marks:?}");
+            }
+        }
+    }
+}
+
 /// Entry `n` from `start` to `end` minutes before the last instant jiff has.
 fn before_the_last_instant(n: u128, start: i64, end: i64) -> Busy {
     let before = |minutes| {
