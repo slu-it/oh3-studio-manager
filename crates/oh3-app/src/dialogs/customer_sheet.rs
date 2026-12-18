@@ -157,12 +157,17 @@ impl Contents for Form {
     }
 
     /// The customers who may be the same person.
-    fn warning(&self, known: &Known<'_>) -> Option<Warning> {
+    fn warnings(&self, known: &Known<'_>) -> Vec<Warning> {
         let similar = similar_to(&self.draft, self.editing.as_ref(), known.directory.customers());
-        (!similar.is_empty()).then(|| Warning {
+        let warning = Warning {
             title: t!("customer.similar").into_owned(),
             lines: similar.into_iter().map(similar_line).collect(),
-        })
+        };
+        if warning.lines.is_empty() {
+            Vec::new()
+        } else {
+            vec![warning]
+        }
     }
 
     /// The name, email, phone and notes with their errors.

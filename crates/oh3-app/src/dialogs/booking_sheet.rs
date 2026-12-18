@@ -241,8 +241,8 @@ impl Contents for Form {
         .into_owned()
     }
 
-    fn warning(&self, _known: &Known<'_>) -> Option<Warning> {
-        None
+    fn warnings(&self, _known: &Known<'_>) -> Vec<Warning> {
+        Vec::new()
     }
 
     fn fields(&mut self, ui: &mut Ui, known: &Known<'_>, opening: u64, focus: (bool, bool)) {

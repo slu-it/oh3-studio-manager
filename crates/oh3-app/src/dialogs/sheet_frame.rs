@@ -1,5 +1,5 @@
 //! The frame of a sheet whose fields scroll (an entry, a customer, a booking): the modal with its title, the fields' scroll
-//! area, the warning and the save's status below it and the row of buttons; the wait for the worker's answer, and when Enter
+//! area, the warnings and the save's status below it and the row of buttons; the wait for the worker's answer, and when Enter
 //! and Escape act. A sheet gives it its parts ([`Contents`]) and does what its [`Answer`] says.
 
 use egui::{Context, Id, Key, LayerId, Modal, Response, RichText, Ui};
@@ -48,9 +48,9 @@ pub(super) trait Contents {
 
     fn title(&self) -> String;
 
-    /// The warning above the buttons, if there is one. Asked before the fields run, so it is about the draft as the
-    /// last frame left it.
-    fn warning(&self, known: &Known<'_>) -> Option<Warning>;
+    /// The warnings above the buttons, in the order they are drawn, top first. Asked before the fields run, so they are
+    /// about the draft as the last frame left them.
+    fn warnings(&self, known: &Known<'_>) -> Vec<Warning>;
 
     /// Draws the fields, with ids of their own for each `opening`. `focus` is for the field the sheet opens with: (take
     /// the keyboard focus, scroll into view).
@@ -183,7 +183,7 @@ impl SheetFrame {
         let heading = ui.label(RichText::new(contents.title()).heading().strong());
 
         // The fields scroll when the window is short; the warning and the buttons stay in view.
-        let warning = contents.warning(known);
+        let warnings = contents.warnings(known);
         let room = ui.ctx().content_rect().height()
             - 2.0 * (WINDOW_GAP + PADDING)
             - heading.rect.height()
@@ -219,7 +219,7 @@ impl SheetFrame {
             ui.ctx().request_repaint();
         }
 
-        if let Some(warning) = warning {
+        for warning in &warnings {
             warning_box(ui, &warning.title, &warning.lines);
         }
         self.saving.status(ui, &contents.save_failed());

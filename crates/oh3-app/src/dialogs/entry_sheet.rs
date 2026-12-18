@@ -231,7 +231,7 @@ impl Contents for Form {
     }
 
     /// The entries of the draft's studio that share time with it.
-    fn warning(&self, known: &Known<'_>) -> Option<Warning> {
+    fn warnings(&self, known: &Known<'_>) -> Vec<Warning> {
         let lines: Vec<WarningLine> = overlaps(
             self.editing,
             &self.draft,
@@ -242,10 +242,13 @@ impl Contents for Form {
         .into_iter()
         .map(|entry| WarningLine::plain(overlap_line(entry, self.draft.date, known.directory)))
         .collect();
-        (!lines.is_empty()).then(|| Warning {
+        if lines.is_empty() {
+            return Vec::new();
+        }
+        vec![Warning {
             title: t!("entry.overlap").into_owned(),
             lines,
-        })
+        }]
     }
 
     fn fields(&mut self, ui: &mut Ui, known: &Known<'_>, opening: u64, focus: (bool, bool)) {
