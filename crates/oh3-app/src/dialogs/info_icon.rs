@@ -11,6 +11,10 @@ use crate::style::{MIN_TOUCH, keep_focus_in_view};
 
 /// The widest the popup's text gets before it wraps.
 const POPUP_WIDTH: f32 = 280.0;
+/// Space left and right of the glyph inside the highlight and the focus ring.
+const MARK_GAP: f32 = 3.0;
+/// Corner radius of the highlight and the focus ring.
+const MARK_CORNER: f32 = 4.0;
 
 /// The icon with `text` as its information and `name` as its accessible name, drawn right of `label`, the label just
 /// drawn in `ui`. The icon is not part of the layout: it takes no room, so the label's row stays as tall as it is. Its
@@ -22,11 +26,24 @@ pub(super) fn show(ui: &mut Ui, id: Id, label: Rect, (name, text): (&str, &str))
         f32::INFINITY,
         TextStyle::Body,
     );
-    let left = label.right() + ui.spacing().item_spacing.x / 2.0;
+    // Half a spacing between the label and the ring around the glyph, as between two widgets.
+    let left = label.right() + ui.spacing().item_spacing.x / 2.0 + MARK_GAP;
     let glyph_rect = Rect::from_min_size(egui::pos2(left, label.center().y - glyph.size().y / 2.0), glyph.size());
     let width = glyph.size().x.max(MIN_TOUCH);
     let area = Rect::from_center_size(glyph_rect.center(), vec2(width, label.height()));
     let response = ui.interact(area, id, Sense::click());
+    // The glyph is small and faint: the keyboard focus rings it and a hover lights it up, as the calendar's chips do.
+    // Only sideways: the glyph is as tall as the label row, which the ring must not leave.
+    let mark = glyph_rect.expand2(vec2(MARK_GAP, 0.0));
+    if response.hovered() || response.has_focus() {
+        let fill = ui.visuals().widgets.hovered.weak_bg_fill;
+        ui.painter().rect_filled(mark, MARK_CORNER, fill);
+    }
+    if response.has_focus() {
+        let stroke = ui.visuals().selection.stroke;
+        ui.painter()
+            .rect_stroke(mark, MARK_CORNER, stroke, egui::StrokeKind::Outside);
+    }
     ui.painter()
         .galley(glyph_rect.min, glyph, ui.visuals().weak_text_color());
     response.widget_info(|| WidgetInfo::labeled(Role::Button, ui.is_enabled(), name));
@@ -47,4 +64,80 @@ pub(super) fn show(ui: &mut Ui, id: Id, label: Rect, (name, text): (&str, &str))
             ui.label(text);
         });
     response
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::test_support::shapes;
+    use egui::Shape;
+    use egui_kittest::Harness;
+    use egui_kittest::kittest::Queryable;
+
+    const NAME: &str = "Hinweis";
+
+    /// A label with the icon right of it.
+    fn icon() -> Harness<'static> {
+        let mut harness = Harness::builder()
+            .with_size(vec2(400.0, 200.0))
+            .with_context_setup(crate::style::apply)
+            .build_ui(|ui| {
+                let label = ui.label("Titel");
+                show(ui, Id::unique("icon"), label.rect, (NAME, "Optional."));
+            });
+        harness.run();
+        harness
+    }
+
+    /// The rects painted with the stroke `stroke` around them, and those filled with `fill`.
+    fn marks(harness: &Harness<'static>, stroke: egui::Stroke, fill: egui::Color32) -> (Vec<Rect>, Vec<Rect>) {
+        let (mut stroked, mut filled) = (Vec::new(), Vec::new());
+        for shape in shapes(harness) {
+            if let Shape::Rect(shape) = shape {
+                if shape.stroke == stroke {
+                    stroked.push(shape.rect);
+                }
+                if shape.fill == fill {
+                    filled.push(shape.rect);
+                }
+            }
+        }
+        (stroked, filled)
+    }
+
+    #[test]
+    fn the_focus_puts_the_selection_stroke_around_the_glyph_and_the_hover_a_highlight_behind_it() {
+        let mut harness = icon();
+        let visuals = harness.ctx.global_style().visuals.clone();
+        let (stroke, fill) = (visuals.selection.stroke, visuals.widgets.hovered.weak_bg_fill);
+        assert_eq!(marks(&harness, stroke, fill), (vec![], vec![]), "marked at rest");
+
+        harness.get_by_role_and_label(Role::Button, NAME).focus();
+        harness.run();
+        let (stroked, filled) = marks(&harness, stroke, fill);
+        let target = harness.get_by_role_and_label(Role::Button, NAME).rect();
+        assert_eq!(stroked.len(), 1, "focus ring: {stroked:?}");
+        assert!(
+            target.contains_rect(stroked[0]),
+            "ring {stroked:?} outside the hit area {target:?}"
+        );
+        let label = harness.get_by_role_and_label(Role::Label, "Titel").rect();
+        let gap = stroked[0].left() - label.right();
+        let spacing = harness.ctx.global_style().spacing.item_spacing.x;
+        assert!(
+            gap >= spacing / 2.0 - 0.01,
+            "ring {stroked:?} {gap} pt from the label {label:?}"
+        );
+        assert_eq!(filled, stroked, "highlight while focused");
+
+        let mut harness = icon();
+        harness.hover_at(target.center());
+        harness.run();
+        let (stroked, filled) = marks(&harness, stroke, fill);
+        assert_eq!(
+            (stroked.len(), filled.len()),
+            (0, 1),
+            "hovered: ring {stroked:?}, highlight {filled:?}"
+        );
+    }
 }
