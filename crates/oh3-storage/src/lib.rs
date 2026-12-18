@@ -8,6 +8,7 @@ mod entries;
 mod entry_types;
 mod error;
 mod migrations;
+mod planning;
 mod studios;
 #[cfg(test)]
 mod test_support;

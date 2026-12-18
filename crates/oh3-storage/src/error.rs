@@ -128,6 +128,14 @@ pub enum StorageError {
     #[error("the entry does not start on {day}, the day of its booking")]
     EntryNotOnBookingDay { day: Date },
 
+    /// The `planning` table has no row (the file was changed outside the app); nothing was written.
+    #[error("the database has no planning settings")]
+    PlanningMissing,
+
+    /// The stored number of people working is not 1 to 9 (the file was changed outside the app).
+    #[error("the number of people working in the database is not 1 to 9: {stored}")]
+    InvalidPeopleWorking { stored: i64 },
+
     /// A stored booking breaks the booking rules (the file was changed outside the app).
     #[error("booking {id} has invalid data in the database: {reason}")]
     InvalidBooking { id: BookingId, reason: String },
