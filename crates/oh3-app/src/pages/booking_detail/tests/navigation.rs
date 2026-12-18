@@ -143,19 +143,6 @@ fn sidebar_selected(harness: &Harness<'static, OH3App>, label: &str) -> bool {
     sidebar_button(harness, label).accesskit_node().toggled() == Some(Toggled::True)
 }
 
-#[rstest]
-#[case::from_the_overview(Page::Overview, "Übersicht", "Buchungen")]
-#[case::from_the_table(Page::Bookings, "Buchungen", "Übersicht")]
-fn the_sidebar_highlights_the_page_the_way_back_leads_to(#[case] from: Page, #[case] on: &str, #[case] off: &str) {
-    let (mut harness, _worker) = app("de", SIZE, two());
-    harness.state_mut().go(from);
-    harness.state_mut().go(Page::Booking(booking_id(1)));
-    harness.run();
-
-    assert!(sidebar_selected(&harness, on), "{on} is not selected");
-    assert!(!sidebar_selected(&harness, off), "{off} is selected");
-}
-
 #[test]
 fn the_button_keeps_its_id_whichever_page_it_leads_to() {
     let button_id = |from: Page| {

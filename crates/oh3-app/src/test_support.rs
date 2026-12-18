@@ -148,11 +148,17 @@ pub(crate) fn coloured(n: u128, text: &str, color: oh3_core::StudioColor) -> Stu
 
 /// The buttons labelled `label` in the sidebar, the left `SIDEBAR_WIDTH` points of the window. The content area can
 /// hold buttons of the same names (the Studios page lists the studios and has an add row), so a query over the
-/// whole window cannot tell them apart.
+/// whole window cannot tell them apart. The Overview's row is also found by its bare name while unpaid bookings add
+/// their count to it ("Übersicht, 3 offen").
 pub(crate) fn sidebar_buttons<'h>(harness: &'h Harness<'static, OH3App>, label: &'h str) -> Vec<Node<'h>> {
+    let counted = matches!(label, "Übersicht" | "Overview");
     harness
-        .query_all_by_role_and_label(Role::Button, label)
+        .query_all_by_role(Role::Button)
         .filter(|node| node.rect().center().x < SIDEBAR_WIDTH)
+        .filter(|node| {
+            let name = node.accesskit_node().label().unwrap_or_default();
+            name == label || (counted && name.strip_prefix(label).is_some_and(|rest| rest.starts_with(", ")))
+        })
         .collect()
 }
 

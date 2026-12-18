@@ -11,7 +11,7 @@ use crate::dialogs::Dialogs;
 use crate::pages::configuration;
 use crate::studio_colors;
 use crate::style::{
-    BODY, HIGHLIGHT_CORNER, HIGHLIGHT_INSET, ICON_HIGHLIGHT_GAP, ROW_HEIGHT, SUB_ROW_HEIGHT, keep_focus_in_view,
+    BODY, HIGHLIGHT_CORNER, HIGHLIGHT_INSET, ICON_HIGHLIGHT_GAP, ROW_HEIGHT, SMALL, SUB_ROW_HEIGHT, keep_focus_in_view,
     leading_slot,
 };
 
@@ -23,6 +23,11 @@ const SUB_INDENT: f32 = 16.0;
 const CHEVRON_WIDTH: f32 = ROW_HEIGHT;
 /// Diameter of the colour dot before a studio's name.
 const DOT: f32 = 10.0;
+
+/// Space between the pill's edges and its number.
+const PILL_PADDING: egui::Vec2 = vec2(6.0, 1.0);
+/// The most the pill counts; more shows as "999+".
+const MAX_COUNT: usize = 999;
 
 /// The row the sidebar highlights.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -36,7 +41,8 @@ enum Row {
     Tab(ConfigTab),
 }
 
-/// The row of the open page (a booking's: the one of its way back); the section's row while the submenu holding the page's row is collapsed.
+/// The row of the open page (a booking's: the one of its way back); the section's row while the submenu holding the
+/// page's row is collapsed.
 fn highlighted(nav: &Navigation) -> Row {
     let open = nav.expanded();
     match nav.page() {
@@ -61,13 +67,13 @@ enum Action {
 }
 
 /// Draws the sidebar (scrolling when taller than the window) and navigates on clicks.
-pub(crate) fn show(ui: &mut Ui, nav: &mut Navigation, studios: &[Studio], dialogs: &mut Dialogs) {
+pub(crate) fn show(ui: &mut Ui, nav: &mut Navigation, studios: &[Studio], dialogs: &mut Dialogs, unpaid: usize) {
     // A solid scroll bar takes its own room right of the rows; egui's default floating one lies over the rows' right
     // end and takes the clicks meant for the chevrons.
     ui.spacing_mut().scroll = egui::style::ScrollStyle::solid();
     let action = egui::ScrollArea::vertical()
         .auto_shrink(false)
-        .show(ui, |ui| rows(ui, nav, studios))
+        .show(ui, |ui| rows(ui, nav, studios, unpaid))
         .inner;
     if let Some(action) = action {
         match action {
@@ -80,23 +86,49 @@ pub(crate) fn show(ui: &mut Ui, nav: &mut Navigation, studios: &[Studio], dialog
     }
 }
 
-/// Draws all rows as `nav` stands and returns what the user clicked.
-fn rows(ui: &mut Ui, nav: &Navigation, studios: &[Studio]) -> Option<Action> {
+/// Draws all rows as `nav` stands, the Overview's with the count `unpaid`, and returns what the user clicked.
+fn rows(ui: &mut Ui, nav: &Navigation, studios: &[Studio], unpaid: usize) -> Option<Action> {
     ui.spacing_mut().item_spacing.y = 0.0;
     let selected = highlighted(nav);
     let open = nav.expanded();
     let mut action = None;
 
-    let overview = top_row(ui, "overview", &t!("nav.overview"), selected == Row::Overview, None);
+    let badge = (unpaid > 0).then_some(unpaid);
+    let overview = top_row(
+        ui,
+        "overview",
+        &t!("nav.overview"),
+        selected == Row::Overview,
+        None,
+        badge,
+    );
     if overview.row {
         action = Some(Action::Go(Page::Overview));
     }
 
-    if top_row(ui, "bookings", &t!("nav.bookings"), selected == Row::Bookings, None).row {
+    if top_row(
+        ui,
+        "bookings",
+        &t!("nav.bookings"),
+        selected == Row::Bookings,
+        None,
+        None,
+    )
+    .row
+    {
         action = Some(Action::Go(Page::Bookings));
     }
 
-    if top_row(ui, "customers", &t!("nav.customers"), selected == Row::Customers, None).row {
+    if top_row(
+        ui,
+        "customers",
+        &t!("nav.customers"),
+        selected == Row::Customers,
+        None,
+        None,
+    )
+    .row
+    {
         action = Some(Action::Go(Page::Customers));
     }
 
@@ -107,6 +139,7 @@ fn rows(ui: &mut Ui, nav: &Navigation, studios: &[Studio]) -> Option<Action> {
         &t!("nav.studios"),
         selected == Row::Studios,
         Some(studios_open),
+        None,
     );
     action = clicks.action(Page::Studios, Section::Studios).or(action);
     if studios_open {
@@ -136,6 +169,7 @@ fn rows(ui: &mut Ui, nav: &Navigation, studios: &[Studio]) -> Option<Action> {
         &label,
         selected == Row::Configuration,
         Some(configuration_open),
+        None,
     );
     action = clicks.action(first_tab, Section::Configuration).or(action);
     if configuration_open {
@@ -170,19 +204,24 @@ impl Clicks {
     }
 }
 
-/// A full-width top-level row; with `expanded` set, a chevron at its right end that has its own hit area.
-fn top_row(ui: &mut Ui, key: &str, text: &str, selected: bool, expanded: Option<bool>) -> Clicks {
+/// A full-width top-level row; with `expanded` set, a chevron at its right end that has its own hit area; with `badge`
+/// set, a pill holding that count at the right end.
+fn top_row(ui: &mut Ui, key: &str, text: &str, selected: bool, expanded: Option<bool>, badge: Option<usize>) -> Clicks {
     let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), ROW_HEIGHT), Sense::hover());
     let id = ui.scope_id().with(key);
+    let look = Look {
+        badge,
+        ..Look::plain(0.0, selected)
+    };
     let Some(expanded) = expanded else {
         return Clicks {
-            row: row_button(ui, id, rect, rect.right(), text, Look::plain(0.0, selected)),
+            row: row_button(ui, id, rect, rect.right(), text, look),
             chevron: false,
         };
     };
     let chevron_rect = Rect::from_min_max(pos2(rect.right() - CHEVRON_WIDTH, rect.top()), rect.max);
     let label_rect = Rect::from_min_max(rect.min, pos2(chevron_rect.left(), rect.bottom()));
-    let row = row_button(ui, id, label_rect, rect.right(), text, Look::plain(0.0, selected));
+    let row = row_button(ui, id, label_rect, rect.right(), text, look);
     let (icon, name) = chevron(expanded, text);
     let chevron = ui.interact(chevron_rect, id.with("chevron"), Sense::click());
     chevron.widget_info(|| WidgetInfo::labeled(Role::Button, ui.is_enabled(), &name));
@@ -227,6 +266,7 @@ fn add_row(ui: &mut Ui, id: Id, text: &str) -> bool {
         selected: false,
         accent: Some(ui.visuals().hyperlink_color),
         dot: None,
+        badge: None,
     };
     row_button(ui, id, rect, rect.right(), text, look)
 }
@@ -241,6 +281,8 @@ struct Look {
     accent: Option<egui::Color32>,
     /// A dot in this colour before the text (a studio's colour).
     dot: Option<egui::Color32>,
+    /// The Overview's count of unpaid bookings, in a pill at the row's right end.
+    badge: Option<usize>,
 }
 
 impl Look {
@@ -250,6 +292,7 @@ impl Look {
             selected,
             accent: None,
             dot: None,
+            badge: None,
         }
     }
 }
@@ -264,9 +307,14 @@ fn row_button(ui: &Ui, id: Id, hit: Rect, right: f32, text: &str, look: Look) ->
         selected,
         accent,
         dot,
+        badge,
     } = look;
     let response: Response = ui.interact(hit, id, Sense::click());
-    response.widget_info(|| WidgetInfo::selected(Role::Button, ui.is_enabled(), selected, text));
+    let name = match badge {
+        Some(count) => format!("{text}, {}", t!("unpaid.count", count = count)),
+        None => text.to_owned(),
+    };
+    response.widget_info(|| WidgetInfo::selected(Role::Button, ui.is_enabled(), selected, &name));
     keep_focus_in_view(&response);
     if ui.is_rect_visible(hit) {
         let visuals = ui.style().interact_selectable(&response, selected);
@@ -287,7 +335,10 @@ fn row_button(ui: &Ui, id: Id, hit: Rect, right: f32, text: &str, look: Look) ->
             }
             left = text_left;
         }
-        let end = hit.right().min(right - HIGHLIGHT_INSET.x) - TEXT_PADDING;
+        let mut end = hit.right().min(right - HIGHLIGHT_INSET.x) - TEXT_PADDING;
+        if let Some(count) = badge {
+            end = pill(ui, end, hit.center().y, count).left() - TEXT_PADDING;
+        }
         let width = (end - left).max(0.0);
         let galley = WidgetText::from(text).into_galley(ui, Some(TextWrapMode::Truncate), width, TextStyle::Button);
         let top = hit.center().y - galley.size().y / 2.0;
@@ -295,6 +346,29 @@ fn row_button(ui: &Ui, id: Id, hit: Rect, right: f32, text: &str, look: Look) ->
         ui.painter().galley(pos2(left, top), galley, color);
     }
     response.clicked()
+}
+
+/// Paints the pill of the count `count` with its right edge at `right`, centred on `y`; returns its rect. At least as
+/// wide as tall, fully rounded; "999+" from 1000. Filled with the selection's stroke colour and the number in its fill
+/// colour: the selected row's own highlight is filled with the fill colour, in which a pill of that colour would
+/// vanish.
+fn pill(ui: &Ui, right: f32, y: f32, count: usize) -> Rect {
+    let text = if count > MAX_COUNT {
+        format!("{MAX_COUNT}+")
+    } else {
+        count.to_string()
+    };
+    let visuals = ui.visuals();
+    let font = egui::FontId::proportional(SMALL);
+    let galley = ui.painter().layout_no_wrap(text, font, visuals.selection.bg_fill);
+    let height = galley.size().y + PILL_PADDING.y * 2.0;
+    let width = (galley.size().x + PILL_PADDING.x * 2.0).max(height);
+    let rect = Rect::from_center_size(pos2(right - width / 2.0, y), vec2(width, height));
+    ui.painter()
+        .rect_filled(rect, height / 2.0, visuals.selection.stroke.color);
+    ui.painter()
+        .galley(rect.center() - galley.size() / 2.0, galley, visuals.selection.bg_fill);
+    rect
 }
 
 /// The chevron's glyph and accessible name for the section labelled `section`: down and "collapse" while expanded.
@@ -306,6 +380,8 @@ fn chevron(expanded: bool, section: &str) -> (&'static str, String) {
     }
 }
 
+#[cfg(test)]
+mod badge_tests;
 #[cfg(test)]
 mod look_tests;
 #[cfg(test)]

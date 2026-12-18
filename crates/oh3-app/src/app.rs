@@ -261,7 +261,13 @@ impl OH3App {
                             .fill(style::sidebar_fill(ui.visuals())),
                     )
                     .show(ui, |ui| {
-                        sidebar::show(ui, &mut self.navigation, &self.studios, &mut self.dialogs);
+                        sidebar::show(
+                            ui,
+                            &mut self.navigation,
+                            &self.studios,
+                            &mut self.dialogs,
+                            self.unpaid.len(),
+                        );
                     });
                 if self.navigation.page() == Page::Overview {
                     let open = &mut self.settings.unpaid_open;

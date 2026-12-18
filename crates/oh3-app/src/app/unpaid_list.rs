@@ -32,13 +32,6 @@ impl UnpaidList {
     }
 
     /// How many bookings are unpaid.
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "the sidebar's count of unpaid bookings will read it; only tests use it yet"
-        )
-    )]
     pub(crate) fn len(&self) -> usize {
         self.ids.len()
     }

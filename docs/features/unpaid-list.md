@@ -33,10 +33,17 @@ booking. Decisions: [ADR 0017](../adr/0017-unpaid-list-and-way-back.md); payment
   Tab), and only those in view are laid out and painted. A focused card scrolled further away by the wheel loses the
   focus, as a table row does.
 - **Open a booking:** a click, or Space or Enter on a focused card, opens the booking's page; its way back is the
-  Overview (`Navigation::back()`). A held Enter presses nothing on the booking's page. The frame in which the card
-  opened it would draw the booking's page in the width beside the panel (at 1200 × 800 below its 823-pt switch, so
+  Overview (`Navigation::back()`: the button "‹ Übersicht" and the highlighted sidebar row, `navigation.md`). A held
+  Enter presses nothing on the booking's page. The frame in which the card opened it would draw the booking's page in the width beside the panel (at 1200 × 800 below its 823-pt switch, so
   with its actions in the row of the way back): the app asks egui to discard that frame and draw it again
   (`request_discard`), so the page shows without the panel from its first frame.
+- **Count in the sidebar:** the Overview's row ends in a pill with the number of unpaid bookings
+  (`UnpaidList::len()`), none at 0, "999+" above 999. Its right edge is 12 pt (`TEXT_PADDING`) inside the row's
+  highlight, which ends 8 pt before the row's end; the row's text is cut with "…" before it. Small text (13 pt) in
+  `visuals.selection.bg_fill` on a pill of `visuals.selection.stroke.color` (the selected row's own highlight is
+  `selection.bg_fill`, in which a pill of that colour would vanish; the pair is light on dark in the dark theme and
+  dark on light in the light one), fully rounded, at least as wide as tall. The row's accessible name: "Übersicht, 3
+  offen"/"Overview, 3 unpaid"; the plain name at 0; the row's id is the same either way.
 - **Empty:** without unpaid bookings the panel shows "Alle Buchungen sind bezahlt" / "All bookings are paid" in weak
   text, wrapping.
 - **Collapsed:** a strip in the same shade, as wide as a 44-pt button plus the margins and the line (69 pt), over the
