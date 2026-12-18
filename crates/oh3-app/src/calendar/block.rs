@@ -98,9 +98,15 @@ const BLOCK_ICON_SIZES: [f32; 2] = [1.5 * SMALL, 0.75 * SMALL];
 /// instead of all lines where the first would be nothing but dots.
 fn paint_lines(ui: &egui::Ui, painter: &egui::Painter, block: &Block<'_>) {
     let mark = block.look.mark;
-    let text_painter = painter.with_clip_rect(block.rect.intersect(painter.clip_rect()));
-    let text_rect = block.rect.shrink2(TEXT_PADDING);
+    // A marked part's text keeps clear of its bars: it starts and is cut off inside them.
+    let inset = block
+        .staffing
+        .as_ref()
+        .map_or_else(Default::default, |marked| marked.inset);
+    let text_painter = painter.with_clip_rect(inset.apply(block.rect).intersect(painter.clip_rect()));
+    let text_rect = inset.apply(block.rect.shrink2(TEXT_PADDING));
     let width = text_rect.width().max(0.0);
+    let end = block.rect.bottom() - inset.bottom;
     let all: Vec<(&str, TextStyle)> = [(block.kind, TextStyle::Small), (block.main.as_deref(), TextStyle::Body)]
         .into_iter()
         .filter_map(|(text, style)| Some((text?, style)))
@@ -108,7 +114,7 @@ fn paint_lines(ui: &egui::Ui, painter: &egui::Painter, block: &Block<'_>) {
         .collect();
     let icon = block
         .status
-        .and_then(|status| block_icon(ui, status, vec2(width, block.rect.bottom() - text_rect.top()), &all));
+        .and_then(|status| block_icon(ui, status, vec2(width, end - text_rect.top()), &all));
     let mut lines = all.into_iter().peekable();
     // The lines that start beside the icon leave it room.
     let mut beside = None;
@@ -130,7 +136,7 @@ fn paint_lines(ui: &egui::Ui, painter: &egui::Painter, block: &Block<'_>) {
         // The time, the last line, is laid out only when it fits whole; the others are cut off at the block's end.
         let whole = top + ui.text_style_height(&style) <= text_rect.bottom();
         let last = lines.peek().is_none();
-        if last && !whole || top >= block.rect.bottom() {
+        if last && !whole || top >= end {
             break;
         }
         let room = line_room(width, top, beside);

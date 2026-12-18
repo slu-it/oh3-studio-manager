@@ -356,6 +356,7 @@ fn show_target(
         .geometry
         .block_rect(column, start, end, 0, 1)
         .translate(origin.to_vec2());
+    let mut below = 0.0;
     let tag = if let Some(Dragged { entry, studio, kind }) = shown.entry {
         look(ui, grid.data, entry, studio, kind).paint(ui.painter(), rect);
         // A part of the entry's day only: dragged onto a day before today the preview has none.
@@ -365,6 +366,7 @@ fn show_target(
             let y_at = |minutes: u16| origin.y + grid.geometry.y_at(f32::from(minutes));
             if let Some(marked) = staffing_marks::marked(conflicts, (&time, &day), rect, y_at, false) {
                 marked.paint(ui.painter(), rect, ui.visuals());
+                below = marked.inset.top;
             }
         }
         studio_colors::fill(studio.color, ui.visuals().dark_mode)
@@ -373,19 +375,20 @@ fn show_target(
             .rect_filled(rect, BLOCK_CORNER, selection_fill(ui.visuals()));
         ui.visuals().hyperlink_color
     };
-    time_tag(ui, rect, tag, &format::time_span(start, end));
+    time_tag(ui, rect, below, tag, &format::time_span(start, end));
     if let Some(cursor) = drag.cursor() {
         ui.ctx().set_cursor_icon(cursor);
     }
 }
 
-/// The time of a dragged range or entry at the top left of its `rect`, on a tag filled `fill`: readable where the
-/// rect is shorter than a line of text. It stays inside the visible part of the grid when the rect reaches out of it.
-fn time_tag(ui: &egui::Ui, rect: Rect, fill: Color32, text: &str) {
+/// The time of a dragged range or entry at the top left of its `rect`, `below` pt lower (under its top bar), on a tag
+/// filled `fill`: readable where the rect is shorter than a line of text. It stays inside the visible part of the grid
+/// when the rect reaches out of it.
+fn time_tag(ui: &egui::Ui, rect: Rect, below: f32, fill: Color32, text: &str) {
     let galley = WidgetText::from(text).into_galley(ui, None, f32::INFINITY, TextStyle::Small);
     let size = galley.size() + 2.0 * TEXT_PADDING;
     let visible = ui.clip_rect().y_range();
-    let top = rect.top().min(visible.max - size.y).max(visible.min);
+    let top = (rect.top() + below).min(visible.max - size.y).max(visible.min);
     let tag = Rect::from_min_size(egui::pos2(rect.left(), top), size);
     ui.painter().rect_filled(tag, BLOCK_CORNER, fill);
     ui.painter().galley(tag.min + TEXT_PADDING, galley, contrast_mark(fill));

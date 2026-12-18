@@ -6,7 +6,7 @@ use std::collections::HashSet;
 use std::sync::Arc;
 
 use egui::epaint::{RoundedRect, tessellator::path::rounded_rectangle};
-use egui::{Color32, Id, Pos2, Rect, Shape, Stroke, pos2};
+use egui::{Color32, Id, Pos2, Rect, Shape, Stroke, Vec2, pos2, vec2};
 use jiff::Timestamp;
 use jiff::civil::Date;
 use oh3_core::{
@@ -22,9 +22,7 @@ use crate::staffing_colors::{self, ConflictKind};
 use crate::style::{BEHIND_OPACITY, BLOCK_CORNER};
 
 /// How thick a bar is, inside the block.
-const BAR: f32 = 4.0;
-/// The rim around a bar, toward the block's fill.
-const RIM: f32 = 1.0;
+const BAR: f32 = 6.0;
 
 /// The staffing conflicts of the entries the calendar draws, as of `today`: the marks show on today and later.
 #[derive(Debug, Clone, Copy)]
@@ -149,8 +147,20 @@ pub(crate) fn marked(
     y_at: impl Fn(u16) -> f32,
     behind: bool,
 ) -> Option<Marked> {
-    let bars = bars(block, &part_marks(conflicts, time, day), y_at);
-    (!bars.is_empty()).then_some(Marked { bars, behind })
+    let marks = part_marks(conflicts, time, day);
+    let bars = bars(block, &marks, y_at);
+    let thick = |bar: bool| if bar { BAR } else { 0.0 };
+    let side = !marks.overlaps.is_empty();
+    (!bars.is_empty()).then_some(Marked {
+        bars,
+        behind,
+        inset: Inset {
+            left: thick(side),
+            top: thick(marks.top),
+            right: thick(side),
+            bottom: thick(marks.bottom),
+        },
+    })
 }
 
 /// One bar on a block.
@@ -161,7 +171,7 @@ pub(crate) struct Bar {
 }
 
 /// The bars of a block part at `block` (on the screen) showing `marks`; `y_at` gives the screen's y of a minute of the
-/// part's day. Each lies inside the block, 4 pt thick: amber along the top and the bottom, red along both sides over each
+/// part's day. Each lies inside the block, 6 pt thick: amber along the top and the bottom, red along both sides over each
 /// overlap span. Amber first, so red is painted over it where they cross.
 pub(crate) fn bars(block: Rect, marks: &PartMarks, y_at: impl Fn(u16) -> f32) -> Vec<Bar> {
     let (left, right) = (block.left(), block.right());
@@ -187,7 +197,7 @@ pub(crate) fn bars(block: Rect, marks: &PartMarks, y_at: impl Fn(u16) -> f32) ->
 }
 
 /// How thick a month chip's stripe is, inside the chip.
-const STRIPE: f32 = 3.0;
+const STRIPE: f32 = 4.0;
 
 impl PartMarks {
     /// What kind of conflict the part shows most strongly: an overlap (red) over a short break (amber); `None` without a bar.
@@ -202,7 +212,7 @@ impl PartMarks {
     }
 }
 
-/// The stripe on the left edge of the month chip at `chip` for a part showing `marks`: 3 pt wide over the chip's whole
+/// The stripe on the left edge of the month chip at `chip` for a part showing `marks`: 4 pt wide over the chip's whole
 /// height, red if the part has an overlap, else amber; `None` without a bar. It is painted like a block's bars, inside
 /// the chip's rounded shape.
 pub(crate) fn stripe(chip: Rect, marks: &PartMarks, behind: bool) -> Option<Marked> {
@@ -211,19 +221,45 @@ pub(crate) fn stripe(chip: Rect, marks: &PartMarks, behind: bool) -> Option<Mark
     Some(Marked {
         bars: vec![Bar { rect, kind }],
         behind,
+        inset: Inset {
+            left: STRIPE,
+            ..Inset::default()
+        },
     })
 }
 
-/// A block part's bars, and whether its entry stands behind the booking's own on a booking's page.
+/// How far a marked part's text keeps from each of the part's edges beyond its padding: no text lies on a bar.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub(crate) struct Inset {
+    pub(crate) left: f32,
+    pub(crate) top: f32,
+    pub(crate) right: f32,
+    pub(crate) bottom: f32,
+}
+
+impl Inset {
+    /// `rect` with each edge moved in by its inset.
+    pub(crate) fn apply(self, rect: Rect) -> Rect {
+        Rect::from_min_max(
+            pos2(rect.left() + self.left, rect.top() + self.top),
+            pos2(rect.right() - self.right, rect.bottom() - self.bottom),
+        )
+    }
+}
+
+/// A block part's bars, whether its entry stands behind the booking's own on a booking's page, and the room its text
+/// leaves them.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Marked {
     pub(crate) bars: Vec<Bar>,
     pub(crate) behind: bool,
+    pub(crate) inset: Inset,
 }
 
 impl Marked {
-    /// Paints the bars in the block at `block`, inside its rounded shape, each with its rim toward the fill: red over
-    /// amber. Behind the booking's own, both are mixed with the panel as the block's look is.
+    /// Paints the bars in the block at `block`, inside its rounded shape, each a tape: the bar's colour with its diagonal
+    /// stripes ([`tape_stripes`]), red over amber. Behind the booking's own, both colours are mixed with the panel as the
+    /// block's look is.
     pub(crate) fn paint(&self, painter: &egui::Painter, block: Rect, visuals: &egui::Visuals) {
         let dark = visuals.dark_mode;
         let shade = |color: Color32| {
@@ -234,13 +270,14 @@ impl Marked {
             }
         };
         for bar in &self.bars {
-            let rim = (bar.rect.expand(RIM), staffing_colors::rim(bar.kind, dark));
-            let fill = (bar.rect, staffing_colors::fill(bar.kind, dark));
-            for (rect, color) in [rim, fill] {
-                let points = clipped(block, rect);
-                if points.len() >= 3 {
-                    painter.add(Shape::convex_polygon(points, shade(color), Stroke::NONE));
-                }
+            let points = clipped(block, bar.rect);
+            if points.len() >= 3 {
+                let fill = shade(staffing_colors::fill(bar.kind, dark));
+                painter.add(Shape::convex_polygon(points, fill, Stroke::NONE));
+            }
+            let stripe = shade(staffing_colors::stripe(bar.kind, dark));
+            for points in tape_stripes(bar.rect, block) {
+                painter.add(Shape::convex_polygon(points, stripe, Stroke::NONE));
             }
         }
     }
@@ -329,32 +366,76 @@ fn moment(time: Timestamp, day: Date) -> String {
 pub(crate) fn clipped(block: Rect, bar: Rect) -> Vec<Pos2> {
     let mut outline = Vec::new();
     rounded_rectangle(&mut outline, RoundedRect::new(block, BLOCK_CORNER));
-    // Sutherland–Hodgman: the outline is cut by each of the bar's four edges in turn (on the axis 0 = x or 1 = y, keeping
-    // what lies at or above the edge, or at or below it); both are convex, so is the result.
+    // The outline is cut by each of the bar's four edges in turn, keeping what lies at or inside it.
     let edges = [
-        (0, bar.left(), true),
-        (0, bar.right(), false),
-        (1, bar.top(), true),
-        (1, bar.bottom(), false),
+        (vec2(1.0, 0.0), bar.left()),
+        (vec2(-1.0, 0.0), -bar.right()),
+        (vec2(0.0, 1.0), bar.top()),
+        (vec2(0.0, -1.0), -bar.bottom()),
     ];
-    for (axis, at, above) in edges {
-        let inside = |point: Pos2| {
-            if above { point[axis] >= at } else { point[axis] <= at }
-        };
-        let mut kept = Vec::with_capacity(outline.len() + 2);
-        for (index, &point) in outline.iter().enumerate() {
-            let previous = outline[(index + outline.len() - 1) % outline.len()];
-            if inside(point) != inside(previous) {
-                let t = (at - previous[axis]) / (point[axis] - previous[axis]);
-                kept.push(previous + (point - previous) * t);
-            }
-            if inside(point) {
-                kept.push(point);
-            }
+    edges
+        .into_iter()
+        .fold(outline, |polygon, (normal, at)| cut(&polygon, normal, at))
+}
+
+/// The part of the convex `polygon` on the side of a line where `normal · point >= at` (Sutherland–Hodgman); convex too.
+fn cut(polygon: &[Pos2], normal: Vec2, at: f32) -> Vec<Pos2> {
+    let side = |point: Pos2| normal.x * point.x + normal.y * point.y;
+    let mut kept = Vec::with_capacity(polygon.len() + 2);
+    for (index, &point) in polygon.iter().enumerate() {
+        let previous = polygon[(index + polygon.len() - 1) % polygon.len()];
+        if (side(point) >= at) != (side(previous) >= at) {
+            let t = (at - side(previous)) / (side(point) - side(previous));
+            kept.push(previous + (point - previous) * t);
         }
-        outline = kept;
+        if side(point) >= at {
+            kept.push(point);
+        }
     }
-    outline
+    // A line through a corner makes the corner twice: once as the crossing, once as the kept point.
+    kept.dedup_by(|a, b| a.distance(*b) < 1e-4);
+    kept
+}
+
+/// How wide a tape's stripe is, and how far apart two are, measured along the bar's length.
+const TAPE_STRIPE: f32 = 4.0;
+const TAPE_PERIOD: f32 = 8.0;
+
+/// `value` (a whole number) as a count, 0 when negative; a float to integer cast saturates.
+// A stripe count: far below u16::MAX for any screen.
+#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+fn whole(value: f32) -> u16 {
+    value.max(0.0) as u16
+}
+
+/// The number of the stripe at or before the sum `sum` of x + y, with stripe 0 at `anchor`.
+fn stripe_index(sum: f32, anchor: f32) -> f32 {
+    ((sum - anchor) / TAPE_PERIOD).floor()
+}
+
+/// The tape's stripes on `bar` (a bar of the block at `block`): 4 pt wide, 8 pt apart along the bar's length, at 45°
+/// rising to the right, anchored to the block's top left corner, each cut to the bar and the block's rounded shape. The
+/// polygons are convex, from the top left on.
+pub(crate) fn tape_stripes(bar: Rect, block: Rect) -> Vec<Vec<Pos2>> {
+    let shape = clipped(block, bar);
+    // A stripe rising at 45° keeps x + y, and over a stripe 4 wide along x or along y that sum spans 4: stripe n holds
+    // the sums from `anchor + 8 n` to 4 more. The shape's sums run from `low` to `high`: the stripes from the one at or
+    // before `low` to the one at or before `high` (those that miss the shape come out empty). No shape, no stripes.
+    let anchor = block.left() + block.top();
+    let sums = shape.iter().map(|point| point.x + point.y);
+    let (low, high) = sums.fold((f32::INFINITY, f32::NEG_INFINITY), |(low, high), sum| {
+        (low.min(sum), high.max(sum))
+    });
+    let (first, last) = (stripe_index(low, anchor), stripe_index(high, anchor));
+    let count = whole(last - first + 1.0);
+    (0..count)
+        .map(|n| anchor + (first + f32::from(n)) * TAPE_PERIOD)
+        .map(|from| {
+            let above = cut(&shape, vec2(1.0, 1.0), from);
+            cut(&above, vec2(-1.0, -1.0), -(from + TAPE_STRIPE))
+        })
+        .filter(|stripe| stripe.len() >= 3)
+        .collect()
 }
 
 #[cfg(test)]

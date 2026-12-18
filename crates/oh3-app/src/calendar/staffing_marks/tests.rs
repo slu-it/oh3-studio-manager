@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::staffing_colors::ConflictKind::{BackToBack, Overlap};
+use egui::vec2;
 use jiff::Timestamp;
 use jiff::civil::date;
 use oh3_core::{EntryId, Quarter, at, day_range};
@@ -64,8 +65,8 @@ fn bars_of(conflicts: &EntryConflicts, time: TimeRange, day: Date, (start, end):
 
 #[rstest]
 #[case::whole_day_has_both(DAY, (600, 720), vec![
-    bar(BackToBack, [100.0, 601.0, 200.0, 605.0]),
-    bar(BackToBack, [100.0, 715.0, 200.0, 719.0]),
+    bar(BackToBack, [100.0, 601.0, 200.0, 607.0]),
+    bar(BackToBack, [100.0, 713.0, 200.0, 719.0]),
 ])]
 fn a_part_holding_the_start_and_the_end_gets_the_top_and_the_bottom_bar(
     #[case] day: Date,
@@ -79,11 +80,11 @@ fn a_part_holding_the_start_and_the_end_gets_the_top_and_the_bottom_bar(
 
 #[rstest]
 #[case::the_first_part_holds_the_start(DAY.yesterday().unwrap(), (1320, 1440), vec![
-    bar(BackToBack, [100.0, 1321.0, 200.0, 1325.0]),
+    bar(BackToBack, [100.0, 1321.0, 200.0, 1327.0]),
 ])]
 #[case::a_middle_part_holds_neither(DAY, (0, 1440), vec![])]
 #[case::the_last_part_holds_the_end(DAY.tomorrow().unwrap(), (0, 120), vec![
-    bar(BackToBack, [100.0, 115.0, 200.0, 119.0]),
+    bar(BackToBack, [100.0, 113.0, 200.0, 119.0]),
 ])]
 fn of_an_entry_across_two_midnights_the_first_part_gets_the_top_bar_and_the_last_the_bottom_bar(
     #[case] day: Date,
@@ -96,8 +97,8 @@ fn of_an_entry_across_two_midnights_the_first_part_gets_the_top_bar_and_the_last
 }
 
 #[rstest]
-#[case::only_the_start(true, false, vec![bar(BackToBack, [100.0, 601.0, 200.0, 605.0])])]
-#[case::only_the_end(false, true, vec![bar(BackToBack, [100.0, 715.0, 200.0, 719.0])])]
+#[case::only_the_start(true, false, vec![bar(BackToBack, [100.0, 601.0, 200.0, 607.0])])]
+#[case::only_the_end(false, true, vec![bar(BackToBack, [100.0, 713.0, 200.0, 719.0])])]
 #[case::neither(false, false, vec![])]
 fn the_top_bar_says_the_start_is_too_close_and_the_bottom_bar_the_end(
     #[case] top: bool,
@@ -114,10 +115,10 @@ fn the_top_bar_says_the_start_is_too_close_and_the_bottom_bar_the_end(
 
 #[rstest]
 #[case::starting_at_its_midnight((DAY, "00:00"), (DAY, "02:00"), (true, false), (0, 120), vec![
-    bar(BackToBack, [100.0, 1.0, 200.0, 5.0]),
+    bar(BackToBack, [100.0, 1.0, 200.0, 7.0]),
 ])]
 #[case::ending_at_the_next_midnight((DAY, "22:00"), (DAY.tomorrow().unwrap(), "00:00"), (false, true), (1320, 1440), vec![
-    bar(BackToBack, [100.0, 1435.0, 200.0, 1439.0]),
+    bar(BackToBack, [100.0, 1433.0, 200.0, 1439.0]),
 ])]
 fn an_entry_starting_or_ending_at_midnight_has_its_bar_on_that_days_part(
     #[case] start: (Date, &str),
@@ -142,22 +143,22 @@ fn side_bars_cover_each_overlap_span_only() {
     assert_eq!(
         bars_of(&conflicts(false, false, overlaps), time, DAY, (600, 720)),
         [
-            bar(Overlap, [100.0, 630.0, 104.0, 660.0]),
-            bar(Overlap, [196.0, 630.0, 200.0, 660.0]),
-            bar(Overlap, [100.0, 675.0, 104.0, 690.0]),
-            bar(Overlap, [196.0, 675.0, 200.0, 690.0]),
+            bar(Overlap, [100.0, 630.0, 106.0, 660.0]),
+            bar(Overlap, [194.0, 630.0, 200.0, 660.0]),
+            bar(Overlap, [100.0, 675.0, 106.0, 690.0]),
+            bar(Overlap, [194.0, 675.0, 200.0, 690.0]),
         ]
     );
 }
 
 #[rstest]
 #[case::up_to_midnight(DAY, (1320, 1440), vec![
-    bar(Overlap, [100.0, 1380.0, 104.0, 1439.0]),
-    bar(Overlap, [196.0, 1380.0, 200.0, 1439.0]),
+    bar(Overlap, [100.0, 1380.0, 106.0, 1439.0]),
+    bar(Overlap, [194.0, 1380.0, 200.0, 1439.0]),
 ])]
 #[case::from_midnight(DAY.tomorrow().unwrap(), (0, 120), vec![
-    bar(Overlap, [100.0, 1.0, 104.0, 60.0]),
-    bar(Overlap, [196.0, 1.0, 200.0, 60.0]),
+    bar(Overlap, [100.0, 1.0, 106.0, 60.0]),
+    bar(Overlap, [194.0, 1.0, 200.0, 60.0]),
 ])]
 fn an_overlap_across_midnight_is_cut_to_each_parts_day_and_block(
     #[case] day: Date,
@@ -178,10 +179,10 @@ fn both_kinds_on_one_block_put_red_after_amber() {
     assert_eq!(
         bars_of(&conflicts(true, true, overlaps), time, DAY, (600, 720)),
         [
-            bar(BackToBack, [100.0, 601.0, 200.0, 605.0]),
-            bar(BackToBack, [100.0, 715.0, 200.0, 719.0]),
-            bar(Overlap, [100.0, 601.0, 104.0, 660.0]),
-            bar(Overlap, [196.0, 601.0, 200.0, 660.0]),
+            bar(BackToBack, [100.0, 601.0, 200.0, 607.0]),
+            bar(BackToBack, [100.0, 713.0, 200.0, 719.0]),
+            bar(Overlap, [100.0, 601.0, 106.0, 660.0]),
+            bar(Overlap, [194.0, 601.0, 200.0, 660.0]),
         ]
     );
 }
@@ -196,9 +197,9 @@ fn a_narrow_block_keeps_its_bars_inside_it() {
     assert_eq!(
         bars(narrow, &marks, y_at),
         [
-            bar(BackToBack, [100.0, 601.0, 110.0, 605.0]),
-            bar(Overlap, [100.0, 601.0, 104.0, 719.0]),
-            bar(Overlap, [106.0, 601.0, 110.0, 719.0]),
+            bar(BackToBack, [100.0, 601.0, 110.0, 607.0]),
+            bar(Overlap, [100.0, 601.0, 106.0, 719.0]),
+            bar(Overlap, [104.0, 601.0, 110.0, 719.0]),
         ]
     );
 }
@@ -214,10 +215,10 @@ fn a_quarter_hour_block_gets_all_its_bars() {
     assert_eq!(
         bars(short, &marks, y_at),
         [
-            bar(BackToBack, [100.0, 451.0, 200.0, 455.0]),
-            bar(BackToBack, [100.0, 456.25, 200.0, 460.25]),
-            bar(Overlap, [100.0, 451.0, 104.0, 460.25]),
-            bar(Overlap, [196.0, 451.0, 200.0, 460.25]),
+            bar(BackToBack, [100.0, 451.0, 200.0, 457.0]),
+            bar(BackToBack, [100.0, 454.25, 200.0, 460.25]),
+            bar(Overlap, [100.0, 451.0, 106.0, 460.25]),
+            bar(Overlap, [194.0, 451.0, 200.0, 460.25]),
         ]
     );
 }
@@ -274,6 +275,166 @@ fn a_bar_away_from_the_corners_keeps_its_four_corners() {
             pos2(104.0, 660.0)
         ]
     );
+}
+
+const fn inset(left: f32, top: f32, right: f32, bottom: f32) -> Inset {
+    Inset {
+        left,
+        top,
+        right,
+        bottom,
+    }
+}
+
+#[rstest]
+#[case::the_top_bar_moves_the_text_down(true, false, false, inset(0.0, 6.0, 0.0, 0.0))]
+#[case::the_bottom_bar_ends_the_text_sooner(false, true, false, inset(0.0, 0.0, 0.0, 6.0))]
+#[case::side_bars_narrow_it_on_both_sides(false, false, true, inset(6.0, 0.0, 6.0, 0.0))]
+#[case::all_three_together(true, true, true, inset(6.0, 6.0, 6.0, 6.0))]
+fn the_text_keeps_a_bar_thickness_from_each_edge_that_carries_a_bar(
+    #[case] top: bool,
+    #[case] bottom: bool,
+    #[case] overlap: bool,
+    #[case] expected: Inset,
+) {
+    let time = span((DAY, "10:00"), (DAY, "12:00"));
+    let overlaps = if overlap {
+        vec![span((DAY, "10:30"), (DAY, "11:00"))]
+    } else {
+        vec![]
+    };
+
+    let marked = marked(
+        &conflicts(top, bottom, overlaps),
+        (&time, &day_range(DAY)),
+        block(600, 720),
+        y_at,
+        false,
+    );
+
+    assert_eq!(marked.map(|marked| marked.inset), Some(expected));
+}
+
+#[test]
+fn a_chips_stripe_is_4_wide_and_its_text_keeps_that_from_the_left_edge() {
+    let chip = Rect::from_min_max(pos2(10.0, 20.0), pos2(110.0, 36.0));
+    let marks = PartMarks {
+        overlaps: vec![(0, 60)],
+        ..PartMarks::default()
+    };
+
+    let stripe = stripe(chip, &marks, false).unwrap();
+
+    assert_eq!(stripe.bars, [bar(Overlap, [10.0, 20.0, 14.0, 36.0])]);
+    assert_eq!(stripe.inset, inset(4.0, 0.0, 0.0, 0.0));
+}
+
+#[test]
+fn an_inset_moves_each_edge_of_a_rect_in() {
+    let rect = Rect::from_min_max(pos2(10.0, 20.0), pos2(110.0, 120.0));
+
+    assert_eq!(
+        inset(1.0, 2.0, 3.0, 4.0).apply(rect),
+        Rect::from_min_max(pos2(11.0, 22.0), pos2(107.0, 116.0))
+    );
+}
+
+/// `points` as whole thousandths of a point, sorted: polygons are the same when their corners are, wherever they start.
+fn corners(points: &[Pos2]) -> Vec<(i32, i32)> {
+    // Coordinates of a few hundred points: thousandths fit an i32 whole.
+    #[allow(clippy::cast_possible_truncation)]
+    let thousandths = |value: f32| (value * 1000.0).round() as i32;
+    let mut corners: Vec<(i32, i32)> = points
+        .iter()
+        .map(|point| (thousandths(point.x), thousandths(point.y)))
+        .collect();
+    corners.sort_unstable();
+    corners
+}
+
+fn expected(points: &[[f32; 2]]) -> Vec<(i32, i32)> {
+    corners(&points.iter().map(|[x, y]| pos2(*x, *y)).collect::<Vec<_>>())
+}
+
+/// A block 160 × 100 at (100, 101): its stripes run along x + y = 201 + 8 n, 4 pt wide.
+fn wide_block() -> Rect {
+    Rect::from_min_max(pos2(100.0, 101.0), pos2(260.0, 201.0))
+}
+
+#[test]
+fn the_stripes_of_a_top_bar_are_4_wide_8_apart_and_rise_to_the_right() {
+    // 60 × 6, from x 126: the stripe from 225 to 229 starts in the bar's top left corner, the next is whole.
+    let bar = Rect::from_min_max(pos2(126.0, 101.0), pos2(186.0, 107.0));
+
+    let stripes = tape_stripes(bar, wide_block());
+
+    assert_eq!(
+        stripes.iter().take(2).map(|stripe| corners(stripe)).collect::<Vec<_>>(),
+        [
+            expected(&[[126.0, 101.0], [128.0, 101.0], [126.0, 103.0]]),
+            expected(&[[132.0, 101.0], [136.0, 101.0], [130.0, 107.0], [126.0, 107.0]]),
+        ]
+    );
+    // From x + y = 227 to 293: stripes of 225, 233, ..., 289.
+    assert_eq!(stripes.len(), 9);
+}
+
+#[test]
+fn the_stripes_of_a_side_bar_are_4_wide_8_apart_along_it_and_rise_to_the_right() {
+    // 6 × 60, from y 127.
+    let bar = Rect::from_min_max(pos2(100.0, 127.0), pos2(106.0, 187.0));
+
+    let stripes = tape_stripes(bar, wide_block());
+
+    assert_eq!(
+        stripes.iter().take(2).map(|stripe| corners(stripe)).collect::<Vec<_>>(),
+        [
+            expected(&[[100.0, 127.0], [102.0, 127.0], [100.0, 129.0]]),
+            expected(&[[100.0, 133.0], [100.0, 137.0], [106.0, 131.0], [106.0, 127.0]]),
+        ]
+    );
+}
+
+#[test]
+fn a_stripe_across_the_blocks_rounded_corner_is_cut_to_it() {
+    let block = wide_block();
+    let top = Rect::from_min_max(block.min, pos2(block.left() + 60.0, block.top() + BAR));
+
+    let stripes = tape_stripes(top, block);
+
+    // The first stripe holds the corner point, the others lie clear of it.
+    let first = stripes.first().expect("a stripe at the corner");
+    assert!(first.iter().all(|point| in_rounded(block, *point)), "{first:?}");
+    assert!(!first.contains(&block.min), "{first:?}");
+    assert!(first.len() > 3, "the arc is part of it: {first:?}");
+    for stripe in &stripes {
+        assert!(stripe.iter().all(|point| in_rounded(block, *point)), "{stripe:?}");
+    }
+}
+
+#[test]
+fn a_bar_outside_the_block_has_no_stripes() {
+    let bar = Rect::from_min_max(pos2(300.0, 101.0), pos2(360.0, 107.0));
+
+    assert_eq!(tape_stripes(bar, wide_block()), Vec::<Vec<Pos2>>::new());
+}
+
+#[rstest]
+#[case::sideways(vec2(13.5, 0.0))]
+#[case::to_the_origin_where_the_anchor_is_0(vec2(-100.0, -101.0))]
+#[case::above_it_where_the_anchor_is_negative(vec2(-100.0, -401.0))]
+fn the_stripes_keep_their_place_on_a_block_that_moves(#[case] by: egui::Vec2) {
+    let bar = Rect::from_min_max(pos2(126.0, 101.0), pos2(186.0, 107.0));
+
+    let before = tape_stripes(bar, wide_block());
+    let after = tape_stripes(bar.translate(by), wide_block().translate(by));
+
+    let moved: Vec<_> = before
+        .iter()
+        .map(|stripe| corners(&stripe.iter().map(|point| *point + by).collect::<Vec<_>>()))
+        .collect();
+    assert_eq!(after.iter().map(|stripe| corners(stripe)).collect::<Vec<_>>(), moved);
+    assert_eq!(moved.len(), 9);
 }
 
 /// Partner `n`, titled `title`, in studio "B" from `start` to `end`.

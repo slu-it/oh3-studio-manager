@@ -10,7 +10,7 @@ use rust_i18n::t;
 
 use super::block::Place;
 use super::grid::{Column, column_entries};
-use super::staffing_marks::{self, Staffing};
+use super::staffing_marks::{self, Inset, Staffing};
 use super::{CalendarData, block, day_blocks, format};
 use crate::style::{
     BLOCK_CORNER, MONTH_CELL_PADDING, MONTH_CHIP_GAP, MONTH_CHIP_HEIGHT, MONTH_HEADER_HEIGHT, MONTH_NUMBER_CIRCLE,
@@ -347,7 +347,11 @@ fn chip(
         stripe.paint(painter, rect, ui.visuals());
     }
     let text = chip_text(start, main.as_deref());
-    let inner = rect.shrink2(block::TEXT_PADDING);
+    // The text starts right of the stripe.
+    let inner = stripe
+        .as_ref()
+        .map_or(Inset::default(), |stripe| stripe.inset)
+        .apply(rect.shrink2(block::TEXT_PADDING));
     let painter = painter.with_clip_rect(rect.intersect(painter.clip_rect()));
     // In the middle of the chip's height, starting at `left`.
     let paint = |left: f32, galley: Arc<Galley>| {

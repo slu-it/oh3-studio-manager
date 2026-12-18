@@ -1,5 +1,5 @@
 //! The colours of the staffing marks on the calendar's blocks (ADR 0018), one light and one dark value each, as the
-//! studio colours have (ADR 0012), and the rim that keeps a mark readable on every studio colour.
+//! studio colours have (ADR 0012), and the stripe colour that keeps a mark readable on every studio colour.
 
 use egui::Color32;
 
@@ -24,8 +24,8 @@ pub(crate) fn fill(kind: ConflictKind, dark: bool) -> Color32 {
     Color32::from_rgb(r, g, b)
 }
 
-/// The 1-pt rim around a mark of `kind`: black or white, whichever contrasts more with its colour.
-pub(crate) fn rim(kind: ConflictKind, dark: bool) -> Color32 {
+/// The stripes of the tape of a mark of `kind`: black or white, whichever contrasts more with its colour.
+pub(crate) fn stripe(kind: ConflictKind, dark: bool) -> Color32 {
     contrast_mark(fill(kind, dark))
 }
 
@@ -46,23 +46,24 @@ mod tests {
         assert_eq!(fill(kind, dark), Color32::from_rgb(rgb[0], rgb[1], rgb[2]));
     }
 
-    // The rims the feature page lists: black or white, whichever contrasts more.
+    // The stripe colours the feature page lists: black or white, whichever contrasts more.
     #[rstest::rstest]
     #[case::amber_light(ConflictKind::BackToBack, false, Color32::BLACK)]
     #[case::amber_dark(ConflictKind::BackToBack, true, Color32::BLACK)]
     #[case::red_light(ConflictKind::Overlap, false, Color32::WHITE)]
     #[case::red_dark(ConflictKind::Overlap, true, Color32::BLACK)]
-    fn each_mark_has_its_documented_rim(#[case] kind: ConflictKind, #[case] dark: bool, #[case] expected: Color32) {
-        assert_eq!(rim(kind, dark), expected);
+    fn each_mark_has_its_documented_stripe(#[case] kind: ConflictKind, #[case] dark: bool, #[case] expected: Color32) {
+        assert_eq!(stripe(kind, dark), expected);
     }
 
-    /// Protects the choice of rim, not the values: the better of black and white reaches 3:1 on any colour (at worst
-    /// about 4.6:1), so this passes whatever the fills are. The values are pinned by `each_mark_has_its_documented_colour`.
+    /// Protects the choice of stripe colour, not the values: the better of black and white reaches 3:1 on any colour (at
+    /// worst about 4.6:1), so this passes whatever the fills are. The values are pinned by
+    /// `each_mark_has_its_documented_colour`.
     #[test]
-    fn every_mark_reaches_three_to_one_against_its_rim_in_both_themes() {
+    fn every_mark_reaches_three_to_one_against_its_stripes_in_both_themes() {
         for dark in [false, true] {
             for kind in KINDS {
-                let ratio = contrast_ratio(fill(kind, dark), rim(kind, dark));
+                let ratio = contrast_ratio(fill(kind, dark), stripe(kind, dark));
                 assert!(ratio >= 3.0, "{kind:?} dark: {dark}: {ratio}");
             }
         }

@@ -4,6 +4,7 @@
 use super::drag::point;
 use super::staffing::{TUESDAY, amber, event, overlapping, polygons, red, staffed, tuesday};
 use super::*;
+use crate::calendar::block::TEXT_PADDING;
 use crate::style::{BLOCK_INSET, FADED_OPACITY};
 use crate::test_support::{drag, pointer_button, press_and_move};
 
@@ -38,8 +39,8 @@ fn moved_next_to_another_the_preview_and_the_other_block_show_the_bar_before_the
     let portrait = block(&harness, "Portrait, 09:00–10:00, B, Event, Personalkonflikt");
     let ten = point(&harness, MONDAY, "10:00").y + BLOCK_INSET;
     let bars = polygons(&harness, amber(&harness));
-    let bottom = Rect::from_min_max(pos2(portrait.left(), portrait.bottom() - 4.0), portrait.max);
-    let top = Rect::from_min_max(pos2(portrait.left(), ten), pos2(portrait.right(), ten + 4.0));
+    let bottom = Rect::from_min_max(pos2(portrait.left(), portrait.bottom() - 6.0), portrait.max);
+    let top = Rect::from_min_max(pos2(portrait.left(), ten), pos2(portrait.right(), ten + 6.0));
     assert_eq!(bars.len(), 2, "{bars:?}");
     // The scroll position moves the time lines by a fraction of a point against the block.
     let near = |bar: &Rect, rect: Rect| {
@@ -51,6 +52,32 @@ fn moved_next_to_another_the_preview_and_the_other_block_show_the_bar_before_the
     let faded = amber(&harness).gamma_multiply(FADED_OPACITY);
     assert_eq!(polygons(&harness, faded), []);
     harness.get_by_label(SHOOTING);
+}
+
+#[rstest::rstest]
+#[case::with_a_top_bar_it_starts_below_the_bar("10:30", "10:00–11:00", "10:00", 6.0)]
+#[case::without_one_it_starts_at_the_previews_top("12:30", "12:00–13:00", "12:00", 0.0)]
+fn the_previews_time_tag_starts_below_its_top_bar(
+    #[case] to: &str,
+    #[case] tag: &str,
+    #[case] start: &str,
+    #[case] below: f32,
+) {
+    let mut harness = apart().harness("de");
+    let from = block(&harness, SHOOTING).center();
+    let to = point(&harness, MONDAY, to);
+
+    // Shooting's preview starts at 10:00, where Portrait ends (a top bar), or at 12:00.
+    press_and_move(&mut harness, from, to);
+
+    let preview_top = point(&harness, MONDAY, start).y + BLOCK_INSET;
+    let (text, _, _) = painted_one(&harness, tag);
+    // The tag's text lies inside its padding.
+    let tag_top = text.top() - TEXT_PADDING.y;
+    assert!(
+        (tag_top - preview_top - below).abs() < 0.5,
+        "tag at {tag_top}, preview at {preview_top}"
+    );
 }
 
 #[test]
@@ -88,7 +115,7 @@ fn an_end_resized_into_an_overlap_shows_red_side_bars_over_the_overlap_on_both()
             bar.top() >= from - 0.5 && bar.bottom() <= to + 0.5,
             "{bar:?} off {from}..{to}"
         );
-        assert_eq!(bar.width(), 4.0, "{bar:?}");
+        assert_eq!(bar.width(), 6.0, "{bar:?}");
     }
     let portrait = block(&harness, "Portrait, 11:30–12:30, B, Event, Personalkonflikt");
     assert_eq!(
