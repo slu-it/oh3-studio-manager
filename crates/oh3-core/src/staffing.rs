@@ -100,11 +100,11 @@ pub struct EntryConflicts {
     pub overlaps: Vec<TimeRange>,
     /// The other entries running at some time in [`EntryConflicts::overlaps`].
     pub overlap_partners: Vec<EntryId>,
-    /// The entry ends too close to others: in its break more entries keep someone busy than people work, though no
-    /// more run. The others busy then; empty if it does not.
+    /// The entry ends too close to others: entries start in its break while more entries keep someone busy than people
+    /// work. Those entries; empty if none does.
     pub ends_too_close: Vec<EntryId>,
-    /// The entry starts too close to others: at its start more entries keep someone busy than people work, though no
-    /// more run. The others busy then; empty if it does not.
+    /// The entry starts too close to others: it starts in their break while more entries keep someone busy than people
+    /// work. Those in their break then; empty if it does not.
     pub starts_too_close: Vec<EntryId>,
 }
 
@@ -120,44 +120,17 @@ impl EntryConflicts {
 
 /// The staffing conflicts of every entry in `busy` with `people` working. All studios count together: one team.
 ///
-/// An entry keeps a person busy from its start until [`BREAK`] after its end. Wherever more entries are busy than
-/// people work, there is a conflict: an overlap where more also run, otherwise a back-to-back one. An entry is marked
-/// where it runs in an overlap, where its break meets a back-to-back conflict (ends too close), and where it starts in
-/// one (starts too close). A sweep over the starts and ends: O(n log n) plus the partners found.
+/// An entry keeps a person busy from its start until [`BREAK`] after its end. An overlap is where more entries run
+/// than people work; each entry is marked with the part of it that runs there. A back-to-back conflict is a start that
+/// cuts other entries' breaks while more entries are busy (running or in their break) than people work: those in their
+/// break end too close, those starting start too close. A sweep over the starts, ends and break ends: O(n log n) plus
+/// the partners found.
 pub fn conflicts(busy: &[Busy], people: PeopleWorking) -> Conflicts {
+    let people = usize::from(people.get());
     let changes = changes(busy);
-    let segments = segments(&changes, usize::from(people.get()));
     let mut found: Vec<Found> = vec![Found::default(); busy.len()];
-    let mut queries = Vec::new();
-    for (owner, entry) in busy.iter().enumerate() {
-        let (start, end, free) = (entry.time.start(), entry.time.end(), free_at(entry));
-        for (from, until) in meeting(&segments.overlap, start, end) {
-            found[owner].overlaps.extend(TimeRange::new(from, until));
-            queries.push(Query {
-                owner,
-                mark: Mark::Overlap,
-                from,
-                until,
-            });
-        }
-        for (from, until) in meeting(&segments.back_to_back, end, free) {
-            queries.push(Query {
-                owner,
-                mark: Mark::EndsTooClose,
-                from,
-                until,
-            });
-        }
-        if contains(&segments.back_to_back, start) {
-            queries.push(Query {
-                owner,
-                mark: Mark::StartsTooClose,
-                from: start,
-                until: start,
-            });
-        }
-    }
-    answer(busy, &changes, &mut queries, &mut found);
+    overlaps(busy, &changes, people, &mut found);
+    back_to_back(&changes, people, &mut found);
     let by_entry = busy
         .iter()
         .zip(found)
@@ -183,18 +156,18 @@ fn free_at(entry: &Busy) -> Timestamp {
     entry.time.end().checked_add(BREAK).unwrap_or(Timestamp::MAX)
 }
 
-/// What happens to an entry at an instant.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// What happens to an entry at an instant, in the order the sweeps take them at the same instant.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Change {
     /// It starts running and keeps its person busy.
     Start,
     /// It stops running; its break begins.
     End,
-    /// Its break ends; its person is free.
+    /// Its break ends; its person is free. After [`Change::End`]: past jiff's range both are the last instant.
     Free,
 }
 
-/// Every entry's start, end and free instants with the entry's index, by instant.
+/// Every entry's start, end and free instants with the entry's index, by instant, then starts before ends before frees.
 fn changes(busy: &[Busy]) -> Vec<(Timestamp, Change, usize)> {
     let mut changes: Vec<(Timestamp, Change, usize)> = busy
         .iter()
@@ -207,97 +180,133 @@ fn changes(busy: &[Busy]) -> Vec<(Timestamp, Change, usize)> {
             ]
         })
         .collect();
-    changes.sort_unstable_by_key(|&(at, _, _)| at);
+    changes.sort_unstable_by_key(|&(at, change, _)| (at, change));
     changes
 }
 
-/// The conflict segments, each list sorted and apart: `[from, until)` spans of one kind.
-#[derive(Debug, Default)]
-struct Segments {
-    /// More entries run than people work.
-    overlap: Vec<(Timestamp, Timestamp)>,
-    /// More entries keep someone busy than people work, but no more run.
-    back_to_back: Vec<(Timestamp, Timestamp)>,
+/// Marks every entry with the parts of it that run where more than `people` entries run, and finds their partners.
+fn overlaps(busy: &[Busy], changes: &[(Timestamp, Change, usize)], people: usize, found: &mut [Found]) {
+    let spans = overlap_spans(changes, people);
+    let mut queries = Vec::new();
+    for (owner, entry) in busy.iter().enumerate() {
+        for (from, until) in meeting(&spans, entry.time.start(), entry.time.end()) {
+            found[owner].overlaps.extend(TimeRange::new(from, until));
+            queries.push(Query { owner, from, until });
+        }
+    }
+    answer(busy, changes, &mut queries, found);
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Kind {
-    Overlap,
-    BackToBack,
-}
-
-/// The maximal spans where more than `people` entries are busy and the kind of conflict stays the same.
-fn segments(changes: &[(Timestamp, Change, usize)], people: usize) -> Segments {
-    let mut segments = Segments::default();
-    let (mut running, mut busy) = (0_usize, 0_usize);
-    let mut open: Option<(Kind, Timestamp)> = None;
+/// The maximal spans `[from, until)` where more than `people` entries run, sorted and apart.
+fn overlap_spans(changes: &[(Timestamp, Change, usize)], people: usize) -> Vec<(Timestamp, Timestamp)> {
+    let mut spans = Vec::new();
+    let mut running = 0_usize;
+    let mut since = None;
     for group in changes.chunk_by(|a, b| a.0 == b.0) {
         let at = group[0].0;
         for &(_, change, _) in group {
             match change {
-                Change::Start => {
-                    running += 1;
-                    busy += 1;
-                }
+                Change::Start => running += 1,
                 Change::End => running -= 1,
-                Change::Free => busy -= 1,
+                Change::Free => {}
             }
         }
-        let kind = if busy <= people {
-            None
-        } else if running > people {
-            Some(Kind::Overlap)
-        } else {
-            Some(Kind::BackToBack)
-        };
-        if open.map(|(kind, _)| kind) != kind {
-            if let Some((closed, since)) = open {
-                match closed {
-                    Kind::Overlap => segments.overlap.push((since, at)),
-                    Kind::BackToBack => segments.back_to_back.push((since, at)),
-                }
+        match (since, running > people) {
+            (None, true) => since = Some(at),
+            (Some(from), false) => {
+                spans.push((from, at));
+                since = None;
             }
-            open = kind.map(|kind| (kind, at));
+            _ => {}
         }
     }
-    segments
+    spans
 }
 
-/// The parts of `segments` (sorted and apart) within `[from, until)`.
+/// The parts of `spans` (sorted and apart) within `[from, until)`.
 fn meeting(
-    segments: &[(Timestamp, Timestamp)],
+    spans: &[(Timestamp, Timestamp)],
     from: Timestamp,
     until: Timestamp,
 ) -> impl Iterator<Item = (Timestamp, Timestamp)> {
-    let first = segments.partition_point(|&(_, end)| end <= from);
-    segments[first..]
+    let first = spans.partition_point(|&(_, end)| end <= from);
+    spans[first..]
         .iter()
         .take_while(move |&&(start, _)| start < until)
         .map(move |&(start, end)| (start.max(from), end.min(until)))
 }
 
-/// Whether one of `segments` (sorted and apart) contains `at`.
-fn contains(segments: &[(Timestamp, Timestamp)], at: Timestamp) -> bool {
-    let first = segments.partition_point(|&(_, end)| end <= at);
-    segments.get(first).is_some_and(|&(start, _)| start <= at)
-}
-
-/// Which of an entry's marks a query looks for partners of.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Mark {
-    Overlap,
-    EndsTooClose,
-    StartsTooClose,
-}
-
-/// The partners of entry `owner` for `mark`: the entries running (for an overlap) or busy (else) at some instant of
-/// `[from, until)`, or at `from` when `until` is `from`.
+/// The partners of entry `owner` in one of its overlap spans: the entries running at some instant of `[from, until)`.
 #[derive(Debug)]
 struct Query {
     owner: usize,
-    mark: Mark,
     from: Timestamp,
     until: Timestamp,
+}
+
+/// Finds the partners of every query in one sweep: those running at `from`, from the set kept while passing the
+/// changes, and those starting after `from` and before `until`, from the entries by start.
+fn answer(busy: &[Busy], changes: &[(Timestamp, Change, usize)], queries: &mut [Query], found: &mut [Found]) {
+    queries.sort_unstable_by_key(|query| query.from);
+    let mut by_start: Vec<usize> = (0..busy.len()).collect();
+    by_start.sort_unstable_by_key(|&index| busy[index].time.start());
+    let mut running = BTreeSet::new();
+    let mut changes = changes.iter().peekable();
+    for query in queries.iter() {
+        while let Some(&(_, change, index)) = changes.next_if(|&&(at, _, _)| at <= query.from) {
+            match change {
+                Change::Start => {
+                    running.insert(index);
+                }
+                Change::End => {
+                    running.remove(&index);
+                }
+                Change::Free => {}
+            }
+        }
+        let after = by_start.partition_point(|&index| busy[index].time.start() <= query.from);
+        let starting = by_start[after..]
+            .iter()
+            .take_while(|&&index| busy[index].time.start() < query.until);
+        found[query.owner]
+            .overlap_partners
+            .extend(running.iter().chain(starting).copied());
+    }
+}
+
+/// Marks the back-to-back conflicts: at each instant entries start, if more entries are busy (running, the starting
+/// ones too, or in their break) than `people` work, those in their break end too close to those starting, and those
+/// starting start too close to those in their break.
+fn back_to_back(changes: &[(Timestamp, Change, usize)], people: usize, found: &mut [Found]) {
+    let mut running = 0_usize;
+    let mut breaks = BTreeSet::new();
+    for group in changes.chunk_by(|a, b| a.0 == b.0) {
+        for &(_, change, index) in group {
+            match change {
+                Change::Start => running += 1,
+                Change::End => {
+                    running -= 1;
+                    breaks.insert(index);
+                }
+                Change::Free => {
+                    breaks.remove(&index);
+                }
+            }
+        }
+        let starting = &group[..group.partition_point(|&(_, change, _)| change == Change::Start)];
+        // Without a start there is nothing to mark; skipping those instants keeps the walk over the breaks within the
+        // partners found.
+        if !starting.is_empty() && running + breaks.len() > people {
+            for &cut in &breaks {
+                found[cut]
+                    .ends_too_close
+                    .extend(starting.iter().map(|&(_, _, index)| index));
+            }
+            for &(_, _, index) in starting {
+                found[index].starts_too_close.extend(breaks.iter().copied());
+            }
+        }
+    }
 }
 
 /// One entry's marks as they are found, partners as indices into `busy`, unsorted and maybe repeated.
@@ -310,14 +319,6 @@ struct Found {
 }
 
 impl Found {
-    fn partners(&mut self, mark: Mark) -> &mut Vec<usize> {
-        match mark {
-            Mark::Overlap => &mut self.overlap_partners,
-            Mark::EndsTooClose => &mut self.ends_too_close,
-            Mark::StartsTooClose => &mut self.starts_too_close,
-        }
-    }
-
     /// The marks of the entry `own`: partners by start, then id, each once, never `own`.
     fn into_conflicts(self, own: EntryId, busy: &[Busy]) -> EntryConflicts {
         let sorted = |mut partners: Vec<usize>| {
@@ -336,44 +337,6 @@ impl Found {
             ends_too_close: sorted(self.ends_too_close),
             starts_too_close: sorted(self.starts_too_close),
         }
-    }
-}
-
-/// Finds the partners of every query in one sweep: those busy (or running) at `from`, from the set kept while passing
-/// the changes, and those starting after `from` and before `until`, from the entries by start.
-fn answer(busy: &[Busy], changes: &[(Timestamp, Change, usize)], queries: &mut [Query], found: &mut [Found]) {
-    queries.sort_unstable_by_key(|query| query.from);
-    let mut by_start: Vec<usize> = (0..busy.len()).collect();
-    by_start.sort_unstable_by_key(|&index| busy[index].time.start());
-    let (mut running, mut busy_now) = (BTreeSet::new(), BTreeSet::new());
-    let mut changes = changes.iter().peekable();
-    for query in queries.iter() {
-        while let Some(&(_, change, index)) = changes.next_if(|&&(at, _, _)| at <= query.from) {
-            match change {
-                Change::Start => {
-                    running.insert(index);
-                    busy_now.insert(index);
-                }
-                Change::End => {
-                    running.remove(&index);
-                }
-                Change::Free => {
-                    busy_now.remove(&index);
-                }
-            }
-        }
-        let now = if query.mark == Mark::Overlap {
-            &running
-        } else {
-            &busy_now
-        };
-        let after = by_start.partition_point(|&index| busy[index].time.start() <= query.from);
-        let starting = by_start[after..]
-            .iter()
-            .take_while(|&&index| busy[index].time.start() < query.until);
-        found[query.owner]
-            .partners(query.mark)
-            .extend(now.iter().chain(starting).copied());
     }
 }
 

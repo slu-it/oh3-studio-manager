@@ -162,11 +162,11 @@ fn only_entries_of_a_type_that_needs_a_person_keep_one_busy(#[case] kind: Option
     vec![(1, ends(&[2])), (2, starts(&[1]))],
 )]
 #[case::start_after_the_break(vec![busy(1, "10:00", "12:00"), busy(2, "12:15", "13:00")], 1, vec![])]
-#[case::overlap_then_a_break_that_overlaps(
+#[case::an_overlap_with_no_start_in_the_break(
     vec![busy(1, "10:00", "12:00"), busy(2, "11:00", "13:00")],
     1,
     vec![
-        (1, EntryConflicts { ends_too_close: ids(&[2]), ..overlap("11:00", "12:00", &[2]) }),
+        (1, overlap("11:00", "12:00", &[2])),
         (2, overlap("11:00", "12:00", &[1])),
     ],
 )]
@@ -178,23 +178,23 @@ fn only_entries_of_a_type_that_needs_a_person_keep_one_busy(#[case] kind: Option
 #[case::two_changeovers_at_once(
     vec![busy(1, "10:00", "12:00"), busy(2, "12:00", "14:00"), busy(3, "10:00", "12:00"), busy(4, "12:00", "14:00")],
     2,
-    vec![(1, ends(&[3, 2, 4])), (2, starts(&[1, 3, 4])), (3, ends(&[1, 2, 4])), (4, starts(&[1, 3, 2]))],
+    vec![(1, ends(&[2, 4])), (2, starts(&[1, 3])), (3, ends(&[2, 4])), (4, starts(&[1, 3]))],
 )]
 #[case::two_changeovers_in_another_order(
     vec![busy(4, "12:00", "14:00"), busy(3, "10:00", "12:00"), busy(2, "12:00", "14:00"), busy(1, "10:00", "12:00")],
     2,
-    vec![(1, ends(&[3, 2, 4])), (2, starts(&[1, 3, 4])), (3, ends(&[1, 2, 4])), (4, starts(&[1, 3, 2]))],
+    vec![(1, ends(&[2, 4])), (2, starts(&[1, 3])), (3, ends(&[2, 4])), (4, starts(&[1, 3]))],
 )]
 #[case::one_running_through_a_changeover(
     vec![busy(1, "10:00", "12:00"), busy(3, "11:00", "13:00"), busy(2, "12:05", "14:00")],
     2,
-    vec![(1, ends(&[3, 2])), (2, starts(&[1, 3]))],
+    vec![(1, ends(&[2])), (2, starts(&[1]))],
 )]
 #[case::three_way_overlap_with_two_people(
     vec![busy(1, "10:00", "12:00"), busy(2, "11:00", "13:00"), busy(3, "11:30", "12:30")],
     2,
     vec![
-        (1, EntryConflicts { ends_too_close: ids(&[2, 3]), ..overlap("11:30", "12:00", &[2, 3]) }),
+        (1, overlap("11:30", "12:00", &[2, 3])),
         (2, overlap("11:30", "12:00", &[1, 3])),
         (3, overlap("11:30", "12:00", &[1, 2])),
     ],
@@ -216,8 +216,8 @@ fn only_entries_of_a_type_that_needs_a_person_keep_one_busy(#[case] kind: Option
                 ..EntryConflicts::default()
             },
         ),
-        (2, EntryConflicts { ends_too_close: ids(&[1]), ..overlap("11:00", "12:00", &[1]) }),
-        (3, EntryConflicts { ends_too_close: ids(&[1]), ..overlap("14:00", "15:00", &[1]) }),
+        (2, overlap("11:00", "12:00", &[1])),
+        (3, overlap("14:00", "15:00", &[1])),
     ],
 )]
 #[case::two_overlaps_in_another_order(
@@ -232,8 +232,8 @@ fn only_entries_of_a_type_that_needs_a_person_keep_one_busy(#[case] kind: Option
                 ..EntryConflicts::default()
             },
         ),
-        (2, EntryConflicts { ends_too_close: ids(&[1]), ..overlap("11:00", "12:00", &[1]) }),
-        (3, EntryConflicts { ends_too_close: ids(&[1]), ..overlap("14:00", "15:00", &[1]) }),
+        (2, overlap("11:00", "12:00", &[1])),
+        (3, overlap("14:00", "15:00", &[1])),
     ],
 )]
 #[case::partners_starting_inside_an_overlap(
@@ -242,24 +242,58 @@ fn only_entries_of_a_type_that_needs_a_person_keep_one_busy(#[case] kind: Option
     vec![
         (1, overlap("11:00", "12:30", &[2, 3])),
         (2, overlap("11:00", "12:00", &[1, 3])),
-        (3, EntryConflicts { ends_too_close: ids(&[1]), ..overlap("11:30", "12:30", &[1, 2]) }),
+        (3, overlap("11:30", "12:30", &[1, 2])),
     ],
 )]
 #[case::an_overlap_from_the_end_of_another(
     vec![busy(1, "10:00", "12:00"), busy(2, "12:00", "13:00"), busy(3, "12:00", "13:00")],
     1,
     vec![
-        (2, EntryConflicts { ends_too_close: ids(&[3]), ..overlap("12:00", "13:00", &[3]) }),
-        (3, EntryConflicts { ends_too_close: ids(&[2]), ..overlap("12:00", "13:00", &[2]) }),
+        (1, ends(&[2, 3])),
+        (2, EntryConflicts { starts_too_close: ids(&[1]), ..overlap("12:00", "13:00", &[3]) }),
+        (3, EntryConflicts { starts_too_close: ids(&[1]), ..overlap("12:00", "13:00", &[2]) }),
     ],
 )]
 #[case::a_start_where_an_overlap_ends(
     vec![busy(1, "10:00", "12:00"), busy(2, "11:00", "12:00"), busy(3, "12:00", "13:00")],
     1,
     vec![
-        (1, EntryConflicts { ends_too_close: ids(&[2, 3]), ..overlap("11:00", "12:00", &[2]) }),
-        (2, EntryConflicts { ends_too_close: ids(&[1, 3]), ..overlap("11:00", "12:00", &[1]) }),
+        (1, EntryConflicts { ends_too_close: ids(&[3]), ..overlap("11:00", "12:00", &[2]) }),
+        (2, EntryConflicts { ends_too_close: ids(&[3]), ..overlap("11:00", "12:00", &[1]) }),
         (3, starts(&[1, 2])),
+    ],
+)]
+#[case::two_starts_in_one_break(
+    vec![busy(1, "10:00", "12:00"), busy(2, "12:05", "13:00"), busy(3, "12:10", "13:00")],
+    1,
+    vec![
+        (1, ends(&[2, 3])),
+        (2, EntryConflicts { starts_too_close: ids(&[1]), ..overlap("12:10", "13:00", &[3]) }),
+        (3, EntryConflicts { starts_too_close: ids(&[1]), ..overlap("12:10", "13:00", &[2]) }),
+    ],
+)]
+#[case::one_running_through_a_late_changeover(
+    vec![busy(1, "10:00", "12:00"), busy(2, "09:00", "14:00"), busy(3, "12:05", "13:00")],
+    2,
+    vec![(1, ends(&[3])), (3, starts(&[1]))],
+)]
+#[case::a_start_where_a_break_ends(
+    vec![busy(1, "10:00", "12:00"), busy(2, "12:05", "13:00"), busy(3, "12:15", "13:00")],
+    1,
+    vec![
+        (1, ends(&[2])),
+        (2, EntryConflicts { starts_too_close: ids(&[1]), ..overlap("12:15", "13:00", &[3]) }),
+        (3, overlap("12:15", "13:00", &[2])),
+    ],
+)]
+#[case::a_start_where_an_overlap_span_ends(
+    vec![busy(1, "10:00", "13:00"), busy(2, "11:00", "12:00"), busy(3, "11:00", "12:00"), busy(4, "12:00", "13:00")],
+    2,
+    vec![
+        (1, overlap("11:00", "12:00", &[2, 3])),
+        (2, EntryConflicts { ends_too_close: ids(&[4]), ..overlap("11:00", "12:00", &[1, 3]) }),
+        (3, EntryConflicts { ends_too_close: ids(&[4]), ..overlap("11:00", "12:00", &[1, 2]) }),
+        (4, starts(&[2, 3])),
     ],
 )]
 #[case::across_midnight(
@@ -349,7 +383,6 @@ fn ten_thousand_entries_are_marked_where_the_pattern_conflicts() {
             (_, 5) => EntryConflicts {
                 overlaps: vec![TimeRange::new(next_start, patterned(n).time.end()).unwrap()],
                 overlap_partners: ids(&[n + 1]),
-                ends_too_close: ids(&[n + 1]),
                 ..EntryConflicts::default()
             },
             (_, 6) => EntryConflicts {
