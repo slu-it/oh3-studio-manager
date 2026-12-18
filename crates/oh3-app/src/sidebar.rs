@@ -36,11 +36,12 @@ enum Row {
     Tab(ConfigTab),
 }
 
-/// The row of the open page; the section's row while the submenu holding the page's row is collapsed.
+/// The row of the open page (a booking's: the one of its way back); the section's row while the submenu holding the page's row is collapsed.
 fn highlighted(nav: &Navigation) -> Row {
     let open = nav.expanded();
     match nav.page() {
         Page::Overview => Row::Overview,
+        Page::Booking(_) if nav.back() == Page::Overview => Row::Overview,
         Page::Bookings | Page::Booking(_) => Row::Bookings,
         Page::Customers | Page::Customer(_) => Row::Customers,
         Page::Studio(id) if open == Some(Section::Studios) => Row::Studio(id),

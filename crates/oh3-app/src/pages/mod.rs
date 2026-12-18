@@ -212,9 +212,14 @@ pub(crate) fn placed_action(ui: &mut egui::Ui, id: egui::Id, enabled: bool, icon
 /// The button "‹ `page`" above the title of a record's page, which leads back to the page `page` lists the records on;
 /// returns whether it was clicked.
 pub(crate) fn back_button(ui: &mut egui::Ui, page: &str) -> bool {
+    back_button_named(ui, page, &t!("nav.back", page = page))
+}
+
+/// [`back_button`] with the accessible name `name`, for a page whose name does not fit "Back to `page`".
+pub(crate) fn back_button_named(ui: &mut egui::Ui, page: &str, name: &str) -> bool {
     let button = egui::Button::new(format!("{CARET_LEFT} {page}")).min_size(egui::Vec2::splat(MIN_TOUCH));
     let response = ui.add(button);
-    response.widget_info(|| egui::WidgetInfo::labeled(Role::Button, ui.is_enabled(), t!("nav.back", page = page)));
+    response.widget_info(|| egui::WidgetInfo::labeled(Role::Button, ui.is_enabled(), name));
     keep_focus_in_view(&response);
     response.clicked()
 }

@@ -80,11 +80,17 @@ fn the_table_is_as_it_was_left() {
 }
 
 #[rstest]
-#[case::this_one(&[2], "Buchungen")]
-#[case::another_one(&[1], "Hochzeit")]
-fn a_booking_deleted_while_its_page_is_open_leads_to_the_table(#[case] left: &[u128], #[case] title: &str) {
+#[case::from_the_table_this_one(Page::Bookings, &[2], "Buchungen")]
+#[case::from_the_table_another_one(Page::Bookings, &[1], "Hochzeit")]
+#[case::from_the_overview_this_one(Page::Overview, &[2], "Übersicht")]
+#[case::from_the_overview_another_one(Page::Overview, &[1], "Hochzeit")]
+fn a_booking_deleted_while_its_page_is_open_leads_to_its_way_back(
+    #[case] from: Page,
+    #[case] left: &[u128],
+    #[case] title: &str,
+) {
     let (mut harness, worker) = app("de", SIZE, two());
-    harness.state_mut().go(Page::Bookings);
+    harness.state_mut().go(from);
     harness.state_mut().go(Page::Booking(booking_id(1)));
     harness.run();
 
@@ -94,4 +100,76 @@ fn a_booking_deleted_while_its_page_is_open_leads_to_the_table(#[case] left: &[u
     harness.run();
 
     assert_eq!(heading(&harness), title);
+}
+
+/// The texts painted inside `rect` in the last frame.
+fn painted_in(harness: &Harness<'static, OH3App>, rect: Rect) -> Vec<String> {
+    crate::test_support::shapes(harness)
+        .into_iter()
+        .filter_map(|shape| match shape {
+            egui::Shape::Text(text) if rect.contains(text.pos) => Some(text.galley.text().to_owned()),
+            _ => None,
+        })
+        .collect()
+}
+
+#[rstest]
+#[case::german("de", "Zurück zur Übersicht", "Übersicht")]
+#[case::english("en", "Back to Overview", "Overview")]
+fn a_booking_opened_from_the_overview_has_the_overview_as_its_way_back(
+    #[case] locale: &str,
+    #[case] back: &str,
+    #[case] overview: &str,
+) {
+    let (mut harness, _worker) = app(locale, SIZE, two());
+    harness.state_mut().go(Page::Booking(booking_id(1)));
+    harness.run();
+
+    let button = harness.get_by_role_and_label(Role::Button, back).rect();
+    assert!(button.bottom() <= harness.get_by_role(Role::Heading).rect().top());
+    assert!(button.width() >= 44.0 && button.height() >= 44.0, "{button:?}");
+    let painted = painted_in(&harness, button);
+    assert_eq!(painted.len(), 1, "{painted:?}");
+    assert!(painted[0].ends_with(&format!(" {overview}")), "{painted:?}");
+    assert!(sidebar_selected(&harness, overview), "the Overview is not selected");
+
+    click(&mut harness, back);
+
+    assert_eq!(harness.state().navigation().page(), Page::Overview);
+}
+
+/// Whether the sidebar's row `label` is selected.
+fn sidebar_selected(harness: &Harness<'static, OH3App>, label: &str) -> bool {
+    sidebar_button(harness, label).accesskit_node().toggled() == Some(Toggled::True)
+}
+
+#[rstest]
+#[case::from_the_overview(Page::Overview, "Übersicht", "Buchungen")]
+#[case::from_the_table(Page::Bookings, "Buchungen", "Übersicht")]
+fn the_sidebar_highlights_the_page_the_way_back_leads_to(#[case] from: Page, #[case] on: &str, #[case] off: &str) {
+    let (mut harness, _worker) = app("de", SIZE, two());
+    harness.state_mut().go(from);
+    harness.state_mut().go(Page::Booking(booking_id(1)));
+    harness.run();
+
+    assert!(sidebar_selected(&harness, on), "{on} is not selected");
+    assert!(!sidebar_selected(&harness, off), "{off} is selected");
+}
+
+#[test]
+fn the_button_keeps_its_id_whichever_page_it_leads_to() {
+    let button_id = |from: Page| {
+        let (mut harness, _worker) = app("de", SIZE, two());
+        harness.state_mut().go(from);
+        harness.state_mut().go(Page::Booking(booking_id(1)));
+        harness.run();
+        let label = if from == Page::Overview {
+            "Zurück zur Übersicht"
+        } else {
+            BACK
+        };
+        harness.get_by_role_and_label(Role::Button, label).accesskit_node().id()
+    };
+
+    assert_eq!(button_id(Page::Overview), button_id(Page::Bookings));
 }

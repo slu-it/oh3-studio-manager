@@ -55,11 +55,25 @@ fn the_open_pages_row_is_highlighted_or_its_section_while_collapsed(
     #[case] row: Row,
 ) {
     let mut nav = Navigation::default();
+    // From the table: a booking opened from the Overview highlights the Overview (below).
+    nav.go(Page::Bookings);
     nav.go(page);
     if nav.expanded() != expanded {
         nav.toggle(expanded.or(nav.expanded()).unwrap());
     }
     assert_eq!(nav.expanded(), expanded, "setup");
+
+    assert_eq!(highlighted(&nav), row);
+}
+
+#[rstest]
+#[case::from_the_overview(Page::Overview, Row::Overview)]
+#[case::from_the_table(Page::Bookings, Row::Bookings)]
+#[case::from_a_customer(Page::Customers, Row::Bookings)]
+fn a_bookings_page_highlights_the_row_of_its_way_back(#[case] from: Page, #[case] row: Row) {
+    let mut nav = Navigation::default();
+    nav.go(from);
+    nav.go(Page::Booking(booking_id(3)));
 
     assert_eq!(highlighted(&nav), row);
 }

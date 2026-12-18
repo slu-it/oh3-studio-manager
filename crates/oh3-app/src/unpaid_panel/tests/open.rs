@@ -27,6 +27,30 @@ fn a_click_on_a_card_opens_its_booking_whose_way_back_is_the_overview() {
 }
 
 #[test]
+fn the_booking_a_card_opened_leads_back_to_the_overview_by_its_button() {
+    let (mut harness, _worker) = app(three_unpaid());
+    let centre = cards(&harness)[1].1.center();
+    harness.hover_at(centre);
+    harness.run();
+    pointer_button(&mut harness, centre, true);
+    pointer_button(&mut harness, centre, false);
+    harness.run();
+    assert_eq!(
+        harness.state().navigation().page(),
+        Page::Booking(booking_id(EARLIER_ID)),
+        "setup"
+    );
+
+    harness
+        .get_by_role_and_label(Role::Button, "Zurück zur Übersicht")
+        .click();
+    harness.run();
+
+    assert_eq!(harness.state().navigation().page(), Page::Overview);
+    assert!(has(&harness, "Offene Zahlungen"), "the panel is back");
+}
+
+#[test]
 fn enter_on_a_focused_card_opens_its_booking_and_held_presses_nothing_there() {
     let (mut harness, worker) = app(three_unpaid());
     harness.get_by_role_and_label(Role::Button, EARLIER).focus();

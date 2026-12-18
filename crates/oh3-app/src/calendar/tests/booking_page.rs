@@ -399,7 +399,9 @@ fn another_day_picked_in_the_sheet_keeps_the_hour_before_the_first_entry_at_the_
     for top in [before, top(&harness)] {
         assert!((top - 13.0).abs() < 0.05, "{top}");
     }
-    click(&mut harness, "Zurück zu Buchungen");
+    // The page was opened from the Overview: that is the way back; the table is a sidebar click away.
+    click(&mut harness, "Zurück zur Übersicht");
+    go(&mut harness, Page::Bookings);
     let row = "Bestätigt, Nicht bezahlt, Do., 17.12.2026, Anna, Hochzeit, A 14:00–16:00";
     harness.get_by_role_and_label(Role::Button, row);
 }

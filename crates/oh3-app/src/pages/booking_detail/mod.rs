@@ -85,7 +85,14 @@ fn header(ui: &mut Ui, cx: &mut PageContext<'_>, summary: &BookingSummary) {
             asked = Some(RowAction::Edit);
         }
     };
-    let back = |ui: &mut Ui| super::back_button(ui, &t!("nav.bookings"));
+    let to = cx.navigation.back();
+    let back = |ui: &mut Ui| {
+        if to == Page::Overview {
+            super::back_button_named(ui, &t!("nav.overview"), &t!("nav.back_overview"))
+        } else {
+            super::back_button(ui, &t!("nav.bookings"))
+        }
+    };
     let mut picked = None;
     let mut paid = booking.paid;
     let gap = ui.spacing().item_spacing.x;
@@ -114,7 +121,7 @@ fn header(ui: &mut Ui, cx: &mut PageContext<'_>, summary: &BookingSummary) {
         leave
     };
     if leave {
-        cx.navigation.go(Page::Bookings);
+        cx.navigation.go(to);
     }
     match asked {
         Some(RowAction::Edit) => cx.dialogs.open_edit_booking(summary),

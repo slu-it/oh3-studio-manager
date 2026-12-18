@@ -24,6 +24,8 @@ collapse = { de = "%{name} zuklappen", en = "Collapse %{name}" }
 
 # Accessible name of the button "‹ Buchungen" above the title of a record's page; %{page} is the page it leads back to.
 back = { de = "Zurück zu %{page}", en = "Back to %{page}" }
+# Accessible name of the button "‹ Übersicht" above the title of a booking's page opened from the Overview.
+back_overview = { de = "Zurück zur Übersicht", en = "Back to Overview" }
 
 # The panel of unpaid bookings at the right of the Overview (ADR 0017).
 [unpaid]
