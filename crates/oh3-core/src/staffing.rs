@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 use jiff::{SignedDuration, Timestamp};
 
-use crate::{CalendarEntry, EntryId, EntryType, EntryTypeId, TimeRange};
+use crate::{BookingId, CalendarEntry, EntryId, EntryLink, EntryType, EntryTypeId, TimeRange};
 
 /// How long an entry keeps its team member busy after it ends: the break before the next one.
 pub const BREAK: SignedDuration = SignedDuration::from_mins(15);
@@ -49,11 +49,14 @@ impl Default for PeopleWorking {
     }
 }
 
-/// An entry that keeps a team member busy (its type needs a person): its id and its running time.
+/// An entry that keeps a team member busy (its type needs a person): its id, its running time and its booking.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Busy {
     pub id: EntryId,
     pub time: TimeRange,
+    /// The booking the entry belongs to; `None` for a standalone entry. Entries of one booking that follow each other
+    /// need no break between them (ADR 0018, same booking).
+    pub booking: Option<BookingId>,
 }
 
 /// The entries among `entries` whose type in `types` needs a person, in their order. An entry without a type, or with
@@ -70,6 +73,10 @@ pub fn busy_entries(entries: &[CalendarEntry], types: &[EntryType]) -> Vec<Busy>
         .map(|entry| Busy {
             id: entry.id,
             time: entry.time,
+            booking: match entry.link {
+                EntryLink::Booking(booking) => Some(booking),
+                EntryLink::Standalone(_) => None,
+            },
         })
         .collect()
 }

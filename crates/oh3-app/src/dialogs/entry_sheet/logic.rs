@@ -129,6 +129,7 @@ pub(super) fn staffing_lines(
     let own = Busy {
         id: editing.unwrap_or_else(EntryId::new),
         time,
+        booking: None,
     };
     let conflicts = draft_conflicts(own, &busy, people);
     partners(&conflicts, known.entries)

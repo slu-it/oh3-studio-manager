@@ -6,7 +6,7 @@ use rstest::rstest;
 use uuid::Uuid;
 
 use super::*;
-use crate::{EntryDetails, EntryLink, EntryTypeId, Quarter, StudioId, TypeName, TypePattern, at};
+use crate::{CustomerId, EntryDetails, EntryLink, EntryTypeId, Quarter, StudioId, TypeName, TypePattern, at};
 
 const DAY: Date = date(2026, 6, 1);
 const NEXT_DAY: Date = date(2026, 6, 2);
@@ -35,6 +35,7 @@ fn busy_across(n: u128, start: (Date, &str), end: (Date, &str)) -> Busy {
     Busy {
         id: id(n),
         time: TimeRange::new(wall(start.0, start.1), wall(end.0, end.1)).unwrap(),
+        booking: None,
     }
 }
 
@@ -145,9 +146,33 @@ fn only_entries_of_a_type_that_needs_a_person_keep_one_busy(#[case] kind: Option
         .map(|entry| Busy {
             id: entry.id,
             time: entry.time,
+            booking: None,
         })
         .collect();
     assert_eq!(busy_entries(&entries, &types), expected);
+}
+
+#[rstest]
+#[case::standalone(EntryLink::Standalone(Some(CustomerId(Uuid::from_u128(4)))), None)]
+#[case::of_a_booking(
+    EntryLink::Booking(BookingId(Uuid::from_u128(5))),
+    Some(BookingId(Uuid::from_u128(5)))
+)]
+fn an_entry_that_keeps_one_busy_has_the_booking_of_its_link(
+    #[case] link: EntryLink,
+    #[case] booking: Option<BookingId>,
+) {
+    let types = [entry_type(FLAGGED, true)];
+    let entries = [CalendarEntry {
+        link,
+        ..calendar_entry(7, Some(FLAGGED), "10:00", "11:00")
+    }];
+
+    let found: Vec<Option<BookingId>> = busy_entries(&entries, &types)
+        .iter()
+        .map(|entry| entry.booking)
+        .collect();
+    assert_eq!(found, [booking]);
 }
 
 #[rstest]
@@ -367,6 +392,7 @@ fn patterned(n: u128) -> Busy {
     Busy {
         id: id(n),
         time: TimeRange::new(start, end).unwrap(),
+        booking: None,
     }
 }
 
@@ -409,6 +435,7 @@ fn dense(n: u128) -> Busy {
     Busy {
         id: id(n),
         time: TimeRange::new(start, end).unwrap(),
+        booking: None,
     }
 }
 
@@ -450,6 +477,7 @@ fn before_the_last_instant(n: u128, start: i64, end: i64) -> Busy {
     Busy {
         id: id(n),
         time: TimeRange::new(before(start), before(end)).unwrap(),
+        booking: None,
     }
 }
 
