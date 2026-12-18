@@ -2,7 +2,9 @@
 
 An entry type labels entries ("Shooting", "Umbau"): an id, a name and the pattern its entries are drawn with (plain
 or one of four, ADR 0015). The user manages them on the second tab of the Configuration page, in the order they
-arranged by dragging. Storage, the seed types and the worker's commands are in `data-storage.md` and ADR 0008.
+arranged by dragging. Storage, the seed types and the worker's commands are in `data-storage.md` and ADR 0008. A
+type can be flagged as keeping a team member busy (`needs_person`); its entries then count for the staffing
+conflicts (ADR 0018).
 
 ## Behaviour
 - **Tab:** Configuration > "Terminarten"/"Entry types" (sidebar sub row, or the second segment of the tab control;
