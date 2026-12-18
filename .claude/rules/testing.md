@@ -36,3 +36,5 @@ Implementers: read this before planning tests, not only when a test file opens.
 - Window tests read pixels through Composite (`tests/common` `WindowCapture`), never from the screen: parallel tests
   and mutation jobs share one display.
 - Tests use temp dirs (`tempfile`), never the user's home or data dir; compare paths canonicalized (macOS `/private`).
+- An `accepted.tsv` entry matches every mutant with that text in the function, whatever its line: make an equivalent
+  mutant's text unique (extract a plain `fn`) before accepting it, or it hides real survivors beside it.

@@ -18,3 +18,6 @@ paths:
   line: test it with a text that wraps.
 - What fits at a window size (which columns show, what is cut) is measured in the real app before it is asked or
   documented: the egui_kittest harness at the same size lays out a few points differently.
+- A mark painted on a studio-coloured block or chip is shown on all eight studio colours, in both themes, in a mockup
+  before it is built: a solid colour vanishes on the studio colour nearest it.
+- In a line that may be cut at its end, the word that decides what it means comes first ("Überschneidung: 12:30 …").
