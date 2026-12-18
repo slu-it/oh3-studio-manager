@@ -168,12 +168,17 @@ impl CustomerPicker {
     /// The name of the customer `id` as a sheet shows it, also of the one added last from here while the list lacks them;
     /// "unknown" for one the app does not know.
     pub(crate) fn name(&self, id: CustomerId, directory: &Directory) -> String {
+        self.known_name(id, directory)
+            .unwrap_or_else(|| t!("customer.unknown").into_owned())
+    }
+
+    /// The name [`CustomerPicker::name`] shows for the customer `id`; `None` for one the app does not know.
+    pub(crate) fn known_name(&self, id: CustomerId, directory: &Directory) -> Option<String> {
         let added = || self.added.as_ref().filter(|(added, _)| *added == id);
         directory
             .customer(id)
             .map(shown_name)
             .or_else(|| added().map(|(_, name)| name.clone()))
-            .unwrap_or_else(|| t!("customer.unknown").into_owned())
     }
 
     /// The open list: the search field, the customers found and the row that adds one. `opening`: this is its first

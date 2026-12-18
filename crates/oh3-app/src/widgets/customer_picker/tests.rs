@@ -547,3 +547,18 @@ fn where_a_customer_is_needed_and_none_is_found_the_message_is_the_first_line() 
         "{message:?} {list:?}"
     );
 }
+
+#[rstest]
+#[case::known(1, Some("Anna Weber"))]
+#[case::deleted(2, Some("Dora Gone (gelöscht)"))]
+#[case::just_added(3, Some("Neu Kunde"))]
+#[case::unknown(9, None)]
+fn the_known_name_is_the_shown_name_the_added_name_or_none(#[case] id: u128, #[case] expected: Option<&str>) {
+    // nextest runs every test in its own process, so setting the global locale here cannot leak into other tests.
+    rust_i18n::set_locale("de");
+    let directory = Directory::of_customers(vec![anna(), archived(customer(2, "Dora Gone", "", ""))]);
+    let mut picker = CustomerPicker::default();
+    picker.added(customer_id(3), "Neu Kunde".to_owned());
+
+    assert_eq!(picker.known_name(customer_id(id), &directory).as_deref(), expected);
+}
