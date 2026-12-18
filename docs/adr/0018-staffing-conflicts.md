@@ -70,7 +70,7 @@ Alternatives:
   breaks and starts inside them: noisy, because breaks that end together mark each other with nothing after them, and
   blind to a break cut by a start that also makes an overlap (A 10–12 with B and C 12–13 and N = 1 gave A no mark).
 - A team per studio: the studio has one team that works in every studio.
-- A number of people per weekday: kept as an idea, not needed for the first version.
+- A number of people per weekday: kept as an idea, not needed for the first version ([staffing extras](../ideas/staffing-extras.md)).
 - People working in `settings.ron`: each machine would warn differently.
 
 ## Consequences

@@ -4,18 +4,34 @@
 - The Configuration page (sidebar entry "Einstellungen" / "Configuration") has the page header and below it a tab
   control: a row of equal segments in a rounded container, the selected one filled, each at least 44 pt tall. The
   shown tab is the one of the open page; a click on a segment navigates to that tab ([navigation](navigation.md)).
-  There are two tabs: "Darstellung" / "Display" and "Terminarten" / "Entry types" ([entry
-  types](entry-types.md)).
+  There are three tabs: "Darstellung" / "Display", "Terminarten" / "Entry types" ([entry
+  types](entry-types.md)) and "Planung" / "Planning" (`ConfigTab::{Display, EntryTypes, Planning}`, in this order in the
+  sidebar's sub rows and the segments).
 - Display tab, two rows (label above a segmented control):
   - "Sprache" / "Language": System, Deutsch, English (names in their own language). System is the OS language, resolved
     once at startup (ADR 0005).
   - "Erscheinungsbild" / "Theme": System, Hell / Light, Dunkel / Dark.
   Both default to System. A change applies at once: labels follow in the next frame, the window title is set again,
   the theme switches.
+- Planning tab (`pages/planning.rs`): the label "Personen im Dienst" / "People working" over a stepper, and under it the
+  weak, wrapping explanation ("So viele Termine, die eine Person aus dem Team binden, können gleichzeitig laufen. Nach
+  jedem braucht die Person 15 Minuten Pause. Kalender und Termin-Dialog warnen ab heute, wo das nicht reicht."/"This many
+  entries that need a team member can run at the same time. After each, that person needs a 15-minute break. From today
+  on, the calendar and the entry sheet warn where this is not enough."; ADR 0018). The stepper is a `−` button (Phosphor
+  `MINUS`, "Weniger"/"Fewer"), the number and a `+` button (`PLUS`, "Mehr"/"More"); each button is at least 44 × 44 pt. The
+  number is a label named "Personen im Dienst: 2"/"People working: 2". The number is 1 to 9: `−` is disabled at 1 and `+`
+  at 9 (`PeopleWorking::fewer()`/`more()` return none). Until the worker has said the stored number the number shows "–"
+  and both buttons are disabled. A click shows the new number at once and sends `SetPeopleWorking(n)`; nothing asks
+  first, it is reversible. The worker sends the stored number again after every command, so a failure shows in the error
+  banner and the stored number comes back. The buttons' ids come from fixed names (`people-fewer`, `people-more`), so the
+  focus stays on `+` while the number changes (Space twice gives two steps). A button that reaches its limit (9 or 1) is disabled and loses the focus, so the other button takes it when the stepped one had it. The page reports the step through
+  `PageContext::set_people_working`; `app.rs` (`set_people_working`) applies and sends it.
 - Each segment is a button for screen readers with its selected state, can be focused and is activated with Enter or
   Space.
 
 ## Persistence
+- The number of people working is not in `settings.ron`: it is a row of the database's planning table (migration 7,
+  [data storage](data-storage.md)), so that every machine on the same data warns alike (ADR 0018).
 - The choices are saved by eframe (on exit and every 30 s) as strings `language` (`system|de|en`) and `theme`
   (`system|light|dark`) in `settings.ron`, together with the calendars' mode and zoom, once for the Overview and
   once for the studio pages: `overview_mode`/`studio_mode` (`day|week|month`), `*_hours` (the zoom's hours as a
@@ -32,5 +48,5 @@
 - `OH3_THEME=dark|light` wins over the stored theme at startup; the tab still shows the stored choice.
 
 ## Code
-`crates/oh3-app/src/{settings.rs,pages/configuration.rs,pages/entry_types.rs,widgets/segmented.rs}`; the choices in
-`crates/oh3-core/src/settings.rs`; strings under `display.` in `crates/oh3-app/locales/app.toml`.
+`crates/oh3-app/src/{settings.rs,pages/configuration.rs,pages/entry_types.rs,pages/planning.rs,widgets/segmented.rs}`; the choices in
+`crates/oh3-core/src/settings.rs`; strings under `display.` and `planning.` in `crates/oh3-app/locales/app.toml`.
