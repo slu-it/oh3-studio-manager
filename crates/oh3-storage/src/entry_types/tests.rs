@@ -23,6 +23,7 @@ fn seeds() -> Vec<EntryType> {
             id,
             name: TypeName::parse(text).unwrap(),
             pattern: TypePattern::Plain,
+            needs_person: false,
         })
         .collect()
 }
@@ -175,6 +176,7 @@ fn seed_changed(index: usize, text: &str, pattern: TypePattern) -> EntryType {
         id: SEED_ENTRY_TYPES[index].0,
         name: name(text),
         pattern,
+        needs_person: false,
     }
 }
 

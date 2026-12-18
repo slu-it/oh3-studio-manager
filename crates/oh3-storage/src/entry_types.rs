@@ -25,7 +25,12 @@ fn read_types(conn: &Connection) -> Result<Vec<EntryType>, StorageError> {
         let (id, stored, key) = row.map_err(query)?;
         let name = TypeName::parse(&stored).map_err(|reason| StorageError::InvalidTypeName { id, reason })?;
         let pattern = TypePattern::from_key(&key).ok_or(StorageError::InvalidTypePattern { id, key })?;
-        types.push(EntryType { id, name, pattern });
+        types.push(EntryType {
+            id,
+            name,
+            pattern,
+            needs_person: false,
+        });
     }
     Ok(types)
 }
@@ -82,6 +87,7 @@ impl Database {
             id,
             name: name.clone(),
             pattern,
+            needs_person: false,
         })
     }
 

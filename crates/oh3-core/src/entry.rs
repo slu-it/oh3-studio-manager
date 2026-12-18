@@ -119,12 +119,14 @@ impl TypePattern {
     }
 }
 
-/// A stored entry type: its name, and the pattern its entries are drawn with.
+/// A stored entry type: its name, the pattern its entries are drawn with, and whether its entries take a team member.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EntryType {
     pub id: EntryTypeId,
     pub name: TypeName,
     pub pattern: TypePattern,
+    /// Whether an entry of this type keeps one team member busy for the whole entry plus the break (ADR 0018).
+    pub needs_person: bool,
 }
 
 /// A valid entry type name: one line, trimmed, 1 to [`MAX_TYPE_NAME_CHARS`] characters.

@@ -24,6 +24,7 @@ fn kind(n: u128, text: &str) -> EntryType {
         id: EntryTypeId(uuid::Uuid::from_u128(n)),
         name: TypeName::parse(text).unwrap(),
         pattern: oh3_core::TypePattern::Plain,
+        needs_person: false,
     }
 }
 

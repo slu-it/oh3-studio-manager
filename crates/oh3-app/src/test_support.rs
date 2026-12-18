@@ -135,6 +135,7 @@ pub(crate) fn kind(n: u128, text: &str, pattern: oh3_core::TypePattern) -> Entry
         id: type_id(n),
         name: type_name(text),
         pattern,
+        needs_person: false,
     }
 }
 
