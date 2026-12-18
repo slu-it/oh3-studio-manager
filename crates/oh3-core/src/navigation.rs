@@ -61,7 +61,8 @@ impl Page {
 pub struct Navigation {
     page: Page,
     expanded: Option<Section>,
-    /// [`Page::Overview`] or [`Page::Bookings`]; only read while a booking's page is open.
+    /// [`Page::Overview`], [`Page::Bookings`], a [`Page::Customer`] or [`Page::Customers`] (what a customer's page
+    /// becomes when that customer is removed or deleted); only read while a booking's page is open.
     back: Page,
 }
 
@@ -87,7 +88,9 @@ impl Navigation {
     }
 
     /// The page a booking's way back opens: [`Page::Overview`] if the booking's page was opened from the Overview,
-    /// otherwise [`Page::Bookings`]. Only meaningful while a booking's page is open.
+    /// a [`Page::Customer`] if it was opened from that customer's page (a [`Page::Customers`] once that customer is
+    /// removed or deleted, [`Self::customers_changed()`]), otherwise [`Page::Bookings`]. Only meaningful while a
+    /// booking's page is open.
     pub fn back(&self) -> Page {
         self.back
     }
@@ -96,12 +99,13 @@ impl Navigation {
     /// Configuration; Overview, Bookings, Booking(_), Customers and Customer(_) → none, collapsing any).
     ///
     /// Opening a booking's page also sets the way back: [`Page::Overview`] if the page open before is the Overview,
-    /// unchanged if it is another booking's page, [`Page::Bookings`] from any other page. Opening any other page leaves
-    /// the way back as it is.
+    /// that customer's page if it is a customer's page, unchanged if it is another booking's page, [`Page::Bookings`]
+    /// from any other page. Opening any other page leaves the way back as it is.
     pub fn go(&mut self, page: Page) {
         if matches!(page, Page::Booking(_)) {
             match self.page {
                 Page::Overview => self.back = Page::Overview,
+                Page::Customer(_) => self.back = self.page,
                 Page::Booking(_) => {}
                 _ => self.back = Page::Bookings,
             }
@@ -130,7 +134,8 @@ impl Navigation {
     }
 
     /// After a new confirmed list: if the open page is a booking that is no longer in `bookings`, opens its way back
-    /// ([`Self::back()`]: the Overview or the Bookings); the expanded section stays as the chevrons left it.
+    /// ([`Self::back()`]: the Overview, a customer's page, the Customers or the Bookings); the expanded section stays
+    /// as the chevrons left it.
     pub fn bookings_changed(&mut self, bookings: &[BookingSummary]) {
         if let Page::Booking(id) = self.page
             && !bookings.iter().any(|summary| summary.booking.id == id)
@@ -140,10 +145,17 @@ impl Navigation {
     }
 
     /// After a new confirmed list: if the open page is a customer who is no longer in `customers`, or was deleted (the
-    /// list keeps those, flagged `archived`), opens [`Page::Customers`].
+    /// list keeps those, flagged `archived`), opens [`Page::Customers`]. Likewise a way back to such a customer becomes
+    /// [`Page::Customers`], whatever page is open.
     pub fn customers_changed(&mut self, customers: &[Customer]) {
+        let present = |id| customers.iter().any(|customer| customer.id == id && !customer.archived);
+        if let Page::Customer(id) = self.back
+            && !present(id)
+        {
+            self.back = Page::Customers;
+        }
         if let Page::Customer(id) = self.page
-            && !customers.iter().any(|customer| customer.id == id && !customer.archived)
+            && !present(id)
         {
             self.page = Page::Customers;
         }
@@ -244,8 +256,21 @@ mod tests {
     #[case::from_the_overview(Page::Overview, Page::Bookings, Page::Overview)]
     #[case::from_the_bookings(Page::Bookings, Page::Overview, Page::Bookings)]
     #[case::from_the_customers(Page::Customers, Page::Overview, Page::Bookings)]
-    #[case::from_a_customer(Page::Customer(customer_id(4)), Page::Overview, Page::Bookings)]
+    #[case::from_a_customer(Page::Customer(customer_id(4)), Page::Overview, Page::Customer(customer_id(4)))]
+    #[case::from_a_customer_after_the_bookings(
+        Page::Customer(customer_id(4)),
+        Page::Bookings,
+        Page::Customer(customer_id(4))
+    )]
     #[case::from_the_studios(Page::Studios, Page::Overview, Page::Bookings)]
+    #[case::from_the_studios_after_a_customer(Page::Studios, Page::Customer(customer_id(4)), Page::Bookings)]
+    #[case::from_the_customers_after_a_customer(Page::Customers, Page::Customer(customer_id(4)), Page::Bookings)]
+    #[case::from_the_overview_after_a_customer(Page::Overview, Page::Customer(customer_id(4)), Page::Overview)]
+    #[case::from_a_booking_that_came_from_a_customer(
+        Page::Booking(booking_id(5)),
+        Page::Customer(customer_id(4)),
+        Page::Customer(customer_id(4))
+    )]
     #[case::from_a_studio(Page::Studio(id(4)), Page::Overview, Page::Bookings)]
     #[case::from_the_configuration(Page::Configuration(ConfigTab::Display), Page::Overview, Page::Bookings)]
     #[case::from_the_planning(Page::Configuration(ConfigTab::Planning), Page::Overview, Page::Bookings)]
@@ -339,6 +364,9 @@ mod tests {
     #[case::empty_list_from_the_bookings(Page::Booking(booking_id(3)), Page::Bookings, &[], Page::Bookings, None)]
     #[case::expanded_section_kept_when_gone(Page::Booking(booking_id(2)), Page::Overview, &[1], Page::Overview, Some(Section::Studios))]
     #[case::expanded_section_kept_when_present(Page::Booking(booking_id(2)), Page::Overview, &[2], Page::Booking(booking_id(2)), Some(Section::Studios))]
+    #[case::missing_from_a_customer(Page::Booking(booking_id(2)), Page::Customer(customer_id(7)), &[1, 3], Page::Customer(customer_id(7)), None)]
+    #[case::present_from_a_customer(Page::Booking(booking_id(3)), Page::Customer(customer_id(7)), &[1, 3], Page::Booking(booking_id(3)), None)]
+    #[case::missing_from_the_customers_after_the_customer_went(Page::Booking(booking_id(2)), Page::Customers, &[1], Page::Customers, None)]
     #[case::bookings(Page::Bookings, Page::Overview, &[], Page::Bookings, None)]
     #[case::overview(Page::Overview, Page::Overview, &[], Page::Overview, None)]
     #[case::studio_with_the_same_number(Page::Studio(id(3)), Page::Overview, &[], Page::Studio(id(3)), None)]
@@ -394,5 +422,36 @@ mod tests {
         nav.customers_changed(&customers);
 
         assert_eq!((nav.page(), nav.expanded()), (expected, None));
+    }
+
+    #[rstest]
+    #[case::origin_deleted(Page::Booking(booking_id(1)), &[(7, true)], Page::Customers)]
+    #[case::origin_missing(Page::Booking(booking_id(1)), &[(8, false)], Page::Customers)]
+    #[case::origin_missing_from_an_empty_list(Page::Booking(booking_id(1)), &[], Page::Customers)]
+    #[case::origin_missing_on_another_page(Page::Studios, &[(8, false)], Page::Customers)]
+    #[case::origin_present(Page::Booking(booking_id(1)), &[(7, false), (8, true)], Page::Customer(customer_id(7)))]
+    #[case::another_customer_missing(Page::Studios, &[(7, false)], Page::Customer(customer_id(7)))]
+    fn a_gone_or_deleted_origin_customer_turns_the_way_back_into_the_customers(
+        #[case] page: Page,
+        #[case] customers: &[(u128, bool)],
+        #[case] expected: Page,
+    ) {
+        let customers: Vec<Customer> = customers.iter().map(|&(n, archived)| customer(n, archived)).collect();
+        let mut nav = at_from(page, None, Page::Customer(customer_id(7)));
+
+        nav.customers_changed(&customers);
+
+        assert_eq!((nav.page(), nav.back()), (page, expected));
+    }
+
+    #[rstest]
+    #[case::overview(Page::Overview)]
+    #[case::bookings(Page::Bookings)]
+    fn the_way_back_to_the_overview_or_bookings_ignores_the_customers(#[case] back: Page) {
+        let mut nav = at_from(Page::Booking(booking_id(1)), None, back);
+
+        nav.customers_changed(&[]);
+
+        assert_eq!(nav.back(), back);
     }
 }
