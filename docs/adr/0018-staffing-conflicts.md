@@ -83,14 +83,21 @@ customer, so the person goes straight on (Stefan, testing the feature).
 - **Which entries chain.** Only entries linked to the same booking (`EntryLink::Booking`, `Busy::booking`). Entries of
   different bookings never chain, even of the same customer; nor does a booking's entry with a standalone one, nor two
   standalone ones, whatever their customer.
-- **One continuous shooting.** When another entry F of E's booking starts in E's break (`E.end <= F.start < E.end +
-  BREAK`), E's break ends at the earliest such start `s`: E keeps its person busy over `[E.start, s)`, the gap
-  `[E.end, s)` too (the person stays with the customer), and at `s` the person moves on to F. So E and F never mark each
-  other. The break after the last entry of the chain is the full 15 minutes.
-- **A continuing start cuts no other break.** At `s` the start of F keeps the person who was at E; it needs nobody else.
-  So F counts as running, but at `s` it neither starts too close nor makes another entry's break end too close. If more
-  of the booking's entries start at `s` than the booking has breaks cut there, which of them takes the person on is not
-  known: then all of them count as starts, as before (warn rather than miss a conflict).
+- **One continuous shooting.** When an entry F of E's booking starts in E's break (`E.end <= F.start < E.end + BREAK`)
+  and takes it, E's break ends at F's start `s`: E keeps its person busy over `[E.start, s)`, the gap `[E.end, s)` too
+  (the person stays with the customer), and at `s` the person moves on to F. So E and F never mark each other. The
+  break after the last entry of the chain is the full 15 minutes.
+- **One start takes one break.** Only one person can go on to F, so each start of a booking takes at most one of that
+  booking's breaks it lies in and no other start took. Of several it takes the one that **ended last**: the person who
+  just finished goes straight on, the others rest their full break. On a tie, the one that started first, then the lower
+  id. A booking's starts take breaks in time order, then by id. A break no start takes keeps its 15 minutes.
+  Example, N = 2: E1 10–12 (X, studio A) and E2 10–12 (X, studio B), then F 12–13 (X) and H 12:05–13 (Y). F takes E1's
+  break (the tie goes to the lower id); E2's runs until 12:15, so at 12:05 E2's break, F and H need three people: E2
+  ends too close to H, H starts too close after E2. With E1 ending 11:58 instead, F (from 12:05) takes E2's break, the
+  one that ended last, and H from 12:07 starts too close after E1, whose break runs until 12:13.
+- **A start that takes a break cuts no other.** At `s` the start of F keeps the person who was at E; it needs nobody
+  else. So F counts as running, but at `s` it neither starts too close nor makes another entry's break end too close. A
+  start that takes no break (none is open, or another start of the booking took the last one) is an ordinary start.
 - **Overlap within a booking is still a conflict.** Two entries of one booking running at the same time (`F.start <
   E.end`) are no continuation: they overlap as before, and E keeps its full break.
 - Everything else stays: cancelled bookings never count, the today cut, the people working, the marks, the sheet box.
@@ -104,11 +111,12 @@ Examples (N = 1; X, Y, Z bookings; the tests' table in `staffing/tests/same_book
 - With N = 2, A 10–12 (X) → B 12–13 (X) and C 10–12 (Y) → D 12–13 (Z): C ends too close to D, D starts too close after
   C; A and B have no marks.
 
-**How.** Before the sweeps, each entry's cut: per booking, its entries' starts sorted, and for each entry the first of
-them at or after its end, if that lies before its break ends (`cuts`). The entry's free instant is its cut where it has
-one, so the event order at one instant (starts, ends, frees) makes a break cut at `s` not count at `s`. A second pass
-counts, per booking and instant, the breaks cut and the entries starting there (`continuations`); the back-to-back sweep
-leaves the continuing starts out of its marks. Still O(n log n) plus the partners found.
+**How.** Before the sweeps, the hand-overs (`hand_overs`): per booking, its entries by end and its starts in time order;
+walking the starts, the entries that ended by then go into a heap of open breaks keyed by end (latest first, then the
+earlier start, then the lower id). A start takes the top break unless that one is over, in which case all open ones are
+(a later end means a later break end), and the heap is emptied. The taken entry's free instant is the start that took
+it, so the event order at one instant (starts, ends, frees) makes it not count at `s`; the back-to-back sweep leaves
+the starts that took a break out of its marks. O(n log n) plus the partners found.
 
 ## Consequences
 

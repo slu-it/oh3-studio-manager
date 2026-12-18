@@ -13,9 +13,11 @@ Where the entries ask for more team members than are working, the calendar marks
 - **Back-to-back:** an entry starts while others are still in their break and more are busy than people work. The one
   starting "starts too close"; those in their break "end too close". See the ADR for the exact rule and its examples.
 - **Same booking:** an entry of a booking that starts in the break of another entry of the same booking ends that break
-  there: the person goes straight on with the same customer, so the two never mark each other, also in two studios. The
-  break after the last of them is the full 15 minutes, two of them running at once still overlap, and entries of
-  different bookings or standalone ones never chain, even for one customer (ADR 0018, amendment "same booking").
+  there: the person goes straight on with the same customer, so the two never mark each other, also in two studios.
+  Each start takes one break only, the one that ended last (the others rest their full 15 minutes), so two entries of
+  a booking ending together and one starting after them still leave one person on a break. The break after the last
+  of them is the full 15 minutes, two of them running at once still overlap, and entries of different bookings or
+  standalone ones never chain, even for one customer (ADR 0018, amendment "same booking").
 
 ## What counts
 - The calendar works the rule out from every entry it has, before any filter: the studios the Overview's filter hides,
