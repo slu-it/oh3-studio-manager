@@ -138,8 +138,7 @@ pub(super) fn staffing_lines(
 }
 
 /// The partners in `conflicts` among `entries` (one not there is left out) with whether they overlap the draft: the
-/// overlaps first, then the others, each by start, then id. A partner in more than one group is listed once, as an overlap
-/// if it is one.
+/// overlaps first, then the others, each by start, then id. ([`EntryConflicts`] holds no entry in two groups.)
 pub(super) fn partners<'a>(conflicts: &EntryConflicts, entries: &'a [CalendarEntry]) -> Vec<(&'a CalendarEntry, bool)> {
     let find = |id: &EntryId| entries.iter().find(|entry| entry.id == *id);
     let mut found: Vec<(&CalendarEntry, bool)> = conflicts
@@ -152,11 +151,9 @@ pub(super) fn partners<'a>(conflicts: &EntryConflicts, entries: &'a [CalendarEnt
         .starts_too_close
         .iter()
         .chain(&conflicts.ends_too_close)
-        .filter(|id| !conflicts.overlap_partners.contains(id))
         .filter_map(find)
         .collect();
     others.sort_by_key(|entry| (entry.time.start(), entry.id));
-    others.dedup_by_key(|entry| entry.id);
     found.extend(others.into_iter().map(|entry| (entry, false)));
     found
 }

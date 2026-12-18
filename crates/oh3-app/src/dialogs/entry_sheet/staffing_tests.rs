@@ -225,27 +225,6 @@ fn overlaps_come_first_then_the_short_breaks_each_by_start() {
 }
 
 #[test]
-fn a_partner_in_both_groups_is_listed_once_as_an_overlap() {
-    let entries = [staffed(10, 1, ("12:00", "13:00"), "Eins")];
-    let conflicts = EntryConflicts {
-        overlap_partners: vec![eid(10)],
-        ends_too_close: vec![eid(10)],
-        starts_too_close: vec![eid(10)],
-        ..EntryConflicts::default()
-    };
-
-    let partners = partners(&conflicts, &entries);
-
-    assert_eq!(
-        partners
-            .iter()
-            .map(|(entry, overlaps)| (entry.id, *overlaps))
-            .collect::<Vec<_>>(),
-        [(eid(10), true)]
-    );
-}
-
-#[test]
 fn the_short_breaks_are_one_list_by_start_then_id_whichever_side_they_are_on() {
     let entries = [
         staffed(21, 1, ("13:00", "14:00"), "B"),
@@ -264,21 +243,6 @@ fn the_short_breaks_are_one_list_by_start_then_id_whichever_side_they_are_on() {
         .collect();
 
     assert_eq!(ids, [eid(22), eid(20), eid(21)]);
-}
-
-#[test]
-fn a_partner_on_both_sides_of_the_break_is_listed_once() {
-    let entries = [staffed(20, 1, ("13:00", "14:00"), "A")];
-    let conflicts = EntryConflicts {
-        ends_too_close: vec![eid(20)],
-        starts_too_close: vec![eid(20)],
-        ..EntryConflicts::default()
-    };
-
-    let found = partners(&conflicts, &entries);
-
-    assert_eq!(found.len(), 1, "{found:?}");
-    assert!(!found[0].1);
 }
 
 /// The quarter `text` ("HH:MM", "24:00" for the end of the day) names.
