@@ -156,12 +156,9 @@ fn dropdown(
     (response, picked)
 }
 
-/// The booking in `link`, if it is one.
+/// The booking in `link`, if it is one ([`EntryLink::booking`]; kept for the sheet's other files).
 pub(super) fn booking_in(link: EntryLink) -> Option<BookingId> {
-    match link {
-        EntryLink::Standalone(_) => None,
-        EntryLink::Booking(id) => Some(id),
-    }
+    link.booking()
 }
 
 impl Form {

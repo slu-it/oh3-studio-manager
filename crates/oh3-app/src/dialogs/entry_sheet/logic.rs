@@ -130,10 +130,7 @@ pub(super) fn staffing_lines(
     let own = Busy {
         id: editing.unwrap_or_else(EntryId::new),
         time,
-        booking: match draft.link {
-            EntryLink::Booking(booking) => Some(booking),
-            EntryLink::Standalone(_) => None,
-        },
+        booking: draft.link.booking(),
     };
     let conflicts = draft_conflicts(own, &busy, people);
     partners(&conflicts, known.entries)

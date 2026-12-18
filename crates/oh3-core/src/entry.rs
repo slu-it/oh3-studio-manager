@@ -174,6 +174,16 @@ pub enum EntryLink {
     Booking(BookingId),
 }
 
+impl EntryLink {
+    /// The booking the entry is part of; `None` for a standalone entry.
+    pub fn booking(&self) -> Option<BookingId> {
+        match *self {
+            EntryLink::Standalone(_) => None,
+            EntryLink::Booking(id) => Some(id),
+        }
+    }
+}
+
 /// A stored entry: one studio, one span of time, an optional type, who it is for, and the details.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CalendarEntry {

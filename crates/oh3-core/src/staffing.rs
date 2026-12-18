@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet, BinaryHeap, HashMap, HashSet};
 
 use jiff::{SignedDuration, Timestamp};
 
-use crate::{BookingId, CalendarEntry, EntryId, EntryLink, EntryType, EntryTypeId, TimeRange};
+use crate::{BookingId, CalendarEntry, EntryId, EntryType, EntryTypeId, TimeRange};
 
 /// How long an entry keeps its team member busy after it ends: the break before the next one. Shorter where an entry of
 /// the same booking starts in it and takes that person on (ADR 0018, same booking).
@@ -75,10 +75,7 @@ pub fn busy_entries(entries: &[CalendarEntry], types: &[EntryType]) -> Vec<Busy>
         .map(|entry| Busy {
             id: entry.id,
             time: entry.time,
-            booking: match entry.link {
-                EntryLink::Booking(booking) => Some(booking),
-                EntryLink::Standalone(_) => None,
-            },
+            booking: entry.link.booking(),
         })
         .collect()
 }

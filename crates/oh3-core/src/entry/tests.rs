@@ -202,3 +202,14 @@ fn overlapping_leaves_out_the_edited_entry() {
 
     assert_eq!(ids(&found), [2]);
 }
+
+#[rstest]
+#[case::standalone(EntryLink::Standalone(None), None)]
+#[case::standalone_for_a_customer(EntryLink::Standalone(Some(CustomerId(Uuid::from_u128(4)))), None)]
+#[case::of_a_booking(
+    EntryLink::Booking(BookingId(Uuid::from_u128(5))),
+    Some(BookingId(Uuid::from_u128(5)))
+)]
+fn a_link_names_its_booking(#[case] link: EntryLink, #[case] booking: Option<BookingId>) {
+    assert_eq!(link.booking(), booking);
+}

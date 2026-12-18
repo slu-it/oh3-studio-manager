@@ -142,10 +142,7 @@ impl Directory {
 
     /// The booking an entry with `link` is part of; `None` while the app does not know it.
     pub(crate) fn booking_of(&self, link: EntryLink) -> Option<&Booking> {
-        match link {
-            EntryLink::Standalone(_) => None,
-            EntryLink::Booking(id) => self.booking(id).map(|summary| &summary.booking),
-        }
+        self.booking(link.booking()?).map(|summary| &summary.booking)
     }
 
     /// Whether an entry with `link` counts where entries are shown: not while its booking is cancelled, but for the page of
