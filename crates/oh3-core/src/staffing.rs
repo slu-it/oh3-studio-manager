@@ -346,11 +346,9 @@ fn answer(busy: &[Busy], changes: &[(Timestamp, Change, usize)], queries: &mut [
     let mut by_start: Vec<usize> = (0..busy.len()).collect();
     by_start.sort_unstable_by_key(|&index| busy[index].time.start());
     let (mut running, mut busy_now) = (BTreeSet::new(), BTreeSet::new());
-    let mut next = 0;
+    let mut changes = changes.iter().peekable();
     for query in queries.iter() {
-        while let Some(&(at, change, index)) = changes.get(next)
-            && at <= query.from
-        {
+        while let Some(&(_, change, index)) = changes.next_if(|&&(at, _, _)| at <= query.from) {
             match change {
                 Change::Start => {
                     running.insert(index);
@@ -363,7 +361,6 @@ fn answer(busy: &[Busy], changes: &[(Timestamp, Change, usize)], queries: &mut [
                     busy_now.remove(&index);
                 }
             }
-            next += 1;
         }
         let now = if query.mark == Mark::Overlap {
             &running
