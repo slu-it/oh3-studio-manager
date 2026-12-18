@@ -1,6 +1,7 @@
 //! OH3 Studio Manager: entry point.
 
 mod app;
+mod app_icon;
 mod booking_status;
 mod booking_text;
 mod calendar;
@@ -27,6 +28,16 @@ use rust_i18n::t;
 
 rust_i18n::i18n!("locales", fallback = "de");
 
+/// The main window: title, app id, sizes and the app's own icon (without it eframe sets its "e", ADR 0020).
+fn viewport() -> egui::ViewportBuilder {
+    egui::ViewportBuilder::default()
+        .with_title(t!("window.title"))
+        .with_app_id(startup::APP_ID)
+        .with_icon(app_icon::app_icon())
+        .with_inner_size([1200.0, 800.0])
+        .with_min_inner_size([800.0, 500.0])
+}
+
 fn main() -> eframe::Result {
     tracing_subscriber::fmt()
         .with_env_filter(tracing_subscriber::EnvFilter::from_default_env())
@@ -41,11 +52,7 @@ fn main() -> eframe::Result {
     let env_theme = theme::from_env(std::env::var("OH3_THEME").ok().as_deref());
 
     let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default()
-            .with_title(t!("window.title"))
-            .with_app_id(startup::APP_ID)
-            .with_inner_size([1200.0, 800.0])
-            .with_min_inner_size([800.0, 500.0]),
+        viewport: viewport(),
         // The settings and the window geometry live in the data folder (ADR 0010); `None` is eframe's default place.
         persistence_path: oh3_storage::default_data_dir()
             .ok()
@@ -65,6 +72,14 @@ fn main() -> eframe::Result {
             })))
         }),
     )
+}
+
+#[cfg(test)]
+mod viewport_tests {
+    #[test]
+    fn main_window_has_the_app_icon() {
+        assert_eq!(super::viewport().icon.as_deref(), Some(&crate::app_icon::app_icon()));
+    }
 }
 
 #[cfg(test)]
