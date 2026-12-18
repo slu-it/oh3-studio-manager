@@ -172,13 +172,6 @@ pub(crate) fn show(
     } else {
         None
     };
-    // From every entry, before the filter: hidden studios, other studios and the entries behind count too (one team).
-    let conflicts = data
-        .people_working
-        .map(|people| staffing_marks::conflicts(ui.ctx(), data, people));
-    let staffing = conflicts
-        .as_deref()
-        .map(|conflicts| staffing_marks::Staffing { conflicts, today });
     let data = filtered.as_ref().unwrap_or(data);
     state.note_shown(scope, booking_day::top_hour(booking, data.directory));
     let screen = ui.available_rect_before_wrap();
@@ -222,7 +215,7 @@ pub(crate) fn show(
                     data,
                     today,
                     now_minutes,
-                    staffing,
+                    people: data.people_working,
                     screen,
                     hint: hint.as_deref(),
                 },

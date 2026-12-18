@@ -46,7 +46,26 @@ struct Cached {
 /// Worked out again only when the entries that keep someone busy, their times or the number of people changed since the
 /// last frame: for 2 000 entries the sweep takes about 0.7 ms, the comparison 16 µs (release build).
 pub(crate) fn conflicts(ctx: &egui::Context, data: &CalendarData<'_>, people: PeopleWorking) -> Arc<Conflicts> {
-    let id = Id::unique("calendar staffing");
+    conflicts_of(ctx, busy(data), people)
+}
+
+/// [`conflicts`] with the entry `id` running `time` instead of its stored time: what they would be after a drop there.
+/// An entry that keeps nobody busy (no such type, a cancelled booking) changes nothing.
+pub(crate) fn conflicts_moved(
+    ctx: &egui::Context,
+    data: &CalendarData<'_>,
+    people: PeopleWorking,
+    (id, time): (EntryId, TimeRange),
+) -> Arc<Conflicts> {
+    let mut busy = busy(data);
+    if let Some(moved) = busy.iter_mut().find(|entry| entry.id == id) {
+        moved.time = time;
+    }
+    conflicts_of(ctx, busy, people)
+}
+
+/// The entries of `data` that keep someone busy; a cancelled booking's keep nobody, also on its own page.
+fn busy(data: &CalendarData<'_>) -> Vec<Busy> {
     let cancelled: HashSet<EntryId> = data
         .entries
         .iter()
@@ -55,6 +74,12 @@ pub(crate) fn conflicts(ctx: &egui::Context, data: &CalendarData<'_>, people: Pe
         .collect();
     let mut busy = busy_entries(data.entries, data.entry_types);
     busy.retain(|entry| !cancelled.contains(&entry.id));
+    busy
+}
+
+/// The conflicts of `busy` with `people` working, from the last frame's when they are the same.
+fn conflicts_of(ctx: &egui::Context, busy: Vec<Busy>, people: PeopleWorking) -> Arc<Conflicts> {
+    let id = Id::unique("calendar staffing");
     let cached = ctx.data(|data| data.get_temp::<Arc<Cached>>(id));
     if let Some(cached) = cached.filter(|cached| cached.people == people && cached.busy == busy) {
         return Arc::clone(&cached.conflicts);
@@ -106,6 +131,19 @@ pub(crate) fn part_marks(conflicts: &EntryConflicts, time: &TimeRange, day: &Tim
             .filter_map(|span| clip_to_range(span, day))
             .collect(),
     }
+}
+
+/// The marks a block part shows: the bars of `conflicts` for the entry running `time` on the day `day`, at `block` (`y_at`
+/// as in [`bars`]); `None` without a bar. `behind`: the entry stands behind the booking's own on its page.
+pub(crate) fn marked(
+    conflicts: &EntryConflicts,
+    (time, day): (&TimeRange, &TimeRange),
+    block: Rect,
+    y_at: impl Fn(u16) -> f32,
+    behind: bool,
+) -> Option<Marked> {
+    let bars = bars(block, &part_marks(conflicts, time, day), y_at);
+    (!bars.is_empty()).then_some(Marked { bars, behind })
 }
 
 /// One bar on a block.

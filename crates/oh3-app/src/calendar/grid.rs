@@ -5,8 +5,8 @@ use egui::accesskit::Role;
 use egui::{Align2, Pos2, Rect, Sense, Stroke, TextStyle, TextWrapMode, Vec2, WidgetInfo, WidgetText, pos2, vec2};
 use jiff::civil::Date;
 use oh3_core::{
-    CORE_HOURS, CalendarEntry, CalendarMode, CalendarView, HourSpan, Quarter, StudioId, clip_to_range, day_range,
-    floor_quarter,
+    CORE_HOURS, CalendarEntry, CalendarMode, CalendarView, HourSpan, PeopleWorking, Quarter, StudioId, clip_to_range,
+    day_range, floor_quarter,
 };
 
 use super::drag::Press;
@@ -246,8 +246,9 @@ pub(crate) struct Grid<'a> {
     /// Today and the minute of now on the Berlin wall clock: the now line.
     pub(crate) today: Date,
     pub(crate) now_minutes: u16,
-    /// The staffing conflicts of the entries, as of today: `None` while the number of people working is not known.
-    pub(crate) staffing: Option<Staffing<'a>>,
+    /// The number of people working, for the staffing marks: `None` while it is not known. The conflicts are worked out
+    /// in the frame, once the drag's target is (ADR 0018).
+    pub(crate) people: Option<PeopleWorking>,
     /// Where the grid's viewport is on the screen: the rest of the page.
     pub(crate) screen: Rect,
     /// What the body says instead of columns' content: there is no studio, or none is selected.
@@ -307,7 +308,14 @@ pub(crate) fn show(ui: &mut egui::Ui, grid: &Grid<'_>, scroll_to: Option<f32>, p
         let pressed = press
             .origin
             .filter(|pos| body_ui.clip_rect().contains(*pos) && !on_a_bar(ui.ctx(), *pos));
-        let blocks = day_blocks::blocks(&body_ui, grid, origin, pressed, press.drag());
+        // The target of this frame comes first: the conflicts, the blocks and the preview all go by it.
+        let aim = day_blocks::aim(&body_ui, grid, origin, press);
+        let conflicts = day_blocks::conflicts(ui.ctx(), grid, aim.as_ref());
+        let staffing = conflicts.as_deref().map(|conflicts| Staffing {
+            conflicts,
+            today: grid.today,
+        });
+        let blocks = day_blocks::blocks(&body_ui, grid, staffing, origin, pressed, press.drag());
         if let Some(pos) = pressed {
             press.on = blocks
                 .pressed
@@ -316,7 +324,7 @@ pub(crate) fn show(ui: &mut egui::Ui, grid: &Grid<'_>, scroll_to: Option<f32>, p
         let clicked = day_blocks::click(&body_ui, &slots, blocks.clicked, press);
         paint_now_line(&body_ui, grid, &to_screen);
         day_blocks::swipe(&body_ui, press);
-        let dropped = day_blocks::follow(&body_ui, grid, origin, press);
+        let dropped = day_blocks::follow(&body_ui, grid, staffing, origin, press, aim);
         ui.input(|input| press.settle(&input.events));
         header_row(ui, grid, screen, &to_screen);
         time_axis(ui, grid, screen, origin);

@@ -12,6 +12,7 @@ mod drag_booking;
 mod drag_cancel;
 mod drag_entry;
 mod drag_press;
+mod drag_staffing;
 mod drag_touch;
 mod entry_booking;
 mod entry_save;

@@ -2,12 +2,15 @@
 //! moves or resizes an entry.
 
 use egui::{Color32, CursorIcon, Pos2, Rect, Response, TextStyle, WidgetText, style::ScrollAnimation, vec2};
-use oh3_core::{BookingStatus, CalendarEntry, EntryId, EntryType, Studio, TypePattern, day_range, lanes};
+use oh3_core::{
+    BookingStatus, CalendarEntry, Conflicts, EntryId, EntryType, Studio, TimeRange, TypePattern, day_range, lanes,
+};
+use std::sync::Arc;
 
 use super::block::{self, Block, Look, TEXT_PADDING};
 use super::drag::{self, Drag, End, Gesture, Part, Press, Pressed, Target};
-use super::grid::{Grid, column_entries};
-use super::staffing_marks::{self, Marked};
+use super::grid::{Column, Grid, column_entries};
+use super::staffing_marks::{self, Staffing};
 use super::{CalendarAction, CalendarData, format};
 use crate::studio_colors::{self, contrast_mark};
 use crate::style::{BLOCK_CORNER, CALENDAR_HEADER_HEIGHT, TIME_AXIS_WIDTH, selection_fill};
@@ -23,11 +26,12 @@ pub(super) struct Blocks {
     pub(super) focused: bool,
 }
 
-/// Every column's blocks, side by side where they overlap (the content is at `origin`); `pressed` is where the pointer
-/// was pressed in this frame and `drag` the drag in progress.
+/// Every column's blocks, side by side where they overlap (the content is at `origin`) with the marks of `staffing`;
+/// `pressed` is where the pointer was pressed in this frame and `drag` the drag in progress.
 pub(super) fn blocks(
     ui: &egui::Ui,
     grid: &Grid<'_>,
+    staffing: Option<Staffing<'_>>,
     origin: Pos2,
     pressed: Option<Pos2>,
     drag: Option<Drag>,
@@ -51,7 +55,9 @@ pub(super) fn blocks(
                 .geometry
                 .block_rect(column_rect, start, end, placement.lane, placement.lanes)
                 .translate(origin.to_vec2());
-            let conflicts = staffing_marks::of_part(grid.staffing, entry.id, column.date);
+            // The old place of a dragged entry shows no marks: they are on the preview.
+            let faded = drag.is_some_and(|drag| drag.entry() == Some(entry.id));
+            let conflicts = staffing_marks::of_part(staffing, entry.id, column.date).filter(|_| !faded);
             let y_at = |minutes: u16| origin.y + grid.geometry.y_at(f32::from(minutes));
             let block = Block {
                 rect,
@@ -61,18 +67,11 @@ pub(super) fn blocks(
                 main: block::main_text(entry.details.title(), entry.link, grid.data.directory),
                 time: format::time_span(start, end),
                 studio: studio.name.as_str(),
-                faded: drag.is_some_and(|drag| drag.entry() == Some(entry.id)),
+                faded,
                 // A part without bars says nothing of the conflict: it lies on another part's day.
-                staffing: conflicts
-                    .map(|conflicts| Marked {
-                        bars: staffing_marks::bars(
-                            rect,
-                            &staffing_marks::part_marks(conflicts, &entry.time, &day),
-                            y_at,
-                        ),
-                        behind: !grid.data.is_own(entry),
-                    })
-                    .filter(|marked| !marked.bars.is_empty()),
+                staffing: conflicts.and_then(|conflicts| {
+                    staffing_marks::marked(conflicts, (&entry.time, &day), rect, y_at, !grid.data.is_own(entry))
+                }),
             };
             let id = ui.scope_id().with(("calendar block", entry.id, column.date));
             let mut response = block::show(ui, id, &block);
@@ -220,10 +219,38 @@ pub(super) fn slot(grid: &Grid<'_>, pos: Pos2) -> Option<Pressed> {
     Some(Pressed::Slot(*grid.columns.get(index)?, start))
 }
 
-/// Moves the drag in progress with the pointer, if there is one: paints what it stands for over the blocks of the grid
-/// (its content at `origin`), and on the release ends it and returns what it asks for. A drag that can go on no longer
-/// (given up, the press barred, its entry or column gone, the hint instead of the columns) ends without an action.
-pub(super) fn follow(ui: &egui::Ui, grid: &Grid<'_>, origin: Pos2, press: &mut Press) -> Option<CalendarAction> {
+/// What the drag in progress points at in a frame.
+#[derive(Debug)]
+pub(super) struct Aim<'a> {
+    drag: Drag,
+    end: Option<End>,
+    /// `None`: it can go on no longer or was given up.
+    shown: Option<Shown<'a>>,
+}
+
+/// Where a drag lands in a frame.
+#[derive(Debug)]
+struct Shown<'a> {
+    target: Target,
+    column: Column,
+    /// The entry dragged, if it is no selection.
+    entry: Option<Dragged<'a>>,
+    /// The time it would get; `None`: no other than the one it has.
+    time: Option<TimeRange>,
+}
+
+/// The entry a drag moves or resizes, with what its look needs.
+#[derive(Debug, Clone, Copy)]
+struct Dragged<'a> {
+    entry: &'a CalendarEntry,
+    studio: &'a Studio,
+    kind: Option<&'a EntryType>,
+}
+
+/// What the drag in progress points at, from this frame's pointer (the grid's content at `origin`); `None` without one.
+/// A drag that can go on no longer (given up, the press barred, its entry or column gone, the hint instead of the
+/// columns, its booking cancelled) points at nothing.
+pub(super) fn aim<'a>(ui: &egui::Ui, grid: &Grid<'a>, origin: Pos2, press: &Press) -> Option<Aim<'a>> {
     let drag = press.drag()?;
     let (end, pos) = ui.input(|input| (drag::end(&input.events), input.pointer.interact_pos()));
     let pos = match end {
@@ -233,64 +260,123 @@ pub(super) fn follow(ui: &egui::Ui, grid: &Grid<'_>, origin: Pos2, press: &mut P
     };
     let shown = pos
         .filter(|_| !press.barred && grid.hint.is_none())
-        .and_then(|pos| show_target(ui, grid, origin, &drag, pos));
-    if shown.is_some() && end.is_none() {
+        .and_then(|pos| shown_at(grid, origin, &drag, pos));
+    Some(Aim { drag, end, shown })
+}
+
+/// What `drag` stands for with the pointer at `pos` (on the screen).
+fn shown_at<'a>(grid: &Grid<'a>, origin: Pos2, drag: &Drag, pos: Pos2) -> Option<Shown<'a>> {
+    let pos = pos - origin.to_vec2();
+    let under = grid.geometry.nearest_column(pos.x)?;
+    let target = drag.target(grid.columns, under, grid.geometry.minutes_at(pos.y))?;
+    let column = *grid.columns.get(target.column)?;
+    let entry = match drag.entry() {
+        Some(id) => {
+            let entry = grid.data.entries.iter().find(|entry| entry.id == id)?;
+            if !grid.data.shows(entry) {
+                return None;
+            }
+            let (studio, kind) = studio_and_kind(grid.data, entry)?;
+            Some(Dragged { entry, studio, kind })
+        }
+        None => None,
+    };
+    let time = entry.and_then(|held| drag::new_time(held.entry, column.date, target.start, target.end));
+    Some(Shown {
+        target,
+        column,
+        entry,
+        time,
+    })
+}
+
+/// The staffing conflicts of the frame: with the entry dragged at its target, if there is one (what the marks would be
+/// after the drop), else as stored. `None` while the number of people working is not known.
+pub(super) fn conflicts(ctx: &egui::Context, grid: &Grid<'_>, aim: Option<&Aim<'_>>) -> Option<Arc<Conflicts>> {
+    let people = grid.people?;
+    let moved = aim
+        .and_then(|aim| aim.shown.as_ref())
+        .and_then(|shown| Some((shown.entry?.entry.id, shown.time?)));
+    Some(match moved {
+        Some(moved) => staffing_marks::conflicts_moved(ctx, grid.data, people, moved),
+        None => staffing_marks::conflicts(ctx, grid.data, people),
+    })
+}
+
+/// Moves the drag in progress with the pointer, if there is one: paints what it stands for over the blocks of the grid
+/// (its content at `origin`) with its marks from `staffing`, and on the release ends it and returns what it asks for. A
+/// drag that can go on no longer (see [`aim`]) ends without an action.
+pub(super) fn follow(
+    ui: &egui::Ui,
+    grid: &Grid<'_>,
+    staffing: Option<Staffing<'_>>,
+    origin: Pos2,
+    press: &mut Press,
+    aim: Option<Aim<'_>>,
+) -> Option<CalendarAction> {
+    let aim = aim?;
+    if let Some(shown) = &aim.shown {
+        show_target(ui, grid, staffing, origin, &aim.drag, shown);
+    }
+    if aim.shown.is_some() && aim.end.is_none() {
         return None;
     }
     press.gesture = None;
     // Without a release egui would keep its drag of the slots, and the next press could drag nothing else. (After a drop
     // it has none.) The rest of this press drags nothing either: egui picks what to drag only on a press.
     ui.ctx().stop_dragging();
-    let (target, entry) = shown?;
-    let column = grid.columns.get(target.column)?;
-    match entry {
-        Some(entry) => drag::new_time(entry, column.date, target.start, target.end)
-            .map(|time| CalendarAction::Reschedule { id: entry.id, time }),
+    let shown = aim.shown?;
+    match shown.entry {
+        Some(held) => shown.time.map(|time| CalendarAction::Reschedule {
+            id: held.entry.id,
+            time,
+        }),
         None => Some(CalendarAction::NewRange {
-            studio: column.studio,
-            date: column.date,
-            start: target.start,
-            end: target.end,
+            studio: shown.column.studio,
+            date: shown.column.date,
+            start: shown.target.start,
+            end: shown.target.end,
         }),
     }
 }
 
-/// Paints what `drag` stands for with the pointer at `pos` (on the screen) and returns it with the entry dragged, if
-/// it is no selection; `None` when its entry, studio or column is gone, or its booking was cancelled.
-fn show_target<'a>(
+/// Paints what `drag` stands for at `shown`, with the marks the entry would have there.
+fn show_target(
     ui: &egui::Ui,
-    grid: &Grid<'a>,
+    grid: &Grid<'_>,
+    staffing: Option<Staffing<'_>>,
     origin: Pos2,
     drag: &Drag,
-    pos: Pos2,
-) -> Option<(Target, Option<&'a CalendarEntry>)> {
-    let pos = pos - origin.to_vec2();
-    let under = grid.geometry.nearest_column(pos.x)?;
-    let target = drag.target(grid.columns, under, grid.geometry.minutes_at(pos.y))?;
+    shown: &Shown<'_>,
+) {
+    let target = shown.target;
     let column = grid.geometry.column_rect(target.column);
     let (start, end) = (target.start.minutes(), target.end.minutes());
     let rect = grid
         .geometry
         .block_rect(column, start, end, 0, 1)
         .translate(origin.to_vec2());
-    let (entry, tag) = if let Some(id) = drag.entry() {
-        let entry = grid.data.entries.iter().find(|entry| entry.id == id)?;
-        if !grid.data.shows(entry) {
-            return None;
-        }
-        let (studio, kind) = studio_and_kind(grid.data, entry)?;
+    let tag = if let Some(Dragged { entry, studio, kind }) = shown.entry {
         look(ui, grid.data, entry, studio, kind).paint(ui.painter(), rect);
-        (Some(entry), studio_colors::fill(studio.color, ui.visuals().dark_mode))
+        // A part of the entry's day only: dragged onto a day before today the preview has none.
+        if let Some(conflicts) = staffing_marks::of_part(staffing, entry.id, shown.column.date) {
+            let time = shown.time.unwrap_or(entry.time);
+            let day = day_range(shown.column.date);
+            let y_at = |minutes: u16| origin.y + grid.geometry.y_at(f32::from(minutes));
+            if let Some(marked) = staffing_marks::marked(conflicts, (&time, &day), rect, y_at, false) {
+                marked.paint(ui.painter(), rect, ui.visuals());
+            }
+        }
+        studio_colors::fill(studio.color, ui.visuals().dark_mode)
     } else {
         ui.painter()
             .rect_filled(rect, BLOCK_CORNER, selection_fill(ui.visuals()));
-        (None, ui.visuals().hyperlink_color)
+        ui.visuals().hyperlink_color
     };
     time_tag(ui, rect, tag, &format::time_span(start, end));
     if let Some(cursor) = drag.cursor() {
         ui.ctx().set_cursor_icon(cursor);
     }
-    Some((target, entry))
 }
 
 /// The time of a dragged range or entry at the top left of its `rect`, on a tag filled `fill`: readable where the

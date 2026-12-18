@@ -4,20 +4,20 @@
 use super::drag::point;
 use super::*;
 use crate::staffing_colors::{self, ConflictKind};
-use crate::style::{BEHIND_OPACITY, FADED_OPACITY};
-use crate::test_support::{press_and_move, shapes};
+use crate::style::BEHIND_OPACITY;
+use crate::test_support::shapes;
 use oh3_core::{BookingId, EntryLink, PeopleWorking};
 use rstest::rstest;
 
 /// Tuesday 15 December 2026, 11:30 in Berlin: Monday is yesterday.
-fn tuesday() -> Timestamp {
+pub(super) fn tuesday() -> Timestamp {
     "2026-12-15T10:30:00Z".parse().unwrap()
 }
 
-const TUESDAY: Date = date(2026, 12, 15);
+pub(super) const TUESDAY: Date = date(2026, 12, 15);
 
 /// The Week of all studios with `entries`, one person working, and "Event" (type 1) needing one.
-fn staffed(entries: Vec<CalendarEntry>) -> Fixture {
+pub(super) fn staffed(entries: Vec<CalendarEntry>) -> Fixture {
     let mut fixture = Fixture::new().entries(entries);
     fixture.types[0].needs_person = true;
     fixture.people = PeopleWorking::new(1);
@@ -25,12 +25,12 @@ fn staffed(entries: Vec<CalendarEntry>) -> Fixture {
 }
 
 /// Entry `n` of the type "Event" in `studio` on `day`.
-fn event(n: u128, studio: u128, day: Date, start: &str, end: &str, title: &str) -> CalendarEntry {
+pub(super) fn event(n: u128, studio: u128, day: Date, start: &str, end: &str, title: &str) -> CalendarEntry {
     entry(n, studio, day, start, end, title, Some(1))
 }
 
 /// Shooting in A from 10:00 to 12:00 and Portrait in B from 11:00 to 13:00 on `day`: they overlap from 11:00 to 12:00.
-fn overlapping(day: Date) -> Vec<CalendarEntry> {
+pub(super) fn overlapping(day: Date) -> Vec<CalendarEntry> {
     vec![
         event(1, 1, day, "10:00", "12:00", "Shooting"),
         event(2, 2, day, "11:00", "13:00", "Portrait"),
@@ -38,7 +38,7 @@ fn overlapping(day: Date) -> Vec<CalendarEntry> {
 }
 
 /// The bounds of every convex polygon painted filled with `color`, in the order painted.
-fn polygons(harness: &Harness<'static, Fixture>, color: Color32) -> Vec<Rect> {
+pub(super) fn polygons(harness: &Harness<'static, Fixture>, color: Color32) -> Vec<Rect> {
     shapes(harness)
         .into_iter()
         .filter_map(|shape| match shape {
@@ -48,20 +48,20 @@ fn polygons(harness: &Harness<'static, Fixture>, color: Color32) -> Vec<Rect> {
         .collect()
 }
 
-fn dark(harness: &Harness<'static, Fixture>) -> bool {
+pub(super) fn dark(harness: &Harness<'static, Fixture>) -> bool {
     harness.ctx.global_style().visuals.dark_mode
 }
 
-fn amber(harness: &Harness<'static, Fixture>) -> Color32 {
+pub(super) fn amber(harness: &Harness<'static, Fixture>) -> Color32 {
     staffing_colors::fill(ConflictKind::BackToBack, dark(harness))
 }
 
-fn red(harness: &Harness<'static, Fixture>) -> Color32 {
+pub(super) fn red(harness: &Harness<'static, Fixture>) -> Color32 {
     staffing_colors::fill(ConflictKind::Overlap, dark(harness))
 }
 
 /// Whether the button `name` (without the suffix) is there with ", Personalkonflikt" at its end, or without it.
-fn marked(harness: &Harness<'static, Fixture>, name: &str) -> bool {
+pub(super) fn marked(harness: &Harness<'static, Fixture>, name: &str) -> bool {
     let with = harness.query_all_by_label(&format!("{name}, Personalkonflikt")).count();
     let without = harness.query_all_by_label(name).count();
     assert_eq!(with + without, 1, "{name}: {with} marked, {without} not");
@@ -233,31 +233,6 @@ fn a_block_has_its_bars_inside_its_edges_each_with_a_rim_painted_before_its_text
     let bar = order(&|shape| matches!(shape, egui::Shape::Path(path) if path.fill == amber(&harness)));
     let text = order(&|shape| matches!(shape, egui::Shape::Text(text) if text.galley.text() == "Shooting"));
     assert!(bar < text, "bar at {bar}, text at {text}");
-}
-
-#[test]
-fn the_old_place_of_a_dragged_entry_keeps_its_bars_faded() {
-    let mut harness = staffed(overlapping(TODAY)).harness("de");
-    let block = rect_of(
-        &harness,
-        Role::Button,
-        "Shooting, 10:00–12:00, A, Event, Personalkonflikt",
-    );
-    let (from, to) = (block.center(), point(&harness, "Mo 14.12.", "16:00"));
-
-    press_and_move(&mut harness, from, to);
-
-    let faded = red(&harness).gamma_multiply(FADED_OPACITY);
-    let block = rect_of(
-        &harness,
-        Role::Button,
-        "Shooting, 10:00–12:00, A, Event, Personalkonflikt",
-    );
-    let bars = polygons(&harness, faded);
-    assert!(
-        bars.len() == 2 && bars.iter().all(|bar| block.contains_rect(*bar)),
-        "{bars:?} in {block:?}"
-    );
 }
 
 #[test]
