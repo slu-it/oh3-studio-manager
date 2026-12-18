@@ -31,10 +31,12 @@ One file, a few lines: fix it yourself, test red first, commit, run
 `mutation-check.sh --base <commit before the fix>`, then a `reviewer` on `git diff <commit before>..HEAD`.
 
 ## Model choice: split first, escalate second
-Sonnet by default. Opus for an implementer only for: the foundation package others build on (cross-crate API, the
-core of a new ADR); concurrency or schema-migration internals; a new view or custom widget whose layout or event
-timing its tests pin down; a design gap a better brief cannot close; a package that failed review twice on Sonnet
-(once for UI work). Put the reason in the description: `[opus: concurrency] P2 sync engine`.
+Sonnet by default. Opus for an implementer only for: schema-migration or storage internals; concurrency; the core
+rule of a new ADR that others build on; a new custom widget whose drag or press timing its tests pin down; a package
+that failed review twice on Sonnet. Views, pages, sheets and look go to Sonnet first: on UI packages Opus passed its
+first review no more often than Sonnet at about five times the cost (retrospective 2026-12-19); what fails them is
+caught by the brief's focus, id and held-key cases (`.claude/rules/ui.md`), not by the model. Put the reason in the
+description: `[opus: concurrency] P2 sync engine`.
 
 ## The brief (the implementer knows nothing else)
 Read the finished brief against the plan's Decisions: a brief that says something else wins unnoticed until the last review.
