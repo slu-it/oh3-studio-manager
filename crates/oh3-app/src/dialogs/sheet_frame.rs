@@ -223,14 +223,16 @@ impl SheetFrame {
             ui.ctx().request_repaint();
         }
 
-        // Two boxes together would leave a short window no room for the fields: each shows one line then.
-        let per_box = if warnings.len() > 1 {
+        // Two boxes together would leave a short window no room for the fields: each shows one line then, with its count
+        // on the title row.
+        let together = warnings.len() > 1;
+        let per_box = if together {
             WARNINGS_TOGETHER_LINES
         } else {
             WARNING_LINES
         };
         for warning in &warnings {
-            warning_box(ui, &warning.title, &warning.lines, per_box);
+            warning_box(ui, &warning.title, &warning.lines, (per_box, together));
         }
         self.saving.status(ui, &contents.save_failed());
         let enter = enter_saves(

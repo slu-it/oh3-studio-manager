@@ -130,9 +130,11 @@ pub(super) fn error_line(ui: &mut Ui, error: Option<String>) {
     }
 }
 
-/// The warning box: a warning icon and `title`, then the first `shown` lines, one row each, and the count of the rest.
-pub(super) fn warning_box(ui: &mut Ui, title: &str, lines: &[WarningLine], shown: usize) {
+/// The warning box: a warning icon and `title`, then the first `shown` lines, one row each, and the count of the rest: on
+/// a row of its own, or, with `count_on_title`, right-aligned on the title's row (it saves a row).
+pub(super) fn warning_box(ui: &mut Ui, title: &str, lines: &[WarningLine], (shown, count_on_title): (usize, bool)) {
     let accent = ui.visuals().selection.bg_fill;
+    let more = lines.len().checked_sub(shown).filter(|more| *more > 0);
     Frame::new()
         .fill(accent.gamma_multiply(0.35))
         .stroke(egui::Stroke::new(1.0, accent))
@@ -142,15 +144,25 @@ pub(super) fn warning_box(ui: &mut Ui, title: &str, lines: &[WarningLine], shown
             ui.set_width(ui.available_width());
             // Closer lines keep the box small in a short window.
             ui.spacing_mut().item_spacing.y = 2.0;
-            ui.horizontal(|ui| {
+            // And a title row of the label's height, not of a touch target's.
+            let row = ui.text_style_height(&egui::TextStyle::Body);
+            ui.spacing_mut().interact_size.y = row;
+            let head = |ui: &mut Ui| {
                 ui.label(RichText::new(WARNING).color(ui.visuals().selection.stroke.color));
                 ui.label(RichText::new(title).strong());
-            });
+            };
+            if let Some(more) = more.filter(|_| count_on_title) {
+                egui::Sides::new().show(ui, head, |ui| {
+                    ui.label(t!("calendar.more", count = more));
+                });
+            } else {
+                ui.horizontal(head);
+            }
             for line in lines.iter().take(shown) {
                 let label = ui.add(egui::Label::new(&line.shown).truncate());
                 label.widget_info(|| WidgetInfo::labeled(Role::Label, ui.is_enabled(), &line.spoken));
             }
-            if let Some(more) = lines.len().checked_sub(shown).filter(|more| *more > 0) {
+            if let Some(more) = more.filter(|_| !count_on_title) {
                 ui.label(t!("calendar.more", count = more));
             }
         });

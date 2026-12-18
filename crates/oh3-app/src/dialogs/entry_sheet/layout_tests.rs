@@ -267,7 +267,7 @@ fn the_info_icon_is_a_button_with_a_name_and_the_text_of_the_entry_title() {
 }
 
 #[test]
-fn both_warning_boxes_with_six_lines_each_keep_the_buttons_in_the_minimum_window() {
+fn both_warning_boxes_with_six_lines_each_fit_the_minimum_window_with_the_padding_intact() {
     let size = egui::vec2(800.0, 500.0);
     // Six entries of studio A in the flagged type, the same hour as the draft (studio A, type Event): six overlaps and
     // six staffing partners, each with a title that needs a whole row.
@@ -278,15 +278,20 @@ fn both_warning_boxes_with_six_lines_each_keep_the_buttons_in_the_minimum_window
 
     let save = rect(&harness, Role::Button, "Speichern");
 
-    assert_eq!(
-        harness.query_all_by_label("+5 weitere").count(),
-        2,
-        "one count in each box"
+    for title in ["Überschneidet sich mit:", "Nicht genug Personen im Dienst (1):"] {
+        let title = rect(&harness, Role::Label, title);
+        let counts: Vec<egui::Rect> = harness
+            .query_all_by_label("+5 weitere")
+            .map(|node| node.rect())
+            .filter(|count| (count.top() - title.top()).abs() < 1.0)
+            .collect();
+        assert_eq!(counts.len(), 1, "{title:?}: {counts:?}");
+        assert!(counts[0].left() > title.right(), "{title:?} {counts:?}");
+    }
+    assert!(
+        (save.bottom() - (size.y - WINDOW_GAP - PADDING)).abs() <= 1.0,
+        "{save:?} is not at the sheet's bottom edge"
     );
-    // The sheet is 25 points too tall for its padding to stay intact (the fields keep their three rows, each box is 96 high
-    // with its one line and its count): the buttons are still in the window.
-    let window = egui::Rect::from_min_size(egui::Pos2::ZERO, size);
-    assert!(window.contains_rect(save), "{save:?} outside {window:?}");
 }
 
 #[test]
@@ -294,5 +299,9 @@ fn a_single_warning_box_keeps_three_lines() {
     let entries = (1..=6).map(|n| staffed(n + 10, 2, "12:00", "13:00", "T")).collect();
     let harness = staffing_sheet(egui::vec2(800.0, 1400.0), entries);
 
-    harness.get_by_label("+3 weitere");
+    // The count has a row of its own under the last line.
+    let count = harness.get_by_label("+3 weitere").rect();
+    let title = harness.get_by_label(super::warning_tests::STAFFING_TITLE).rect();
+    assert!(count.top() > title.bottom(), "{count:?} is beside the title {title:?}");
+    assert_eq!(harness.query_all_by_label_contains("12:00–13:00 T").count(), 3);
 }

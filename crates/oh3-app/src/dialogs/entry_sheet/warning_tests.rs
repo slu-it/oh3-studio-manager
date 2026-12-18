@@ -146,7 +146,7 @@ fn an_entry_of_a_cancelled_booking_overlaps_nothing(#[case] status: BookingStatu
     assert_eq!(has_text(&harness, "Überschneidet sich mit:"), warns);
 }
 
-const STAFFING_TITLE: &str = "Nicht genug Personen im Dienst (1):";
+pub(super) const STAFFING_TITLE: &str = "Nicht genug Personen im Dienst (1):";
 
 /// A flagged-type entry (the type Event, which needs a person) of studio `studio` from `start` to `end`.
 pub(super) fn staffed(n: u128, studio: u128, start: &str, end: &str, title: &str) -> CalendarEntry {

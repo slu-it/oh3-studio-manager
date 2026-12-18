@@ -112,10 +112,10 @@ Where the entries ask for more team members than are working, the calendar marks
   "Keine 15 Min. Pause: …" (EN "Overlap: …", "No 15-min break: …"). The time is the partner's part of the draft's day; a
   partner that has none there shows its start's day with the short date in front ("Di 15.12. 00:00–01:00 …"). The text is
   the main text, else "Termin" / "Entry". The spoken text is the shown text.
-- Lines per box: three and "+N weitere" / "+N more" for one box, like the overlap box; while both boxes show, each shows
-  one line and the count (`WARNINGS_TOGETHER_LINES` in the sheet frame), so that the fields (three rows at least), both
-  boxes and the buttons come close to the smallest window. They do not quite fit: at 800 × 500 with six lines in each box
-  the buttons are inside the window but the sheet's padding below them is cut (25 points).
+- Lines per box: three and "+N weitere" / "+N more" on a row of its own for one box, like the overlap box. While both
+  boxes show, each shows one line and its count right-aligned on the title row (`WARNINGS_TOGETHER_LINES` in the sheet
+  frame, `warning_box` in `dialogs/fields.rs`), so that the fields (three rows at least), both boxes and the buttons fit
+  800 × 500 with the sheet's padding intact. The title row is as high as its label (not a touch target) in every box.
 - `Contents::warnings` of the sheet frame gives the boxes in the order they are drawn; the footer height is measured from
   the last frame.
 - `Known.people_working` is the app's `people_working`.
