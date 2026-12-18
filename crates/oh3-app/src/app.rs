@@ -1,7 +1,9 @@
 //! The main window.
 
 use jiff::Timestamp;
-use oh3_core::{CalendarEntry, CustomerId, EntryType, EntryTypeId, Language, Navigation, Page, Studio, StudioId};
+use oh3_core::{
+    CalendarEntry, CustomerId, EntryType, EntryTypeId, Language, Navigation, Page, PeopleWorking, Studio, StudioId,
+};
 use oh3_storage::{StorageError, Upcoming};
 
 use self::directory::Directory;
@@ -29,6 +31,8 @@ pub(crate) struct OH3App {
     studios: Vec<Studio>,
     /// All entry types in the user's order, as the storage worker last reported them.
     entry_types: Vec<EntryType>,
+    /// The number of people working, as the storage worker last reported it; `None` until it has (ADR 0018).
+    people_working: Option<PeopleWorking>,
     /// All customers and bookings, as the storage worker last reported them, found by id.
     directory: Directory,
     /// The ids of the unpaid bookings in `directory`, for the Overview's panel.
@@ -138,6 +142,7 @@ impl OH3App {
             state,
             studios: Vec::new(),
             entry_types: Vec::new(),
+            people_working: None,
             directory: Directory::default(),
             unpaid: UnpaidList::default(),
             entries: Vec::new(),

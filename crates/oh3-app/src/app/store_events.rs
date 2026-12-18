@@ -17,7 +17,7 @@ impl OH3App {
                     self.studios = studios;
                 }
                 StoreEvent::EntryTypes(types) => self.entry_types = types,
-                StoreEvent::PeopleWorking(_) => {}
+                StoreEvent::PeopleWorking(people) => self.people_working = Some(people),
                 // An answer for earlier ranges (the user navigated on) is stale. One for these ranges counts even if the
                 // booking changed since: the worker sends no second one for that.
                 StoreEvent::Entries(watch, entries) => {
@@ -156,4 +156,26 @@ impl OH3App {
 /// The failure of a change whose worker is not running.
 pub(super) fn gone() -> Failure {
     Failure::new(FailureKind::Save, "the storage worker is not running")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::store::Store;
+    use oh3_core::PeopleWorking;
+
+    #[test]
+    fn the_people_working_from_the_store_replace_the_number_known() {
+        let (store, worker) = Store::fake();
+        let mut app = OH3App::with_store(store);
+        assert_eq!(app.people_working, None, "known before the worker said");
+        let [two, nine] = [2, 9].map(|n| PeopleWorking::new(n).unwrap());
+
+        worker.emit(StoreEvent::PeopleWorking(two));
+        app.apply_store_events();
+        worker.emit(StoreEvent::PeopleWorking(nine));
+        app.apply_store_events();
+
+        assert_eq!(app.people_working, Some(nine));
+    }
 }
