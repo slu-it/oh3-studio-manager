@@ -87,7 +87,7 @@ fn a_flagged_draft_overlapping_a_flagged_entry_gets_its_line() {
 
     let lines = world.lines(None, &draft_of(Some(1)), None);
 
-    assert_eq!(lines, ["12:30–13:30 Eins, A – überschneidet sich"]);
+    assert_eq!(lines, ["Überschneidung: 12:30–13:30 Eins, A"]);
 }
 
 #[rstest]
@@ -159,7 +159,7 @@ fn a_partner_of_another_studio_is_named_with_its_studio() {
 
     let lines = world.lines(None, &draft_of(Some(1)), None);
 
-    assert_eq!(lines, ["12:30–13:30 Zwei, B – überschneidet sich"]);
+    assert_eq!(lines, ["Überschneidung: 12:30–13:30 Zwei, B"]);
 }
 
 #[test]
@@ -176,10 +176,10 @@ fn overlaps_come_first_then_the_short_breaks_each_by_start() {
     assert_eq!(
         lines,
         [
-            "12:00–12:30 Frueh, A – überschneidet sich",
-            "12:30–12:45 Spaet, A – überschneidet sich",
-            "11:00–12:00 Davor, A – keine 15 Min. Pause",
-            "13:00–14:00 Danach, A – keine 15 Min. Pause",
+            "Überschneidung: 12:00–12:30 Frueh, A",
+            "Überschneidung: 12:30–12:45 Spaet, A",
+            "Keine 15 Min. Pause: 11:00–12:00 Davor, A",
+            "Keine 15 Min. Pause: 13:00–14:00 Danach, A",
         ]
     );
 }
@@ -242,7 +242,7 @@ fn a_partner_on_both_sides_of_the_break_is_listed_once() {
 }
 
 #[rstest]
-#[case::the_next_day(DAY.tomorrow().unwrap(), ("00:00", "01:00"), "Di 15.12. 00:00–01:00 Fruehstueck, A – keine 15 Min. Pause")]
+#[case::the_next_day(DAY.tomorrow().unwrap(), ("00:00", "01:00"), "Keine 15 Min. Pause: Di 15.12. 00:00–01:00 Fruehstueck, A")]
 fn a_partner_on_another_day_has_its_date_in_front(
     #[case] day: Date,
     #[case] partner: (&str, &str),
@@ -284,7 +284,7 @@ fn a_partner_running_over_midnight_shows_its_part_on_the_drafts_day_without_a_da
 
     assert_eq!(
         world.lines(None, &draft, None),
-        ["00:00–00:30 Nacht, A – überschneidet sich"]
+        ["Überschneidung: 00:00–00:30 Nacht, A"]
     );
 }
 
@@ -294,7 +294,7 @@ fn an_entry_without_a_title_is_named_entry() {
 
     assert_eq!(
         world.lines(None, &draft_of(Some(1)), None),
-        ["12:30–13:30 Termin, A – überschneidet sich"]
+        ["Überschneidung: 12:30–13:30 Termin, A"]
     );
 }
 
@@ -319,5 +319,5 @@ fn a_partner_of_a_studio_not_in_the_list_is_named_with_the_placeholder() {
 
     let lines = world.lines(None, &draft_of(Some(1)), None);
 
-    assert_eq!(lines, ["12:30–13:30 Eins, – – überschneidet sich"]);
+    assert_eq!(lines, ["Überschneidung: 12:30–13:30 Eins, –"]);
 }

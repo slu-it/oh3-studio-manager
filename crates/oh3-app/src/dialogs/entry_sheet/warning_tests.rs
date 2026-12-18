@@ -180,7 +180,7 @@ fn staffing_box(harness: &Harness<'static, Fixture>) -> Vec<String> {
         .query_all_by_role(Role::Label)
         .filter(|node| node.rect().top() > top)
         .filter_map(|node| node.accesskit_node().value().map(|text| (node.rect().top(), text)))
-        .filter(|(_, text)| text.chars().next().is_some_and(|c| c.is_ascii_digit()) && text.contains(" – "))
+        .filter(|(_, text)| text.starts_with("Überschneidung: ") || text.starts_with("Keine 15 Min. Pause: "))
         .collect();
     lines.sort_by(|a, b| a.0.total_cmp(&b.0));
     lines.into_iter().map(|(_, text)| text).collect()
@@ -195,7 +195,7 @@ fn the_staffing_box_names_the_people_working_and_each_partner() {
 
     assert_eq!(
         staffing_box(&harness),
-        ["12:30–13:30 Hochzeit Müller, B – überschneidet sich"]
+        ["Überschneidung: 12:30–13:30 Hochzeit Müller, B"]
     );
 }
 
@@ -216,7 +216,7 @@ fn the_staffing_box_speaks_english() {
     harness.run_steps(8);
 
     harness.get_by_label("Not enough people working (1):");
-    harness.get_by_label("13:00–14:00 Wedding, B – no 15-min break");
+    harness.get_by_label("No 15-min break: 13:00–14:00 Wedding, B");
 }
 
 #[test]
@@ -230,7 +230,7 @@ fn the_staffing_box_is_below_the_studio_overlap_box_when_both_show() {
     let staffing = harness.get_by_label(STAFFING_TITLE).rect();
 
     assert!(overlap.bottom() <= staffing.top(), "{overlap:?} not above {staffing:?}");
-    harness.get_by_label("12:30–13:30 Eins, A – überschneidet sich");
+    harness.get_by_label("Überschneidung: 12:30–13:30 Eins, A");
 }
 
 #[test]

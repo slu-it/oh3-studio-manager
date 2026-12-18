@@ -161,8 +161,8 @@ overlap = { de = "Überschneidet sich mit:", en = "Overlaps with:" }
 # The warning below it while fewer people work than the entry needs (ADR 0018); %{count} is the number of people working.
 staffing_title = { de = "Nicht genug Personen im Dienst (%{count}):", en = "Not enough people working (%{count}):" }
 # Its lines: %{line} is "12:00–14:00 Hochzeit Müller, Studio B".
-staffing_overlaps = { de = "%{line} – überschneidet sich", en = "%{line} – overlaps" }
-staffing_no_break = { de = "%{line} – keine 15 Min. Pause", en = "%{line} – no 15-min break" }
+staffing_overlaps = { de = "Überschneidung: %{line}", en = "Overlap: %{line}" }
+staffing_no_break = { de = "Keine 15 Min. Pause: %{line}", en = "No 15-min break: %{line}" }
 delete_title = { de = "Termin löschen?", en = "Delete entry?" }
 delete_text = { de = "„%{label}“ am %{date} wird endgültig gelöscht.", en = "\"%{label}\" on %{date} will be deleted permanently." }
 
