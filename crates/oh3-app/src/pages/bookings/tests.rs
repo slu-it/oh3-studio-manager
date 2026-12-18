@@ -17,6 +17,7 @@ use oh3_core::{BookingSummary, Customer};
 mod columns;
 mod filter;
 mod page;
+mod payment;
 mod sheets;
 mod state;
 
