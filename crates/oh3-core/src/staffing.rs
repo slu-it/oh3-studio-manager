@@ -167,6 +167,17 @@ pub fn conflicts(busy: &[Busy], people: PeopleWorking) -> Conflicts {
     Conflicts { by_entry }
 }
 
+/// The conflicts of `draft` when it stands in for the entry with its id among `busy` (if there is one): the entry sheet
+/// passes the edited entry's id, or a new one for a new entry. The edited entry never conflicts with its stored self.
+pub fn draft_conflicts(draft: Busy, busy: &[Busy], people: PeopleWorking) -> EntryConflicts {
+    let mut with_draft: Vec<Busy> = busy.iter().filter(|entry| entry.id != draft.id).copied().collect();
+    with_draft.push(draft);
+    conflicts(&with_draft, people)
+        .by_entry
+        .remove(&draft.id)
+        .unwrap_or_default()
+}
+
 /// When `entry` stops keeping its person busy: [`BREAK`] after its end (the last instant if that is past jiff's range).
 fn free_at(entry: &Busy) -> Timestamp {
     entry.time.end().checked_add(BREAK).unwrap_or(Timestamp::MAX)

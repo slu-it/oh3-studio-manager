@@ -369,3 +369,23 @@ fn a_break_past_the_last_instant_lasts_until_it() {
         [(1, ends(&[2])), (2, starts(&[1]))]
     );
 }
+
+#[rstest]
+#[case::edited_over_its_stored_time(
+    busy(1, "10:30", "12:30"),
+    EntryConflicts { ends_too_close: ids(&[3]), ..overlap("11:00", "12:00", &[2]) },
+)]
+#[case::new_over_stored_ones(
+    busy(9, "11:00", "12:30"),
+    EntryConflicts { ends_too_close: ids(&[3]), ..overlap("11:00", "12:00", &[1, 2]) },
+)]
+#[case::new_apart_from_stored_conflicts(busy(9, "15:00", "16:00"), EntryConflicts::default())]
+fn a_draft_conflicts_with_the_stored_entries_but_its_own(#[case] draft: Busy, #[case] expected: EntryConflicts) {
+    let stored = [
+        busy(1, "10:00", "12:00"),
+        busy(2, "11:00", "12:00"),
+        busy(3, "12:40", "13:00"),
+    ];
+
+    assert_eq!(draft_conflicts(draft, &stored, people(1)), expected);
+}
