@@ -30,6 +30,7 @@ mod patterns;
 mod resize;
 mod slots;
 mod staffing;
+mod staffing_text;
 mod toolbar_row;
 mod zoom;
 
