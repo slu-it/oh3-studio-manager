@@ -179,6 +179,34 @@ pub(crate) fn bars(block: Rect, marks: &PartMarks, y_at: impl Fn(u16) -> f32) ->
     bars
 }
 
+/// How thick a month chip's stripe is, inside the chip.
+const STRIPE: f32 = 3.0;
+
+impl PartMarks {
+    /// What kind of conflict the part shows most strongly: an overlap (red) over a short break (amber); `None` without a bar.
+    pub(crate) fn kind(&self) -> Option<ConflictKind> {
+        if !self.overlaps.is_empty() {
+            Some(ConflictKind::Overlap)
+        } else if self.top || self.bottom {
+            Some(ConflictKind::BackToBack)
+        } else {
+            None
+        }
+    }
+}
+
+/// The stripe on the left edge of the month chip at `chip` for a part showing `marks`: 3 pt wide over the chip's whole
+/// height, red if the part has an overlap, else amber; `None` without a bar. It is painted like a block's bars, inside
+/// the chip's rounded shape.
+pub(crate) fn stripe(chip: Rect, marks: &PartMarks, behind: bool) -> Option<Marked> {
+    let kind = marks.kind()?;
+    let rect = Rect::from_min_max(chip.min, pos2((chip.left() + STRIPE).min(chip.right()), chip.bottom()));
+    Some(Marked {
+        bars: vec![Bar { rect, kind }],
+        behind,
+    })
+}
+
 /// A block part's bars, and whether its entry stands behind the booking's own on a booking's page.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Marked {

@@ -5,11 +5,12 @@ use std::sync::Arc;
 use egui::accesskit::Role;
 use egui::{Align2, Galley, Rect, Sense, TextStyle, TextWrapMode, WidgetInfo, WidgetText, pos2, vec2};
 use jiff::civil::Date;
-use oh3_core::{CalendarEntry, CalendarView, EntryId, MonthWeeks, Studio, StudioId};
+use oh3_core::{CalendarEntry, CalendarView, EntryId, MonthWeeks, Studio, StudioId, day_range};
 use rust_i18n::t;
 
 use super::block::Place;
 use super::grid::{Column, column_entries};
+use super::staffing_marks::{self, Staffing};
 use super::{CalendarData, block, day_blocks, format};
 use crate::style::{
     BLOCK_CORNER, MONTH_CELL_PADDING, MONTH_CHIP_GAP, MONTH_CHIP_HEIGHT, MONTH_HEADER_HEIGHT, MONTH_NUMBER_CIRCLE,
@@ -102,6 +103,8 @@ pub(crate) struct MonthGrid<'a> {
     /// The studio whose entries are shown; `None`: every studio's.
     pub(crate) studio: Option<StudioId>,
     pub(crate) today: Date,
+    /// The staffing conflicts of the entries, as of today: `None` while the number of people working is not known.
+    pub(crate) staffing: Option<Staffing<'a>>,
     /// What the body says instead of the chips: there is no studio, or none is selected.
     pub(crate) hint: Option<&'a str>,
     /// Scroll to the top in this frame (another month, mode or scope).
@@ -317,21 +320,32 @@ fn chip(
     let (studio, kind) = day_blocks::studio_and_kind(grid.data, entry)?;
     let status = day_blocks::status(grid.data, entry);
     let main = block::main_text(entry.details.title(), entry.link, grid.data.directory);
+    // A chip says something of the conflict only where its day's part would carry a bar.
+    let stripe = staffing_marks::of_part(grid.staffing, entry.id, date).and_then(|conflicts| {
+        let marks = staffing_marks::part_marks(conflicts, &entry.time, &day_range(date));
+        staffing_marks::stripe(rect, &marks, !grid.data.is_own(entry))
+    });
     let response = ui.interact(rect, ui.scope_id().with(("month chip", entry.id, date)), Sense::click());
     response.widget_info(|| {
-        let label = block::accessible_label(
+        let mut label = block::accessible_label(
             main.as_deref(),
             &format::time_span(start, end),
             studio.name.as_str(),
             kind.map(|kind| kind.name.as_str()),
             status,
         );
+        if stripe.is_some() {
+            staffing_marks::name_conflict(&mut label);
+        }
         WidgetInfo::labeled(Role::Button, ui.is_enabled(), &label)
     });
     keep_focus_in_view(&response);
     let look = day_blocks::look(ui, grid.data, entry, studio, kind);
     let painter = ui.painter();
     look.paint(painter, rect);
+    if let Some(stripe) = &stripe {
+        stripe.paint(painter, rect, ui.visuals());
+    }
     let text = chip_text(start, main.as_deref());
     let inner = rect.shrink2(block::TEXT_PADDING);
     let painter = painter.with_clip_rect(rect.intersect(painter.clip_rect()));

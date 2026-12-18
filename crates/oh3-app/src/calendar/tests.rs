@@ -23,6 +23,7 @@ mod grid;
 mod keys;
 mod mode;
 mod month;
+mod month_staffing;
 mod month_use;
 mod pages;
 mod patterns;

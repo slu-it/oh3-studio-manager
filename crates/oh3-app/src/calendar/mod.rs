@@ -271,6 +271,13 @@ fn show_month(
     // The month scrolls by itself; the day and week views' scroll target is of no use to it, but that one is set by a
     // change of the month, the mode or the scope, which show the month from its top.
     let to_top = state.scroll.take().is_some();
+    // From every entry, whichever studio the filter hides: other studios and the entries behind count too (one team).
+    let conflicts = data
+        .people_working
+        .map(|people| staffing_marks::conflicts(ui.ctx(), data, people));
+    let staffing = conflicts
+        .as_deref()
+        .map(|conflicts| staffing_marks::Staffing { conflicts, today });
     let studio = match scope {
         Scope::Combined | Scope::Booking(_) => None,
         Scope::Studio(id) => Some(id),
@@ -283,6 +290,7 @@ fn show_month(
             data,
             studio,
             today,
+            staffing,
             hint,
             to_top,
         },
