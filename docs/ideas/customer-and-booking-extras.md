@@ -17,6 +17,12 @@ Not decided. Left out of the customers-and-bookings round (2026-12-16) on purpos
   the payment filter "Offen").
 - **Paid in the calendar:** a euro mark on the calendar blocks (and month chips) of paid bookings. Not wanted for now; the
   Paid column and the payment filter on the Bookings page are all that shows it.
+- **Unpaid panel extras** (ADR 0017, `docs/features/unpaid-list.md`): a "Bezahlt" checkbox on each card, saved at once
+  as on the booking's page, so a payment is ticked off without leaving the Overview; the panel collapsing by itself (or
+  floating over the calendar) in narrow windows, where it clips the Overview's toolbar at 800 × 500 (decided for now:
+  the user collapses it by hand); a start date before which bookings never show, for old Done bookings from before the
+  paid flag; a way back from a booking's page to every page it was opened from (a studio's page, a customer's page), not
+  only the Overview.
 
 Open: which of these the studio misses first in daily use.
 

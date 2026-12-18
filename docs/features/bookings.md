@@ -85,8 +85,7 @@ customer was deleted.
 
 ## The booking's page (`pages/booking_detail/`)
 Opened by a click on a row of the table, on a card of the unpaid panel (`unpaid-list.md`) and by "Zur Buchung"/"Open
-booking" in an entry's sheet (`Page::Booking`,
-`navigation.md`). Top to bottom:
+booking" in an entry's sheet (`Page::Booking`, `navigation.md`). Top to bottom:
 - **The way back**, "‹ Buchungen"/"‹ Bookings", to the table as it was left; "‹ Übersicht"/"‹ Overview" to the Overview
   when the page was opened from it (a card of the unpaid panel, "Zur Buchung" in a sheet opened there). When the booking
   leaves the app's list (it was deleted), the page of its way back opens by itself.
