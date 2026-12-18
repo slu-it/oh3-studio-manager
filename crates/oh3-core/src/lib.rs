@@ -11,6 +11,7 @@ mod entry;
 mod language;
 mod navigation;
 mod settings;
+mod staffing;
 mod studio;
 mod text;
 mod unpaid;
@@ -33,6 +34,7 @@ pub use entry::{
 pub use language::Language;
 pub use navigation::{ConfigTab, Navigation, Page, Section};
 pub use settings::{LanguageChoice, ThemeChoice};
+pub use staffing::PeopleWorking;
 pub use studio::{MAX_NAME_CHARS, NameError, Studio, StudioColor, StudioId, StudioName, moved};
 pub use text::{FieldError, matches, sort_key};
 pub use unpaid::unpaid;
