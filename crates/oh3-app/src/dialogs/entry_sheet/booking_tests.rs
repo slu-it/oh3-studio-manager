@@ -460,12 +460,11 @@ fn a_booking_of_a_deleted_customer_without_a_title_has_the_marked_name_and_takin
     assert_eq!(painted_in_title(&harness), Vec::<String>::new());
 }
 
-/// The title is drawn above the dropdown: the frame of the click that picks must still show the new placeholder.
-#[test]
-fn the_frame_of_the_click_that_picks_a_booking_already_shows_its_title_as_placeholder() {
-    let mut harness = new(own(1));
-    point_at(&mut harness, Role::ComboBox, "Buchung");
-    let pos = harness.get_by_role_and_label(Role::Button, WEDDING).rect().center();
+/// Clicks the dropdown `dropdown` open, then the item `item` with press and release in separate frames, and stops after
+/// the frame of the release.
+fn click_item_and_stop(harness: &mut Harness<'static, Fixture>, dropdown: &str, item: &str) {
+    point_at(harness, Role::ComboBox, dropdown);
+    let pos = harness.get_by_role_and_label(Role::Button, item).rect().center();
     harness.hover_at(pos);
     harness.run();
     for pressed in [true, false] {
@@ -477,7 +476,25 @@ fn the_frame_of_the_click_that_picks_a_booking_already_shows_its_title_as_placeh
         });
         harness.step();
     }
+}
+
+/// The title is drawn above the dropdown: the frame of the click that picks must still show the new placeholder.
+#[test]
+fn the_frame_of_the_click_that_picks_a_booking_already_shows_its_title_as_placeholder() {
+    let mut harness = new(own(1));
+
+    click_item_and_stop(&mut harness, "Buchung", WEDDING);
 
     assert_eq!(title_placeholder(&harness).as_deref(), Some("Hochzeit"));
     assert_eq!(painted_in_title(&harness), ["Hochzeit"]);
+}
+
+#[test]
+fn the_frame_of_the_click_that_takes_the_entry_out_of_its_booking_already_shows_the_customer_as_placeholder() {
+    let mut harness = new(in_booking(6));
+    assert_eq!(title_placeholder(&harness).as_deref(), Some("Hochzeit"), "setup");
+
+    click_item_and_stop(&mut harness, "Buchung", "Ohne Buchung");
+
+    assert_eq!(title_placeholder(&harness).as_deref(), Some("Berta Klein"));
 }
