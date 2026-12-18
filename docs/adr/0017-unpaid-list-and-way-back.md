@@ -14,7 +14,7 @@ the Overview would lead to a page the user did not come from. The panel's 44 pt 
 ## Decision
 
 In `oh3-core`, toolkit-free and pure (no store, no migration): `unpaid(bookings)` and `is_overdue(day, today)`;
-`Navigation` remembers the origin of a booking's page. The UI parts are built by later packages and recorded here.
+`Navigation` remembers the origin of a booking's page. In `oh3-app`: the panel, the way back and the sidebar's count.
 
 **Which bookings.** Unpaid and not cancelled, past and future, ascending by day, then the start of the first entry (a
 booking without entries after those with), then id: the tie rule of the Bookings table. Old Done bookings from before
@@ -55,5 +55,5 @@ a stack.
   edge ("Heute" and ‹ cut off); collapsed, it wraps without clipping. Measured in the real app; the user decided to keep
   it so: no automatic collapse, the user collapses the panel by hand in a narrow window.
 - The owed money is one look away; the old way (payment filter) stays.
-- The "no history" rule of `docs/features/navigation.md` gets one exception; the feature pages are updated with the
-  packages that build the UI.
+- The "no history" rule of `docs/features/navigation.md` gets one exception (described there and in
+  `docs/features/unpaid-list.md`).

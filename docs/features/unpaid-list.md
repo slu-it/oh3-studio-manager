@@ -60,7 +60,8 @@ booking. Decisions: [ADR 0017](../adr/0017-unpaid-list-and-way-back.md); payment
   panel counts for one id of the window either way (`skip_ahead_auto_ids(1)` on the other pages): the page's widgets
   keep their ids when it comes or goes, also in a frame that shows a booking's page beside the panel because egui
   declined the discard (it allows a limited number of passes per frame).
-- **Scroll position:** one list, so its position is kept while another page is shown.
+- **Scroll position:** one list, so its position is kept while another page is shown: egui keeps it under the scroll
+  area's fixed id salt (`unpaid_cards`). No test pins it; it holds as long as that id does not change.
 
 ## Key bindings
 Tab order: sidebar, panel (the collapse or expand button, then the cards), page. Space or Enter on the collapse or
