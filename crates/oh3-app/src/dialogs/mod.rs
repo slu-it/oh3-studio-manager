@@ -38,6 +38,8 @@ mod type_sheet;
 #[cfg(test)]
 mod type_sheet_pattern_tests;
 #[cfg(test)]
+mod type_sheet_person_tests;
+#[cfg(test)]
 mod type_sheet_tests;
 
 use self::entry_sheet::SaveRequest;

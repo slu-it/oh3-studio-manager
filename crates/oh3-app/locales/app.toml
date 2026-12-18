@@ -93,7 +93,11 @@ move_label = { de = "%{name} verschieben", en = "Move %{name}" }
 # The sheet's label over the pattern picker, and the line under it naming the other types with the chosen pattern.
 pattern = { de = "Muster", en = "Pattern" }
 also_used_by = { de = "Auch bei: %{names}", en = "Also used by: %{names}" }
-# What a screen reader hears after the name of a row of a type that needs a team member.
+# The sheet's checkbox, the info icon by it (and what a screen reader calls the icon), and what a screen reader hears
+# after the name of a row of a type that needs a team member.
+needs_person = { de = "Bindet eine Person aus dem Team", en = "Needs a team member" }
+needs_person_info = { de = "Termine dieser Art brauchen die ganze Zeit eine Person aus dem Team und danach 15 Minuten Pause. Kalender und Termin-Dialog warnen, wenn dafür nicht genug Personen im Dienst sind (Einstellungen › Planung).", en = "Entries of this type need a team member the whole time, then a 15-minute break. The calendar and the entry sheet warn when there are not enough people working for that (Configuration › Planning)." }
+needs_person_info_name = { de = "Hinweis zur Person aus dem Team", en = "About the team member" }
 needs_person_suffix = { de = "bindet eine Person", en = "needs a team member" }
 # The sheet's hints while Save is disabled.
 name_hint = { de = "Bitte einen Namen eingeben", en = "Please enter a name" }

@@ -62,12 +62,12 @@ fn enter_on_a_swatch_focused_by_tab_picks_it_and_keeps_the_sheet_open() {
 }
 
 #[test]
-fn tab_goes_from_the_field_through_the_five_swatches_to_cancel_and_save() {
+fn tab_goes_from_the_field_through_the_five_swatches_the_checkbox_and_its_icon_to_cancel_and_save() {
     let mut harness = new_sheet();
     type_text(&mut harness, "Umbau");
     let mut visited = vec![focused_name(&harness)];
 
-    for _ in 0..7 {
+    for _ in 0..9 {
         press(&mut harness, egui::Key::Tab);
         visited.push(focused_name(&harness));
     }
@@ -79,6 +79,8 @@ fn tab_goes_from_the_field_through_the_five_swatches_to_cancel_and_save() {
         "Gegenstreifen",
         "Punkte",
         "Breite Streifen",
+        "Bindet eine Person aus dem Team",
+        "Hinweis zur Person aus dem Team",
         "Abbrechen",
         "Speichern",
     ];
