@@ -1,17 +1,18 @@
-//! The Bookings page: the bookings in a sortable table, by period, status and search.
+//! The Bookings page: the bookings in a sortable table, by period, status, payment and search.
 
 use egui::Id;
+use egui_phosphor::regular::CURRENCY_EUR;
 use oh3_core::{BookingSummary, Page, Studio};
 use rust_i18n::t;
 
 use super::{PageContext, table_page};
 use crate::app::directory::Directory;
-use crate::booking_status::{self, StatusSet};
+use crate::booking_status::{self, Payment, StatusSet};
 use crate::calendar::{format, until_next_minute};
 use crate::widgets::list_row::{RowAction, hashed};
 use crate::widgets::table::{self, Cell, Icon, RowLabels, Sort, Table, Width};
+use crate::widgets::{payment_filter, status_dropdown, status_filter};
 use crate::widgets::{search_field, segmented};
-use crate::widgets::{status_dropdown, status_filter};
 pub(in crate::pages) use rows::{Column, Listing, Period, RowCache};
 pub(in crate::pages) use widths::{date_width, time_width, title_width};
 
@@ -21,8 +22,8 @@ const SEGMENT_PADDING: f32 = 16.0;
 mod rows;
 mod widths;
 
-/// What the page keeps while another page is shown: the period, the status filter and the search text, the order and
-/// the rows worked out for them. The table keeps its scroll position by its own id.
+/// What the page keeps while another page is shown: the period, the status and payment filters and the search text, the
+/// order and the rows worked out for them. The table keeps its scroll position by its own id.
 #[derive(Debug)]
 pub(crate) struct BookingsState {
     listing: Listing,
@@ -58,9 +59,9 @@ fn search_id() -> Id {
     Id::unique("bookings_search")
 }
 
-/// The columns, in the order they show: the status as an icon alone and the date as wide as its widest text, the people
-/// as wide as their title, and the rest of the room shared by the customer (`with_customer`: not on that customer's own
-/// page, where the title is never dropped), the title and the entries.
+/// The columns, in the order they show: the status and whether it is paid as icons alone and the date as wide as its
+/// widest text, the people as wide as their title, and the rest of the room shared by the customer (`with_customer`: not
+/// on that customer's own page, where the title is never dropped), the title and the entries.
 pub(in crate::pages) fn columns(ctx: &egui::Context, with_customer: bool) -> Vec<table::Column<Column>> {
     let column = |key, title: String, width, rank, centered| table::Column {
         key,
@@ -73,8 +74,10 @@ pub(in crate::pages) fn columns(ctx: &egui::Context, with_customer: bool) -> Vec
     let title_width = |title: &str| Width::Fixed(widths::title_width(ctx, title));
     let status = t!("booking.status_title").into_owned();
     let people = t!("booking.people").into_owned();
+    let paid = t!("booking.paid").into_owned();
     let all = [
         column(Column::Status, status.clone(), title_width(&status), 0, true),
+        column(Column::Paid, paid.clone(), title_width(&paid), 2, true),
         column(
             Column::Date,
             t!("booking.date").into_owned(),
@@ -136,6 +139,19 @@ pub(in crate::pages) fn cell(
             }),
             weak,
         },
+        // The euro icon alone when paid; unpaid has no icon (an empty glyph) but its name, for the hover and the row.
+        Column::Paid => Cell {
+            text: String::new(),
+            icon: Some(Icon {
+                glyph: if booking.paid { CURRENCY_EUR } else { "" },
+                name: if booking.paid {
+                    t!("booking.paid").into_owned()
+                } else {
+                    t!("booking.unpaid").into_owned()
+                },
+            }),
+            weak,
+        },
         Column::Date => Cell {
             text: format::table_day(booking.day),
             weak,
@@ -171,13 +187,16 @@ pub(in crate::pages) fn cell(
     }
 }
 
-/// What the table says when it has no rows: that no status is ticked, nothing found for a search or a status filter (other
-/// statuses than the page starts with), else what the period lacks.
+/// What the table says when it has no rows: that no status is ticked, nothing found for a search, a payment filter or a
+/// status filter (other statuses than the page starts with), else what the period lacks.
 fn empty_text(listing: &Listing) -> String {
     if listing.status == StatusSet::NONE {
         return t!("booking.no_status_selected").into_owned();
     }
-    if listing.status != StatusSet::default_filter() || !listing.query.trim().is_empty() {
+    if listing.status != StatusSet::default_filter()
+        || listing.payment != Payment::All
+        || !listing.query.trim().is_empty()
+    {
         return t!("table.no_match").into_owned();
     }
     match listing.period {
@@ -198,7 +217,8 @@ pub(in crate::pages) fn labels(summary: &BookingSummary, directory: &Directory) 
     }
 }
 
-/// The period control and the status filter, side by side; in a narrow window the filter wraps below the control.
+/// The period control and the status and payment filters, side by side; in a narrow window the filters wrap below the
+/// control.
 fn controls(ui: &mut egui::Ui, listing: &mut Listing, sort: &mut Sort<Column>) {
     ui.horizontal_wrapped(|ui| {
         let options = [
@@ -216,6 +236,12 @@ fn controls(ui: &mut egui::Ui, listing: &mut Listing, sort: &mut Sort<Column>) {
             Id::unique("bookings_status"),
             status_dropdown::WIDTH,
             &mut listing.status,
+        );
+        payment_filter::show(
+            ui,
+            Id::unique("bookings_payment"),
+            status_dropdown::WIDTH,
+            &mut listing.payment,
         );
     });
 }
@@ -235,7 +261,7 @@ pub(crate) fn show(ui: &mut egui::Ui, cx: &mut PageContext<'_>) {
         dialogs.open_new_booking(today);
     }
     let BookingsState { listing, sort, cache } = state;
-    // A click beside the open status filter closes it and is none on the table under it. Read before that closes the list.
+    // A click beside an open filter closes it and is none on the table under it. Read before that closes the list.
     let list_open = egui::Popup::is_any_open(ui.ctx());
     controls(ui, listing, sort);
     ui.add_space(ui.spacing().item_spacing.y);

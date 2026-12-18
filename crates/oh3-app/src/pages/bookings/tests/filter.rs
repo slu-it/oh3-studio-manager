@@ -22,7 +22,7 @@ fn the_filter_starts_without_cancelled_and_ticking_it_lists_the_cancelled_bookin
     toggle_status(&mut harness, "Storniert");
 
     assert_eq!(rows(&harness), [ALT, PORTRAETS, HOCHZEIT, ANGEFRAGT, WEIHNACHT]);
-    assert_eq!(combos(&harness), ["Alle Status"]);
+    assert_eq!(combos(&harness), ["Alle Status", ANY]);
 }
 
 #[test]
@@ -34,11 +34,11 @@ fn the_filter_keeps_the_ticked_statuses_and_none_ticked_lists_none() {
         toggle_status(&mut harness, status);
     }
     assert_eq!(rows(&harness), [WEIHNACHT]);
-    assert_eq!(combos(&harness), ["Status: Nachbearbeitung"]);
+    assert_eq!(combos(&harness), ["Status: Nachbearbeitung", ANY]);
 
     toggle_status(&mut harness, "Nachbearbeitung");
     assert_eq!(rows(&harness), Vec::<String>::new());
-    assert_eq!(combos(&harness), ["Kein Status"]);
+    assert_eq!(combos(&harness), ["Kein Status", ANY]);
 }
 
 /// In the row of the first booking, between the open list and the row's icons.
@@ -71,8 +71,7 @@ fn a_click_beside_the_open_status_filter_closes_it_and_is_none_on_the_table(
     let (mut harness, _worker) = page();
     let at = place(&harness);
     let before = outcome(&mut harness);
-    harness.get_by_role(Role::ComboBox).click();
-    harness.run();
+    open_status_filter(&mut harness);
     let list = harness.get_by_role_and_label(Role::CheckBox, "Storniert").rect();
     assert!(list.right() < at.x, "setup: {list:?} covers {at:?}");
 

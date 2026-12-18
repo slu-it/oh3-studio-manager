@@ -33,7 +33,7 @@ fn the_period_control_starts_on_upcoming_and_the_filter_on_every_status_but_canc
     let (harness, _worker) = page();
 
     assert_eq!(selected(&harness, &["Anstehend", "Vergangen", "Alle"]), ["Anstehend"]);
-    assert_eq!(combos(&harness), [FOUR]);
+    assert_eq!(combos(&harness), [FOUR, ANY]);
 }
 
 #[test]
@@ -41,7 +41,10 @@ fn the_period_control_and_the_filter_are_english_in_english() {
     let (harness, _worker) = page_at("en", WIDE, bookings());
 
     assert_eq!(selected(&harness, &["Upcoming", "Past", "All"]), ["Upcoming"]);
-    assert_eq!(combos(&harness), ["Status: Requested, Confirmed, Editing, Done"]);
+    assert_eq!(
+        combos(&harness),
+        ["Status: Requested, Confirmed, Editing, Done", "Payment: Any payment"]
+    );
 }
 
 #[test]
@@ -60,25 +63,41 @@ fn the_controls_the_search_and_the_table_are_in_this_order_from_top_to_bottom() 
     assert!(period.right() <= filter.left(), "side by side in a wide window");
 }
 
-#[test]
-fn the_controls_wrap_in_a_narrow_window() {
-    let (harness, _worker) = page_at("de", vec2(700.0, 800.0), bookings());
+#[rstest::rstest]
+#[case::narrow(vec2(700.0, 800.0), false)]
+#[case::smallest(vec2(800.0, 500.0), true)]
+fn the_controls_wrap_in_a_narrow_window(#[case] size: egui::Vec2, #[case] payment_beside_status: bool) {
+    let (harness, _worker) = page_at("de", size, bookings());
 
     let period = rect(&harness, Role::Button, "Anstehend");
     let filter = rect(&harness, Role::ComboBox, FOUR);
+    let payment = rect(&harness, Role::ComboBox, ANY);
     assert!(
         period.bottom() <= filter.top(),
         "the filter wraps below: {period:?} {filter:?}"
     );
-    assert!(filter.right() <= 700.0, "{filter:?}");
+    assert!(filter.right() <= size.x, "{filter:?}");
+    assert!(payment.right() <= size.x, "{payment:?}");
+    if payment_beside_status {
+        assert!(
+            filter.right() <= payment.left() && (payment.top() - filter.top()).abs() < 1.0,
+            "the payment filter wraps with the status filter: {filter:?} {payment:?}"
+        );
+    } else {
+        assert!(
+            filter.bottom() <= payment.top(),
+            "the payment filter wraps below the status filter: {filter:?} {payment:?}"
+        );
+    }
 }
 
 #[test]
-fn the_table_has_its_six_titles_and_starts_sorted_by_the_date_ascending() {
+fn the_table_has_its_seven_titles_and_starts_sorted_by_the_date_ascending() {
     let (harness, _worker) = page();
 
     let titles = [
         "Status",
+        "Bezahlt",
         "Datum, aufsteigend sortiert",
         "Kunde",
         "Titel",
@@ -88,6 +107,7 @@ fn the_table_has_its_six_titles_and_starts_sorted_by_the_date_ascending() {
     assert_eq!(shown(&harness, &titles), titles.map(String::from));
     let titles: Vec<f32> = [
         "Status",
+        "Bezahlt",
         "Datum, aufsteigend sortiert",
         "Kunde",
         "Titel",
@@ -114,8 +134,9 @@ fn upcoming_lists_today_and_later_nearest_first_with_rows_named_by_their_cells()
 fn the_rows_are_english_in_english() {
     let (harness, _worker) = page_at("en", WIDE, bookings());
 
-    let first = "Confirmed, Wed 16 Dec 2026, Anna Weber, Hochzeit, 4, Studio 1 10:00–12:00, Studio 2 14:00–15:00";
-    let second = "Requested, Sun 20 Dec 2026, Bert Braun, No entries yet";
+    let first =
+        "Confirmed, Unpaid, Wed 16 Dec 2026, Anna Weber, Hochzeit, 4, Studio 1 10:00–12:00, Studio 2 14:00–15:00";
+    let second = "Requested, Unpaid, Sun 20 Dec 2026, Bert Braun, No entries yet";
     assert_eq!(shown(&harness, &[first, second]), [first, second]);
 }
 
@@ -229,7 +250,7 @@ fn a_booking_of_a_deleted_customer_names_them_so_and_one_of_an_unknown_customer_
     assert_eq!(shown(&harness, &[ALT]), [ALT], "Dora, who was deleted");
     click(&mut harness, "Anstehend");
 
-    let unknown = "Bestätigt, Mi., 30.12.2026, –, Noch keine Termine";
+    let unknown = "Bestätigt, Nicht bezahlt, Mi., 30.12.2026, –, Noch keine Termine";
     assert_eq!(shown(&harness, &[unknown]), [unknown]);
 }
 
@@ -258,14 +279,26 @@ fn the_pencil_and_the_trash_are_named_in_english_too() {
     );
 }
 
-#[test]
-fn the_default_window_width_shows_all_six_columns_and_a_narrow_one_drops_the_people_first() {
-    let (harness, _worker) = page_at("de", vec2(1200.0, 800.0), bookings());
-    assert_eq!(rows(&harness), [HOCHZEIT, ANGEFRAGT, WEIHNACHT], "1200 wide");
+/// Which of the titles of the columns that can drop show, left to right.
+fn shown_titles(harness: &Harness<'static, OH3App>) -> Vec<String> {
+    shown(harness, &["Bezahlt", "Titel", "Personen", "Termine"])
+}
 
-    let (harness, _worker) = page_at("de", vec2(1100.0, 800.0), bookings());
-    let no_people = "Bestätigt, Mi., 16.12.2026, Anna Weber, Hochzeit, Studio 1 10:00–12:00, Studio 2 14:00–15:00";
-    assert_eq!(shown(&harness, &[HOCHZEIT, no_people]), [no_people], "1100 wide");
+#[rstest::rstest]
+#[case::wide(1280.0, &["Bezahlt", "Titel", "Personen", "Termine"])]
+#[case::without_people(1150.0, &["Bezahlt", "Titel", "Termine"])]
+#[case::without_the_title(1050.0, &["Bezahlt", "Termine"])]
+#[case::without_paid(950.0, &["Termine"])]
+#[case::without_the_entries(850.0, &[])]
+fn a_narrow_window_drops_the_people_then_the_title_then_paid_and_the_entries_last(
+    #[case] width: f32,
+    #[case] expected: &[&str],
+) {
+    let (harness, _worker) = page_at("de", vec2(width, 800.0), bookings());
+
+    assert_eq!(shown_titles(&harness), expected, "{width} wide");
+    harness.get_by_role_and_label(Role::Button, "Status");
+    harness.get_by_role_and_label(Role::Button, "Kunde");
 }
 
 #[test]

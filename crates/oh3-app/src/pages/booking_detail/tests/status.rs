@@ -147,11 +147,11 @@ fn a_status_picked_is_saved_at_once_with_nothing_else_changed_and_shown(#[values
 /// The table had worked out its rows for the old status.
 #[test]
 fn the_table_has_the_status_picked_before_the_worker_answers() {
-    let row = "Bestätigt, Fr., 18.12.2026, Anna Weber, Hochzeit, 4, Noch keine Termine";
+    let row = "Bestätigt, Nicht bezahlt, Fr., 18.12.2026, Anna Weber, Hochzeit, Noch keine Termine";
     let (mut harness, _worker) = app("de", SIZE, vec![full()]);
     click_sidebar(&mut harness, "Buchungen");
-    // The bookings page's filter: confirmed alone.
-    harness.get_by_role(Role::ComboBox).click();
+    // The bookings page's status filter, its first dropdown: confirmed alone.
+    harness.query_all_by_role(Role::ComboBox).next().unwrap().click();
     harness.run();
     for other in ["Angefragt", "Nachbearbeitung", "Abgeschlossen"] {
         harness.get_by_role_and_label(Role::CheckBox, other).click();
@@ -523,6 +523,6 @@ fn the_table_finds_a_booking_by_what_was_saved_before_the_list_comes() {
     // With the entries the list had.
     button(
         &harness,
-        "Bestätigt, Fr., 18.12.2026, Anna Weber, Gala, 4, A 10:00–12:00",
+        "Bestätigt, Nicht bezahlt, Fr., 18.12.2026, Anna Weber, Gala, A 10:00–12:00",
     );
 }

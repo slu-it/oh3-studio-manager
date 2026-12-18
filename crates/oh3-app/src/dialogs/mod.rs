@@ -389,6 +389,6 @@ fn next_save(saves: &mut u64) -> SaveId {
 fn escape_pressed<T>(ctx: &egui::Context, modal: &egui::ModalResponse<T>) -> bool {
     modal.is_top_modal
         && !modal.any_popup_open
-        && ctx.input(|input| enter::first_press(input, egui::Key::Escape))
+        && ctx.input(|input| crate::widgets::keys::first_press(input, egui::Key::Escape))
         && ctx.input_mut(|input| input.consume_key(egui::Modifiers::NONE, egui::Key::Escape))
 }

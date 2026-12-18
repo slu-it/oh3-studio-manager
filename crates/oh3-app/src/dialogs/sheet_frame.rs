@@ -7,11 +7,12 @@ use rust_i18n::t;
 
 use super::Known;
 use super::buttons::{Choice, Look, button_row_with};
-use super::enter::{drop_enter, enter_pressed, enter_saves, repeated};
+use super::enter::{enter_pressed, enter_saves};
 use super::fields::warning_box;
 use super::saving::SaveState;
 use super::sheet::{PADDING, WIDTH, WINDOW_GAP};
 use crate::style::MIN_TOUCH;
+use crate::widgets::keys::{self, drop_presses};
 
 /// Least height the fields' scroll area keeps in a short window.
 const MIN_FIELDS_HEIGHT: f32 = 3.0 * MIN_TOUCH;
@@ -315,12 +316,12 @@ impl Above {
         self.held_enter &= ctx.input(|input| input.key_down(Key::Enter));
         if uncovering {
             // A quick second Enter was for the layer that closed, not for the control that gets the focus back.
-            ctx.input_mut(|input| drop_enter(input, false));
+            ctx.input_mut(|input| drop_presses(input, &[Key::Enter], false));
             self.uncover(ctx, layer);
         } else if !blocked {
             if self.held_enter {
                 // A repeat would end the focus of a text field, or press the button that has it.
-                ctx.input_mut(|input| drop_enter(input, true));
+                ctx.input_mut(|input| drop_presses(input, &[Key::Enter], true));
             }
             self.keep_focus(ctx);
         }
@@ -336,7 +337,7 @@ impl Above {
     /// above would so leave nothing focused, and the next Enter would save the sheet: what had the focus keeps it.
     fn keep_focus(&self, ctx: &Context) {
         if let Some(focus) = self.focus
-            && ctx.input(|input| repeated(input, Key::Escape))
+            && ctx.input(|input| keys::repeated(input, Key::Escape))
             && ctx.memory(egui::Memory::focused).is_none()
         {
             ctx.memory_mut(|memory| memory.request_focus(focus));

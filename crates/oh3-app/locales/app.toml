@@ -203,6 +203,8 @@ all = { de = "Alle", en = "All" }
 all_statuses = { de = "Alle Status", en = "All statuses" }
 no_status = { de = "Kein Status", en = "No status" }
 status_filter_name = { de = "Status: %{names}", en = "Status: %{names}" }
+# The payment filter's accessible name, %{name} being the shown item (the items are in `booking.payment`).
+payment_filter_name = { de = "Zahlung: %{name}", en = "Payment: %{name}" }
 search_hint = { de = "Kunde, Titel oder Notiz suchen", en = "Search customer, title or note" }
 # The table's column titles; the customer's is `customer.field`.
 status_title = { de = "Status", en = "Status" }
@@ -239,6 +241,8 @@ note = { de = "Notiz", en = "Note" }
 # The checkbox of the booking sheet and of the booking's page: the booking is paid (the table's column and filter use
 # it too).
 paid = { de = "Bezahlt", en = "Paid" }
+# The Paid column's cell of an unpaid booking: no icon, but its hover text and part of the row's accessible name.
+unpaid = { de = "Nicht bezahlt", en = "Unpaid" }
 # Above the buttons when the save failed; the technical text follows below it.
 save_failed = { de = "Die Buchung konnte nicht gespeichert werden.", en = "The booking could not be saved." }
 # Under the customer: nobody was picked yet.
@@ -256,6 +260,11 @@ delete_count_many = { de = "%{count} Termine verschwinden aus dem Kalender.", en
 # The same for a cancelled booking, whose entries are not in the calendar.
 delete_cancelled_one = { de = "Auch der Termin der Buchung wird gelöscht.", en = "Its 1 entry will be deleted too." }
 delete_cancelled_many = { de = "Auch die %{count} Termine der Buchung werden gelöscht.", en = "Its %{count} entries will be deleted too." }
+
+# The payment filter's items; the paid one is `booking.paid`.
+[booking.payment]
+all = { de = "Alle Zahlungen", en = "Any payment" }
+unpaid = { de = "Offen", en = "Unpaid" }
 
 [booking.status]
 requested = { de = "Angefragt", en = "Requested" }

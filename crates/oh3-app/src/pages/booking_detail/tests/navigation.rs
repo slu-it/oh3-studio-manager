@@ -2,7 +2,8 @@
 
 use super::*;
 
-const ROW: &str = "Bestätigt, Fr., 18.12.2026, Anna Weber, Hochzeit, 4, A 10:00–12:00";
+// The default window is too narrow for the People column.
+const ROW: &str = "Bestätigt, Nicht bezahlt, Fr., 18.12.2026, Anna Weber, Hochzeit, A 10:00–12:00";
 const BACK: &str = "Zurück zu Buchungen";
 
 /// Anna's booking with an entry and Bert's of the past.
@@ -68,7 +69,7 @@ fn the_table_is_as_it_was_left() {
 
     click(
         &mut harness,
-        "Angefragt, Mi., 2.12.2026, Bert Braun, Noch keine Termine",
+        "Angefragt, Nicht bezahlt, Mi., 2.12.2026, Bert Braun, Noch keine Termine",
     );
     assert_eq!(heading(&harness), "Bert Braun");
     click(&mut harness, BACK);

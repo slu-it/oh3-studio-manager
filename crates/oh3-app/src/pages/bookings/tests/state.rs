@@ -17,7 +17,7 @@ fn period_filter_search_and_order_survive_a_visit_to_another_page_not_a_restart(
     let before = rows(&harness);
     assert_eq!(before, [ALT], "setup");
     let filter = "Status: Angefragt, Bestätigt, Nachbearbeitung, Storniert";
-    assert_eq!(combos(&harness), [filter], "setup");
+    assert_eq!(combos(&harness), [filter, ANY], "setup");
 
     click_sidebar(&mut harness, "Studios");
     assert!(!has_text(&harness, "Kunde, aufsteigend sortiert"), "setup: away");
@@ -26,7 +26,7 @@ fn period_filter_search_and_order_survive_a_visit_to_another_page_not_a_restart(
     assert_eq!(selected(&harness, &["Anstehend", "Vergangen", "Alle"]), ["Vergangen"]);
     assert!(has_text(&harness, "Kunde, aufsteigend sortiert"));
     assert_eq!(harness.get_by_role(Role::TextInput).value().as_deref(), Some("o"));
-    assert_eq!(combos(&harness), [filter]);
+    assert_eq!(combos(&harness), [filter, ANY]);
     assert_eq!(rows(&harness), before);
 }
 
@@ -57,8 +57,7 @@ fn the_rows_are_worked_out_again_only_for_a_new_list_period_filter_search_or_sor
     type_text(&mut harness, "a");
     assert_eq!(harness.state().bookings_state().computed(), 6, "a search");
 
-    harness.get_by_role(Role::ComboBox).click();
-    harness.run();
+    open_status_filter(&mut harness);
     harness.get_by_role_and_label(Role::CheckBox, "Nachbearbeitung").click();
     harness.run();
     assert_eq!(harness.state().bookings_state().computed(), 7, "a status");
@@ -123,7 +122,7 @@ fn the_keyboard_focus_stays_with_a_booking_when_rows_move() {
     worker.emit(StoreEvent::Bookings(list));
     harness.run();
 
-    let neu = "Bestätigt, Do., 17.12.2026, Anna Weber, Neu, Noch keine Termine";
+    let neu = "Bestätigt, Nicht bezahlt, Do., 17.12.2026, Anna Weber, Neu, Noch keine Termine";
     assert_eq!(
         shown(&harness, &[HOCHZEIT, neu, ANGEFRAGT]),
         [HOCHZEIT, neu, ANGEFRAGT],
@@ -165,7 +164,7 @@ fn a_booking_with_thirty_entries_is_cut_inside_its_cell_and_the_icons_stay() {
         .find(|node| {
             node.accesskit_node()
                 .label()
-                .is_some_and(|label| label.starts_with("Bestätigt, Mi., 16.12.2026"))
+                .is_some_and(|label| label.starts_with("Bestätigt, Nicht bezahlt, Mi., 16.12.2026"))
         })
         .expect("the row")
         .rect();
@@ -194,7 +193,7 @@ fn a_title_with_a_right_to_left_override_does_not_break_the_row() {
     let list = vec![booked(1, 1, date(2026, 12, 16), Confirmed, "\u{202E}Hochzeit", "3")];
     let (harness, _worker) = page_at("de", WIDE, list);
 
-    let name = "Bestätigt, Mi., 16.12.2026, Anna Weber, \u{202E}Hochzeit, 3, Noch keine Termine";
+    let name = "Bestätigt, Nicht bezahlt, Mi., 16.12.2026, Anna Weber, \u{202E}Hochzeit, 3, Noch keine Termine";
     assert_eq!(shown(&harness, &[name]), [name]);
 }
 
@@ -214,7 +213,7 @@ fn a_customer_name_of_a_hundred_wide_characters_is_cut_inside_its_cell_and_the_i
         .find(|node| {
             node.accesskit_node()
                 .label()
-                .is_some_and(|label| label.starts_with(&format!("Bestätigt, Mi., 16.12.2026, {long}")))
+                .is_some_and(|label| label.starts_with(&format!("Bestätigt, Nicht bezahlt, Mi., 16.12.2026, {long}")))
         })
         .expect("the row")
         .rect();

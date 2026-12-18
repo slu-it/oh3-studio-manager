@@ -10,7 +10,7 @@ use oh3_core::{
 };
 
 use crate::app::directory::Directory;
-use crate::booking_status::StatusSet;
+use crate::booking_status::{Payment, StatusSet};
 use crate::calendar::format;
 use crate::names::{name_of, studio_name};
 use crate::widgets::table::{Direction, Sort};
@@ -19,6 +19,7 @@ use crate::widgets::table::{Direction, Sort};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(in crate::pages) enum Column {
     Status,
+    Paid,
     Date,
     Customer,
     Title,
@@ -60,12 +61,14 @@ impl Period {
     }
 }
 
-/// What picks the bookings: the period, the status filter, the search text and, on a customer's page, the customer.
+/// What picks the bookings: the period, the status filter, the payment filter, the search text and, on a customer's
+/// page, the customer.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub(in crate::pages) struct Listing {
     pub(in crate::pages) period: Period,
     /// The statuses shown.
     pub(in crate::pages) status: StatusSet,
+    pub(in crate::pages) payment: Payment,
     pub(in crate::pages) query: String,
     /// Only this customer's bookings: a customer's page lists those.
     pub(in crate::pages) customer: Option<CustomerId>,
@@ -78,6 +81,7 @@ impl Default for Listing {
         Self {
             period: Period::default(),
             status: StatusSet::ALL,
+            payment: Payment::default(),
             query: String::new(),
             customer: None,
         }
@@ -102,8 +106,9 @@ struct Keyed {
 }
 
 /// The places in `directory.bookings()` of the rows to show: the bookings of the period `listing` names, with its
-/// status and matching its search text (every word in the customer's name, email or phone, the title or the note), in the
-/// order `sort` asks for. Equal values sort by day, then first start (none last), then id, whichever direction.
+/// status and payment and matching its search text (every word in the customer's name, email or phone, the title or the
+/// note), in the order `sort` asks for. Equal values sort by day, then first start (none last), then id, whichever
+/// direction.
 pub(super) fn visible_rows(directory: &Directory, today: Date, listing: &Listing, sort: Sort<Column>) -> Vec<usize> {
     let bookings = directory.bookings();
     let mut rows: Vec<Keyed> = bookings
@@ -140,8 +145,8 @@ fn none_last(value: Option<Timestamp>) -> (bool, Option<Timestamp>) {
     (value.is_none(), value)
 }
 
-/// Whether `summary` is in the period, has a ticked status and matches the search text of `listing`: in the customer's
-/// name, email or phone, as the customers table searches them, the title or the note.
+/// Whether `summary` is in the period, has a ticked status, is of the payment filter and matches the search text of
+/// `listing`: in the customer's name, email or phone, as the customers table searches them, the title or the note.
 fn found(directory: &Directory, summary: &BookingSummary, today: Date, listing: &Listing) -> bool {
     let booking = &summary.booking;
     let details = directory.customer(booking.customer).map(|customer| &customer.details);
@@ -151,6 +156,7 @@ fn found(directory: &Directory, summary: &BookingSummary, today: Date, listing: 
     listing.customer.is_none_or(|customer| customer == booking.customer)
         && listing.period.contains(booking.day, today)
         && listing.status.contains(booking.status)
+        && listing.payment.contains(booking.paid)
         && matches(
             &listing.query,
             &[name, email, booking.details.title(), booking.details.note()],
@@ -171,6 +177,7 @@ fn primary(directory: &Directory, summary: &BookingSummary, column: Column) -> O
             let order = BookingStatus::ALL.iter().position(|status| *status == booking.status);
             order.map(|order| Primary::Number(i64::try_from(order).unwrap_or(i64::MAX)))
         }
+        Column::Paid => Some(Primary::Number(i64::from(booking.paid))),
         Column::Date => Some(Primary::Day(booking.day)),
         Column::Customer => directory
             .customer(booking.customer)

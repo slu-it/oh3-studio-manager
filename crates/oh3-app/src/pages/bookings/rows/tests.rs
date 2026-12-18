@@ -1,7 +1,7 @@
 //! The rows' rules: which bookings show, in which order, and what their cells say.
 
 use super::*;
-use crate::booking_status::StatusSet;
+use crate::booking_status::{Payment, StatusSet};
 use crate::test_support::{booking, customer, id, studio, with_entry};
 use crate::widgets::table::Direction::{Ascending, Descending};
 use jiff::civil::date;
@@ -166,6 +166,52 @@ fn the_status_filter_keeps_the_ticked_statuses_only(#[case] status: StatusSet, #
     };
 
     assert_eq!(shown(&list, TODAY, &listing, BY_DATE), expected);
+}
+
+fn with_paid(mut summary: BookingSummary, paid: bool) -> BookingSummary {
+    summary.booking.paid = paid;
+    summary
+}
+
+#[test]
+fn a_default_listing_has_no_payment_filter() {
+    assert_eq!(Listing::default().payment, Payment::All);
+}
+
+#[rstest]
+#[case::all(Payment::All, &[1, 2, 3])]
+#[case::paid(Payment::Paid, &[1, 3])]
+#[case::unpaid(Payment::Unpaid, &[2])]
+fn the_payment_filter_alone_decides_by_the_paid_flag(#[case] payment: Payment, #[case] expected: &[u128]) {
+    // Every booking is in the period and has a ticked status, so that only the payment can leave one out.
+    let list = directory(vec![
+        with_paid(booking(1, 1, day(20)), true),
+        with_paid(booking(2, 1, day(21)), false),
+        with_paid(booking(3, 1, day(22)), true),
+    ]);
+    let listing = Listing {
+        payment,
+        ..listing(Period::All)
+    };
+
+    assert_eq!(shown(&list, TODAY, &listing, BY_DATE), expected);
+}
+
+#[test]
+fn the_paid_column_sorts_unpaid_first_ascending_and_ties_go_by_day_then_first_start_then_id() {
+    let list = directory(vec![
+        with_paid(booking(1, 1, day(20)), true),
+        with_paid(booking(2, 1, day(22)), false),
+        with_paid(with_entry(booking(3, 1, day(20)), 1, 12, 13), false),
+        with_paid(with_entry(booking(4, 1, day(20)), 1, 8, 9), false),
+        with_paid(booking(5, 1, day(19)), true),
+    ]);
+    let all = listing(Period::All);
+
+    // Unpaid: the 20th (the earlier entry first), then the 22nd; paid: the 19th, then the 20th.
+    assert_eq!(shown(&list, TODAY, &all, by(Column::Paid, Ascending)), [4, 3, 2, 5, 1]);
+    // Descending turns paid and unpaid around, not the ties.
+    assert_eq!(shown(&list, TODAY, &all, by(Column::Paid, Descending)), [5, 1, 4, 3, 2]);
 }
 
 #[test]
@@ -451,11 +497,20 @@ fn the_cache_works_the_rows_out_again_only_when_something_they_depend_on_changed
         7,
         "another search"
     );
-    let sort = by(Column::Title, Descending);
-    assert_eq!(computed(&mut cache, &list, day(17), &found, sort), 8, "another sort");
+    let paid = Listing {
+        payment: Payment::Paid,
+        ..found
+    };
     assert_eq!(
-        computed(&mut cache, &list, day(17), &found, sort),
+        computed(&mut cache, &list, day(17), &paid, BY_DATE),
         8,
+        "another payment filter"
+    );
+    let sort = by(Column::Title, Descending);
+    assert_eq!(computed(&mut cache, &list, day(17), &paid, sort), 9, "another sort");
+    assert_eq!(
+        computed(&mut cache, &list, day(17), &paid, sort),
+        9,
         "and again the same"
     );
 }

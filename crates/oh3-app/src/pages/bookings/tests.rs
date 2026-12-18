@@ -20,7 +20,7 @@ mod page;
 mod sheets;
 mod state;
 
-/// A window wide enough for all six columns.
+/// A window wide enough for all seven columns.
 pub(super) const WIDE: egui::Vec2 = vec2(1280.0, 800.0);
 
 /// Wednesday 16 December 2026, 12:00 in Berlin.
@@ -29,11 +29,13 @@ pub(super) fn noon() -> Timestamp {
 }
 
 pub(super) const HOCHZEIT: &str =
-    "Bestätigt, Mi., 16.12.2026, Anna Weber, Hochzeit, 4, Studio 1 10:00–12:00, Studio 2 14:00–15:00";
-pub(super) const ANGEFRAGT: &str = "Angefragt, So., 20.12.2026, Bert Braun, Noch keine Termine";
-pub(super) const WEIHNACHT: &str = "Nachbearbeitung, Do., 24.12.2026, Bert Braun, Weihnacht, 12, Studio 1 09:00–10:00";
-pub(super) const PORTRAETS: &str = "Abgeschlossen, Do., 10.12.2026, Anna Weber, Porträts, 2, Noch keine Termine";
-pub(super) const ALT: &str = "Storniert, Sa., 5.12.2026, Dora Gone (gelöscht), Alt, Noch keine Termine";
+    "Bestätigt, Nicht bezahlt, Mi., 16.12.2026, Anna Weber, Hochzeit, 4, Studio 1 10:00–12:00, Studio 2 14:00–15:00";
+pub(super) const ANGEFRAGT: &str = "Angefragt, Nicht bezahlt, So., 20.12.2026, Bert Braun, Noch keine Termine";
+pub(super) const WEIHNACHT: &str =
+    "Nachbearbeitung, Nicht bezahlt, Do., 24.12.2026, Bert Braun, Weihnacht, 12, Studio 1 09:00–10:00";
+pub(super) const PORTRAETS: &str =
+    "Abgeschlossen, Nicht bezahlt, Do., 10.12.2026, Anna Weber, Porträts, 2, Noch keine Termine";
+pub(super) const ALT: &str = "Storniert, Nicht bezahlt, Sa., 5.12.2026, Dora Gone (gelöscht), Alt, Noch keine Termine";
 /// The five rows' names in the order of their ids.
 pub(super) const ALL: [&str; 5] = [HOCHZEIT, ANGEFRAGT, WEIHNACHT, PORTRAETS, ALT];
 
@@ -151,13 +153,25 @@ pub(super) fn heading_and_actions(harness: &Harness<'static, OH3App>) -> (String
     (heading(harness), actions)
 }
 
+/// The payment filter's accessible name at the start.
+pub(super) const ANY: &str = "Zahlung: Alle Zahlungen";
+
+/// Opens the list of the status filter, the first dropdown of the page.
+pub(super) fn open_status_filter(harness: &mut Harness<'static, OH3App>) {
+    harness
+        .query_all_by_role(Role::ComboBox)
+        .next()
+        .expect("the status filter")
+        .click();
+    harness.run();
+}
+
 /// The status filter's accessible name at the start: every status but Cancelled.
 pub(super) const FOUR: &str = "Status: Angefragt, Bestätigt, Nachbearbeitung, Abgeschlossen";
 
 /// Ticks or unticks `status` in the status filter and closes its list with Escape.
 pub(super) fn toggle_status(harness: &mut Harness<'static, OH3App>, status: &str) {
-    harness.get_by_role(Role::ComboBox).click();
-    harness.run();
+    open_status_filter(harness);
     harness.get_by_role_and_label(Role::CheckBox, status).click();
     harness.run();
     crate::test_support::press(harness, egui::Key::Escape);

@@ -1,5 +1,5 @@
-//! How a booking's status looks: its icon and its name. The bookings page, the sheets and the calendar's blocks and chips
-//! use them (ADR 0014).
+//! How a booking looks: its status as an icon and a name, and the payment values the Bookings page filters by. The
+//! bookings page, the sheets and the calendar's blocks and chips use them (ADR 0014).
 
 use egui_phosphor::regular::{CALENDAR_CHECK, CHECK, MAGIC_WAND, PROHIBIT, QUESTION};
 use oh3_core::BookingStatus;
@@ -98,6 +98,26 @@ fn bit(status: BookingStatus) -> u8 {
         BookingStatus::Editing => 1 << 2,
         BookingStatus::Done => 1 << 3,
         BookingStatus::Cancelled => 1 << 4,
+    }
+}
+
+/// Which bookings by whether they are paid.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub(crate) enum Payment {
+    #[default]
+    All,
+    Paid,
+    Unpaid,
+}
+
+impl Payment {
+    /// Whether a booking that is `paid` (or not) belongs to the filter.
+    pub(crate) fn contains(self, paid: bool) -> bool {
+        match self {
+            Payment::All => true,
+            Payment::Paid => paid,
+            Payment::Unpaid => !paid,
+        }
     }
 }
 
@@ -223,5 +243,20 @@ mod tests {
             ]
         );
         assert_eq!(set.iter().count(), 3);
+    }
+
+    #[rstest]
+    #[case::all_takes_a_paid_one(Payment::All, true, true)]
+    #[case::all_takes_an_unpaid_one(Payment::All, false, true)]
+    #[case::paid_takes_a_paid_one(Payment::Paid, true, true)]
+    #[case::paid_leaves_an_unpaid_one(Payment::Paid, false, false)]
+    #[case::unpaid_leaves_a_paid_one(Payment::Unpaid, true, false)]
+    #[case::unpaid_takes_an_unpaid_one(Payment::Unpaid, false, true)]
+    fn a_payment_filter_contains_the_bookings_it_names(
+        #[case] payment: Payment,
+        #[case] paid: bool,
+        #[case] expected: bool,
+    ) {
+        assert_eq!(payment.contains(paid), expected);
     }
 }

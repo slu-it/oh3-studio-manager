@@ -139,9 +139,9 @@ fn the_bookings_table_lists_this_customers_bookings_newest_day_first() {
     assert_eq!(
         names,
         [
-            "Bestätigt, Fr., 18.12.2026, Hochzeit, 4, A 10:00–12:00",
-            "Angefragt, Mi., 2.12.2026, Porträts, Noch keine Termine",
-            "Bestätigt, So., 10.1.2027, Neujahr, Noch keine Termine",
+            "Bestätigt, Nicht bezahlt, Fr., 18.12.2026, Hochzeit, 4, A 10:00–12:00",
+            "Angefragt, Nicht bezahlt, Mi., 2.12.2026, Porträts, Noch keine Termine",
+            "Bestätigt, Nicht bezahlt, So., 10.1.2027, Neujahr, Noch keine Termine",
         ]
     );
     let order = |label: &str| harness.get_by_label_contains(label).rect().top();
@@ -159,7 +159,7 @@ fn a_cancelled_booking_of_the_customer_is_in_their_bookings_table_too() {
 
     assert_eq!(
         rows(&harness, "Porträts"),
-        ["Storniert, Mi., 2.12.2026, Porträts, Noch keine Termine"]
+        ["Storniert, Nicht bezahlt, Mi., 2.12.2026, Porträts, Noch keine Termine"]
     );
 }
 
@@ -167,11 +167,18 @@ fn a_cancelled_booking_of_the_customer_is_in_their_bookings_table_too() {
 fn the_bookings_table_has_the_bookings_pages_columns_without_the_customer() {
     let (harness, _worker) = showing("de", SIZE);
 
-    for title in ["Status", "Datum", "Titel", "Personen", "Termine"] {
+    for title in ["Status", "Bezahlt", "Datum", "Titel", "Personen", "Termine"] {
         assert!(has_title(&harness, Role::Button, title), "{title}");
     }
     assert!(!has_title(&harness, Role::Button, "Kunde"));
     assert!(!painted(&harness, "Kunde"));
+}
+
+#[test]
+fn the_customers_page_has_no_payment_filter() {
+    let (harness, _worker) = showing("de", SIZE);
+
+    assert_eq!(harness.query_all_by_role(Role::ComboBox).count(), 0);
 }
 
 #[test]

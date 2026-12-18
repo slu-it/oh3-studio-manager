@@ -5,6 +5,7 @@ use super::super::widths;
 use super::*;
 use crate::booking_status;
 use crate::test_support::shapes;
+use egui_phosphor::regular::CURRENCY_EUR;
 
 /// The painted texts equal to `text`, each with whether it was cut.
 fn painted(harness: &Harness<'static, OH3App>, text: &str) -> Vec<(egui::Rect, bool)> {
@@ -19,7 +20,10 @@ fn painted(harness: &Harness<'static, OH3App>, text: &str) -> Vec<(egui::Rect, b
         .collect()
 }
 
-const DESKTOP: egui::Vec2 = vec2(1200.0, 800.0);
+/// The app's default window: the People column does not fit in it any more.
+const DEFAULT: egui::Vec2 = vec2(1200.0, 800.0);
+/// Wide enough for every column.
+const DESKTOP: egui::Vec2 = super::WIDE;
 
 #[test]
 fn the_status_cell_is_the_icon_alone_and_its_name_is_in_the_rows_name_and_on_hover() {
@@ -151,7 +155,7 @@ fn at_1200_a_name_and_an_entry_of_that_length_show_uncut() {
         14,
         16,
     )];
-    let (mut harness, worker) = page_of("de", DESKTOP, list, long_row_customers());
+    let (mut harness, worker) = page_of("de", DEFAULT, list, long_row_customers());
     worker.emit(StoreEvent::Studios(vec![studio(1, "STUDIO 1")]));
     harness.run();
 
@@ -171,4 +175,118 @@ fn the_people_column_is_as_wide_as_its_title_needs(#[case] locale: &str, #[case]
     let button = harness.get_by_role_and_label(Role::Button, title).rect();
     assert_eq!(button.width(), widths::title_width(&harness.ctx, title));
     assert!(!painted(&harness, title)[0].1, "the title is cut");
+}
+
+/// The booking 1 of Anna: confirmed on the 16th, paid; the booking 2 of Bert: requested on the 20th, unpaid.
+fn paid_and_unpaid() -> Vec<BookingSummary> {
+    let mut paid = booked(1, 1, date(2026, 12, 16), Confirmed, "Hochzeit", "");
+    paid.booking.paid = true;
+    vec![paid, booked(2, 2, date(2026, 12, 20), Requested, "Taufe", "")]
+}
+
+#[test]
+fn the_paid_column_follows_the_status_and_is_as_wide_as_its_title_with_the_padding() {
+    let (harness, _worker) = page_at("de", DESKTOP, bookings());
+
+    let status = harness.get_by_role_and_label(Role::Button, "Status").rect();
+    let paid = harness.get_by_role_and_label(Role::Button, "Bezahlt").rect();
+    let date = harness
+        .get_by_role_and_label(Role::Button, "Datum, aufsteigend sortiert")
+        .rect();
+    assert!(
+        status.right() <= paid.left() && paid.right() <= date.left(),
+        "{status:?} {paid:?} {date:?}"
+    );
+    assert_eq!(paid.width(), widths::title_width(&harness.ctx, "Bezahlt"));
+}
+
+#[test]
+fn a_paid_bookings_cell_is_the_euro_icon_alone_and_its_name_is_in_the_rows_name_and_on_hover() {
+    let (mut harness, _worker) = page_at("de", DESKTOP, paid_and_unpaid());
+    let name = "Bestätigt, Bezahlt, Mi., 16.12.2026, Anna Weber, Hochzeit, Noch keine Termine";
+
+    assert_eq!(
+        painted(&harness, CURRENCY_EUR).len(),
+        1,
+        "the icon of the one paid booking"
+    );
+    let row = harness.get_by_role_and_label(Role::Button, name).rect();
+    let icon = painted(&harness, CURRENCY_EUR)[0].0;
+    assert_eq!(
+        painted(&harness, "Bezahlt").len(),
+        1,
+        "only the title says it before the hover"
+    );
+    harness.hover_at(icon.center());
+    harness.run_steps(8); // a tooltip waits until the pointer rests
+
+    assert_eq!(painted(&harness, "Bezahlt").len(), 2, "the title and the hover text");
+    assert!(row.contains(icon.center()));
+}
+
+#[test]
+fn an_unpaid_bookings_cell_shows_no_icon_but_says_unpaid_in_the_rows_name_and_on_hover() {
+    let (mut harness, _worker) = page_at("de", DESKTOP, paid_and_unpaid());
+    let name = "Angefragt, Nicht bezahlt, So., 20.12.2026, Bert Braun, Taufe, Noch keine Termine";
+
+    let row = harness.get_by_role_and_label(Role::Button, name).rect();
+    let title = harness.get_by_role_and_label(Role::Button, "Bezahlt").rect();
+    assert_eq!(
+        painted(&harness, CURRENCY_EUR).len(),
+        1,
+        "only the paid booking has the icon"
+    );
+    assert_eq!(painted(&harness, "Nicht bezahlt"), [], "no text before the hover");
+    harness.hover_at(egui::pos2(title.center().x, row.center().y));
+    harness.run_steps(8); // a tooltip waits until the pointer rests
+
+    assert_eq!(painted(&harness, "Nicht bezahlt").len(), 1, "the hover text");
+}
+
+#[test]
+fn the_paid_column_is_named_in_english_too() {
+    let (harness, _worker) = page_at("en", DESKTOP, paid_and_unpaid());
+
+    harness.get_by_role_and_label(Role::Button, "Paid");
+    harness.get_by_role_and_label(
+        Role::Button,
+        "Confirmed, Paid, Wed 16 Dec 2026, Anna Weber, Hochzeit, No entries yet",
+    );
+    harness.get_by_role_and_label(
+        Role::Button,
+        "Requested, Unpaid, Sun 20 Dec 2026, Bert Braun, Taufe, No entries yet",
+    );
+}
+
+#[test]
+fn a_cancelled_bookings_paid_cell_is_weak() {
+    let mut cancelled = booked(1, 1, date(2026, 12, 20), Cancelled, "Abgesagt", "");
+    cancelled.booking.paid = true;
+    let (mut harness, _worker) = page_at("de", DESKTOP, vec![cancelled]);
+    toggle_status(&mut harness, "Storniert");
+
+    let weak = harness.ctx.global_style().visuals.weak_text_color();
+    let colors: Vec<egui::Color32> = shapes(&harness)
+        .into_iter()
+        .filter_map(|shape| match shape {
+            egui::Shape::Text(t) if t.galley.text() == CURRENCY_EUR => {
+                Some(t.override_text_color.unwrap_or(t.fallback_color))
+            }
+            _ => None,
+        })
+        .collect();
+    assert_eq!(colors, [weak]);
+}
+
+#[test]
+fn a_click_on_the_paid_title_sorts_by_it_unpaid_first() {
+    let (mut harness, _worker) = page_at("de", DESKTOP, paid_and_unpaid());
+    let paid = "Bestätigt, Bezahlt, Mi., 16.12.2026, Anna Weber, Hochzeit, Noch keine Termine";
+    let unpaid = "Angefragt, Nicht bezahlt, So., 20.12.2026, Bert Braun, Taufe, Noch keine Termine";
+    assert_eq!(shown(&harness, &[paid, unpaid]), [paid, unpaid], "by date");
+
+    click(&mut harness, "Bezahlt");
+
+    assert_eq!(shown(&harness, &[paid, unpaid]), [unpaid, paid], "unpaid first");
+    harness.get_by_role_and_label(Role::Button, "Bezahlt, aufsteigend sortiert");
 }

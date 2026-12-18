@@ -400,7 +400,7 @@ fn another_day_picked_in_the_sheet_keeps_the_hour_before_the_first_entry_at_the_
         assert!((top - 13.0).abs() < 0.05, "{top}");
     }
     click(&mut harness, "Zurück zu Buchungen");
-    let row = "Bestätigt, Do., 17.12.2026, Anna, Hochzeit, A 14:00–16:00";
+    let row = "Bestätigt, Nicht bezahlt, Do., 17.12.2026, Anna, Hochzeit, A 14:00–16:00";
     harness.get_by_role_and_label(Role::Button, row);
 }
 
