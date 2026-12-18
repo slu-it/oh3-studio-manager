@@ -119,7 +119,7 @@
   popup under the icon on click, tap, or Space and Enter while it has the focus (touch, ADR 0009). The icon takes no room in the
   layout (the label's row keeps its height); its hit area is as tall as that row and 44 wide. Escape closes the popup first,
   not the sheet (`escape_pressed`: no popup open). The text is also the icon's accessible description. Hovered or focused,
-  the faint glyph gets a highlight behind it, and the focus also the selection stroke around it (as the calendar's chips).
+  the faint glyph gets a highlight behind it, and the focus also a ring in the selection stroke (the calendar's chips' focus ring).
 - **A field whose empty value falls back to something** shows the fallback as its placeholder (`TextEdit::hint_text`, `LineExtras::hint`),
   and nothing when there is none.
 

@@ -32,8 +32,9 @@ pub(super) fn show(ui: &mut Ui, id: Id, label: Rect, (name, text): (&str, &str))
     let width = glyph.size().x.max(MIN_TOUCH);
     let area = Rect::from_center_size(glyph_rect.center(), vec2(width, label.height()));
     let response = ui.interact(area, id, Sense::click());
-    // The glyph is small and faint: the keyboard focus rings it and a hover lights it up, as the calendar's chips do.
-    // Only sideways: the glyph is as tall as the label row, which the ring must not leave.
+    // The glyph is small and faint: a hover or the keyboard focus lights it up, and the focus also rings it (the focus ring
+    // as the calendar's chips have). Only sideways: the glyph is as tall as the label row, which the ring (drawn inside
+    // the mark) must not leave.
     let mark = glyph_rect.expand2(vec2(MARK_GAP, 0.0));
     if response.hovered() || response.has_focus() {
         let fill = ui.visuals().widgets.hovered.weak_bg_fill;
@@ -42,7 +43,7 @@ pub(super) fn show(ui: &mut Ui, id: Id, label: Rect, (name, text): (&str, &str))
     if response.has_focus() {
         let stroke = ui.visuals().selection.stroke;
         ui.painter()
-            .rect_stroke(mark, MARK_CORNER, stroke, egui::StrokeKind::Outside);
+            .rect_stroke(mark, MARK_CORNER, stroke, egui::StrokeKind::Inside);
     }
     ui.painter()
         .galley(glyph_rect.min, glyph, ui.visuals().weak_text_color());
@@ -89,13 +90,13 @@ mod tests {
         harness
     }
 
-    /// The rects painted with the stroke `stroke` around them, and those filled with `fill`.
+    /// What the rects painted with the stroke `stroke` cover, the stroke included, and the rects filled with `fill`.
     fn marks(harness: &Harness<'static>, stroke: egui::Stroke, fill: egui::Color32) -> (Vec<Rect>, Vec<Rect>) {
         let (mut stroked, mut filled) = (Vec::new(), Vec::new());
         for shape in shapes(harness) {
             if let Shape::Rect(shape) = shape {
                 if shape.stroke == stroke {
-                    stroked.push(shape.rect);
+                    stroked.push(shape.visual_bounding_rect());
                 }
                 if shape.fill == fill {
                     filled.push(shape.rect);
@@ -103,6 +104,19 @@ mod tests {
             }
         }
         (stroked, filled)
+    }
+
+    /// Where the icon's glyph is painted.
+    fn glyph(harness: &Harness<'static>) -> Rect {
+        let glyphs: Vec<Rect> = shapes(harness)
+            .into_iter()
+            .filter_map(|shape| match shape {
+                Shape::Text(text) if text.galley.text() == INFO => Some(text.galley.rect.translate(text.pos.to_vec2())),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(glyphs.len(), 1, "{glyphs:?}");
+        glyphs[0]
     }
 
     #[test]
@@ -128,9 +142,15 @@ mod tests {
             gap >= spacing / 2.0 - 0.01,
             "ring {stroked:?} {gap} pt from the label {label:?}"
         );
+        let glyph = glyph(&harness);
+        assert!(
+            stroked[0].contains_rect(glyph),
+            "ring {stroked:?} not around the glyph {glyph:?}"
+        );
         assert_eq!(filled, stroked, "highlight while focused");
 
         let mut harness = icon();
+        let target = harness.get_by_role_and_label(Role::Button, NAME).rect();
         harness.hover_at(target.center());
         harness.run();
         let (stroked, filled) = marks(&harness, stroke, fill);
