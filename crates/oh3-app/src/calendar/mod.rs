@@ -11,7 +11,7 @@ pub(crate) mod format;
 pub(crate) mod grid;
 mod keys;
 pub(crate) mod month;
-mod staffing_marks;
+pub(crate) mod staffing_marks;
 mod state;
 mod toolbar;
 mod zoom;

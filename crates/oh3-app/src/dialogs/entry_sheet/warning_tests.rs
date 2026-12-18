@@ -1,10 +1,12 @@
-//! The overlap warning box in a window too short for it: it stays small and the buttons stay in view.
+//! The overlap warning box and the staffing warning box under it: their lines, and that they stay small in a window too
+//! short for them and the buttons stay in view.
 
 use super::tests::*;
+use crate::test_support::type_id;
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable};
-use oh3_core::{BookingId, BookingStatus, EntryLink};
+use oh3_core::{BookingId, BookingStatus, CalendarEntry, EntryDraft, EntryLink, PeopleWorking};
 
 use super::super::sheet::{PADDING, WINDOW_GAP};
 use super::super::tests::Fixture;
@@ -142,4 +144,155 @@ fn an_entry_of_a_cancelled_booking_overlaps_nothing(#[case] status: BookingStatu
 
     assert_eq!(has_text(&harness, "12:00–13:00 Andere"), warns);
     assert_eq!(has_text(&harness, "Überschneidet sich mit:"), warns);
+}
+
+const STAFFING_TITLE: &str = "Nicht genug Personen im Dienst (1):";
+
+/// A flagged-type entry (the type Event, which needs a person) of studio `studio` from `start` to `end`.
+fn staffed(n: u128, studio: u128, start: &str, end: &str, title: &str) -> CalendarEntry {
+    CalendarEntry {
+        kind: Some(type_id(1)),
+        ..entry(n, studio, start, end, title)
+    }
+}
+
+/// The sheet of a new entry of the type Event in `size`, with one person working and `entries` known.
+fn staffing_sheet(size: egui::Vec2, entries: Vec<CalendarEntry>) -> Harness<'static, Fixture> {
+    let draft = EntryDraft {
+        kind: Some(type_id(1)),
+        ..new_draft()
+    };
+    let mut harness = sheet_in("de", size, |d| d.open_new_entry(draft), entries);
+    let state = harness.state_mut();
+    state.types[0].needs_person = true;
+    state.people = PeopleWorking::new(1);
+    harness.run_steps(8);
+    harness
+}
+
+/// The lines of the staffing box, top first: the labels below its title that start with a time.
+fn staffing_box(harness: &Harness<'static, Fixture>) -> Vec<String> {
+    if harness.query_by_label(STAFFING_TITLE).is_none() {
+        return Vec::new();
+    }
+    let top = harness.get_by_label(STAFFING_TITLE).rect().top();
+    let mut lines: Vec<(f32, String)> = harness
+        .query_all_by_role(Role::Label)
+        .filter(|node| node.rect().top() > top)
+        .filter_map(|node| node.accesskit_node().value().map(|text| (node.rect().top(), text)))
+        .filter(|(_, text)| text.chars().next().is_some_and(|c| c.is_ascii_digit()) && text.contains(" – "))
+        .collect();
+    lines.sort_by(|a, b| a.0.total_cmp(&b.0));
+    lines.into_iter().map(|(_, text)| text).collect()
+}
+
+#[test]
+fn the_staffing_box_names_the_people_working_and_each_partner() {
+    let harness = staffing_sheet(
+        egui::vec2(800.0, 1400.0),
+        vec![staffed(10, 2, "12:30", "13:30", "Hochzeit Müller")],
+    );
+
+    assert_eq!(
+        staffing_box(&harness),
+        ["12:30–13:30 Hochzeit Müller, B – überschneidet sich"]
+    );
+}
+
+#[test]
+fn the_staffing_box_speaks_english() {
+    let draft = EntryDraft {
+        kind: Some(type_id(1)),
+        ..new_draft()
+    };
+    let mut harness = sheet_in(
+        "en",
+        egui::vec2(800.0, 1400.0),
+        |d| d.open_new_entry(draft),
+        vec![staffed(10, 2, "13:00", "14:00", "Wedding")],
+    );
+    harness.state_mut().types[0].needs_person = true;
+    harness.state_mut().people = PeopleWorking::new(1);
+    harness.run_steps(8);
+
+    harness.get_by_label("Not enough people working (1):");
+    harness.get_by_label("13:00–14:00 Wedding, B – no 15-min break");
+}
+
+#[test]
+fn the_staffing_box_is_below_the_studio_overlap_box_when_both_show() {
+    let harness = staffing_sheet(
+        egui::vec2(800.0, 1400.0),
+        vec![staffed(10, 1, "12:30", "13:30", "Eins")],
+    );
+
+    let overlap = harness.get_by_label("Überschneidet sich mit:").rect();
+    let staffing = harness.get_by_label(STAFFING_TITLE).rect();
+
+    assert!(overlap.bottom() <= staffing.top(), "{overlap:?} not above {staffing:?}");
+    harness.get_by_label("12:30–13:30 Eins, A – überschneidet sich");
+}
+
+#[test]
+fn five_partners_show_three_lines_and_the_rest_as_a_count() {
+    let entries = (1..=5).map(|n| staffed(n + 10, 2, "12:00", "13:00", "T")).collect();
+    let harness = staffing_sheet(egui::vec2(800.0, 1400.0), entries);
+
+    assert_eq!(staffing_box(&harness).len(), 3);
+    harness.get_by_label("+2 weitere");
+}
+
+#[test]
+fn the_box_comes_with_a_type_that_needs_a_person_and_goes_with_one_that_does_not() {
+    let mut harness = sheet_in(
+        "de",
+        egui::vec2(800.0, 1400.0),
+        |d| d.open_new_entry(new_draft()),
+        vec![staffed(10, 2, "12:30", "13:30", "Eins")],
+    );
+    harness.state_mut().types[0].needs_person = true;
+    harness.state_mut().people = PeopleWorking::new(1);
+    harness.run_steps(3);
+    assert!(!has_text(&harness, STAFFING_TITLE), "untyped");
+
+    pick(&mut harness, "Terminart", "Event");
+    assert!(has_text(&harness, STAFFING_TITLE), "after picking Event");
+
+    pick(&mut harness, "Terminart", "Blockiert");
+    assert!(
+        !has_text(&harness, STAFFING_TITLE),
+        "after picking a type that needs nobody"
+    );
+}
+
+#[test]
+fn saving_still_sends_with_the_staffing_box_shown() {
+    let mut harness = staffing_sheet(
+        egui::vec2(800.0, 1400.0),
+        vec![staffed(10, 2, "12:30", "13:30", "Eins")],
+    );
+    assert!(has_text(&harness, STAFFING_TITLE), "setup");
+
+    crate::test_support::click_button(&mut harness, "Speichern");
+
+    assert_eq!(harness.state().sent.len(), 1, "{:?}", harness.state().sent);
+}
+
+/// With three lines in each box the 800 × 500 window is too short: the fields keep their three rows (`layout_tests`), so the
+/// buttons end 11 points below it.
+#[test]
+fn the_buttons_stay_in_a_short_window_with_both_boxes_of_two_long_lines_each() {
+    let entries = (1..=2)
+        .map(|n| staffed(n + 10, 1, "12:00", "13:00", &"x".repeat(100)))
+        .collect();
+    let harness = staffing_sheet(WINDOW, entries);
+
+    let save = harness.get_by_role_and_label(Role::Button, "Speichern").rect();
+    let overlap = harness.get_by_label("Überschneidet sich mit:").rect();
+    let staffing = harness.get_by_label(STAFFING_TITLE).rect();
+
+    let window = egui::Rect::from_min_size(egui::Pos2::ZERO, WINDOW);
+    assert!(window.contains_rect(save), "{save:?} outside {window:?}");
+    assert!(overlap.bottom() <= staffing.top(), "{overlap:?} {staffing:?}");
+    assert!(staffing.bottom() < save.top(), "{staffing:?} above {save:?}");
 }

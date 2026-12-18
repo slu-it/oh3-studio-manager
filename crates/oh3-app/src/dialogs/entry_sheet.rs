@@ -1,6 +1,7 @@
 //! The entry sheet: add an entry or edit one (ADR 0013). A modal with the title, studio, type, date, times, booking,
 //! customer and a note; inline errors from [`EntryDraft::validate`] and for a deleted customer, a warning (not an error) while another
-//! entry of the studio shares time with this one, and Delete when editing.
+//! entry of the studio shares time with this one, a second while too few people work for it (ADR 0018), and Delete when
+//! editing.
 
 mod booking;
 #[cfg(test)]
@@ -50,7 +51,7 @@ use rust_i18n::t;
 use self::booking::booking_in;
 use self::ids::{Field, Ids};
 pub(super) use self::logic::DeleteRequest;
-use self::logic::{Outcome, end_after_moving_start, outcome, overlap_line, overlaps};
+use self::logic::{Outcome, end_after_moving_start, outcome, overlap_line, overlaps, staffing_lines};
 use super::booking_sheet::Preset;
 use super::fields as common;
 use super::saving::{SaveState, WaitingSheet};
@@ -230,9 +231,10 @@ impl Contents for Form {
         .into_owned()
     }
 
-    /// The entries of the draft's studio that share time with it.
+    /// The entries of the draft's studio that share time with it, then, for a type that needs a person, those it has
+    /// staffing trouble with ([`staffing_lines`]).
     fn warnings(&self, known: &Known<'_>) -> Vec<Warning> {
-        let lines: Vec<WarningLine> = overlaps(
+        let overlaps: Vec<WarningLine> = overlaps(
             self.editing,
             &self.draft,
             self.kept_time(),
@@ -242,13 +244,21 @@ impl Contents for Form {
         .into_iter()
         .map(|entry| WarningLine::plain(overlap_line(entry, self.draft.date, known.directory)))
         .collect();
-        if lines.is_empty() {
-            return Vec::new();
+        let staffing = staffing_lines(self.editing, &self.draft, self.kept_time(), known);
+        let mut warnings = Vec::new();
+        if !overlaps.is_empty() {
+            warnings.push(Warning {
+                title: t!("entry.overlap").into_owned(),
+                lines: overlaps,
+            });
         }
-        vec![Warning {
-            title: t!("entry.overlap").into_owned(),
-            lines,
-        }]
+        if let Some(people) = known.people_working.filter(|_| !staffing.is_empty()) {
+            warnings.push(Warning {
+                title: t!("entry.staffing_title", count = people.get()).into_owned(),
+                lines: staffing,
+            });
+        }
+        warnings
     }
 
     fn fields(&mut self, ui: &mut Ui, known: &Known<'_>, opening: u64, focus: (bool, bool)) {

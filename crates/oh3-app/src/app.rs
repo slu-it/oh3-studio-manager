@@ -415,6 +415,7 @@ impl OH3App {
             directory: &self.directory,
             customer_upcoming: self.customer_upcoming,
             today: oh3_core::local(now).0,
+            people_working: self.people_working,
             now,
         };
         self.dialogs.show(ctx, self.entry_count, &known, |command| {

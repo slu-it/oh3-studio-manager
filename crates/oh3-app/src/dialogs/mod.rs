@@ -46,7 +46,7 @@ use self::entry_sheet::SaveRequest;
 use self::saving::{WaitingSheet as _, answer, pending};
 use jiff::Timestamp;
 use jiff::civil::Date;
-use oh3_core::{Booking, BookingId, CalendarEntry, CustomerId, EntryType, Studio, TimeRange};
+use oh3_core::{Booking, BookingId, CalendarEntry, CustomerId, EntryType, PeopleWorking, Studio, TimeRange};
 use oh3_storage::Upcoming;
 
 use crate::app::directory::Directory;
@@ -73,6 +73,8 @@ pub(crate) struct Known<'a> {
     /// What the customer last checked still has from today on, for the delete dialog.
     pub(crate) customer_upcoming: Option<(CustomerId, Upcoming)>,
     pub(crate) today: Date,
+    /// How many people work, for the entry sheet's staffing warning; `None` until the worker has said.
+    pub(crate) people_working: Option<PeopleWorking>,
     /// Now, for the commands that stamp the time (archiving).
     pub(crate) now: Timestamp,
 }

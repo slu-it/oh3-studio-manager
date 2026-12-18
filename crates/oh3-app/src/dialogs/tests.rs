@@ -7,7 +7,7 @@ use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable};
 use oh3_core::TypePattern;
-use oh3_core::{EntryDraft, StudioColor};
+use oh3_core::{EntryDraft, PeopleWorking, StudioColor};
 
 pub(super) struct Fixture {
     pub(super) dialogs: Dialogs,
@@ -29,6 +29,8 @@ pub(super) struct Fixture {
     pub(super) upcoming: Option<(CustomerId, Upcoming)>,
     /// The customers the dialogs asked the worker to check, with the day.
     pub(super) checked: Vec<(CustomerId, Date)>,
+    /// How many people work, as the app last heard.
+    pub(super) people: Option<PeopleWorking>,
 }
 
 /// The fixture's clock: Monday 14 December 2026, 13:00 in Berlin.
@@ -68,6 +70,7 @@ pub(super) fn harness_with(
         directory: Directory::default(),
         upcoming: None,
         checked: Vec::new(),
+        people: None,
     };
     setup(&mut fixture);
     let mut harness = Harness::builder()
@@ -86,6 +89,7 @@ pub(super) fn harness_with(
                     directory,
                     upcoming,
                     checked,
+                    people,
                 } = fixture;
                 let known = Known {
                     studios,
@@ -94,6 +98,7 @@ pub(super) fn harness_with(
                     directory,
                     customer_upcoming: *upcoming,
                     today: jiff::civil::date(2026, 12, 14),
+                    people_working: *people,
                     now: NOW.parse().unwrap(),
                 };
                 dialogs.show(ui.ctx(), *count, &known, |command| match command {
