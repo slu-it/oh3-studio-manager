@@ -2,7 +2,8 @@
 
 - **Status:** Accepted; amended 2026-12-13 (bookings); amended 2026-12-16 (the booking sheet waits for the save);
   amended 2026-12-16 (customers and bookings: each command names its lists; a save without a sheet);
-  amended 2026-12-17 (the watched customer); amended 2026-12-18 (people working)
+  amended 2026-12-17 (the watched customer); amended 2026-12-18 (people working); amended 2026-12-18 (a new
+  booking the list lacks is added without entries)
 - Since 2026-12-16 the code calls a booking of this ADR a calendar entry (`CalendarEntry`); only the last amendment
   means the bookings of ADR 0014.
 - **Date:** 2026-12-13

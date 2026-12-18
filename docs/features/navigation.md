@@ -59,10 +59,11 @@
   the table as it was left; or "‹ Übersicht", named "Zurück zur Übersicht"/"Back to Overview", which opens the Overview;
   or "‹ Anna Weber", named "Zurück zu Anna Weber"/"Back to Anna Weber", the customer's current name, cut with "…" so
   that it never pushes Edit and Delete out of the row, which opens that customer's page, or "‹ Kunden" while the
-  customer is not in the lists yet; the button keeps its id) and "Im Kalender zeigen"/"Show in calendar", which opens
+  customer is not in the lists yet or after they were deleted; the button keeps its id) and "Im Kalender zeigen"/"Show in calendar", which opens
   the Overview.
 - **A customer's page** belongs to the row "Kunden"/"Customers", which stays highlighted. Ways to it: a row of the
-  Customers table, the customer on a booking's page (a deleted one stays plain text). Ways from it: the button above the
+  Customers table, the customer on a booking's page (a deleted one stays plain text), the way back of a booking's page
+  opened from it ("‹ Anna Weber"), also by itself when that booking is deleted. Ways from it: the button above the
   name (`pages::back_button`, "Zurück zu Kunden"/"Back to Customers") to the table, a row of its bookings (the booking's
   page, whose way back is this customer) and a row of its entries (the Overview in the Day mode on that date, with the
   entry's sheet). There is no history: the way back always opens the table, also when the page was reached from a

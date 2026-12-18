@@ -86,7 +86,8 @@ can still be edited; but a deleted customer gets nothing upcoming again (ADR 001
   - A refusal by the worker all the same (a second instance changed the data) shows in the banner (`Failed(Save)`).
 
 ## The customer's page (`pages/customer_detail/`)
-Opened by a click on a row of the table and by the customer on a booking's page (`Page::Customer`, `navigation.md`); the sidebar
+Opened by a click on a row of the table, by the customer on a booking's page and by the way back of a booking's page opened
+from it ("‹ Anna Weber", also by itself when that booking is deleted) (`Page::Customer`, `navigation.md`); the sidebar
 highlights "Kunden". Top to bottom:
 - **The way back**, "‹ Kunden"/"‹ Customers", to the table. When the customer is deleted while the page is open, the table opens by
   itself (`Navigation::customers_changed`: the app's list keeps deleted customers, flagged `archived`).

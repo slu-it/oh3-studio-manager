@@ -214,7 +214,8 @@ struct Form {
     open_booking: Option<BookingId>,
     /// Whether the user asked to add a booking in this frame.
     add_booking: bool,
-    /// The booking added last from here: the list of bookings may come later or not at all.
+    /// The booking added last from here. The app also puts it into the `Directory` when its save is answered, so this
+    /// only counts where no app does (the tests of `Dialogs` alone).
     added: Option<Booking>,
     /// The id of the booking's dropdown as it was last drawn.
     dropdown: Option<Id>,

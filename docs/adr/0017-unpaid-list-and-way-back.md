@@ -32,7 +32,8 @@ Tab order: sidebar, panel, page.
 (gelöscht)" for a deleted one), the title in weak text or the line left out; each line is cut with "…". One button
 for screen readers, named "Bestätigt, Di., 1.6.2027, Anna Weber, Shooting" plus ", Überfällig" when overdue;
 click, Space or Enter opens the booking.
- **Way back.** `Navigation::go` for a booking's page: opened from the Overview, the way back is the Overview; opened
+
+**Way back.** `Navigation::go` for a booking's page: opened from the Overview, the way back is the Overview; opened
 from a customer's page, it is that customer's page; from another booking's page, it stays as it was (so a customer
 origin carries over); from any other page it is the Bookings. `Navigation::back()` reads it (Overview, a customer's page
 or Bookings). With the Overview as origin the back button reads "‹ Übersicht" / "‹ Overview" and opens the Overview, the

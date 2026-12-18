@@ -1,4 +1,5 @@
-//! All customers and bookings the storage worker last sent, found by id, and a booking saved in a sheet before its list comes.
+//! All customers and bookings the storage worker last sent, found by id, and a booking saved in a sheet before its list
+//! comes.
 
 use std::collections::HashMap;
 

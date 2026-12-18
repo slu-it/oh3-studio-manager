@@ -89,8 +89,9 @@ booking" in an entry's sheet and by saving a new booking from the Bookings page 
 `navigation.md`). Top to bottom:
 - **The way back**, "‹ Buchungen"/"‹ Bookings", to the table as it was left; "‹ Übersicht"/"‹ Overview" to the Overview
   when the page was opened from it (a card of the unpaid panel, "Zur Buchung" in a sheet opened there); "‹ Anna Weber"
-  to the customer's page when it was opened from a row of that customer's bookings (the customer's current name, cut
-  with "…" where the row is short, named "Zurück zu Anna Weber"; "‹ Kunden" while the customer is not in the lists yet).
+  to the customer's page when it was opened from that customer's page (a row of their bookings, or a new booking saved
+  there; the customer's current name, cut with "…" where the row is short, named "Zurück zu Anna Weber"); "‹ Kunden" to
+  the Customers while that customer is not in the lists yet or after they were deleted.
   Editing the booking's customer does not change it. When the booking leaves the app's list (it was deleted), the page
   of its way back opens by itself.
 - **Header:** the booking's title, else its customer's name; beside it the status as a dropdown and, right after it, the checkbox
