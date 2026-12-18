@@ -411,7 +411,7 @@ fn the_mode_control_switches_between_day_and_week() {
 fn new_entry_reports_its_action() {
     let mut harness = Fixture::new().harness("de");
 
-    click(&mut harness, "Neuer Termin");
+    click(&mut harness, "Neuer Eintrag");
 
     assert_eq!(harness.state().actions, [CalendarAction::NewEntry]);
 }
@@ -421,7 +421,7 @@ fn without_studios_the_body_says_to_add_one_and_new_entry_is_disabled() {
     let harness = Fixture::new().studios(Vec::new()).harness("de");
 
     let hint = harness.get_by_label("Lege zuerst ein Studio an").rect();
-    let new = harness.get_by_role_and_label(Role::Button, "Neuer Termin");
+    let new = harness.get_by_role_and_label(Role::Button, "Neuer Eintrag");
 
     assert!(new.accesskit_node().is_disabled());
     let monday = rect_of(&harness, Role::Label, "Mo 14.12.");
@@ -436,7 +436,7 @@ fn without_studios_the_body_says_to_add_one_and_new_entry_is_disabled() {
 fn without_studios_new_entry_reports_nothing() {
     let mut harness = Fixture::new().studios(Vec::new()).harness("de");
 
-    click(&mut harness, "Neuer Termin");
+    click(&mut harness, "Neuer Eintrag");
 
     assert_eq!(harness.state().actions, []);
 }
@@ -448,7 +448,7 @@ fn with_studios_there_is_no_hint() {
     assert!(harness.query_by_label("Lege zuerst ein Studio an").is_none());
     assert!(
         !harness
-            .get_by_role_and_label(Role::Button, "Neuer Termin")
+            .get_by_role_and_label(Role::Button, "Neuer Eintrag")
             .accesskit_node()
             .is_disabled()
     );

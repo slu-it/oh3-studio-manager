@@ -72,7 +72,7 @@ fn enter_on_the_focused_date_button_does_not_save() {
 #[test]
 fn enter_on_a_focused_dropdown_does_not_save() {
     let mut harness = new_sheet("de", new_draft());
-    harness.get_by_role_and_label(Role::ComboBox, "Terminart").focus();
+    harness.get_by_role_and_label(Role::ComboBox, "Eintragsart").focus();
     harness.run();
 
     press(&mut harness, egui::Key::Enter);

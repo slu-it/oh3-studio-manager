@@ -57,8 +57,8 @@ fn the_question_is_english_in_english() {
 
 #[rstest]
 #[case::none(0, None)]
-#[case::one(1, Some("1 Termin verschwindet aus dem Kalender."))]
-#[case::three(3, Some("3 Termine verschwinden aus dem Kalender."))]
+#[case::one(1, Some("1 Eintrag verschwindet aus dem Kalender."))]
+#[case::three(3, Some("3 Einträge verschwinden aus dem Kalender."))]
 fn the_question_counts_the_bookings_entries(#[case] count: u8, #[case] line: Option<&str>) {
     let summary = (0..count).fold(stored(), |summary, hour| with_entry(summary, 1, 8 + hour, 9 + hour));
     let mut harness = edit_sheet(&summary);
@@ -66,8 +66,8 @@ fn the_question_counts_the_bookings_entries(#[case] count: u8, #[case] line: Opt
     click_button(&mut harness, "Löschen");
 
     for text in [
-        "1 Termin verschwindet aus dem Kalender.",
-        "3 Termine verschwinden aus dem Kalender.",
+        "1 Eintrag verschwindet aus dem Kalender.",
+        "3 Einträge verschwinden aus dem Kalender.",
     ] {
         assert_eq!(has(&harness, text), line == Some(text), "{text}");
     }
@@ -81,8 +81,8 @@ fn the_question_counts_the_bookings_entries(#[case] count: u8, #[case] line: Opt
 
 #[rstest]
 #[case::none(0, None)]
-#[case::one(1, Some("Auch der Termin der Buchung wird gelöscht."))]
-#[case::three(3, Some("Auch die 3 Termine der Buchung werden gelöscht."))]
+#[case::one(1, Some("Auch der Kalendereintrag der Buchung wird gelöscht."))]
+#[case::three(3, Some("Auch die 3 Kalendereinträge der Buchung werden gelöscht."))]
 fn the_question_for_a_cancelled_booking_says_that_its_entries_are_deleted_too(
     #[case] count: u8,
     #[case] line: Option<&str>,
@@ -94,8 +94,8 @@ fn the_question_for_a_cancelled_booking_says_that_its_entries_are_deleted_too(
     click_button(&mut harness, "Löschen");
 
     for text in [
-        "Auch der Termin der Buchung wird gelöscht.",
-        "Auch die 3 Termine der Buchung werden gelöscht.",
+        "Auch der Kalendereintrag der Buchung wird gelöscht.",
+        "Auch die 3 Kalendereinträge der Buchung werden gelöscht.",
     ] {
         assert_eq!(has(&harness, text), line == Some(text), "{text}");
     }
@@ -116,7 +116,7 @@ fn the_cancelled_booking_question_is_english_in_english() {
 
     click_button(&mut harness, "Delete");
 
-    harness.get_by_label("Its 2 entries will be deleted too.");
+    harness.get_by_label("Its 2 calendar entries will be deleted too.");
 }
 
 #[test]
@@ -130,7 +130,7 @@ fn the_cancelled_booking_question_for_one_entry_is_english_too() {
 
     click_button(&mut harness, "Delete");
 
-    harness.get_by_label("Its 1 entry will be deleted too.");
+    harness.get_by_label("Its 1 calendar entry will be deleted too.");
 }
 
 #[test]

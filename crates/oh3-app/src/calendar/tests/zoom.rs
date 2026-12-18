@@ -194,12 +194,12 @@ fn pinches_with_a_pause_between_them_are_separate_gestures_in_the_month() {
 #[test]
 fn command_scroll_over_the_month_zooms_the_weeks_and_does_not_scroll() {
     let mut harness = Fixture::new().mode(CalendarMode::Month).weeks(3).harness("de");
-    let first = rect_of(&harness, Role::Button, "Montag, 30. November 2026, keine Termine");
+    let first = rect_of(&harness, Role::Button, "Montag, 30. November 2026, keine Einträge");
 
     wheel_with(&mut harness, pos2(500.0, 400.0), 300.0, egui::Modifiers::COMMAND);
 
     assert!(harness.state().state.weeks().weeks() > 3);
-    let after = rect_of(&harness, Role::Button, "Montag, 30. November 2026, keine Termine");
+    let after = rect_of(&harness, Role::Button, "Montag, 30. November 2026, keine Einträge");
     assert_eq!(after.top(), first.top(), "the month did not scroll");
 }
 
@@ -209,7 +209,7 @@ fn command_scroll_over_the_month_zooms_the_weeks_and_does_not_scroll() {
 fn command_scroll_at_two_weeks_does_not_scroll_the_month() {
     let mut harness = Fixture::new().mode(CalendarMode::Month).weeks(2).harness("de");
     let at = pos2(500.0, 400.0);
-    let cell = "Montag, 14. Dezember 2026, keine Termine";
+    let cell = "Montag, 14. Dezember 2026, keine Einträge";
     let unscrolled = rect_of(&harness, Role::Button, cell).top();
     wheel(&mut harness, at, 100.0);
     let scrolled = rect_of(&harness, Role::Button, cell).top();

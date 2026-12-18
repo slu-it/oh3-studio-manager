@@ -47,8 +47,8 @@ fn edit_then(bookings: Vec<BookingSummary>) -> Harness<'static, Fixture> {
     harness
 }
 
-const ONE: &str = "Der Termin der Buchung zieht mit um.";
-const TWO: &str = "Die 2 Termine der Buchung ziehen mit um.";
+const ONE: &str = "Der Kalendereintrag der Buchung zieht mit um.";
+const TWO: &str = "Die 2 Kalendereinträge der Buchung ziehen mit um.";
 
 #[test]
 fn the_hint_follows_the_entries_the_booking_gets_or_loses_while_the_sheet_is_open() {

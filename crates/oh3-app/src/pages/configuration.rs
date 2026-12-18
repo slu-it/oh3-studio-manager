@@ -136,8 +136,8 @@ mod tests {
     }
 
     #[rstest]
-    #[case::entry_types("Terminarten", "Planung", "Terminart hinzufügen")]
-    #[case::planning("Planung", "Terminarten", "Personen im Dienst")]
+    #[case::entry_types("Eintragsarten", "Planung", "Eintragsart hinzufügen")]
+    #[case::planning("Planung", "Eintragsarten", "Personen im Dienst")]
     fn clicking_a_segment_opens_that_tab(#[case] label: &str, #[case] other: &str, #[case] content: &str) {
         let mut harness = on_configuration(Settings::default(), Language::German);
 
@@ -163,12 +163,12 @@ mod tests {
 
         let x = |label: &str| nth_content_button(&harness, label, 0).rect().left();
         assert!(
-            x("Darstellung") < x("Terminarten") && x("Terminarten") < x("Planung"),
+            x("Darstellung") < x("Eintragsarten") && x("Eintragsarten") < x("Planung"),
             "segments"
         );
         let y = |label: &str| crate::test_support::sidebar_buttons(&harness, label)[0].rect().top();
         assert!(
-            y("Darstellung") < y("Terminarten") && y("Terminarten") < y("Planung"),
+            y("Darstellung") < y("Eintragsarten") && y("Eintragsarten") < y("Planung"),
             "sidebar rows"
         );
     }
@@ -176,7 +176,7 @@ mod tests {
     #[test]
     fn clicking_the_display_segment_returns_to_the_display_tab() {
         let mut harness = on_configuration(Settings::default(), Language::German);
-        nth_content_button(&harness, "Terminarten", 0).click();
+        nth_content_button(&harness, "Eintragsarten", 0).click();
         harness.run();
 
         nth_content_button(&harness, "Darstellung", 0).click();

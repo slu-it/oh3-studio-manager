@@ -236,7 +236,7 @@ fn an_entry_across_midnight_neither_moves_nor_selects_a_range_but_still_opens() 
 
     click(&mut harness, "Nacht, 20:00–24:00, B");
 
-    harness.get_by_role_and_label(Role::Label, "Termin bearbeiten");
+    harness.get_by_role_and_label(Role::Label, "Kalendereintrag bearbeiten");
 }
 
 #[test]

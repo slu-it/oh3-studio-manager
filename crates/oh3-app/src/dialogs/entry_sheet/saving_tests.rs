@@ -16,7 +16,7 @@ use oh3_core::RawDetails;
 use super::super::tests::{Fixture, focused};
 
 const DAY_BUTTON: &str = "Datum, Montag, 14. Dezember 2026";
-const FAILED: &str = "Der Termin konnte nicht gespeichert werden.";
+const FAILED: &str = "Der Kalendereintrag konnte nicht gespeichert werden.";
 
 fn refused() -> Failure {
     Failure::new(FailureKind::Save, "database is locked")
@@ -144,7 +144,10 @@ fn with_two_sheets_waiting_an_answer_reaches_only_the_one_that_waits_for_it() {
 
     answer(&mut harness, 1, Ok(crate::test_support::saved_entry()));
 
-    assert!(!has_text(&harness, "Neuer Termin"), "the entry sheet is still open");
+    assert!(
+        !has_text(&harness, "Neuer Kalendereintrag"),
+        "the entry sheet is still open"
+    );
     assert_eq!(
         harness.state().dialogs.customer_sheet_failure(),
         Some(&refused()),
@@ -203,7 +206,7 @@ fn the_failure_is_worded_in_english_too() {
 
     answer(&mut harness, 1, Err(refused()));
 
-    assert!(has_text(&harness, "The entry could not be saved."));
+    assert!(has_text(&harness, "The calendar entry could not be saved."));
 }
 
 #[test]
@@ -447,7 +450,9 @@ fn short_saving_sheet() -> Harness<'static, Fixture> {
 
 /// Whether the note field lies between the heading and the failure text, where the fields are shown.
 fn note_is_shown(harness: &Harness<'static, Fixture>) -> Result<(), String> {
-    let heading = harness.get_by_role_and_label(Role::Label, "Neuer Termin").rect();
+    let heading = harness
+        .get_by_role_and_label(Role::Label, "Neuer Kalendereintrag")
+        .rect();
     let failure = harness.get_by_label(FAILED).rect();
     let note = harness.get_by_role_and_label(Role::MultilineTextInput, "Notiz").rect();
     if note.top() >= heading.bottom() && note.bottom() <= failure.top() {
@@ -490,7 +495,7 @@ fn a_user_who_scrolls_after_a_failure_is_not_pulled_back() {
     let before = text_field(&harness, "Titel").rect().top();
 
     let at = harness
-        .get_by_role_and_label(Role::Label, "Neuer Termin")
+        .get_by_role_and_label(Role::Label, "Neuer Kalendereintrag")
         .rect()
         .center()
         + egui::vec2(0.0, 80.0);

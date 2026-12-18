@@ -161,19 +161,23 @@ fn opening_a_delete_dialog_forgets_the_last_count_until_its_own_arrives() {
 
     click_content(&mut harness, "A löschen");
 
-    assert!(harness.query_by_label_contains("Termine werden mit gelöscht").is_none());
+    assert!(
+        harness
+            .query_by_label_contains("Kalendereinträge werden mit gelöscht")
+            .is_none()
+    );
     assert_eq!(worker.commands(), [StoreCommand::CountEntries(CountOf::Studio(id(1)))]);
     worker.emit(StoreEvent::EntryCount(CountOf::Studio(id(1)), 6));
     harness.run();
-    harness.get_by_label("Seine 6 Termine werden mit gelöscht.");
+    harness.get_by_label("Seine 6 Kalendereinträge werden mit gelöscht.");
 }
 
 #[rstest::rstest]
 #[case::studio(&["Studios"], "A löschen", "Studio löschen?", CountOf::Studio(id(1)))]
 #[case::entry_type(
-    &["Einstellungen", "Terminarten"],
+    &["Einstellungen", "Eintragsarten"],
     "Event löschen",
-    "Terminart löschen?",
+    "Eintragsart löschen?",
     CountOf::Type(crate::test_support::type_id(1))
 )]
 fn the_enter_that_opens_a_delete_dialog_leaves_it_open_without_an_older_count(
@@ -203,7 +207,7 @@ fn the_enter_that_opens_a_delete_dialog_leaves_it_open_without_an_older_count(
             harness.step();
             (
                 has(&harness, title),
-                harness.query_by_label_contains("5 Termine").is_some(),
+                harness.query_by_label_contains("5 Kalendereinträge").is_some(),
             )
         })
         .collect();

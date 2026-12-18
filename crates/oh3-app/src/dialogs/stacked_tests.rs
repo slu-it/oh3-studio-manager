@@ -15,7 +15,7 @@ use egui_kittest::kittest::{NodeT as _, Queryable};
 use oh3_core::EntryLink;
 
 const ADD: &str = "Neuer Kunde …";
-const ENTRY_FAILED: &str = "Der Termin konnte nicht gespeichert werden.";
+const ENTRY_FAILED: &str = "Der Kalendereintrag konnte nicht gespeichert werden.";
 const CUSTOMER_FAILED: &str = "Der Kunde konnte nicht gespeichert werden.";
 
 /// The sheet of an entry for Anna (1), its title changed to "Shooting neu".
@@ -79,7 +79,7 @@ fn customer_sheet_is_open(harness: &Harness<'static, Fixture>) -> bool {
 }
 
 fn entry_sheet_is_open(harness: &Harness<'static, Fixture>) -> bool {
-    has_text(harness, "Termin bearbeiten")
+    has_text(harness, "Kalendereintrag bearbeiten")
 }
 
 fn picker_shows(harness: &Harness<'static, Fixture>) -> String {
@@ -387,7 +387,7 @@ fn when_both_saves_fail_each_sheet_says_so_and_the_keys_are_for_the_upper_one() 
     assert!(has_text(&harness, ENTRY_FAILED) && has_text(&harness, CUSTOMER_FAILED));
     press(&mut harness, egui::Key::Escape);
     assert!(
-        !customer_sheet_is_open(&harness) && has_text(&harness, "Neuer Termin"),
+        !customer_sheet_is_open(&harness) && has_text(&harness, "Neuer Kalendereintrag"),
         "one layer at a time"
     );
     assert_eq!(saves(&harness), ["entry 1"]);

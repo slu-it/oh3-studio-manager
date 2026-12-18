@@ -33,7 +33,7 @@ fn clicking_the_free_area_of_a_cell_with_chips_opens_the_day_and_no_entry() {
     let mut harness = month()
         .entries(vec![entry(1, 1, date(2026, 12, 16), "10:00", "11:00", "One", None)])
         .harness("de");
-    let cell = rect_of(&harness, Role::Button, "Mittwoch, 16. Dezember 2026, 1 Termin");
+    let cell = rect_of(&harness, Role::Button, "Mittwoch, 16. Dezember 2026, 1 Eintrag");
 
     click_at(&mut harness, cell.left_bottom() + vec2(10.0, -6.0));
 
@@ -47,7 +47,7 @@ fn clicking_the_plus_n_line_opens_that_day() {
     let mut harness = crowded().harness("de");
     let Fit { more, .. } = month::fit(
         5,
-        rect_of(&harness, Role::Button, "Montag, 14. Dezember 2026, 5 Termine").height(),
+        rect_of(&harness, Role::Button, "Montag, 14. Dezember 2026, 5 Einträge").height(),
     );
 
     click(&mut harness, &format!("+{more} weitere"));
@@ -86,7 +86,7 @@ fn a_studio_page_shows_only_its_studios_chips() {
     harness.get_by_role_and_label(Role::Button, "Of B, 10:00–11:00, B");
     assert!(harness.query_by_label_contains("Of A").is_none());
     assert!(harness.query_by_label_contains("Gone").is_none());
-    harness.get_by_role_and_label(Role::Button, "Montag, 14. Dezember 2026, 1 Termin");
+    harness.get_by_role_and_label(Role::Button, "Montag, 14. Dezember 2026, 1 Eintrag");
 }
 
 #[test]
@@ -145,8 +145,8 @@ fn zoomed_in_the_month_scrolls_vertically() {
 #[test]
 fn another_month_shows_from_its_top_again() {
     let mut harness = Fixture::new().mode(CalendarMode::Month).weeks(2).harness("de");
-    let top = rect_of(&harness, Role::Button, "Montag, 30. November 2026, keine Termine").top();
-    let later = "Montag, 14. Dezember 2026, keine Termine";
+    let top = rect_of(&harness, Role::Button, "Montag, 30. November 2026, keine Einträge").top();
+    let later = "Montag, 14. Dezember 2026, keine Einträge";
     let unscrolled = rect_of(&harness, Role::Button, later).top();
     wheel(&mut harness, pos2(500.0, 400.0), 100.0);
     assert!(rect_of(&harness, Role::Button, later).top() < unscrolled - 50.0);
@@ -154,7 +154,7 @@ fn another_month_shows_from_its_top_again() {
     click(&mut harness, "Weiter");
 
     // January 2027's grid begins on Monday 28 December.
-    let first = rect_of(&harness, Role::Button, "Montag, 28. Dezember 2026, keine Termine");
+    let first = rect_of(&harness, Role::Button, "Montag, 28. Dezember 2026, keine Einträge");
     assert_eq!(first.top(), top);
 }
 

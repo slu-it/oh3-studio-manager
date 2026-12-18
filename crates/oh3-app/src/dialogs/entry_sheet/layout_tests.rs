@@ -41,8 +41,8 @@ fn studio_and_type_share_a_row_in_two_equal_columns_like_start_and_end() {
     let harness = sheet_of(egui::vec2(800.0, 1400.0));
     let of = |label| rect(&harness, Role::ComboBox, label);
 
-    assert_eq!(of("Studio").y_range(), of("Terminart").y_range());
-    for (above, below) in [("Studio", "Beginn"), ("Terminart", "Ende")] {
+    assert_eq!(of("Studio").y_range(), of("Eintragsart").y_range());
+    for (above, below) in [("Studio", "Beginn"), ("Eintragsart", "Ende")] {
         assert_eq!(of(above).x_range(), of(below).x_range(), "{above} over {below}");
     }
 }
@@ -55,10 +55,10 @@ fn below_360_points_studio_and_type_are_under_each_other(#[case] window: f32, #[
     let harness = sheet_of(egui::vec2(window, 1400.0));
     let of = |label| rect(&harness, Role::ComboBox, label);
 
-    assert_eq!(of("Studio").y_range() == of("Terminart").y_range(), beside);
+    assert_eq!(of("Studio").y_range() == of("Eintragsart").y_range(), beside);
     if !beside {
-        assert!(of("Studio").bottom() < of("Terminart").top());
-        assert_eq!(of("Studio").x_range(), of("Terminart").x_range());
+        assert!(of("Studio").bottom() < of("Eintragsart").top());
+        assert_eq!(of("Studio").x_range(), of("Eintragsart").x_range());
         assert_eq!(of("Studio").width(), rect(&harness, Role::TextInput, "Titel").width());
     }
 }
@@ -77,7 +77,7 @@ fn long_names_of_the_studio_and_the_type_are_cut_to_one_row_in_their_columns() {
     harness.state_mut().types.push(long);
     harness.run_steps(5);
 
-    for (label, name) in [("Studio", studio), ("Terminart", kind)] {
+    for (label, name) in [("Studio", studio), ("Eintragsart", kind)] {
         let dropdown = harness.get_by_role_and_label(Role::ComboBox, label);
         assert_eq!(dropdown.value().as_deref(), Some(name));
         assert_eq!(dropdown.rect().size(), egui::vec2(214.0, MIN_TOUCH), "{label}");
@@ -130,7 +130,7 @@ fn the_title_fills_the_sheet() {
 fn a_window_too_short_for_everything_still_gives_the_fields_three_rows_of_room() {
     let harness = sheet_of(egui::vec2(800.0, 240.0));
 
-    let heading = rect(&harness, Role::Label, "Neuer Termin");
+    let heading = rect(&harness, Role::Label, "Neuer Kalendereintrag");
     let save = rect(&harness, Role::Button, "Speichern");
 
     assert!(
@@ -156,7 +156,7 @@ fn in_a_short_window_the_buttons_end_at_the_windows_edge_less_the_gap_and_the_pa
 fn an_error_that_appears_makes_the_fields_area_grow_with_it() {
     let mut harness = sheet_of(egui::vec2(800.0, 1400.0));
     let height = |h: &Harness<'static, Fixture>| {
-        rect(h, Role::Button, "Speichern").top() - rect(h, Role::Label, "Neuer Termin").bottom()
+        rect(h, Role::Button, "Speichern").top() - rect(h, Role::Label, "Neuer Kalendereintrag").bottom()
     };
     let before = height(&harness);
 
@@ -185,7 +185,7 @@ fn the_note_shows_eight_lines_fully_and_scrolls_beyond_that() {
 
     // The field's rect is its whole text; the fields' area is what shows of it.
     let area = |h: &Harness<'static, Fixture>| {
-        rect(h, Role::Button, "Speichern").top() - rect(h, Role::Label, "Neuer Termin").bottom()
+        rect(h, Role::Button, "Speichern").top() - rect(h, Role::Label, "Neuer Kalendereintrag").bottom()
     };
     let note_bottom = |h: &Harness<'static, Fixture>| rect(h, Role::MultilineTextInput, "Notiz").bottom();
     let save_top = |h: &Harness<'static, Fixture>| rect(h, Role::Button, "Speichern").top();
@@ -216,7 +216,9 @@ fn a_short_window_scrolls_the_fields_and_keeps_the_buttons_in_view() {
 
     let save = harness.get_by_role_and_label(Role::Button, "Speichern").rect();
     let cancel = harness.get_by_role_and_label(Role::Button, "Abbrechen").rect();
-    let heading = harness.get_by_role_and_label(Role::Label, "Neuer Termin").rect();
+    let heading = harness
+        .get_by_role_and_label(Role::Label, "Neuer Kalendereintrag")
+        .rect();
     let title = harness.get_by_role_and_label(Role::Label, "Titel").rect();
     let note = harness.get_by_role_and_label(Role::Label, "Notiz").rect();
 
@@ -259,7 +261,7 @@ fn the_info_icon_is_a_button_with_a_name_and_the_text_of_the_entry_title() {
     let icon = harness.get_by_role_and_label(Role::Button, "Hinweis zum Titel");
     assert_eq!(
         icon.accesskit_node().description().as_deref(),
-        Some("Optional. Ohne Titel zeigt der Termin den Titel seiner Buchung, sonst den Namen des Kunden.")
+        Some("Optional. Ohne Titel zeigt der Kalendereintrag den Titel seiner Buchung, sonst den Namen des Kunden.")
     );
     let label = rect(&harness, Role::Label, "Titel");
     assert!(icon.rect().left() < label.right() + 12.0 && icon.rect().right() > label.right());

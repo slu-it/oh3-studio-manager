@@ -40,7 +40,7 @@ fn block_in(harness: &Harness<'static, OH3App>, label: &str, header: &str) -> bo
     blocks.len() == 1 && column.x_range().contains(blocks[0].rect().center().x)
 }
 
-const SENTENCE: &str = "Anna ist gelöscht. Neue oder künftige Termine sind für diesen Kunden nicht möglich.";
+const SENTENCE: &str = "Anna ist gelöscht. Neue oder künftige Kalendereinträge sind für diesen Kunden nicht möglich.";
 
 /// A database in `dir` with studio A, and Anna, whose id comes back with it.
 fn with_anna(dir: &tempfile::TempDir) -> (Database, oh3_core::StudioId, CustomerId) {
@@ -150,7 +150,7 @@ fn with_entry_of_anna(locale: &str, day: Date) -> (Harness<'static, OH3App>, Fak
     "Mon 14 Dec",
     "Fri 18 Dec",
     "The change could not be saved.",
-    "Anna has been deleted. New or upcoming entries are not possible for this customer."
+    "Anna has been deleted. New or upcoming calendar entries are not possible for this customer."
 )]
 fn a_drag_the_rule_refuses_is_not_sent_and_moves_nothing(
     #[case] locale: &str,
@@ -222,7 +222,7 @@ fn an_entry_storage_refuses_to_link_for_a_deleted_customer_says_so_by_their_name
     until(&mut harness, &events, |harness| {
         there(harness, "Shooting, 10:00–12:00, A")
     });
-    click(&mut harness, "Termin zuordnen");
+    click(&mut harness, "Eintrag zuordnen");
 
     click(&mut harness, "10:00–12:00 A: Shooting");
 

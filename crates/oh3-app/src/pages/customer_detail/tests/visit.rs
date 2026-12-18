@@ -38,8 +38,8 @@ fn the_segment_and_the_order_are_for_the_visit_and_a_new_visit_starts_with_the_b
         top(&harness, "Titel 1,") < top(&harness, "Titel 3,"),
         "setup: oldest first"
     );
-    click(&mut harness, "Termine (0)");
-    assert_eq!(selected(&harness, "Termine (0)"), Some(Toggled::True), "setup");
+    click(&mut harness, "Kalendereinträge (0)");
+    assert_eq!(selected(&harness, "Kalendereinträge (0)"), Some(Toggled::True), "setup");
 
     harness.state_mut().go(Page::Customers);
     harness.run();
@@ -61,7 +61,7 @@ fn another_customer_starts_with_the_bookings_newest_first_too() {
     worker.emit(StoreEvent::CustomerEntries(customer_id(1), vec![]));
     harness.run();
     click(&mut harness, "Titel");
-    click(&mut harness, "Termine (0)");
+    click(&mut harness, "Kalendereinträge (0)");
 
     harness.state_mut().go(Page::Customer(customer_id(2)));
     harness.run();
@@ -195,7 +195,7 @@ fn tab_reaches_every_control_of_the_page_in_the_smallest_window_and_keeps_it_in_
         "E-Mail kopieren",
         "Telefon kopieren",
         "Buchungen (6)",
-        "Termine (0)",
+        "Kalendereinträge (0)",
     ] {
         assert!(seen.iter().any(|seen| seen == name), "{name} not reached: {seen:?}");
     }
@@ -227,7 +227,7 @@ fn the_entries_table_starts_at_the_top_in_each_visit() {
     let (mut harness, worker) = page_at("de", SIZE, 1, people(), vec![]);
     worker.emit(StoreEvent::CustomerEntries(customer_id(1), entries.clone()));
     harness.run();
-    click(&mut harness, "Termine (200)");
+    click(&mut harness, "Kalendereinträge (200)");
     let newest = day(199);
     let first = format!("{}.{}.{}", newest.day(), newest.month(), newest.year());
     harness.get_by_label_contains(&first);
@@ -244,7 +244,7 @@ fn the_entries_table_starts_at_the_top_in_each_visit() {
     // The worker answers the new watch.
     worker.emit(StoreEvent::CustomerEntries(customer_id(1), entries));
     harness.run();
-    click(&mut harness, "Termine (200)");
+    click(&mut harness, "Kalendereinträge (200)");
 
     harness.get_by_label_contains(&first);
 }
@@ -414,8 +414,8 @@ fn tab_from_the_last_visible_row_brings_the_next_one_into_view_on_a_page_scrolle
     // Three rows show, the newest first: 20, 19 and 18 January 2020. The last control of the third one is its trash, where
     // it has one.
     let (segment, last) = if entries {
-        click(&mut harness, "Termine (20)");
-        ("Termine (20)", "Sa., 18.1.2020")
+        click(&mut harness, "Kalendereinträge (20)");
+        ("Kalendereinträge (20)", "Sa., 18.1.2020")
     } else {
         (
             "Buchungen (20)",

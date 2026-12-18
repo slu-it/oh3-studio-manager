@@ -147,7 +147,7 @@ fn a_status_picked_is_saved_at_once_with_nothing_else_changed_and_shown(#[values
 /// The table had worked out its rows for the old status.
 #[test]
 fn the_table_has_the_status_picked_before_the_worker_answers() {
-    let row = "Bestätigt, Nicht bezahlt, Fr., 18.12.2026, Anna Weber, Hochzeit, Noch keine Termine";
+    let row = "Bestätigt, Nicht bezahlt, Fr., 18.12.2026, Anna Weber, Hochzeit, Noch keine Kalendereinträge";
     let (mut harness, _worker) = app("de", SIZE, vec![full()]);
     click_sidebar(&mut harness, "Buchungen");
     // The bookings page's status filter, its first dropdown: confirmed alone.
@@ -175,7 +175,7 @@ fn a_booking_cancelled_here_keeps_its_entries_on_the_page() {
     let shown = |harness: &Harness<'static, OH3App>| {
         button(harness, block);
         button(harness, "10:00–12:00 A");
-        assert!(has_text(harness, "Storniert: Die Termine stehen nicht im Kalender."));
+        assert!(has_text(harness, "Storniert: Die Einträge stehen nicht im Kalender."));
     };
 
     pick(&mut harness, "Storniert");
@@ -356,7 +356,7 @@ fn a_click_beside_the_open_dropdown_only_closes_it() {
 #[rstest]
 #[case::the_customer("Anna Weber", "Hochzeit")]
 #[case::an_entry("09:00–10:00 A", "Hochzeit")]
-#[case::a_new_entry("Neuer Termin", "Hochzeit im Garten hinter dem Haus")]
+#[case::a_new_entry("Neuer Eintrag", "Hochzeit im großen Garten hinter dem alten Haus")]
 #[case::the_calendar("Im Kalender zeigen", "Hochzeit")]
 fn a_click_beside_the_open_dropdown_is_none_on_what_is_under_the_header(#[case] label: &str, #[case] title: &str) {
     let booking = booked(1, 1, FRIDAY, Confirmed, title, "");
@@ -405,7 +405,7 @@ fn delete_asks_and_then_archives_the_booking_and_the_table_opens_with_the_next_l
         &harness,
         "Die Buchung von Anna Weber am Freitag, 18. Dezember 2026 wird gelöscht."
     ));
-    assert!(has_text(&harness, "1 Termin verschwindet aus dem Kalender."));
+    assert!(has_text(&harness, "1 Eintrag verschwindet aus dem Kalender."));
     assert_eq!(worker.commands(), []);
     let confirm = harness
         .get_all_by_role_and_label(Role::Button, "Löschen")

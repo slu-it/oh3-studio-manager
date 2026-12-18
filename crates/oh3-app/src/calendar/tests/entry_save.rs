@@ -8,13 +8,13 @@ use crate::store::{Failure, FailureKind, FakeWorker, SaveId, StoreCommand, Store
 use crate::test_support::click;
 use std::time::Duration;
 
-const FAILED: &str = "Der Termin konnte nicht gespeichert werden.";
+const FAILED: &str = "Der Kalendereintrag konnte nicht gespeichert werden.";
 const BANNER: &str = "Die Änderung konnte nicht gespeichert werden.";
 
 /// The app with a new entry's sheet open and Save pressed: the command is with the worker, unanswered.
 fn saving() -> (Harness<'static, OH3App>, FakeWorker) {
     let (mut harness, worker) = app();
-    click(&mut harness, "Neuer Termin");
+    click(&mut harness, "Neuer Eintrag");
     click(&mut harness, "Speichern");
     (harness, worker)
 }
@@ -42,12 +42,16 @@ fn repaint_delay(harness: &Harness<'static, OH3App>) -> Duration {
 fn the_sheet_stays_open_until_the_worker_confirms_and_then_closes() {
     let (mut harness, worker) = saving();
     assert_eq!(saves(&worker), [SaveId(1)]);
-    harness.get_by_role_and_label(Role::Label, "Neuer Termin");
+    harness.get_by_role_and_label(Role::Label, "Neuer Kalendereintrag");
 
     worker.emit(StoreEvent::Saved(SaveId(1), Ok(crate::test_support::saved_entry())));
     harness.run();
 
-    assert!(harness.query_by_role_and_label(Role::Label, "Neuer Termin").is_none());
+    assert!(
+        harness
+            .query_by_role_and_label(Role::Label, "Neuer Kalendereintrag")
+            .is_none()
+    );
 }
 
 #[test]
@@ -65,7 +69,7 @@ fn a_failed_save_shows_in_the_sheet_and_not_in_the_banner() {
 #[test]
 fn the_lists_that_follow_a_failed_save_do_not_change_what_was_typed() {
     let (mut harness, worker) = app();
-    click(&mut harness, "Neuer Termin");
+    click(&mut harness, "Neuer Eintrag");
     let title = harness.get_by_role_and_label(Role::TextInput, "Titel");
     title.focus();
     title.type_text("Shooting");
@@ -121,7 +125,7 @@ fn a_dead_worker_fails_every_pending_save_in_the_same_frame() {
 #[test]
 fn saving_with_a_worker_that_is_already_gone_fails_at_once() {
     let (mut harness, worker) = app();
-    click(&mut harness, "Neuer Termin");
+    click(&mut harness, "Neuer Eintrag");
     drop(worker);
 
     // The frame of the click: the command that cannot be queued is answered in it, not a frame later.
@@ -144,7 +148,11 @@ fn a_save_that_is_answered_just_before_the_worker_ends_still_succeeds() {
     drop(worker);
     harness.run();
 
-    assert!(harness.query_by_role_and_label(Role::Label, "Neuer Termin").is_none());
+    assert!(
+        harness
+            .query_by_role_and_label(Role::Label, "Neuer Kalendereintrag")
+            .is_none()
+    );
     assert!(harness.query_by_label(FAILED).is_none());
 }
 
@@ -177,7 +185,7 @@ fn type_text(harness: &mut Harness<'static, OH3App>, text: &str) {
 /// The app with a new entry's sheet and above it the sheet of the new customer "Clara Neu", whose save is sent.
 fn adding_a_customer() -> (Harness<'static, OH3App>, FakeWorker) {
     let (mut harness, worker) = app();
-    for label in ["Neuer Termin", "Kunde, Kein Kunde"] {
+    for label in ["Neuer Eintrag", "Kunde, Kein Kunde"] {
         harness.get_by_role_and_label(Role::Button, label).click();
         harness.run_steps(8);
     }
@@ -238,7 +246,7 @@ fn a_worker_that_ends_while_a_customer_is_added_leaves_both_sheets_usable() {
     harness.get_by_label("Der Kunde konnte nicht gespeichert werden.");
     harness.key_press(egui::Key::Escape);
     harness.run_steps(8);
-    harness.get_by_role_and_label(Role::Label, "Neuer Termin");
+    harness.get_by_role_and_label(Role::Label, "Neuer Kalendereintrag");
     assert!(
         harness.query_by_label(FAILED).is_none(),
         "the entry was not being saved"

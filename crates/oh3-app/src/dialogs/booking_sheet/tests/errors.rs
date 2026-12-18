@@ -144,9 +144,9 @@ fn with_entries(count: u8) -> BookingSummary {
 }
 
 #[rstest]
-#[case::one(1, "Der Termin der Buchung zieht mit um.")]
-#[case::two(2, "Die 2 Termine der Buchung ziehen mit um.")]
-#[case::thirty(30, "Die 30 Termine der Buchung ziehen mit um.")]
+#[case::one(1, "Der Kalendereintrag der Buchung zieht mit um.")]
+#[case::two(2, "Die 2 Kalendereinträge der Buchung ziehen mit um.")]
+#[case::thirty(30, "Die 30 Kalendereinträge der Buchung ziehen mit um.")]
 fn a_changed_day_of_a_booking_with_entries_says_that_they_move_along(#[case] count: u8, #[case] hint: &str) {
     let summary = if count > 14 {
         (0..count).fold(stored(), |summary, n| with_entry(summary, 1, n % 12, n % 12 + 1))
@@ -186,7 +186,7 @@ fn the_hint_is_english_in_english_and_absent_without_entries_or_for_a_new_bookin
         dialogs.open_edit_booking(&with_entries(2));
     });
     pick_day(&mut harness, "Date, Sunday 20 December 2026", "Monday 21 December 2026");
-    assert!(has(&harness, "The booking's 2 entries move along."));
+    assert!(has(&harness, "The booking's 2 calendar entries move along."));
 
     let mut harness = edit_sheet(&stored());
     pick_day(

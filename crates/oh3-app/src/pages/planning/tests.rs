@@ -198,7 +198,7 @@ fn the_label_is_over_the_stepper_and_the_explanation_under_it() {
     let more = harness.get_by_role_and_label(Role::Button, "Mehr").rect();
     let number = harness.get_by_label("Personen im Dienst: 2").rect();
     let explanation = harness
-        .get_by_label_contains("So viele Termine, die eine Person aus dem Team binden")
+        .get_by_label_contains("So viele Kalendereinträge, die eine Person aus dem Team binden")
         .rect();
     assert!(label.bottom() <= fewer.top(), "{label:?} over {fewer:?}");
     assert!(fewer.right() <= number.left() && number.right() <= more.left(), "order");
@@ -214,5 +214,5 @@ fn the_tab_speaks_english() {
     harness.get_by_label("People working: 2");
     harness.get_by_role_and_label(Role::Button, "Fewer");
     harness.get_by_role_and_label(Role::Button, "More");
-    harness.get_by_label_contains("This many entries that need a team member can run at the same time.");
+    harness.get_by_label_contains("This many calendar entries that need a team member can run at the same time.");
 }

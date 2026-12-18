@@ -116,7 +116,9 @@ fn a_short_window_with_an_overlap_warning_still_shows_the_warning_and_the_button
 fn the_title_is_between_the_heading_and_the_overlap_warning_when_the_warning_is_known_at_opening() {
     let harness = crowded(WINDOW, 1);
 
-    let heading = harness.get_by_role_and_label(Role::Label, "Neuer Termin").rect();
+    let heading = harness
+        .get_by_role_and_label(Role::Label, "Neuer Kalendereintrag")
+        .rect();
     let warning = harness.get_by_label("Überschneidet sich mit:").rect();
     let title = harness.get_by_role_and_label(Role::TextInput, "Titel").rect();
 
@@ -255,10 +257,10 @@ fn the_box_comes_with_a_type_that_needs_a_person_and_goes_with_one_that_does_not
     harness.run_steps(3);
     assert!(!has_text(&harness, STAFFING_TITLE), "untyped");
 
-    pick(&mut harness, "Terminart", "Event");
+    pick(&mut harness, "Eintragsart", "Event");
     assert!(has_text(&harness, STAFFING_TITLE), "after picking Event");
 
-    pick(&mut harness, "Terminart", "Blockiert");
+    pick(&mut harness, "Eintragsart", "Blockiert");
     assert!(
         !has_text(&harness, STAFFING_TITLE),
         "after picking a type that needs nobody"

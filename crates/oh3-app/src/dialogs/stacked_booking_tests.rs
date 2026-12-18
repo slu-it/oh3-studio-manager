@@ -17,7 +17,7 @@ use rstest::rstest;
 
 pub(super) const ADD: &str = "Neue Buchung …";
 const DAY_BUTTON: &str = "Datum, Montag, 14. Dezember 2026";
-pub(super) const ENTRY_FAILED: &str = "Der Termin konnte nicht gespeichert werden.";
+pub(super) const ENTRY_FAILED: &str = "Der Kalendereintrag konnte nicht gespeichert werden.";
 pub(super) const BOOKING_FAILED: &str = "Die Buchung konnte nicht gespeichert werden.";
 
 pub(super) const BOOKING: BookingId = BookingId(uuid::Uuid::from_u128(20));
@@ -110,7 +110,7 @@ pub(super) fn booking_sheet_is_open(harness: &Harness<'static, Fixture>) -> bool
 }
 
 pub(super) fn entry_sheet_is_open(harness: &Harness<'static, Fixture>) -> bool {
-    has_text(harness, "Termin bearbeiten")
+    has_text(harness, "Kalendereintrag bearbeiten")
 }
 
 /// What the entry sheet's booking dropdown shows.

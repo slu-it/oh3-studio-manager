@@ -8,8 +8,8 @@ use oh3_core::CalendarMode;
 const MORNING: &str = "09:00–10:00 B";
 const NOON: &str = "12:00–13:30 A, Event";
 const EVENING: &str = "18:00–20:00 A";
-const NONE: &str = "Noch keine Termine";
-const NEW: &str = "Neuer Termin";
+const NONE: &str = "Noch keine Kalendereinträge";
+const NEW: &str = "Neuer Eintrag";
 const SHOW: &str = "Im Kalender zeigen";
 
 /// Three entries of booking 1, not in the order of their start; the second one has a type.
@@ -101,14 +101,14 @@ fn a_chip_opens_the_sheet_of_its_entry(#[case] status: BookingStatus) {
 
     click(&mut harness, NOON);
 
-    assert!(has_text(&harness, "Termin bearbeiten"));
+    assert!(has_text(&harness, "Kalendereintrag bearbeiten"));
     let title = harness.get_by_role_and_label(Role::TextInput, "Titel").value();
     assert_eq!(title.as_deref(), Some("Empfang"));
 }
 
 #[rstest]
 #[case::german("de", NONE)]
-#[case::english("en", "No entries yet")]
+#[case::english("en", "No calendar entries yet")]
 fn without_entries_the_row_says_so(#[case] locale: &str, #[case] none: &str) {
     let (harness, _worker) = page_at(locale, SIZE, hochzeit());
 

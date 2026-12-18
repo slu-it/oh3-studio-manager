@@ -69,7 +69,7 @@ fn the_table_is_as_it_was_left() {
 
     click(
         &mut harness,
-        "Angefragt, Nicht bezahlt, Mi., 2.12.2026, Bert Braun, Noch keine Termine",
+        "Angefragt, Nicht bezahlt, Mi., 2.12.2026, Bert Braun, Noch keine Kalendereinträge",
     );
     assert_eq!(heading(&harness), "Bert Braun");
     click(&mut harness, BACK);

@@ -167,7 +167,7 @@ fn in_a_short_window_the_focus_brings_the_field_into_view(#[case] role: Role, #[
     harness.get_by_role_and_label(Role::MultilineTextInput, "Notiz").focus();
     harness.run_steps(8);
     let heading = harness
-        .get_by_role_and_label(Role::Label, "Termin bearbeiten")
+        .get_by_role_and_label(Role::Label, "Kalendereintrag bearbeiten")
         .rect()
         .bottom();
     let top = |harness: &Harness<'static, Fixture>| harness.get_by_role_and_label(role, label).rect().top();

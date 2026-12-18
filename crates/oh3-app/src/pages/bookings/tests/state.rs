@@ -122,7 +122,7 @@ fn the_keyboard_focus_stays_with_a_booking_when_rows_move() {
     worker.emit(StoreEvent::Bookings(list));
     harness.run();
 
-    let neu = "Bestätigt, Nicht bezahlt, Do., 17.12.2026, Anna Weber, Neu, Noch keine Termine";
+    let neu = "Bestätigt, Nicht bezahlt, Do., 17.12.2026, Anna Weber, Neu, Noch keine Kalendereinträge";
     assert_eq!(
         shown(&harness, &[HOCHZEIT, neu, ANGEFRAGT]),
         [HOCHZEIT, neu, ANGEFRAGT],
@@ -193,7 +193,8 @@ fn a_title_with_a_right_to_left_override_does_not_break_the_row() {
     let list = vec![booked(1, 1, date(2026, 12, 16), Confirmed, "\u{202E}Hochzeit", "3")];
     let (harness, _worker) = page_at("de", WIDE, list);
 
-    let name = "Bestätigt, Nicht bezahlt, Mi., 16.12.2026, Anna Weber, \u{202E}Hochzeit, 3, Noch keine Termine";
+    let name =
+        "Bestätigt, Nicht bezahlt, Mi., 16.12.2026, Anna Weber, \u{202E}Hochzeit, 3, Noch keine Kalendereinträge";
     assert_eq!(shown(&harness, &[name]), [name]);
 }
 

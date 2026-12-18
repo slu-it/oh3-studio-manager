@@ -23,7 +23,9 @@ fn short_sheet() -> Harness<'static, Fixture> {
 
 /// The rows the fields show: between the heading and the overlap warning, or the buttons without one.
 fn visible_band(harness: &Harness<'static, Fixture>) -> (f32, f32) {
-    let heading = harness.get_by_role_and_label(Role::Label, "Neuer Termin").rect();
+    let heading = harness
+        .get_by_role_and_label(Role::Label, "Neuer Kalendereintrag")
+        .rect();
     let below = harness.query_by_label("Überschneidet sich mit:").map_or_else(
         || harness.get_by_role_and_label(Role::Button, "Speichern").rect(),
         |warning| warning.rect(),

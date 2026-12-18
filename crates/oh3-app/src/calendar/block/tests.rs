@@ -66,7 +66,7 @@ fn the_main_text_is_the_title_else_the_bookings_title_else_the_name_of_the_custo
     "Shooting, 10:00–12:00, Studio A, Event"
 )]
 #[case::untyped("de", Some("Anna"), None, None, "Anna, 10:00–12:00, Studio A")]
-#[case::german_without_text("de", None, None, None, "Termin, 10:00–12:00, Studio A")]
+#[case::german_without_text("de", None, None, None, "Eintrag, 10:00–12:00, Studio A")]
 #[case::english_without_text("en", None, Some("Event"), None, "Entry, 10:00–12:00, Studio A, Event")]
 #[case::in_a_booking(
     "de",

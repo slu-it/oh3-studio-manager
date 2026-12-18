@@ -326,7 +326,7 @@ fn the_configuration_submenu_lists_display_then_entry_types() {
     click_sidebar(&mut harness, "Einstellungen aufklappen");
 
     let display = sidebar_button(&harness, "Darstellung").rect();
-    let types = sidebar_button(&harness, "Terminarten").rect();
+    let types = sidebar_button(&harness, "Eintragsarten").rect();
     assert_eq!(types.top() - display.top(), SUB_ROW_HEIGHT);
     assert_eq!(types.height(), SUB_ROW_HEIGHT);
 }
@@ -336,10 +336,10 @@ fn the_entry_types_row_opens_that_tab_and_is_the_only_selected_row() {
     let (mut harness, _worker) = harness("de");
     click_sidebar(&mut harness, "Einstellungen aufklappen");
 
-    click_sidebar(&mut harness, "Terminarten");
+    click_sidebar(&mut harness, "Eintragsarten");
 
     assert_eq!(heading(&harness), "Einstellungen");
-    assert_eq!(toggled(&harness, "Terminarten"), Some(Toggled::True));
+    assert_eq!(toggled(&harness, "Eintragsarten"), Some(Toggled::True));
     assert_eq!(toggled(&harness, "Darstellung"), Some(Toggled::False));
     assert_eq!(toggled(&harness, "Einstellungen"), Some(Toggled::False));
     // The page shows the tab, not the display settings.

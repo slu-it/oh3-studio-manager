@@ -6,8 +6,8 @@ use crate::store::{Failure, FailureKind};
 use crate::test_support::{focused_name, press};
 use egui::Key;
 
-const NEW: &str = "Neuer Termin";
-const LINK: &str = "Termin zuordnen";
+const NEW: &str = "Neuer Eintrag";
+const LINK: &str = "Eintrag zuordnen";
 const SHOW: &str = "Im Kalender zeigen";
 
 fn shooting() -> CalendarEntry {
@@ -57,7 +57,7 @@ fn after_linking_an_entry_by_keyboard_enter_opens_the_list_again_and_no_sheet() 
     assert_eq!(focused_name(&harness).as_deref(), Some(LINK));
     press(&mut harness, Key::Enter);
     assert!(
-        has_text(&harness, "Keine freien Termine an diesem Tag"),
+        has_text(&harness, "Keine freien Kalendereinträge an diesem Tag"),
         "the list is not open"
     );
     assert!(!harness.state_mut().dialogs_mut().is_open(), "a sheet opened");

@@ -1,12 +1,12 @@
-//! Putting one of the day's standalone entries into the booking, in the list under "Termin zuordnen".
+//! Putting one of the day's standalone entries into the booking, in the list under "Eintrag zuordnen".
 
 use super::*;
 use crate::store::{Failure, FailureKind};
 use crate::test_support::{customer_id, focused_name, press};
 use egui::Key;
 
-const LINK: &str = "Termin zuordnen";
-const NONE: &str = "Keine freien Termine an diesem Tag";
+const LINK: &str = "Eintrag zuordnen";
+const NONE: &str = "Keine freien Kalendereinträge an diesem Tag";
 
 /// `entry` for the customer `n`.
 fn for_customer(entry: CalendarEntry, n: u128) -> CalendarEntry {
@@ -102,7 +102,7 @@ fn a_click_on_an_entry_puts_it_into_the_booking_and_closes_the_list() {
 
 #[rstest]
 #[case::german("de", LINK, NONE)]
-#[case::english("en", "Link entry", "No unassigned entries on this day")]
+#[case::english("en", "Link entry", "No unassigned calendar entries on this day")]
 fn without_a_standalone_entry_the_list_says_so(#[case] locale: &str, #[case] link: &str, #[case] none: &str) {
     let (mut harness, worker) = page_at(locale, SIZE, hochzeit());
     answer(&mut harness, &worker, vec![day().remove(3)], vec![]);
@@ -132,7 +132,10 @@ fn while_the_days_entries_are_not_there_the_list_says_that_and_not_that_there_ar
     click(&mut harness, LINK);
 
     assert!(!has_text(&harness, NONE));
-    assert!(has_text(&harness, "Die Termine des Tages sind noch nicht geladen"));
+    assert!(has_text(
+        &harness,
+        "Die Kalendereinträge des Tages sind noch nicht geladen"
+    ));
 }
 
 #[test]
@@ -212,7 +215,7 @@ fn a_long_list_is_in_the_window_and_opens_at_its_top_however_it_was_left() {
                 1,
                 &time(n),
                 &time(n + 1),
-                &format!("Termin {n}"),
+                &format!("Kalendereintrag {n}"),
                 None,
             )
         })
@@ -220,7 +223,7 @@ fn a_long_list_is_in_the_window_and_opens_at_its_top_however_it_was_left() {
     let (mut harness, _worker) = showing(hochzeit(), many, vec![]);
     harness.set_size(vec2(800.0, 500.0));
     harness.run();
-    let first = "08:00–08:15 A: Termin 0";
+    let first = "08:00–08:15 A: Kalendereintrag 0";
     let window = harness.ctx.content_rect();
     click(&mut harness, LINK);
     let top = button(&harness, first);

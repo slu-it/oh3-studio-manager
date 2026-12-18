@@ -21,7 +21,7 @@ fn dark(harness: &Harness<'static, Fixture>) -> bool {
 
 /// The cell of `day` (German) with no entries.
 pub(super) fn empty_cell(day: &str) -> String {
-    format!("{day}, keine Termine")
+    format!("{day}, keine Einträge")
 }
 
 #[rstest]
@@ -62,7 +62,7 @@ fn a_weekday_header_row_sits_above_the_42_day_cells() {
     let harness = month().harness("de");
 
     let weekdays = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
-    let cells: Vec<_> = harness.query_all_by_label_contains("keine Termine").collect();
+    let cells: Vec<_> = harness.query_all_by_label_contains("keine Einträge").collect();
     assert_eq!(cells.len(), 42);
     let first = rect_of(&harness, Role::Button, &empty_cell("Montag, 30. November 2026"));
     let last = rect_of(&harness, Role::Button, &empty_cell("Sonntag, 10. Januar 2027"));
@@ -144,7 +144,7 @@ fn a_chip_shows_time_and_title_in_the_studio_colour_inside_its_cell() {
         ])
         .harness("de");
     let blue = fill(StudioColor::Blue, dark(&harness));
-    let cell = rect_of(&harness, Role::Button, "Montag, 14. Dezember 2026, 2 Termine");
+    let cell = rect_of(&harness, Role::Button, "Montag, 14. Dezember 2026, 2 Einträge");
 
     let chip = rect_of(&harness, Role::Button, "Shooting, 10:00–12:00, A, Event");
     let (text, color, _) = painted_one(&harness, "10:00 Shooting");
@@ -173,11 +173,11 @@ fn a_chip_without_a_title_shows_only_the_time() {
     painted_one(&harness, "10:00 Anna");
     harness.get_by_role_and_label(Role::Button, "Anna, 10:00–11:00, A");
     painted_one(&harness, "10:00");
-    harness.get_by_role_and_label(Role::Button, "Termin, 10:00–11:00, A");
+    harness.get_by_role_and_label(Role::Button, "Eintrag, 10:00–11:00, A");
 }
 
 #[rstest::rstest]
-#[case::german("de", "Termin, 10:00–12:00, A, Event")]
+#[case::german("de", "Eintrag, 10:00–12:00, A, Event")]
 #[case::english("en", "Entry, 10:00–12:00, A, Event")]
 fn an_untitled_chip_is_named_like_a_block_with_its_type_last(#[case] locale: &str, #[case] name: &str) {
     let harness = month()
@@ -198,7 +198,7 @@ fn an_entry_over_midnight_has_a_chip_on_each_day_it_touches() {
     harness.get_by_role_and_label(Role::Button, "Gala, 00:00–10:00, A");
     painted_one(&harness, "22:00 Gala");
     assert_eq!(painted(&harness, "00:00 Gala").len(), 2);
-    harness.get_by_role_and_label(Role::Button, "Dienstag, 15. Dezember 2026, 1 Termin");
+    harness.get_by_role_and_label(Role::Button, "Dienstag, 15. Dezember 2026, 1 Eintrag");
 }
 
 #[test]
@@ -302,7 +302,7 @@ fn a_crowded_cell_shows_the_chips_that_fit_then_a_plus_n_line_in_the_accent_colo
 ) {
     let harness = crowded().harness(locale);
     let cell = harness
-        .query_all_by_label_contains(if locale == "de" { "5 Termine" } else { "5 entries" })
+        .query_all_by_label_contains(if locale == "de" { "5 Einträge" } else { "5 entries" })
         .next()
         .unwrap()
         .rect();
@@ -345,7 +345,7 @@ fn chips_are_inset_by_the_padding_start_below_the_number_row_and_stack_with_a_ga
             entry(2, 1, TODAY, "12:00", "13:00", "Two", None),
         ])
         .harness("de");
-    let cell = rect_of(&harness, Role::Button, "Montag, 14. Dezember 2026, 2 Termine");
+    let cell = rect_of(&harness, Role::Button, "Montag, 14. Dezember 2026, 2 Einträge");
 
     let first = rect_of(&harness, Role::Button, "One, 10:00–11:00, A");
     let second = rect_of(&harness, Role::Button, "Two, 12:00–13:00, A");
@@ -370,7 +370,7 @@ fn chips_are_inset_by_the_padding_start_below_the_number_row_and_stack_with_a_ga
 #[test]
 fn the_plus_n_line_sits_on_the_line_after_the_last_chip_inset_by_the_padding() {
     let harness = crowded().harness("de");
-    let cell = rect_of(&harness, Role::Button, "Montag, 14. Dezember 2026, 5 Termine");
+    let cell = rect_of(&harness, Role::Button, "Montag, 14. Dezember 2026, 5 Einträge");
     let Fit { shown, more } = month::fit(5, cell.height());
 
     let line = rect_of(&harness, Role::Button, &format!("+{more} weitere"));
@@ -393,7 +393,7 @@ fn the_plus_n_line_sits_on_the_line_after_the_last_chip_inset_by_the_padding() {
 #[test]
 fn a_cell_too_short_for_any_chip_shows_the_plus_n_line_right_aligned_in_the_number_row() {
     let harness = crowded().weeks(6).harness_sized("de", vec2(SIZE.x, 300.0));
-    let cell = rect_of(&harness, Role::Button, "Montag, 14. Dezember 2026, 5 Termine");
+    let cell = rect_of(&harness, Role::Button, "Montag, 14. Dezember 2026, 5 Einträge");
     assert_eq!(month::capacity(cell.height()), 0, "{cell:?}");
 
     let line = rect_of(&harness, Role::Button, "+5 weitere");
@@ -415,7 +415,7 @@ fn a_cell_too_short_for_any_chip_shows_the_plus_n_line_right_aligned_in_the_numb
 fn the_plus_n_line_is_the_number_alone_in_a_cell_too_narrow_for_the_words(#[case] height: f32) {
     // At this width the words fit the line, but not beside its text inset.
     let harness = crowded().weeks(6).harness_sized("de", vec2(520.0, height));
-    let cell = rect_of(&harness, Role::Button, "Montag, 14. Dezember 2026, 5 Termine");
+    let cell = rect_of(&harness, Role::Button, "Montag, 14. Dezember 2026, 5 Einträge");
     let low = month::capacity(cell.height()) == 0;
     assert_eq!(low, height < 500.0, "{cell:?}");
     let Fit { more, .. } = month::fit(5, cell.height());

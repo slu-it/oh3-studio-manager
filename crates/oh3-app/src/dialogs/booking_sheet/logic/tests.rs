@@ -48,10 +48,10 @@ fn the_outcome_is_invalid_for_an_invalid_or_refused_draft_unchanged_for_an_uncha
 }
 
 #[rstest]
-#[case::german_one("de", 1, Some("Der Termin der Buchung zieht mit um."))]
-#[case::german_many("de", 3, Some("Die 3 Termine der Buchung ziehen mit um."))]
-#[case::english_one("en", 1, Some("The booking's entry moves along."))]
-#[case::english_many("en", 30, Some("The booking's 30 entries move along."))]
+#[case::german_one("de", 1, Some("Der Kalendereintrag der Buchung zieht mit um."))]
+#[case::german_many("de", 3, Some("Die 3 Kalendereinträge der Buchung ziehen mit um."))]
+#[case::english_one("en", 1, Some("The booking's calendar entry moves along."))]
+#[case::english_many("en", 30, Some("The booking's 30 calendar entries move along."))]
 #[case::none("de", 0, None)]
 fn the_hint_says_how_many_entries_move_along(
     #[case] locale: &str,

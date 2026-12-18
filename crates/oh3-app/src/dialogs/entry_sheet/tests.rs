@@ -129,12 +129,12 @@ pub(in crate::dialogs) fn has_text(harness: &Harness<'static, Fixture>, text: &s
     harness.query_by_label(text).is_some()
 }
 
-const LABELS_DE: [&str; 7] = ["Titel", "Studio", "Terminart", "Datum", "Beginn", "Ende", "Kunde"];
+const LABELS_DE: [&str; 7] = ["Titel", "Studio", "Eintragsart", "Datum", "Beginn", "Ende", "Kunde"];
 const LABELS_EN: [&str; 7] = ["Title", "Studio", "Entry type", "Date", "Start", "End", "Customer"];
 
 #[rstest]
-#[case::german("de", "Neuer Termin", LABELS_DE, "Notiz", "Ohne Terminart")]
-#[case::english("en", "New entry", LABELS_EN, "Note", "No entry type")]
+#[case::german("de", "Neuer Kalendereintrag", LABELS_DE, "Notiz", "Ohne Eintragsart")]
+#[case::english("en", "New calendar entry", LABELS_EN, "Note", "No entry type")]
 fn a_new_sheet_shows_its_title_and_its_fields_top_to_bottom_with_labels_above(
     #[case] locale: &str,
     #[case] title: &str,
@@ -214,9 +214,9 @@ fn editing_shows_every_field_of_the_entry_and_a_delete_button() {
         Vec::new(),
     );
 
-    harness.get_by_role_and_label(Role::Label, "Termin bearbeiten");
+    harness.get_by_role_and_label(Role::Label, "Kalendereintrag bearbeiten");
     assert_eq!(combo_value(&harness, "Studio"), "B");
-    assert_eq!(combo_value(&harness, "Terminart"), "Blockiert");
+    assert_eq!(combo_value(&harness, "Eintragsart"), "Blockiert");
     harness.get_by_role_and_label(Role::Button, "Datum, Montag, 14. Dezember 2026");
     assert_eq!(combo_value(&harness, "Beginn"), "09:15");
     assert_eq!(combo_value(&harness, "Ende"), "11:45");
@@ -254,21 +254,21 @@ fn picking_a_studio_and_a_type_changes_the_dropdowns_values() {
     let mut harness = new_sheet("de", new_draft());
 
     pick(&mut harness, "Studio", "B");
-    pick(&mut harness, "Terminart", "Event");
+    pick(&mut harness, "Eintragsart", "Event");
 
     assert_eq!(combo_value(&harness, "Studio"), "B");
-    assert_eq!(combo_value(&harness, "Terminart"), "Event");
-    pick(&mut harness, "Terminart", "Ohne Terminart");
-    assert_eq!(combo_value(&harness, "Terminart"), "Ohne Terminart");
+    assert_eq!(combo_value(&harness, "Eintragsart"), "Event");
+    pick(&mut harness, "Eintragsart", "Ohne Eintragsart");
+    assert_eq!(combo_value(&harness, "Eintragsart"), "Ohne Eintragsart");
 }
 
 #[test]
 fn the_type_dropdown_lists_no_type_then_the_types_in_order() {
     let mut harness = new_sheet("de", new_draft());
 
-    point_at(&mut harness, Role::ComboBox, "Terminart");
+    point_at(&mut harness, Role::ComboBox, "Eintragsart");
 
-    let tops: Vec<f32> = ["Ohne Terminart", "Event", "Blockiert"]
+    let tops: Vec<f32> = ["Ohne Eintragsart", "Event", "Blockiert"]
         .map(|name| harness.get_by_role_and_label(Role::Button, name).rect().top())
         .into();
     assert!(tops.windows(2).all(|pair| pair[0] < pair[1]), "{tops:?}");

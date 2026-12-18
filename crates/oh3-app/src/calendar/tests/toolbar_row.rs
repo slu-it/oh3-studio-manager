@@ -12,7 +12,7 @@ pub(super) const TOOLBAR: [&str; 9] = [
     "Monat",
     "Verkleinern",
     "Vergrößern",
-    "Neuer Termin",
+    "Neuer Eintrag",
 ];
 
 /// The toolbar's buttons in English, in their order.

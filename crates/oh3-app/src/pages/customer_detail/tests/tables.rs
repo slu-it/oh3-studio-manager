@@ -109,8 +109,8 @@ pub(super) fn selected(harness: &Harness<'static, OH3App>, label: &str) -> Optio
 }
 
 #[rstest]
-#[case::german("de", "Buchungen (3)", "Termine (2)")]
-#[case::english("en", "Bookings (3)", "Entries (2)")]
+#[case::german("de", "Buchungen (3)", "Kalendereinträge (2)")]
+#[case::english("en", "Bookings (3)", "Calendar entries (2)")]
 fn the_segments_count_the_customers_bookings_and_entries_and_bookings_come_first(
     #[case] locale: &str,
     #[case] bookings: &str,
@@ -140,8 +140,8 @@ fn the_bookings_table_lists_this_customers_bookings_newest_day_first() {
         names,
         [
             "Bestätigt, Nicht bezahlt, Fr., 18.12.2026, Hochzeit, 4, A 10:00–12:00",
-            "Angefragt, Nicht bezahlt, Mi., 2.12.2026, Porträts, Noch keine Termine",
-            "Bestätigt, Nicht bezahlt, So., 10.1.2027, Neujahr, Noch keine Termine",
+            "Angefragt, Nicht bezahlt, Mi., 2.12.2026, Porträts, Noch keine Kalendereinträge",
+            "Bestätigt, Nicht bezahlt, So., 10.1.2027, Neujahr, Noch keine Kalendereinträge",
         ]
     );
     let order = |label: &str| harness.get_by_label_contains(label).rect().top();
@@ -159,7 +159,7 @@ fn a_cancelled_booking_of_the_customer_is_in_their_bookings_table_too() {
 
     assert_eq!(
         rows(&harness, "Porträts"),
-        ["Storniert, Nicht bezahlt, Mi., 2.12.2026, Porträts, Noch keine Termine"]
+        ["Storniert, Nicht bezahlt, Mi., 2.12.2026, Porträts, Noch keine Kalendereinträge"]
     );
 }
 
@@ -167,7 +167,7 @@ fn a_cancelled_booking_of_the_customer_is_in_their_bookings_table_too() {
 fn the_bookings_table_has_the_bookings_pages_columns_without_the_customer() {
     let (harness, _worker) = showing("de", SIZE);
 
-    for title in ["Status", "Bezahlt", "Datum", "Titel", "Personen", "Termine"] {
+    for title in ["Status", "Bezahlt", "Datum", "Titel", "Personen", "Kalendereinträge"] {
         assert!(has_title(&harness, Role::Button, title), "{title}");
     }
     assert!(!has_title(&harness, Role::Button, "Kunde"));
@@ -220,9 +220,9 @@ fn a_customer_without_bookings_says_so_and_the_segment_says_0() {
 fn the_entries_table_lists_the_standalone_entries_newest_first_without_pencil_and_trash() {
     let (mut harness, _worker) = showing("de", SIZE);
 
-    click(&mut harness, "Termine (2)");
+    click(&mut harness, "Kalendereinträge (2)");
 
-    assert_eq!(selected(&harness, "Termine (2)"), Some(Toggled::True));
+    assert_eq!(selected(&harness, "Kalendereinträge (2)"), Some(Toggled::True));
     assert_eq!(
         rows(&harness, "2026"),
         [
@@ -230,7 +230,7 @@ fn the_entries_table_lists_the_standalone_entries_newest_first_without_pencil_an
             "Di., 1.12.2026 14:00–15:00, B, Beratung",
         ]
     );
-    for title in ["Datum & Uhrzeit", "Studio", "Terminart", "Titel"] {
+    for title in ["Datum & Uhrzeit", "Studio", "Eintragsart", "Titel"] {
         assert!(painted(&harness, title), "{title}");
     }
     assert!(harness.query_all_by_label_contains("bearbeiten").next().is_none());
@@ -244,13 +244,13 @@ fn the_entries_table_lists_the_standalone_entries_newest_first_without_pencil_an
 #[test]
 fn a_click_on_an_entry_opens_the_overviews_day_with_its_sheet() {
     let (mut harness, _worker) = showing("de", SIZE);
-    click(&mut harness, "Termine (2)");
+    click(&mut harness, "Kalendereinträge (2)");
 
     harness.get_by_label_contains("Probe").click();
     harness.run();
 
     assert_eq!(heading(&harness), "Übersicht");
-    assert!(has_text(&harness, "Termin bearbeiten"));
+    assert!(has_text(&harness, "Kalendereintrag bearbeiten"));
     let title = harness.get_by_role_and_label(Role::TextInput, "Titel").value();
     assert_eq!(title.as_deref(), Some("Probe"));
     let calendar = harness.state().calendar();
@@ -274,7 +274,7 @@ fn a_click_on_an_entry_shows_its_studio_in_the_overview_again_and_no_other(
     harness.run();
     worker.emit(StoreEvent::CustomerEntries(customer_id(1), entries()));
     harness.run();
-    click(&mut harness, "Termine (2)");
+    click(&mut harness, "Kalendereinträge (2)");
 
     harness.get_by_label_contains("Probe").click();
     harness.run();
@@ -289,10 +289,10 @@ fn a_customer_without_entries_says_so() {
     worker.emit(StoreEvent::CustomerEntries(customer_id(2), vec![]));
     harness.run();
 
-    assert_eq!(selected(&harness, "Termine (0)"), Some(Toggled::False));
-    click(&mut harness, "Termine (0)");
+    assert_eq!(selected(&harness, "Kalendereinträge (0)"), Some(Toggled::False));
+    click(&mut harness, "Kalendereinträge (0)");
 
-    harness.get_by_label("Noch keine Termine");
+    harness.get_by_label("Noch keine Kalendereinträge");
 }
 
 #[rstest]
@@ -305,12 +305,12 @@ fn while_the_entries_are_not_known_the_segment_has_no_number_and_the_table_says_
         harness.run();
     }
 
-    segment(&harness, "Termine").click();
+    segment(&harness, "Kalendereinträge").click();
     harness.run();
 
-    harness.get_by_label("Die Termine sind noch nicht geladen");
+    harness.get_by_label("Die Kalendereinträge sind noch nicht geladen");
     assert!(
-        harness.query_by_label("Noch keine Termine").is_none(),
+        harness.query_by_label("Noch keine Kalendereinträge").is_none(),
         "none is not said before the answer"
     );
     assert!(harness.query_by_label_contains("Probe").is_none());
@@ -324,13 +324,13 @@ fn the_entries_of_the_customer_shown_before_are_not_the_next_ones() {
     // changed after the page is drawn.
     harness.state_mut().go(Page::Customer(customer_id(2)));
     harness.step();
-    segment(&harness, "Termine");
+    segment(&harness, "Kalendereinträge");
     harness.run();
     worker.commands();
 
-    segment(&harness, "Termine").click();
+    segment(&harness, "Kalendereinträge").click();
     harness.run();
-    harness.get_by_label("Die Termine sind noch nicht geladen");
+    harness.get_by_label("Die Kalendereinträge sind noch nicht geladen");
     assert!(harness.query_by_label_contains("Probe").is_none());
 }
 
@@ -349,7 +349,14 @@ fn showing_with_a_booking_entry_titled(locale: &str, title: &str) -> (Harness<'s
     all.push(booked);
     worker.emit(StoreEvent::CustomerEntries(customer_id(1), all));
     harness.run();
-    click(&mut harness, if locale == "de" { "Termine (3)" } else { "Entries (3)" });
+    click(
+        &mut harness,
+        if locale == "de" {
+            "Kalendereinträge (3)"
+        } else {
+            "Calendar entries (3)"
+        },
+    );
     (harness, worker)
 }
 
@@ -390,7 +397,7 @@ fn a_click_on_a_booking_entry_opens_the_overviews_day_with_its_sheet() {
     harness.run();
 
     assert_eq!(heading(&harness), "Übersicht");
-    assert!(has_text(&harness, "Termin bearbeiten"));
+    assert!(has_text(&harness, "Kalendereintrag bearbeiten"));
     let calendar = harness.state().calendar();
     assert_eq!(
         (calendar.date(), calendar.mode()),
@@ -424,5 +431,5 @@ fn a_booking_cancelled_before_the_next_entries_arrive_takes_its_entry_out_of_the
             "Di., 1.12.2026 14:00–15:00, B, Beratung",
         ]
     );
-    assert_eq!(selected(&harness, "Termine (2)"), Some(Toggled::True));
+    assert_eq!(selected(&harness, "Kalendereinträge (2)"), Some(Toggled::True));
 }

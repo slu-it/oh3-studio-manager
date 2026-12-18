@@ -335,7 +335,7 @@ fn a_partner_not_among_the_entries_is_left_out_and_one_without_a_text_is_an_entr
 
     assert_eq!(
         hover("de", &conflicts, &entries),
-        ["Überschneidung mit „Termin“ (B, 10:00–11:00)"]
+        ["Überschneidung mit „Eintrag“ (B, 10:00–11:00)"]
     );
 }
 

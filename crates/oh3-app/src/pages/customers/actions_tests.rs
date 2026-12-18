@@ -84,7 +84,7 @@ fn the_trash_opens_the_delete_dialog_of_that_customer() {
 
     assert!(has_text(
         &harness,
-        "„Cleo Claus“ wird aus der Kundenliste entfernt. Bisherige Buchungen und Termine behalten den Namen."
+        "„Cleo Claus“ wird aus der Kundenliste entfernt. Bisherige Buchungen und Kalendereinträge behalten den Namen."
     ));
 }
 

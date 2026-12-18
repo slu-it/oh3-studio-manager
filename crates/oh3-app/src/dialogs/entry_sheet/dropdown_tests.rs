@@ -35,16 +35,16 @@ fn the_studio_list_marks_the_studio_of_the_draft() {
 
 #[test]
 fn the_type_list_marks_the_type_of_the_draft_or_none() {
-    let all = ["Ohne Terminart", "Event", "Blockiert"];
+    let all = ["Ohne Eintragsart", "Event", "Blockiert"];
     let mut with_type = new_draft();
     with_type.kind = Some(type_id(1));
     let mut harness = new_sheet("de", with_type);
-    point_at(&mut harness, Role::ComboBox, "Terminart");
+    point_at(&mut harness, Role::ComboBox, "Eintragsart");
     assert_eq!(marked(&harness, &all), ["Event"]);
 
     let mut harness = new_sheet("de", new_draft());
-    point_at(&mut harness, Role::ComboBox, "Terminart");
-    assert_eq!(marked(&harness, &all), ["Ohne Terminart"]);
+    point_at(&mut harness, Role::ComboBox, "Eintragsart");
+    assert_eq!(marked(&harness, &all), ["Ohne Eintragsart"]);
 }
 
 #[test]

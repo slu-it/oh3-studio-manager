@@ -104,12 +104,12 @@ mod tests {
     #[case::german(
         "de",
         1,
-        "Anna Weber ist gelöscht. Neue oder künftige Termine sind für diesen Kunden nicht möglich."
+        "Anna Weber ist gelöscht. Neue oder künftige Kalendereinträge sind für diesen Kunden nicht möglich."
     )]
     #[case::english(
         "en",
         1,
-        "Anna Weber has been deleted. New or upcoming entries are not possible for this customer."
+        "Anna Weber has been deleted. New or upcoming calendar entries are not possible for this customer."
     )]
     // Their list could not be read: the technical text is all there is.
     #[case::a_customer_the_app_does_not_know(

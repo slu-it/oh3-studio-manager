@@ -474,7 +474,7 @@ fn a_cancelled_bookings_entries_are_in_no_calendar(
     harness.get_by_role_and_label(Role::Button, "Other, 14:00–15:00, A");
     assert_eq!(harness.query_all_by_label_contains("Shooting").count(), 0);
     if mode == CalendarMode::Month {
-        harness.get_by_role_and_label(Role::Button, "Montag, 14. Dezember 2026, 1 Termin");
+        harness.get_by_role_and_label(Role::Button, "Montag, 14. Dezember 2026, 1 Eintrag");
     }
 }
 

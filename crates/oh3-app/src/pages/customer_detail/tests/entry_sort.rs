@@ -7,7 +7,14 @@ use rstest::rstest;
 /// Anna's page on the Entries segment, in `locale`: "Probe" on 17 December and "Beratung" on 1 December.
 fn entries_page(locale: &str, size: egui::Vec2) -> (Harness<'static, OH3App>, FakeWorker) {
     let (mut harness, worker) = showing(locale, size);
-    click(&mut harness, if locale == "de" { "Termine (2)" } else { "Entries (2)" });
+    click(
+        &mut harness,
+        if locale == "de" {
+            "Kalendereinträge (2)"
+        } else {
+            "Calendar entries (2)"
+        },
+    );
     (harness, worker)
 }
 
@@ -51,7 +58,7 @@ fn the_sort_of_the_entries_survives_a_visit_to_the_bookings_and_each_segment_kee
 
     click(&mut harness, "Buchungen (3)");
     assert!(has_title(&harness, Role::Button, "Datum, absteigend sortiert"));
-    click(&mut harness, "Termine (2)");
+    click(&mut harness, "Kalendereinträge (2)");
 
     assert_eq!(order(&harness), ["Beratung", "Probe"]);
 }
@@ -75,7 +82,7 @@ fn a_new_visit_starts_newest_first(#[case] another_customer: bool) {
     harness.run();
     worker.emit(StoreEvent::CustomerEntries(customer_id(1), super::tables::entries()));
     harness.run();
-    click(&mut harness, "Termine (2)");
+    click(&mut harness, "Kalendereinträge (2)");
 
     assert_eq!(order(&harness), ["Probe", "Beratung"]);
 }
@@ -85,7 +92,7 @@ fn a_new_visit_starts_newest_first(#[case] another_customer: bool) {
 fn in_a_narrow_window_the_combined_column_stays_when_the_columns_of_a_higher_rank_go() {
     let (harness, _worker) = entries_page("de", SMALL);
 
-    for gone in ["Studio", "Terminart"] {
+    for gone in ["Studio", "Eintragsart"] {
         assert!(!has_title(&harness, Role::Button, gone), "{gone}");
     }
     assert!(has_title(&harness, Role::Button, "Datum & Uhrzeit"));
@@ -96,7 +103,7 @@ fn in_a_narrow_window_the_combined_column_stays_when_the_columns_of_a_higher_ran
 fn every_column_title_is_a_button() {
     let (harness, _worker) = entries_page("de", SIZE);
 
-    for title in ["Status", "Datum & Uhrzeit", "Studio", "Terminart", "Titel"] {
+    for title in ["Status", "Datum & Uhrzeit", "Studio", "Eintragsart", "Titel"] {
         assert!(has_title(&harness, Role::Button, title), "{title}");
     }
 }

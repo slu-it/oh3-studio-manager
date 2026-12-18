@@ -14,8 +14,8 @@ use oh3_core::TypePattern;
 
 const BOX: &str = "Bindet eine Person aus dem Team";
 const ICON: &str = "Hinweis zur Person aus dem Team";
-const INFO: &str = "Termine dieser Art brauchen die ganze Zeit eine Person aus dem Team und danach 15 Minuten Pause. \
-Kalender und Termin-Dialog warnen, wenn dafür nicht genug Personen im Dienst sind (Einstellungen › Planung).";
+const INFO: &str = "Kalendereinträge dieser Art brauchen die ganze Zeit eine Person aus dem Team und danach 15 Minuten Pause. \
+Kalender und Eintragsdialog warnen, wenn dafür nicht genug Personen im Dienst sind (Einstellungen › Planung).";
 
 fn ticked(harness: &Harness<'static, Fixture>) -> bool {
     harness
@@ -114,7 +114,7 @@ fn enter_with_the_checkbox_or_the_icon_focused_does_not_save(#[case] role: Role,
     press(&mut harness, egui::Key::Enter);
 
     assert_eq!(harness.state().sent, Vec::new());
-    assert!(is_open(&harness, "Neue Terminart"), "closed");
+    assert!(is_open(&harness, "Neue Eintragsart"), "closed");
 }
 
 #[test]
@@ -171,12 +171,12 @@ fn escape_closes_the_icons_popup_first_and_then_the_sheet() {
     hold_frame(&mut harness, egui::Key::Escape);
     harness.run_steps(5);
     assert!(!egui::Popup::is_any_open(&harness.ctx), "popup still open");
-    assert!(is_open(&harness, "Neue Terminart"), "sheet closed with the popup");
+    assert!(is_open(&harness, "Neue Eintragsart"), "sheet closed with the popup");
 
     harness.key_up(egui::Key::Escape);
     harness.run();
     press(&mut harness, egui::Key::Escape);
-    assert!(!is_open(&harness, "Neue Terminart"), "sheet still open");
+    assert!(!is_open(&harness, "Neue Eintragsart"), "sheet still open");
 }
 
 #[test]
@@ -202,7 +202,7 @@ fn the_checkbox_and_its_info_speak_english() {
         .click();
     harness.run_steps(10);
     harness.get_by_label(
-        "Entries of this type need a team member the whole time, then a 15-minute break. The calendar and the entry \
+        "Calendar entries of this type need a team member the whole time, then a 15-minute break. The calendar and the entry \
 sheet warn when there are not enough people working for that (Configuration › Planning).",
     );
 }

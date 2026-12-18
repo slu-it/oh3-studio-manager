@@ -203,7 +203,7 @@ fn the_paid_column_follows_the_status_and_is_as_wide_as_its_title_with_the_paddi
 #[test]
 fn a_paid_bookings_cell_is_the_euro_icon_alone_and_its_name_is_in_the_rows_name_and_on_hover() {
     let (mut harness, _worker) = page_at("de", DESKTOP, paid_and_unpaid());
-    let name = "Bestätigt, Bezahlt, Mi., 16.12.2026, Anna Weber, Hochzeit, Noch keine Termine";
+    let name = "Bestätigt, Bezahlt, Mi., 16.12.2026, Anna Weber, Hochzeit, Noch keine Kalendereinträge";
 
     assert_eq!(
         painted(&harness, CURRENCY_EUR).len(),
@@ -227,7 +227,7 @@ fn a_paid_bookings_cell_is_the_euro_icon_alone_and_its_name_is_in_the_rows_name_
 #[test]
 fn an_unpaid_bookings_cell_shows_no_icon_but_says_unpaid_in_the_rows_name_and_on_hover() {
     let (mut harness, _worker) = page_at("de", DESKTOP, paid_and_unpaid());
-    let name = "Angefragt, Nicht bezahlt, So., 20.12.2026, Bert Braun, Taufe, Noch keine Termine";
+    let name = "Angefragt, Nicht bezahlt, So., 20.12.2026, Bert Braun, Taufe, Noch keine Kalendereinträge";
 
     let row = harness.get_by_role_and_label(Role::Button, name).rect();
     let title = harness.get_by_role_and_label(Role::Button, "Bezahlt").rect();
@@ -250,11 +250,11 @@ fn the_paid_column_is_named_in_english_too() {
     harness.get_by_role_and_label(Role::Button, "Paid");
     harness.get_by_role_and_label(
         Role::Button,
-        "Confirmed, Paid, Wed 16 Dec 2026, Anna Weber, Hochzeit, No entries yet",
+        "Confirmed, Paid, Wed 16 Dec 2026, Anna Weber, Hochzeit, No calendar entries yet",
     );
     harness.get_by_role_and_label(
         Role::Button,
-        "Requested, Unpaid, Sun 20 Dec 2026, Bert Braun, Taufe, No entries yet",
+        "Requested, Unpaid, Sun 20 Dec 2026, Bert Braun, Taufe, No calendar entries yet",
     );
 }
 
@@ -281,8 +281,8 @@ fn a_cancelled_bookings_paid_cell_is_weak() {
 #[test]
 fn a_click_on_the_paid_title_sorts_by_it_unpaid_first() {
     let (mut harness, _worker) = page_at("de", DESKTOP, paid_and_unpaid());
-    let paid = "Bestätigt, Bezahlt, Mi., 16.12.2026, Anna Weber, Hochzeit, Noch keine Termine";
-    let unpaid = "Angefragt, Nicht bezahlt, So., 20.12.2026, Bert Braun, Taufe, Noch keine Termine";
+    let paid = "Bestätigt, Bezahlt, Mi., 16.12.2026, Anna Weber, Hochzeit, Noch keine Kalendereinträge";
+    let unpaid = "Angefragt, Nicht bezahlt, So., 20.12.2026, Bert Braun, Taufe, Noch keine Kalendereinträge";
     assert_eq!(shown(&harness, &[paid, unpaid]), [paid, unpaid], "by date");
 
     click(&mut harness, "Bezahlt");

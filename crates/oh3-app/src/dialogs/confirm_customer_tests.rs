@@ -13,9 +13,9 @@ use rstest::rstest;
 
 const TITLE: &str = "Kunde löschen?";
 const TEXT: &str =
-    "„Anna Weber“ wird aus der Kundenliste entfernt. Bisherige Buchungen und Termine behalten den Namen.";
+    "„Anna Weber“ wird aus der Kundenliste entfernt. Bisherige Buchungen und Kalendereinträge behalten den Namen.";
 const BLOCKED_TITLE: &str = "Kunde kann nicht gelöscht werden";
-const CHECK_FAILED: &str = "Es konnte nicht geprüft werden, ob der Kunde noch Buchungen oder Termine hat.";
+const CHECK_FAILED: &str = "Es konnte nicht geprüft werden, ob der Kunde noch Buchungen oder Kalendereinträge hat.";
 
 fn anna() -> Customer {
     customer(7, "Anna Weber", "", "")
@@ -143,12 +143,17 @@ fn cancel_and_escape_close_the_dialog_without_a_command() {
 
 #[rstest]
 #[case::de_one_booking("de", 1, 0, "„Anna Weber“ hat ab heute noch 1 Buchung.")]
-#[case::de_entries("de", 0, 2, "„Anna Weber“ hat ab heute noch 2 Termine.")]
-#[case::de_both("de", 2, 1, "„Anna Weber“ hat ab heute noch 2 Buchungen und 1 Termin.")]
-#[case::de_one_each("de", 1, 1, "„Anna Weber“ hat ab heute noch 1 Buchung und 1 Termin.")]
+#[case::de_entries("de", 0, 2, "„Anna Weber“ hat ab heute noch 2 Kalendereinträge.")]
+#[case::de_both("de", 2, 1, "„Anna Weber“ hat ab heute noch 2 Buchungen und 1 Kalendereintrag.")]
+#[case::de_one_each("de", 1, 1, "„Anna Weber“ hat ab heute noch 1 Buchung und 1 Kalendereintrag.")]
 #[case::en_one_booking("en", 1, 0, "\"Anna Weber\" still has 1 booking from today on.")]
-#[case::en_entries("en", 0, 2, "\"Anna Weber\" still has 2 entries from today on.")]
-#[case::en_both("en", 2, 1, "\"Anna Weber\" still has 2 bookings and 1 entry from today on.")]
+#[case::en_entries("en", 0, 2, "\"Anna Weber\" still has 2 calendar entries from today on.")]
+#[case::en_both(
+    "en",
+    2,
+    1,
+    "\"Anna Weber\" still has 2 bookings and 1 calendar entry from today on."
+)]
 fn a_customer_with_upcoming_items_cannot_be_deleted_and_the_dialog_says_what_blocks(
     #[case] locale: &str,
     #[case] bookings: u64,
@@ -237,7 +242,7 @@ fn a_failed_check_is_in_english() {
 
     assert!(has(
         &harness,
-        "Could not check whether the customer still has bookings or entries."
+        "Could not check whether the customer still has bookings or calendar entries."
     ));
 }
 

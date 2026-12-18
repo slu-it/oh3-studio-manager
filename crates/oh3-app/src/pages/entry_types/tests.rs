@@ -23,7 +23,7 @@ fn tab_with(types: Vec<EntryType>) -> (AppHarness, FakeWorker) {
     worker.emit(StoreEvent::EntryTypes(types));
     harness.run();
     click(&mut harness, "Einstellungen aufklappen");
-    click(&mut harness, "Terminarten");
+    click(&mut harness, "Eintragsarten");
     // The Overview's calendar asked for its week's entries; tests count only the commands they cause.
     worker.commands();
     (harness, worker)
@@ -62,7 +62,7 @@ fn the_rows_follow_the_confirmed_order() {
     ]);
 
     assert!(row_y(&harness, "Shooting") < row_y(&harness, "Ärger"));
-    let add = content_button(&harness, "Terminart hinzufügen").rect();
+    let add = content_button(&harness, "Eintragsart hinzufügen").rect();
     assert!(row_y(&harness, "Ärger") < add.center().y, "add row last");
 }
 
@@ -183,7 +183,7 @@ fn every_row_has_a_28_by_18_grey_swatch_with_corner_3_before_its_label_and_the_a
     };
     // The label starts 8 points after the swatch, and so does the add row's text.
     assert_eq!(texts("Ärger"), swatches[0].0.right() + 8.0);
-    assert_eq!(texts("Umbau"), texts("Terminart hinzufügen"));
+    assert_eq!(texts("Umbau"), texts("Eintragsart hinzufügen"));
     assert_eq!(texts("Shooting"), texts("Ärger"));
 }
 
@@ -233,8 +233,8 @@ fn the_dragged_rows_swatch_is_dimmed() {
 fn the_empty_tab_has_a_hint_and_the_add_row() {
     let (harness, _worker) = tab_with(Vec::new());
 
-    assert!(painted(&harness, "Noch keine Terminarten"));
-    content_button(&harness, "Terminart hinzufügen");
+    assert!(painted(&harness, "Noch keine Eintragsarten"));
+    content_button(&harness, "Eintragsart hinzufügen");
 }
 
 #[test]
@@ -261,8 +261,8 @@ fn clicking_a_rows_name_does_nothing() {
     harness.run();
 
     assert_eq!(worker.commands(), Vec::new());
-    assert!(harness.query_by_label("Neue Terminart").is_none());
-    assert!(harness.query_by_label("Terminart bearbeiten").is_none());
+    assert!(harness.query_by_label("Neue Eintragsart").is_none());
+    assert!(harness.query_by_label("Eintragsart bearbeiten").is_none());
     assert!(content_buttons(&harness, "Ärger").is_empty(), "the name is no button");
 }
 
@@ -270,9 +270,9 @@ fn clicking_a_rows_name_does_nothing() {
 fn the_add_row_opens_the_new_sheet() {
     let (mut harness, _worker) = tab();
 
-    click_content(&mut harness, "Terminart hinzufügen");
+    click_content(&mut harness, "Eintragsart hinzufügen");
 
-    harness.get_by_label("Neue Terminart");
+    harness.get_by_label("Neue Eintragsart");
 }
 
 #[test]
@@ -281,7 +281,7 @@ fn the_pencil_opens_the_edit_sheet_with_the_types_name_and_pattern() {
 
     click_content(&mut harness, "Shooting bearbeiten");
 
-    harness.get_by_label("Terminart bearbeiten");
+    harness.get_by_label("Eintragsart bearbeiten");
     assert_eq!(
         harness.get_by_role(Role::TextInput).value().as_deref(),
         Some("Shooting")
@@ -300,7 +300,7 @@ fn the_trash_asks_to_delete_the_type_and_sends_one_count_request() {
     click_content(&mut harness, "Shooting löschen");
     harness.run();
 
-    harness.get_by_label("Terminart löschen?");
+    harness.get_by_label("Eintragsart löschen?");
     harness.get_by_label("„Shooting“ wird endgültig gelöscht.");
     assert_eq!(
         worker.commands(),
@@ -309,13 +309,13 @@ fn the_trash_asks_to_delete_the_type_and_sends_one_count_request() {
 }
 
 #[rstest]
-#[case::none(0, "Kein Termin nutzt diese Terminart.")]
-#[case::one(1, "1 Termin verliert seine Terminart.")]
-#[case::many(7, "7 Termine verlieren ihre Terminart.")]
+#[case::none(0, "Kein Kalendereintrag nutzt diese Eintragsart.")]
+#[case::one(1, "1 Kalendereintrag verliert seine Eintragsart.")]
+#[case::many(7, "7 Kalendereinträge verlieren ihre Eintragsart.")]
 fn the_dialog_shows_the_count_once_it_arrives(#[case] n: u64, #[case] line: &str) {
     let (mut harness, worker) = tab();
     click_content(&mut harness, "Shooting löschen");
-    for text in ["Kein Termin nutzt", "verliert seine", "verlieren ihre"] {
+    for text in ["Kein Kalendereintrag nutzt", "verliert seine", "verlieren ihre"] {
         assert!(
             harness.query_by_label_contains(text).is_none(),
             "{text} before the count"

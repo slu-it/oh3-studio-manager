@@ -84,7 +84,7 @@ fn the_bin_asks_which_booking_with_its_entries_and_confirming_archives_it() {
     );
 
     harness.get_by_label("Die Buchung von Anna Weber am Mittwoch, 16. Dezember 2026 wird gelöscht.");
-    harness.get_by_label("2 Termine verschwinden aus dem Kalender.");
+    harness.get_by_label("2 Einträge verschwinden aus dem Kalender.");
     assert!(worker.commands().is_empty(), "deleted without asking");
     harness
         .get_all_by_role_and_label(Role::Button, "Löschen")

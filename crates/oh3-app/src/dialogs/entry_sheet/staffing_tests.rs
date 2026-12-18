@@ -312,7 +312,7 @@ fn an_entry_without_a_title_is_named_entry() {
 
     assert_eq!(
         world.lines(None, &draft_of(Some(1)), None),
-        ["Überschneidung: 12:30–13:30 Termin, A"]
+        ["Überschneidung: 12:30–13:30 Eintrag, A"]
     );
 }
 

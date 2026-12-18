@@ -197,7 +197,7 @@ fn a_flick_onto_the_scroll_bar_selects_and_does_not_go_on_scrolling() {
 #[test]
 fn a_drag_in_a_sheet_over_the_grid_stays_the_sheet_s() {
     let (mut harness, _worker) = super::drag_entry::app_showing(Vec::new());
-    click(&mut harness, "Neuer Termin");
+    click(&mut harness, "Neuer Eintrag");
     let title = |harness: &Harness<'static, crate::app::OH3App>| {
         let node = harness.get_by_role_and_label(Role::TextInput, "Titel");
         (node.rect(), node.value().unwrap_or_default())

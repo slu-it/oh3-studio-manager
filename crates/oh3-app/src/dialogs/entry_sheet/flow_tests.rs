@@ -187,7 +187,7 @@ fn deleting_asks_first_naming_the_entry_and_its_day(#[case] stored: CalendarEntr
 
     click_button(&mut harness, "Löschen");
 
-    harness.get_by_role_and_label(Role::Label, "Termin löschen?");
+    harness.get_by_role_and_label(Role::Label, "Kalendereintrag löschen?");
     harness.get_by_label(&format!(
         "{label} am Montag, 14. Dezember 2026 wird endgültig gelöscht."
     ));
@@ -207,7 +207,7 @@ fn the_delete_dialog_is_english_in_english() {
 
     click_button(&mut harness, "Delete");
 
-    harness.get_by_role_and_label(Role::Label, "Delete entry?");
+    harness.get_by_role_and_label(Role::Label, "Delete calendar entry?");
     harness.get_by_label("\"Shooting\" on Monday 14 December 2026 will be deleted permanently.");
 }
 
@@ -244,7 +244,10 @@ fn cancelling_the_delete_keeps_the_sheet_open_with_its_text_and_sends_nothing() 
     harness.run();
 
     assert_eq!(sent(&harness), []);
-    assert!(harness.query_by_label("Termin löschen?").is_none(), "dialog still open");
+    assert!(
+        harness.query_by_label("Kalendereintrag löschen?").is_none(),
+        "dialog still open"
+    );
     assert_eq!(text_field(&harness, "Titel").value().as_deref(), Some("Shooting neu"));
 }
 
@@ -253,12 +256,15 @@ fn escape_closes_only_the_delete_dialog_and_leaves_the_sheet() {
     let stored = titled(7, 1, "Shooting");
     let mut harness = edit_sheet(&stored, Vec::new());
     click_button(&mut harness, "Löschen");
-    harness.get_by_label("Termin löschen?");
+    harness.get_by_label("Kalendereintrag löschen?");
 
     press(&mut harness, egui::Key::Escape);
 
-    assert!(harness.query_by_label("Termin löschen?").is_none(), "dialog still open");
-    harness.get_by_role_and_label(Role::Label, "Termin bearbeiten");
+    assert!(
+        harness.query_by_label("Kalendereintrag löschen?").is_none(),
+        "dialog still open"
+    );
+    harness.get_by_role_and_label(Role::Label, "Kalendereintrag bearbeiten");
     assert_eq!(sent(&harness), []);
 }
 

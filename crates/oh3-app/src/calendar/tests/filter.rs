@@ -169,12 +169,12 @@ fn a_hidden_studios_entries_vanish_in_the_month() {
             entry(2, 2, TODAY, "10:00", "12:00", "Of B", None),
         ])
         .harness("de");
-    harness.get_by_role_and_label(Role::Button, "Montag, 14. Dezember 2026, 2 Termine");
+    harness.get_by_role_and_label(Role::Button, "Montag, 14. Dezember 2026, 2 Einträge");
 
     toggle(&mut harness, "A");
 
     assert!(harness.query_by_label_contains("Of A").is_none());
-    harness.get_by_role_and_label(Role::Button, "Montag, 14. Dezember 2026, 1 Termin");
+    harness.get_by_role_and_label(Role::Button, "Montag, 14. Dezember 2026, 1 Eintrag");
 }
 
 #[rstest::rstest]

@@ -31,12 +31,13 @@ pub(super) fn noon() -> Timestamp {
 
 pub(super) const HOCHZEIT: &str =
     "Bestätigt, Nicht bezahlt, Mi., 16.12.2026, Anna Weber, Hochzeit, 4, Studio 1 10:00–12:00, Studio 2 14:00–15:00";
-pub(super) const ANGEFRAGT: &str = "Angefragt, Nicht bezahlt, So., 20.12.2026, Bert Braun, Noch keine Termine";
+pub(super) const ANGEFRAGT: &str = "Angefragt, Nicht bezahlt, So., 20.12.2026, Bert Braun, Noch keine Kalendereinträge";
 pub(super) const WEIHNACHT: &str =
     "Nachbearbeitung, Nicht bezahlt, Do., 24.12.2026, Bert Braun, Weihnacht, 12, Studio 1 09:00–10:00";
 pub(super) const PORTRAETS: &str =
-    "Abgeschlossen, Nicht bezahlt, Do., 10.12.2026, Anna Weber, Porträts, 2, Noch keine Termine";
-pub(super) const ALT: &str = "Storniert, Nicht bezahlt, Sa., 5.12.2026, Dora Gone (gelöscht), Alt, Noch keine Termine";
+    "Abgeschlossen, Nicht bezahlt, Do., 10.12.2026, Anna Weber, Porträts, 2, Noch keine Kalendereinträge";
+pub(super) const ALT: &str =
+    "Storniert, Nicht bezahlt, Sa., 5.12.2026, Dora Gone (gelöscht), Alt, Noch keine Kalendereinträge";
 /// The five rows' names in the order of their ids.
 pub(super) const ALL: [&str; 5] = [HOCHZEIT, ANGEFRAGT, WEIHNACHT, PORTRAETS, ALT];
 

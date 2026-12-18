@@ -17,7 +17,7 @@ customers = { de = "Kunden", en = "Customers" }
 studios = { de = "Studios", en = "Studios" }
 configuration = { de = "Einstellungen", en = "Configuration" }
 display = { de = "Darstellung", en = "Display" }
-entry_types = { de = "Terminarten", en = "Entry types" }
+entry_types = { de = "Eintragsarten", en = "Entry types" }
 planning = { de = "Planung", en = "Planning" }
 # Accessible names of the chevron buttons; %{name} is the section's label.
 expand = { de = "%{name} aufklappen", en = "Expand %{name}" }
@@ -58,7 +58,7 @@ people = { de = "Personen im Dienst", en = "People working" }
 people_value = { de = "Personen im Dienst: %{count}", en = "People working: %{count}" }
 fewer = { de = "Weniger", en = "Fewer" }
 more = { de = "Mehr", en = "More" }
-explanation = { de = "So viele Termine, die eine Person aus dem Team binden, können gleichzeitig laufen. Nach jedem braucht die Person 15 Minuten Pause. Kalender und Termin-Dialog warnen ab heute, wo das nicht reicht.", en = "This many entries that need a team member can run at the same time. After each, that person needs a 15-minute break. From today on, the calendar and the entry sheet warn where this is not enough." }
+explanation = { de = "So viele Kalendereinträge, die eine Person aus dem Team binden, können gleichzeitig laufen. Nach jedem braucht die Person 15 Minuten Pause. Kalender und Eintragsdialog warnen ab heute, wo das nicht reicht.", en = "This many calendar entries that need a team member can run at the same time. After each, that person needs a 15-minute break. From today on, the calendar and the entry sheet warn where this is not enough." }
 
 # Buttons shared by the sheet, the dialog and the detail page.
 [action]
@@ -86,16 +86,16 @@ color = { de = "Farbe", en = "Colour" }
 delete_title = { de = "Studio löschen?", en = "Delete studio?" }
 delete_text = { de = "„%{name}“ wird endgültig gelöscht. Das kann nicht rückgängig gemacht werden.", en = "\"%{name}\" will be deleted permanently. This cannot be undone." }
 # Second line of the delete dialog: what else the deletion takes along (0 entries: no line).
-delete_count_one = { de = "Sein 1 Termin wird mit gelöscht.", en = "Its 1 entry will be deleted too." }
-delete_count_many = { de = "Seine %{count} Termine werden mit gelöscht.", en = "Its %{count} entries will be deleted too." }
+delete_count_one = { de = "Sein 1 Kalendereintrag wird mit gelöscht.", en = "Its 1 calendar entry will be deleted too." }
+delete_count_many = { de = "Seine %{count} Kalendereinträge werden mit gelöscht.", en = "Its %{count} calendar entries will be deleted too." }
 
 # Adding, editing and deleting entry types.
 [type]
-add = { de = "Terminart hinzufügen", en = "Add entry type" }
-new_title = { de = "Neue Terminart", en = "New entry type" }
-edit_title = { de = "Terminart bearbeiten", en = "Edit entry type" }
+add = { de = "Eintragsart hinzufügen", en = "Add entry type" }
+new_title = { de = "Neue Eintragsart", en = "New entry type" }
+edit_title = { de = "Eintragsart bearbeiten", en = "Edit entry type" }
 name = { de = "Name", en = "Name" }
-empty = { de = "Noch keine Terminarten", en = "No entry types yet" }
+empty = { de = "Noch keine Eintragsarten", en = "No entry types yet" }
 # Accessible names of an entry type row's icon buttons and drag grip.
 edit_label = { de = "%{name} bearbeiten", en = "Edit %{name}" }
 delete_label = { de = "%{name} löschen", en = "Delete %{name}" }
@@ -106,29 +106,29 @@ also_used_by = { de = "Auch bei: %{names}", en = "Also used by: %{names}" }
 # The sheet's checkbox, the info icon by it (and what a screen reader calls the icon), and what a screen reader hears
 # after the name of a row of a type that needs a team member.
 needs_person = { de = "Bindet eine Person aus dem Team", en = "Needs a team member" }
-needs_person_info = { de = "Termine dieser Art brauchen die ganze Zeit eine Person aus dem Team und danach 15 Minuten Pause. Kalender und Termin-Dialog warnen, wenn dafür nicht genug Personen im Dienst sind (Einstellungen › Planung).", en = "Entries of this type need a team member the whole time, then a 15-minute break. The calendar and the entry sheet warn when there are not enough people working for that (Configuration › Planning)." }
+needs_person_info = { de = "Kalendereinträge dieser Art brauchen die ganze Zeit eine Person aus dem Team und danach 15 Minuten Pause. Kalender und Eintragsdialog warnen, wenn dafür nicht genug Personen im Dienst sind (Einstellungen › Planung).", en = "Calendar entries of this type need a team member the whole time, then a 15-minute break. The calendar and the entry sheet warn when there are not enough people working for that (Configuration › Planning)." }
 needs_person_info_name = { de = "Hinweis zur Person aus dem Team", en = "About the team member" }
 needs_person_suffix = { de = "bindet eine Person", en = "needs a team member" }
 # The sheet's hints while Save is disabled.
 name_hint = { de = "Bitte einen Namen eingeben", en = "Please enter a name" }
 name_too_long = { de = "Der Name darf höchstens %{max} Zeichen lang sein", en = "The name may have at most %{max} characters" }
-name_taken = { de = "Diese Terminart gibt es schon", en = "This entry type already exists" }
-delete_title = { de = "Terminart löschen?", en = "Delete entry type?" }
+name_taken = { de = "Diese Eintragsart gibt es schon", en = "This entry type already exists" }
+delete_title = { de = "Eintragsart löschen?", en = "Delete entry type?" }
 delete_text = { de = "„%{name}“ wird endgültig gelöscht.", en = "\"%{name}\" will be deleted permanently." }
 # Second line of the delete dialog, from the count of entries of the type.
-delete_count_none = { de = "Kein Termin nutzt diese Terminart.", en = "No entry uses this entry type." }
-delete_count_one = { de = "1 Termin verliert seine Terminart.", en = "1 entry will lose its entry type." }
-delete_count_many = { de = "%{count} Termine verlieren ihre Terminart.", en = "%{count} entries will lose their entry type." }
+delete_count_none = { de = "Kein Kalendereintrag nutzt diese Eintragsart.", en = "No calendar entry uses this entry type." }
+delete_count_one = { de = "1 Kalendereintrag verliert seine Eintragsart.", en = "1 calendar entry will lose its entry type." }
+delete_count_many = { de = "%{count} Kalendereinträge verlieren ihre Eintragsart.", en = "%{count} calendar entries will lose their entry type." }
 
 # Adding, editing and deleting entries: the sheet (ADR 0013) and its delete dialog.
 [entry]
-new_title = { de = "Neuer Termin", en = "New entry" }
-edit_title = { de = "Termin bearbeiten", en = "Edit entry" }
+new_title = { de = "Neuer Kalendereintrag", en = "New calendar entry" }
+edit_title = { de = "Kalendereintrag bearbeiten", en = "Edit calendar entry" }
 studio = { de = "Studio", en = "Studio" }
 # The studio dropdown while no studio is picked.
 studio_none = { de = "–", en = "–" }
-kind = { de = "Terminart", en = "Entry type" }
-kind_none = { de = "Ohne Terminart", en = "No entry type" }
+kind = { de = "Eintragsart", en = "Entry type" }
+kind_none = { de = "Ohne Eintragsart", en = "No entry type" }
 date = { de = "Datum", en = "Date" }
 # The date button's accessible name: the field and the long date; the button shows the date alone.
 date_button = { de = "Datum, %{day}", en = "Date, %{day}" }
@@ -136,7 +136,7 @@ start = { de = "Beginn", en = "Start" }
 end = { de = "Ende", en = "End" }
 title = { de = "Titel", en = "Title" }
 # The info icon by the title's label (the entry sheet).
-title_info = { de = "Optional. Ohne Titel zeigt der Termin den Titel seiner Buchung, sonst den Namen des Kunden.", en = "Optional. Without a title, the entry shows its booking's title, else the customer's name." }
+title_info = { de = "Optional. Ohne Titel zeigt der Kalendereintrag den Titel seiner Buchung, sonst den Namen des Kunden.", en = "Optional. Without a title, the calendar entry shows its booking's title, else the customer's name." }
 note = { de = "Notiz", en = "Note" }
 # The booking field: its dropdown with the day's bookings ("Hochzeit, Meier, 4 Personen"), and the button beside it.
 booking = { de = "Buchung", en = "Booking" }
@@ -155,7 +155,7 @@ error_too_long = { de = "Höchstens %{max} Zeichen", en = "At most %{max} charac
 # Above the buttons while the worker has not yet answered a save for half a second.
 saving = { de = "Wird gespeichert …", en = "Saving …" }
 # Above the buttons when the save failed; the technical text follows below it.
-save_failed = { de = "Der Termin konnte nicht gespeichert werden.", en = "The entry could not be saved." }
+save_failed = { de = "Der Kalendereintrag konnte nicht gespeichert werden.", en = "The calendar entry could not be saved." }
 # The warning above the buttons while another entry of the studio shares time with this one.
 overlap = { de = "Überschneidet sich mit:", en = "Overlaps with:" }
 # The warning below it while fewer people work than the entry needs (ADR 0018); %{count} is the number of people working.
@@ -163,7 +163,7 @@ staffing_title = { de = "Nicht genug Personen im Dienst (%{count}):", en = "Not 
 # Its lines: %{line} is "12:00–14:00 Hochzeit Müller, Studio B".
 staffing_overlaps = { de = "Überschneidung: %{line}", en = "Overlap: %{line}" }
 staffing_no_break = { de = "Keine 15 Min. Pause: %{line}", en = "No 15-min break: %{line}" }
-delete_title = { de = "Termin löschen?", en = "Delete entry?" }
+delete_title = { de = "Kalendereintrag löschen?", en = "Delete calendar entry?" }
 delete_text = { de = "„%{label}“ am %{date} wird endgültig gelöscht.", en = "\"%{label}\" on %{date} will be deleted permanently." }
 
 # The Customers page, the customer sheet and the dialog that deletes a customer.
@@ -180,7 +180,7 @@ empty = { de = "Noch keine Kunden", en = "No customers yet" }
 edit_label = { de = "%{name} bearbeiten", en = "Edit %{name}" }
 delete_label = { de = "%{name} löschen", en = "Delete %{name}" }
 delete_title = { de = "Kunde löschen?", en = "Delete customer?" }
-delete_text = { de = "„%{name}“ wird aus der Kundenliste entfernt. Bisherige Buchungen und Termine behalten den Namen.", en = "\"%{name}\" will be removed from the customer list. Past bookings and entries keep the name." }
+delete_text = { de = "„%{name}“ wird aus der Kundenliste entfernt. Bisherige Buchungen und Kalendereinträge behalten den Namen.", en = "\"%{name}\" will be removed from the customer list. Past bookings and calendar entries keep the name." }
 # The sheet.
 new_title = { de = "Neuer Kunde", en = "New customer" }
 edit_title = { de = "Kunde bearbeiten", en = "Edit customer" }
@@ -200,8 +200,8 @@ blocked_title = { de = "Kunde kann nicht gelöscht werden", en = "Customer canno
 blocked_text = { de = "„%{name}“ hat ab heute noch %{items}.", en = "\"%{name}\" still has %{items} from today on." }
 items_bookings_one = { de = "1 Buchung", en = "1 booking" }
 items_bookings_many = { de = "%{count} Buchungen", en = "%{count} bookings" }
-items_entries_one = { de = "1 Termin", en = "1 entry" }
-items_entries_many = { de = "%{count} Termine", en = "%{count} entries" }
+items_entries_one = { de = "1 Kalendereintrag", en = "1 calendar entry" }
+items_entries_many = { de = "%{count} Kalendereinträge", en = "%{count} calendar entries" }
 items_and = { de = " und ", en = " and " }
 # The customer picker's button: the customer's name, or one of these; %{name} is what the button shows.
 field = { de = "Kunde", en = "Customer" }
@@ -219,16 +219,16 @@ unknown = { de = "–", en = "–" }
 add = { de = "Neuer Kunde …", en = "New customer …" }
 add_named = { de = "„%{query}“ als neuen Kunden anlegen …", en = "Add \"%{query}\" as a new customer …" }
 # The delete dialog when the worker could not say whether the customer still has bookings or entries.
-check_failed = { de = "Es konnte nicht geprüft werden, ob der Kunde noch Buchungen oder Termine hat.", en = "Could not check whether the customer still has bookings or entries." }
+check_failed = { de = "Es konnte nicht geprüft werden, ob der Kunde noch Buchungen oder Kalendereinträge hat.", en = "Could not check whether the customer still has bookings or calendar entries." }
 
 # A customer's page: the copy buttons beside the email and the phone, the two segments over its table, and the entries' table.
 copy_email = { de = "E-Mail kopieren", en = "Copy email" }
 copy_phone = { de = "Telefon kopieren", en = "Copy phone" }
 # The segments; the entries' segment has no number while the app does not know them (`booking.entries`).
 tab_bookings = { de = "Buchungen (%{count})", en = "Bookings (%{count})" }
-tab_entries = { de = "Termine (%{count})", en = "Entries (%{count})" }
+tab_entries = { de = "Kalendereinträge (%{count})", en = "Calendar entries (%{count})" }
 # The entries' table says this in place of the rows while their list has not arrived or could not be read.
-entries_unknown = { de = "Die Termine sind noch nicht geladen", en = "The entries are not loaded yet" }
+entries_unknown = { de = "Die Kalendereinträge sind noch nicht geladen", en = "The calendar entries are not loaded yet" }
 # The entries' table: one column for the day and the time.
 date_time = { de = "Datum & Uhrzeit", en = "Date & time" }
 
@@ -256,14 +256,14 @@ people = { de = "Personen", en = "People" }
 # How many come, as the entry's sheet and the booking's page write it.
 people_one = { de = "1 Person", en = "1 person" }
 people_many = { de = "%{count} Personen", en = "%{count} people" }
-entries = { de = "Termine", en = "Entries" }
-no_entries = { de = "Noch keine Termine", en = "No entries yet" }
+entries = { de = "Kalendereinträge", en = "Calendar entries" }
+no_entries = { de = "Noch keine Kalendereinträge", en = "No calendar entries yet" }
 # On the booking's page, after its entries.
-link_entry = { de = "Termin zuordnen", en = "Link entry" }
+link_entry = { de = "Eintrag zuordnen", en = "Link entry" }
 # The list that button opens: what it says without an entry to link, or while the day's entries are not known; under an entry
 # of another customer than the booking's, whom it loses.
-link_none = { de = "Keine freien Termine an diesem Tag", en = "No unassigned entries on this day" }
-link_unknown = { de = "Die Termine des Tages sind noch nicht geladen", en = "The day's entries are not loaded yet" }
+link_none = { de = "Keine freien Kalendereinträge an diesem Tag", en = "No unassigned calendar entries on this day" }
+link_unknown = { de = "Die Kalendereinträge des Tages sind noch nicht geladen", en = "The day's calendar entries are not loaded yet" }
 link_so_far = { de = "bisher %{name}", en = "currently %{name}" }
 show_in_calendar = { de = "Im Kalender zeigen", en = "Show in calendar" }
 # What the table says when there are no rows (with a search text or other statuses than the page starts with,
@@ -292,16 +292,16 @@ error_customer = { de = "Bitte einen Kunden wählen", en = "Please choose a cust
 # Under the number of people.
 error_people = { de = "Eine ganze Zahl von 1 bis 999", en = "A whole number from 1 to 999" }
 # Under the date of a booking whose day changed: its entries move with it.
-moves_one = { de = "Der Termin der Buchung zieht mit um.", en = "The booking's entry moves along." }
-moves_many = { de = "Die %{count} Termine der Buchung ziehen mit um.", en = "The booking's %{count} entries move along." }
+moves_one = { de = "Der Kalendereintrag der Buchung zieht mit um.", en = "The booking's calendar entry moves along." }
+moves_many = { de = "Die %{count} Kalendereinträge der Buchung ziehen mit um.", en = "The booking's %{count} calendar entries move along." }
 # The dialog that deletes (archives) a booking; the second line counts its entries.
 delete_title = { de = "Buchung löschen?", en = "Delete booking?" }
 delete_text = { de = "Die Buchung von %{customer} am %{date} wird gelöscht.", en = "The booking of %{customer} on %{date} will be deleted." }
-delete_count_one = { de = "1 Termin verschwindet aus dem Kalender.", en = "1 entry disappears from the calendar." }
-delete_count_many = { de = "%{count} Termine verschwinden aus dem Kalender.", en = "%{count} entries disappear from the calendar." }
+delete_count_one = { de = "1 Eintrag verschwindet aus dem Kalender.", en = "1 entry disappears from the calendar." }
+delete_count_many = { de = "%{count} Einträge verschwinden aus dem Kalender.", en = "%{count} entries disappear from the calendar." }
 # The same for a cancelled booking, whose entries are not in the calendar.
-delete_cancelled_one = { de = "Auch der Termin der Buchung wird gelöscht.", en = "Its 1 entry will be deleted too." }
-delete_cancelled_many = { de = "Auch die %{count} Termine der Buchung werden gelöscht.", en = "Its %{count} entries will be deleted too." }
+delete_cancelled_one = { de = "Auch der Kalendereintrag der Buchung wird gelöscht.", en = "Its 1 calendar entry will be deleted too." }
+delete_cancelled_many = { de = "Auch die %{count} Kalendereinträge der Buchung werden gelöscht.", en = "Its %{count} calendar entries will be deleted too." }
 
 # The payment filter's items; the paid one is `booking.paid`.
 [booking.payment]
@@ -346,7 +346,7 @@ wide_stripes = { de = "Breite Streifen", en = "Wide stripes" }
 [banner]
 save_failed = { de = "Die Änderung konnte nicht gespeichert werden.", en = "The change could not be saved." }
 # In place of the technical text when a change would have given a deleted customer something upcoming.
-deleted_customer = { de = "%{name} ist gelöscht. Neue oder künftige Termine sind für diesen Kunden nicht möglich.", en = "%{name} has been deleted. New or upcoming entries are not possible for this customer." }
+deleted_customer = { de = "%{name} ist gelöscht. Neue oder künftige Kalendereinträge sind für diesen Kunden nicht möglich.", en = "%{name} has been deleted. New or upcoming calendar entries are not possible for this customer." }
 load_failed = { de = "Die Daten konnten nicht geladen werden.", en = "The data could not be loaded." }
 dismiss = { de = "Meldung schließen", en = "Dismiss message" }
 
@@ -361,9 +361,9 @@ week = { de = "Woche", en = "Week" }
 month_mode = { de = "Monat", en = "Month" }
 zoom_out = { de = "Verkleinern", en = "Zoom out" }
 zoom_in = { de = "Vergrößern", en = "Zoom in" }
-new_entry = { de = "Neuer Termin", en = "New entry" }
+new_entry = { de = "Neuer Eintrag", en = "New entry" }
 # Above the day view on the page of a cancelled booking.
-booking_cancelled = { de = "Storniert: Die Termine stehen nicht im Kalender.", en = "Cancelled: the entries are not in the calendar." }
+booking_cancelled = { de = "Storniert: Die Einträge stehen nicht im Kalender.", en = "Cancelled: the entries are not in the calendar." }
 # The month picker's arrows (accessible names).
 previous_month = { de = "Vorheriger Monat", en = "Previous month" }
 next_month = { de = "Nächster Monat", en = "Next month" }
@@ -371,7 +371,7 @@ no_studios = { de = "Lege zuerst ein Studio an", en = "Add a studio first" }
 # The grid's text when the filter has hidden every studio.
 none_selected = { de = "Keine Studios ausgewählt", en = "No studios selected" }
 # A block's main text when the entry has no title (accessible name only).
-entry = { de = "Termin", en = "Entry" }
+entry = { de = "Eintrag", en = "Entry" }
 # The toolbar's label in the Day view: "Montag, 14. Dezember 2026" / "Monday 14 December 2026".
 day_long = { de = "%{weekday}, %{day}. %{month} %{year}", en = "%{weekday} %{day} %{month} %{year}" }
 # The toolbar's label in the Week view (ISO week of the Monday), by whether the week stays in one month and year.
@@ -384,9 +384,9 @@ day_table = { de = "%{weekday}., %{day}.%{month}.%{year}", en = "%{weekday} %{da
 # The toolbar's label in the Month view: "Dezember 2026" / "December 2026".
 month_label = { de = "%{month} %{year}", en = "%{month} %{year}" }
 # A month cell's accessible name: the long day label and how many entries touch it.
-cell_one = { de = "%{day}, 1 Termin", en = "%{day}, 1 entry" }
-cell = { de = "%{day}, %{count} Termine", en = "%{day}, %{count} entries" }
-cell_empty = { de = "%{day}, keine Termine", en = "%{day}, no entries" }
+cell_one = { de = "%{day}, 1 Eintrag", en = "%{day}, 1 entry" }
+cell = { de = "%{day}, %{count} Einträge", en = "%{day}, %{count} entries" }
+cell_empty = { de = "%{day}, keine Einträge", en = "%{day}, no entries" }
 # The last line of a crowded month cell.
 more = { de = "+%{count} weitere", en = "+%{count} more" }
 # A block's accessible name: main text, time, studio and, for a typed entry, the type.

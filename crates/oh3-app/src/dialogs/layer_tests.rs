@@ -67,7 +67,7 @@ fn entry_asking() -> Harness<'static, Fixture> {
 
 fn dialog_is_open(harness: &Harness<'static, Fixture>) -> bool {
     harness.query_by_label("Kunde löschen?").is_some()
-        || harness.query_by_label("Termin löschen?").is_some()
+        || harness.query_by_label("Kalendereintrag löschen?").is_some()
         || harness.query_by_label("Buchung löschen?").is_some()
 }
 

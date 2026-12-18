@@ -441,7 +441,7 @@ pub(crate) fn main_text<'a>(title: &'a str, link: EntryLink, directory: &'a Dire
 }
 
 /// The block's accessible name: `<main text>, 10:00–12:00, <studio>`, then `, <type>` when typed and `, booking confirmed`
-/// when part of a booking with a known `status`; without a main text, "Termin" / "Entry".
+/// when part of a booking with a known `status`; without a main text, "Eintrag" / "Entry".
 pub(crate) fn accessible_label(
     main: Option<&str>,
     time: &str,

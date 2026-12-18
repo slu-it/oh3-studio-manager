@@ -256,7 +256,7 @@ fn its_entries_are_drawn_once_among_the_others_and_open_their_sheets(
         // Panics when there is none or more than one.
         click(&mut harness, label);
 
-        harness.get_by_role_and_label(Role::Label, "Termin bearbeiten");
+        harness.get_by_role_and_label(Role::Label, "Kalendereintrag bearbeiten");
         let shown = harness.get_by_role_and_label(Role::TextInput, "Titel").value();
         assert_eq!(shown.as_deref(), Some(title));
     }

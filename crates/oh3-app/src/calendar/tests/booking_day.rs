@@ -297,7 +297,7 @@ fn another_first_entry_does_not_scroll_the_open_page() {
 }
 
 #[rstest]
-#[case::german("de", "Storniert: Die Termine stehen nicht im Kalender.")]
+#[case::german("de", "Storniert: Die Einträge stehen nicht im Kalender.")]
 #[case::english("en", "Cancelled: the entries are not in the calendar.")]
 fn above_the_day_of_a_cancelled_booking_stands_that_its_entries_are_in_no_calendar(
     #[case] locale: &str,

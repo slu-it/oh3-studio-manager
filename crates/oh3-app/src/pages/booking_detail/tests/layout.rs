@@ -66,8 +66,8 @@ const STOPS: [&str; 16] = [
     "Anna Weber",
     "10:00–12:00 A",
     "20:00–22:00 B",
-    "Neuer Termin",
-    "Termin zuordnen",
+    "Neuer Eintrag",
+    "Eintrag zuordnen",
     "Im Kalender zeigen",
     "Verkleinern",
     "Vergrößern",
@@ -118,7 +118,7 @@ fn what_tab_and_shift_tab_reach_is_in_view_also_where_the_page_scrolls() {
 /// On a long page a screen reader moves the focus past all that lies between.
 #[rstest]
 #[case::the_way_back_from_the_end("Zurück zu Buchungen", 3000.0)]
-#[case::new_entry_from_the_top("Neuer Termin", 0.0)]
+#[case::new_entry_from_the_top("Neuer Eintrag", 0.0)]
 fn a_button_out_of_view_comes_into_it_with_the_focus(#[case] name: &str, #[case] scrolled: f32) {
     let many: Vec<CalendarEntry> = (1..=40).map(|n| own(entry(n, 1, "10:00", "12:00", "", None))).collect();
     let (mut harness, worker) = page_at("de", SMALL, hochzeit());

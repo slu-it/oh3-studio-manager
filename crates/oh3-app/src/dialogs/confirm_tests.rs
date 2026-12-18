@@ -52,21 +52,21 @@ fn with_count(count: Option<(CountOf, u64)>) -> Harness<'static, Fixture> {
 }
 
 #[rstest::rstest]
-#[case::one(1, Some("Sein 1 Termin wird mit gelöscht."))]
-#[case::many(12, Some("Seine 12 Termine werden mit gelöscht."))]
+#[case::one(1, Some("Sein 1 Kalendereintrag wird mit gelöscht."))]
+#[case::many(12, Some("Seine 12 Kalendereinträge werden mit gelöscht."))]
 #[case::none(0, None)]
 fn the_dialog_says_how_many_entries_go_with_the_studio(#[case] n: u64, #[case] line: Option<&str>) {
     let harness = with_count(Some((CountOf::Studio(id(7)), n)));
 
     for text in [
-        "Sein 1 Termin wird mit gelöscht.",
-        "Seine 12 Termine werden mit gelöscht.",
+        "Sein 1 Kalendereintrag wird mit gelöscht.",
+        "Seine 12 Kalendereinträge werden mit gelöscht.",
     ] {
         assert_eq!(harness.query_by_label(text).is_some(), line == Some(text), "{text}");
     }
     if line.is_none() {
         assert!(
-            harness.query_by_label_contains("Termin").is_none(),
+            harness.query_by_label_contains("mit gelöscht").is_none(),
             "a line for no entries"
         );
     }
@@ -78,7 +78,11 @@ fn the_dialog_says_how_many_entries_go_with_the_studio(#[case] n: u64, #[case] l
 fn a_count_of_something_else_is_ignored(#[case] of: CountOf) {
     let harness = with_count(Some((of, 5)));
 
-    assert!(harness.query_by_label_contains("Termine werden mit gelöscht").is_none());
+    assert!(
+        harness
+            .query_by_label_contains("Kalendereinträge werden mit gelöscht")
+            .is_none()
+    );
 }
 
 #[test]
@@ -87,7 +91,7 @@ fn the_count_line_is_in_english() {
     harness.state_mut().count = Some((CountOf::Studio(id(7)), 1));
     harness.run();
 
-    harness.get_by_label("Its 1 entry will be deleted too.");
+    harness.get_by_label("Its 1 calendar entry will be deleted too.");
 }
 
 #[test]
@@ -277,7 +281,7 @@ fn buttons_wider_than_the_row_overflow_to_the_right_not_the_left() {
 
 // The entry type dialog.
 
-const TYPE_TITLE: &str = "Terminart löschen?";
+const TYPE_TITLE: &str = "Eintragsart löschen?";
 
 fn asking_type() -> Harness<'static, Fixture> {
     harness("de", |d| d.ask_delete_type(&kind(7, "Ärger", TypePattern::Plain)))
@@ -302,9 +306,9 @@ fn the_type_dialog_names_the_type_and_asks_for_its_count_once() {
 }
 
 #[rstest::rstest]
-#[case::none(0, "Kein Termin nutzt diese Terminart.")]
-#[case::one(1, "1 Termin verliert seine Terminart.")]
-#[case::many(12, "12 Termine verlieren ihre Terminart.")]
+#[case::none(0, "Kein Kalendereintrag nutzt diese Eintragsart.")]
+#[case::one(1, "1 Kalendereintrag verliert seine Eintragsart.")]
+#[case::many(12, "12 Kalendereinträge verlieren ihre Eintragsart.")]
 fn the_type_dialog_says_how_many_entries_lose_the_type(#[case] n: u64, #[case] line: &str) {
     let harness = type_with_count(Some((CountOf::Type(type_id(7)), n)));
 
@@ -318,7 +322,11 @@ fn the_type_dialog_says_how_many_entries_lose_the_type(#[case] n: u64, #[case] l
 fn the_type_dialog_has_no_count_line_before_its_own_count_arrives(#[case] count: Option<(CountOf, u64)>) {
     let harness = type_with_count(count);
 
-    for text in ["Kein Termin", "Termin verliert", "Termine verlieren"] {
+    for text in [
+        "Kein Kalendereintrag",
+        "Kalendereintrag verliert",
+        "Kalendereinträge verlieren",
+    ] {
         assert!(harness.query_by_label_contains(text).is_none(), "{text}");
     }
 }
@@ -353,7 +361,7 @@ fn the_type_dialog_speaks_english() {
 
     harness.get_by_label("Delete entry type?");
     harness.get_by_label("\"Ärger\" will be deleted permanently.");
-    harness.get_by_label("1 entry will lose its entry type.");
+    harness.get_by_label("1 calendar entry will lose its entry type.");
 }
 
 #[rstest::rstest]

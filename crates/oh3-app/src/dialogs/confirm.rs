@@ -136,7 +136,7 @@ enum Phase {
     Failed,
 }
 
-/// "1 Buchung und 2 Termine": what `upcoming` counts, a part with 0 left out.
+/// "1 Buchung und 2 Kalendereinträge": what `upcoming` counts, a part with 0 left out.
 fn items(upcoming: Upcoming) -> String {
     let bookings = match upcoming.bookings {
         0 => None,

@@ -102,7 +102,7 @@ fn the_table_has_its_seven_titles_and_starts_sorted_by_the_date_ascending() {
         "Kunde",
         "Titel",
         "Personen",
-        "Termine",
+        "Kalendereinträge",
     ];
     assert_eq!(shown(&harness, &titles), titles.map(String::from));
     let titles: Vec<f32> = [
@@ -112,7 +112,7 @@ fn the_table_has_its_seven_titles_and_starts_sorted_by_the_date_ascending() {
         "Kunde",
         "Titel",
         "Personen",
-        "Termine",
+        "Kalendereinträge",
     ]
     .iter()
     .map(|label| harness.get_by_role_and_label(Role::Button, label).rect().left())
@@ -136,7 +136,7 @@ fn the_rows_are_english_in_english() {
 
     let first =
         "Confirmed, Unpaid, Wed 16 Dec 2026, Anna Weber, Hochzeit, 4, Studio 1 10:00–12:00, Studio 2 14:00–15:00";
-    let second = "Requested, Unpaid, Sun 20 Dec 2026, Bert Braun, No entries yet";
+    let second = "Requested, Unpaid, Sun 20 Dec 2026, Bert Braun, No calendar entries yet";
     assert_eq!(shown(&harness, &[first, second]), [first, second]);
 }
 
@@ -230,7 +230,7 @@ fn no_entries_is_said_in_the_weak_colour() {
     let none: Vec<egui::Color32> = crate::test_support::shapes(&harness)
         .into_iter()
         .filter_map(|shape| match shape {
-            egui::Shape::Text(t) if t.galley.text() == "Noch keine Termine" => {
+            egui::Shape::Text(t) if t.galley.text() == "Noch keine Kalendereinträge" => {
                 Some(t.override_text_color.unwrap_or(t.fallback_color))
             }
             _ => None,
@@ -250,7 +250,7 @@ fn a_booking_of_a_deleted_customer_names_them_so_and_one_of_an_unknown_customer_
     assert_eq!(shown(&harness, &[ALT]), [ALT], "Dora, who was deleted");
     click(&mut harness, "Anstehend");
 
-    let unknown = "Bestätigt, Nicht bezahlt, Mi., 30.12.2026, –, Noch keine Termine";
+    let unknown = "Bestätigt, Nicht bezahlt, Mi., 30.12.2026, –, Noch keine Kalendereinträge";
     assert_eq!(shown(&harness, &[unknown]), [unknown]);
 }
 
@@ -281,14 +281,14 @@ fn the_pencil_and_the_trash_are_named_in_english_too() {
 
 /// Which of the titles of the columns that can drop show, left to right.
 fn shown_titles(harness: &Harness<'static, OH3App>) -> Vec<String> {
-    shown(harness, &["Bezahlt", "Titel", "Personen", "Termine"])
+    shown(harness, &["Bezahlt", "Titel", "Personen", "Kalendereinträge"])
 }
 
 #[rstest::rstest]
-#[case::wide(1280.0, &["Bezahlt", "Titel", "Personen", "Termine"])]
-#[case::without_people(1150.0, &["Bezahlt", "Titel", "Termine"])]
-#[case::without_the_title(1050.0, &["Bezahlt", "Termine"])]
-#[case::without_paid(950.0, &["Termine"])]
+#[case::wide(1280.0, &["Bezahlt", "Titel", "Personen", "Kalendereinträge"])]
+#[case::without_people(1150.0, &["Bezahlt", "Titel", "Kalendereinträge"])]
+#[case::without_the_title(1050.0, &["Bezahlt", "Kalendereinträge"])]
+#[case::without_paid(950.0, &["Kalendereinträge"])]
 #[case::without_the_entries(850.0, &[])]
 fn a_narrow_window_drops_the_people_then_the_title_then_paid_and_the_entries_last(
     #[case] width: f32,

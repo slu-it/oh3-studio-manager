@@ -47,7 +47,7 @@ pub(super) fn combo(harness: &Harness<'static, OH3App>, label: &str) -> String {
 
 /// The sheet's studio, date, start and end as it shows them.
 pub(super) fn sheet(harness: &Harness<'static, OH3App>) -> (String, String, String, String) {
-    harness.get_by_role_and_label(Role::Label, "Neuer Termin");
+    harness.get_by_role_and_label(Role::Label, "Neuer Kalendereintrag");
     let date = harness
         .query_all_by_role(Role::Button)
         .filter_map(|node| node.accesskit_node().label())
@@ -69,7 +69,7 @@ pub(super) fn expect(studio: &str, date: &str, start: &str, end: &str) -> (Strin
 fn new_entry_opens_a_sheet_today_at_the_next_full_hour_for_one_hour_in_the_first_studio() {
     let (mut harness, _worker) = app();
 
-    click(&mut harness, "Neuer Termin");
+    click(&mut harness, "Neuer Eintrag");
 
     assert_eq!(
         sheet(&harness),
@@ -88,7 +88,7 @@ fn new_entry_fits_the_day_and_follows_the_clock(
 ) {
     let (mut harness, _worker) = app_at(clock);
 
-    click(&mut harness, "Neuer Termin");
+    click(&mut harness, "Neuer Eintrag");
 
     assert_eq!(sheet(&harness), expect("A", date, start, end));
 }
@@ -99,7 +99,7 @@ fn new_entry_on_a_studio_page_takes_that_studio() {
     click_sidebar(&mut harness, "Studios");
     click_sidebar(&mut harness, "B");
 
-    click(&mut harness, "Neuer Termin");
+    click(&mut harness, "Neuer Eintrag");
 
     assert_eq!(sheet(&harness).0, "B");
 }
@@ -110,7 +110,7 @@ fn new_entry_on_the_overview_takes_the_first_studio_the_filter_shows() {
     harness.get_by_role_and_label(Role::CheckBox, "A").click();
     harness.run();
 
-    click(&mut harness, "Neuer Termin");
+    click(&mut harness, "Neuer Eintrag");
 
     assert_eq!(sheet(&harness).0, "B");
 }
@@ -123,7 +123,7 @@ fn new_entry_with_every_studio_hidden_takes_the_first_studio() {
         harness.run();
     }
 
-    click(&mut harness, "Neuer Termin");
+    click(&mut harness, "Neuer Eintrag");
 
     assert_eq!(sheet(&harness).0, "A");
 }
@@ -229,9 +229,9 @@ fn a_click_on_a_block_opens_the_edit_sheet_of_that_entry() {
 
     click(&mut harness, "Shooting, 10:00–12:00, B, Event");
 
-    harness.get_by_role_and_label(Role::Label, "Termin bearbeiten");
+    harness.get_by_role_and_label(Role::Label, "Kalendereintrag bearbeiten");
     assert_eq!(combo(&harness, "Studio"), "B");
-    assert_eq!(combo(&harness, "Terminart"), "Event");
+    assert_eq!(combo(&harness, "Eintragsart"), "Event");
     assert_eq!(combo(&harness, "Beginn"), "10:00");
     assert_eq!(
         harness
@@ -263,13 +263,13 @@ fn a_click_on_a_month_chip_opens_the_edit_sheet_of_that_entry() {
 
     click(&mut harness, "Shooting, 10:00–12:00, A");
 
-    harness.get_by_role_and_label(Role::Label, "Termin bearbeiten");
+    harness.get_by_role_and_label(Role::Label, "Kalendereintrag bearbeiten");
 }
 
 #[test]
 fn saving_a_new_entry_sends_it_to_the_worker_and_keeps_the_sheet_until_the_answer() {
     let (mut harness, worker) = app();
-    click(&mut harness, "Neuer Termin");
+    click(&mut harness, "Neuer Eintrag");
     let _ = worker.commands();
 
     click(&mut harness, "Speichern");
@@ -311,7 +311,7 @@ fn the_app_watches_the_sheets_day_while_it_is_open_and_stops_when_it_closes() {
     let (mut harness, worker) = app();
     assert_eq!(watched(&worker), [Some(week_of(TODAY))]);
 
-    click(&mut harness, "Neuer Termin");
+    click(&mut harness, "Neuer Eintrag");
     let day = Watch {
         calendar: Some(week_of(TODAY)),
         sheet_day: Some(super::app::day_of(TODAY)),
@@ -325,7 +325,7 @@ fn the_app_watches_the_sheets_day_while_it_is_open_and_stops_when_it_closes() {
 }
 
 fn open_new_entry(harness: &mut Harness<'static, OH3App>, _worker: &FakeWorker) {
-    click(harness, "Neuer Termin");
+    click(harness, "Neuer Eintrag");
 }
 
 /// Opens the sheet of an entry from 10:00 on Monday to 02:00 on Tuesday.
@@ -341,7 +341,7 @@ fn open_entry_over_midnight(harness: &mut Harness<'static, OH3App>, worker: &Fak
     worker.emit(StoreEvent::EntryTypes(vec![kind(1, "Event", TypePattern::Plain)]));
     answer(harness, worker, week_watch(), vec![stored]);
     click(harness, "Nachtschicht, 10:00–24:00, A, Event");
-    harness.get_by_role_and_label(Role::Label, "Termin bearbeiten");
+    harness.get_by_role_and_label(Role::Label, "Kalendereintrag bearbeiten");
 }
 
 #[rstest::rstest]
@@ -373,7 +373,7 @@ fn the_sheets_day_is_watched_a_break_beyond_it(
 #[test]
 fn picking_another_date_in_the_sheet_watches_that_day() {
     let (mut harness, worker) = app();
-    click(&mut harness, "Neuer Termin");
+    click(&mut harness, "Neuer Eintrag");
     let _ = worker.commands();
 
     click(&mut harness, "Datum, Montag, 14. Dezember 2026");
@@ -391,7 +391,7 @@ fn picking_another_date_in_the_sheet_watches_that_day() {
 #[test]
 fn the_overlap_warning_uses_the_entries_the_worker_answered_for_the_sheets_day() {
     let (mut harness, worker) = app();
-    click(&mut harness, "Neuer Termin");
+    click(&mut harness, "Neuer Eintrag");
     let watch = Watch {
         calendar: Some(week_of(TODAY)),
         sheet_day: Some(super::app::day_of(TODAY)),
@@ -414,7 +414,7 @@ fn the_overlap_warning_uses_the_entries_the_worker_answered_for_the_sheets_day()
 #[test]
 fn the_calendar_shortcuts_stop_while_the_sheet_is_open() {
     let (mut harness, _worker) = app();
-    click(&mut harness, "Neuer Termin");
+    click(&mut harness, "Neuer Eintrag");
 
     press(&mut harness, egui::Key::D);
 

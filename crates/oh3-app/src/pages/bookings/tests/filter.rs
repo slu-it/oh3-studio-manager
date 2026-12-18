@@ -52,7 +52,7 @@ fn on_its_trash(harness: &Harness<'static, OH3App>) -> egui::Pos2 {
 }
 
 fn on_a_title(harness: &Harness<'static, OH3App>) -> egui::Pos2 {
-    content_buttons(harness, "Termine")[0].rect().center()
+    content_buttons(harness, "Kalendereinträge")[0].rect().center()
 }
 
 /// What a click in the table can do: open a page, open a dialog, sort.

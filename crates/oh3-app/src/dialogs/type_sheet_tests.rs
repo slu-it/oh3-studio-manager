@@ -8,8 +8,8 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable};
 use oh3_core::TypePattern;
 
-const NEW_TITLE: &str = "Neue Terminart";
-const EDIT_TITLE: &str = "Terminart bearbeiten";
+const NEW_TITLE: &str = "Neue Eintragsart";
+const EDIT_TITLE: &str = "Eintragsart bearbeiten";
 
 fn types() -> Vec<EntryType> {
     vec![
@@ -92,8 +92,8 @@ fn a_valid_name_enables_save_and_hides_the_hint() {
 
 #[rstest::rstest]
 #[case::too_long(&"x".repeat(51), "Der Name darf höchstens 50 Zeichen lang sein")]
-#[case::taken("Shooting", "Diese Terminart gibt es schon")]
-#[case::taken_in_another_case("ÄRGER", "Diese Terminart gibt es schon")]
+#[case::taken("Shooting", "Diese Eintragsart gibt es schon")]
+#[case::taken_in_another_case("ÄRGER", "Diese Eintragsart gibt es schon")]
 fn an_invalid_name_disables_save_and_says_why(#[case] text: &str, #[case] hint: &str) {
     let mut harness = new_sheet();
 
@@ -116,7 +116,7 @@ fn the_sheets_own_name_in_another_case_is_valid_when_editing() {
     assert_eq!(harness.get_by_role(Role::TextInput).value().as_deref(), Some("ÄRGER"));
     assert!(!save_is_disabled(&harness), "Save disabled");
     assert!(
-        harness.query_by_label("Diese Terminart gibt es schon").is_none(),
+        harness.query_by_label("Diese Eintragsart gibt es schon").is_none(),
         "hint"
     );
     click_button(&mut harness, "Speichern");
