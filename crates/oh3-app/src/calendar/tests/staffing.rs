@@ -372,19 +372,19 @@ fn todays_part_without_bars_has_no_conflict_in_its_name_and_no_hover_text() {
     assert_eq!(tooltips, 0);
 }
 
-/// Shooting in A from 10:00 to 12:00 in booking 5 and Portrait in B from 12:00 in booking `second`: one booking's
-/// entries follow each other without a break, two bookings' need one.
-#[rstest]
-#[case::one_booking(5, false)]
-#[case::two_bookings(6, true)]
-fn entries_of_one_booking_back_to_back_are_not_marked(#[case] second: u128, #[case] marks: bool) {
-    let booking = |n: u128| EntryLink::Booking(BookingId(uuid::Uuid::from_u128(n)));
+fn booking_link(n: u128) -> EntryLink {
+    EntryLink::Booking(BookingId(uuid::Uuid::from_u128(n)))
+}
+
+/// Shooting in A from 10:00 to 12:00 in booking 5 and Portrait in B from 12:00 in booking `second`, both bookings
+/// confirmed.
+fn back_to_back_in_bookings(second: u128) -> Fixture {
     let mut entries = vec![
         event(1, 1, TODAY, "10:00", "12:00", "Shooting"),
         event(2, 2, TODAY, "12:00", "13:00", "Portrait"),
     ];
-    entries[0].link = booking(5);
-    entries[1].link = booking(second);
+    entries[0].link = booking_link(5);
+    entries[1].link = booking_link(second);
     let mut fixture = staffed(entries);
     fixture.directory = Directory::of(
         vec![crate::test_support::customer(1, "Anna", "", "")],
@@ -393,13 +393,35 @@ fn entries_of_one_booking_back_to_back_are_not_marked(#[case] second: u128, #[ca
             crate::test_support::booked(6, 1, TODAY, oh3_core::BookingStatus::Confirmed, "", ""),
         ],
     );
+    fixture
+}
 
-    let harness = fixture.harness("de");
+/// Whether Shooting and Portrait of [`back_to_back_in_bookings`] are marked.
+fn back_to_back_marked(harness: &Harness<'static, Fixture>) -> [bool; 2] {
+    [
+        marked(harness, "Shooting, 10:00–12:00, A, Event, Buchung bestätigt"),
+        marked(harness, "Portrait, 12:00–13:00, B, Event, Buchung bestätigt"),
+    ]
+}
 
-    let marked_blocks = [
-        marked(&harness, "Shooting, 10:00–12:00, A, Event, Buchung bestätigt"),
-        marked(&harness, "Portrait, 12:00–13:00, B, Event, Buchung bestätigt"),
-    ];
-    assert_eq!(marked_blocks, [marks, marks]);
+/// One booking's entries follow each other without a break, two bookings' need one.
+#[rstest]
+#[case::one_booking(5, false)]
+#[case::two_bookings(6, true)]
+fn entries_of_one_booking_back_to_back_are_not_marked(#[case] second: u128, #[case] marks: bool) {
+    let harness = back_to_back_in_bookings(second).harness("de");
+
+    assert_eq!(back_to_back_marked(&harness), [marks, marks]);
     assert_eq!(polygons(&harness, amber(&harness)).len(), if marks { 2 } else { 0 });
+}
+
+#[test]
+fn moving_an_entry_into_the_other_ones_booking_takes_the_kept_marks_away() {
+    let mut harness = back_to_back_in_bookings(6).harness("de");
+    assert_eq!(back_to_back_marked(&harness), [true, true], "setup");
+
+    harness.state_mut().entries[1].link = booking_link(5);
+    harness.run();
+
+    assert_eq!(back_to_back_marked(&harness), [false, false]);
 }
