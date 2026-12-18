@@ -126,7 +126,8 @@ Opened by a click on a row of the table and by "Zur Buchung"/"Open booking" in a
 ## Booking sheet (`dialogs/booking_sheet.rs`)
 A modal on the shared `sheet_frame.rs` (width, scrolling, Enter, Escape, Tab, locking while saving as in `calendar.md`).
 Title "Neue Buchung"/"New booking" or "Buchung bearbeiten"/"Edit booking". Fields, top to bottom:
-- **Titel/Title** (first; focused on open, at most 100 characters, optional): the label has an info icon (i) right of it:
+- **Titel/Title** (first; focused on open, at most 100 characters, optional; Tab goes icon, Title, Customer): the label
+  has an info icon (i) right of it:
   "Optional. Ohne Titel zeigt die Buchung den Namen des Kunden." on hover and, on click, tap or Space/Enter, in a popup under
   it (`dialogs/info_icon.rs`; Escape closes the popup, not the sheet). While the field is empty it shows the customer picked
   as its placeholder (`CustomerPicker::known_name`: the name with "(gelöscht)" for a deleted customer, the name of one just

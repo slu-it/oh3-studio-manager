@@ -185,7 +185,8 @@ title, else the customer's name.", see `docs/ui-conventions.md`; Tab goes icon, 
 placeholder, while it is empty, is what the calendar shows for the entry without a title (`calendar/block.rs::main_text`),
 from the draft as it is in that frame: in a booking, the booking's title, else its customer's name; standalone, the
 customer's name, marked "(gelöscht)" if they were deleted; without a customer, none. A booking or customer just added from
-the sheet counts, and a pick shows in the placeholder in the frame of the click. Then Studio and Type dropdowns (type "none" allowed; studio with its colour dot) side by side, or under each other
+the sheet counts, and a pick shows in the placeholder in the frame of the click. Then Studio and Type dropdowns (type
+"none" allowed; studio with its colour dot) side by side, or under each other
 in a sheet less than 360 pt wide, the date (a button showing the
 day, named "Datum, Montag, 14. Dezember 2026" for screen readers, that opens the month picker, `widgets/month_picker.rs`, the same widget the toolbar's range label opens to go to a
 date), Start and End dropdowns (every quarter hour; End up to 24:00; moving Start moves End along, keeping the
@@ -245,10 +246,10 @@ closes both.
 Keys in the sheet: Enter saves when the focus was in a text field or nowhere at the start of the frame (`enter_saves`,
 shared with the studio and entry type sheets; only a first press counts, not the repeat of a held key, so holding
 Enter on "New entry" saves nothing; the frame the sheet opens in ignores Enter; not in the note, with a dropdown, the
-date button, the customer picker or another button focused; not while a dropdown, the month picker or the customer list is
-open, nor while the delete confirm, the booking sheet or the customer sheet is above it, nor in the frames until the focus is back after that
+date button, the customer picker or another button focused; not while a dropdown, the month picker, the customer list or
+the title's info popup is open, nor while the delete confirm, the booking sheet or the customer sheet is above it, nor in the frames until the focus is back after that
 closed, `ui-conventions.md`); Tab scrolls the fields so the focused control is in view (`style::keep_focus_in_view`; of a long note the part
-its own area shows); Escape cancels (it closes an open dropdown, month picker or customer list first, and the confirm or the sheet above before
+its own area shows); Escape cancels (it closes an open dropdown, month picker, customer list or info popup first, and the confirm or the sheet above before
 the sheet); a click on the backdrop does nothing.
 
 ## Dragging in the day and week grid

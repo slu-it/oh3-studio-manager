@@ -89,7 +89,8 @@ pub(super) struct SheetFrame {
     /// Set until the first frame asked for the keyboard focus.
     focus_pending: bool,
     /// Set until a frame started with the footer's height measured: the field with the focus is scrolled into view in
-    /// each frame up to that one, because the area shrinks once the footer is known.
+    /// each frame up to that one, because the area shrinks once the footer is known. With the focused field first in every
+    /// sheet (2026-12-18) this moves nothing; kept for a sheet that opens on a field further down.
     reveal_pending: bool,
     /// The height of the fields in the last frame; `None` before the first.
     fields_height: Option<f32>,

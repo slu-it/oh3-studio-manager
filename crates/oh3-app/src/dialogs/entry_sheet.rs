@@ -1,5 +1,5 @@
-//! The entry sheet: add an entry or edit one (ADR 0013). A modal with the studio, type, date, times, booking, customer,
-//! title and a note; inline errors from [`EntryDraft::validate`] and for a deleted customer, a warning (not an error) while another
+//! The entry sheet: add an entry or edit one (ADR 0013). A modal with the title, studio, type, date, times, booking,
+//! customer and a note; inline errors from [`EntryDraft::validate`] and for a deleted customer, a warning (not an error) while another
 //! entry of the studio shares time with this one, and Delete when editing.
 
 mod booking;

@@ -67,7 +67,8 @@ pub(super) fn text_line_with(
         field.request_focus();
     }
     if reveal {
-        // The short window shows the fields from their top: bring the focused one into view.
+        // The short window shows the fields from their top: bring the focused one into view. Every sheet's focused field
+        // is its first one now (2026-12-18), so this moves nothing; kept for a sheet that opens on a field further down.
         field.scroll_to_me(None);
     }
     // egui scrolls to the cursor when the text or the cursor changes, not when Tab brings the focus.
