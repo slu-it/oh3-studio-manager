@@ -247,7 +247,9 @@ fn a_click_on_a_month_chip_opens_the_edit_sheet_of_that_entry() {
     let (mut harness, worker) = app();
     click(&mut harness, "Monat");
     let month = Watch {
-        calendar: Some(CalendarView::new(CalendarMode::Month, TODAY).range()),
+        calendar: Some(crate::app::calendar_wiring::with_breaks(
+            CalendarView::new(CalendarMode::Month, TODAY).range(),
+        )),
         sheet_day: None,
         booking: None,
         customer: None,
@@ -312,7 +314,7 @@ fn the_app_watches_the_sheets_day_while_it_is_open_and_stops_when_it_closes() {
     click(&mut harness, "Neuer Termin");
     let day = Watch {
         calendar: Some(week_of(TODAY)),
-        sheet_day: Some(oh3_core::day_range(TODAY)),
+        sheet_day: Some(super::app::day_of(TODAY)),
         booking: None,
         customer: None,
     };
@@ -320,6 +322,29 @@ fn the_app_watches_the_sheets_day_while_it_is_open_and_stops_when_it_closes() {
 
     click(&mut harness, "Abbrechen");
     assert_eq!(worker.commands(), [StoreCommand::Watch(week_watch())]);
+}
+
+#[test]
+fn the_sheets_day_is_watched_a_break_beyond_it() {
+    let (mut harness, worker) = app();
+    let _ = worker.commands();
+
+    click(&mut harness, "Neuer Termin");
+
+    let sheet_days: Vec<_> = worker
+        .commands()
+        .into_iter()
+        .filter_map(|command| match command {
+            StoreCommand::Watch(watch) => Some(watch.sheet_day),
+            _ => None,
+        })
+        .collect();
+    // Monday in Berlin (UTC+1), 15 minutes more on each side.
+    let day = TimeRange::new(
+        "2026-12-13T22:45:00Z".parse().unwrap(),
+        "2026-12-14T23:15:00Z".parse().unwrap(),
+    );
+    assert_eq!(sheet_days, [day]);
 }
 
 #[test]
@@ -333,7 +358,7 @@ fn picking_another_date_in_the_sheet_watches_that_day() {
 
     let day = Watch {
         calendar: Some(week_of(TODAY)),
-        sheet_day: Some(oh3_core::day_range(date(2026, 12, 16))),
+        sheet_day: Some(super::app::day_of(date(2026, 12, 16))),
         booking: None,
         customer: None,
     };
@@ -346,7 +371,7 @@ fn the_overlap_warning_uses_the_entries_the_worker_answered_for_the_sheets_day()
     click(&mut harness, "Neuer Termin");
     let watch = Watch {
         calendar: Some(week_of(TODAY)),
-        sheet_day: Some(oh3_core::day_range(TODAY)),
+        sheet_day: Some(super::app::day_of(TODAY)),
         booking: None,
         customer: None,
     };

@@ -4,8 +4,8 @@
 use jiff::Timestamp;
 use jiff::civil::Date;
 use oh3_core::{
-    CORE_HOURS, CalendarEntry, CalendarMode, EntryDraft, EntryId, EntryLink, HourSpan, MonthWeeks, NewEntry, Page,
-    Quarter, StudioId, TimeRange, entry_upcoming_for,
+    BREAK, CORE_HOURS, CalendarEntry, CalendarMode, EntryDraft, EntryId, EntryLink, HourSpan, MonthWeeks, NewEntry,
+    Page, Quarter, StudioId, TimeRange, entry_upcoming_for,
 };
 use oh3_storage::StorageError;
 
@@ -96,7 +96,7 @@ impl OH3App {
             booking.hidden();
         }
         self.watch(Watch {
-            calendar: shown.map(|output| output.range).or(self.watch.calendar),
+            calendar: shown.map(|output| with_breaks(output.range)).or(self.watch.calendar),
             booking: scope.and_then(Scope::booking),
             customer: match self.navigation.page() {
                 Page::Customer(id) => Some(id),
@@ -111,11 +111,11 @@ impl OH3App {
         }
     }
 
-    /// Watches the open entry sheet's day as well (its overlap warning needs the entries of it), and stops
-    /// when the sheet is closed.
+    /// Watches the open entry sheet's day as well (its overlap warning needs the entries of it, and its staffing warning
+    /// those a break before and after it), and stops when the sheet is closed.
     pub(super) fn watch_sheet_day(&mut self) {
         self.watch(Watch {
-            sheet_day: self.dialogs.sheet_day(),
+            sheet_day: self.dialogs.sheet_day().map(with_breaks),
             ..self.watch
         });
     }
@@ -257,6 +257,14 @@ impl OH3App {
     }
 }
 
+/// `range` and a break ([`BREAK`]) before and after it: the staffing rule needs the entries that end or start that close to
+/// the days shown (ADR 0018). The ends saturate at the first and last instant.
+pub(crate) fn with_breaks(range: TimeRange) -> TimeRange {
+    let start = range.start().checked_sub(BREAK).unwrap_or(Timestamp::MIN);
+    let end = range.end().checked_add(BREAK).unwrap_or(Timestamp::MAX);
+    TimeRange::new(start, end).unwrap_or(range)
+}
+
 /// The start of a new entry made without a click on the grid: the next full hour after `minutes` since midnight, but
 /// at the latest 23:00 so the hour fits in the day.
 fn next_full_hour(minutes: u16) -> Quarter {
@@ -305,5 +313,33 @@ mod tests {
     #[case::end_of_the_day(23 * 60 + 59, 23)]
     fn a_new_entry_starts_at_the_next_full_hour_clamped_to_23(#[case] minutes: u16, #[case] hour: u8) {
         assert_eq!(next_full_hour(minutes), Quarter::from_hm(hour, 0).unwrap());
+    }
+
+    fn at(text: &str) -> Timestamp {
+        text.parse().unwrap()
+    }
+
+    #[rstest::rstest]
+    #[case::a_day(
+        (at("2026-12-13T23:00:00Z"), at("2026-12-14T23:00:00Z")),
+        (at("2026-12-13T22:45:00Z"), at("2026-12-14T23:15:00Z"))
+    )]
+    #[case::at_the_first_instant(
+        (Timestamp::MIN, at("2026-12-14T23:00:00Z")),
+        (Timestamp::MIN, at("2026-12-14T23:15:00Z"))
+    )]
+    #[case::at_the_last_instant(
+        (at("2026-12-13T23:00:00Z"), Timestamp::MAX),
+        (at("2026-12-13T22:45:00Z"), Timestamp::MAX)
+    )]
+    fn a_watched_range_reaches_a_break_further_on_each_side_up_to_the_ends_of_time(
+        #[case] range: (Timestamp, Timestamp),
+        #[case] watched: (Timestamp, Timestamp),
+    ) {
+        let range = TimeRange::new(range.0, range.1).unwrap();
+
+        let widened = with_breaks(range);
+
+        assert_eq!((widened.start(), widened.end()), watched);
     }
 }

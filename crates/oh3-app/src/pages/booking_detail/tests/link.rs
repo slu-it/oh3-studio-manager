@@ -117,7 +117,9 @@ fn while_the_days_entries_are_not_there_the_list_says_that_and_not_that_there_ar
     let (mut harness, worker) = app("de", SIZE, vec![hochzeit()]);
     // The Overview's day is known; the page's cannot be read.
     let today = Watch {
-        calendar: Some(oh3_core::day_range(date(2026, 12, 16))),
+        calendar: Some(crate::app::calendar_wiring::with_breaks(oh3_core::day_range(date(
+            2026, 12, 16,
+        )))),
         ..Watch::default()
     };
     worker.emit(StoreEvent::Entries(today, vec![]));

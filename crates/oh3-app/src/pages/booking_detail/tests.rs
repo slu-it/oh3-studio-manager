@@ -117,7 +117,7 @@ fn answer(
     booking_entries: Vec<CalendarEntry>,
 ) {
     let watch = Watch {
-        calendar: Some(oh3_core::day_range(FRIDAY)),
+        calendar: Some(crate::app::calendar_wiring::with_breaks(oh3_core::day_range(FRIDAY))),
         sheet_day: None,
         booking: Some(booking_id(1)),
         customer: None,

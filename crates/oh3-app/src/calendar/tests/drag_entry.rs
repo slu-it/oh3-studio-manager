@@ -98,7 +98,7 @@ fn an_entry_moves_in_a_studios_column_of_the_combined_day_and_never_to_another_s
     let (mut harness, worker) = app();
     click(&mut harness, "Tag");
     let watch = Watch {
-        calendar: Some(oh3_core::day_range(TODAY)),
+        calendar: Some(super::app::day_of(TODAY)),
         sheet_day: None,
         booking: None,
         customer: None,
@@ -518,7 +518,7 @@ fn a_refused_edit_of_an_entry_that_left_the_list_brings_nothing_back() {
     let (mut harness, worker) = saving_an_edit();
 
     let with_sheet_day = Watch {
-        sheet_day: Some(oh3_core::day_range(TODAY)),
+        sheet_day: Some(super::app::day_of(TODAY)),
         ..week_watch()
     };
     answer(&mut harness, &worker, with_sheet_day, Vec::new());

@@ -1,7 +1,7 @@
 //! The day view on a booking's page in the app: what it watches and leaves of the other calendars, its entries from both
 //! lists, the sheets it opens for the booking and the drops it stores.
 
-use super::app::{app_with, week_of};
+use super::app::{app_with, day_of, week_of};
 use super::drag::point;
 use super::drag_entry::{range, update_of};
 use super::entry_sheet::{answer, expect, sheet};
@@ -41,7 +41,7 @@ fn booking(status: BookingStatus, day: Date, (from, to): (u8, u8)) -> BookingSum
 
 fn watch_of(day: Date) -> Watch {
     Watch {
-        calendar: Some(oh3_core::day_range(day)),
+        calendar: Some(day_of(day)),
         sheet_day: None,
         booking: Some(BOOKING),
         customer: None,
@@ -90,9 +90,9 @@ fn go(harness: &mut Harness<'static, OH3App>, page: Page) {
 }
 
 #[rstest]
-#[case::to_the_overview(Page::Overview, Some(oh3_core::day_range(TODAY)))]
+#[case::to_the_overview(Page::Overview, Some(day_of(TODAY)))]
 #[case::to_a_studio(Page::Studio(id(1)), Some(week_of(TODAY)))]
-#[case::to_the_table(Page::Bookings, Some(oh3_core::day_range(WEDNESDAY)))]
+#[case::to_the_table(Page::Bookings, Some(day_of(WEDNESDAY)))]
 fn the_page_watches_its_day_and_its_booking_while_it_is_open(#[case] next: Page, #[case] calendar: Option<TimeRange>) {
     let (mut harness, worker) = overview(BookingStatus::Confirmed);
 

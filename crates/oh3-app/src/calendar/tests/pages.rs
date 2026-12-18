@@ -156,7 +156,7 @@ fn each_page_switch_sends_exactly_one_watch() {
     assert_eq!(watched(&worker), [Some(week_of(TODAY))]);
 
     to_overview(&mut harness);
-    let day = CalendarView::new(CalendarMode::Day, TODAY).range();
+    let day = super::app::day_of(TODAY);
     assert_eq!(watched(&worker), [Some(day)]);
     // Frames without a switch send nothing.
     harness.run();

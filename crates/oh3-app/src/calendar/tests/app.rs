@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::app::OH3App;
+use crate::app::calendar_wiring::with_breaks;
 use crate::settings::Settings;
 use crate::settings::tests::MemoryStorage;
 use crate::store::{FakeWorker, Store, StoreCommand, StoreEvent, Watch};
@@ -44,8 +45,14 @@ pub(super) fn watched(worker: &FakeWorker) -> Vec<Option<TimeRange>> {
         .collect()
 }
 
+/// The range watched for the week of `monday`: its days and a break before and after them.
 pub(super) fn week_of(monday: Date) -> TimeRange {
-    CalendarView::new(CalendarMode::Week, monday).range()
+    with_breaks(CalendarView::new(CalendarMode::Week, monday).range())
+}
+
+/// The range watched for `day`: the day and a break before and after it.
+pub(super) fn day_of(day: Date) -> TimeRange {
+    with_breaks(oh3_core::day_range(day))
 }
 
 #[test]
@@ -85,6 +92,20 @@ fn the_overview_watches_the_shown_week_and_after_next_the_following_week() {
 
     // `commands` drains: only the new watch is left.
     assert_eq!(watched(&worker), [Some(week_of(date(2026, 12, 21)))]);
+}
+
+/// The time from `start` to `end`, each a UTC instant ("2026-12-13T22:45:00Z").
+fn utc(start: &str, end: &str) -> TimeRange {
+    TimeRange::new(start.parse().unwrap(), end.parse().unwrap()).unwrap()
+}
+
+#[test]
+fn the_watch_reaches_a_break_beyond_the_shown_days() {
+    let (_harness, worker) = app();
+
+    // Monday to Sunday in Berlin (UTC+1), 15 minutes more on each side: an end and a start a break apart count.
+    let week = utc("2026-12-13T22:45:00Z", "2026-12-20T23:15:00Z");
+    assert_eq!(watched(&worker), [Some(week)]);
 }
 
 #[test]

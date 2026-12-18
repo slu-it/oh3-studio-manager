@@ -80,7 +80,9 @@ fn entry(n: u128, title: &str, hour: i64) -> CalendarEntry {
 /// A watch of 2026-03-30 and of booking `booking`.
 fn watch(booking: Option<u128>) -> Watch {
     Watch {
-        calendar: Some(oh3_core::day_range(date(2026, 3, 30))),
+        calendar: Some(super::calendar_wiring::with_breaks(oh3_core::day_range(date(
+            2026, 3, 30,
+        )))),
         sheet_day: None,
         booking: booking.map(booking_id),
         customer: None,
@@ -272,7 +274,9 @@ fn another_calendar_range_clears_the_entries_and_keeps_the_bookings() {
     let (mut harness, _worker) = watching(&[entry(1, "A", 10)], &[entry(1, "A", 10)]);
 
     harness.state_mut().watch(Watch {
-        calendar: Some(oh3_core::day_range(date(2026, 3, 31))),
+        calendar: Some(super::calendar_wiring::with_breaks(oh3_core::day_range(date(
+            2026, 3, 31,
+        )))),
         ..watch(Some(1))
     });
 
