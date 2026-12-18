@@ -26,4 +26,19 @@ if [ -d "$(cat "$WORK/hooks.work")" ]; then fail "on_exit: the lib still removes
 printf 'leak\n' | expect_exit "expect_exit: stdin is /dev/null" 0 cat
 expect_out_lacks "expect_exit: the command saw no input" "leak"
 
+# Git location variables of the caller (a rebase -x exec sets GIT_DIR) never reach the fixtures.
+scratch="$WORK/scratch-repo"
+git init -q -b master "$scratch"
+git -C "$scratch" commit -q --allow-empty -m scratch
+scratch_head="$(git -C "$scratch" rev-parse HEAD)"
+cat >"$WORK/leak.sh" <<T
+source "$SCRIPTS_SRC/tests/lib.sh"
+r="\$(make_fixture_repo | tail -n 1)"
+git -C "\$r" commit --allow-empty -qm in-fixture
+[ "\$(git -C "\$r" log --format=%s -1)" = in-fixture ] && [ "\$(git -C "\$r" rev-parse --show-toplevel)" = "\$(cd "\$r" && pwd -P)" ] && echo ok >"$WORK/leak.ok"
+T
+env GIT_DIR="$scratch/.git" GIT_WORK_TREE="$scratch" bash "$WORK/leak.sh" >/dev/null 2>&1 </dev/null
+if [ "$(git -C "$scratch" rev-parse HEAD)" = "$scratch_head" ]; then pass "git: the caller's repository keeps its HEAD"; else fail "git: the caller's repository keeps its HEAD" "HEAD moved"; fi
+if [ -f "$WORK/leak.ok" ]; then pass "git: the fixture has the commit"; else fail "git: the fixture has the commit" "not found"; fi
+
 finish

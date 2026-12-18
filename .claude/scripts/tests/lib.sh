@@ -8,6 +8,10 @@
 # Also exports a git identity and GIT_CONFIG_GLOBAL=/dev/null. Never set your own `trap … EXIT` in a test file:
 # use `on_exit <command>` (see below).
 
+# A caller's git location variables (a `git rebase -x` exec sets GIT_DIR) must not send fixture commands into the
+# caller's repository.
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_PREFIX GIT_COMMON_DIR
+
 SCRIPTS_SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 WORK="$(mktemp -d)"
 FAKE_BIN="$WORK/bin"
