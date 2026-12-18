@@ -14,7 +14,7 @@ use jiff::Timestamp;
 use jiff::civil::Date;
 use oh3_core::{
     BookingId, BookingSummary, CalendarEntry, Customer, CustomerDetails, CustomerId, EntryId, EntryType, EntryTypeId,
-    NewBooking, NewEntry, Studio, StudioColor, StudioId, StudioName, TimeRange, TypeName, TypePattern,
+    NewBooking, NewEntry, Studio, StudioColor, StudioId, StudioName, TimeRange, TypeFields,
 };
 use oh3_storage::{Database, StorageError, Upcoming};
 
@@ -31,10 +31,10 @@ pub(crate) enum StoreCommand {
     Update(StudioId, StudioName, StudioColor),
     Delete(StudioId),
     Reorder(Vec<StudioId>),
-    /// A new entry type: its name and the pattern its entries are drawn with.
-    AddType(TypeName, TypePattern),
-    /// Sets the name and the pattern of an entry type together.
-    UpdateType(EntryTypeId, TypeName, TypePattern),
+    /// A new entry type: its name, the pattern its entries are drawn with and whether they need a person.
+    AddType(TypeFields),
+    /// Sets the name, the pattern and the flag of an entry type together.
+    UpdateType(EntryTypeId, TypeFields),
     DeleteType(EntryTypeId),
     ReorderTypes(Vec<EntryTypeId>),
     // The records to save are boxed (`NewEntry`, `CustomerDetails`, `NewBooking`): inline, the largest of them would

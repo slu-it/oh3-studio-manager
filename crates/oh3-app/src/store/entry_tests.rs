@@ -2,9 +2,9 @@
 
 use super::tests::{START, TODAY, answers, events, raw, start};
 use super::*;
-use crate::test_support::name;
+use crate::test_support::{name, type_fields};
 use jiff::Timestamp;
-use oh3_core::{EntryDetails, RawDetails};
+use oh3_core::{EntryDetails, RawDetails, TypePattern};
 use oh3_storage::StorageError;
 use rstest::rstest;
 use std::sync::mpsc::Receiver;
@@ -47,13 +47,19 @@ fn titles(entries: &[CalendarEntry]) -> Vec<String> {
     entries.iter().map(|entry| entry.details.title().to_owned()).collect()
 }
 
-/// The types' names, each with its pattern's key in brackets unless it is plain.
+/// The types' names, each with its pattern's key unless it is plain and "person" if it needs one in brackets.
 fn type_names(types: &[EntryType]) -> Vec<String> {
     types
         .iter()
-        .map(|kind| match kind.pattern {
-            TypePattern::Plain => kind.name.as_str().to_owned(),
-            pattern => format!("{} ({})", kind.name.as_str(), pattern.key()),
+        .map(|kind| {
+            let pattern = (kind.pattern != TypePattern::Plain).then_some(kind.pattern.key());
+            let person = kind.needs_person.then_some("person");
+            let marks: Vec<&str> = pattern.into_iter().chain(person).collect();
+            if marks.is_empty() {
+                kind.name.as_str().to_owned()
+            } else {
+                format!("{} ({})", kind.name.as_str(), marks.join(", "))
+            }
         })
         .collect()
 }
@@ -138,20 +144,20 @@ fn outline(event: &StoreEvent) -> String {
 
 #[rstest]
 #[case::add_type(
-    |_: &Fixture| StoreCommand::AddType(TypeName::parse("Neu").unwrap(), TypePattern::Dots),
-    &["types: Fotoshooting, Mietstudio, All-You-Can-Shoot, Blockiert, Event, Neu (dots)"],
+    |_: &Fixture| StoreCommand::AddType(type_fields("Neu", TypePattern::Dots, true)),
+    &["types: Fotoshooting (person), Mietstudio, All-You-Can-Shoot, Blockiert, Event, Neu (dots, person)"],
 )]
 #[case::update_type(
-    |f: &Fixture| StoreCommand::UpdateType(f.types[0].id, TypeName::parse("Shoot").unwrap(), TypePattern::WideStripes),
+    |f: &Fixture| StoreCommand::UpdateType(f.types[0].id, type_fields("Shoot", TypePattern::WideStripes, false)),
     &["types: Shoot (wide_stripes), Mietstudio, All-You-Can-Shoot, Blockiert, Event"],
 )]
 #[case::delete_type(
     |f: &Fixture| StoreCommand::DeleteType(f.types[4].id),
-    &["types: Fotoshooting, Mietstudio, All-You-Can-Shoot, Blockiert", "entries: A, B, C"],
+    &["types: Fotoshooting (person), Mietstudio, All-You-Can-Shoot, Blockiert", "entries: A, B, C"],
 )]
 #[case::reorder_types(
     |f: &Fixture| StoreCommand::ReorderTypes(f.types.iter().rev().map(|kind| kind.id).collect()),
-    &["types: Event, Blockiert, All-You-Can-Shoot, Mietstudio, Fotoshooting"],
+    &["types: Event, Blockiert, All-You-Can-Shoot, Mietstudio, Fotoshooting (person)"],
 )]
 #[case::update_entry(
     |f: &Fixture| StoreCommand::UpdateEntry(f.entries[0].id, Box::new(new_entry(f.studio.id, None, "A2", 31, 6)), TODAY),
@@ -182,7 +188,7 @@ fn each_type_and_entry_command_is_executed_and_only_the_lists_it_changes_sent(
     |f: &Fixture| vec![StoreEvent::EntryTypes(f.types.clone()), f.all_entries()],
 )]
 #[case::duplicate_type_name(
-    |_: &Fixture| StoreCommand::AddType(TypeName::parse("event").unwrap(), TypePattern::Plain),
+    |_: &Fixture| StoreCommand::AddType(type_fields("event", TypePattern::Plain, false)),
     StorageError::DuplicateTypeName { name: "event".to_owned() },
     |f: &Fixture| vec![StoreEvent::EntryTypes(f.types.clone())],
 )]

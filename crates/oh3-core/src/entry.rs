@@ -129,6 +129,15 @@ pub struct EntryType {
     pub needs_person: bool,
 }
 
+/// What adding or updating an entry type writes: all of it but its id and its place in the list.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TypeFields {
+    pub name: TypeName,
+    pub pattern: TypePattern,
+    /// Whether an entry of this type keeps one team member busy (ADR 0018).
+    pub needs_person: bool,
+}
+
 /// A valid entry type name: one line, trimmed, 1 to [`MAX_TYPE_NAME_CHARS`] characters.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TypeName(String);

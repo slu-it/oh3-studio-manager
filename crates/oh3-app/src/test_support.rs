@@ -8,7 +8,7 @@ use egui::Pos2;
 use egui::accesskit::Role;
 use egui_kittest::kittest::{NodeT as _, Queryable};
 use egui_kittest::{Harness, Node};
-use oh3_core::{EntryType, EntryTypeId, Studio, StudioId, StudioName, TypeName};
+use oh3_core::{EntryType, EntryTypeId, Studio, StudioId, StudioName, TypeFields, TypeName};
 
 /// A valid studio name.
 pub(crate) fn name(text: &str) -> StudioName {
@@ -127,6 +127,15 @@ pub(crate) fn type_id(n: u128) -> EntryTypeId {
 /// A valid entry type name.
 pub(crate) fn type_name(text: &str) -> TypeName {
     TypeName::parse(text).unwrap()
+}
+
+/// What a new or edited entry type is saved with: a valid name, `pattern` and whether it needs a person.
+pub(crate) fn type_fields(text: &str, pattern: oh3_core::TypePattern, needs_person: bool) -> TypeFields {
+    TypeFields {
+        name: type_name(text),
+        pattern,
+        needs_person,
+    }
 }
 
 /// An entry type with the fixed id `n`, a valid `name` and `pattern`.

@@ -2,7 +2,7 @@
 
 use oh3_core::{
     EntryDetails, EntryType, EntryTypeId, NameError, NewEntry, SEED_ENTRY_TYPES, StudioColor, StudioId, StudioName,
-    TimeRange, TypeName, TypePattern,
+    TimeRange, TypeFields, TypeName, TypePattern,
 };
 
 use rstest::rstest;
@@ -15,21 +15,23 @@ fn open(dir: &tempfile::TempDir) -> Database {
     Database::open_in(dir.path()).unwrap()
 }
 
-/// The seed types as `entry_types()` lists them: in the constant's order, all plain.
+/// The seed types as `entry_types()` lists them: in the constant's order, all plain, only the first (Fotoshooting)
+/// needing a person.
 fn seeds() -> Vec<EntryType> {
     SEED_ENTRY_TYPES
         .iter()
-        .map(|&(id, text)| EntryType {
+        .enumerate()
+        .map(|(index, &(id, text))| EntryType {
             id,
             name: TypeName::parse(text).unwrap(),
             pattern: TypePattern::Plain,
-            needs_person: false,
+            needs_person: index == 0,
         })
         .collect()
 }
 
 #[test]
-fn a_new_database_has_the_seed_types_in_order_and_all_plain() {
+fn a_new_database_has_the_seed_types_in_order_all_plain_and_only_fotoshooting_needs_a_person() {
     let tmp = tempfile::tempdir().unwrap();
 
     assert_eq!(open(&tmp).entry_types().unwrap(), seeds());
@@ -124,8 +126,17 @@ fn name(text: &str) -> TypeName {
     TypeName::parse(text).unwrap()
 }
 
+/// What `add_entry_type` and `update_entry_type` take: `text` as the name, and a type that needs no person.
+fn fields(text: &str, pattern: TypePattern) -> TypeFields {
+    TypeFields {
+        name: name(text),
+        pattern,
+        needs_person: false,
+    }
+}
+
 fn add(db: &Database, text: &str) -> EntryType {
-    db.add_entry_type(&name(text), TypePattern::Plain).unwrap()
+    db.add_entry_type(&fields(text, TypePattern::Plain)).unwrap()
 }
 
 #[test]
@@ -135,7 +146,7 @@ fn added_types_come_after_the_seeds_with_their_patterns_and_new_version_7_ids() 
 
     let added: Vec<EntryType> = TypePattern::ALL
         .iter()
-        .map(|&pattern| db.add_entry_type(&name(pattern.key()), pattern).unwrap())
+        .map(|&pattern| db.add_entry_type(&fields(pattern.key(), pattern)).unwrap())
         .collect();
 
     let expected: Vec<(TypeName, TypePattern, usize)> =
@@ -161,13 +172,35 @@ fn adding_a_name_that_exists_ignoring_case_fails_and_writes_nothing(#[case] firs
     }
     let before = db.entry_types().unwrap();
 
-    let result = db.add_entry_type(&name(text), TypePattern::Stripes);
+    let result = db.add_entry_type(&fields(text, TypePattern::Stripes));
 
     assert!(
         matches!(&result, Err(StorageError::DuplicateTypeName { name }) if name == text),
         "{result:?}"
     );
     assert_eq!(db.entry_types().unwrap(), before);
+}
+
+#[rstest]
+#[case::needing_a_person(true)]
+#[case::needing_none(false)]
+fn an_added_type_keeps_whether_it_needs_a_person_and_it_survives_reopening(#[case] needs_person: bool) {
+    let tmp = tempfile::tempdir().unwrap();
+    let db = open(&tmp);
+
+    let added = db
+        .add_entry_type(&TypeFields {
+            needs_person,
+            ..fields("Kurs", TypePattern::Dots)
+        })
+        .unwrap();
+    drop(db);
+
+    assert_eq!(
+        (added.name.as_str(), added.pattern, added.needs_person),
+        ("Kurs", TypePattern::Dots, needs_person)
+    );
+    assert_eq!(open(&tmp).entry_types().unwrap(), [seeds(), vec![added]].concat());
 }
 
 /// The seed type at `index` with another name and pattern.
@@ -190,7 +223,7 @@ fn update_changes_name_and_pattern_of_only_that_type() {
     let mut read = Vec::new();
     for &pattern in TypePattern::ALL.iter().cycle().skip(1).take(TypePattern::ALL.len()) {
         let text = format!("Gesperrt {}", pattern.key());
-        db.update_entry_type(blocked, &name(&text), pattern).unwrap();
+        db.update_entry_type(blocked, &fields(&text, pattern)).unwrap();
         read.push(db.entry_types().unwrap());
     }
 
@@ -208,13 +241,34 @@ fn update_changes_name_and_pattern_of_only_that_type() {
     assert_eq!(read, expected);
 }
 
+// Fotoshooting needs a person and Event none: each update turns the flag the other way and changes only that type.
+#[rstest]
+#[case::fotoshooting_to_none(0, false)]
+#[case::event_to_one(4, true)]
+fn update_sets_whether_the_type_needs_a_person(#[case] index: usize, #[case] needs_person: bool) {
+    let tmp = tempfile::tempdir().unwrap();
+    let db = open(&tmp);
+    let seed = &seeds()[index];
+
+    let changed = TypeFields {
+        name: seed.name.clone(),
+        pattern: seed.pattern,
+        needs_person,
+    };
+    db.update_entry_type(seed.id, &changed).unwrap();
+
+    let mut expected = seeds();
+    expected[index].needs_person = needs_person;
+    assert_eq!(db.entry_types().unwrap(), expected);
+}
+
 #[test]
 fn updating_an_unknown_type_fails_and_changes_nothing() {
     let tmp = tempfile::tempdir().unwrap();
     let db = open(&tmp);
     let unknown = EntryTypeId::new();
 
-    let result = db.update_entry_type(unknown, &name("X"), TypePattern::Stripes);
+    let result = db.update_entry_type(unknown, &fields("X", TypePattern::Stripes));
 
     assert!(
         matches!(&result, Err(StorageError::EntryTypeNotFound { id }) if *id == unknown),
@@ -230,7 +284,7 @@ fn updating_to_another_types_name_fails_and_changes_nothing(#[case] text: &str) 
     let tmp = tempfile::tempdir().unwrap();
     let db = open(&tmp);
 
-    let result = db.update_entry_type(SEED_ENTRY_TYPES[1].0, &name(text), TypePattern::Stripes);
+    let result = db.update_entry_type(SEED_ENTRY_TYPES[1].0, &fields(text, TypePattern::Stripes));
 
     assert!(
         matches!(&result, Err(StorageError::DuplicateTypeName { name }) if name == text),
@@ -244,7 +298,7 @@ fn a_type_may_be_renamed_to_its_own_name_in_other_case() {
     let tmp = tempfile::tempdir().unwrap();
     let db = open(&tmp);
 
-    let result = db.update_entry_type(SEED_ENTRY_TYPES[4].0, &name("EVENT"), TypePattern::Plain);
+    let result = db.update_entry_type(SEED_ENTRY_TYPES[4].0, &fields("EVENT", TypePattern::Plain));
 
     assert!(result.is_ok(), "{result:?}");
     let mut expected = seeds();

@@ -2,7 +2,7 @@
 
 use super::tests::{Fixture, harness, harness_sized, is_open};
 use super::*;
-use crate::test_support::{click_button, kind, press, save_is_disabled, type_id, type_name, type_text};
+use crate::test_support::{click_button, kind, press, save_is_disabled, type_fields, type_id, type_text};
 use egui::accesskit::{Role, Toggled};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable};
@@ -124,8 +124,7 @@ fn the_sheets_own_name_in_another_case_is_valid_when_editing() {
         harness.state().sent,
         [StoreCommand::UpdateType(
             type_id(1),
-            type_name("ÄRGER"),
-            TypePattern::Plain
+            type_fields("ÄRGER", TypePattern::Plain, false)
         )]
     );
 }
@@ -141,7 +140,7 @@ fn saving_sends_the_trimmed_name_with_the_picked_pattern_and_closes_the_sheet() 
 
     assert_eq!(
         harness.state().sent,
-        [StoreCommand::AddType(type_name("Umbau"), TypePattern::Stripes)]
+        [StoreCommand::AddType(type_fields("Umbau", TypePattern::Stripes, false))]
     );
     assert!(!is_open(&harness, NEW_TITLE), "still open");
 }
@@ -162,7 +161,10 @@ fn saving_an_edit_with_another_pattern_sends_the_update_with_the_types_id_and_th
 
     assert_eq!(
         harness.state().sent,
-        [StoreCommand::UpdateType(type_id(2), type_name("Shooting"), saved)]
+        [StoreCommand::UpdateType(
+            type_id(2),
+            type_fields("Shooting", saved, false)
+        )]
     );
 }
 
@@ -187,7 +189,7 @@ fn enter_in_the_field_saves() {
 
     assert_eq!(
         harness.state().sent,
-        [StoreCommand::AddType(type_name("Umbau"), TypePattern::Plain)]
+        [StoreCommand::AddType(type_fields("Umbau", TypePattern::Plain, false))]
     );
     assert!(!is_open(&harness, NEW_TITLE), "still open");
 }

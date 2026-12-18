@@ -1,7 +1,7 @@
 //! The add/edit sheet of an entry type: its name and its pattern, and what Save does with them.
 
 use egui::{Context, Id, Modal, RichText};
-use oh3_core::{EntryType, EntryTypeId, MAX_TYPE_NAME_CHARS, NameError, TypeName, TypePattern};
+use oh3_core::{EntryType, EntryTypeId, MAX_TYPE_NAME_CHARS, NameError, TypeFields, TypeName, TypePattern};
 use rust_i18n::t;
 
 use super::Step;
@@ -182,9 +182,21 @@ pub(crate) fn save_outcome(mode: &Mode, text: &str, pattern: TypePattern, types:
         return SaveOutcome::Invalid(Problem::Taken);
     }
     match mode {
-        Mode::New => SaveOutcome::Send(StoreCommand::AddType(name, pattern)),
+        Mode::New => SaveOutcome::Send(StoreCommand::AddType(TypeFields {
+            name,
+            pattern,
+            needs_person: false,
+        })),
         Mode::Edit(kind) if kind.name == name && kind.pattern == pattern => SaveOutcome::Unchanged,
-        Mode::Edit(kind) => SaveOutcome::Send(StoreCommand::UpdateType(kind.id, name, pattern)),
+        Mode::Edit(kind) => SaveOutcome::Send(StoreCommand::UpdateType(
+            kind.id,
+            // The sheet does not show the flag, so it keeps the type's own: an edit never clears it.
+            TypeFields {
+                name,
+                pattern,
+                needs_person: kind.needs_person,
+            },
+        )),
     }
 }
 
@@ -204,7 +216,7 @@ pub(crate) fn shared_with(pattern: TypePattern, editing: Option<EntryTypeId>, ty
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_support::{kind, type_id, type_name};
+    use crate::test_support::{kind, type_fields, type_id};
     use rstest::rstest;
 
     fn types() -> Vec<EntryType> {
@@ -234,7 +246,7 @@ mod tests {
 
         assert_eq!(
             save_outcome(&Mode::New, &text, TypePattern::Plain, &types()),
-            SaveOutcome::Send(StoreCommand::AddType(type_name(&text), TypePattern::Plain))
+            SaveOutcome::Send(StoreCommand::AddType(type_fields(&text, TypePattern::Plain, false)))
         );
     }
 
@@ -247,23 +259,25 @@ mod tests {
     fn a_new_type_is_added_with_the_trimmed_name_and_the_pattern(#[case] pattern: TypePattern) {
         assert_eq!(
             save_outcome(&Mode::New, "  Umbau ", pattern, &types()),
-            SaveOutcome::Send(StoreCommand::AddType(type_name("Umbau"), pattern))
+            SaveOutcome::Send(StoreCommand::AddType(type_fields("Umbau", pattern, false)))
         );
     }
 
-    #[test]
-    fn a_changed_name_updates_the_type() {
+    // The sheet cannot show the flag yet, so an edit sends the type's own: it must never clear it.
+    #[rstest]
+    #[case::needing_a_person(true)]
+    #[case::needing_none(false)]
+    fn a_changed_name_updates_the_type_and_keeps_whether_it_needs_a_person(#[case] needs_person: bool) {
+        let edited = EntryType {
+            needs_person,
+            ..kind(2, "Shooting", TypePattern::Stripes)
+        };
+
         assert_eq!(
-            save_outcome(
-                &Mode::Edit(kind(2, "Shooting", TypePattern::Stripes)),
-                "Fotoshooting",
-                TypePattern::Stripes,
-                &types()
-            ),
+            save_outcome(&Mode::Edit(edited), "Fotoshooting", TypePattern::Stripes, &types()),
             SaveOutcome::Send(StoreCommand::UpdateType(
                 type_id(2),
-                type_name("Fotoshooting"),
-                TypePattern::Stripes
+                type_fields("Fotoshooting", TypePattern::Stripes, needs_person)
             ))
         );
     }
@@ -279,8 +293,7 @@ mod tests {
             ),
             SaveOutcome::Send(StoreCommand::UpdateType(
                 type_id(2),
-                type_name("Shooting"),
-                TypePattern::Plain
+                type_fields("Shooting", TypePattern::Plain, false)
             ))
         );
     }
@@ -311,8 +324,7 @@ mod tests {
             ),
             SaveOutcome::Send(StoreCommand::UpdateType(
                 type_id(1),
-                type_name("ÄRGER"),
-                TypePattern::Plain
+                type_fields("ÄRGER", TypePattern::Plain, false)
             ))
         );
     }
