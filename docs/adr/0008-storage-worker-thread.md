@@ -2,7 +2,7 @@
 
 - **Status:** Accepted; amended 2026-12-13 (bookings); amended 2026-12-16 (the booking sheet waits for the save);
   amended 2026-12-16 (customers and bookings: each command names its lists; a save without a sheet);
-  amended 2026-12-17 (the watched customer)
+  amended 2026-12-17 (the watched customer); amended 2026-12-18 (people working)
 - Since 2026-12-16 the code calls a booking of this ADR a calendar entry (`CalendarEntry`); only the last amendment
   means the bookings of ADR 0014.
 - **Date:** 2026-12-13
@@ -184,3 +184,20 @@ so sending every list after every command, as the first amendment did, would rea
   says the entries are not loaded.
 - `OH3App::entries_known` says whether `entries` are an answer for the calendar's range: a view that would say "there are none"
   asks it first, because a failed read sends no list.
+
+## Amendment: people working (2026-12-18)
+
+The number of people working (ADR 0018) lives in the database, so it comes from the worker like the lists.
+
+- `SetPeopleWorking(PeopleWorking)` stores it; its list is `Planning`, sent as `PeopleWorking(PeopleWorking)`. A failure
+  is a `Failed(Save)` as for any change, followed by the stored number; a read that fails is a `Failed(Load)` in its
+  place.
+- At start the worker sends `Studios`, `EntryTypes`, `Customers`, `Bookings` and last `PeopleWorking` (`AT_START`). The
+  app keeps it as `people_working: Option<PeopleWorking>`, `None` until the first answer: whoever reads it marks
+  nothing while it is `None`.
+- `AddType(TypeFields)` and `UpdateType(id, TypeFields)` carry the type's name, pattern and `needs_person` together.
+- The table of the last amendment gets a row:
+
+  | Command | Lists |
+  | --- | --- |
+  | `SetPeopleWorking` | people working |

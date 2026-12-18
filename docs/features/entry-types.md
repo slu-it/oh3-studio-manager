@@ -32,7 +32,9 @@ conflicts (ADR 0018).
   While the name cannot be saved a hint shows below the field and Save is disabled: "Bitte einen Namen eingeben"/"Please
   enter a name" (empty), "Der Name darf höchstens 50 Zeichen lang sein"/"The name may have at most 50 characters" (too
   long) or "Diese Terminart gibt es schon"/"This entry type already exists" (another type has the name). Save sends
-  `AddType(name, pattern)` or `UpdateType(id, name, pattern)`; an edit that changes neither closes without a command.
+  `AddType(fields)` or `UpdateType(id, fields)` (`TypeFields`: name, pattern, `needs_person`); an edit that changes
+  neither name nor pattern closes without a command. The sheet has no control for the flag yet: a new type is
+  unflagged, an edit sends the type's own flag unchanged, so it never clears it.
   A duplicate name that slips past this check (another instance) comes back as a failed save in the error banner.
 - **Delete confirmation:** a modal "Terminart löschen?"/"Delete entry type?" with "„X“ wird endgültig
   gelöscht."/"\"X\" will be deleted permanently." and a second line from the count of entries of that type, which

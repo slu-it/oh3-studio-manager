@@ -9,7 +9,7 @@ Where the studio's data lives and how the app opens it. Decision and reasons: AD
   - `OH3_DATA_DIR` replaces the folder (development; `./local-dev.sh` uses `tmp/dev-data`).
 - The same folder holds `settings.ron`, the language and theme choices and the window geometry
   ([configuration](configuration.md)).
-- The schema is migrated to the version the app knows (currently 6).
+- The schema is migrated to the version the app knows (currently 7).
   A data file made before ADR 0011 (schema 1 with integer ids, local dev runs only) is not migrated: the studio list
   fails to load and Add fails. Delete it.
 - Tables:
@@ -33,8 +33,9 @@ Where the studio's data lives and how the app opens it. Decision and reasons: AD
   - Migration 3 made the entry types and entries as `booking_types` and `bookings`; migration 4 moved their rows to
     `entry_types` and `calendar_entries` and dropped the customer texts and the number of people the entries had. The
     `bookings` of today is a new table (ADR 0014). Migration 5 replaced the entry types' `striped` with `pattern`
-    (ADR 0015).
-  - `entry_types` (migration 4, `WITHOUT ROWID`): `id`, `name`, `position`; `pattern` since migration 5.
+    (ADR 0015). Migration 7 added the entry types' `needs_person` and the `planning` table (ADR 0018).
+  - `entry_types` (migration 4, `WITHOUT ROWID`): `id`, `name`, `position`; `pattern` since migration 5, `needs_person`
+    since migration 7.
     - `id`: the `EntryTypeId`, a UUIDv7 as a 16-byte BLOB like the studios' (same `CHECK`). The five seeds
       migration 3 inserted (Fotoshooting, Mietstudio, All-You-Can-Shoot, Blockiert, Event, positions 0 to 4, all
       plain) have the fixed ids of `oh3_core::SEED_ENTRY_TYPES` (ADR 0013), so every database has the same ids
@@ -48,10 +49,25 @@ Where the studio's data lives and how the app opens it. Decision and reasons: AD
       `wide_stripes`), the pattern the type's entries are drawn with (ADR 0015). `NOT NULL DEFAULT 'plain'` with a
       `CHECK` on the five keys. Migration 5 gave the types that were striped (`striped = 1`) `stripes` and every other
       `plain`, then dropped `striped`. Reading maps the key back; an unknown one is `InvalidTypePattern`.
+    - `needs_person` (migration 7): whether the type's entries keep a team member busy (ADR 0018). `INTEGER NOT NULL
+      DEFAULT 0 CHECK (needs_person IN (0, 1))`. Migration 7 flagged the seed "Fotoshooting" by its fixed id
+      (`SEED_ENTRY_TYPES`), so a renamed seed is flagged too and a deleted one flags nothing; every other type starts
+      unflagged. Adding and updating a type write it together with name and pattern (`TypeFields`). The INTEGER
+      affinity turns a digit text such as `'1'` into the number before the CHECK runs, so it is stored as an integer;
+      `2`, `-1`, `'ja'` and NULL are refused.
     - `position`: the user's order, as for studios (new last, delete moves up, reorder lists every type once or
       fails with `TypeReorderMismatch`).
     - Deleting a type sets `type_id` of its entries to NULL first, in the same transaction; the entries stay. An
       unknown type is `EntryTypeNotFound` and nothing changes.
+  - `planning` (migration 7): the studio's planning settings that every machine must agree on, in exactly one row
+    (ADR 0018).
+    - `id`: `INTEGER PRIMARY KEY CHECK (id = 1)`, so a second row is refused. Migration 7 inserts the row.
+    - `people_working`: how many people work, `INTEGER NOT NULL DEFAULT 1` with `CHECK (typeof(people_working) =
+      'integer' AND people_working BETWEEN 1 AND 9)`; 1 after the migration. As for `bookings.people`, a digit text such
+      as `'3'` is stored as the number; 0, 10, `2.5`, `'drei'` and NULL are refused.
+    - `people_working()` reads it as a `PeopleWorking`; without the row it is `PlanningMissing`, a stored number outside
+      1 to 9 (only by editing the file with the CHECKs off) `InvalidPeopleWorking`. `set_people_working()` updates
+      the row; without it, `PlanningMissing` and nothing is written.
   - `customers` (migration 4, `WITHOUT ROWID`):
     - `id`: the `CustomerId`, a UUIDv7 as a 16-byte BLOB (same `CHECK`).
     - `name`: required, the rule and the `CHECK` of the studios' names. `email` (up to 200 characters), `phone` (40),
@@ -142,7 +158,8 @@ entries), `reorder_studios`) in `studios.rs`; entry type methods (`entry_types`,
 `entries_of_booking`, `entries_of_customer`, `add_entry`, `update_entry`, `link_entry`, `delete_entry`, `entry_count_for_studio`,
 `entry_count_for_type`) in `entries.rs`; customer methods (`customers`, `add_customer`, `update_customer`,
 `customer_upcoming`, `archive_customer`) in `customers.rs`; booking methods (`bookings`, `add_booking`,
-`update_booking`, `archive_booking`) in `bookings.rs`; the write transaction and the delete/reorder of ordered tables
+`update_booking`, `archive_booking`) in `bookings.rs`; `people_working` and `set_people_working` in `planning.rs`; the
+write transaction and the delete/reorder of ordered tables
 shared in `database.rs`. All run on the storage worker thread (`crates/oh3-app/src/store/worker.rs`, ADR 0008); which lists
 a command sends again is in `store/lists.rs`. Model types and their rules:
-`crates/oh3-core/src/{studio,entry,customer,booking}.rs`, shared text checks in `text.rs`.
+`crates/oh3-core/src/{studio,entry,customer,booking,staffing}.rs`, shared text checks in `text.rs`.
