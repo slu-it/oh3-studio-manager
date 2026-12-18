@@ -17,6 +17,7 @@ mod delete;
 mod errors;
 mod saving;
 mod stacked;
+mod title;
 
 /// The picker row of Anna in the fixture, as a screen reader names it.
 const ANNA_ROW: &str = "Anna Weber, E-Mail anna@example.com, Telefon 0170 111";
@@ -172,12 +173,13 @@ fn a_new_sheet_has_its_title_and_its_fields_in_this_order_in_german() {
     assert_eq!(
         controls(&harness),
         [
+            "Hinweis zum Titel",
+            "Titel",
             "Kunde, Kunde wählen",
             "Datum, Montag, 14. Dezember 2026",
             "Status",
             "Bezahlt",
             "Personen",
-            "Titel",
             "Notiz",
             "Abbrechen",
             "Speichern",
@@ -193,12 +195,13 @@ fn a_new_sheet_is_english_in_english() {
     assert_eq!(
         controls(&harness),
         [
+            "About the title",
+            "Title",
             "Customer, Choose customer",
             "Date, Monday 14 December 2026",
             "Status",
             "Paid",
             "People",
-            "Title",
             "Note",
             "Cancel",
             "Save",
@@ -227,12 +230,13 @@ fn the_edit_sheet_holds_the_stored_values_and_has_delete_on_the_left_of_cancel()
     assert_eq!(
         controls(&harness),
         [
+            "Hinweis zum Titel",
+            "Titel",
             "Kunde, Anna Weber",
             "Datum, Sonntag, 20. Dezember 2026",
             "Status",
             "Bezahlt",
             "Personen",
-            "Titel",
             "Notiz",
             "Löschen",
             "Abbrechen",
@@ -560,7 +564,7 @@ fn shift_tab_to_paid_scrolls_it_into_view_in_a_low_window() {
         |dialogs| dialogs.open_edit_booking(&shown),
         |fixture| fixture.directory = Directory::of(people(), vec![stored()]),
     );
-    text_input(&harness, "Titel").focus();
+    text_input(&harness, "Notiz").focus();
     harness.run_steps(20);
 
     for _ in 0..2 {

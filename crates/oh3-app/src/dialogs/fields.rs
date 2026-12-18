@@ -8,6 +8,7 @@ use jiff::civil::Date;
 use oh3_core::FieldError;
 use rust_i18n::t;
 
+use super::info_icon;
 use super::sheet_frame::WarningLine;
 use crate::calendar::format;
 use crate::style::{MIN_TOUCH, destructive, keep_focus_in_view};
@@ -23,23 +24,44 @@ const WARNING_MARGIN: i8 = 10;
 /// The warning lines shown before the rest is counted.
 pub(super) const WARNING_LINES: usize = 3;
 
+/// What a text line shows besides its label and field.
+#[derive(Debug, Clone, Copy, Default)]
+pub(super) struct LineExtras<'a> {
+    /// The placeholder of the empty field: what the value falls back to; none when it does not.
+    pub(super) hint: Option<&'a str>,
+    /// An info icon right of the label: its id, its accessible name and its text.
+    pub(super) info: Option<(Id, &'a str, &'a str)>,
+}
+
 /// A label above a single-line text field `text` with the id `id`, as wide as the row. Returns the field's response;
 /// `focus` takes the keyboard focus into it, `reveal` scrolls it into view.
-pub(super) fn text_line(
+pub(super) fn text_line(ui: &mut Ui, id: Id, label: &str, text: &mut String, focus: (bool, bool)) -> Response {
+    text_line_with(ui, id, label, text, focus, LineExtras::default())
+}
+
+/// [`text_line`] with the placeholder and the info icon of `extras`.
+pub(super) fn text_line_with(
     ui: &mut Ui,
     id: Id,
     label: &str,
     text: &mut String,
     (focus, reveal): (bool, bool),
+    extras: LineExtras<'_>,
 ) -> Response {
     let label = ui.label(label);
-    let edit = TextEdit::singleline(text)
+    if let Some((info, name, info_text)) = extras.info {
+        info_icon::show(ui, info, label.rect, (name, info_text));
+    }
+    let mut edit = TextEdit::singleline(text)
         .id(id)
         .desired_width(f32::INFINITY)
         .min_size(vec2(0.0, MIN_TOUCH))
         // The theme's style puts the text at the top of a field taller than its row.
         .align(egui::Align2::LEFT_CENTER)
         .margin(egui::Margin::symmetric(12, 8));
+    if let Some(hint) = extras.hint {
+        edit = edit.hint_text(hint.to_owned());
+    }
     let field = ui.add(edit).labelled_by(label.id);
     if focus {
         field.request_focus();

@@ -92,10 +92,10 @@ fn a_wrong_number_of_people_is_an_error_under_it_and_blocks_save(#[case] text: &
 
     let error = harness.get_by_label("Eine ganze Zahl von 1 bis 999").rect();
     let people = harness.get_by_role_and_label(Role::TextInput, "Personen").rect();
-    let title = harness.get_by_role_and_label(Role::TextInput, "Titel").rect();
+    let note = harness.get_by_role_and_label(Role::MultilineTextInput, "Notiz").rect();
     assert!(
-        people.bottom() <= error.top() && error.bottom() <= title.top(),
-        "{people:?} {error:?} {title:?}"
+        people.bottom() <= error.top() && error.bottom() <= note.top(),
+        "{people:?} {error:?} {note:?}"
     );
     assert!(save_is_disabled(&harness));
 }

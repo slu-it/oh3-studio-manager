@@ -1,6 +1,7 @@
-//! The booking sheet: add a booking or edit one (ADR 0014). A modal with the customer, the day, the status, whether it
-//! is paid, the number of people, a title and a note; inline errors from [`BookingDraft::validate`] and for a deleted
-//! customer, a hint while a changed day moves the booking's entries along, and Delete when editing.
+//! The booking sheet: add a booking or edit one (ADR 0014). A modal with the title (an info icon by its label, the
+//! customer picked as its placeholder), the customer, the day, the status, whether it is paid, the number of people and a
+//! note; inline errors from [`BookingDraft::validate`] and for a deleted customer, a hint while a changed day moves the
+//! booking's entries along, and Delete when editing.
 
 mod ids;
 mod logic;
@@ -247,6 +248,25 @@ impl Contents for Form {
     fn fields(&mut self, ui: &mut Ui, known: &Known<'_>, opening: u64, focus: (bool, bool)) {
         let ids = Ids::new(opening);
         let errors = self.draft.validate().err().unwrap_or_default();
+        // The customer picked in this frame decides the placeholder: the title comes first, so a pick is read below it.
+        let hint = logic::title_hint(self.draft.customer, &self.customer, known.directory);
+        let (name, info) = (t!("sheet.title_info_name"), t!("booking.title_info"));
+        let extras = common::LineExtras {
+            hint: hint.as_deref(),
+            info: Some((ids.title_info, &name, &info)),
+        };
+        let response = common::text_line_with(
+            ui,
+            ids.title,
+            &t!("booking.title"),
+            &mut self.draft.text.title,
+            focus,
+            extras,
+        );
+        self.touch(Field::Title, response.changed());
+        let shown = self.shows(Field::Title);
+        common::error_line(ui, errors.title.filter(|_| shown).map(common::field_error));
+
         self.customer_field(ui, known, &ids, &errors);
         self.date(ui, known);
 
@@ -274,11 +294,6 @@ impl Contents for Form {
         self.touch(Field::People, response.changed());
         let shown = self.shows(Field::People);
         common::error_line(ui, errors.people.filter(|_| shown).map(common::field_error));
-
-        let response = common::text_line(ui, ids.title, &t!("booking.title"), &mut self.draft.text.title, focus);
-        self.touch(Field::Title, response.changed());
-        let shown = self.shows(Field::Title);
-        common::error_line(ui, errors.title.filter(|_| shown).map(common::field_error));
 
         let scroll = Id::unique(("booking_note_scroll", opening));
         let response = common::note_field(ui, ids.note, scroll, &t!("booking.note"), &mut self.draft.text.note);
@@ -316,6 +331,8 @@ impl Form {
             Some(Choice::Picked(customer)) => {
                 self.draft.customer = customer;
                 self.touch(Field::Customer, true);
+                // The title above has drawn its placeholder from the customer before the pick: draw this frame again.
+                ui.ctx().request_discard("title placeholder");
             }
             Some(Choice::New(name)) => self.new_customer = Some(name),
             None => {}

@@ -102,6 +102,8 @@ date_button = { de = "Datum, %{day}", en = "Date, %{day}" }
 start = { de = "Beginn", en = "Start" }
 end = { de = "Ende", en = "End" }
 title = { de = "Titel", en = "Title" }
+# The info icon by the title's label (the entry sheet).
+title_info = { de = "Optional. Ohne Titel zeigt der Termin den Titel seiner Buchung, sonst den Namen des Kunden.", en = "Optional. Without a title, the entry shows its booking's title, else the customer's name." }
 note = { de = "Notiz", en = "Note" }
 # The booking field: its dropdown with the day's bookings ("Hochzeit, Meier, 4 Personen"), and the button beside it.
 booking = { de = "Buchung", en = "Booking" }
@@ -210,6 +212,8 @@ search_hint = { de = "Kunde, Titel oder Notiz suchen", en = "Search customer, ti
 status_title = { de = "Status", en = "Status" }
 date = { de = "Datum", en = "Date" }
 title = { de = "Titel", en = "Title" }
+# The info icon by the title's label: its text, and what a screen reader calls the icon is `sheet.title_info_name`.
+title_info = { de = "Optional. Ohne Titel zeigt die Buchung den Namen des Kunden.", en = "Optional. Without a title, the booking shows the customer's name." }
 people = { de = "Personen", en = "People" }
 # How many come, as the entry's sheet and the booking's page write it.
 people_one = { de = "1 Person", en = "1 person" }
@@ -404,3 +408,7 @@ search_clear = { de = "Suche leeren", en = "Clear search" }
 no_match = { de = "Keine Treffer", en = "No matches" }
 sorted_ascending = { de = "%{title}, aufsteigend sortiert", en = "%{title}, sorted ascending" }
 sorted_descending = { de = "%{title}, absteigend sortiert", en = "%{title}, sorted descending" }
+
+# The sheets' shared pieces.
+[sheet]
+title_info_name = { de = "Hinweis zum Titel", en = "About the title" }

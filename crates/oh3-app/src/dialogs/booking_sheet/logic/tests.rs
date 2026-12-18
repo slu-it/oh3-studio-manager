@@ -62,3 +62,27 @@ fn the_hint_says_how_many_entries_move_along(
 
     assert_eq!(moves_along(count).as_deref(), expected);
 }
+
+#[rstest]
+#[case::known(Some(1), Some("Anna Weber"))]
+#[case::deleted(Some(2), Some("Dora Gone (gelöscht)"))]
+#[case::just_added(Some(3), Some("Neu Kunde"))]
+#[case::unknown(Some(9), None)]
+#[case::nobody(None, None)]
+fn the_title_hint_is_the_shown_name_of_the_picked_customer_and_nothing_else(
+    #[case] customer: Option<u128>,
+    #[case] expected: Option<&str>,
+) {
+    use crate::test_support::{customer as person, customer_id};
+    // nextest runs every test in its own process, so setting the global locale here cannot leak into other tests.
+    rust_i18n::set_locale("de");
+    let mut dora = person(2, "Dora Gone", "", "");
+    dora.archived = true;
+    let directory = Directory::of_customers(vec![person(1, "Anna Weber", "", ""), dora]);
+    let mut picker = CustomerPicker::default();
+    picker.added(customer_id(3), "Neu Kunde".to_owned());
+
+    let hint = title_hint(customer.map(customer_id), &picker, &directory);
+
+    assert_eq!(hint.as_deref(), expected);
+}

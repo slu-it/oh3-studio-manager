@@ -12,6 +12,7 @@ mod customer_sheet;
 mod enter;
 mod entry_sheet;
 mod fields;
+mod info_icon;
 #[cfg(test)]
 mod layer_tests;
 mod name_field;

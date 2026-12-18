@@ -1,7 +1,10 @@
 //! What the booking sheet's Save does and how many entries move along: its rules without its widgets.
 
-use oh3_core::{BookingErrors, NewBooking};
+use oh3_core::{BookingErrors, CustomerId, NewBooking};
 use rust_i18n::t;
+
+use crate::app::directory::Directory;
+use crate::widgets::customer_picker::CustomerPicker;
 
 /// What pressing Save (or Enter) does.
 #[derive(Debug, Clone, PartialEq)]
@@ -41,6 +44,16 @@ pub(super) fn moves_along(count: usize) -> Option<String> {
         1 => Some(t!("booking.moves_one").into_owned()),
         count => Some(t!("booking.moves_many", count = count).into_owned()),
     }
+}
+
+/// The placeholder of the title: the name the booking shows without one, which is the shown name of the customer picked
+/// in `picker`. Nothing without a customer or for one the app does not know.
+pub(super) fn title_hint(
+    customer: Option<CustomerId>,
+    picker: &CustomerPicker,
+    directory: &Directory,
+) -> Option<String> {
+    picker.known_name(customer?, directory)
 }
 
 #[cfg(test)]

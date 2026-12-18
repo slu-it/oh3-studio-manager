@@ -115,6 +115,12 @@
   one that closed a layer or a list is held, the frame gives the focus back to what had it in the sheet, so the next Enter does
   not save.
 - A single-line field as tall as a touch target sets `align(Align2::LEFT_CENTER)`: the theme puts its text at the top.
+- **Info icon by a label** (`dialogs/info_icon.rs`, `LineExtras::info` of `text_line_with`): its text shows on hover and as a
+  popup under the icon on click, tap, or Space and Enter while it has the focus (touch, ADR 0009). The icon takes no room in the
+  layout (the label's row keeps its height); its hit area is as tall as that row and 44 wide. Escape closes the popup first,
+  not the sheet (`escape_pressed`: no popup open). The text is also the icon's accessible description.
+- **A field whose empty value falls back to something** shows the fallback as its placeholder (`TextEdit::hint_text`, `LineExtras::hint`),
+  and nothing when there is none.
 
 ## Storing state
 - Domain data goes into the SQLite database (`oh3-storage`). Preferences (language, theme, the mode, hours and weeks of the

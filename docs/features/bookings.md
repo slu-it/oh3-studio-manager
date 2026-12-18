@@ -126,6 +126,13 @@ Opened by a click on a row of the table and by "Zur Buchung"/"Open booking" in a
 ## Booking sheet (`dialogs/booking_sheet.rs`)
 A modal on the shared `sheet_frame.rs` (width, scrolling, Enter, Escape, Tab, locking while saving as in `calendar.md`).
 Title "Neue Buchung"/"New booking" or "Buchung bearbeiten"/"Edit booking". Fields, top to bottom:
+- **Titel/Title** (first; focused on open, at most 100 characters, optional): the label has an info icon (i) right of it:
+  "Optional. Ohne Titel zeigt die Buchung den Namen des Kunden." on hover and, on click, tap or Space/Enter, in a popup under
+  it (`dialogs/info_icon.rs`; Escape closes the popup, not the sheet). While the field is empty it shows the customer picked
+  as its placeholder (`CustomerPicker::known_name`: the name with "(gelöscht)" for a deleted customer, the name of one just
+  added); none when no customer is picked or the customer is unknown. The placeholder follows a pick in the same frame
+  (the pick asks egui for another pass, `request_discard`). The popup closes when the icon loses the keyboard focus, so
+  Enter in the title saves; one opened by a click stays open.
 - **Kunde/Customer:** the customer picker (`customers.md`), required. No customer: "Bitte einen Kunden wählen" once the user
   picked or tried to save. "Neuer Kunde …" opens the customer sheet above this one; the saved customer is the booking's.
 - **Datum/Date:** the date button and month picker shared with the entry sheet (`dialogs/fields.rs`, `date_field`); a new
@@ -137,8 +144,8 @@ Title "Neue Buchung"/"New booking" or "Buchung bearbeiten"/"Edit booking". Field
 - **Bezahlt/Paid:** a checkbox directly under the status, next in the Tab order; a new booking starts unticked, an edit shows the
   stored flag. A change of the flag alone is a change (Save sends it); ticking and unticking again is none. Enter does not save
   from it.
-- **Personen/People** (a whole number 1 to 999, optional), **Titel/Title** (focused on open, at most 100 characters),
-  **Notiz/Note** (at most 2000). Enter saves from People and Title, not from the Note.
+- **Personen/People** (a whole number 1 to 999, optional), **Notiz/Note** (at most 2000). Enter saves from People and Title,
+  not from the Note or the icon.
 - **Deleted customer:** a booking that is not cancelled and is today or later may not have a deleted customer ("Dieser
   Kunde ist gelöscht. Bitte einen anderen wählen."), unless the stored booking was already upcoming for the same
   customer (then it may stay so, and return to that state). Past or cancelled bookings keep their deleted customer. The
