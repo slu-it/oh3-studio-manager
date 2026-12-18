@@ -32,6 +32,8 @@ mod open_booking_tests;
 #[cfg(test)]
 mod saving_tests;
 #[cfg(test)]
+mod staffing_tests;
+#[cfg(test)]
 mod stored_time_tests;
 #[cfg(test)]
 pub(super) mod tests;
