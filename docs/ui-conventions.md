@@ -93,7 +93,7 @@
 
 ## Sheets
 - A new sheet with text fields uses the shared frame (`crates/oh3-app/src/dialogs/sheet_frame.rs`): it implements `Contents`
-  (title, fields, warning, which fields Enter saves from, whether it is valid) on the part that holds its draft, and
+  (title, fields, warnings, which fields Enter saves from, whether it is valid) on the part that holds its draft, and
   acts on the `Answer` of `SheetFrame::show`. The frame owns the modal, the scrolling fields, the Delete, Cancel and Save
   buttons, the `SaveState`, and when Enter and Escape count. Fields come from `dialogs/fields.rs`.
 - **One sheet above another** (a new customer or booking from the entry sheet, a new customer from that booking's sheet: up

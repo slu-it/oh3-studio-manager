@@ -102,20 +102,22 @@ Where the entries ask for more team members than are working, the calendar marks
 ## Entry sheet
 - A second warning box under the studio overlap box (`entry.staffing_title`, "Nicht genug Personen im Dienst (N):" /
   "Not enough people working (N):", N the number of people working). It only warns: Save still works.
-- It shows when the draft's type needs a person, the number of people working is known, the draft's time is valid and its
-  day is today or later (`staffing_marks::shown_on`), and the draft has a partner. The draft stands in for the edited entry
-  (a new one is a fresh id), at the stored time where the sheet keeps it, else at its own. The other entries are those that
-  keep someone busy (`busy_entries` of `Known.entries`), in all studios, without a cancelled booking's (the rule of the
-  overlap warning, `Directory::shows(link, None)`).
+- It shows when the draft's type needs a person, the number of people working is known, its time (the kept one, else the
+  draft's) is valid, its day is today or later (`shown_on`), the draft is not an entry of a cancelled booking, and it has
+  a partner. The draft stands in for the edited entry (a new one is a fresh id), at the stored time where the sheet keeps
+  it, else at its own. The other entries are those that keep someone busy, in all studios, without a cancelled booking's:
+  `busy_of`, the function the calendar counts with too (`staffing_marks::busy_of`).
 - One line per partner, each once: the overlaps first, then the short breaks (starts or ends too close, one list), each by
-  start, then id. "12:00–14:00 Hochzeit Müller, Studio B – überschneidet sich" / "… – keine 15 Min. Pause" (EN "– overlaps",
-  "– no 15-min break"). The time is the partner's part of the draft's day; a partner that has none there shows its start's
-  day with the short date in front ("Di 15.12. 00:00–01:00 …"). The text is the main text, else "Termin" / "Entry". Three
-  lines and "+N weitere" / "+N more", like the overlap box; the spoken text is the shown text.
+  start, then id. The kind comes first, so a cut line keeps it: "Überschneidung: 12:00–14:00 Hochzeit Müller, Studio B" /
+  "Keine 15 Min. Pause: …" (EN "Overlap: …", "No 15-min break: …"). The time is the partner's part of the draft's day; a
+  partner that has none there shows its start's day with the short date in front ("Di 15.12. 00:00–01:00 …"). The text is
+  the main text, else "Termin" / "Entry". The spoken text is the shown text.
+- Lines per box: three and "+N weitere" / "+N more" for one box, like the overlap box; while both boxes show, each shows
+  one line and the count (`WARNINGS_TOGETHER_LINES` in the sheet frame), so that the fields (three rows at least), both
+  boxes and the buttons come close to the smallest window. They do not quite fit: at 800 × 500 with six lines in each box
+  the buttons are inside the window but the sheet's padding below them is cut (25 points).
 - `Contents::warnings` of the sheet frame gives the boxes in the order they are drawn; the footer height is measured from
-  the last frame, so the fields scroll and the buttons stay in the window. The fields keep three rows
-  (`MIN_FIELDS_HEIGHT`), so two boxes of three lines each in a window of 500 points leave the buttons below it; two lines
-  each fit.
+  the last frame.
 - `Known.people_working` is the app's `people_working`.
 
 ## Watch
@@ -138,9 +140,9 @@ Where the entries ask for more team members than are working, the calendar marks
 - `crates/oh3-app/src/calendar/staffing_marks.rs`: `Staffing` (the conflicts and today, handed to the grid and the month), `conflicts`
   and `conflicts_moved` (the kept result), `of_part`, `marked`, `stripe`, `shown_on`, `part_marks` and `bars` (pure geometry), `clipped` (a bar cut to the rounded
   block), `Marked::paint`, `hover_text`, `name_conflict`; tests in `calendar/staffing_marks/tests.rs`.
-- Entry sheet: `dialogs/entry_sheet/logic.rs` (`staffing_lines`, `partners`, `staffing_line`), `Form::warnings` in
+- Entry sheet: `dialogs/entry_sheet/logic.rs` (`staffing_lines`, `partners`, `staffing_line`), `calendar::busy_of`, `Form::warnings` in
   `dialogs/entry_sheet.rs`, `Known.people_working` (`dialogs/mod.rs`); strings `entry.staffing_*`; tests in
-  `entry_sheet/staffing_tests.rs` and `entry_sheet/warning_tests.rs`.
+  `entry_sheet/{staffing_tests,warning_tests,layout_tests}.rs`.
 - `crates/oh3-app/src/staffing_colors.rs`: `ConflictKind`, `fill`, `rim`.
 - Wiring: `CalendarData::people_working` (from `PageContext::calendar_data`), `calendar::show`, `grid::Grid::people`,
   `day_blocks::{aim, conflicts, blocks, follow}`, `block::Block::staffing`, `month::MonthGrid::staffing`; `app/calendar_wiring.rs` (`with_breaks`). Strings `calendar.staffing_*`

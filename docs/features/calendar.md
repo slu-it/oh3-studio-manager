@@ -249,10 +249,10 @@ across midnight) keeps its stored time, and is checked for overlaps with it, whi
 as they opened; changing one of them sends the times of the sheet (ADR 0013). When the draft overlaps another entry of
 the same studio (touching is no overlap; the edited entry never overlaps itself), a warning box lists them
 ("10:00–12:00" and the main text, else "Entry"); it only warns, Save still works. The box shows three lines of
-one row each (long titles are cut) and "+N weitere" for the rest; the footer's height is measured from the last frame,
+one row each (long titles are cut) and "+N weitere" for the rest (one line while the staffing box shows too); the footer's height is measured from the last frame,
 so the fields scroll and the buttons stay in the window. Under it, while the draft's type needs a person and too few people
 work for it, a second box ("Nicht genug Personen im Dienst (N):") lists the entries it has staffing trouble with, in all
-studios; it warns only too ([staffing conflicts](staffing-conflicts.md#entry-sheet)). For this the app watches the sheet's day as well
+studios; it too only warns ([staffing conflicts](staffing-conflicts.md#entry-sheet)). For this the app watches the sheet's day as well
 (`Watch.sheet_day`, set while the sheet is open and cleared on close; a change of only the sheet's day keeps the
 calendar's entries on screen until the answer comes). Edit has Delete on the left, which opens the entry delete
 confirm (the main text, else the time, and the day, all as the sheet opened; no count line, `docs/safety.md`); confirming sends `DeleteEntry` and

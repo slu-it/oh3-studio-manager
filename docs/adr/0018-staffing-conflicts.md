@@ -11,8 +11,10 @@ more people than are working: two shootings at the same time with one person, or
 with no break between. The studios share one team, so an entry in one studio and one in another compete for the same
 people. Nothing is measured here; the rule is decided.
 
-The rule runs on the UI thread (cached) for every entry the calendar and the entry sheet look at, so it must not
-compare every entry with every other one.
+The rule runs on the UI thread for every entry the calendar and the entry sheet look at, so it must not compare every
+entry with every other one. The calendar caches its result between frames; the entry sheet computes its draft's conflicts
+afresh each frame from the app's entries (the calendar's watched range and the sheet's day, up to six weeks in the
+month view): one sweep, which stays cheap at these sizes.
 
 ## Decision
 
