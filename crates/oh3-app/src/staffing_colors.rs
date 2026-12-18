@@ -24,7 +24,7 @@ pub(crate) fn fill(kind: ConflictKind, dark: bool) -> Color32 {
     Color32::from_rgb(r, g, b)
 }
 
-/// The stripes of the tape of a mark of `kind`: black or white, whichever contrasts more with its colour.
+/// The stripes of the tape of a mark of `kind`: black or white by APCA contrast with its colour (`contrast_mark`).
 pub(crate) fn stripe(kind: ConflictKind, dark: bool) -> Color32 {
     contrast_mark(fill(kind, dark))
 }
@@ -46,12 +46,12 @@ mod tests {
         assert_eq!(fill(kind, dark), Color32::from_rgb(rgb[0], rgb[1], rgb[2]));
     }
 
-    // The stripe colours the feature page lists: black or white, whichever contrasts more.
+    // The stripe colours the feature page lists: black or white, whichever has more APCA contrast (ADR 0021).
     #[rstest::rstest]
-    #[case::amber_light(ConflictKind::BackToBack, false, Color32::BLACK)]
+    #[case::amber_light(ConflictKind::BackToBack, false, Color32::WHITE)]
     #[case::amber_dark(ConflictKind::BackToBack, true, Color32::BLACK)]
     #[case::red_light(ConflictKind::Overlap, false, Color32::WHITE)]
-    #[case::red_dark(ConflictKind::Overlap, true, Color32::BLACK)]
+    #[case::red_dark(ConflictKind::Overlap, true, Color32::WHITE)]
     fn each_mark_has_its_documented_stripe(#[case] kind: ConflictKind, #[case] dark: bool, #[case] expected: Color32) {
         assert_eq!(stripe(kind, dark), expected);
     }

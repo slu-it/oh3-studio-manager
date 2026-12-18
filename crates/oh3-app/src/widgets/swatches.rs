@@ -214,8 +214,8 @@ mod tests {
     }
 
     #[rstest::rstest]
-    // Every palette colour takes a black mark (`studio_colors::contrast_mark`).
-    #[case::black_on_blue(StudioColor::Blue, egui::Color32::BLACK)]
+    // Blue takes a white mark (`studio_colors::contrast_mark`, APCA).
+    #[case::white_on_blue(StudioColor::Blue, egui::Color32::WHITE)]
     fn only_the_selected_swatch_has_a_ring_around_it_and_a_check_in_it(
         #[case] selected: StudioColor,
         #[case] mark: egui::Color32,

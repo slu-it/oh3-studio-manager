@@ -207,8 +207,8 @@ fn looks(visuals: &egui::Visuals, pattern: TypePattern) -> Vec<(String, Look)> {
     StudioColor::ALL.into_iter().flat_map(of).collect()
 }
 
-// The text lies on the fill and crosses the pattern: WCAG AA's 4.5:1 for small text on both, in every look of an entry
-// as it is (not one behind a booking's own, below).
+// The text lies on the fill and crosses the pattern: APCA's |Lc| 50 for small text on both, in every look of an entry
+// as it is (not one behind a booking's own, below). The lowest is teal's full fill in the light theme, Lc 55.
 #[rstest]
 fn the_text_of_every_own_look_reaches_the_contrast_for_small_text_on_its_fill_and_its_pattern(
     #[values(
@@ -222,8 +222,8 @@ fn the_text_of_every_own_look_reaches_the_contrast_for_small_text_on_its_fill_an
     for visuals in THEMES.map(|visuals| visuals()) {
         for (what, look) in looks(&visuals, pattern) {
             for under in [look.fill, look.pattern.expect("no pattern").1] {
-                let ratio = studio_colors::contrast_ratio(look.mark, under);
-                assert!(ratio >= 4.5, "{ratio:.2} on {under:?}: {what}");
+                let lc = studio_colors::apca_lc(look.mark, under).abs();
+                assert!(lc >= 50.0, "{lc:.1} on {under:?}: {what}");
             }
         }
     }

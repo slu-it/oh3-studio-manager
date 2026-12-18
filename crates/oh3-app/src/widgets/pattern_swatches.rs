@@ -263,8 +263,8 @@ mod tests {
         assert_eq!(rings, [(body.expand(2.0), 6.0, 2.0)]);
         assert_eq!(checks.len(), 1, "{checks:?}");
         assert!(checks[0].0.distance(hit.center()) < 1.0, "{checks:?} not at {hit:?}");
-        // Black on the neutral grey (`studio_colors::contrast_mark`).
-        assert_eq!(checks[0].1, Color32::BLACK);
+        // White on the neutral grey (`studio_colors::contrast_mark`, APCA).
+        assert_eq!(checks[0].1, Color32::WHITE);
     }
 
     /// How many lines and circles of the pattern colour were painted clipped to within `rect` (the pattern's own

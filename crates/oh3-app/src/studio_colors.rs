@@ -1,5 +1,5 @@
 //! The RGB values of the eight studio colours, one light and one dark value each (ADR 0012), their translated names,
-//! the mark that stays readable on them, and the dot that shows a studio's colour.
+//! the mark that stays readable on them (chosen by APCA contrast), and the dot that shows a studio's colour.
 
 use egui::{Color32, Pos2};
 use oh3_core::StudioColor;
@@ -38,20 +38,76 @@ pub(crate) fn name(color: StudioColor) -> String {
     name.into_owned()
 }
 
-/// The colour of a mark (the swatch's check, a calendar block's text) on `fill`: black or white, whichever contrasts
-/// more with it (WCAG 2). Black on every palette colour, at least 5:1; white would stay under 4.5:1 on all of them.
+/// The colour of a mark (the swatch's check, a calendar block's text) on `fill`: black or white, whichever has the
+/// larger APCA contrast |Lc| with it (ADR 0021), black on a tie. White on red, blue, purple, pink and the light teal;
+/// black on orange, yellow, green and the dark teal; at least |Lc| 55 on all of them.
 pub(crate) fn contrast_mark(fill: Color32) -> Color32 {
-    mark_for(relative_luminance(fill))
-}
-
-/// The mark's colour on a fill of this relative luminance: black when black's contrast ratio, (L + 0.05) / 0.05, is at
-/// least white's, 1.05 / (L + 0.05); else white.
-fn mark_for(luminance: f32) -> Color32 {
-    let on_fill = luminance + 0.05;
-    if on_fill / 0.05 >= 1.05 / on_fill {
+    if apca_lc(Color32::BLACK, fill).abs() >= apca_lc(Color32::WHITE, fill).abs() {
         Color32::BLACK
     } else {
         Color32::WHITE
+    }
+}
+
+/// Exponent of the simple gamma APCA uses for a channel's luminance (no sRGB piecewise curve).
+const APCA_GAMMA: f32 = 2.4;
+/// APCA's luminance weights of the red, green and blue channels.
+const APCA_CHANNEL_WEIGHTS: [f32; 3] = [0.212_672_9, 0.715_152_2, 0.072_175];
+/// Below this luminance APCA lifts the value softly towards it (the black clamp).
+const APCA_BLACK_THRESHOLD: f32 = 0.022;
+/// Exponent of the black clamp's lift.
+const APCA_BLACK_EXPONENT: f32 = 1.414;
+/// Luminances closer than this have no contrast.
+const APCA_DELTA_MIN: f32 = 0.0005;
+/// Exponent of the background luminance for dark text on a light background (normal polarity).
+const APCA_NORMAL_BACKGROUND: f32 = 0.56;
+/// Exponent of the text luminance for dark text on a light background.
+const APCA_NORMAL_TEXT: f32 = 0.57;
+/// Exponent of the background luminance for light text on a dark background (reverse polarity).
+const APCA_REVERSE_BACKGROUND: f32 = 0.65;
+/// Exponent of the text luminance for light text on a dark background.
+const APCA_REVERSE_TEXT: f32 = 0.62;
+/// Scale applied to the difference of the powered luminances.
+const APCA_SCALE: f32 = 1.14;
+/// Differences with a smaller magnitude than this count as no contrast.
+const APCA_LOW_CLIP: f32 = 0.1;
+/// Offset subtracted from (added to, in reverse polarity) the scaled difference before it becomes a percentage.
+const APCA_OFFSET: f32 = 0.027;
+
+/// APCA luminance (Y) of an sRGB colour with the soft black clamp.
+fn apca_luminance(color: Color32) -> f32 {
+    let [r, g, b] = [color.r(), color.g(), color.b()];
+    let [wr, wg, wb] = APCA_CHANNEL_WEIGHTS;
+    let channel = |value: u8| (f32::from(value) / 255.0).powf(APCA_GAMMA);
+    let y = wr * channel(r) + wg * channel(g) + wb * channel(b);
+    if y < APCA_BLACK_THRESHOLD {
+        y + (APCA_BLACK_THRESHOLD - y).powf(APCA_BLACK_EXPONENT)
+    } else {
+        y
+    }
+}
+
+/// Signed APCA 0.0.98G-4g lightness contrast Lc of `text` on `background`: positive for dark text on a light
+/// background, negative for light on dark, 0 where there is none.
+pub(crate) fn apca_lc(text: Color32, background: Color32) -> f32 {
+    let (yt, yb) = (apca_luminance(text), apca_luminance(background));
+    if (yb - yt).abs() < APCA_DELTA_MIN {
+        return 0.0;
+    }
+    if yb > yt {
+        let s = (yb.powf(APCA_NORMAL_BACKGROUND) - yt.powf(APCA_NORMAL_TEXT)) * APCA_SCALE;
+        if s < APCA_LOW_CLIP {
+            0.0
+        } else {
+            (s - APCA_OFFSET) * 100.0
+        }
+    } else {
+        let s = (yb.powf(APCA_REVERSE_BACKGROUND) - yt.powf(APCA_REVERSE_TEXT)) * APCA_SCALE;
+        if s > -APCA_LOW_CLIP {
+            0.0
+        } else {
+            (s + APCA_OFFSET) * 100.0
+        }
     }
 }
 
@@ -130,24 +186,44 @@ mod tests {
         );
     }
 
-    // Where black and white contrast equally with a fill: (L + 0.05) / 0.05 = 1.05 / (L + 0.05).
-    const EQUAL_CONTRAST: f32 = 0.179_129;
-
+    // Reference values of the APCA reference implementation (apca-w3 0.1.9, README).
     #[rstest::rstest]
-    #[case::just_below(EQUAL_CONTRAST - 1e-3, Color32::WHITE)]
-    #[case::just_above(EQUAL_CONTRAST + 1e-3, Color32::BLACK)]
-    fn the_mark_is_whichever_of_black_and_white_contrasts_more(#[case] luminance: f32, #[case] expected: Color32) {
-        assert_eq!(mark_for(luminance), expected);
+    #[case::grey_on_white(Color32::from_rgb(0x88, 0x88, 0x88), Color32::WHITE, 63.056)]
+    #[case::white_on_grey(Color32::WHITE, Color32::from_rgb(0x88, 0x88, 0x88), -68.541)]
+    #[case::black_on_white(Color32::BLACK, Color32::WHITE, 106.04)]
+    #[case::white_on_black(Color32::WHITE, Color32::BLACK, -107.88)]
+    fn apca_lc_follows_the_reference(#[case] text: Color32, #[case] background: Color32, #[case] expected: f32) {
+        let lc = apca_lc(text, background);
+
+        assert!(
+            (lc - expected).abs() < 0.01,
+            "{lc} for {text:?} on {background:?}, not {expected}"
+        );
     }
 
-    // WCAG AA asks 4.5:1 for normal text; the calendar's block text is small.
+    // The teal cases decide `>=` against a bias: white 55.0 against black 54.1 in light, black in dark.
+    #[rstest::rstest]
+    #[case::blue_light(StudioColor::Blue, false, Color32::WHITE)]
+    #[case::orange_light(StudioColor::Orange, false, Color32::BLACK)]
+    #[case::teal_light(StudioColor::Teal, false, Color32::WHITE)]
+    #[case::teal_dark(StudioColor::Teal, true, Color32::BLACK)]
+    fn the_mark_is_whichever_of_black_and_white_has_more_apca_contrast(
+        #[case] color: StudioColor,
+        #[case] dark: bool,
+        #[case] expected: Color32,
+    ) {
+        assert_eq!(contrast_mark(fill(color, dark)), expected);
+    }
+
+    // APCA asks |Lc| 50 for small text; the calendar's block text is small. The lowest is teal in the light theme, Lc 55
+    // (WCAG 2 would have picked black on blue at Lc 38).
     #[test]
     fn the_mark_on_every_fill_reaches_the_contrast_for_small_text() {
         for dark in THEMES {
             for color in StudioColor::ALL {
                 let fill = fill(color, dark);
-                let ratio = contrast_ratio(contrast_mark(fill), fill);
-                assert!(ratio >= 4.5, "{ratio:.2} on {color:?}, dark: {dark}");
+                let lc = apca_lc(contrast_mark(fill), fill).abs();
+                assert!(lc >= 50.0, "{lc:.1} on {color:?}, dark: {dark}");
             }
         }
     }
