@@ -84,6 +84,7 @@ fn the_table_is_as_it_was_left() {
 #[case::another_one(&[1], "Hochzeit")]
 fn a_booking_deleted_while_its_page_is_open_leads_to_the_table(#[case] left: &[u128], #[case] title: &str) {
     let (mut harness, worker) = app("de", SIZE, two());
+    harness.state_mut().go(Page::Bookings);
     harness.state_mut().go(Page::Booking(booking_id(1)));
     harness.run();
 

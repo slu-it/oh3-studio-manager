@@ -89,6 +89,8 @@ fn app(locale: &str, size: egui::Vec2, bookings: Vec<BookingSummary>) -> (Harnes
 /// [`app`] on the page of booking 1, which is `booking`.
 fn page_at(locale: &str, size: egui::Vec2, booking: BookingSummary) -> (Harness<'static, OH3App>, FakeWorker) {
     let (mut harness, worker) = app(locale, size, vec![booking]);
+    // From the table: the way back leads there (opened from the Overview it would lead to the Overview).
+    harness.state_mut().go(Page::Bookings);
     harness.state_mut().go(Page::Booking(booking_id(1)));
     harness.run();
     (harness, worker)
