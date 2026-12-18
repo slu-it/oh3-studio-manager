@@ -78,11 +78,28 @@ pub(super) fn overlaps<'a>(
     found
 }
 
-/// "10:00–12:00 Title" for the warning: the entry's part of `day`; its main text, else "Entry".
+/// "10:00–12:00 Title" for the warning: the entry's part of `day` (else of the day it starts on, with that day's short date
+/// in front); its main text, else "Entry".
 pub(super) fn overlap_line(entry: &CalendarEntry, day: Date, directory: &Directory) -> String {
-    let (start, end) = oh3_core::clip_to_day(&entry.time, day).unwrap_or((0, 0));
     let text = block::main_text(entry.details.title(), entry.link, directory).unwrap_or_else(|| t!("calendar.entry"));
-    format!("{} {text}", format::time_span(start, end))
+    format!("{} {text}", part_span(entry, day))
+}
+
+/// The time of `entry` as the warnings give it: its part of `day`; one that has none there shows its start's day with the
+/// short date in front ("Di 15.12. 00:00–01:00").
+fn part_span(entry: &CalendarEntry, day: Date) -> String {
+    let own = if oh3_core::clip_to_day(&entry.time, day).is_some() {
+        day
+    } else {
+        oh3_core::local(entry.time.start()).0
+    };
+    let (start, end) = oh3_core::clip_to_day(&entry.time, own).unwrap_or((0, 0));
+    let span = format::time_span(start, end);
+    if own == day {
+        span
+    } else {
+        format!("{} {span}", format::day_header(own))
+    }
 }
 
 /// The lines of the staffing warning (ADR 0018): the other entries the draft shares staffing trouble with, overlaps first,
@@ -148,18 +165,7 @@ pub(super) fn partners<'a>(conflicts: &EntryConflicts, entries: &'a [CalendarEnt
 /// draft's day `day` (else of the day it starts on, with that day's short date in front), its main text, else "Entry", and
 /// its studio.
 fn staffing_line(entry: &CalendarEntry, overlaps: bool, day: Date, known: &Known<'_>) -> WarningLine {
-    let own = if oh3_core::clip_to_day(&entry.time, day).is_some() {
-        day
-    } else {
-        oh3_core::local(entry.time.start()).0
-    };
-    let (start, end) = oh3_core::clip_to_day(&entry.time, own).unwrap_or((0, 0));
-    let span = format::time_span(start, end);
-    let when = if own == day {
-        span
-    } else {
-        format!("{} {span}", format::day_header(own))
-    };
+    let when = part_span(entry, day);
     let text =
         block::main_text(entry.details.title(), entry.link, known.directory).unwrap_or_else(|| t!("calendar.entry"));
     let studio = studio_name(known.studios, entry.studio);

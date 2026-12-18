@@ -103,9 +103,14 @@ impl EntrySheet {
         }
     }
 
-    /// The day the draft is on, whose entries the sheet's overlap warning needs.
-    pub(super) fn day(&self) -> TimeRange {
-        day_range(self.form.draft.date)
+    /// The day the draft is on and the kept time, if there is one (it may run over midnight), whose entries the sheet's
+    /// warnings need.
+    pub(super) fn watched_range(&self) -> TimeRange {
+        let day = day_range(self.form.draft.date);
+        let Some(kept) = self.form.kept_time() else {
+            return day;
+        };
+        TimeRange::new(day.start().min(kept.start()), day.end().max(kept.end())).unwrap_or(day)
     }
 
     /// The delete request Delete made since the last call, if any.

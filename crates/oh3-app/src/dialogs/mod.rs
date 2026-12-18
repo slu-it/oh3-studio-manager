@@ -62,7 +62,8 @@ enum Step {
 }
 
 /// What the app last confirmed, for the sheets to draw from: the studios and entry types in the user's order and the
-/// entries of the current watch (the entry sheet's overlap warning looks for the draft's day in them), and today.
+/// entries of the current watch (the entry sheet's overlap warning looks in them for the entries at the draft's time, and its
+/// staffing warning for those around the draft's or the kept time, with a break each side), and today.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Known<'a> {
     pub(crate) studios: &'a [Studio],
@@ -197,9 +198,10 @@ impl Dialogs {
         self.customer_sheet.as_ref().and_then(|sheet| sheet.saving().failure())
     }
 
-    /// The day the open entry sheet is on: the app watches its entries for the overlap warning.
+    /// The day the open entry sheet is on, joined with its kept time if it has one (that may run over midnight): the app
+    /// watches its entries (and a break around them) for the overlap and the staffing warning.
     pub(crate) fn sheet_day(&self) -> Option<TimeRange> {
-        self.entry_sheet.as_ref().map(entry_sheet::EntrySheet::day)
+        self.entry_sheet.as_ref().map(entry_sheet::EntrySheet::watched_range)
     }
 
     /// The worker could not say what a customer still has: the open delete dialog stops waiting for the answer.

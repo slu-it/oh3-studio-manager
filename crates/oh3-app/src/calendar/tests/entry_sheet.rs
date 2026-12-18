@@ -324,27 +324,50 @@ fn the_app_watches_the_sheets_day_while_it_is_open_and_stops_when_it_closes() {
     assert_eq!(worker.commands(), [StoreCommand::Watch(week_watch())]);
 }
 
-#[test]
-fn the_sheets_day_is_watched_a_break_beyond_it() {
+fn open_new_entry(harness: &mut Harness<'static, OH3App>, _worker: &FakeWorker) {
+    click(harness, "Neuer Termin");
+}
+
+/// Opens the sheet of an entry from 10:00 on Monday to 02:00 on Tuesday.
+fn open_entry_over_midnight(harness: &mut Harness<'static, OH3App>, worker: &FakeWorker) {
+    let stored = entry_between(
+        7,
+        1,
+        (TODAY, "10:00"),
+        (TODAY.tomorrow().unwrap(), "02:00"),
+        "Nachtschicht",
+        Some(1),
+    );
+    worker.emit(StoreEvent::EntryTypes(vec![kind(1, "Event", TypePattern::Plain)]));
+    answer(harness, worker, week_watch(), vec![stored]);
+    click(harness, "Nachtschicht, 10:00–24:00, A, Event");
+    harness.get_by_role_and_label(Role::Label, "Termin bearbeiten");
+}
+
+#[rstest::rstest]
+// Monday in Berlin (UTC+1), 15 minutes more on each side.
+#[case::a_new_entry(open_new_entry, "2026-12-14T23:15:00Z")]
+// The kept time ends at 02:00 on Tuesday: its break reaches 02:15.
+#[case::a_kept_time_over_midnight(open_entry_over_midnight, "2026-12-15T01:15:00Z")]
+fn the_sheets_day_is_watched_a_break_beyond_it(
+    #[case] open: fn(&mut Harness<'static, OH3App>, &FakeWorker),
+    #[case] until: &str,
+) {
     let (mut harness, worker) = app();
     let _ = worker.commands();
 
-    click(&mut harness, "Neuer Termin");
+    open(&mut harness, &worker);
 
     let sheet_days: Vec<_> = worker
         .commands()
         .into_iter()
         .filter_map(|command| match command {
-            StoreCommand::Watch(watch) => Some(watch.sheet_day),
+            StoreCommand::Watch(watch) => watch.sheet_day,
             _ => None,
         })
         .collect();
-    // Monday in Berlin (UTC+1), 15 minutes more on each side.
-    let day = TimeRange::new(
-        "2026-12-13T22:45:00Z".parse().unwrap(),
-        "2026-12-14T23:15:00Z".parse().unwrap(),
-    );
-    assert_eq!(sheet_days, [day]);
+    let day = TimeRange::new("2026-12-13T22:45:00Z".parse().unwrap(), until.parse().unwrap()).unwrap();
+    assert_eq!(sheet_days.last(), Some(&day), "{sheet_days:?}");
 }
 
 #[test]

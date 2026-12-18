@@ -272,7 +272,7 @@ fn warning(harness: &Harness<'static, Fixture>) -> Vec<String> {
         .query_all_by_role(Role::Label)
         .filter(|node| node.rect().top() > header.top() && node.rect().top() < header.bottom() + 400.0)
         .filter_map(|node| node.accesskit_node().value().map(|text| (node.rect().top(), text)))
-        .filter(|(_, text)| text.contains('–') && text.chars().next().is_some_and(|c| c.is_ascii_digit()))
+        .filter(|(_, text)| text.contains('–') && text.contains(':'))
         .collect();
     lines.sort_by(|a, b| a.0.total_cmp(&b.0));
     lines.into_iter().map(|(_, text)| text).collect()
@@ -362,6 +362,30 @@ fn the_sheets_day_is_watched_while_it_is_open_and_not_after() {
     click_button(&mut harness, "Abbrechen");
 
     assert_eq!(harness.state().dialogs.sheet_day(), None, "closed");
+}
+
+#[test]
+fn an_overlap_on_the_day_after_a_kept_time_over_midnight_has_its_own_date_and_times() {
+    let next = DAY.tomorrow().unwrap();
+    let mut stored = titled(7, 1, "Nachtschicht");
+    stored.time = TimeRange::new(oh3_core::at(DAY, quarter(23, 0)), oh3_core::at(next, quarter(1, 0))).unwrap();
+    let mut partner = titled(8, 1, "Frühdienst");
+    partner.time = TimeRange::new(oh3_core::at(next, quarter(0, 15)), oh3_core::at(next, quarter(0, 45))).unwrap();
+
+    let harness = edit_sheet(&stored, vec![partner]);
+
+    assert_eq!(warning(&harness), ["Di 15.12. 00:15–00:45 Frühdienst"]);
+}
+
+#[test]
+fn the_sheets_watch_covers_the_kept_time_over_midnight_as_well_as_the_day() {
+    let next = DAY.tomorrow().unwrap();
+    let mut stored = titled(7, 1, "Nachtschicht");
+    stored.time = TimeRange::new(oh3_core::at(DAY, quarter(23, 0)), oh3_core::at(next, quarter(2, 0))).unwrap();
+    let harness = edit_sheet(&stored, Vec::new());
+    let watched = harness.state().dialogs.sheet_day().unwrap();
+    assert_eq!(watched.end(), oh3_core::at(next, quarter(2, 0)), "kept time's end");
+    assert_eq!(watched.start(), oh3_core::day_range(DAY).start(), "day's start");
 }
 
 #[test]
