@@ -52,8 +52,8 @@ impl BookingStatus {
         BookingStatus::Cancelled,
     ];
 
-    /// The lowercase English key the database stores. It must never change for a released status. Migration 6
-    /// removed the key `paid` (ADR 0016): whether a booking is paid is a flag of its own.
+    /// The lowercase English key the database stores. It must never change for a released status. There is
+    /// no key `paid` (ADR 0016): whether a booking is paid is a flag of its own.
     pub fn key(self) -> &'static str {
         match self {
             BookingStatus::Requested => "requested",

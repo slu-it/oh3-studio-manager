@@ -1,15 +1,14 @@
 //! Tests of the `entry_types` table: its seeds, schema and the `Database` entry type methods.
 
 use oh3_core::{
-    EntryDetails, EntryType, EntryTypeId, NameError, NewEntry, SEED_ENTRY_TYPES, StudioColor, StudioId, StudioName,
-    TimeRange, TypeFields, TypeName, TypePattern,
+    EntryDetails, EntryType, EntryTypeId, NameError, NewEntry, SEED_ENTRY_TYPES, StudioColor, StudioName, TimeRange,
+    TypeFields, TypeName, TypePattern,
 };
 
 use rstest::rstest;
 
-use crate::migrations::{MIGRATIONS, known_version, migrate};
 use crate::test_support::TODAY;
-use crate::{DATABASE_FILE_NAME, Database, StorageError};
+use crate::{Database, StorageError};
 
 fn open(dir: &tempfile::TempDir) -> Database {
     Database::open_in(dir.path()).unwrap()
@@ -35,39 +34,6 @@ fn a_new_database_has_the_seed_types_in_order_all_plain_and_only_fotoshooting_ne
     let tmp = tempfile::tempdir().unwrap();
 
     assert_eq!(open(&tmp).entry_types().unwrap(), seeds());
-}
-
-#[test]
-fn a_version_2_database_keeps_its_studios_and_gets_the_seed_types_when_it_is_migrated() {
-    let tmp = tempfile::tempdir().unwrap();
-    let path = tmp.path().join(DATABASE_FILE_NAME);
-    let (first, second) = (StudioId::new(), StudioId::new());
-    {
-        let mut conn = rusqlite::Connection::open(&path).unwrap();
-        migrate(&mut conn, &path, &MIGRATIONS[..2]).unwrap();
-        for (position, (id, text, color)) in (0_i64..).zip([(first, "Old A", "red"), (second, "Old B", "pink")]) {
-            conn.execute(
-                "INSERT INTO studios (id, name, color, position) VALUES (?1, ?2, ?3, ?4)",
-                (id.0, text, color, position),
-            )
-            .unwrap();
-        }
-    }
-
-    let db = Database::open(&path).unwrap();
-
-    let studios = db.studios().unwrap();
-    let read: Vec<(StudioId, &str, StudioColor)> = studios.iter().map(|s| (s.id, s.name.as_str(), s.color)).collect();
-    assert_eq!(
-        read,
-        [(first, "Old A", StudioColor::Red), (second, "Old B", StudioColor::Pink)]
-    );
-    assert_eq!(db.entry_types().unwrap(), seeds());
-    let version: u32 = db
-        .connection()
-        .pragma_query_value(None, "user_version", |r| r.get(0))
-        .unwrap();
-    assert_eq!(version, known_version(MIGRATIONS));
 }
 
 #[test]
@@ -140,7 +106,7 @@ fn add(db: &Database, text: &str) -> EntryType {
 }
 
 #[test]
-fn added_types_come_after_the_seeds_with_their_patterns_and_new_version_7_ids() {
+fn added_types_come_after_the_seeds_with_their_patterns_and_new_uuid_version_7_ids() {
     let tmp = tempfile::tempdir().unwrap();
     let db = open(&tmp);
 

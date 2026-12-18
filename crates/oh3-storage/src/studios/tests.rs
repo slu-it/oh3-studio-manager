@@ -362,41 +362,6 @@ fn a_stored_unknown_colour_is_an_error_naming_the_studio_and_the_key() {
     );
 }
 
-#[test]
-fn studios_of_a_version_1_database_turn_blue_when_it_is_migrated() {
-    let tmp = tempfile::tempdir().unwrap();
-    let path = tmp.path().join(crate::DATABASE_FILE_NAME);
-    let (first, second) = (StudioId::new(), StudioId::new());
-    {
-        let mut conn = rusqlite::Connection::open(&path).unwrap();
-        crate::migrations::migrate(&mut conn, &path, &crate::migrations::MIGRATIONS[..1]).unwrap();
-        for (position, (id, text)) in (0_i64..).zip([(first, "Old A"), (second, "Old B")]) {
-            conn.execute(
-                "INSERT INTO studios (id, name, position) VALUES (?1, ?2, ?3)",
-                (id.0, text, position),
-            )
-            .unwrap();
-        }
-    }
-
-    let db = Database::open(&path).unwrap();
-
-    let studios = db.studios().unwrap();
-    let read: Vec<(StudioId, &str, StudioColor)> = studios.iter().map(|s| (s.id, s.name.as_str(), s.color)).collect();
-    assert_eq!(
-        read,
-        [
-            (first, "Old A", StudioColor::Blue),
-            (second, "Old B", StudioColor::Blue)
-        ]
-    );
-    let version: u32 = db
-        .connection()
-        .pragma_query_value(None, "user_version", |r| r.get(0))
-        .unwrap();
-    assert_eq!(version, crate::migrations::known_version(crate::migrations::MIGRATIONS));
-}
-
 fn positions(db: &Database) -> Vec<i64> {
     let mut stmt = db
         .connection()

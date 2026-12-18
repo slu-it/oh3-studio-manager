@@ -42,7 +42,7 @@ fn every_status_is_found_again_by_its_key() {
 
 #[rstest]
 #[case::capitalised("Editing")]
-// Migration 6 turned every stored `paid` into `confirmed` with the paid flag set (ADR 0016).
+// `paid` is no status: a booking's payment is a flag of its own (ADR 0016).
 #[case::removed("paid")]
 #[case::empty("")]
 #[case::unknown("deleted")]

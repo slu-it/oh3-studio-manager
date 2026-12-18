@@ -1,13 +1,12 @@
-//! Migration 4: a file of version 3 keeps its studios, types and entries, and the new tables refuse broken rows.
+//! The rules of the schema a new database gets: what each table's CHECKs, NOT NULLs, defaults and column affinities
+//! refuse, accept or turn into. The structure (tables, indexes, references, seeds) is in `schema_tests`.
 
-use oh3_core::{BookingStatus, SEED_ENTRY_TYPES};
+use oh3_core::BookingStatus;
 use rstest::rstest;
+use rusqlite::params;
 use rusqlite::types::Value;
-use rusqlite::{Connection, params};
 
-use super::{MIGRATIONS, current_version, migrate};
-use crate::database::DATABASE_FILE_NAME;
-use crate::{Database, StorageError};
+use crate::Database;
 
 /// The id `n` as the tables store it.
 pub(super) fn id(n: u128) -> [u8; 16] {
@@ -20,52 +19,8 @@ const CUSTOM_TYPE: u128 = 20;
 /// 2026-03-30 10:00 Berlin in Unix seconds.
 pub(super) const TEN_O_CLOCK: i64 = 1_774_857_600;
 
-/// A database file as the app of schema version 3 left it: two studios, the seed types and a striped one of the user's,
-/// three entries with every customer field filled, the last one without a type.
-fn version_3_file(tmp: &tempfile::TempDir) -> Connection {
-    let path = tmp.path().join(DATABASE_FILE_NAME);
-    let mut conn = Connection::open(&path).unwrap();
-    conn.pragma_update(None, "foreign_keys", true).unwrap();
-    migrate(&mut conn, &path, &MIGRATIONS[..3]).unwrap();
-    for (n, name, color, position) in [(1, "Loft", "green", 1), (2, "Keller", "red", 0)] {
-        conn.execute(
-            "INSERT INTO studios (id, name, color, position) VALUES (?1, ?2, ?3, ?4)",
-            params![id(n), name, color, position],
-        )
-        .unwrap();
-    }
-    conn.execute(
-        "INSERT INTO booking_types (id, name, striped, position) VALUES (?1, 'Casting', 1, 5)",
-        [id(CUSTOM_TYPE)],
-    )
-    .unwrap();
-    for (n, studio, kind) in [
-        (11, 1, Some(*SEED_ENTRY_TYPES[0].0.0.as_bytes())),
-        (12, 2, Some(id(CUSTOM_TYPE))),
-        (13, 2, None),
-    ] {
-        let start = TEN_O_CLOCK + i64::try_from(n).unwrap() * 3600;
-        conn.execute(
-            "INSERT INTO bookings (id, studio_id, type_id, starts_at, ends_at, title, note,
-                    customer_name, customer_phone, customer_email, people)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 'Anna', '030 123', 'anna@example.de', 4)",
-            params![
-                id(n),
-                id(studio),
-                kind,
-                start,
-                start + 900,
-                format!("Titel {n}"),
-                format!("Zeile 1\nZeile {n}")
-            ],
-        )
-        .unwrap();
-    }
-    conn
-}
-
 /// Every row of `sql`, or why it cannot be read.
-pub(super) fn rows(conn: &Connection, sql: &str) -> Result<Vec<Vec<Value>>, String> {
+pub(super) fn rows(conn: &rusqlite::Connection, sql: &str) -> Result<Vec<Vec<Value>>, String> {
     let read = || {
         let mut stmt = conn.prepare(sql)?;
         let columns = stmt.column_count();
@@ -73,121 +28,6 @@ pub(super) fn rows(conn: &Connection, sql: &str) -> Result<Vec<Vec<Value>>, Stri
             .collect::<rusqlite::Result<_>>()
     };
     read().map_err(|err| err.to_string())
-}
-
-/// The names of the file's tables or indexes, the ones SQLite makes itself left out.
-fn names(conn: &Connection, kind: &str) -> Vec<String> {
-    conn.prepare("SELECT name FROM sqlite_master WHERE type = ?1 AND name NOT LIKE 'sqlite_%' ORDER BY name")
-        .unwrap()
-        .query_map([kind], |row| row.get(0))
-        .unwrap()
-        .collect::<Result<_, _>>()
-        .unwrap()
-}
-
-const STUDIOS: &str = "SELECT id, name, position, color FROM studios ORDER BY id";
-
-#[test]
-fn a_filled_version_3_file_keeps_studios_types_and_entries() {
-    let tmp = tempfile::tempdir().unwrap();
-    let old = version_3_file(&tmp);
-    let studios = rows(&old, STUDIOS).unwrap();
-    let types = rows(
-        &old,
-        "SELECT id, name, striped, position FROM booking_types ORDER BY id",
-    )
-    .unwrap();
-    let entries = rows(
-        &old,
-        "SELECT id, studio_id, type_id, starts_at, ends_at, title, note, NULL, NULL FROM bookings ORDER BY id",
-    )
-    .unwrap();
-    drop(old);
-    assert_eq!((studios.len(), types.len(), entries.len()), (2, 6, 3));
-
-    let db = Database::open_in(tmp.path()).unwrap();
-
-    let conn = db.connection();
-    assert_eq!(rows(conn, STUDIOS), Ok(studios));
-    // Migration 5 turned `striped` into `pattern`; a striped type has `stripes`.
-    assert_eq!(
-        rows(
-            conn,
-            "SELECT id, name, pattern = 'stripes', position FROM entry_types ORDER BY id"
-        ),
-        Ok(types)
-    );
-    // The last two columns: standing alone and for no customer.
-    assert_eq!(
-        rows(
-            conn,
-            "SELECT id, studio_id, type_id, starts_at, ends_at, title, note, customer_id, booking_id
-                FROM calendar_entries ORDER BY id"
-        ),
-        Ok(entries)
-    );
-    assert_eq!(
-        rows(conn, "SELECT id FROM customers UNION ALL SELECT id FROM bookings"),
-        Ok(vec![])
-    );
-    assert_eq!(rows(conn, "PRAGMA foreign_key_check"), Ok(vec![]));
-    assert_eq!(
-        names(conn, "table"),
-        // `planning` since migration 7.
-        [
-            "bookings",
-            "calendar_entries",
-            "customers",
-            "entry_types",
-            "planning",
-            "studios"
-        ]
-    );
-}
-
-#[test]
-fn the_new_tables_have_their_indexes() {
-    let tmp = tempfile::tempdir().unwrap();
-    let db = Database::open_in(tmp.path()).unwrap();
-
-    assert_eq!(
-        names(db.connection(), "index"),
-        [
-            "bookings_by_customer",
-            "bookings_by_day",
-            "entries_by_booking",
-            "entries_by_customer",
-            "entries_by_start",
-            "entries_by_studio",
-            "entries_by_type"
-        ]
-    );
-}
-
-// The file holds a table the migration wants to create, so it fails after it has dropped the old entries' table.
-#[test]
-fn a_failure_in_the_middle_leaves_version_3_and_every_row() {
-    let tmp = tempfile::tempdir().unwrap();
-    let old = version_3_file(&tmp);
-    old.execute_batch("CREATE TABLE calendar_entries (x);").unwrap();
-    let everything = |conn: &Connection| {
-        [STUDIOS, "SELECT * FROM booking_types", "SELECT * FROM bookings"].map(|sql| rows(conn, sql))
-    };
-    let (before, tables) = (everything(&old), names(&old, "table"));
-    drop(old);
-
-    let failed = Database::open_in(tmp.path()).map(|db| db.path().to_path_buf());
-
-    assert!(
-        matches!(&failed, Err(StorageError::Migrate { version: 4, source, .. })
-            if source.to_string().contains("calendar_entries already exists")),
-        "{failed:?}"
-    );
-    let path = tmp.path().join(DATABASE_FILE_NAME);
-    let conn = Connection::open(&path).unwrap();
-    assert_eq!(current_version(&conn, &path).unwrap(), 3);
-    assert_eq!(everything(&conn), before);
-    assert_eq!(names(&conn, "table"), tables);
 }
 
 /// The customer of the rows below.
@@ -219,7 +59,7 @@ fn blob(n: u128) -> Value {
     Value::Blob(id(n).to_vec())
 }
 
-fn text(text: &str) -> Value {
+pub(super) fn text(text: &str) -> Value {
     Value::Text(text.to_owned())
 }
 
@@ -309,7 +149,7 @@ fn texts_left_out_are_empty_and_everything_else_is_unset() {
 #[case::unknown_status("bookings", "status", text("deleted"))]
 #[case::status_in_capitals("bookings", "status", text("Paid"))]
 #[case::booking_archived_at_a_text("bookings", "archived_at", text("yesterday"))]
-fn the_new_tables_refuse_values_outside_the_rules(#[case] table: &str, #[case] column: &str, #[case] value: Value) {
+fn the_tables_refuse_values_outside_the_rules(#[case] table: &str, #[case] column: &str, #[case] value: Value) {
     let tmp = tempfile::tempdir().unwrap();
     let db = filled(&tmp);
 
@@ -331,7 +171,7 @@ fn the_new_tables_refuse_values_outside_the_rules(#[case] table: &str, #[case] c
 #[case::booking_without_a_status("bookings", "status")]
 #[case::booking_without_a_title("bookings", "title")]
 #[case::booking_without_a_note("bookings", "note")]
-fn the_new_tables_refuse_null_where_a_value_is_needed(#[case] table: &str, #[case] column: &str) {
+fn the_tables_refuse_null_where_a_value_is_needed(#[case] table: &str, #[case] column: &str) {
     let tmp = tempfile::tempdir().unwrap();
     let db = filled(&tmp);
 
@@ -408,28 +248,96 @@ fn the_bookings_table_accepts_every_status_of_the_app() {
 }
 
 #[rstest]
-#[case::bookings("bookings", &["customer_id -> customers"])]
-#[case::entries(
-    "calendar_entries",
-    &["booking_id -> bookings", "customer_id -> customers", "studio_id -> studios", "type_id -> entry_types"]
-)]
-// A migration that rebuilds a referenced table drops it while foreign keys are on: ON DELETE CASCADE would delete every
-// row that names it, SET NULL unlink them (the rebuild rule of `MIGRATIONS`). Plain references are only checked.
-fn references_have_no_actions(#[case] table: &str, #[case] expected: &[&str]) {
+#[case::capitalised("Dots")]
+#[case::unknown("grey")]
+#[case::empty("")]
+fn the_table_refuses_patterns_that_are_no_key(#[case] pattern: &str) {
     let tmp = tempfile::tempdir().unwrap();
     let db = Database::open_in(tmp.path()).unwrap();
 
-    let references = rows(
-        db.connection(),
-        &format!(
-            "SELECT \"from\" || ' -> ' || \"table\", \"to\", on_update, on_delete
-                FROM pragma_foreign_key_list('{table}') ORDER BY \"from\""
-        ),
+    let result = db.connection().execute(
+        "INSERT INTO entry_types (id, name, position, pattern) VALUES (?1, 'Umbau', 5, ?2)",
+        params![id(CUSTOM_TYPE), pattern],
     );
 
-    let expected: Vec<Vec<Value>> = expected
-        .iter()
-        .map(|reference| vec![text(reference), text("id"), text("NO ACTION"), text("NO ACTION")])
-        .collect();
-    assert_eq!(references, Ok(expected));
+    assert!(
+        matches!(&result, Err(err) if err.to_string().contains("CHECK constraint failed")),
+        "{result:?}"
+    );
+}
+
+#[rstest]
+#[case::status_paid("status", "'paid'")]
+#[case::status_in_capitals("status", "'Editing'")]
+#[case::paid_two("paid", "2")]
+#[case::paid_minus_one("paid", "-1")]
+fn the_table_refuses_a_status_that_is_no_key_and_a_paid_that_is_no_flag(#[case] column: &str, #[case] value: &str) {
+    let tmp = tempfile::tempdir().unwrap();
+    let db = filled(&tmp);
+
+    let result = db.connection().execute(
+        &format!("UPDATE bookings SET {column} = {value} WHERE id = ?1"),
+        [id(BOOKING)],
+    );
+
+    assert!(
+        matches!(&result, Err(err) if err.to_string().contains("CHECK constraint failed")),
+        "{result:?}"
+    );
+}
+
+/// Each entry type's name and flag, in the user's order.
+const FLAGS: &str = "SELECT name, needs_person FROM entry_types ORDER BY position, id";
+const PLANNING: &str = "SELECT * FROM planning";
+
+#[rstest]
+#[case::flag_two("UPDATE entry_types SET needs_person = 2")]
+#[case::flag_minus_one("UPDATE entry_types SET needs_person = -1")]
+#[case::flag_as_word("UPDATE entry_types SET needs_person = 'ja'")]
+#[case::flag_null("UPDATE entry_types SET needs_person = NULL")]
+#[case::nobody_working("UPDATE planning SET people_working = 0")]
+#[case::ten_working("UPDATE planning SET people_working = 10")]
+#[case::a_fraction_working("UPDATE planning SET people_working = 2.5")]
+#[case::a_word_working("UPDATE planning SET people_working = 'drei'")]
+#[case::null_working("UPDATE planning SET people_working = NULL")]
+#[case::a_second_row("INSERT INTO planning (id, people_working) VALUES (2, 3)")]
+#[case::a_row_without_id("INSERT INTO planning (people_working) VALUES (3)")]
+fn the_tables_refuse_a_flag_that_is_no_flag_a_number_outside_one_to_nine_and_a_second_row(#[case] sql: &str) {
+    let tmp = tempfile::tempdir().unwrap();
+    let db = Database::open_in(tmp.path()).unwrap();
+    let before = [FLAGS, PLANNING].map(|sql| rows(db.connection(), sql));
+
+    let result = db.connection().execute(sql, []);
+
+    let refused = |err: &rusqlite::Error| {
+        let text = err.to_string();
+        text.contains("CHECK constraint failed") || text.contains("NOT NULL constraint failed")
+    };
+    assert!(matches!(&result, Err(err) if refused(err)), "{result:?}");
+    assert_eq!([FLAGS, PLANNING].map(|sql| rows(db.connection(), sql)), before);
+}
+
+// The columns' INTEGER affinity turns a text of digits into its number before the CHECK runs (as for
+// `bookings.people`), so such a text is stored as the integer it spells, which the app reads like any other.
+#[rstest]
+#[case::flag(
+    "UPDATE entry_types SET needs_person = '1' WHERE name = 'Event'",
+    "SELECT typeof(needs_person), needs_person FROM entry_types WHERE name = 'Event'",
+    1
+)]
+#[case::people_working(
+    "UPDATE planning SET people_working = '3'",
+    "SELECT typeof(people_working), people_working FROM planning",
+    3
+)]
+fn a_text_of_digits_is_stored_as_the_integer_it_spells(#[case] sql: &str, #[case] read: &str, #[case] stored: i64) {
+    let tmp = tempfile::tempdir().unwrap();
+    let db = Database::open_in(tmp.path()).unwrap();
+
+    assert_eq!(db.connection().execute(sql, []).map_err(|err| err.to_string()), Ok(1));
+
+    assert_eq!(
+        rows(db.connection(), read),
+        Ok(vec![vec![text("integer"), Value::Integer(stored)]])
+    );
 }

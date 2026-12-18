@@ -55,8 +55,7 @@ impl std::fmt::Display for EntryTypeId {
 }
 
 /// The entry types a new database starts with, in this order. Their ids are fixed UUID version 7s: the timestamp of
-/// 2026-12-13 00:00:00 UTC and a counter 1 to 5 in the random part. The first migration that creates the types inserts
-/// exactly these.
+/// 2026-12-13 00:00:00 UTC and a counter 1 to 5 in the random part. The baseline migration inserts exactly these.
 pub const SEED_ENTRY_TYPES: [(EntryTypeId, &str); 5] = [
     (
         EntryTypeId(Uuid::from_u128(0x01a2_6cb3_0000_7000_8000_0000_0000_0001)),
