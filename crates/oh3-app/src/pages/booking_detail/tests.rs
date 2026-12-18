@@ -4,8 +4,8 @@ use crate::app::OH3App;
 use crate::settings::Settings;
 use crate::store::{FakeWorker, Store, StoreCommand, StoreEvent, Watch};
 use crate::test_support::{
-    booked, booking_id, click_sidebar, coloured, customer, entry_id, heading, id, kind, quarter, sidebar_button,
-    type_id, with_entry,
+    booked, booking_id, click_sidebar, coloured, customer, customer_id, entry_id, heading, id, kind, quarter,
+    sidebar_button, type_id, with_entry,
 };
 use egui::accesskit::{Role, Toggled};
 use egui::{Pos2, Rect, vec2};

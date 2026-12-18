@@ -1,6 +1,7 @@
 //! The way to a booking's page and back, its title, and what happens when the booking goes away.
 
 use super::*;
+use egui_phosphor::regular::CARET_LEFT;
 
 // The default window is too narrow for the People column.
 const ROW: &str = "Bestätigt, Nicht bezahlt, Fr., 18.12.2026, Anna Weber, Hochzeit, A 10:00–12:00";
@@ -159,4 +160,118 @@ fn the_button_keeps_its_id_whichever_page_it_leads_to() {
     };
 
     assert_eq!(button_id(Page::Overview), button_id(Page::Bookings));
+}
+
+/// The page of booking 1 opened from the page of customer `from` (Anna is 1, Bert 2, 9 is not known yet).
+fn page_from_customer(locale: &str, size: egui::Vec2, from: u128) -> Harness<'static, OH3App> {
+    let (mut harness, _worker) = app(locale, size, two());
+    harness.state_mut().go(Page::Customer(customer_id(from)));
+    harness.state_mut().go(Page::Booking(booking_id(1)));
+    harness.run();
+    harness
+}
+
+#[rstest]
+#[case::german("de", "Zurück zu Anna Weber", "Kunden")]
+#[case::english("en", "Back to Anna Weber", "Customers")]
+fn a_booking_opened_from_a_customer_has_that_customer_as_its_way_back(
+    #[case] locale: &str,
+    #[case] back: &str,
+    #[case] row: &str,
+) {
+    let mut harness = page_from_customer(locale, SIZE, 1);
+
+    let button = harness.get_by_role_and_label(Role::Button, back).rect();
+    assert!(button.bottom() <= harness.get_by_role(Role::Heading).rect().top());
+    assert!(button.width() >= 44.0 && button.height() >= 44.0, "{button:?}");
+    assert_eq!(painted_in(&harness, button), [format!("{CARET_LEFT} Anna Weber")]);
+    assert!(sidebar_selected(&harness, row), "{row} is not selected");
+
+    click(&mut harness, back);
+
+    assert_eq!(harness.state().navigation().page(), Page::Customer(customer_id(1)));
+}
+
+#[test]
+fn the_way_back_names_the_customer_the_user_came_from_not_the_bookings_customer() {
+    let harness = page_from_customer("de", SIZE, 2);
+
+    // Booking 1 is Anna's.
+    assert!(harness.query_by_label("Zurück zu Bert Braun").is_some());
+    assert!(harness.query_by_label("Zurück zu Anna Weber").is_none());
+}
+
+#[test]
+fn a_customer_not_yet_known_leads_back_to_the_customers() {
+    let mut harness = page_from_customer("de", SIZE, 9);
+
+    let button = harness.get_by_role_and_label(Role::Button, "Zurück zu Kunden").rect();
+    assert_eq!(painted_in(&harness, button), [format!("{CARET_LEFT} Kunden")]);
+
+    click(&mut harness, "Zurück zu Kunden");
+
+    assert_eq!(harness.state().navigation().page(), Page::Customers);
+}
+
+/// The width at which the title, the status, Edit and Delete do not fit one row.
+const NARROW: egui::Vec2 = vec2(800.0, 500.0);
+
+#[rstest]
+#[case::narrow(NARROW)]
+#[case::wide(SIZE)]
+fn a_long_customer_name_is_cut_and_pushes_nothing_out(#[case] size: egui::Vec2) {
+    let long = "W".repeat(oh3_core::MAX_NAME_CHARS);
+    let (mut harness, worker) = app("de", size, two());
+    worker.emit(StoreEvent::Customers(vec![
+        customer(1, &long, "", ""),
+        customer(2, "Bert Braun", "", ""),
+    ]));
+    harness.state_mut().go(Page::Customer(customer_id(1)));
+    harness.state_mut().go(Page::Booking(booking_id(1)));
+    harness.run();
+
+    let back = format!("Zurück zu {long}");
+    let button = harness.get_by_role_and_label(Role::Button, &back).rect();
+    let edit = harness.get_by_role_and_label(Role::Button, "Bearbeiten").rect();
+    let delete = harness.get_by_role_and_label(Role::Button, "Löschen").rect();
+    assert!(button.width() >= 44.0 && button.height() >= 44.0, "{button:?}");
+    // Delete is at the right edge of the page, in both layouts. (An uncut button's rect is clamped to the page too: the
+    // wide case tells by the elided text below.)
+    assert!(
+        button.right() <= delete.right(),
+        "{button:?} is wider than the page ({delete:?})"
+    );
+    if size == NARROW {
+        // Edit and Delete share the row of the way back.
+        assert!(button.right() < edit.left(), "{button:?} overlaps {edit:?}");
+        // It takes the room Edit and Delete leave: the gap to Edit is the spacing between buttons (8) and a little.
+        assert!(
+            edit.left() - button.right() < 20.0,
+            "{button:?} is cut short of {edit:?}"
+        );
+        assert!(delete.right() < size.x, "{delete:?} is cut off");
+        assert!((button.center().y - edit.center().y).abs() < 1.0, "{button:?} {edit:?}");
+    }
+    let cut = crate::test_support::shapes(&harness)
+        .into_iter()
+        .any(|shape| match shape {
+            egui::Shape::Text(text) => button.contains(text.pos) && text.galley.elided,
+            _ => false,
+        });
+    assert!(cut, "the name is not cut");
+}
+
+#[test]
+fn the_button_keeps_its_id_when_the_way_back_is_a_customer() {
+    let button_id = |from: Page, label: &str| {
+        let (mut harness, _worker) = app("de", SIZE, two());
+        harness.state_mut().go(from);
+        harness.state_mut().go(Page::Booking(booking_id(1)));
+        harness.run();
+        harness.get_by_role_and_label(Role::Button, label).accesskit_node().id()
+    };
+
+    let customer = button_id(Page::Customer(customer_id(1)), "Zurück zu Anna Weber");
+    assert_eq!(customer, button_id(Page::Bookings, BACK));
+    assert_eq!(customer, button_id(Page::Customer(customer_id(9)), "Zurück zu Kunden"));
 }

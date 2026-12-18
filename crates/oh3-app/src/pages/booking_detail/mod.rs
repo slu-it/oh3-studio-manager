@@ -16,7 +16,7 @@ use crate::app::booking_entries::around_booking;
 use crate::app::directory::Directory;
 use crate::calendar::{self, CalendarAction, CalendarData, CalendarOutput, Scope};
 use crate::names::name_of;
-use crate::style::{MIN_DAY_VIEW, MIN_TOUCH, destructive, keep_focus_in_view};
+use crate::style::{MIN_DAY_VIEW, MIN_TOUCH, button_width, destructive, keep_focus_in_view};
 use crate::widgets::list_row::RowAction;
 use crate::widgets::status_dropdown;
 
@@ -85,13 +85,23 @@ fn header(ui: &mut Ui, cx: &mut PageContext<'_>, summary: &BookingSummary) {
             asked = Some(RowAction::Edit);
         }
     };
-    let to = cx.navigation.back();
-    let back = |ui: &mut Ui| {
-        if to == Page::Overview {
-            super::back_button_named(ui, &t!("nav.overview"), &t!("nav.back_overview"))
-        } else {
-            super::back_button(ui, &t!("nav.bookings"))
-        }
+    // A customer who is not in the lists yet (they are loading) is the list of customers.
+    let customer = match cx.navigation.back() {
+        Page::Customer(id) => cx
+            .directory
+            .customer(id)
+            .map(|customer| (id, customer.details.name().to_owned())),
+        _ => None,
+    };
+    let to = match (cx.navigation.back(), &customer) {
+        (Page::Customer(_), None) => Page::Customers,
+        (back, _) => back,
+    };
+    let back = |ui: &mut Ui| match (to, &customer) {
+        (Page::Overview, _) => super::back_button_named(ui, &t!("nav.overview"), &t!("nav.back_overview")),
+        (Page::Customer(_), Some((_, name))) => super::back_button(ui, name),
+        (Page::Customers, _) => super::back_button(ui, &t!("nav.customers")),
+        _ => super::back_button(ui, &t!("nav.bookings")),
     };
     let mut picked = None;
     let mut paid = booking.paid;
@@ -116,7 +126,18 @@ fn header(ui: &mut Ui, cx: &mut PageContext<'_>, summary: &BookingSummary) {
         super::header_with(ui, &title, None, (width, status), &mut actions);
         leave
     } else {
-        let (leave, ()) = Sides::new().show(ui, back, actions);
+        let (leave, ()) = Sides::new().show(
+            ui,
+            |ui| {
+                // The way back gets what Edit and Delete leave, so that a long name is cut (they are added after it, which
+                // keeps the order Tab reaches them in).
+                let actions = [(TRASH, "action.delete"), (PENCIL_SIMPLE, "action.edit")]
+                    .map(|(icon, key)| button_width(ui, &format!("{icon} {}", t!(key))) + gap);
+                ui.set_max_width((ui.available_width() - actions.iter().sum::<f32>()).max(MIN_TOUCH));
+                back(ui)
+            },
+            actions,
+        );
         super::header_with(ui, &title, None, (width, status), |_| {});
         leave
     };

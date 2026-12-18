@@ -232,9 +232,12 @@ pub(crate) fn back_button(ui: &mut egui::Ui, page: &str) -> bool {
     back_button_named(ui, page, &t!("nav.back", page = page))
 }
 
-/// [`back_button`] with the accessible name `name`, for a page whose name does not fit "Back to `page`".
+/// [`back_button`] with the accessible name `name`, for a page whose name does not fit "Back to `page`". A long `page`
+/// is cut with "…" to the width the row has left, never below [`MIN_TOUCH`].
 pub(crate) fn back_button_named(ui: &mut egui::Ui, page: &str, name: &str) -> bool {
-    let button = egui::Button::new(format!("{CARET_LEFT} {page}")).min_size(egui::Vec2::splat(MIN_TOUCH));
+    let button = egui::Button::new(format!("{CARET_LEFT} {page}"))
+        .min_size(egui::Vec2::splat(MIN_TOUCH))
+        .truncate();
     let response = ui.add(button);
     response.widget_info(|| egui::WidgetInfo::labeled(Role::Button, ui.is_enabled(), name));
     keep_focus_in_view(&response);
