@@ -12,7 +12,8 @@ description: Plan a new feature with the user by asking until nothing is open, t
 3. **Suggest optional extras** when the request is open. Extras kept for later go to `docs/ideas/` (with an index
    row).
 4. **A new rule** (what counts, what is marked) gets hand-worked examples in the Decisions for its awkward cases: two
-   things ending together, one kind meeting another, the edges of a day or a range. Work them before asking.
+   things ending together, one kind meeting another, the edges of a day or a range, and the mirror of each (one
+   splitting into two, two joining into one). Work them before asking.
 5. **Ask until nothing is open:** rounds of up to four questions, each with 2–4 concrete options, the recommended
    one first. Cover: behaviour and corner cases (empty, huge, invalid, concurrent, errors), layout and defaults,
    entry points, key bindings, persistence and migrations, German and English wording, platforms, naming, and what
