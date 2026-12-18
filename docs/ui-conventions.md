@@ -106,7 +106,9 @@
   the top modal of the last frame have the focus, so this happens in the second frame without the layer; up to that
   frame Enter and Escape, which were meant for the layer, do nothing.
 - **Enter and Escape:** only a first press counts, not the repeats of a held key (`enter_pressed`, `escape_pressed`; a popup
-  closes by egui's rule). A modal with another layer above it checks `blocked` before Escape: egui still calls it the top one
+  closes by egui's rule). A dropdown that gives the focus back to its button (`widgets/payment_filter.rs`) drops the
+  repeats of a held Enter or Space while the button or an item has the focus (`widgets/keys.rs`, `drop_presses`);
+  otherwise the Enter that picked an item reopens the list. A modal with another layer above it checks `blocked` before Escape: egui still calls it the top one
   in the frame after the layer opened. The shared frame also drops the repeats of the Enter that was down when the sheet opened or
   got its focus back, which would take the focus out of a text field or press a button; the studio and entry type sheets do not
   use the frame and lose the focus of their name field then. egui ends the focus at every Escape, repeats included: while the

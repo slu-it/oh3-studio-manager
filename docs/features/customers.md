@@ -102,9 +102,10 @@ highlights "Kunden". Top to bottom:
 - **Segments** "Buchungen (3) | Termine (2)"/"Bookings (3) | Entries (2)" (`widgets/segmented.rs`) and one table filling the rest of
   the window, at least three whole rows high (the page scrolls where that does not fit; a control of the table that gets the
   focus brings the table into the page's view, by `Outcome::gained_focus`). Bookings is the first segment, also when empty.
-  - **Bookings:** the Bookings page's table without the Customer column (the title then is never dropped, so it shows in the smallest window), the same code (`pages::bookings::{columns, cell,
-    labels}`, rows by `Listing` with the customer, all periods): newest day first, sortable; a click opens the booking's page, the
-    pencil and the trash work as there. The number is that of all the customer's bookings. Empty: "Noch keine Buchungen".
+  - **Bookings:** the Bookings page's table without the Customer column (the title then is never dropped, so it shows in
+    the smallest window) but with its Paid column, and no payment filter, the same code (`pages::bookings::{columns,
+    cell, labels}`, rows by `Listing` with the customer, all periods): newest day first, sortable; a click opens the
+    booking's page, the pencil and the trash work as there. The number is that of all the customer's bookings. Empty: "Noch keine Buchungen".
   - **Entries:** the customer's standalone entries and the entries of their bookings that are neither cancelled nor archived,
     past and upcoming alike (a cancelled or archived booking's are not listed, nor another customer's): status, date and
     time, studio, type, title (`customer_detail/entries.rs`; the table code is `tables.rs`); no pencil or trash. Date and time

@@ -63,7 +63,9 @@ a round adds its items to the topics they belong to.
       icons in a row) and its open list (Abgeschlossen's check beside a ticked checkbox: confusing?), the sheet's
       dropdown, on blocks and on month chips. On blocks at one and a half times the small text's size beside the first
       two lines: readable, not too heavy? In half-hour and narrow blocks (four side by side in the week view at 1200
-      wide) three quarters of it: still readable?
+      wide) three quarters of it: still readable? The euro icon of the Paid column and of the payment filter's button and
+      list, in both themes on Retina: told apart from the status icon beside it at a glance, as strong as it? The hover text
+      over the empty cell of an unpaid booking (its name only, no icon): does it help, or is a tooltip over nothing odd?
 - [ ] Email and phone icons: size and baseline beside the text on a customer's page, in the picker's small second line
       (also in its highlighted row) and in the similar-customers warning.
 - [ ] Layers: the backdrops of two and three stacked sheets (dark enough, not too dark?); the segmented controls'
@@ -91,9 +93,11 @@ a round adds its items to the topics they belong to.
       Kunde …" or "Neuer Termin" does not save the sheet it opens; Escape, then Enter after a moment, does not save.
 
 ## VoiceOver (the names are tested; whether VoiceOver reads them sensibly is not)
-- [ ] Sidebar and headings; the way back ("Zurück zu Kunden"); table rows ("Bestätigt, Mi., 16.12.2026, Anna Weber, …"),
-      their pencil and bin; the status icons by name; the status filter ("Status: Angefragt, Bestätigt, …", a list of
-      checkboxes); segments (selected or not).
+- [ ] Sidebar and headings; the way back ("Zurück zu Kunden"); table rows
+      ("Bestätigt, Nicht bezahlt, Mi., 16.12.2026, Anna Weber, …"), their pencil and bin; the status icons by name; the
+      status filter ("Status: Angefragt, Bestätigt, …", a list of checkboxes); the payment filter ("Zahlung: Alle
+      Zahlungen", a dropdown of three); segments (selected or not). Is "Nicht bezahlt" on every unpaid row sensible or
+      noise?
 - [ ] The customer picker's button ("Kunde, …"), its rows ("Anna Weber, E-Mail …, Telefon …") and last row; moving the
       highlight with the arrows is not announced while the search field has the focus: a problem?
 - [ ] A customers table row ends in the bare bookings count ("…, 2"): understandable? A customer's facts ("E-Mail

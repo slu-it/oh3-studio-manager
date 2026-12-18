@@ -11,6 +11,13 @@ Not decided. Left out of the customers-and-bookings round (2026-12-16) on purpos
 - **Services and prices on a booking:** what was booked (studio times, a photo shoot, extras) with a price each and a sum. This
   borders on offers and invoices, so first: which program writes those today, and what would this one have to hand over?
 
+- **Editing todo shortcut:** a way to see everything still to edit whatever its day: an "Offen" period on the Bookings page
+  that lists all bookings in Nachbearbeitung/Editing, or a sidebar entry "Nachbearbeitung" with a count. For now filters
+  only: the period Vergangen or Alle with only Nachbearbeitung ticked in the status filter (and, to see what is not paid,
+  the payment filter "Offen").
+- **Paid in the calendar:** a euro mark on the calendar blocks (and month chips) of paid bookings. Not wanted for now; the
+  Paid column and the payment filter on the Bookings page are all that shows it.
+
 Open: which of these the studio misses first in daily use.
 
 Related: ADR 0014, `docs/features/customers.md`, `docs/features/bookings.md`; erasing and restoring customers:

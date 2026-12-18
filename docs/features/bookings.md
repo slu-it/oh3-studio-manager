@@ -1,6 +1,6 @@
 # Bookings
 
-The Bookings page lists what customers booked: a period switch, a status filter and a search field over a sortable table,
+The Bookings page lists what customers booked: a period switch, a status filter, a payment filter and a search field over a sortable table,
 a page for each booking, and a sheet to add and edit one. Deleting archives (ADR 0014). A booking belongs to one customer and one day and
 has a status, an optional number of people, a title and a note, and any number of calendar entries, which are put into it
 in the entry sheet or on the booking's page (a booking without entries shows "Noch keine Termine"/"No entries yet"). Past bookings keep the customer's name, also after the
@@ -9,8 +9,8 @@ customer was deleted.
 ## Behaviour
 - **Sidebar and page:** the row "Buchungen"/"Bookings" sits between Overview and Customers, has no chevron and no submenu
   (`navigation.md`, `Page::Bookings`). The header has "Buchungen"/"Bookings" and "Neue Buchung"/"New booking". Below it
-  come the controls (period segmented control "Anstehend/Vergangen/Alle" and the status filter; in a narrow window the
-  filter wraps below the control), the search field and the table.
+  come the controls (period segmented control "Anstehend/Vergangen/Alle", the status filter and the payment filter; in a
+  narrow window the filters wrap below the control and each other), the search field and the table.
 - **Period:** "Anstehend"/Upcoming is the start: bookings of today and later (`oh3_core::is_upcoming`); "Vergangen"/Past:
   before today; "Alle"/All. Today is the Berlin date of the app's clock; the page asks for a frame every minute so the
   lists move on at midnight.
@@ -33,17 +33,40 @@ customer was deleted.
   under it (`Popup::is_any_open`, read before the list closes, as in `calendar::show`). The bookings table on a
   customer's page lists every status, cancelled ones too (`CustomerPageState::listing`; `Listing::default()` is every
   status, the Bookings page sets its start itself).
+- **Payment filter** (`widgets/payment_filter.rs`, `booking_status::Payment`): a dropdown right after the status filter,
+  in the same wrapping row, as wide as the status dropdown (`status_dropdown::WIDTH`). Items: "Alle Zahlungen"/"Any
+  payment" (`booking.payment.all`, the start), "Bezahlt"/"Paid" with the euro icon before it in the list and on the
+  button (`booking.paid`), "Offen"/"Unpaid" (`booking.payment.unpaid`). A pick closes the list and changes the table at
+  once; the button shows the picked item. Its accessible name is "Zahlung: "/"Payment: " and the shown text
+  (`booking.payment_filter_name`); its hover text and value are the shown text. Keys as egui's `ComboBox`: Space or
+  Enter opens, the arrows move, Enter picks, Escape closes; when the list closes while the keyboard focus was on the
+  button or in the list, the focus goes back to the button. Each item's id comes from the item, also for the frame that
+  closes the list. The repeats of a held Enter or Space are dropped while the button or an item has the focus
+  (`widgets/keys.rs`, `drop_presses`): the Enter that picked an item is still down when the focus is back on the
+  button, and each repeat would open and close the list. A click beside the open list closes it and is none on the
+  table (the page reads `Popup::is_any_open` before the controls, which covers every dropdown). The filter combines
+  with the others (`Listing::payment`; a changed filter works the rows out again and scrolls to the top, as a status
+  change does); the choice survives switching pages, not a restart. A customer's page has no payment filter, its
+  listing is `Payment::All`.
 - **Search:** the shared search field (`pages/table_page.rs` has the "new" button and the keys both table pages use),
   every word must be found in the customer's name, email or phone (also a deleted customer's), the title or the note,
   with the rules of the customers' search (`oh3_core::matches`, `customers.md`: folded as for sorting, phones by
   digits). Empty results: "Kein Status gewählt"/"No status selected" with no status ticked;
-  "Keine Treffer"/"No matches" with a search text or other statuses ticked than at the start (all five too); else, also
-  with the start's statuses, "Keine anstehenden/vergangenen Buchungen" or "Noch keine Buchungen".
-- **Table** (`widgets/table.rs`): columns Status (rank 0), Datum/Date (0), Kunde/Customer (0), Titel/Title (3),
-  Personen/People (4), Termine/Entries (1); the highest rank drops first in a narrow window.
+  "Keine Treffer"/"No matches" with a search text, a payment filter other than "Alle Zahlungen" or other statuses ticked
+  than at the start (all five too); else, also with the start's statuses, "Keine anstehenden/vergangenen Buchungen" or "Noch keine Buchungen".
+- **Table** (`widgets/table.rs`): columns Status (rank 0), Bezahlt/Paid (2), Datum/Date (0), Kunde/Customer (0), Titel/Title (3),
+  Personen/People (4), Termine/Entries (1); the highest rank drops first in a narrow window: People, Title, Paid, Entries. At
+  the default window width of 1200 the People column is dropped already; it shows from about 1210 (German).
   - **Status** is the icon alone, in the middle of a column as wide as its title with the padding and the sort caret; the
     title stands in the middle too (`Column::centered`). The status name is the cell's hover text and the first part of
-    the row's accessible name ("Bestätigt, Mi., 16.12.2026, …"; an icon with a name and no text, `Cell`).
+    the row's accessible name ("Bestätigt, Nicht bezahlt, Mi., 16.12.2026, …"; an icon with a name and no text, `Cell`).
+  - **Paid** follows the status: a column as wide as its title with the padding and the caret (`Width::Fixed`), the title and
+    the cell in the middle, sortable. A paid booking's cell is the euro icon alone (Phosphor `CURRENCY_EUR`), its name
+    "Bezahlt"/"Paid" the hover text; an unpaid booking's cell has no icon, but its name "Nicht bezahlt"/"Unpaid"
+    (`booking.unpaid`) is the hover text over the empty cell too. Both names are in the row's accessible name after the
+    status ("Bestätigt, Bezahlt, Mi., 16.12.2026, …", "Bestätigt, Nicht bezahlt, …"). The cell of a cancelled row is weak.
+    The order is unpaid first, then paid, ties as the other columns; every booking has a value. The table needed no change
+    for the icon-less named cell: an icon with an empty glyph paints nothing and keeps its name.
   - **Date** is as wide as the widest date of the language (all weekdays and months, two-digit days; measured once per
     language and style, `pages/bookings/widths.rs`), so no date is cut. It reads "Di., 1.6.2027"/"Tue 1 Jun 2027".
   - **People** is as wide as its title with the padding and the caret. Customer, Title and Entries share the rest by
@@ -53,8 +76,8 @@ customer was deleted.
     directions. A cancelled row is entirely weak. The Customer cell names a deleted customer "Name (gelöscht)". A pencil
     and a bin per row; a click opens the booking's page, the pencil its sheet.
   - Rows are computed again only when the booking list (`Directory::bookings_generation`), the customer list (names
-    are searched and shown), today, the period, the status, the search text or the sort changed (`rows.rs`, `RowCache`).
-- **State:** period, status, search, sort and scroll survive switching pages, not a restart (`BookingsState`).
+    are searched and shown), today, the period, the status, the payment filter, the search text or the sort changed (`rows.rs`, `RowCache`).
+- **State:** period, status, payment filter, search, sort and scroll survive switching pages, not a restart (`BookingsState`).
 - **Keys**, while no sheet, dialog or popup is open: Cmd/Ctrl+N opens the new-booking sheet, Cmd/Ctrl+F focuses the search.
 
 ## The booking's page (`pages/booking_detail/`)
@@ -141,8 +164,8 @@ outline, and those of a cancelled one are in no calendar, only on the booking's 
 ## Code
 `crates/oh3-app/src/pages/bookings/`: `mod.rs` (the page, its columns and cells, also for a customer's page), `rows.rs`
 (which bookings show and in which order, `Listing`, `RowCache`), `widths.rs`; `pages/table_page.rs` (the "new" button and the keys
-of both table pages), `widgets/status_filter.rs` (the page's status filter), `widgets/status_dropdown.rs` (the status on the
-sheet and the booking's page), `booking_status.rs` (icons and names, `StatusSet`), `booking_text.rs` (people),
+of both table pages), `widgets/status_filter.rs` (the page's status filter), `widgets/payment_filter.rs` (its payment filter), `widgets/status_dropdown.rs` (the status on the
+sheet and the booking's page), `booking_status.rs` (icons and names, `StatusSet`, `Payment`), `booking_text.rs` (people),
 `names.rs` (customer and studio names). `pages/booking_detail/`: `mod.rs` (the page, its header and day view), `facts.rs`,
 `entries.rs` (chips and buttons), `link.rs` (the list to link from), with `app/booking_changes.rs` (the quick saves: a status,
 the paid flag or a link sent without a sheet; `Directory::set_paid` next to `set_status`) and `app/booking_entries.rs` (whose entries are drawn). The sheet: `dialogs/booking_sheet.rs` with
