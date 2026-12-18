@@ -87,8 +87,11 @@ customer was deleted.
 Opened by a click on a row of the table, on a card of the unpaid panel (`unpaid-list.md`) and by "Zur Buchung"/"Open
 booking" in an entry's sheet (`Page::Booking`, `navigation.md`). Top to bottom:
 - **The way back**, "‹ Buchungen"/"‹ Bookings", to the table as it was left; "‹ Übersicht"/"‹ Overview" to the Overview
-  when the page was opened from it (a card of the unpaid panel, "Zur Buchung" in a sheet opened there). When the booking
-  leaves the app's list (it was deleted), the page of its way back opens by itself.
+  when the page was opened from it (a card of the unpaid panel, "Zur Buchung" in a sheet opened there); "‹ Anna Weber"
+  to the customer's page when it was opened from a row of that customer's bookings (the customer's current name, cut
+  with "…" where the row is short, named "Zurück zu Anna Weber"; "‹ Kunden" while the customer is not in the lists yet).
+  Editing the booking's customer does not change it. When the booking leaves the app's list (it was deleted), the page
+  of its way back opens by itself.
 - **Header:** the booking's title, else its customer's name; beside it the status as a dropdown and, right after it, the checkbox
   "Bezahlt"/"Paid"; "Bearbeiten"/"Edit" (the sheet below) and "Löschen"/"Delete" (the same question as the table's bin). A page
   less than 823 pt wide has no room for all in a row (title at least 200 wide, status, checkbox, Edit and Delete, in German): Edit

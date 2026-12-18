@@ -21,8 +21,8 @@ Not decided. Left out of the customers-and-bookings round (2026-12-16) on purpos
   as on the booking's page, so a payment is ticked off without leaving the Overview; the panel collapsing by itself (or
   floating over the calendar) in narrow windows, where it clips the Overview's toolbar at 800 × 500 (decided for now:
   the user collapses it by hand); a start date before which bookings never show, for old Done bookings from before the
-  paid flag; a way back from a booking's page to every page it was opened from (a studio's page, a customer's page), not
-  only the Overview.
+  paid flag; a way back from a booking's page to every page it was opened from (a studio's page; a customer's page is
+  done, ADR 0017), not only the Overview.
 
 Open: which of these the studio misses first in daily use.
 

@@ -32,13 +32,17 @@ Tab order: sidebar, panel, page.
 (gelöscht)" for a deleted one), the title in weak text or the line left out; each line is cut with "…". One button
 for screen readers, named "Bestätigt, Di., 1.6.2027, Anna Weber, Shooting" plus ", Überfällig" when overdue;
 click, Space or Enter opens the booking.
-
-**Way back.** `Navigation::go` for a booking's page: opened from the Overview, the way back is the Overview; opened from
-another booking's page, it stays as it was; from any other page it is the Bookings. `Navigation::back()` reads it
-(Overview or Bookings). With the Overview as origin the back button reads "‹ Übersicht" / "‹ Overview" and opens the
-Overview, the sidebar highlights "Übersicht", and a deleted booking opens the Overview instead of the Bookings.
-"Im Kalender zeigen" is unchanged. This is the one exception to "no history" in navigation: one remembered page, not
-a stack.
+ **Way back.** `Navigation::go` for a booking's page: opened from the Overview, the way back is the Overview; opened
+from a customer's page, it is that customer's page; from another booking's page, it stays as it was (so a customer
+origin carries over); from any other page it is the Bookings. `Navigation::back()` reads it (Overview, a customer's page
+or Bookings). With the Overview as origin the back button reads "‹ Übersicht" / "‹ Overview" and opens the Overview, the
+sidebar highlights "Übersicht", and a deleted booking opens the Overview instead of the Bookings. With a customer as
+origin it reads "‹ <the customer's current name>" (cut with "…" where the row is short; named "Zurück zu <name>"; "‹
+Kunden" while the lists are loading and the customer is not in them), opens the customer's page, the sidebar highlights
+"Kunden", and a deleted booking opens the customer's page. Changing the booking's customer does not change the origin.
+`Navigation::customers_changed` turns an origin customer who is gone or deleted into the Customers page, whatever page
+is open. "Im Kalender zeigen" is unchanged. This is the one exception to "no history" in navigation: one remembered
+page, not a stack.
 
 **Sidebar.** The "Übersicht" row shows the count of unpaid bookings as a pill (none at 0), named "Übersicht, 3 offen".
 
@@ -49,6 +53,8 @@ a stack.
 
 ## Consequences
 
+- A booking opened from a customer's page leads back to that customer, not to the Bookings table (third origin, still
+  one remembered page).
 - The calendar on the Overview loses 280 pt while the panel is open: about 590 pt remain at 1200 × 800, where its
   toolbar wraps into two rows of buttons and the range label a row of its own (collapsed: one row of buttons and the
   label below). At 800 × 500 with the panel open the page keeps about 240 pt and its toolbar is clipped at the left
