@@ -112,9 +112,10 @@ impl OH3App {
 
     /// The worker's answer (or, when it is gone, ours) to the save `save`: the sheet closes or shows the failure. A
     /// refused edit is taken back, where no list may follow to do it (the worker is gone, or reading the list failed):
-    /// the old entry comes back in each list that still has it. A booking saved counts from now on, as its list may not
-    /// follow: a status picked next is sent with all its data. No status of it waits by then: the worker answers in the order
-    /// of the saves, and none can be picked under the sheet.
+    /// the old entry comes back in each list that still has it. A booking saved counts from now on, also a new one, as its
+    /// list may not follow (the directory has it at once, so that its page can open): a status picked next is sent with
+    /// all its data. No status of it waits by then: the worker answers in the order of the saves, and none can be picked
+    /// under the sheet.
     pub(super) fn saved(&mut self, save: SaveId, result: Result<SavedId, Failure>) {
         let old = self
             .unsaved

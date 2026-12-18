@@ -90,7 +90,8 @@ Opened by a click on a row of the table and by the customer on a booking's page 
 highlights "Kunden". Top to bottom:
 - **The way back**, "‹ Kunden"/"‹ Customers", to the table. When the customer is deleted while the page is open, the table opens by
   itself (`Navigation::customers_changed`: the app's list keeps deleted customers, flagged `archived`).
-- **Header:** the name; "Neue Buchung"/"New booking" (the booking sheet for this customer, on today), "Bearbeiten"/"Edit" (the
+- **Header:** the name; "Neue Buchung"/"New booking" (the booking sheet for this customer, on today; once saved, the booking's page opens with
+  this customer as its way back), "Bearbeiten"/"Edit" (the
   customer sheet) and "Löschen"/"Delete" (the delete dialog above). Beside the name if it keeps 200 pt; else in the row of the way
   back; else, in the smallest window, in a row of their own under the name, from the left (Tab goes in the order seen).
 - **Facts:** email and phone in one row that wraps, as the facts of a booking, each with its icon in the weak colour

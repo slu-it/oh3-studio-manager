@@ -84,8 +84,9 @@ customer was deleted.
 - **Keys**, while no sheet, dialog or popup is open: Cmd/Ctrl+N opens the new-booking sheet, Cmd/Ctrl+F focuses the search.
 
 ## The booking's page (`pages/booking_detail/`)
-Opened by a click on a row of the table, on a card of the unpaid panel (`unpaid-list.md`) and by "Zur Buchung"/"Open
-booking" in an entry's sheet (`Page::Booking`, `navigation.md`). Top to bottom:
+Opened by a click on a row of the table, on a card of the unpaid panel (`unpaid-list.md`), by "Zur Buchung"/"Open
+booking" in an entry's sheet and by saving a new booking from the Bookings page or a customer's page (`Page::Booking`,
+`navigation.md`). Top to bottom:
 - **The way back**, "‹ Buchungen"/"‹ Bookings", to the table as it was left; "‹ Übersicht"/"‹ Overview" to the Overview
   when the page was opened from it (a card of the unpaid panel, "Zur Buchung" in a sheet opened there); "‹ Anna Weber"
   to the customer's page when it was opened from a row of that customer's bookings (the customer's current name, cut
@@ -129,7 +130,11 @@ booking" in an entry's sheet (`Page::Booking`, `navigation.md`). Top to bottom:
 
 ## Booking sheet (`dialogs/booking_sheet.rs`)
 A modal on the shared `sheet_frame.rs` (width, scrolling, Enter, Escape, Tab, locking while saving as in `calendar.md`).
-Title "Neue Buchung"/"New booking" or "Buchung bearbeiten"/"Edit booking". Fields, top to bottom:
+Title "Neue Buchung"/"New booking" or "Buchung bearbeiten"/"Edit booking". A new booking saved from the Bookings page
+or a customer's page opens its page when the worker has answered (the flag `open_saved_booking` of `Dialogs`, handed on like an
+entry's "Zur Buchung"); one saved from an entry's sheet goes to that sheet and opens no page, and an edit stays where it
+is. The booking counts at once, before its list arrives (`Directory::set_booking` adds it without entries). Fields, top
+to bottom:
 - **Titel/Title** (first; focused on open, at most 100 characters, optional; Tab goes icon, Title, Customer): the label
   has an info icon (i) right of it:
   "Optional. Ohne Titel zeigt die Buchung den Namen des Kunden." on hover and, on click, tap or Space/Enter, in a popup under

@@ -53,7 +53,8 @@
 - **A booking's page** belongs to the row of its way back, which stays highlighted: "Buchungen"/"Bookings",
   "Übersicht"/"Overview" when the page was opened while the Overview was open, or "Kunden"/"Customers" when it was
   opened from a customer's page. Ways to it: a row of the Bookings table, a row of a customer's bookings, a card of the
-  unpaid panel, "Zur Buchung"/"Open booking" in an entry's sheet. Ways from it: the button above the title
+  unpaid panel, "Zur Buchung"/"Open booking" in an entry's sheet, and saving a new booking from the Bookings page or a
+  customer's page. Ways from it: the button above the title
   (`Navigation::back()`: "‹ Buchungen", named "Zurück zu Buchungen"/"Back to Bookings" for screen readers, which opens
   the table as it was left; or "‹ Übersicht", named "Zurück zur Übersicht"/"Back to Overview", which opens the Overview;
   or "‹ Anna Weber", named "Zurück zu Anna Weber"/"Back to Anna Weber", the customer's current name, cut with "…" so

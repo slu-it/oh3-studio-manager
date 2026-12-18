@@ -101,6 +101,8 @@ pub(crate) struct Dialogs {
     /// Whether the entry sheet below asked for the booking sheet and gets the booking saved.
     booking_for_entry: bool,
     confirm: Option<confirm::ConfirmDelete>,
+    /// Whether the booking sheet open now is for a new booking that no entry asked for: its page opens once it is saved.
+    open_saved_booking: bool,
     /// The booking to open next, for the app to take.
     booking_to_open: Option<BookingId>,
     /// How many sheets were opened so far.
@@ -153,6 +155,9 @@ impl Dialogs {
     /// The booking the sheet just saved as `id`, which the entry sheet gets too, if that asked for the booking sheet.
     fn booking_saved(&mut self, id: BookingId) -> Option<Booking> {
         let (booking, customer) = self.booking_sheet.as_ref()?.saved_as(id)?;
+        if self.open_saved_booking {
+            self.booking_to_open = Some(id);
+        }
         if let (true, Some(sheet)) = (self.booking_for_entry, &mut self.entry_sheet) {
             sheet.booking_added(booking.clone(), customer);
         }
@@ -175,7 +180,8 @@ impl Dialogs {
         .flatten()
     }
 
-    /// The booking the user asked to open from an entry's sheet since the last call, if they did; that sheet is closed.
+    /// The booking to open since the last call: the one the user asked for in an entry's sheet (which is closed), or a new one
+    /// that was saved from the Bookings page or a customer's page.
     pub(crate) fn take_booking_to_open(&mut self) -> Option<BookingId> {
         self.booking_to_open.take()
     }

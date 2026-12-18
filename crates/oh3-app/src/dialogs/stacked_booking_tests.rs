@@ -445,6 +445,31 @@ fn a_booking_sheet_that_no_entry_asked_for_hands_its_booking_to_none_and_has_a_f
 }
 
 #[test]
+fn a_booking_added_for_the_entry_opens_no_page_also_after_a_new_booking_sheet_was_left() {
+    let mut harness = stacked(own(1));
+    press(&mut harness, egui::Key::Escape);
+    // As the Bookings page opens a new-booking sheet: it sets the flag that its saved booking opens a page, and leaving it
+    // must not leave the flag for the booking added from the entry sheet.
+    harness
+        .state_mut()
+        .dialogs
+        .open_new_booking(jiff::civil::date(2026, 12, 14));
+    harness.run();
+    press(&mut harness, egui::Key::Escape);
+    assert!(!booking_sheet_is_open(&harness), "setup");
+    point_at(&mut harness, Role::ComboBox, "Buchung");
+    point_at(&mut harness, Role::Button, ADD);
+    type_in_last(&mut harness, "Titel", "Gala");
+    press(&mut harness, egui::Key::Enter);
+    assert_eq!(saves(&harness), ["booking 1"], "setup");
+
+    answer(&mut harness, 1, Ok(SAVED));
+
+    assert_eq!(booking_shown(&harness), "Bestätigt, Gala, Anna");
+    assert_eq!(harness.state_mut().dialogs.take_booking_to_open(), None);
+}
+
+#[test]
 fn undo_in_a_new_booking_does_not_bring_back_the_text_of_the_one_before() {
     let mut harness = stacked(own(1));
     type_in_last(&mut harness, "Titel", "Hochzeit");

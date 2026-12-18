@@ -71,6 +71,7 @@ impl Dialogs {
     fn open_new_booking_as(&mut self, draft: BookingDraft) {
         self.openings += 1;
         self.booking_for_entry = false;
+        self.open_saved_booking = true;
         self.booking_sheet = Some(booking_sheet::BookingSheet::add(draft, self.openings));
     }
 
@@ -78,6 +79,7 @@ impl Dialogs {
     pub(super) fn add_booking(&mut self, preset: booking_sheet::Preset) {
         self.openings += 1;
         self.booking_for_entry = true;
+        self.open_saved_booking = false;
         self.booking_sheet = Some(booking_sheet::BookingSheet::add_for_entry(preset, self.openings));
     }
 
@@ -85,6 +87,7 @@ impl Dialogs {
     pub(crate) fn open_edit_booking(&mut self, summary: &BookingSummary) {
         self.openings += 1;
         self.booking_for_entry = false;
+        self.open_saved_booking = false;
         self.booking_sheet = Some(booking_sheet::BookingSheet::edit(&summary.booking, self.openings));
     }
 

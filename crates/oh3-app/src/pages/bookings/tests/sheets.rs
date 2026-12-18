@@ -1,6 +1,8 @@
 //! The page opens the booking sheet and the delete dialog: the New button, Cmd/Ctrl+N, the pencil and the bin.
 
 use super::*;
+use crate::store::{SaveId, SavedId};
+use crate::test_support::heading;
 
 const NEW_SHEET: &str = "Neue Buchung";
 const EDIT_SHEET: &str = "Buchung bearbeiten";
@@ -121,4 +123,87 @@ fn a_booking_saved_while_the_worker_ends_unlocks_the_sheet_with_the_failure() {
     );
     harness.get_by_label("Die Buchung konnte nicht gespeichert werden.");
     harness.get_by_label("the storage worker is not running");
+}
+
+/// The booking the worker names in its answers to a save.
+const NEW: oh3_core::BookingId = oh3_core::BookingId(uuid::Uuid::from_u128(20));
+
+fn saved_booking() -> StoreEvent {
+    StoreEvent::Saved(SaveId(1), Ok(SavedId::Booking(NEW)))
+}
+
+/// Opens the sheet for a new booking by the button or the key, picks Anna and saves: attempt 1 waits.
+fn save_new_booking(harness: &mut Harness<'static, OH3App>, by_key: bool) {
+    if by_key {
+        harness.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::N);
+        harness.run();
+    } else {
+        click(harness, "Neue Buchung");
+    }
+    click(harness, "Kunde, Kunde wählen");
+    click(harness, "Anna Weber");
+    click(harness, "Speichern");
+    assert!(
+        harness.state_mut().dialogs_mut().pending_saves().next().is_some(),
+        "setup: the save waits"
+    );
+}
+
+fn bookings_row_selected(harness: &Harness<'static, OH3App>) -> bool {
+    let row = crate::test_support::sidebar_button(harness, "Buchungen");
+    row.accesskit_node().toggled() == Some(Toggled::True)
+}
+
+#[rstest::rstest]
+#[case::by_the_button(false)]
+#[case::by_the_key(true)]
+fn a_new_booking_saved_opens_its_page_with_the_bookings_as_the_way_back(#[case] by_key: bool) {
+    let (mut harness, worker) = page();
+    save_new_booking(&mut harness, by_key);
+
+    worker.emit(saved_booking());
+    harness.run();
+
+    assert_eq!(
+        harness.state().navigation().page(),
+        oh3_core::Page::Booking(NEW),
+        "{}",
+        heading(&harness)
+    );
+    // The booking has no title: its page is named for its customer.
+    assert_eq!(heading(&harness), "Anna Weber");
+    assert!(!harness.state_mut().dialogs_mut().is_open(), "a sheet is open");
+    assert!(bookings_row_selected(&harness), "Buchungen is not selected");
+    click(&mut harness, "Zurück zu Buchungen");
+    assert_eq!(heading(&harness), "Buchungen");
+    assert!(bookings_row_selected(&harness));
+}
+
+#[test]
+fn a_booking_edited_stays_on_the_bookings_page_also_after_a_new_sheet_was_left() {
+    let (mut harness, worker) = page();
+    click(&mut harness, "Neue Buchung");
+    click(&mut harness, "Abbrechen");
+    assert_eq!(sheet_title(&harness), None, "setup");
+    click(
+        &mut harness,
+        "Buchung von Anna Weber am Mittwoch, 16. Dezember 2026 bearbeiten",
+    );
+    let field = harness.get_by_role_and_label(Role::TextInput, "Titel");
+    field.focus();
+    field.type_text(" neu");
+    harness.run();
+    click(&mut harness, "Speichern");
+    assert!(
+        harness.state_mut().dialogs_mut().pending_saves().next().is_some(),
+        "setup: the save waits"
+    );
+
+    // The worker answers an edit with the id of the booking edited.
+    let edited = bookings()[0].booking.id;
+    worker.emit(StoreEvent::Saved(SaveId(1), Ok(SavedId::Booking(edited))));
+    harness.run();
+
+    assert_eq!(harness.state().navigation().page(), oh3_core::Page::Bookings);
+    assert_eq!(sheet_title(&harness), None);
 }

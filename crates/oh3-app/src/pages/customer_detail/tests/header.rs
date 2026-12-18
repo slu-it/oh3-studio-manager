@@ -65,6 +65,38 @@ fn new_booking_opens_the_booking_sheet_for_this_customer_on_today() {
     assert_eq!((booking.customer, booking.day), (customer_id(1), date(2026, 12, 16)));
 }
 
+/// The booking the worker names in its answer to the save.
+const NEW: oh3_core::BookingId = oh3_core::BookingId(uuid::Uuid::from_u128(20));
+
+/// Opens the sheet for a new booking by the button, saves it as attempt 1 and has the worker answer Ok with `NEW`.
+fn save_new_booking(harness: &mut Harness<'static, OH3App>, worker: &FakeWorker) {
+    click(harness, "Neue Buchung");
+    click(harness, "Speichern");
+    assert!(
+        harness.state_mut().dialogs_mut().pending_saves().next().is_some(),
+        "setup: the save waits"
+    );
+    worker.emit(StoreEvent::Saved(
+        crate::store::SaveId(1),
+        Ok(crate::store::SavedId::Booking(NEW)),
+    ));
+    harness.run();
+}
+
+#[test]
+fn a_new_booking_saved_opens_its_page_with_the_customer_as_the_way_back() {
+    let (mut harness, worker) = anna();
+
+    save_new_booking(&mut harness, &worker);
+
+    assert_eq!(harness.state().navigation().page(), Page::Booking(NEW));
+    let row = sidebar_button(&harness, "Kunden").accesskit_node().toggled();
+    assert_eq!(row, Some(Toggled::True));
+    click(&mut harness, "Zurück zu Anna Weber");
+    assert_eq!(harness.state().navigation().page(), Page::Customer(customer_id(1)));
+    assert_eq!(heading(&harness), "Anna Weber");
+}
+
 #[test]
 fn edit_opens_the_customers_sheet() {
     let (mut harness, _worker) = anna();

@@ -120,13 +120,16 @@ impl OH3App {
         });
     }
 
-    /// Opens the page of the booking the user asked for in an entry's sheet, which has closed. The next frame draws it; the
-    /// event that asked for it makes egui request one.
-    pub(super) fn open_booking(&mut self) {
+    /// Opens the page of the booking the dialogs ask for: the one the user asked for in an entry's sheet, which has closed,
+    /// or a new one just saved. Returns whether it did: the next frame draws the page, and the caller asks egui for it (the
+    /// worker's answer that saved a booking asked for the frame it came in only).
+    pub(super) fn open_booking(&mut self) -> bool {
         let asked = self.dialogs.take_booking_to_open();
-        if let Some(id) = asked.filter(|id| self.directory.booking(*id).is_some()) {
-            self.navigation.go(Page::Booking(id));
-        }
+        let Some(id) = asked.filter(|id| self.directory.booking(*id).is_some()) else {
+            return false;
+        };
+        self.navigation.go(Page::Booking(id));
+        true
     }
 
     /// Does what `action` on the calendar of `scope` asks for: opens the entry sheet for a new entry (without a place of its
