@@ -12,7 +12,7 @@ Grep this file for your task's words; open only matching docs. Row format:
 | [Safety](safety.md) | Rules protecting the studio's data: files, DB, destructive actions, commands, network, secrets | data loss, database, schema, network, secrets, delete | ADR 0003 |
 | [UI conventions](ui-conventions.md) | Strings, i18n keys, theme colours, touch sizes, icons, popups, tables, long-running work, stacked sheets, stored state | ui, i18n, strings, theme, dark, threads, touch, icons, table, sheet, focus, popup | ADR 0005, ADR 0009 |
 | [Process lessons](process-lessons.md) | Incidents behind the agent-workflow rules, for humans | process, incidents, lessons, hooks, rules | ADR 0001 |
-| [Releasing](releasing.md) | Master builds, making a tagged release, first start of the unsigned macOS build, data folders | release, tag, version, dmg, gatekeeper, unsigned, packaging, ci artifacts, icon, make-icons | ADR 0007, ADR 0020 |
+| [Releasing](releasing.md) | Master builds, making a tagged release, first start of the unsigned macOS build, data folders | release, tag, version, live, 1.0, dmg, gatekeeper, unsigned, packaging, ci artifacts, icon, make-icons | ADR 0007, ADR 0020 |
 
 ## ADRs
 

@@ -17,7 +17,8 @@ Pull requests run the same tests but build no packages. When a run fails, the ar
 ## Making a release
 
 1. Set `version` under `[workspace.package]` in `Cargo.toml` (e.g. `0.2.0`, or `0.2.0-rc.1` for a pre-release);
-   run `cargo build --locked` once so `Cargo.lock` follows if needed, commit and push to `master`.
+   run `cargo update --workspace --offline` so `Cargo.lock` follows (`--locked` refuses that update), commit and
+   push to `master`.
 2. Wait for the master run to pass.
 3. `git tag v0.2.0 && git push origin v0.2.0`
 
@@ -33,8 +34,10 @@ Local checks of the scripts: `packaging/test-packaging.sh`.
 After changing `packaging/icon/AppIcon.svg`, run `packaging/icon/make-icons.sh` (needs `rsvg-convert`) and commit both
 outputs, `packaging/macos/AppIcon.icns` and `crates/oh3-app/assets/app-icon.png` (ADR 0020).
 
-From release 1.0 on, `MIGRATIONS` (`crates/oh3-storage/src/migrations.rs`) is append-only: a released migration is
-never edited or reordered, because the studio's database already ran it (ADR 0003, ADR 0019).
+Release 1.0.0 (2026-12-18) is the first live version: the studio works with it, so its database and settings hold
+real data. Since then `MIGRATIONS` (`crates/oh3-storage/src/migrations.rs`) is append-only: a released migration is
+never edited or reordered, because the studio's database already ran it (ADR 0003, ADR 0019). Every later release
+must open the data of every earlier one; deleting the database is no longer a way out.
 
 ## First start of an unsigned build on macOS
 

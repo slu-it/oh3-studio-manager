@@ -24,6 +24,9 @@ UI strings are German and English (rust-i18n); code, docs and commits are Englis
 - Format/lint by hand: `cargo fmt`, `cargo clippy --all-targets -- -D warnings`.
 
 ## Rules for everyone
+- Version 1.0.0 is live (since 2026-12-18): the studio's database and settings hold real data. Released migrations
+  are never edited or reordered (ADR 0019); a change to stored data is a new migration that keeps every existing row,
+  and a stored format the app writes stays readable. Never "delete your database" as a fix.
 - Tests that need a window live in `crates/oh3-app/tests/window_*.rs`, are `#[ignore]`d and run via
   `verify.sh --ui`; everything else is headless (egui_kittest). Never claim UI was verified without running it.
 - Red before green. Lowest test level first; extend existing tests. Details: `.claude/rules/testing.md`.
