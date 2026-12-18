@@ -172,10 +172,10 @@ fn staffing_sheet(size: egui::Vec2, entries: Vec<CalendarEntry>) -> Harness<'sta
 
 /// The lines of the staffing box, top first: the labels below its title that start with a time.
 fn staffing_box(harness: &Harness<'static, Fixture>) -> Vec<String> {
-    if harness.query_by_label(STAFFING_TITLE).is_none() {
+    let Some(title) = harness.query_by_label_contains("Nicht genug Personen im Dienst") else {
         return Vec::new();
-    }
-    let top = harness.get_by_label(STAFFING_TITLE).rect().top();
+    };
+    let top = title.rect().top();
     let mut lines: Vec<(f32, String)> = harness
         .query_all_by_role(Role::Label)
         .filter(|node| node.rect().top() > top)
@@ -295,4 +295,20 @@ fn the_buttons_stay_in_a_short_window_with_both_boxes_of_two_long_lines_each() {
     assert!(window.contains_rect(save), "{save:?} outside {window:?}");
     assert!(overlap.bottom() <= staffing.top(), "{overlap:?} {staffing:?}");
     assert!(staffing.bottom() < save.top(), "{staffing:?} above {save:?}");
+}
+
+#[test]
+fn the_staffing_title_names_the_number_of_people_working() {
+    let mut harness = staffing_sheet(
+        egui::vec2(800.0, 1400.0),
+        vec![
+            staffed(10, 2, "12:30", "13:30", "Eins"),
+            staffed(11, 2, "12:30", "13:30", "Zwei"),
+        ],
+    );
+    harness.state_mut().people = PeopleWorking::new(2);
+    harness.run_steps(3);
+
+    harness.get_by_label("Nicht genug Personen im Dienst (2):");
+    assert_eq!(staffing_box(&harness).len(), 2);
 }
