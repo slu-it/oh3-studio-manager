@@ -13,6 +13,7 @@ use oh3_core::TypePattern;
 struct State {
     leading: Leading,
     accessible_suffix: Option<&'static str>,
+    trailing_icon: Option<&'static str>,
     opens: bool,
     /// Replaces the label.
     long_label: Option<String>,
@@ -37,6 +38,7 @@ fn list(state: State) -> Harness<'static, State> {
                     label: state.long_label.as_deref().unwrap_or("Ärger"),
                     leading: state.leading,
                     accessible_suffix: state.accessible_suffix,
+                    trailing_icon: state.trailing_icon,
                     opens: state.opens,
                     edit_label: "edit".to_owned(),
                     delete_label: "delete".to_owned(),
@@ -222,4 +224,54 @@ fn an_accessible_suffix_is_part_of_the_rows_name_and_is_not_painted() {
         .into_iter()
         .any(|shape| matches!(shape, egui::Shape::Text(text) if text.galley.text() == "Punkte"));
     assert!(!painted, "suffix painted");
+}
+
+#[test]
+fn a_trailing_icon_is_painted_after_the_label_in_its_colour_before_the_pencil_and_is_no_node() {
+    let harness = list(State {
+        trailing_icon: Some(egui_phosphor::regular::USER),
+        ..State::default()
+    });
+
+    let (_, label_color, label) = text(&harness, "Ärger");
+    let (_, icon_color, icon) = text(&harness, egui_phosphor::regular::USER);
+    let pencil = harness.get_by_label("edit").rect();
+    assert!(
+        icon.left() > label.right(),
+        "icon {icon:?} not after the label {label:?}"
+    );
+    assert!(
+        icon.right() < pencil.left(),
+        "icon {icon:?} not before the pencil {pencil:?}"
+    );
+    assert_eq!(icon_color, label_color);
+    assert!(
+        harness.query_by_label(egui_phosphor::regular::USER).is_none(),
+        "icon has a node"
+    );
+}
+
+// The label is cut to the room the icon leaves: the icon ends inside the name area (where the text indent ends too) and
+// within a character of its end. Different characters cut the label at different places.
+#[rstest::rstest]
+#[case::wide("W")]
+#[case::narrow("i")]
+#[case::mixed("Wim.")]
+#[case::dots(".")]
+fn a_long_label_is_cut_to_leave_room_for_the_trailing_icon_and_not_more(#[case] unit: &str) {
+    let harness = list(State {
+        trailing_icon: Some(egui_phosphor::regular::USER),
+        long_label: Some(unit.repeat(200)),
+        ..State::default()
+    });
+
+    let icon = text(&harness, egui_phosphor::regular::USER).2;
+    let pencil = harness.get_by_label("edit").rect();
+    let end = pencil.left() - TEXT_INDENT;
+    assert!(icon.right() <= end + 0.01, "icon {icon:?} runs past {end}");
+    assert!(
+        end - icon.right() < 20.0,
+        "icon {icon:?} leaves {} free",
+        end - icon.right()
+    );
 }

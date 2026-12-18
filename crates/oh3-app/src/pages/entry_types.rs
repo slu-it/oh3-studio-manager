@@ -2,6 +2,7 @@
 //! confirmed order and an add row last. A pencil edits a type, a trash deletes it, dragging its grip moves it. A row's
 //! name is no button: there is no page of a type to open.
 
+use egui_phosphor::regular::USER;
 use oh3_core::{EntryType, EntryTypeId, TypePattern};
 use rust_i18n::t;
 
@@ -10,20 +11,29 @@ use crate::type_patterns;
 use crate::widgets::list_row::RowAction;
 use crate::widgets::ordered_list::{self, Leading, Row};
 
+/// What a screen reader hears after a type's name: its pattern unless plain, then that it needs a team member.
+fn accessible_suffix(kind: &EntryType) -> Option<String> {
+    let pattern = (kind.pattern != TypePattern::Plain).then(|| type_patterns::name(kind.pattern));
+    let person = kind.needs_person.then(|| t!("type.needs_person_suffix").into_owned());
+    let parts: Vec<String> = [pattern, person].into_iter().flatten().collect();
+    (!parts.is_empty()).then(|| parts.join(", "))
+}
+
 /// Draws the tab; returns the new order of all entry type ids when the user dropped a type in a new place.
 pub(crate) fn show(ui: &mut egui::Ui, types: &[EntryType], dialogs: &mut Dialogs) -> Option<Vec<EntryTypeId>> {
-    let pattern_names: Vec<String> = types.iter().map(|kind| type_patterns::name(kind.pattern)).collect();
+    // Only a screen reader hears the pattern's name and the flag after the type's; the swatch and the icon show them.
+    let suffixes: Vec<Option<String>> = types.iter().map(accessible_suffix).collect();
     let rows: Vec<Row<'_, EntryTypeId>> = types
         .iter()
-        .zip(&pattern_names)
-        .map(|(kind, pattern_name)| {
+        .zip(&suffixes)
+        .map(|(kind, suffix)| {
             let name = kind.name.as_str();
             Row {
                 id: kind.id,
                 label: name,
                 leading: Leading::Pattern(kind.pattern),
-                // Only a screen reader hears the pattern's name after the type's; the swatch shows it.
-                accessible_suffix: (kind.pattern != TypePattern::Plain).then_some(pattern_name.as_str()),
+                accessible_suffix: suffix.as_deref(),
+                trailing_icon: kind.needs_person.then_some(USER),
                 opens: false,
                 edit_label: t!("type.edit_label", name = name).into_owned(),
                 delete_label: t!("type.delete_label", name = name).into_owned(),

@@ -93,6 +93,8 @@ move_label = { de = "%{name} verschieben", en = "Move %{name}" }
 # The sheet's label over the pattern picker, and the line under it naming the other types with the chosen pattern.
 pattern = { de = "Muster", en = "Pattern" }
 also_used_by = { de = "Auch bei: %{names}", en = "Also used by: %{names}" }
+# What a screen reader hears after the name of a row of a type that needs a team member.
+needs_person_suffix = { de = "bindet eine Person", en = "needs a team member" }
 # The sheet's hints while Save is disabled.
 name_hint = { de = "Bitte einen Namen eingeben", en = "Please enter a name" }
 name_too_long = { de = "Der Name darf höchstens %{max} Zeichen lang sein", en = "The name may have at most %{max} characters" }

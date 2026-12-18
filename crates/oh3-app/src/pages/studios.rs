@@ -27,6 +27,7 @@ pub(crate) fn show(
                 label: name,
                 leading: Leading::Dot(studio_colors::fill(studio.color, dark)),
                 accessible_suffix: None,
+                trailing_icon: None,
                 opens: true,
                 edit_label: t!("studio.edit_label", name = name).into_owned(),
                 delete_label: t!("studio.delete_label", name = name).into_owned(),

@@ -32,6 +32,9 @@ const SWATCH: Vec2 = vec2(28.0, 18.0);
 /// Corner radius of the pattern swatch.
 const SWATCH_CORNER: f32 = 3.0;
 
+/// Space between a row's label and its trailing icon.
+const ICON_GAP: f32 = 6.0;
+
 /// What stands in a row's leading slot.
 #[derive(Debug, Clone, Copy)]
 pub(crate) enum Leading {
@@ -52,6 +55,9 @@ pub(crate) struct Row<'a, Id> {
     pub(crate) leading: Leading,
     /// Text a screen reader hears after the label, though nothing shows it.
     pub(crate) accessible_suffix: Option<&'a str>,
+    /// A Phosphor glyph painted after the label, in its colour, with no node of its own (a screen reader hears what the
+    /// `accessible_suffix` says instead).
+    pub(crate) trailing_icon: Option<&'a str>,
     /// Whether a click on the label opens the item (the row's name is a button); else it is plain text.
     pub(crate) opens: bool,
     /// Accessible names of the pencil, the trash and the grip.
@@ -257,16 +263,27 @@ fn name_area<Item>(ui: &egui::Ui, id: Id, rect: Rect, item: &Row<'_, Item>, slot
                 type_patterns::swatch(&painter, rect, SWATCH_CORNER, pattern, ui.visuals().dark_mode);
             }
         }
-        let width = (rect.right() - TEXT_INDENT - left).max(0.0);
-        let galley =
-            WidgetText::from(item.label).into_galley(ui, Some(TextWrapMode::Truncate), width, TextStyle::Button);
-        let top = rect.center().y - galley.size().y / 2.0;
         let color = if dimmed {
             ui.visuals().weak_text_color()
         } else {
             visuals.text_color()
         };
+        // The icon is as wide as its glyph; the label is cut to leave it room after a gap.
+        let icon = item.trailing_icon.map(|glyph| {
+            let font = TextStyle::Button.resolve(ui.style());
+            ui.painter().layout_no_wrap(glyph.to_owned(), font, color)
+        });
+        let reserved = icon.as_ref().map_or(0.0, |icon| icon.size().x + ICON_GAP);
+        let width = (rect.right() - TEXT_INDENT - left - reserved).max(0.0);
+        let galley =
+            WidgetText::from(item.label).into_galley(ui, Some(TextWrapMode::Truncate), width, TextStyle::Button);
+        let top = rect.center().y - galley.size().y / 2.0;
+        let after = left + galley.size().x + ICON_GAP;
         ui.painter().galley(pos2(left, top), galley, color);
+        if let Some(icon) = icon {
+            let top = rect.center().y - icon.size().y / 2.0;
+            ui.painter().galley(pos2(after, top), icon, color);
+        }
     }
     response.clicked()
 }
