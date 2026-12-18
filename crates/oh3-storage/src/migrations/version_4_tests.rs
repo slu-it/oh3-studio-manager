@@ -133,7 +133,15 @@ fn a_filled_version_3_file_keeps_studios_types_and_entries() {
     assert_eq!(rows(conn, "PRAGMA foreign_key_check"), Ok(vec![]));
     assert_eq!(
         names(conn, "table"),
-        ["bookings", "calendar_entries", "customers", "entry_types", "studios"]
+        // `planning` since migration 7.
+        [
+            "bookings",
+            "calendar_entries",
+            "customers",
+            "entry_types",
+            "planning",
+            "studios"
+        ]
     );
 }
 

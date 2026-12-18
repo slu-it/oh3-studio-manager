@@ -90,7 +90,8 @@ fn a_version_4_file_keeps_its_types_and_entries_and_its_striped_type_gets_stripe
         rows(conn, "SELECT name, pattern FROM entry_types ORDER BY position"),
         Ok(patterns)
     );
-    let columns = ["id", "name", "position", "pattern"].map(|column| vec![text(column)]);
+    // `needs_person` since migration 7.
+    let columns = ["id", "name", "position", "pattern", "needs_person"].map(|column| vec![text(column)]);
     assert_eq!(
         rows(conn, "SELECT name FROM pragma_table_info('entry_types') ORDER BY cid"),
         Ok(columns.to_vec())

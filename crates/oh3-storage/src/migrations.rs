@@ -178,6 +178,19 @@ pub(crate) const MIGRATIONS: &[&str] = &[
     CREATE INDEX bookings_by_customer ON bookings (customer_id);
     CREATE INDEX bookings_by_day ON bookings (day);
     DROP TABLE bookings_copy;",
+    // 7: staffing (ADR 0018). Whether an entry type's entries keep a team member busy; the DEFAULT exists because
+    // ADD COLUMN with NOT NULL needs one, and leaves every type unflagged. The seed "Fotoshooting" is flagged by its
+    // fixed id (`SEED_ENTRY_TYPES`), not by its name: a renamed seed keeps its id, a deleted one flags nothing.
+    // `planning` holds the studio's settings that every machine must agree on, in exactly one row (`id = 1`): the
+    // number of people working, 1 to 9. typeof() because the INTEGER affinity keeps a text that is no number as text.
+    "ALTER TABLE entry_types ADD COLUMN needs_person INTEGER NOT NULL DEFAULT 0 CHECK (needs_person IN (0, 1));
+    UPDATE entry_types SET needs_person = 1 WHERE id = X'01a26cb3000070008000000000000001';
+    CREATE TABLE planning (
+        id INTEGER PRIMARY KEY NOT NULL CHECK (id = 1),
+        people_working INTEGER NOT NULL DEFAULT 1
+            CHECK (typeof(people_working) = 'integer' AND people_working BETWEEN 1 AND 9)
+    );
+    INSERT INTO planning (id, people_working) VALUES (1, 1);",
 ];
 
 /// The schema version this app knows: the number of migrations.
@@ -248,6 +261,9 @@ mod version_5_tests;
 
 #[cfg(test)]
 mod version_6_tests;
+
+#[cfg(test)]
+mod version_7_tests;
 
 #[cfg(test)]
 mod tests {
