@@ -1,5 +1,9 @@
 //! Staffing conflicts: where more entries keep a team member busy than people are working (ADR 0018).
 
+use std::collections::HashSet;
+
+use crate::{CalendarEntry, EntryId, EntryType, EntryTypeId, TimeRange};
+
 /// The number of people working, 1 to 9.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct PeopleWorking(u8);
@@ -38,6 +42,31 @@ impl Default for PeopleWorking {
     fn default() -> PeopleWorking {
         PeopleWorking::MIN
     }
+}
+
+/// An entry that keeps a team member busy (its type needs a person): its id and its running time.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Busy {
+    pub id: EntryId,
+    pub time: TimeRange,
+}
+
+/// The entries among `entries` whose type in `types` needs a person, in their order. An entry without a type, or with
+/// a type not in `types`, needs none.
+pub fn busy_entries(entries: &[CalendarEntry], types: &[EntryType]) -> Vec<Busy> {
+    let flagged: HashSet<EntryTypeId> = types
+        .iter()
+        .filter(|kind| kind.needs_person)
+        .map(|kind| kind.id)
+        .collect();
+    entries
+        .iter()
+        .filter(|entry| entry.kind.is_some_and(|kind| flagged.contains(&kind)))
+        .map(|entry| Busy {
+            id: entry.id,
+            time: entry.time,
+        })
+        .collect()
 }
 
 #[cfg(test)]
