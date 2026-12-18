@@ -1,6 +1,6 @@
 # 0018. Staffing conflicts: entries that keep a team member busy, people working, one sweep
 
-- **Status:** Accepted
+- **Status:** Accepted; amended 2026-12-18 (same booking)
 - **Date:** 2026-12-18
 
 ## Context
@@ -74,6 +74,41 @@ Alternatives:
 - A team per studio: the studio has one team that works in every studio.
 - A number of people per weekday: kept as an idea, not needed for the first version ([staffing extras](../ideas/staffing-extras.md)).
 - People working in `settings.ron`: each machine would warn differently.
+
+## Amendment: same booking (2026-12-18)
+
+Two shootings of one booking right after each other, in different studios, need no break between them: it is the same
+customer, so the person goes straight on (Stefan, testing the feature).
+
+- **Which entries chain.** Only entries linked to the same booking (`EntryLink::Booking`, `Busy::booking`). Entries of
+  different bookings never chain, even of the same customer; nor does a booking's entry with a standalone one, nor two
+  standalone ones, whatever their customer.
+- **One continuous shooting.** When another entry F of E's booking starts in E's break (`E.end <= F.start < E.end +
+  BREAK`), E's break ends at the earliest such start `s`: E keeps its person busy over `[E.start, s)`, the gap
+  `[E.end, s)` too (the person stays with the customer), and at `s` the person moves on to F. So E and F never mark each
+  other. The break after the last entry of the chain is the full 15 minutes.
+- **A continuing start cuts no other break.** At `s` the start of F keeps the person who was at E; it needs nobody else.
+  So F counts as running, but at `s` it neither starts too close nor makes another entry's break end too close. If more
+  of the booking's entries start at `s` than the booking has breaks cut there, which of them takes the person on is not
+  known: then all of them count as starts, as before (warn rather than miss a conflict).
+- **Overlap within a booking is still a conflict.** Two entries of one booking running at the same time (`F.start <
+  E.end`) are no continuation: they overlap as before, and E keeps its full break.
+- Everything else stays: cancelled bookings never count, the today cut, the people working, the marks, the sheet box.
+
+Examples (N = 1; X, Y, Z bookings; the tests' table in `staffing/tests/same_booking.rs`):
+- A 10–12 (X, studio A), B 12–13 (X, studio B): no marks.
+- A 10–12 (X), B 12–13 (X), G 12:05–13 (Z): B and G overlap 12:05–13; A has no mark (its break ended at 12:00), G no
+  upper mark (no break runs at 12:05).
+- A 10–12 (X), B 12:10–13 (X), G 12:05–12:30 (Z): at 12:05 A is still in its break (until 12:10), so A ends too close
+  to G and G starts too close after A; G and B overlap 12:10–12:30.
+- With N = 2, A 10–12 (X) → B 12–13 (X) and C 10–12 (Y) → D 12–13 (Z): C ends too close to D, D starts too close after
+  C; A and B have no marks.
+
+**How.** Before the sweeps, each entry's cut: per booking, its entries' starts sorted, and for each entry the first of
+them at or after its end, if that lies before its break ends (`cuts`). The entry's free instant is its cut where it has
+one, so the event order at one instant (starts, ends, frees) makes a break cut at `s` not count at `s`. A second pass
+counts, per booking and instant, the breaks cut and the entries starting there (`continuations`); the back-to-back sweep
+leaves the continuing starts out of its marks. Still O(n log n) plus the partners found.
 
 ## Consequences
 

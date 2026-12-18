@@ -12,6 +12,10 @@ Where the entries ask for more team members than are working, the calendar marks
   is so; its partners are the others running then.
 - **Back-to-back:** an entry starts while others are still in their break and more are busy than people work. The one
   starting "starts too close"; those in their break "end too close". See the ADR for the exact rule and its examples.
+- **Same booking:** an entry of a booking that starts in the break of another entry of the same booking ends that break
+  there: the person goes straight on with the same customer, so the two never mark each other, also in two studios. The
+  break after the last of them is the full 15 minutes, two of them running at once still overlap, and entries of
+  different bookings or standalone ones never chain, even for one customer (ADR 0018, amendment "same booking").
 
 ## What counts
 - The calendar works the rule out from every entry it has, before any filter: the studios the Overview's filter hides,
@@ -117,9 +121,10 @@ Where the entries ask for more team members than are working, the calendar marks
   The sheet is about the entry as a whole: once any part of its time is today or later it warns for every partner, also
   when the conflict lies only on yesterday's part, where the calendar marks nothing (it marks today's part of a
   yesterday-to-today entry, so the sheet agrees with it there).
-  The draft stands in for the edited entry (a new one is a fresh id), at the stored time where the sheet keeps
-  it, else at its own. The other entries are those that keep someone busy, in all studios, without a cancelled booking's:
-  `busy_of`, the function the calendar counts with too (`staffing_marks::busy_of`).
+  The draft stands in for the edited entry (a new one is a fresh id), at the stored time where the sheet keeps it, else
+  at its own, with the booking of its link: right after an entry of its own booking it needs no break. The other
+  entries are those that keep someone busy, in all studios, without a cancelled booking's: `busy_of`, the function the
+  calendar counts with too (`staffing_marks::busy_of`).
 - One line per partner, each once (the core never has a partner in two of an entry's groups, so the sheet does not
   deduplicate): the overlaps first, then the short breaks (starts or ends too close, one list), each by
   start, then id. The kind comes first, so a cut line keeps it: "Überschneidung: 12:00–14:00 Hochzeit Müller, Studio B" /
@@ -147,7 +152,7 @@ Where the entries ask for more team members than are working, the calendar marks
 - One sweep, O(n log n) over the watched entries, on the UI thread. Measured (release build, aarch64 sandbox, 2 000 entries
   over six weeks in four studios, two of three types flagged, two people): 0.7 ms a frame; 1 000 entries 0.22 ms, 300
   entries 0.03 ms. So the result is kept from frame to frame in egui's memory (`staffing_marks::conflicts`) and worked out
-  again only when the entries that keep someone busy (id and time, in order) or the number of people changed; building that
+  again only when the entries that keep someone busy (id, time and booking, in order) or the number of people changed; building that
   list and comparing it costs 16 µs for 2 000 entries. The key is the list's content, not the slices' address: the app
   changes an entry's time in its list in place (`OH3App::show_entry`), and a booking's page builds its list anew each frame.
 
