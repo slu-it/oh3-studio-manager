@@ -119,9 +119,9 @@ impl PickerState {
             .spawn(move || {
                 let default = data_dir.join(BACKUP_DIR_NAME);
                 let start = start_folder(current.as_deref(), &default);
-                let picked = picker(PickRequest::Folder { start }).map(|path| check_pick(&path, &data_dir));
+                let answer = picker(PickRequest::Folder { start }).map(|path| check_pick(&path, &data_dir));
                 // The page may be gone by now; nobody is left to tell.
-                drop(sender.send(picked));
+                drop(sender.send(answer));
                 ctx.request_repaint();
             });
         match spawned {

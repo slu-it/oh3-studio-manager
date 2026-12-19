@@ -1,5 +1,6 @@
 //! The pages of the content area, one module each, and the header every page starts with.
 
+pub(crate) mod backup;
 mod booking_detail;
 pub(crate) mod bookings;
 pub(crate) mod configuration;
@@ -80,11 +81,11 @@ pub(crate) struct PageContext<'a> {
     /// Set by the Planning tab when the user stepped the break after each entry: the new break.
     pub(crate) set_break_length: Option<BreakLength>,
     /// What the backup thread last reported, for the Backup tab.
-    #[cfg_attr(not(test), expect(dead_code, reason = "no page shows it yet (the Backup tab, P5)"))]
     pub(crate) backup_status: &'a BackupStatus,
     /// The backup folder and interval as the user last picked them.
-    #[cfg_attr(not(test), expect(dead_code, reason = "no page shows it yet (the Backup tab, P5)"))]
     pub(crate) backup_settings: &'a BackupSettings,
+    /// What the Backup tab keeps: the folder dialog, the file manager and what it said last.
+    pub(crate) backup_tab: &'a mut backup::BackupTabState,
     /// Set by the Backup tab when the user picked another folder or interval: the new settings.
     pub(crate) set_backup_settings: Option<BackupSettings>,
     /// Set by the Backup tab when the user asked for a backup now.
@@ -156,11 +157,20 @@ pub(crate) fn show(ui: &mut egui::Ui, cx: &mut PageContext<'_>) {
                 cx.settings,
                 cx.entry_types,
                 cx.dialogs,
-                cx.planning,
+                configuration::TabData {
+                    planning: cx.planning,
+                    backup: backup::BackupView {
+                        status: cx.backup_status,
+                        settings: cx.backup_settings,
+                        tab: &mut *cx.backup_tab,
+                    },
+                },
             );
             cx.reordered_types = changes.reordered_types;
             cx.set_people_working = changes.people_working;
             cx.set_break_length = changes.break_length;
+            cx.set_backup_settings = changes.backup.settings;
+            cx.backup_now = changes.backup.now;
         }
     }
 }
@@ -217,12 +227,23 @@ fn title_label(ui: &mut egui::Ui, title: &str, dot: Option<egui::Color32>) {
 /// A button of a page with an icon before its text (in `color` when given); the accessible name is the text
 /// alone.
 pub(crate) fn action(ui: &mut egui::Ui, icon: &str, text: &str, color: Option<egui::Color32>) -> egui::Response {
+    action_min_width(ui, icon, text, color, 0.0)
+}
+
+/// [`action`] at least `min_width` wide.
+fn action_min_width(
+    ui: &mut egui::Ui,
+    icon: &str,
+    text: &str,
+    color: Option<egui::Color32>,
+    min_width: f32,
+) -> egui::Response {
     let mut label = egui::RichText::new(format!("{icon} {text}"));
     if let Some(color) = color {
         label = label.color(color);
     }
     let button = egui::Button::new(label).wrap_mode(egui::TextWrapMode::Extend);
-    let response = ui.add(button.min_size(egui::vec2(0.0, MIN_TOUCH)));
+    let response = ui.add(button.min_size(egui::vec2(min_width, MIN_TOUCH)));
     response.widget_info(|| egui::WidgetInfo::labeled(Role::Button, ui.is_enabled(), text));
     keep_focus_in_view(&response);
     response
@@ -231,13 +252,25 @@ pub(crate) fn action(ui: &mut egui::Ui, icon: &str, text: &str, color: Option<eg
 /// [`action`] in a row that wraps, under the id `id`, which can be clicked while `enabled`. egui counts up the ids of a
 /// row's widgets: without its own, the focus would jump to the next button when one more widget comes before it.
 pub(crate) fn placed_action(ui: &mut egui::Ui, id: egui::Id, enabled: bool, icon: &str, text: &str) -> egui::Response {
-    let width = button_width(ui, &format!("{icon} {text}"));
+    placed_action_reserving(ui, id, enabled, icon, text, text)
+}
+
+/// [`placed_action`] as wide as the wider of `text` and `other`, so that the button keeps its width when its text changes.
+pub(crate) fn placed_action_reserving(
+    ui: &mut egui::Ui,
+    id: egui::Id,
+    enabled: bool,
+    icon: &str,
+    text: &str,
+    other: &str,
+) -> egui::Response {
+    let width = button_width(ui, &format!("{icon} {text}")).max(button_width(ui, &format!("{icon} {other}")));
     let (_, rect) = ui.allocate_space(egui::vec2(width, MIN_TOUCH));
     let mut place = ui.new_child(egui::UiBuilder::new().scope_id(id).max_rect(rect));
     if !enabled {
         place.disable();
     }
-    action(&mut place, icon, text, None)
+    action_min_width(&mut place, icon, text, None, width)
 }
 
 /// The button "‹ `page`" above the title of a record's page, which leads back to the page `page` lists the records on;

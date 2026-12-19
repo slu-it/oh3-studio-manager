@@ -8,6 +8,7 @@ use self::backup_status::BackupStatus;
 use self::unpaid_list::UnpaidList;
 use crate::pages;
 use crate::pages::PageContext;
+use crate::pages::backup::BackupTabState;
 use crate::pages::bookings::BookingsState;
 use crate::pages::customer_detail::CustomerPageState;
 use crate::pages::customers::CustomersState;
@@ -88,6 +89,8 @@ pub(crate) struct OH3App {
     backup_status: BackupStatus,
     /// The backup folder and interval as the user last picked them.
     backup_settings: BackupSettings,
+    /// What the Backup tab keeps: the folder dialog, the file manager and what it said last.
+    backup_tab: BackupTabState,
     /// What a view test makes a page do: called with the page's context after the page is drawn.
     #[cfg(test)]
     page_hook: Option<fn(&mut PageContext<'_>)>,
@@ -114,7 +117,7 @@ impl OH3App {
         os_language: Language,
         notify: impl Fn() + Clone + Send + 'static,
     ) -> Self {
-        let (state, backups) = match startup {
+        let (state, backups, data_dir) = match startup {
             Startup::Ready(db) => {
                 // The backup thread opens the same file by its folder.
                 let data_dir = db
@@ -123,12 +126,15 @@ impl OH3App {
                     .map_or_else(Default::default, std::path::Path::to_path_buf);
                 (
                     State::Ready(Store::start(db, notify.clone())),
-                    Some(Backups::start(data_dir, backup_settings.clone(), notify)),
+                    Some(Backups::start(data_dir.clone(), backup_settings.clone(), notify)),
+                    data_dir,
                 )
             }
-            Startup::Failed(err) => (State::Failed(err), None),
+            Startup::Failed(err) => (State::Failed(err), None, std::path::PathBuf::new()),
         };
-        Self::with_state(state, backups, settings, backup_settings, os_language)
+        let mut app = Self::with_state(state, backups, settings, backup_settings, os_language);
+        app.backup_tab = BackupTabState::real(data_dir);
+        app
     }
 
     /// A ready app on `store`, without opening a database: view tests pass [`Store::fake`].
@@ -201,6 +207,7 @@ impl OH3App {
             backups,
             backup_status: BackupStatus::default(),
             backup_settings,
+            backup_tab: BackupTabState::real(std::path::PathBuf::new()),
             #[cfg(test)]
             page_hook: None,
         }
@@ -346,6 +353,7 @@ impl OH3App {
                             set_break_length: None,
                             backup_status: &self.backup_status,
                             backup_settings: &self.backup_settings,
+                            backup_tab: &mut self.backup_tab,
                             set_backup_settings: None,
                             backup_now: false,
                             booking_change: None,

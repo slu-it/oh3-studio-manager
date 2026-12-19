@@ -68,6 +68,39 @@ shorter = { de = "Kürzer", en = "Shorter" }
 longer = { de = "Länger", en = "Longer" }
 explanation = { de = "So viele Kalendereinträge, die eine Person aus dem Team binden, können gleichzeitig laufen. Nach jedem braucht die Person die eingestellte Pause. Kalender und Eintragsdialog warnen ab heute, wo das nicht reicht.", en = "This many calendar entries that need a team member can run at the same time. After each, that person needs the break set here. From today on, the calendar and the entry sheet warn where this is not enough." }
 
+# The Backup tab: where, how often and when the database is backed up (ADR 0024).
+[backup]
+folder = { de = "Sicherungsordner", en = "Backup folder" }
+# The path of the default folder, "Standard: /Users/…/backups".
+default_folder = { de = "Standard: %{path}", en = "Default: %{path}" }
+choose = { de = "Ordner wählen …", en = "Choose folder …" }
+use_default = { de = "Standard", en = "Default" }
+reveal_finder = { de = "Im Finder zeigen", en = "Show in Finder" }
+reveal_folder = { de = "Ordner öffnen", en = "Open folder" }
+refused_not_utf8 = { de = "Der Pfad dieses Ordners enthält Zeichen, die die App nicht speichern kann.", en = "This folder's path contains characters the app cannot store." }
+refused_staging = { de = "Diesen Ordner nutzt die App selbst; bitte einen anderen wählen.", en = "The app uses this folder itself; please choose another." }
+not_found = { de = "Ordner nicht gefunden: %{path}", en = "Folder not found: %{path}" }
+interval = { de = "Automatisch sichern", en = "Back up automatically" }
+interval_off = { de = "Aus", en = "Off" }
+interval_15 = { de = "15 Min.", en = "15 min" }
+interval_30 = { de = "30 Min.", en = "30 min" }
+interval_60 = { de = "1 Std.", en = "1 h" }
+interval_120 = { de = "2 Std.", en = "2 h" }
+interval_240 = { de = "4 Std.", en = "4 h" }
+now = { de = "Jetzt sichern", en = "Back up now" }
+running = { de = "Wird gesichert …", en = "Backing up …" }
+# The status line. %{when} is "Fr., 18.12.2026, 18:05", %{kind} one of the kind_ words, %{time} "18:05".
+last = { de = "Letzte Sicherung: %{when} (%{kind})", en = "Last backup: %{when} (%{kind})" }
+unchanged = { de = "Keine Änderung seit der letzten Sicherung (geprüft %{time})", en = "No change since the last backup (checked %{time})" }
+failed = { de = "Sicherung fehlgeschlagen (%{when}): %{detail}", en = "Backup failed (%{when}): %{detail}" }
+none = { de = "Noch keine Sicherung in diesem Ordner.", en = "No backup in this folder yet." }
+kind_interval = { de = "automatisch", en = "automatic" }
+kind_manual = { de = "manuell", en = "manual" }
+kind_exit = { de = "beim Beenden", en = "on exit" }
+kind_pre_update = { de = "vor Update", en = "before update" }
+kind_pre_restore = { de = "vor Wiederherstellung", en = "before restore" }
+explanation = { de = "Die App sichert die Daten in diesen Ordner: im gewählten Abstand, wenn sich etwas geändert hat, beim Beenden und vor jedem Update der Daten. Sie behält die letzten 12 automatischen Sicherungen und die letzte vom Beenden; manuelle Sicherungen bleiben alle.", en = "The app backs up the data into this folder: at the chosen interval when something changed, on exit, and before every update of the data. It keeps the last 12 automatic backups and the last one from exit; manual backups are all kept." }
+
 # Buttons shared by the sheet, the dialog and the detail page.
 [action]
 cancel = { de = "Abbrechen", en = "Cancel" }

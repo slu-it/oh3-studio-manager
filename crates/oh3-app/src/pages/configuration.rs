@@ -6,6 +6,7 @@ use oh3_core::{
 };
 use rust_i18n::t;
 
+use super::backup::{BackupChanges, BackupView};
 use super::planning::PlanningStep;
 
 use oh3_sheets::Dialogs;
@@ -40,9 +41,19 @@ pub(crate) struct Changes {
     pub(crate) people_working: Option<PeopleWorking>,
     /// The break after each entry the user stepped to.
     pub(crate) break_length: Option<BreakLength>,
+    /// What the user chose on the Backup tab.
+    pub(crate) backup: BackupChanges,
 }
 
-/// Draws the page, with the `planning` the worker last said.
+/// What the tabs draw besides the settings, types and dialogs: the planning the worker last said, and the Backup tab's
+/// status and settings.
+#[derive(Debug)]
+pub(crate) struct TabData<'a> {
+    pub(crate) planning: Option<Planning>,
+    pub(crate) backup: BackupView<'a>,
+}
+
+/// Draws the page, with the `data` its tabs show.
 pub(crate) fn show(
     ui: &mut egui::Ui,
     tab: ConfigTab,
@@ -50,7 +61,7 @@ pub(crate) fn show(
     settings: &mut Settings,
     types: &[EntryType],
     dialogs: &mut Dialogs,
-    planning: Option<Planning>,
+    data: TabData<'_>,
 ) -> Changes {
     super::header(ui, &t!("nav.configuration"), None, |_| {});
     let mut shown = tab;
@@ -69,7 +80,7 @@ pub(crate) fn show(
             reordered_types: super::entry_types::show(ui, types, dialogs),
             ..Changes::default()
         },
-        ConfigTab::Planning => match super::planning::show(ui, planning) {
+        ConfigTab::Planning => match super::planning::show(ui, data.planning) {
             Some(PlanningStep::People(people)) => Changes {
                 people_working: Some(people),
                 ..Changes::default()
@@ -80,7 +91,10 @@ pub(crate) fn show(
             },
             None => Changes::default(),
         },
-        ConfigTab::Backup => Changes::default(),
+        ConfigTab::Backup => Changes {
+            backup: super::backup::show(ui, data.backup),
+            ..Changes::default()
+        },
     }
 }
 
@@ -160,6 +174,7 @@ mod tests {
     #[rstest]
     #[case::entry_types("Eintragsarten", "Planung", "Eintragsart hinzufügen")]
     #[case::planning("Planung", "Eintragsarten", "Personen im Dienst")]
+    #[case::backup("Datensicherung", "Planung", "Sicherungsordner")]
     fn clicking_a_segment_opens_that_tab(#[case] label: &str, #[case] other: &str, #[case] content: &str) {
         let mut harness = on_configuration(Settings::default(), Language::German);
 
