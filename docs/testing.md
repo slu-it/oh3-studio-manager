@@ -5,15 +5,16 @@
 | Kind | Where | Runs | Needs |
 |---|---|---|---|
 | Unit | `#[cfg(test)] mod tests` next to the code | `verify.sh` | nothing |
-| Headless UI | `crates/oh3-ui`, `crates/oh3-calendar` and `crates/oh3-app` unit tests with `egui_kittest` (shared helpers: `oh3_ui::test_support`, `oh3_calendar::test_support`, and `oh3-app`'s `test_support` for the whole app) | `verify.sh` | nothing (AccessKit tree, no rendering) |
+| Headless UI | `crates/oh3-ui`, `crates/oh3-calendar`, `crates/oh3-sheets` and `crates/oh3-app` unit tests with `egui_kittest` (shared helpers: `oh3_ui::test_support`, `oh3_calendar::test_support`, and `oh3-app`'s `test_support` for the whole app) | `verify.sh` | nothing (AccessKit tree, no rendering) |
 | Window | `crates/oh3-app/tests/window_*.rs`, `#[ignore]`d | `verify.sh --ui`, `full-build.sh` | Xvfb display (`setup-display.sh`) |
 
 ## Running a subset
 
 `.claude/scripts/verify.sh` formats, runs clippy and runs the chosen tests with cargo-nextest, then prints a digest.
 Arguments: a crate name (`oh3-storage`), a nextest filter expression (`-E 'test(/locale/)'`), or `--changed` for the
-crates changed against `master` and their dependents. With crates selected (and no `-E`, `--ui` or `--no-lint`), it
-finishes with `cargo doc` for them, rustdoc warnings denied (`doc: OK`, else `verify: FAILED (doc)`). A compile error
+crates changed against `master` and their dependents; a change to a root file (`Cargo.toml`, `Cargo.lock`,
+`rust-toolchain.toml`, `clippy.toml`, `.config/`, `.cargo/`) or to `locales/` selects every package. With crates
+selected (and no `-E`, `--ui` or `--no-lint`), it finishes with `cargo doc` for them, rustdoc warnings denied (`doc: OK`, else `verify: FAILED (doc)`). A compile error
 in a test ends `verify: FAILED (clippy)`, or `verify: FAILED (compile)` with `--no-lint`, where clippy does not
 compile first.
 
@@ -80,8 +81,9 @@ package with only bash tests skips `check-red.sh`. A red line matching no new te
 check; a failing test ends the run before any mutant is built (cargo-mutants' own baseline runs only the mutated
 package's tests and would call such a tree fully caught). Pass 1 tests each mutant with its own crate's tests; pass 2
 reruns all of pass 1's survivors (oh3-app's too) with every test of the workspace as soon as one sits in
-`oh3-core`/`oh3-storage`. After fixing survivors, `--rerun <the failed run's dir>` tests only what that run missed,
-what moved and what is new.
+a crate other crates depend on (every crate with dependents: oh3-core, oh3-storage, oh3-ui, oh3-calendar and
+oh3-sheets). After fixing survivors, `--rerun <the failed run's dir>` tests only what that run missed, what moved and
+what is new.
 
 ## Generated docs
 

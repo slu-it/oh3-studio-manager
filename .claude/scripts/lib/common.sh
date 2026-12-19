@@ -43,12 +43,12 @@ with_dependents() {
 }
 
 # Workspace packages touched by changes against master (committed, staged, unstaged, untracked).
-# A change to a root file (Cargo.toml, Cargo.lock, toolchain, .config/) selects every package.
+# A change to a root file (Cargo.toml, Cargo.lock, toolchain, .config/, .cargo/, locales/) selects every package.
 changed_packages() {
   local base files
   base="$(git -C "$ROOT" merge-base master HEAD 2>/dev/null || echo HEAD)"
   files="$( { git -C "$ROOT" diff --name-only "$base"; git -C "$ROOT" ls-files --others --exclude-standard; } | sort -u)"
-  if printf '%s\n' "$files" | grep -qE '^(Cargo\.toml|Cargo\.lock|rust-toolchain\.toml|clippy\.toml|\.config/)'; then
+  if printf '%s\n' "$files" | grep -qE '^(Cargo\.toml|Cargo\.lock|rust-toolchain\.toml|clippy\.toml|\.config/|\.cargo/|locales/)'; then
     workspace_packages
     return
   fi
