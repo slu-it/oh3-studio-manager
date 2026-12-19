@@ -21,3 +21,8 @@ tempfile.workspace = true
 
 [lints]
 workspace = true
+
+# The seed example plants scenarios for real-app checks; its tests run under nextest.
+[[example]]
+name = "seed"
+test = true
