@@ -23,7 +23,7 @@ pub use booking::{
 };
 pub use calendar::{
     CORE_HOURS, CalendarMode, CalendarView, DEFAULT_TOP_HOUR, HourSpan, MonthWeeks, Placement, Quarter, TimeRange, at,
-    clip_to_day, clip_to_range, day_range, floor_quarter, iso_week, lanes, local, snap,
+    berlin, clip_to_day, clip_to_range, day_range, floor_quarter, iso_week, lanes, local, snap,
 };
 pub use customer::{Customer, CustomerDetails, CustomerErrors, CustomerId, RawCustomer, email_owner, similar};
 pub use entry::{

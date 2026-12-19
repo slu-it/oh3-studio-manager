@@ -7,7 +7,6 @@ mod view;
 mod zoom;
 
 pub use lanes::{Placement, clip_to_day, clip_to_range, lanes};
-pub(crate) use time::berlin;
-pub use time::{Quarter, TimeRange, at, day_range, floor_quarter, local, snap};
+pub use time::{Quarter, TimeRange, at, berlin, day_range, floor_quarter, local, snap};
 pub use view::{CORE_HOURS, CalendarMode, CalendarView, DEFAULT_TOP_HOUR, iso_week};
 pub use zoom::{HourSpan, MonthWeeks};

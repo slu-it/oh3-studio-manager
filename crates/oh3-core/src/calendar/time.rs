@@ -18,7 +18,7 @@ static BERLIN: LazyLock<TimeZone> = LazyLock::new(|| {
 });
 
 /// The Europe/Berlin zone from jiff's bundled tzdb, the same rules on every OS.
-pub(crate) fn berlin() -> &'static TimeZone {
+pub fn berlin() -> &'static TimeZone {
     &BERLIN
 }
 
