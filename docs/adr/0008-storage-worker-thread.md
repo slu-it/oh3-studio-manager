@@ -3,7 +3,8 @@
 - **Status:** Accepted; amended 2026-12-13 (bookings); amended 2026-12-16 (the booking sheet waits for the save);
   amended 2026-12-16 (customers and bookings: each command names its lists; a save without a sheet);
   amended 2026-12-17 (the watched customer); amended 2026-12-18 (people working); amended 2026-12-18 (a new
-  booking the list lacks is added without entries); amended 2026-12-19 (planning: people working and break)
+  booking the list lacks is added without entries); amended 2026-12-19 (planning: people working and break);
+  amended 2026-12-19 (backups)
 - Since 2026-12-16 the code calls a booking of this ADR a calendar entry (`CalendarEntry`); only the last amendment
   means the bookings of ADR 0014.
 - **Date:** 2026-12-13
@@ -219,3 +220,29 @@ The break after an entry became a setting stored beside the number of people wor
   | Command | Lists |
   | --- | --- |
   | `SetBreakLength` | planning |
+
+## Amendment: backups (2026-12-19)
+
+The backups of ADR 0024 run on a second thread, `oh3-backup` (`crates/oh3-ui/src/backup.rs`, its loop in
+`backup/worker.rs`, its timer in `backup/schedule.rs`), built like the storage worker: the UI thread holds `Backups`,
+sends `BackupCommand`s (`SetSettings`, `Now`) and drains `BackupEvent`s once per frame, never blocking; the thread
+calls `notify` after every event; `Backups::fake()` with `FakeBackupThread` serves view tests. The fake answers the
+exit at once as written (`FakeBackupThread::EXIT_FILE`), or as `Gone` once its thread side was dropped, so a test that
+drops an app on a fake does not wait for the timeout.
+
+- It owns a connection of its own (`BackupSource`, ADR 0024), opened read-write but used only for `VACUUM INTO` and
+  pragmas. It never touches the storage worker, never sends it a command and is never blocked by it.
+- It owns the clock and the timer: it waits on its command channel at most a tick (60 s) or until the next interval
+  backup is due, and compares the wall clock with the due time at every wake. Clock and tick are parameters of
+  `Backups::start_with`, so tests move time on.
+- Dropping `Backups` closes its channel and joins the thread without an exit backup (startup failed, tests).
+  `Backups::finish_with_exit(timeout)` asks for the exit backup, closes the channel, waits for the answer up to the
+  timeout and joins the thread, or leaves it running after a timeout. A panicked thread is logged, never re-raised;
+  it shows as `gone()` and as `ExitOutcome::Gone`.
+- Events: `Latest` (the newest backup in the folder) at start and after a folder change; `Running(kind)` before each
+  write, then `Done` or `Failed`; `Skipped` for an interval backup with nothing changed. A connection that cannot be
+  opened at start is a `Failed` without a kind; the thread opens it again before the next backup, and a failure then
+  is that backup's `Failed`. A prune that could not delete a file is only logged.
+- The drop order at exit, the `Store` first (its queued writes finish and its connection closes), then
+  `finish_with_exit(30 s)` (the exit backup comes after the last write, and the backup connection closes last, so
+  `-wal` and `-shm` go), is wired into `OH3App` in the next step of the backups, not yet.

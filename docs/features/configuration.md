@@ -52,6 +52,10 @@
   unpaid bookings is open (`overview_unpaid_open`, `true|false`, default and any other value `true`;
   [unpaid bookings](unpaid-list.md)) and the window size and position (key `window`, eframe's). Nothing else is written: egui's memory is not persisted (ADR 0010); a file from before
   the split keeps its old, unread `calendar_*` keys, which eframe writes back.
+- The backup settings (ADR 0024) are saved the same way, apart from the display settings (`BackupSettings` in
+  `oh3-ui`): `backup_folder`, the picked folder's path (missing or empty: the default folder `backups` in the data
+  folder), and `backup_interval` (`off|15|30|60|120|240` minutes; default and any other value `60`). The tab that
+  changes them comes later; until then the defaults hold.
 - The file is in the data folder, next to the database ([data storage](data-storage.md)): macOS
   `~/Library/Application Support/de.oh3-studios.manager/settings.ron`, Linux
   `~/.local/share/oh3-studio-manager/settings.ron`; `OH3_DATA_DIR` replaces the folder.

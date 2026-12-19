@@ -1,6 +1,6 @@
 # 0010. Settings and window geometry through eframe persistence
 
-- **Status:** Accepted
+- **Status:** Accepted; amended 2026-12-19 (backup settings)
 - **Date:** 2026-12-13
 
 ## Context
@@ -41,3 +41,14 @@ It writes with `File::create` on its own thread, not with a temp file and rename
 - Deleting the data folder resets the settings and the window geometry.
 - On an eframe upgrade, re-check the write and the parse behaviour above and the window test.
 - The settings file is not part of the database backup story; nothing there is irreplaceable.
+
+## Amendment: backup settings (2026-12-19)
+
+The backups of ADR 0024 keep their two settings in the same file, through the same `eframe::Storage` strings:
+
+- `backup_folder`: the picked folder's path. Missing or empty means the default folder `backups` in the data folder
+  (`BackupTarget::Default`); any other text is a picked folder (`BackupTarget::Picked`), which is never created. The
+  picker refuses a path that is not UTF-8, so the stored text is the path.
+- `backup_interval`: `off|15|30|60|120|240` (`oh3_core::BackupInterval`); missing or unknown means `60`.
+- They live in `oh3_ui::settings::BackupSettings`, apart from the `Copy` `Settings` (a path is not `Copy`), with their
+  own `load` and `save`, read and written where `Settings` are.
