@@ -14,6 +14,7 @@ use jiff::civil::Date;
 use jiff::tz::TimeZone;
 use oh3_storage::Database;
 
+mod colours;
 mod everyday;
 mod kit;
 
@@ -114,7 +115,8 @@ fn plant(db: &Database, scenario: Scenario, today: Date) -> Result<(), Failure> 
     let kit = Kit { db, today };
     match scenario {
         Scenario::Everyday => everyday::everyday(&kit),
-        Scenario::Colours | Scenario::Staffing | Scenario::Long => Ok(()),
+        Scenario::Colours => colours::colours(&kit),
+        Scenario::Staffing | Scenario::Long => Ok(()),
     }
 }
 
