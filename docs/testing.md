@@ -85,6 +85,11 @@ a crate other crates depend on (every crate with dependents: oh3-core, oh3-stora
 oh3-sheets). After fixing survivors, `--rerun <the failed run's dir>` tests only what that run missed, what moved and
 what is new.
 
+`.cargo/mutants.toml` keeps test helpers out of the mutants: cargo-mutants skips a plain `#[cfg(test)]` item but not
+one under `#[cfg(any(test, feature = "test-support"))]` (ADR 0022), so the `test_support.rs` files are excluded by
+`exclude_globs` and the hooks inside production files (`Store::fake`, `Directory::of`, `State::mode`, ...) by
+`exclude_re`. A new hook gets its entry there; `cargo mutants --list | grep <name>` shows it is gone.
+
 ## Generated docs
 
 `docs/diagrams/database-schema.md` and the diagram it links to, `docs/diagrams/database-schema.mmd`, are generated

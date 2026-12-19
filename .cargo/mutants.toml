@@ -1,0 +1,20 @@
+# cargo-mutants configuration (read by mutation-check.sh through cargo mutants' default path).
+# Test helpers must not be mutated (ADR 0022): P1-P3 moved them to #[cfg(any(test, feature = "test-support"))],
+# which cargo-mutants does not skip as it skips a plain #[cfg(test)]. A new hook gets its entry here.
+
+# The shared test_support modules of the library crates.
+exclude_globs = [
+  "crates/oh3-ui/src/test_support.rs",
+  "crates/oh3-calendar/src/test_support.rs",
+]
+
+# The hooks inside production files, by the names `cargo mutants --list` shows.
+exclude_re = [
+  " Store::fake( |$)",
+  " FakeWorker::",
+  " Directory::(of_customers|replace_customers|replace_bookings|of)( |$)",
+  " StatusSet::of( |$)",
+  " RowCache::computed( |$)",
+  " State::(mode|span|weeks|offset|hour_height)( |$)",
+  " Dialogs::(open_waiting_customer|customer_sheet_failure)( |$)",
+]

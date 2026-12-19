@@ -43,6 +43,8 @@
 #    checkout while a run is going. The --ui pre-check runs the window tests in parallel, like the passes (and unlike
 #    verify.sh --ui's one-at-a-time profile): they read their pixels through Composite, and the pre-check should see
 #    what the mutation tests see.
+# cargo-mutants reads .cargo/mutants.toml (test helpers excluded, ADR 0022); never pass --exclude or --exclude-re here:
+#    they would replace the config's lists.
 # 2. pass 1: every mutant, --test-workspace=false: nextest runs only the mutated crate's tests and stops at the first
 #    failing one (1.5-4 s; with --test-workspace=true oh3-app's roughly 2000 tests come first, so a mutant only an
 #    oh3-core test catches waited about 12 s).
