@@ -136,7 +136,7 @@ Where the entries ask for more team members than are working, the calendar marks
   the main text, else "Eintrag" / "Entry". The spoken text is the shown text.
 - Lines per box: three and "+N weitere" / "+N more" on a row of its own for one box, like the overlap box. While both
   boxes show, each shows one line and its count right-aligned on the title row (`WARNINGS_TOGETHER_LINES` in the sheet
-  frame, `warning_box` in `dialogs/fields.rs`), so that the fields (three rows at least), both boxes and the buttons fit
+  frame, `warning_box` in `oh3-sheets/src/fields.rs`), so that the fields (three rows at least), both boxes and the buttons fit
   800 × 500 with the sheet's padding intact. The title row is as high as its label (not a touch target) in every box.
 - `Contents::warnings` of the sheet frame gives the boxes in the order they are drawn; the footer height is measured from
   the last frame.
@@ -165,9 +165,9 @@ Where the entries ask for more team members than are working, the calendar marks
   and `conflicts_moved` (the kept result), `of_part`, `marked`, `stripe`, `shown_on`, `part_marks` and `bars` (pure geometry), `clipped` (a bar cut to the rounded
   block), `tape_stripes`, `Inset`, `Marked::paint`, `hover_text`, `name_conflict`; tests in
   `crates/oh3-calendar/src/staffing_marks/{tests,tape_tests}.rs`.
-- Entry sheet: `dialogs/entry_sheet/logic.rs` (`staffing_lines`, `partners`, `staffing_line`), `oh3_calendar::busy_of`,
+- Entry sheet: `oh3-sheets/src/entry_sheet/logic.rs` (`staffing_lines`, `partners`, `staffing_line`), `oh3_calendar::busy_of`,
   `Form::warnings` in
-  `dialogs/entry_sheet.rs`, `Known.people_working` (`dialogs/mod.rs`); strings `entry.staffing_*`; tests in
+  `oh3-sheets/src/entry_sheet.rs`, `Known.people_working` (`oh3-sheets/src/lib.rs`); strings `entry.staffing_*`; tests in
   `entry_sheet/{staffing_tests,warning_tests,layout_tests}.rs`.
 - `crates/oh3-ui/src/staffing_colors.rs`: `ConflictKind`, `fill`, `stripe`.
 - Wiring: `CalendarData::people_working` (from `PageContext::calendar_data`), `oh3_calendar::show`,

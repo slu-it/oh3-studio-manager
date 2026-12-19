@@ -36,11 +36,13 @@ A spike (2026-12-19, rust-i18n 4.2.4, egui 0.38, resolver 3) measured:
     (`format`), customer rows, the widgets, and the kit half of the test helpers (`oh3_ui::test_support`).
   - `oh3-calendar` (lib): the calendar: toolbar, day, week and month views, blocks, dragging, filter, staffing marks,
     and its own sizes (`style.rs`: the constants only the calendar uses; one the app or another crate also uses, such
-    as `DAY_EDGE`, `CALENDAR_DOT` or `SIDEBAR_WIDTH`, stays in `oh3_ui::style`). `oh3-sheets` (lib): today's `dialogs`
-    module.
+    as `DAY_EDGE`, `CALENDAR_DOT` or `SIDEBAR_WIDTH`, stays in `oh3_ui::style`).
+  - `oh3-sheets` (lib): the sheets (the former `dialogs` module of `oh3-app`): `Dialogs`, the state of which modals are
+    open and which saves they wait for, `Known`, what the app last confirmed, and the studio, entry type, entry, booking
+    and customer sheets with the delete confirmation. They use the kit and `oh3_calendar::{block, busy_of}`.
   - `oh3-app` (bin `oh3-studio-manager`): app, pages, sidebar, unpaid panel, startup, the app icon, and every test
     that starts the whole app. The package and binary names stay, so CI, packaging and the window tests are unchanged.
-  - The split goes one crate per package: oh3-ui, then oh3-calendar; dialogs stay in oh3-app until they move.
+  - The split went one crate per package: oh3-ui, then oh3-calendar, then oh3-sheets.
 - **Visibility.** An item another crate uses is `pub`, and so is every module on its path (`pub mod` in `lib.rs`);
   everything else stays `pub(crate)` or private, fields too unless a caller or a test of another crate needs them.
   No re-export shims: the crates above name the item's real path (`oh3_ui::widgets::table::Table`). The workspace
@@ -61,7 +63,7 @@ A spike (2026-12-19, rust-i18n 4.2.4, egui 0.38, resolver 3) measured:
 
   A crate whose own `test-support` code uses a lower crate's hooks chains the feature, so that
   `cargo check -p <crate> --features test-support` builds on its own, and still enables the lower crate's feature in
-  its `[dev-dependencies]` for its own tests (here `oh3-calendar` on `oh3-ui`; `oh3-sheets` likewise):
+  its `[dev-dependencies]` for its own tests (here `oh3-calendar` on `oh3-ui`):
 
   ```toml
   [features]
@@ -75,6 +77,8 @@ A spike (2026-12-19, rust-i18n 4.2.4, egui 0.38, resolver 3) measured:
   oh3-ui = { workspace = true, features = ["test-support"] }
   egui_kittest.workspace = true
   ```
+
+  A crate whose hooks use only its own code, such as `oh3-sheets`, has `test-support = []` and chains nothing.
 
   Releases are never built with `--all-targets`, which would turn it on. Check:
   `cargo tree -p oh3-app -e features,normal | grep test-support` finds nothing.
@@ -122,4 +126,8 @@ A spike (2026-12-19, rust-i18n 4.2.4, egui 0.38, resolver 3) measured:
   `MemoryStorage`, moved from `settings::tests` into `oh3_ui::test_support`.
 - `oh3-calendar`'s hooks under `test-support`: `State::{mode, span, weeks, offset, hour_height}`, and `test_support`
   (`Fixture`, entries, painted-shape queries, `point`/`dragging`/`button` drag helpers).
+- `oh3-sheets`'s hooks under `test-support`: `Dialogs::{open_waiting_customer, customer_sheet_failure}`. Its tests
+  start no `OH3App`: they use their own `Dialogs` fixture (`tests.rs`), so its test helpers stay crate-internal. The
+  feature is `test-support = []`: the hooks use only the crate's own code. `oh3-app`'s tests reach the `Dialogs`
+  through `OH3App::dialogs_mut()`.
 - A test of a lower crate never uses a higher one; a test that needs the whole app lives in `oh3-app`.

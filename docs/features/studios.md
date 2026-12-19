@@ -32,7 +32,7 @@ order the user arranged them by dragging (Reorder, below).
   text is no valid name "Bitte einen Namen eingeben"/"Please enter a name" shows below the field. Below that the label
   "Farbe"/"Colour" and the eight colour swatches (Colour, below). The button row is at the end, right-aligned:
   "Abbrechen"/"Cancel", then the emphasised "Speichern"/"Save" (disabled while the name is invalid); each button at
-  least 128 x 44 pt, wider if its label needs it (`dialogs/buttons.rs`, shared with the confirmation). Focus order:
+  least 128 x 44 pt, wider if its label needs it (`oh3-sheets/src/buttons.rs`, shared with the confirmation). Focus order:
   field, the eight swatches, Cancel, Save. The hint's line stays reserved while the name is valid, so the sheet does not
   change height. Saving sends Add (a new studio: the name and the chosen colour) or Update (an edit: the name and the
   chosen colour); an edit whose trimmed name and colour equal the studio's closes without a command. The sheet closes at
@@ -109,7 +109,7 @@ order the user arranged them by dragging (Reorder, below).
   (`ideas/studio-list-extras.md`). Nothing about a drag is stored; it lives in egui's drag state for the frame.
 
 ## Code
-`crates/oh3-app/src/dialogs/` (sheet, confirmation, `Dialogs` state; `name_field.rs`: the name field, Enter rules and
+`crates/oh3-sheets/src/` (sheet, confirmation, `Dialogs` state; `name_field.rs`: the name field, Enter rules and
 hint line the studio and entry type sheets share), `pages/studio_detail.rs`, `pages/studios.rs` (the page: builds the
 rows; its view tests are in `pages/studios/tests.rs`, `dot_tests.rs` and `scroll_tests.rs`, and the list's look and drag
 are tested there too, through the page). In `crates/oh3-ui/src/`: `widgets/banner.rs`, `widgets/swatches.rs` (the colour

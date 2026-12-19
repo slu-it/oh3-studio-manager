@@ -40,7 +40,7 @@ touch device.
 - **Icons:** egui-phosphor (Regular), installed into the fonts at startup, for an SF-Symbols-like look. Every
   icon-only button carries a translated accessible name (`Response::widget_info` label), e.g. "Studios aufklappen".
 - **Forms and confirmations:** forms open as sheets, destructive actions confirm in a dialog. Both are `egui::Modal`s
-  (`crates/oh3-app/src/dialogs/`): centred, over a dimmed backdrop that blocks the rest of the window. A click outside
+  (`crates/oh3-sheets/src/`): centred, over a dimmed backdrop that blocks the rest of the window. A click outside
   does not close them (it would lose typed text); Escape cancels. Sheet and dialog share one layout: the title, the
   body, and a right-aligned button row at the bottom (Cancel, then the action), buttons at least 128 x 44 pt and
   growing with their label. This replaces an iPad-style sheet header (Cancel, centred title, Save), because German

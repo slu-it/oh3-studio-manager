@@ -89,13 +89,13 @@
 - Database access goes through the store (`crates/oh3-ui/src/store.rs`, ADR 0008): views send commands and read the
   last confirmed list; only the storage worker thread touches SQLite. A new command names the lists it may change in
   `store/lists.rs`.
-- A sheet that waits for its save uses `SaveState` and `WaitingSheet` (`crates/oh3-app/src/dialogs/saving.rs`).
+- A sheet that waits for its save uses `SaveState` and `WaitingSheet` (`crates/oh3-sheets/src/saving.rs`).
 
 ## Sheets
-- A new sheet with text fields uses the shared frame (`crates/oh3-app/src/dialogs/sheet_frame.rs`): it implements `Contents`
+- A new sheet with text fields uses the shared frame (`crates/oh3-sheets/src/sheet_frame.rs`): it implements `Contents`
   (title, fields, warnings, which fields Enter saves from, whether it is valid) on the part that holds its draft, and
   acts on the `Answer` of `SheetFrame::show`. The frame owns the modal, the scrolling fields, the Delete, Cancel and Save
-  buttons, the `SaveState`, and when Enter and Escape count. Fields come from `dialogs/fields.rs`.
+  buttons, the `SaveState`, and when Enter and Escape count. Fields come from `oh3-sheets/src/fields.rs`.
 - **One sheet above another** (a new customer or booking from the entry sheet, a new customer from that booking's sheet: up
   to three): `Dialogs` opens it and remembers which sheet asked, which gets the saved record by the id in `Saved`: for a
   customer, which two sheets can ask for, by `customer_for` (an `Asking`); for a booking, which only the entry sheet asks
@@ -118,7 +118,7 @@
   one that closed a layer or a list is held, the frame gives the focus back to what had it in the sheet, so the next Enter does
   not save.
 - A single-line field as tall as a touch target sets `align(Align2::LEFT_CENTER)`: the theme puts its text at the top.
-- **Info icon by a label** (`dialogs/info_icon.rs`, `LineExtras::info` of `text_line_with`): its text shows on hover and as a
+- **Info icon by a label** (`oh3-sheets/src/info_icon.rs`, `LineExtras::info` of `text_line_with`): its text shows on hover and as a
   popup under the icon on click, tap, or Space and Enter while it has the focus (touch, ADR 0009). The icon takes no room in the
   layout (the label's row keeps its height); its hit area is as tall as that row and at least 44 wide. Escape closes the popup first,
   not the sheet (`escape_pressed`: no popup open). The text is also the icon's accessible description. Hovered or focused,
