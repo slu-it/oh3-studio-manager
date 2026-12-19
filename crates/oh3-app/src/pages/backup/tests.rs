@@ -8,7 +8,6 @@ use std::time::{Duration, Instant};
 use egui::accesskit::{Role, Toggled};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable};
-use jiff::Timestamp;
 use jiff::civil::date;
 use oh3_core::BackupInterval;
 use oh3_storage::{BACKUP_DIR_NAME, BackupKind, BackupName};
@@ -128,23 +127,33 @@ pub(super) fn is_disabled(harness: &TabHarness, name: &str) -> bool {
 }
 
 /// Whether a node named `label` is on the screen.
-pub(super) fn has(harness: &TabHarness, label: &str) -> bool {
-    harness.query_by_label(label).is_some()
+/// The name of the button that shows the folder in the file manager, on this OS and in `locale`.
+pub(super) fn reveal_name(locale: &str) -> &'static str {
+    match (cfg!(target_os = "macos"), locale) {
+        (true, "de") => "Im Finder zeigen",
+        (true, _) => "Show in Finder",
+        (false, "de") => "Ordner öffnen",
+        (false, _) => "Open folder",
+    }
 }
 
 /// The Berlin wall clock `y-m-d h:min` as a zoned time.
-fn berlin(y: i16, m: i8, d: i8, h: i8, min: i8) -> jiff::ZonedDateTime {
+pub(super) fn berlin(y: i16, m: i8, d: i8, h: i8, min: i8) -> jiff::ZonedDateTime {
     date(y, m, d).at(h, min, 0, 0).in_tz("Europe/Berlin").unwrap()
 }
 
-fn name_of(kind: BackupKind) -> BackupName {
+pub(super) fn name_of(kind: BackupKind) -> BackupName {
     BackupName::new(&berlin(2026, 12, 18, 18, 5), kind)
 }
 
-fn status_of(last: Option<LastBackup>) -> BackupStatus {
+pub(super) fn status_of(last: Option<LastBackup>) -> BackupStatus {
     let mut status = BackupStatus::default();
     status.last = last;
     status
+}
+
+pub(super) fn has(harness: &TabHarness, label: &str) -> bool {
+    harness.query_by_label(label).is_some()
 }
 
 #[rstest]
@@ -153,7 +162,6 @@ fn status_of(last: Option<LastBackup>) -> BackupStatus {
     "Sicherungsordner",
     "Ordner wählen …",
     "Standard",
-    "Ordner öffnen",
     "Automatisch sichern",
     "Jetzt sichern"
 )]
@@ -162,7 +170,6 @@ fn status_of(last: Option<LastBackup>) -> BackupStatus {
     "Backup folder",
     "Choose folder …",
     "Default",
-    "Open folder",
     "Back up automatically",
     "Back up now"
 )]
@@ -171,14 +178,13 @@ fn the_tab_shows_all_its_rows(
     #[case] folder: &str,
     #[case] choose: &str,
     #[case] default: &str,
-    #[case] reveal: &str,
     #[case] interval: &str,
     #[case] now: &str,
 ) {
     let harness = tab_in(locale, BackupStatus::default());
 
     harness.get_by_label(folder);
-    for button in [choose, default, reveal, now] {
+    for button in [choose, default, reveal_name(locale), now] {
         harness.get_by_role_and_label(Role::Button, button);
     }
     harness.get_by_label(interval);
@@ -380,82 +386,6 @@ fn while_a_backup_runs_the_button_is_disabled_reads_so_and_keeps_its_width(
     assert_eq!(width(&harness, busy), idle_width);
 }
 
-#[rstest]
-#[case::written_manual(
-    Some(LastBackup::Written(name_of(BackupKind::Manual))),
-    "Letzte Sicherung: Fr., 18.12.2026, 18:05 (manuell)"
-)]
-#[case::found(
-    Some(LastBackup::Found(name_of(BackupKind::Interval))),
-    "Letzte Sicherung: Fr., 18.12.2026, 18:05 (automatisch)"
-)]
-#[case::exit(
-    Some(LastBackup::Written(name_of(BackupKind::Exit))),
-    "Letzte Sicherung: Fr., 18.12.2026, 18:05 (beim Beenden)"
-)]
-#[case::pre_update(
-    Some(LastBackup::Written(name_of(BackupKind::PreUpdate))),
-    "Letzte Sicherung: Fr., 18.12.2026, 18:05 (vor Update)"
-)]
-#[case::pre_restore(
-    Some(LastBackup::Written(name_of(BackupKind::PreRestore))),
-    "Letzte Sicherung: Fr., 18.12.2026, 18:05 (vor Wiederherstellung)"
-)]
-#[case::summer_time(
-    Some(LastBackup::Written(BackupName::new(&berlin(2026, 10, 20, 9, 7), BackupKind::Manual))),
-    "Letzte Sicherung: Di., 20.10.2026, 09:07 (manuell)"
-)]
-#[case::unchanged(
-    Some(LastBackup::Unchanged(berlin(2026, 12, 18, 18, 5).timestamp())),
-    "Keine Änderung seit der letzten Sicherung (geprüft 18:05)"
-)]
-#[case::failed(
-    Some(LastBackup::Failed { kind: Some(BackupKind::Manual), detail: "disk full".to_owned(), at: berlin(2026, 12, 18, 18, 5).timestamp() }),
-    "Sicherung fehlgeschlagen (Fr., 18.12.2026, 18:05): disk full"
-)]
-#[case::nothing(None, "Noch keine Sicherung in diesem Ordner.")]
-fn the_status_line_reads_the_last_thing_that_happened(#[case] last: Option<LastBackup>, #[case] text: &str) {
-    let harness = tab_in("de", status_of(last));
-
-    harness.get_by_role_and_label(Role::Label, text);
-}
-
-#[rstest]
-#[case::written(
-    Some(LastBackup::Written(name_of(BackupKind::Exit))),
-    "Last backup: Fri 18 Dec 2026, 18:05 (on exit)"
-)]
-#[case::unchanged(
-    Some(LastBackup::Unchanged(berlin(2026, 12, 18, 18, 5).timestamp())),
-    "No change since the last backup (checked 18:05)"
-)]
-#[case::failed(
-    Some(LastBackup::Failed { kind: None, detail: "no folder".to_owned(), at: berlin(2026, 12, 18, 18, 5).timestamp() }),
-    "Backup failed (Fri 18 Dec 2026, 18:05): no folder"
-)]
-#[case::nothing(None, "No backup in this folder yet.")]
-fn the_status_line_reads_in_english(#[case] last: Option<LastBackup>, #[case] text: &str) {
-    let harness = tab_in("en", status_of(last));
-
-    harness.get_by_role_and_label(Role::Label, text);
-}
-
-#[test]
-fn the_time_of_a_utc_instant_is_the_berlin_time() {
-    // 23:30 UTC on 17 December is 00:30 on the 18th in Berlin.
-    let at: Timestamp = "2026-12-17T23:30:00Z".parse().unwrap();
-    let harness = tab_in(
-        "de",
-        status_of(Some(LastBackup::Failed {
-            kind: None,
-            detail: "x".to_owned(),
-            at,
-        })),
-    );
-
-    harness.get_by_label("Sicherung fehlgeschlagen (Fr., 18.12.2026, 00:30): x");
-}
-
 /// The colour of the first glyph of the text `text` painted in the last frame.
 pub(super) fn text_color(harness: &TabHarness, text: &str) -> egui::Color32 {
     let found: Vec<_> = oh3_ui::test_support::shapes(harness)
@@ -469,23 +399,6 @@ pub(super) fn text_color(harness: &TabHarness, text: &str) -> egui::Color32 {
         .collect();
     assert_eq!(found.len(), 1, "{text:?} painted {found:?}");
     found[0]
-}
-
-#[test]
-fn a_failed_status_is_in_the_error_colour_and_the_others_are_not() {
-    let failed = LastBackup::Failed {
-        kind: None,
-        detail: "x".to_owned(),
-        at: berlin(2026, 12, 18, 18, 5).timestamp(),
-    };
-    let failed_text = "Sicherung fehlgeschlagen (Fr., 18.12.2026, 18:05): x";
-    let ok_text = "Noch keine Sicherung in diesem Ordner.";
-    let bad = tab_in("de", status_of(Some(failed)));
-    let good = tab_in("de", status_of(None));
-
-    let error = bad.ctx.global_style().visuals.error_fg_color;
-    assert_eq!(text_color(&bad, failed_text), error);
-    assert_ne!(text_color(&good, ok_text), error);
 }
 
 #[test]

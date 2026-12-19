@@ -294,6 +294,8 @@ mod focus_tests;
 #[cfg(test)]
 mod pick_tests;
 #[cfg(test)]
+mod status_tests;
+#[cfg(test)]
 mod tests;
 #[cfg(test)]
 mod wiring_tests;

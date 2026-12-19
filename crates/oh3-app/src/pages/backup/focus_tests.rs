@@ -4,7 +4,7 @@
 use std::path::PathBuf;
 
 use super::pick_tests::scripted;
-use super::tests::{TabHarness, answering, has, is_disabled, recording, settle, tab, tab_with};
+use super::tests::{TabHarness, answering, has, is_disabled, recording, reveal_name, settle, tab, tab_with};
 use super::*;
 use crate::app::backup_status::LastBackup;
 use egui::accesskit::Role;
@@ -74,11 +74,7 @@ fn the_focus_on_default_stays_when_a_refusal_line_appears() {
 
 #[test]
 fn tab_goes_through_the_buttons_and_segments_in_order_skipping_disabled_ones() {
-    let reveal = if cfg!(target_os = "macos") {
-        "Im Finder zeigen"
-    } else {
-        "Ordner öffnen"
-    };
+    let reveal = reveal_name("de");
     let segments = ["Aus", "15 Min.", "30 Min.", "1 Std.", "2 Std.", "4 Std."];
     let mut harness = tab_with("de", picked(), BackupStatus::default(), answering(None), recording().0);
     focus(&mut harness, "Ordner wählen …");

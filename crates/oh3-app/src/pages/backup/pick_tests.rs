@@ -5,7 +5,7 @@ use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use super::tests::{TabHarness, answering, has, is_disabled, recording, settle, tab_with};
+use super::tests::{TabHarness, answering, has, is_disabled, recording, reveal_name, settle, tab_with};
 use super::*;
 use egui::accesskit::Role;
 use egui_kittest::kittest::Queryable;
@@ -14,15 +14,6 @@ use oh3_storage::STAGING_DIR_NAME;
 
 const REFUSED_STAGING: &str = "Diesen Ordner nutzt die App selbst; bitte einen anderen wählen.";
 const CHOOSE: &str = "Ordner wählen …";
-
-/// The reveal button's name on this OS.
-fn reveal_button() -> &'static str {
-    if cfg!(target_os = "macos") {
-        "Im Finder zeigen"
-    } else {
-        "Ordner öffnen"
-    }
-}
 
 /// A picker that answers what `answer` holds when the dialog is asked, so that a test can name a folder of the fixture's
 /// data folder after the fixture exists.
@@ -179,7 +170,7 @@ fn show_in_finder_makes_a_missing_default_folder_and_then_shows_it() {
     let folder = harness.state().default_folder();
     assert!(!folder.exists(), "setup");
 
-    harness.get_by_role_and_label(Role::Button, reveal_button()).click();
+    harness.get_by_role_and_label(Role::Button, reveal_name("de")).click();
     settle(&mut harness, |_| !seen.lock().unwrap().is_empty());
 
     assert!(folder.is_dir(), "not made");
@@ -201,7 +192,7 @@ fn show_in_finder_shows_a_picked_folder_that_is_there() {
         runner,
     );
 
-    harness.get_by_role_and_label(Role::Button, reveal_button()).click();
+    harness.get_by_role_and_label(Role::Button, reveal_name("de")).click();
     settle(&mut harness, |_| !seen.lock().unwrap().is_empty());
 
     assert_eq!(*seen.lock().unwrap(), [picked.path().to_owned()]);
@@ -227,7 +218,7 @@ fn show_in_finder_on_a_missing_picked_folder_says_so_in_the_error_colour_and_run
     );
     let text = format!("Ordner nicht gefunden: {}", gone.display());
 
-    harness.get_by_role_and_label(Role::Button, reveal_button()).click();
+    harness.get_by_role_and_label(Role::Button, reveal_name("de")).click();
     settle(&mut harness, |harness| has(harness, &text));
 
     assert!(seen.lock().unwrap().is_empty(), "runner called");
