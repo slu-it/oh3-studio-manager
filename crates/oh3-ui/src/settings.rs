@@ -1,11 +1,15 @@
 //! The user's display settings (language, theme): loading and saving them through eframe's storage, and applying them
-//! to the window (ADR 0010).
+//! to the window (ADR 0010). The backup settings (`backup`) are stored the same way.
+
+mod backup;
 
 use egui::ThemePreference;
 use oh3_core::{CalendarMode, HourSpan, Language, LanguageChoice, MonthWeeks, ThemeChoice};
 use rust_i18n::t;
 
 use crate::theme;
+
+pub use backup::BackupSettings;
 
 /// File name of the settings file in the data folder.
 pub const FILE_NAME: &str = "settings.ron";
