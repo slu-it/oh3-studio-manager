@@ -34,10 +34,13 @@ A spike (2026-12-19, rust-i18n 4.2.4, egui 0.38, resolver 3) measured:
   - `oh3-ui` (lib): style, theme, studio and staffing colours, entry type patterns, booking status and text, contact
     lines, names, settings, the storage worker (`store`), `directory::Directory`, date and time formatting
     (`format`), customer rows, the widgets, and the kit half of the test helpers (`oh3_ui::test_support`).
-  - `oh3-calendar` (lib): today's `calendar` module. `oh3-sheets` (lib): today's `dialogs` module.
+  - `oh3-calendar` (lib): the calendar: toolbar, day, week and month views, blocks, dragging, filter, staffing marks,
+    and its own sizes (`style.rs`: the constants only the calendar uses; one the app or another crate also uses, such
+    as `DAY_EDGE`, `CALENDAR_DOT` or `SIDEBAR_WIDTH`, stays in `oh3_ui::style`). `oh3-sheets` (lib): today's `dialogs`
+    module.
   - `oh3-app` (bin `oh3-studio-manager`): app, pages, sidebar, unpaid panel, startup, the app icon, and every test
     that starts the whole app. The package and binary names stay, so CI, packaging and the window tests are unchanged.
-  - The split goes one crate per package: oh3-ui first; calendar and dialogs stay in oh3-app until they move.
+  - The split goes one crate per package: oh3-ui, then oh3-calendar; dialogs stay in oh3-app until they move.
 - **Visibility.** An item another crate uses is `pub`, and so is every module on its path (`pub mod` in `lib.rs`);
   everything else stays `pub(crate)` or private, fields too unless a caller or a test of another crate needs them.
   No re-export shims: the crates above name the item's real path (`oh3_ui::widgets::table::Table`). The workspace
@@ -81,6 +84,13 @@ A spike (2026-12-19, rust-i18n 4.2.4, egui 0.38, resolver 3) measured:
     unwraps (`FakeWorker::emit`) carries the same allow on the item.
   - A helper that needs the app (`OH3App`) stays in `oh3-app`'s own `test_support`; it imports the kit's helpers from
     `oh3_ui::test_support`.
+- **Where a test lives.** A test that starts the whole app (`OH3App`) lives in `oh3-app`, even when it is about the
+  calendar (`crates/oh3-app/src/calendar_tests/`); a test of the calendar alone, on its `Fixture`, lives in
+  `oh3-calendar`. A file that mixes both is split test by test and the halves keep their names. The helpers both halves
+  use (`Fixture`, entries, `point`, `y_of`, `range`, `update_of`, …) are in `oh3_calendar::test_support`; a trait the app
+  implements for itself (`HasCalendar for OH3App`) is implemented in `oh3-app`. A test hook is a getter under
+  `cfg(any(test, feature = "test-support"))`; a field's visibility cannot depend on a feature, so a test of another
+  crate reads a private field through an accessor the production code has anyway (`State::date`).
 - **i18n.** One locale file for all crates, `locales/app.toml` at the workspace root (ADR 0005). Every crate that uses
   `t!` has, at its crate root, `rust_i18n::i18n!("../../locales", fallback = "de");` and a `build.rs` with
   `println!("cargo:rerun-if-changed=../../locales");`. The test
@@ -105,9 +115,11 @@ A spike (2026-12-19, rust-i18n 4.2.4, egui 0.38, resolver 3) measured:
 - `Directory`'s setters (`set_customers`, `set_bookings`, `set_booking`, `set_status`, `set_paid`) and the
   `replace_*` hooks are `pub` now, so the compiler no longer ensures that only `app/store_events` writes the directory.
   Kept for the move; narrowing it is a follow-up.
-- Some constants of `oh3_ui::style` serve one higher crate only (`CALENDAR_*`, `MONTH_*` the calendar,
-  `SIDEBAR_WIDTH`, `UNPAID_*` the app). They move into that crate when it is split out.
+- Some constants of `oh3_ui::style` serve one higher crate only (`SIDEBAR_WIDTH`, `UNPAID_*` the app). They move into
+  that crate when it is split out; the calendar's moved with it (oh3-calendar's `style.rs`).
 - `oh3-ui`'s hooks under `test-support`: `Store::fake`, `FakeWorker`, `Directory::{of, of_customers,
   replace_customers, replace_bookings}`, `StatusSet::of`, `RowCache::computed` (customers page tests), and
   `MemoryStorage`, moved from `settings::tests` into `oh3_ui::test_support`.
+- `oh3-calendar`'s hooks under `test-support`: `State::{mode, span, weeks, offset, hour_height}`, and `test_support`
+  (`Fixture`, entries, painted-shape queries, `point`/`dragging`/`button` drag helpers).
 - A test of a lower crate never uses a higher one; a test that needs the whole app lives in `oh3-app`.

@@ -78,7 +78,8 @@ the sheet, the blocks and chips, and the dragging below.
   the hour height changes for another reason (the filter row above the grid, another page, a resize): a pending target
   (top hour, centre) waits one frame. Without one, the hour at the top of the body stays there in every frame of the
   change (`State::keep_hour`), as far as the scroll range allows.
-- **Low window:** an hour is at least 18 pt high (`style::MIN_HOUR_HEIGHT`, its axis label's row), so in a low window the
+- **Low window:** an hour is at least 18 pt high (oh3-calendar's `style.rs` `MIN_HOUR_HEIGHT`, its axis label's row), so
+  in a low window the
   body shows fewer hours than the stored zoom and scrolls. Zooming starts from the hours that show and stops where an
   hour is at its lowest (`State::zoomed`), so every step is seen; the stored zoom stays until a step changes it.
 - **Month view:** below the toolbar a weekday header row (Mo…So / Mon…Sun, labels for screen readers) and the 42 days
@@ -99,7 +100,8 @@ the sheet, the blocks and chips, and the dragging below.
   of its name, from today on ([staffing conflicts](staffing-conflicts.md)).
   A click on a chip reports `OpenEntry`; a click on the cell's free area or on "+N" opens the Day view of that date
   (the day view then scrolls to 09:00 as for any change of date). A studio's page shows only its studio's chips. Pure
-  geometry and ordering in `calendar/month.rs`: `row_height`, `cell_rect`, `capacity`, `fit`, `sort_chips`,
+  geometry and ordering in `crates/oh3-calendar/src/month.rs`: `row_height`, `cell_rect`, `capacity`, `fit`,
+  `sort_chips`,
   `is_other_month`. Another month, mode or scope shows the month from its top again (the scroll target `note_shown`
   sets tells the month's scroll area).
 - **Zoom gestures:** while the pointer is over the grid area (`rect_contains_pointer`, so not the toolbar, the filter
@@ -165,7 +167,8 @@ the sheet, the blocks and chips, and the dragging below.
     column. A click opens any of them, but only the own ones can be moved and resized (`CalendarData::is_own`, by the
     link, as it is when the press becomes a drag). A new entry (a click on an empty quarter, a range, Cmd/Ctrl+N) is for
     the booking, its date locked.
-  - It opens an hour before the booking's first entry, else at 9:00 (`calendar/booking_day.rs`; from the list of bookings, which is
+  - It opens an hour before the booking's first entry, else at 9:00 (`booking_day.rs` of `oh3-calendar`; from the list
+    of bookings, which is
     there before the entries are). A cancelled booking's entries show here all the same, and left of the zoom stands "Storniert:
     Die Einträge stehen nicht im Kalender."/"Cancelled: the entries are not in the calendar.".
   - It has a state of its own (`Calendars::booking`): its date comes from the booking in every frame and goes to no other
@@ -194,7 +197,8 @@ sheet (`dialogs/entry_sheet.rs`, a modal like the studio sheet):
 
 The sheet has: the Title first, with an info icon by its label ("Optional. Without a title, the entry shows its booking's
 title, else the customer's name.", see `docs/ui-conventions.md`; Tab goes icon, Title, Studio) and the focus on open; its
-placeholder, while it is empty, is what the calendar shows for the entry without a title (`calendar/block.rs::main_text`),
+placeholder, while it is empty, is what the calendar shows for the entry without a title
+(`oh3_calendar::block::main_text`),
 from the draft as it is in that frame: in a booking, the booking's title, else its customer's name; standalone, the
 customer's name, marked "(gelöscht)" if they were deleted; without a customer, none. A booking or customer just added from
 the sheet counts, and a pick shows in the placeholder in the frame of the click. Then Studio and Type dropdowns (type
@@ -284,7 +288,7 @@ the month picker never becomes one, however far it moves).
   booking stays in its day column, the preview too: the booking's day is the day of all its entries (ADR 0014). Its link
   counts as it is when the press becomes a drag (`Pressed::drag`, `Drag::MoveInColumn`).
 - **On a block's top or bottom edge: change its start or end**, at least 15 minutes long, in its own column. The handle
-  is the outermost 8 pt (`style::RESIZE_HANDLE`), at most a quarter of the block's height.
+  is the outermost 8 pt (oh3-calendar's `style.rs` `RESIZE_HANDLE`), at most a quarter of the block's height.
 - **Cannot be dragged:** an entry whose time the sheet cannot show exactly (off the 15-minute grid, across midnight;
   `drag::is_draggable`). It shows no resize cursor, does not move, and a click still opens it.
 - **The drop saves at once** (`Reschedule`; shown optimistically, ADR 0008) and changes only the time. If it is refused, or
@@ -350,26 +354,33 @@ warning box), `dialogs/saving.rs` (`SaveState`: the wait for the worker's answer
 booking sheets above it);
 `dialogs/confirm.rs` (`Target::Entry`), `dialogs/enter.rs` (`enter_saves`, `enter_pressed`),
 `crates/oh3-ui/src/widgets/{month_picker,customer_picker}.rs`; app tests in
-`calendar/tests/{entry_sheet,entry_booking,go_to,slots}.rs`. A click outside the open month picker only closes it: the
-frame's grid and month clicks are dropped (`calendar::show` reads `Popup::is_any_open` before the toolbar).
-`crates/oh3-app/src/calendar/`: `state.rs` (`State`: mode, date, zoom, scroll target), `booking_day.rs` (top hour and
-line of a booking's page), `mod.rs` (`show`, `Scope`, `CalendarData`, `CalendarOutput`, `CalendarAction`,
+`crates/oh3-app/src/calendar_tests/{entry_sheet,entry_booking}.rs` and `crates/oh3-calendar/src/tests/{go_to,slots}.rs`.
+A click outside the open month picker only closes it: the
+frame's grid and month clicks are dropped (`oh3_calendar::show` reads `Popup::is_any_open` before the toolbar).
+`crates/oh3-calendar/src/` (crate `oh3-calendar`, ADR 0022): `state.rs` (`State`: mode, date, zoom, scroll target),
+`booking_day.rs` (top hour and
+line of a booking's page), `lib.rs` (`show`, `Scope`, `CalendarData`, `CalendarOutput`, `CalendarAction`,
 `until_next_minute`), `toolbar.rs`, `month.rs` (the month view), `zoom.rs` (pinch factor to weeks, the hour under a
 point), `keys.rs` (shortcuts), `filter.rs` (the chips), `crates/oh3-ui/src/format.rs` (labels), `grid.rs` (geometry as
 pure functions: `Geometry`, `columns`, `column_entries`, offsets; painting with the sticky header row and axis; header
 cells out of view keep their screen-reader name and are not laid out; axis labels out of view are not painted),
-`block.rs` (text, name, look, status icon, painting), `crates/oh3-ui/src/type_patterns.rs` (the patterns' geometry,
-colour and names; also for the entry types' sheet and list); tests in `calendar/tests.rs`, `calendar/tests/` (grid,
-blocks, patterns, booking_look, booking_day, booking_page, month, zoom, keys, filter, deleted_customer, app wiring) and
-`calendar/{grid,block,month}/tests.rs`, `crates/oh3-ui/src/format/tests.rs`; window test
+`block.rs` (text, name, look, status icon, painting), `style.rs` (the calendar's sizes and opacities),
+`crates/oh3-ui/src/type_patterns.rs` (the patterns' geometry,
+colour and names; also for the entry types' sheet and list); tests of the calendar alone in `src/tests.rs`, `src/tests/`
+(grid,
+blocks, patterns, booking_look, booking_day, month, zoom, keys, filter) and `src/{grid,block,month}/tests.rs`, with the
+helpers other crates' tests use in `src/test_support.rs` (feature `test-support`); whole-app tests (they start `OH3App`:
+booking_page, deleted_customer, app wiring, entry sheet, the drag tests that open a sheet or send a command) in
+`crates/oh3-app/src/calendar_tests/`; `crates/oh3-ui/src/format/tests.rs`; window test
 `crates/oh3-app/tests/window_calendar.rs`.
 Staffing marks: `staffing_marks.rs` (where a block's bars go, painting them, hover text, the kept conflicts) and
-`crates/oh3-ui/src/staffing_colors.rs` (their colours); tests in `calendar/staffing_marks/{tests,tape_tests}.rs` and
-`calendar/tests/{staffing,staffing_text}.rs` ([staffing conflicts](staffing-conflicts.md)).
+`crates/oh3-ui/src/staffing_colors.rs` (their colours); tests in `staffing_marks/{tests,tape_tests}.rs` and
+`tests/{staffing,staffing_text}.rs` ([staffing conflicts](staffing-conflicts.md)).
 Dragging: `drag.rs` (pure: `Press`, `Pressed`, `Gesture`, `Drag`, `part_at`, `Drag::target`, `new_time`, `end`),
 `day_blocks.rs` (the blocks, what a press becomes, swipe, preview, drop), `OH3App::reschedule` and `OH3App::show_update`
-(a moved or edited entry shown at once); tests in `calendar/drag/tests.rs` and
-`calendar/tests/{drag,drag_entry,drag_booking,drag_cancel,drag_press,drag_touch}.rs`.
+(a moved or edited entry shown at once); tests in `drag/tests.rs` and
+`tests/{drag,drag_entry,drag_booking,drag_cancel,drag_press,drag_touch}.rs` (the halves that start the app:
+`crates/oh3-app/src/calendar_tests/{drag,drag_entry,drag_booking,drag_cancel,drag_press}.rs`).
 Wiring: `app.rs` (`clock`, `calendars`) and `app/calendar_wiring.rs` (`Calendars { overview, studio, booking }` from
 settings and clock, the date copy and `hidden()` calls by `CalendarOutput::scope`, the watch, saving mode and zoom),
 `pages/{overview,mod}.rs` (`PageContext::{calendars, now, calendar_output}`; the pages pass `!dialogs.is_open()` as the

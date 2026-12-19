@@ -31,7 +31,7 @@ customer was deleted.
   Each checkbox's id comes from its status. When the list closes while the keyboard focus was on the button or in the
   list (also by a click on the button), the focus goes back to the button (egui ends it at Escape; a dropdown loses it);
   a mouse user's click beside the list focuses nothing. A click beside the open list closes it and is none on the table
-  under it (`Popup::is_any_open`, read before the list closes, as in `calendar::show`). The bookings table on a
+  under it (`Popup::is_any_open`, read before the list closes, as in `oh3_calendar::show`). The bookings table on a
   customer's page lists every status, cancelled ones too (`CustomerPageState::listing`; `Listing::default()` is every
   status, the Bookings page sets its start itself).
 - **Payment filter** (`widgets/payment_filter.rs`, `booking_status::Payment`): a dropdown right after the status filter,

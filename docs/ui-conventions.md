@@ -13,7 +13,7 @@
 
 ## Touch-ready
 - The app is built for touch as well as mouse (ADR 0009): sizes come from `crates/oh3-ui/src/style.rs` (text sizes,
-  `MIN_TOUCH` 44 pt, sidebar and row heights); never hard-code a size a constant there already names.
+  `MIN_TOUCH` 44 pt, sidebar and row heights) and, for the calendar only, `crates/oh3-calendar/src/style.rs`; never hard-code a size a constant there already names.
 - Every tap target is at least 44 × 44 pt; egui widgets get that from `spacing.interact_size`, custom widgets check
   it themselves. The calendar is the exception (ADR 0009): month chips are 20 pt tall, the resize handles of a block
   are at most 8 pt, and a short block is as tall as its time. The target that is large enough lies behind them: the

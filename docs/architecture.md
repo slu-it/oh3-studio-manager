@@ -11,9 +11,9 @@
 | `oh3-app` | bin `oh3-studio-manager` | egui views (thin adapters): app, pages, sidebar, sheets (`dialogs`), unpaid panel; wiring of core, storage and the kit, startup; the locale file's completeness test. | `oh3-core`, `oh3-storage`, `oh3-ui`, `oh3-calendar` |
 
 Direction: `oh3-app` → `oh3-calendar` → `oh3-ui` → (`oh3-core`, `oh3-storage`); the planned `oh3-sheets` goes between
-`oh3-calendar` and `oh3-app` (ADR 0022). Model and storage crates never depend on a UI crate or on
-egui; a UI crate never depends on one above it, also not in its tests. When storage needs model types, `oh3-storage`
-may depend on `oh3-core`, never the reverse. Unrelated feature crates do not depend on each other; the app crate wires
+`oh3-calendar` and `oh3-app` (ADR 0022). Model and storage crates never depend on a UI crate or on egui; a UI crate
+never depends on one above it, also not in its tests. When storage needs model types, `oh3-storage` may depend on
+`oh3-core`, never the reverse. Unrelated feature crates do not depend on each other; the app crate wires
 them. A piece two crates need goes into a small shared crate.
 
 Public surface: `pub` only for what another crate uses, with every module on its path `pub mod`; everything else
@@ -41,6 +41,6 @@ Every external dependency has a row here (versions live in the workspace `Cargo.
 | `rust-i18n` | `oh3-ui`, `oh3-calendar`, `oh3-app` | German/English strings from `locales/app.toml` via `t!` (ADR 0005); one `i18n!` per crate that uses `t!` (ADR 0022). |
 | `sys-locale` | `oh3-app` | The OS language at startup (ADR 0005). |
 | `tracing`, `tracing-subscriber` | `oh3-ui` (`tracing`), `oh3-app` | Logging to stderr, filtered by `RUST_LOG`; the subscriber is set up in `oh3-app`. |
-| `egui_kittest` | `oh3-ui` and `oh3-calendar` (optional: `test-support`; dev), `oh3-app` (dev) | Headless view tests through the AccessKit tree (ADR 0006); `oh3_ui::test_support` queries harnesses with it. |
+| `egui_kittest` | `oh3-ui` and `oh3-calendar` (optional: `test-support`; dev), `oh3-app` (dev) | Headless view tests through the AccessKit tree (ADR 0006); `oh3_ui::test_support` and `oh3_calendar::test_support` query harnesses with it. |
 | `x11rb` | `oh3-app` (dev) | Window tests close the real window with `WM_DELETE_WINDOW` and read its own pixels via Composite (in the lock file through winit). |
 | `toml` | `oh3-app` (dev) | Parses the locale file in the completeness test. |

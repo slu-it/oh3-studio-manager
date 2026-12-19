@@ -40,7 +40,7 @@ Grep this file for your task's words; open only matching docs. Row format:
 | [0019 Schema baseline, diagram](adr/0019-schema-baseline-and-diagram.md) | Pre-1.0 migrations folded into one baseline (version 1, start fresh); generated Mermaid ER diagram (.mmd) + golden test | migration, baseline, schema, user_version, append-only, diagram, mermaid, mmd, erd, golden test, OH3_UPDATE_DIAGRAMS | ADR 0003, data-storage, database-schema |
 | [0020 App icon](adr/0020-app-icon.md) | OH3 icon traced from the website logo; SVG master, generated icns (own writer) and runtime PNG, `with_icon` | icon, icns, app icon, dock, logo, svg, rsvg-convert, potrace, with_icon, make-icons | ADR 0007, releasing |
 | [0021 APCA marks](adr/0021-apca-marks.md) | Block text, swatch check, tape stripes: black or white by APCA Lc, not WCAG 2; white on blue, red, purple, pink | apca, lc, contrast, mark, contrast_mark, wcag, text colour, readability, stripes | ADR 0012, ADR 0015, ADR 0018, calendar, studios, staffing-conflicts |
-| [0022 Crate split](adr/0022-crate-split.md) | oh3-ui → oh3-calendar → oh3-sheets → oh3-app; pub only across crates; test-support feature; i18n! + build.rs per crate | crate split, oh3-ui, layering, test-support, feature, pub, visibility, i18n, build.rs, locales, test inventory, workspace | ADR 0002, ADR 0005, architecture |
+| [0022 Crate split](adr/0022-crate-split.md) | oh3-ui → oh3-calendar → oh3-sheets → oh3-app; pub only across crates; test-support feature; i18n! + build.rs per crate | crate split, oh3-ui, oh3-calendar, layering, test-support, feature, pub, visibility, i18n, workspace, test inventory | ADR 0002, ADR 0005, architecture |
 
 ## Features
 

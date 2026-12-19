@@ -22,7 +22,8 @@ Where the entries ask for more team members than are working, the calendar marks
 ## What counts
 - The calendar works the rule out from every entry it has, before any filter: the studios the Overview's filter hides,
   the other studios on a studio's page, and the entries behind the booking's own on a booking's page all count
-  (`grid::show` through `day_blocks::conflicts`, and `calendar::show_month`, from `CalendarData::entries`).
+  (`grid::show` through `day_blocks::conflicts`, and `show_month` in `crates/oh3-calendar/src/lib.rs`, from
+  `CalendarData::entries`).
 - A cancelled booking's entries never count, on every page: also on that booking's own page, where they are drawn, they
   neither mark nor are marked (`Directory::shows` with no page). That covers the frames between a status change and the
   worker's next list too.
@@ -98,7 +99,7 @@ Where the entries ask for more team members than are working, the calendar marks
 - The chip's accessible name ends with ", Personalkonflikt" / ", staffing conflict" like a block's
   (`staffing_marks::name_conflict`). There is no hover text on a chip: a click opens the sheet, which explains ([entry sheet](#entry-sheet)).
 - The month gets the conflicts as the grid does, from every entry, whichever studio the filter hides
-  (`MonthGrid::staffing`, worked out in `calendar::show_month`).
+  (`MonthGrid::staffing`, worked out in `show_month` in `crates/oh3-calendar/src/lib.rs`).
 
 ## Hover text and name
 - Hovering a block part with bars shows one line per partner: the overlaps first, then the entries it starts too close
@@ -159,15 +160,21 @@ Where the entries ask for more team members than are working, the calendar marks
   changes an entry's time in its list in place (`OH3App::show_entry`), and a booking's page builds its list anew each frame.
 
 ## Code
-- `crates/oh3-app/src/calendar/staffing_marks.rs`: `Staffing` (the conflicts and today, handed to the grid and the month), `conflicts`
+- `crates/oh3-calendar/src/staffing_marks.rs`: `Staffing` (the conflicts and today, handed to the grid and the month),
+  `conflicts`
   and `conflicts_moved` (the kept result), `of_part`, `marked`, `stripe`, `shown_on`, `part_marks` and `bars` (pure geometry), `clipped` (a bar cut to the rounded
-  block), `tape_stripes`, `Inset`, `Marked::paint`, `hover_text`, `name_conflict`; tests in `calendar/staffing_marks/{tests,tape_tests}.rs`.
-- Entry sheet: `dialogs/entry_sheet/logic.rs` (`staffing_lines`, `partners`, `staffing_line`), `calendar::busy_of`, `Form::warnings` in
+  block), `tape_stripes`, `Inset`, `Marked::paint`, `hover_text`, `name_conflict`; tests in
+  `crates/oh3-calendar/src/staffing_marks/{tests,tape_tests}.rs`.
+- Entry sheet: `dialogs/entry_sheet/logic.rs` (`staffing_lines`, `partners`, `staffing_line`), `oh3_calendar::busy_of`,
+  `Form::warnings` in
   `dialogs/entry_sheet.rs`, `Known.people_working` (`dialogs/mod.rs`); strings `entry.staffing_*`; tests in
   `entry_sheet/{staffing_tests,warning_tests,layout_tests}.rs`.
 - `crates/oh3-ui/src/staffing_colors.rs`: `ConflictKind`, `fill`, `stripe`.
-- Wiring: `CalendarData::people_working` (from `PageContext::calendar_data`), `calendar::show`, `grid::Grid::people`,
+- Wiring: `CalendarData::people_working` (from `PageContext::calendar_data`), `oh3_calendar::show`,
+  `grid::Grid::people`,
   `day_blocks::{aim, conflicts, blocks, follow}`, `block::Block::staffing`, `month::MonthGrid::staffing`; `app/calendar_wiring.rs` (`with_breaks`). Strings `calendar.staffing_*`
   in `locales/app.toml`.
-- View tests in `calendar/tests/{staffing,staffing_text,drag_staffing,month_staffing}.rs`, the app's wiring in `calendar/tests/{app,booking_page,entry_sheet}.rs`.
+- View tests in `crates/oh3-calendar/src/tests/{staffing,staffing_text,drag_staffing,month_staffing}.rs`, the app's
+  wiring in
+  `crates/oh3-app/src/calendar_tests/{app,booking_page,entry_sheet}.rs`.
 - Core: `oh3_core::{busy_entries, conflicts, draft_conflicts, Busy, Conflicts, EntryConflicts, PeopleWorking, BREAK}` (ADR 0018).
