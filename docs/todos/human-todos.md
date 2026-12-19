@@ -83,8 +83,8 @@ a round adds its items to the topics they belong to.
       noticed?); text cut cleanly at the tape; the 4-pt tape on month chips; the drag preview's time tag below its top
       bar. Amber and red told apart at a glance?
 - [ ] The Planning tab's steppers (− value +): people disabled at 1 and 9, the break ("30 Min.") disabled at 5 and 60,
-      its value as wide at "5 Min." as at "60 Min."; the person icon after a type's name in the entry types list; the
-      checkbox "Bindet eine Person aus dem Team" and its (i) in the entry type sheet; the entry sheet with both warning
+      its value as wide at "5 Min." as at "60 Min."; the person and flag icons after a type's name in the entry types list; the
+      three radios of "Personalplanung" and its (i) in the entry type sheet (radio look on Retina, both themes); the entry sheet with both warning
       boxes ("+N weitere" on the title row), and the tighter title row of every warning box (the similar-customers one
       too).
 
@@ -106,9 +106,8 @@ a round adds its items to the topics they belong to.
       as tall as the label's row)? Hover shows the text, a tap opens it, a tap beside it closes it.
 
 - [ ] Staffing: a marked block explains itself only on hover (which entry, which kind); on a touchscreen the entry
-      sheet's box does. Enough? The (i) beside "Bindet eine Person aus dem Team": its 44-pt target also covers the
-      last letters of the checkbox's text, so a click on "…Team" opens the popup instead of ticking the box. A problem
-      with the trackpad?
+      sheet's box does. Enough? The (i) beside the label "Personalplanung" in the entry type sheet: its 44-pt target is
+      beside the label, over no radio. A problem with the trackpad?
 
 ## Keyboard shortcuts on the Mac keyboard
 - [ ] Cmd+N (new entry, customer or booking by page), Cmd+F (search), Cmd + `+`/`=`/`-` (calendar zoom); Cmd+0 does not
@@ -139,7 +138,8 @@ a round adds its items to the topics they belong to.
 
 - [ ] Staffing: a marked block or chip ends in ", Personalkonflikt"; an entry types row ("Fotoshooting, bindet eine
       Person"); the steppers ("Weniger", "Mehr", "Personen im Dienst: 2"; "Kürzer", "Länger", "Pause nach jedem
-      Eintrag: 30 Minuten"); the checkbox and its (i); the warning box's lines ("Überschneidung: 12:30–14:00 Familie
+      Eintrag: 30 Minuten"); the radio group "Personalplanung" in the entry type sheet (VoiceOver: the label, the three
+      names, which is selected; a Marker row's ", nur Markierung") and its (i); the warning box's lines ("Überschneidung: 12:30–14:00 Familie
       Kaya, Studio C").
 
 ## Real data size

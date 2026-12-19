@@ -71,10 +71,11 @@ and the entry sheet's box lines "Niemand frei: 10:00–11:00 Hochzeit Müller, S
 The sheet's box shows for a draft of a type that binds (`Counted::Bound`) or that needs somebody free, has no type or
 an unknown one (`Counted::Watched`), never for a Marker type. The calendar's `staffed_of` replaces `busy_of` and gives
 both lists; the cache key is the whole `Staffed`. A drag runs the dragged entry at its target in the list that holds it.
-Until package 3, the type sheet's checkbox "needs a team member" maps to the role: ticked for Binds; ticking sets
-Binds, unticking NeedsFree; a Marker type saved without touching the box stays a marker. The types list's person icon
-and the screen reader's "bindet eine Person" show for Binds only. The type sheet's three-way segmented control follows
-in package 3.
+The type sheet chooses the role with three radio buttons, one under the other ("Bindet eine Person aus dem Team",
+"Braucht jemanden frei", "Nur Markierung", under the label "Personalplanung" with the (i)); a segmented control does
+not fit the 480-pt sheet (decided with Stefan). The three rows make the sheet taller than the smallest window, so its
+fields scroll under the title with Cancel and Save fixed. The types list's person icon and the screen reader's "bindet
+eine Person" show for Binds; a Marker row gets a flag icon and ", nur Markierung".
 
 Alternatives:
 - Warn only entries that have no customer or booking linked: fragile, a rented studio is often linked to a customer
@@ -89,5 +90,5 @@ Alternatives:
   change; the calendar and the entry sheet pass both lists and show the warning (package 2).
 - An entry of a type the studio never thought about (every type but the binding ones and Blockiert) needs somebody
   free: the studio sees warnings on types that need nobody and should set them to Marker
-  (with the segmented control of package 3).
+  (with the radio buttons of the type sheet).
 - The schema is at version 3; the diagram is regenerated (`docs/diagrams/database-schema.mmd`).
