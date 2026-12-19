@@ -42,7 +42,8 @@ small window; everything that takes the focus keeps it in view. Top to bottom (G
    while a dialog is open), "Standard" / "Default" (disabled on the default folder; sets the folder to none) and "Im
    Finder zeigen" / "Show in Finder" (macOS) or "Ordner öffnen" / "Open folder" (elsewhere). Under them, in the error
    colour, the refusal of the last pick or "Ordner nicht gefunden: <path>" / "Folder not found: <path>". A refusal goes
-   with the next good pick; the not-found line also when the folder changes by any route or a later "Show in Finder" works.
+   with the next good pick; the not-found line also when the folder changes by any route or a later "Show in Finder"
+   works. A not-found answer about a folder that is no longer the current one is not shown.
 2. **Interval**, "Automatisch sichern" / "Back up automatically": a segmented control "Aus"/"Off", "15 Min."/"15 min",
    "30 Min.", "1 Std."/"1 h", "2 Std.", "4 Std.".
 3. **"Jetzt sichern" / "Back up now"**; while any backup runs it is disabled and reads "Wird gesichert …" / "Backing up

@@ -49,10 +49,10 @@ fn the_segments_are_equal_when_they_fit_and_follow_their_labels_with_less_paddin
     }
 }
 
-/// A `show` control with a long label among short ones in a window `width` wide, and the labels' galley widths.
 /// A control's state: the selected value and the room the control was given.
 type Control = Harness<'static, (u8, f32)>;
 
+/// A `show` control with a long label among short ones in a window `width` wide, and the labels' galley widths.
 fn mixed_control(width: f32) -> (Control, Vec<(String, f32)>) {
     let labels = ["Eintragsarten", "Planung", "Aus"];
     let mut harness = Harness::builder()
