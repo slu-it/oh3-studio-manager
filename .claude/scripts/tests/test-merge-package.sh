@@ -38,6 +38,9 @@ cd "$(dirname "$0")/../.." || exit 9
 kind=changed
 case " $* " in *" --ui "*) kind=ui ;; esac
 echo "verify $PWD $*" >>"$FAKE/verify.log"
+if [ -f "$FAKE/move-master" ]; then # master moves while the merge runs: the fast-forward fails
+  git -C "$(cat "$FAKE/move-master")" commit -q --allow-empty -m "master moved"
+fi
 if [ "$kind" = changed ] && [ -n "$(find crates/oh3-app/src/main.rs -newermt 2001-01-01 2>/dev/null)" ]; then
   echo touched >>"$FAKE/touched.log"
 fi
@@ -98,6 +101,10 @@ expect_log_has() { # <case> <file> <fixed string>
 }
 expect_no_file() { # <case> <file>
   if [ -e "$2" ]; then fail "$1" "$2 exists"; else pass "$1"; fi
+}
+run_log() { sed -n 's/^log=//p' "$WORK/out"; } # the log file the last run printed
+no_step_file() { # <case>: no <log>.step file is left behind
+  if compgen -G "$WORK/target/agent-logs/*.step" >/dev/null; then fail "$1" "left $(ls "$WORK"/target/agent-logs/*.step)"; else pass "$1"; fi
 }
 no_rebase() { # <case> <worktree>: no rebase in progress, branch checked out, tree clean
   local gd
@@ -205,11 +212,14 @@ git -C "$wt" commit -q -m "fixup! Edit f first"
 before="$(head_of "$wt" HEAD)"
 expect_exit "autosquash conflict: exit 1" 1 mp "$wt"
 expect_last "autosquash conflict: last line" "merge-package: FAILED (autosquash)"
-expect_out "autosquash conflict: tells how to regroup" "rebase onto master stopped (conflict): soft-reset to \`git merge-base master HEAD\`, regroup into logical commits, check \`git diff <old head> HEAD\` is empty, then run merge-package.sh again (delegate skill, Merge)"
+expect_out "autosquash conflict: tells how to regroup" "rebase onto master stopped (conflict): see the delegate skill, Merge (squash on the old base, then rebase onto master by hand), then run merge-package.sh again"
 expect_same "autosquash conflict: branch unchanged" "$(head_of "$wt" HEAD)" "$before"
 no_rebase "autosquash conflict: rebase aborted, branch checked out" "$wt"
 expect_no_file "autosquash conflict: lock released" "$repo/.git/merge-package.lock"
 expect_no_file "autosquash conflict: nothing after it ran" "$FAKE/verify.log"
+expect_log_has "autosquash conflict: the log keeps the step's output" "$(run_log)" "=== autosquash"
+expect_log_has "autosquash conflict: the log keeps the conflict" "$(run_log)" "CONFLICT"
+no_step_file "autosquash conflict: no .step file is left"
 
 # --- every commit compiles
 new_case
@@ -223,12 +233,20 @@ expect_out_has "non-compiling commit: shows the compiler output" "error[E0425]"
 expect_same "non-compiling commit: branch unchanged" "$(head_of "$wt" HEAD)" "$before"
 no_rebase "non-compiling commit: rebase aborted, branch checked out" "$wt"
 expect_no_file "non-compiling commit: verify did not run" "$FAKE/verify.log"
+expect_log_has "non-compiling commit: the log keeps the step's output" "$(run_log)" "=== compile"
+expect_log_has "non-compiling commit: the log keeps the compiler output" "$(run_log)" "error[E0425]"
+no_step_file "non-compiling commit: no .step file is left"
 
 new_case
 expect_exit "every commit is checked: success exit 0" 0 mp "$wt"
 expect_log_has "every commit is checked: first commit" "$FAKE/cargo.log" "check -q --all-targets @First change"
 expect_log_has "every commit is checked: second commit" "$FAKE/cargo.log" "check -q --all-targets @Second change"
 expect_log_has "main.rs is touched before the worktree's verify" "$FAKE/touched.log" touched
+
+# --- verify checks the formatting of the branch (--no-fmt) instead of applying it
+new_case
+mp "$wt" --no-ui >"$WORK/out" 2>&1
+expect_log_has "verify is called with --changed --no-fmt" "$FAKE/verify.log" "verify $wt --changed --no-fmt"
 
 # --- verify --changed
 new_case
@@ -238,8 +256,16 @@ before="$(head_of "$repo" master)"
 expect_exit "verify failure: exit 1" 1 mp "$wt"
 expect_last "verify failure: last line" "merge-package: FAILED (verify)"
 expect_out_has "verify failure: shows the verify tail" "verify: FAILED (tests)"
+expect_out_lacks "verify failure: no formatting hint for a test failure" "the branch is not formatted"
 expect_same "verify failure: master untouched" "$(head_of "$repo" master)" "$before"
 if grep -q -- '--ui' "$FAKE/verify.log"; then fail "verify failure: ui did not run" "$(cat "$FAKE/verify.log")"; else pass "verify failure: ui did not run"; fi
+
+new_case
+printf '%s\n' 'Diff in /x/src/a.rs:1:' 'verify: FAILED (formatting)' >"$FAKE/verify-changed.out"
+echo 1 >"$FAKE/verify-changed.status"
+expect_exit "verify formatting failure: exit 1" 1 mp "$wt"
+expect_out "verify formatting failure: says how to fix it" "the branch is not formatted: run cargo fmt in the worktree, commit it as a fixup!, run merge-package.sh again"
+expect_last "verify formatting failure: last line" "merge-package: FAILED (verify)"
 
 new_case
 printf '%s\n' 'verify: no package changed against master' 'verify: INCOMPLETE (nothing selected)' >"$FAKE/verify-changed.out"
@@ -314,16 +340,43 @@ echo 1 >"$FAKE/shellcheck.status"
 expect_exit "shellcheck finds something: exit 1" 1 mp "$wt"
 expect_last "shellcheck finds something: last line" "merge-package: FAILED (shellcheck)"
 expect_out_has "shellcheck finds something: shows it" "SC2086"
+expect_log_has "shellcheck finds something: the log keeps the step's output" "$(run_log)" "=== shellcheck"
+expect_log_has "shellcheck finds something: the log keeps the findings" "$(run_log)" "SC2086"
+no_step_file "shellcheck finds something: no .step file is left"
 
 new_case
 commit_wt .claude/scripts/foo.sh $'#!/usr/bin/env bash\nexit 0' "Add foo" 644
 expect_exit "script without the executable bit: exit 1" 1 mp "$wt"
 expect_last "script without the executable bit: last line" "merge-package: FAILED (script modes)"
 expect_out_has "script without the executable bit: names it" ".claude/scripts/foo.sh"
+expect_log_has "script without the executable bit: the log keeps the step" "$(run_log)" "=== script modes"
+expect_log_has "script without the executable bit: the log keeps the bad file" "$(run_log)" ".claude/scripts/foo.sh"
 
 new_case
 commit_wt .claude/scripts/tests/test-x.sh $'#!/usr/bin/env bash\nexit 0' "Add a test" 644
-expect_exit "a test file without the executable bit is fine: exit 0" 0 mp "$wt"
+expect_exit "a test file without the executable bit: exit 1" 1 mp "$wt"
+expect_last "a test file without the executable bit: last line" "merge-package: FAILED (script modes)"
+expect_out_has "a test file without the executable bit: names it" ".claude/scripts/tests/test-x.sh"
+expect_out_has "a test file without the executable bit: gives the remedy" "git add --chmod=+x"
+
+new_case
+commit_wt .claude/scripts/tests/run.sh "${FAKE_RUN%$'\n'}" "Rewrite run.sh" 644
+expect_exit "tests/run.sh without the executable bit: exit 1" 1 mp "$wt"
+expect_last "tests/run.sh without the executable bit: last line" "merge-package: FAILED (script modes)"
+expect_out_has "tests/run.sh without the executable bit: names it" ".claude/scripts/tests/run.sh"
+
+# --- the log of a run that went well holds every step's output
+new_case
+commit_wt .claude/scripts/foo.sh $'#!/usr/bin/env bash\nexit 0' "Add foo" 755
+expect_exit "log of a good run: exit 0" 0 mp "$wt"
+runlog="$(run_log)"
+for step in autosquash compile verify "script tests" shellcheck "script modes" ui merge; do
+  expect_log_has "log of a good run: has the step $step" "$runlog" "=== $step"
+done
+expect_log_has "log of a good run: compile output" "$runlog" "cargo check -q --all-targets"
+expect_log_has "log of a good run: script modes line" "$runlog" "script modes: OK"
+expect_log_has "log of a good run: merge output" "$runlog" "Fast-forward"
+no_step_file "log of a good run: no .step file is left"
 
 # --- ui
 new_case
@@ -343,6 +396,15 @@ before="$(head_of "$repo" master)"
 expect_exit "ui failure: exit 1" 1 mp "$wt"
 expect_last "ui failure: last line" "merge-package: FAILED (ui)"
 expect_same "ui failure: master untouched" "$(head_of "$repo" master)" "$before"
+expect_log_has "ui failure: the log keeps the step's output" "$(run_log)" "window_smoke"
+
+new_case
+echo "$repo" >"$FAKE/move-master"
+expect_exit "merge fails (master moved): exit 1" 1 mp "$wt" --no-ui
+expect_last "merge fails (master moved): last line" "merge-package: FAILED (merge)"
+expect_log_has "merge fails (master moved): the log keeps the step" "$(run_log)" "=== merge"
+expect_log_has "merge fails (master moved): the log keeps git's message" "$(run_log)" "fast-forward"
+no_step_file "merge fails (master moved): no .step file is left"
 
 # --- success
 new_case
