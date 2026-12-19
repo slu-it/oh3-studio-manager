@@ -59,6 +59,9 @@ case "$sub" in
     fi
     run="$out"; [ "$(basename "$out")" = pass2 ] && run="$(dirname "$out")"
     cat "$run/phase" >"$d/phase" 2>/dev/null
+    # m<n>.nomutants: what cargo-mutants printed when it found nothing to mutate; it writes no mutants.out then
+    # (measured on the real tool: the log is just " INFO No mutants to filter", exit 0)
+    [ -f "$FAKE/m$n.nomutants" ] && { cat "$FAKE/m$n.nomutants"; exit "$(cat "$FAKE/m$n.status" 2>/dev/null || echo 0)"; }
     mkdir -p "$out/mutants.out"
     for k in caught missed unviable timeout; do
       : >"$out/mutants.out/$k.txt"
@@ -495,5 +498,22 @@ run="$(run_of_out)"
 echo /somewhere/else >"$run/root"
 expect_exit "rerun: a run of another checkout is refused" 3 mc --rerun "$run"
 expect_out_has "rerun: names the reason" "another checkout"
+
+# a diff with Rust changes in which cargo-mutants finds no mutant (examples, build scripts, comments only)
+new_case
+echo " INFO No mutants to filter" >"$FAKE/m1.nomutants"
+expect_exit "no mutants found: exit 0" 0 mc
+expect_last "no mutants found: nothing to mutate" "mutation-check: OK (nothing to mutate)"
+
+new_case
+echo "error: something else broke" >"$FAKE/m1.nomutants"
+expect_exit "no results without the no-mutants message: exit 2" 2 mc
+expect_out_has "no results without the no-mutants message: INCOMPLETE" "INCOMPLETE (no results"
+
+new_case
+echo " INFO No mutants to filter" >"$FAKE/m1.nomutants"
+echo 1 >"$FAKE/m1.status"
+expect_exit "no mutants text but cargo-mutants failed: exit 2" 2 mc
+expect_out_has "no mutants text but cargo-mutants failed: INCOMPLETE" "INCOMPLETE (no results"
 
 finish

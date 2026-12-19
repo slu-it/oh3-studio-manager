@@ -76,7 +76,8 @@
 # testing; the 317 mutants of `--all -p oh3-app --ui` took about 17 minutes. With lld the build median fell from
 # 10.1 s to 4.4 s. The digest's minutes= line is the run's wall time.
 #
-# Last line: "mutation-check: OK (<n> caught, ...)" or "mutation-check: FAILED (<n> survivors)" or "... INCOMPLETE".
+# Last line: "mutation-check: OK (<n> caught, ...)" or "OK (nothing to mutate)" (cargo-mutants found no mutant, e.g. Rust
+# changes only in examples) or "mutation-check: FAILED (<n> survivors)" or "... INCOMPLETE".
 # At most MAX_RUNS runs at a time, across the main session and every agent: a run refuses to start (exit 4) while
 # that many cargo-mutants processes are alive, or while a cargo, rustc, linker or test process of a dead run still
 # works in the copies (a hard-killed run can leave those behind). There is no lock file to clear; a run killed before
@@ -177,6 +178,13 @@ summarize() {
     echo "tree changed during: $(cat "$run/tree.changed")"
     echo "mutation-check: INCOMPLETE (the tree changed during the run)"
     exit 2
+  fi
+  if [ ! -d "$out" ] && [ "$status" -eq 0 ] && grep -qF 'No mutants to filter' "$run/log" 2>/dev/null; then
+    # cargo-mutants found nothing to mutate (Rust changes only in examples, say) and writes no results then.
+    echo "run=$run"
+    [ -f "$run/seconds" ] && echo "minutes=$(( ($(cat "$run/seconds") + 30) / 60 ))"
+    echo "mutation-check: OK (nothing to mutate)"
+    exit 0
   fi
   if [ ! -d "$out" ]; then
     tail -20 "$run/log"

@@ -102,6 +102,8 @@ date, or `--today YYYY-MM-DD` when run by hand; a data folder that already has a
 - `long`: texts at the length limits (with wrapping words and one name without a space), 200 customers and 200 bookings
   over the 60 days before and after today.
 
+The seed is test tooling: cargo-mutants does not mutate example targets, so its tests (counts, conflicts, limits) pin its output instead.
+
 `run-app.sh --close PID` closes the window like a window manager's close button (`WM_DELETE_WINDOW`, python3-xlib) and
 waits up to 10 s, so eframe saves its settings; `--stop` kills. `app-drive.sh [--display N] <command> … [-- <command> …]`
 drives the window: `click`, `dclick`, `drag` (press, move and release in one call), `press` (press and move in one call,
