@@ -146,7 +146,7 @@ fn an_exit_backup_that_panics_is_gone() {
 }
 
 /// A thread whose spawn failed.
-fn never_started(tmp: &TempDir) -> Backups {
+pub(super) fn never_started(tmp: &TempDir) -> Backups {
     let (_, clock) = TestClock::at("08:00");
     let setup = worker::Setup {
         data_dir: tmp.path().to_path_buf(),
