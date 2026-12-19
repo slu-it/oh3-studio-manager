@@ -9,6 +9,14 @@ Where the studio's data lives and how the app opens it. Decision and reasons: AD
   - `OH3_DATA_DIR` replaces the folder (development; `./local-dev.sh` uses `tmp/dev-data`).
 - The same folder holds `settings.ron`, the language and theme choices and the window geometry
   ([configuration](configuration.md)).
+- It also holds `backup-staging/`, where a backup is first written with `VACUUM INTO` and checked before it is copied
+  into the backup folder, and where a file picked for a restore is checked and staged. Between runs it is empty, except
+  for `restore.sqlite3` after a restore was refused because the database was still in use (`-wal`, `-shm` or
+  `-journal` beside it): a refused swap changes nothing, so it deletes nothing either, and the next restore replaces
+  the file. A run cut short by a crash may leave its staging file too.
+  When the file's schema is older than the app's (version 1 to below the known one), a `pre-update` backup is written
+  into the backup folder (or the next one that works) before anything is written to the file; if none works, nothing is
+  migrated and the start fails with the reason. A new file and a current one get no backup. Decision: ADR 0024.
 - The schema is migrated to the version the app knows (currently 3: the baseline of 2026-12-18, ADR 0019, migration 2
   of 2026-12-19, `planning.break_minutes`, the first after release 1.0, and migration 3 of 2026-12-19,
   `entry_types.staffing` in place of `needs_person`, ADR 0023). A file of the pre-1.0 history at versions 4 to 7 (test
@@ -161,7 +169,11 @@ Where the studio's data lives and how the app opens it. Decision and reasons: AD
   window then shows a translated error with the path and the reason.
 
 ## Code
-`crates/oh3-storage`: `default_data_dir()`, `Database::open_in()`, `StorageError`; migrations in `migrations.rs`;
+`crates/oh3-storage`: `default_data_dir()`, `Database::open_in()`, `Database::open_in_with_backup()` (the pre-update
+backup), `StorageError`; migrations in `migrations.rs`; backups in `backup/` (ADR 0024): names (`BackupName`,
+`BackupKind`) in `name.rs`; `backups_in`, `prune`, `newest`, `remove_stale_temps` in `retention.rs`; `BackupSource`
+(`open_in`, `data_version`, `write`), `BackupTarget`, `STAGING_DIR_NAME`, `BACKUP_DIR_NAME` in `write.rs`;
+`stage_restore` and `swap_in` in `restore.rs`;
 studio methods (`studios`, `add_studio`, `update_studio` (name and colour together), `delete_studio` (with its
 entries), `reorder_studios`) in `studios.rs`; entry type methods (`entry_types`, `add_entry_type`,
 `update_entry_type`, `delete_entry_type`, `reorder_entry_types`) in `entry_types.rs`; entry methods (`entries_in`,

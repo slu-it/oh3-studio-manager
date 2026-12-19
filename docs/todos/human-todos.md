@@ -142,6 +142,11 @@ a round adds its items to the topics they belong to.
       names, which is selected; a Marker row's ", nur Markierung") and its (i); the warning box's lines ("Überschneidung: 12:30–14:00 Familie
       Kaya, Studio C").
 
+## Backups
+- [ ] A picked backup folder on an SMB share or an exFAT stick: does a backup work? `File::sync_all` on macOS is
+      `F_FULLFSYNC` with no fallback to `fsync`, and a backup fails when the copy cannot be synced, so such a folder may
+      fail every backup (ADR 0024). A failed sync of the folder after the rename is only logged.
+
 ## Real data size
 - [ ] With a copy of real data or some hundred customers and bookings: searching, sorting and scrolling the tables and
       typing in the customer picker without lag on the Mac.

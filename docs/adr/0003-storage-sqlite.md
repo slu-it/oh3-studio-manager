@@ -6,6 +6,8 @@
 - Since 2026-12-16 the code calls a booking of this ADR a calendar entry (`CalendarEntry`).
 - Amended 2026-12-16 by [0014](0014-customers-bookings-archiving.md): migration 4 replaces `booking_types` and
   `bookings` with `entry_types` and `calendar_entries` and adds `customers` and a new `bookings`.
+- Amended 2026-12-19 by [0024](0024-backups.md): backups (written with `VACUUM INTO`, a `pre-update` backup before
+  every migration, restore in place) are decided there.
 - **Date:** 2026-12-12
 
 ## Context
@@ -61,8 +63,8 @@ live in `oh3-storage/src/studios.rs` as an `impl Database` block, one module per
 (delete with renumbering, reorder) run in an `IMMEDIATE` transaction. `oh3-storage` now depends on `oh3-core` for the
 model types it stores and returns (`Studio`, `StudioColor`, `StudioId`, `StudioName`), and re-checks a stored name with
 `StudioName::parse` when reading (an invalid one is `StorageError::InvalidStudioName`, an unknown colour key
-`InvalidStudioColor`, never a panic). Backups, export and a second instance writing the same file are open topics (ideas
-when they come up). The macOS location is verified only by the user (human-todo).
+`InvalidStudioColor`, never a panic). Backups are decided in ADR 0024; export and a second instance writing the same file are
+open topics (ideas when they come up). The macOS location is verified only by the user (human-todo).
 
 Studio ids are UUIDv7s the app makes, stored as 16-byte BLOBs, so a deleted studio's id is never handed out again
 and held ids (navigation, open sheet or dialog, bookings) can never point at another studio: ADR 0011.

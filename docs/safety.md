@@ -7,7 +7,11 @@ The studio's data lives only on the user's Mac. Losing it costs bookings and mon
   asks first and writes a temp file plus an atomic rename.
 - The app refuses to open a database whose schema is newer than it knows (an old app version must not damage data
   written by a newer one).
-- All pending schema migrations run in one transaction; a failed run leaves the database as it was.
+- All pending schema migrations run in one transaction; a failed run leaves the database as it was. A migration never
+  runs without a `pre-update` backup written first; if no backup folder works, nothing is migrated (ADR 0024).
+- Restoring a backup is the one rename that replaces a file (`swap_in`): the UI asks first, the picked file is checked
+  and staged as a temp file, and it is renamed over the database only while no `-wal`, `-shm` or `-journal` file lies
+  beside the database (ADR 0024).
 
 ## Destructive actions
 - Ask first, name what is lost, Cancel is the default button. Reversible actions don't ask.

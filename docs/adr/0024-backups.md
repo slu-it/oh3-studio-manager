@@ -49,6 +49,7 @@ Measured on 2026-12-19 with rusqlite 0.44 (bundled SQLite) on Linux, in a scratc
   It opens it read-write but only reads: only `VACUUM INTO` and pragmas run on it. Read-write, so that whichever
   connection closes last removes `-wal` and `-shm`. If `PRAGMA query_only = ON` lets `VACUUM INTO` run, it is set
   (measured by a test in `oh3-storage`); otherwise it is left off.
+  Measured: under `query_only = ON`, `VACUUM INTO` fails ("attempt to write a readonly database"), so it is left off.
 - The thread reads `data_version` right after opening, as the baseline. The storage worker is never involved and never
   blocked.
 
@@ -117,17 +118,19 @@ Measured on 2026-12-19 with rusqlite 0.44 (bundled SQLite) on Linux, in a scratc
 **Restore**
 1. The user picks a file and confirms (Cancel is the default).
 2. The app hands its `Store` to the backup thread and shows a blocking layer.
-3. The file is checked: SQLite, `quick_check`, `user_version` from 1 to the known version. A refused file gives the same
-   `Store` back, and nothing has changed.
+3. The file is checked and staged (step 7): SQLite, `quick_check`, `user_version` from 1 to the known version. A refused
+   file gives the same `Store` back, and nothing has changed.
 4. A `pre-restore` backup is written. If it fails, the restore stops here and nothing has changed.
 5. The backup connection is closed, then the `Store` is dropped (its read-write connection closes last and removes the
    side files).
-6. If `-wal` or `-shm` still exists, another program has the file open. The restore stops, the old database is reopened
-   and a `Store` is started on it.
-7. The picked file is copied with `VACUUM INTO` to a temp file next to the database, checked with `quick_check`, and
-   renamed over the database. This is the one replace `safety.md` allows: asked first, a temp file plus a rename.
-8. `Database::open_in` opens the database, migrating an older file with a pre-update backup first. A new `Store` is
-   started, and the app restarts as if freshly started (Overview, no sheet, lists cleared).
+6. If `-wal` or `-shm` still exists, another program has the file open; a `-journal` would be rolled back into the
+   restored file. With any of them the restore stops, the old database is reopened and a `Store` is started on it.
+7. At step 3 the picked file was copied into `backup-staging/` in the data folder, checked there, and copied with
+   `VACUUM INTO` to `backup-staging/restore.sqlite3`, checked again with `quick_check`. That file is now renamed over
+   the database: the same file system, so the rename is atomic. This is the one replace `safety.md` allows: asked
+   first, a temp file plus a rename. Once the rename worked, a failed sync of the folder is only logged.
+8. `Database::open_in_with_backup` opens the database, migrating an older file with a pre-update backup first. A new
+   `Store` is started, and the app restarts as if freshly started (Overview, no sheet, lists cleared).
 
 Any failure after step 5 reopens the old database.
 
