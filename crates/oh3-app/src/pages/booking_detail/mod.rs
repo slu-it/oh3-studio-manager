@@ -13,12 +13,12 @@ use rust_i18n::t;
 use self::entries::Asked;
 use super::{BookingChange, PageContext, action};
 use crate::app::booking_entries::around_booking;
-use crate::app::directory::Directory;
 use crate::calendar::{self, CalendarAction, CalendarData, CalendarOutput, Scope};
-use crate::names::name_of;
-use crate::style::{MIN_DAY_VIEW, MIN_TOUCH, button_width, destructive, keep_focus_in_view};
-use crate::widgets::list_row::RowAction;
-use crate::widgets::status_dropdown;
+use oh3_ui::directory::Directory;
+use oh3_ui::names::name_of;
+use oh3_ui::style::{MIN_DAY_VIEW, MIN_TOUCH, button_width, destructive, keep_focus_in_view};
+use oh3_ui::widgets::list_row::RowAction;
+use oh3_ui::widgets::status_dropdown;
 
 /// The narrowest page, in points, with the title, at least 200 wide, the status, the paid checkbox, Edit and Delete in
 /// one row, in German.

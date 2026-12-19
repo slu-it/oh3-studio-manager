@@ -14,11 +14,11 @@ use rust_i18n::t;
 
 use super::link;
 use crate::app::booking_entries::entries_linked_to;
-use crate::calendar::format;
-use crate::names::studio_name;
 use crate::pages::{BookingChange, PageContext, placed_action};
-use crate::studio_colors;
-use crate::style::{CALENDAR_DOT, FILTER_CHIP_GAP, FILTER_CHIP_PADDING, MIN_TOUCH, keep_focus_in_view};
+use oh3_ui::format;
+use oh3_ui::names::studio_name;
+use oh3_ui::studio_colors;
+use oh3_ui::style::{CALENDAR_DOT, FILTER_CHIP_GAP, FILTER_CHIP_PADDING, MIN_TOUCH, keep_focus_in_view};
 
 /// What the user asked for that the page does.
 #[derive(Debug, Clone, PartialEq)]

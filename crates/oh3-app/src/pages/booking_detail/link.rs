@@ -10,11 +10,11 @@ use oh3_core::{Booking, CalendarEntry, EntryId, EntryLink, clip_to_day, local};
 use rust_i18n::t;
 
 use crate::calendar::block::main_text;
-use crate::calendar::format;
-use crate::names::{name_of, studio_name};
 use crate::pages::{PageContext, placed_action};
-use crate::style::{HIGHLIGHT_INSET, MIN_TOUCH, keep_focus_in_view};
-use crate::widgets::list_row::{highlight, two_lines};
+use oh3_ui::format;
+use oh3_ui::names::{name_of, studio_name};
+use oh3_ui::style::{HIGHLIGHT_INSET, MIN_TOUCH, keep_focus_in_view};
+use oh3_ui::widgets::list_row::{highlight, two_lines};
 
 /// Width of the list: it fits beside the sidebar in the narrowest window, 800 wide.
 const WIDTH: f32 = 420.0;
@@ -141,9 +141,9 @@ fn list(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_support::{booking_id, customer_id, entry_id, id, quarter};
     use jiff::civil::date;
     use oh3_core::{EntryDetails, TimeRange, at};
+    use oh3_ui::test_support::{booking_id, customer_id, entry_id, id, quarter};
 
     const DAY: Date = date(2026, 12, 18);
     const EVE: Date = date(2026, 12, 17);

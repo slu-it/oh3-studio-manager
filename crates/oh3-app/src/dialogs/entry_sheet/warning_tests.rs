@@ -2,11 +2,11 @@
 //! short for them and the buttons stay in view.
 
 use super::tests::*;
-use crate::test_support::type_id;
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable};
 use oh3_core::{BookingId, BookingStatus, CalendarEntry, EntryDraft, EntryLink, PeopleWorking};
+use oh3_ui::test_support::type_id;
 
 use super::super::sheet::{PADDING, WINDOW_GAP};
 use super::super::tests::Fixture;
@@ -140,7 +140,7 @@ fn an_entry_of_a_cancelled_booking_overlaps_nothing(#[case] status: BookingStatu
     };
     let mut harness = new_sheet("de", new_draft());
     harness.state_mut().entries = vec![other];
-    let booking = crate::test_support::booked(5, 1, DAY, status, "", "");
+    let booking = oh3_ui::test_support::booked(5, 1, DAY, status, "", "");
     harness.state_mut().directory.replace_bookings(vec![booking]);
     harness.run_steps(8);
 
@@ -275,7 +275,7 @@ fn saving_still_sends_with_the_staffing_box_shown() {
     );
     assert!(has_text(&harness, STAFFING_TITLE), "setup");
 
-    crate::test_support::click_button(&mut harness, "Speichern");
+    oh3_ui::test_support::click_button(&mut harness, "Speichern");
 
     assert_eq!(harness.state().sent.len(), 1, "{:?}", harness.state().sent);
 }

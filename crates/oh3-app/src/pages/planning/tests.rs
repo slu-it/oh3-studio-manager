@@ -1,13 +1,14 @@
 //! View tests of the Planning tab, on the whole app with a fake store.
 
 use crate::app::OH3App;
-use crate::store::{FakeWorker, Store, StoreCommand, StoreEvent};
-use crate::style::MIN_TOUCH;
-use crate::test_support::{click, focused_name, press, test_harness};
+use crate::test_support::{click, test_harness};
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable};
 use oh3_core::PeopleWorking;
+use oh3_ui::store::{FakeWorker, Store, StoreCommand, StoreEvent};
+use oh3_ui::style::MIN_TOUCH;
+use oh3_ui::test_support::{focused_name, press};
 use rstest::rstest;
 
 type AppHarness = Harness<'static, OH3App>;

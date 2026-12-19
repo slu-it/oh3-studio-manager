@@ -5,10 +5,10 @@ use rstest::rstest;
 
 use super::tests::*;
 use super::*;
-use crate::app::directory::Directory;
 use crate::calendar::block::main_text;
-use crate::test_support::{booked, booking, customer, customer_id};
 use oh3_core::{BookingStatus, Customer};
+use oh3_ui::directory::Directory;
+use oh3_ui::test_support::{booked, booking, customer, customer_id};
 
 fn customers() -> Vec<Customer> {
     vec![

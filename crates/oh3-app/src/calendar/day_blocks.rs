@@ -11,9 +11,10 @@ use super::block::{self, Block, Look, TEXT_PADDING};
 use super::drag::{self, Drag, End, Gesture, Part, Press, Pressed, Target};
 use super::grid::{Column, Grid, column_entries};
 use super::staffing_marks::{self, Staffing};
-use super::{CalendarAction, CalendarData, format};
-use crate::studio_colors::{self, contrast_mark};
-use crate::style::{BLOCK_CORNER, CALENDAR_HEADER_HEIGHT, TIME_AXIS_WIDTH, selection_fill};
+use super::{CalendarAction, CalendarData};
+use oh3_ui::format;
+use oh3_ui::studio_colors::{self, contrast_mark};
+use oh3_ui::style::{BLOCK_CORNER, CALENDAR_HEADER_HEIGHT, TIME_AXIS_WIDTH, selection_fill};
 
 /// What the pointer or the keyboard did to the blocks in a frame.
 #[derive(Debug, Default)]

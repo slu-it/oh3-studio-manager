@@ -3,8 +3,8 @@
 use super::month::month;
 use super::staffing::{TUESDAY, amber, dark, event, marked, overlapping, red, staffed, tuesday};
 use super::*;
-use crate::staffing_colors::{self, ConflictKind};
-use crate::test_support::shapes;
+use oh3_ui::staffing_colors::{self, ConflictKind};
+use oh3_ui::test_support::shapes;
 
 /// The staffed fixture in the month view, six weeks in the body: two chips fit in a day's cell.
 fn in_month(entries: Vec<CalendarEntry>) -> Fixture {

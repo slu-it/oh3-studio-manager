@@ -6,8 +6,8 @@ use egui_phosphor::regular::COPY;
 use oh3_core::Customer;
 use rust_i18n::t;
 
-use crate::contact::{self, Kind};
-use crate::style::{MIN_TOUCH, button_width, keep_focus_in_view};
+use oh3_ui::contact::{self, Kind};
+use oh3_ui::style::{MIN_TOUCH, button_width, keep_focus_in_view};
 
 /// How many lines of the notes show; the others scroll.
 const NOTE_LINES: f32 = 5.0;

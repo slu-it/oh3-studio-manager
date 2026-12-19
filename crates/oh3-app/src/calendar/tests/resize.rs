@@ -1,7 +1,7 @@
 //! The day and week grid when its height changes under it: a resized window, rows coming or going above it.
 
 use super::*;
-use crate::style::MIN_HOUR_HEIGHT;
+use oh3_ui::style::MIN_HOUR_HEIGHT;
 use rstest::rstest;
 
 /// The hour at the grid's top edge, from its scroll offset.
@@ -102,7 +102,7 @@ fn a_pinch_right_after_a_resize_keeps_the_hour_under_the_pointer() {
     harness.run();
     let hour_at_pointer = |harness: &Harness<'static, Fixture>| {
         let state = &harness.state().state;
-        (state.offset() + at.y - header.bottom() - crate::style::DAY_EDGE) / state.hour_height()
+        (state.offset() + at.y - header.bottom() - oh3_ui::style::DAY_EDGE) / state.hour_height()
     };
 
     harness.set_size(egui::vec2(SIZE.x, SIZE.y + 60.0));
@@ -139,7 +139,7 @@ fn zooming_out_stops_where_an_hour_is_at_its_lowest() {
 
     let state = &harness.state().state;
     // The height before `Geometry` raises it to the lowest: only there does a zoom that went too far show.
-    let hours = state.last_body_height - 2.0 * crate::style::DAY_EDGE;
+    let hours = state.last_body_height - 2.0 * oh3_ui::style::DAY_EDGE;
     let height = state.span().hour_height(hours);
     assert!((height - MIN_HOUR_HEIGHT).abs() < 0.01, "{height}");
 }

@@ -2,11 +2,11 @@
 
 use super::booking_look::{calendar, in_booking};
 use super::*;
-use crate::studio_colors::{contrast_mark, fill};
-use crate::style::{BLOCK_CORNER, DOT_RADIUS, STRIPE_WIDTH, WIDE_STRIPE_WIDTH};
-use crate::test_support::shapes;
-use crate::type_patterns;
 use oh3_core::BookingStatus;
+use oh3_ui::studio_colors::{contrast_mark, fill};
+use oh3_ui::style::{BLOCK_CORNER, DOT_RADIUS, STRIPE_WIDTH, WIDE_STRIPE_WIDTH};
+use oh3_ui::test_support::shapes;
+use oh3_ui::type_patterns;
 use rstest::rstest;
 
 /// The block of the type "Blockiert" (2), whose pattern is `pattern`, in studio A (blue).

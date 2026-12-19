@@ -1,10 +1,7 @@
 //! View tests of the Bookings page, on the whole app: the table, the period, the filter and the search.
 
 use crate::app::OH3App;
-use crate::store::{FakeWorker, Store, StoreEvent};
-use crate::test_support::{
-    booked, click_sidebar, content_buttons, customer, heading, studio, week_settings, with_entry,
-};
+use crate::test_support::{click_sidebar, content_buttons, week_settings};
 use egui::accesskit::{Role, Toggled};
 use egui::vec2;
 use egui_kittest::Harness;
@@ -13,6 +10,8 @@ use jiff::Timestamp;
 use jiff::civil::date;
 use oh3_core::BookingStatus::{Cancelled, Confirmed, Done, Editing, Requested};
 use oh3_core::{BookingSummary, Customer};
+use oh3_ui::store::{FakeWorker, Store, StoreEvent};
+use oh3_ui::test_support::{booked, customer, heading, studio, with_entry};
 
 mod columns;
 mod filter;
@@ -90,7 +89,7 @@ pub(super) fn page_of(
         .with_size(size)
         // Since the booking sheet got its paid row, opening it takes more than the default 4 frames to settle.
         .with_max_steps(8)
-        .with_context_setup(crate::style::apply)
+        .with_context_setup(oh3_ui::style::apply)
         .build_ui_state(|ui, app: &mut OH3App| app.show(ui), app);
     worker.emit(StoreEvent::Studios(vec![studio(1, "Studio 1"), studio(2, "Studio 2")]));
     worker.emit(StoreEvent::Customers(customers));
@@ -176,7 +175,7 @@ pub(super) fn toggle_status(harness: &mut Harness<'static, OH3App>, status: &str
     open_status_filter(harness);
     harness.get_by_role_and_label(Role::CheckBox, status).click();
     harness.run();
-    crate::test_support::press(harness, egui::Key::Escape);
+    oh3_ui::test_support::press(harness, egui::Key::Escape);
     assert!(
         harness.query_by_role_and_label(Role::CheckBox, status).is_none(),
         "setup: the list closed"

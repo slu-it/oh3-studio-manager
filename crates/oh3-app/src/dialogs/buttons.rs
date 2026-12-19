@@ -2,7 +2,7 @@
 
 use egui::{Align, Button, Layout, Response, RichText, Ui, WidgetText, vec2};
 
-use crate::style::MIN_TOUCH;
+use oh3_ui::style::MIN_TOUCH;
 
 /// Least width of each of the two buttons, in points.
 const BUTTON_WIDTH: f32 = 128.0;
@@ -97,7 +97,7 @@ fn text(ui: &Ui, choice: &Choice) -> WidgetText {
     match choice.look {
         Look::Plain => text,
         Look::Emphasised => text.strong(),
-        Look::Destructive => text.color(crate::style::destructive(ui.visuals())),
+        Look::Destructive => text.color(oh3_ui::style::destructive(ui.visuals())),
     }
     .into()
 }

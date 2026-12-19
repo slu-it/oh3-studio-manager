@@ -5,9 +5,9 @@
 use oh3_core::CustomerId;
 
 use super::entries::{self, EntryColumn};
-use crate::booking_status::StatusSet;
 use crate::pages::bookings::{Column, Listing, Period, RowCache};
-use crate::widgets::table::{Direction, Sort};
+use oh3_ui::booking_status::StatusSet;
+use oh3_ui::widgets::table::{Direction, Sort};
 
 /// The two tables of the page, one at a time.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -87,7 +87,7 @@ impl CustomerPageState {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_support::customer_id;
+    use oh3_ui::test_support::customer_id;
 
     fn changed() -> CustomerPageState {
         CustomerPageState {

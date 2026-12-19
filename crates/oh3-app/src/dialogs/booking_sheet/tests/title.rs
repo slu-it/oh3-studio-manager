@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::dialogs::layer_tests::hold_frame;
-use crate::test_support::{painted_in_field, placeholder_of};
+use oh3_ui::test_support::{painted_in_field, placeholder_of};
 
 const ICON: &str = "Hinweis zum Titel";
 const INFO: &str = "Optional. Ohne Titel zeigt die Buchung den Namen des Kunden.";
@@ -165,7 +165,7 @@ fn the_label_row_is_as_tall_as_the_label_and_the_hit_area_is_44_wide_and_clear_o
     let icon = icon(&harness).rect();
     let label = label.rect();
     assert_eq!(icon.height(), label.height(), "as tall as the label row");
-    assert!(icon.width() >= crate::style::MIN_TOUCH, "{icon:?} wide enough");
+    assert!(icon.width() >= oh3_ui::style::MIN_TOUCH, "{icon:?} wide enough");
     assert!(
         icon.bottom() <= title_rect(&harness).top(),
         "{icon:?} overlaps the field"
@@ -207,7 +207,7 @@ fn the_hit_area_is_centred_on_the_glyph_right_of_the_label() {
 
     let label = harness.get_by_role_and_label(Role::Label, "Titel").rect();
     let area = icon(&harness).rect();
-    let glyphs: Vec<egui::Rect> = crate::test_support::shapes(&harness)
+    let glyphs: Vec<egui::Rect> = oh3_ui::test_support::shapes(&harness)
         .into_iter()
         .filter_map(|shape| match shape {
             egui::Shape::Text(text) if text.galley.text() == egui_phosphor::regular::INFO => {

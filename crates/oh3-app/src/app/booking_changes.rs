@@ -4,9 +4,9 @@
 use oh3_core::{Booking, BookingId, BookingStatus, EntryId, NewBooking};
 
 use super::OH3App;
-use super::directory::Directory;
 use crate::pages::BookingChange;
-use crate::store::{Failure, SaveId, StoreCommand};
+use oh3_ui::directory::Directory;
+use oh3_ui::store::{Failure, SaveId, StoreCommand};
 
 /// What a quick save changed: one field of the booking, which shows already.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -9,14 +9,14 @@ use super::booking_tests::{customers, edit, in_booking, new, own};
 use super::flow_tests::{is_open, sent, titled};
 use super::tests::*;
 use super::*;
-use crate::app::directory::Directory;
-use crate::style::MIN_TOUCH;
-use crate::test_support::{booked, click_button, press, save_is_disabled};
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use jiff::civil::{Date, date};
 use oh3_core::{BookingStatus, CalendarEntry, at};
+use oh3_ui::directory::Directory;
+use oh3_ui::style::MIN_TOUCH;
+use oh3_ui::test_support::{booked, click_button, press, save_is_disabled};
 
 const ERROR: &str = "Dieser Kunde ist gelöscht. Bitte einen anderen wählen.";
 /// The error while the entry is in a booking: the sheet has no customer field then, only another booking helps.
@@ -48,7 +48,7 @@ fn edit_in(locale: &str, entry: &CalendarEntry, status: BookingStatus) -> Harnes
 /// The link and day of the entry the last save carries.
 fn saved(harness: &Harness<'static, Fixture>) -> Option<(EntryLink, Date)> {
     match sent(harness).pop() {
-        Some(crate::store::StoreCommand::SaveEntry { entry, .. }) => {
+        Some(oh3_ui::store::StoreCommand::SaveEntry { entry, .. }) => {
             Some((entry.link, oh3_core::local(entry.time.start()).0))
         }
         _ => None,

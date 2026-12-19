@@ -1,9 +1,10 @@
 //! The booking's entries as chips, and the buttons after them.
 
 use super::*;
-use crate::studio_colors;
-use crate::test_support::{filled_circles, flip_chips, focused_name, shown_studios};
+use crate::test_support::{flip_chips, shown_studios};
 use oh3_core::CalendarMode;
+use oh3_ui::studio_colors;
+use oh3_ui::test_support::{filled_circles, focused_name};
 
 const MORNING: &str = "09:00–10:00 B";
 const NOON: &str = "12:00–13:30 A, Event";
@@ -74,7 +75,7 @@ fn a_chip_is_a_pill_with_the_dot_and_the_text_in_the_middle_of_its_height() {
     );
     let mut texts = Vec::new();
     let mut outlines = Vec::new();
-    for shape in crate::test_support::shapes(&harness) {
+    for shape in oh3_ui::test_support::shapes(&harness) {
         match shape {
             egui::Shape::Text(shape) if shape.galley.text() == MORNING => {
                 texts.push(shape.galley.rect.translate(shape.pos.to_vec2()));

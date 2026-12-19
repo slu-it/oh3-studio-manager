@@ -1,9 +1,10 @@
 //! The two segments over the table, the bookings and the entries.
 
 use super::*;
-use crate::test_support::{flip_chips, shown_studios, with_entry};
+use crate::test_support::{flip_chips, shown_studios};
 use egui::accesskit::Toggled;
 use oh3_core::CalendarMode;
+use oh3_ui::test_support::with_entry;
 use rstest::rstest;
 
 /// Anna's bookings 1 (18 December, "Hochzeit", 4 people, an entry), 2 (2 December, requested, "Porträts") and 3 (10 January,
@@ -96,7 +97,7 @@ pub(super) fn has_title(harness: &Harness<'static, OH3App>, role: Role, title: &
 
 /// Whether a text equal to `title` is painted: a title that cannot be clicked is no node of the accessibility tree.
 pub(super) fn painted(harness: &Harness<'static, OH3App>, title: &str) -> bool {
-    crate::test_support::shapes(harness)
+    oh3_ui::test_support::shapes(harness)
         .into_iter()
         .any(|shape| matches!(shape, egui::Shape::Text(text) if text.galley.text() == title))
 }
@@ -374,7 +375,7 @@ fn a_booking_entry_shows_its_bookings_status_icon_and_title_and_a_standalone_one
     );
     assert!(has_title(&harness, Role::Button, "Status"));
     assert!(
-        painted(&harness, crate::booking_status::glyph(Confirmed)),
+        painted(&harness, oh3_ui::booking_status::glyph(Confirmed)),
         "the icon of the booking's status"
     );
 }

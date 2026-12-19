@@ -3,9 +3,9 @@
 
 use super::super::widths;
 use super::*;
-use crate::booking_status;
-use crate::test_support::shapes;
 use egui_phosphor::regular::CURRENCY_EUR;
+use oh3_ui::booking_status;
+use oh3_ui::test_support::shapes;
 
 /// The painted texts equal to `text`, each with whether it was cut.
 fn painted(harness: &Harness<'static, OH3App>, text: &str) -> Vec<(egui::Rect, bool)> {
@@ -96,7 +96,7 @@ fn the_date_column_fits_the_widest_date_of_the_language_and_is_no_wider_than_tha
     let mut widest = 0.0f32;
     let mut day = date(2026, 1, 1);
     while day.year() < 2031 {
-        widest = widest.max(width(&crate::calendar::format::table_day(day)));
+        widest = widest.max(width(&oh3_ui::format::table_day(day)));
         day = day.tomorrow().unwrap();
     }
 

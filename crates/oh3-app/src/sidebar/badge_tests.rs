@@ -2,14 +2,15 @@
 
 use super::*;
 use crate::app::OH3App;
-use crate::store::{FakeWorker, StoreEvent};
-use crate::style::{SIDEBAR_WIDTH, SMALL};
-use crate::test_support::{booking, filled, harness_with, shapes, sidebar_button};
+use crate::test_support::{harness_with, sidebar_button};
 use egui::Color32;
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable};
 use jiff::civil::date;
+use oh3_ui::store::{FakeWorker, StoreEvent};
+use oh3_ui::style::{SIDEBAR_WIDTH, SMALL};
+use oh3_ui::test_support::{booking, filled, shapes};
 use rstest::rstest;
 
 /// `n` unpaid bookings and `paid` paid ones, on other days.
@@ -182,7 +183,7 @@ fn the_row_keeps_its_id_with_and_without_the_pill() {
 fn a_long_text_is_cut_before_the_pill_never_under_it() {
     let mut harness = Harness::builder()
         .with_size(egui::vec2(SIDEBAR_WIDTH, 100.0))
-        .with_context_setup(crate::style::apply)
+        .with_context_setup(oh3_ui::style::apply)
         .build_ui(|ui| {
             top_row(ui, "row", &"W".repeat(60), false, None, Some(1000));
         });

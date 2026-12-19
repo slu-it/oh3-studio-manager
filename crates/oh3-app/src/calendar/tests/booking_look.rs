@@ -4,13 +4,13 @@
 use super::drag::point;
 use super::*;
 use crate::calendar::block::{Look, TEXT_PADDING};
-use crate::style::STRIPE_WIDTH;
-use crate::test_support::{booked, customer, filled_rects, press_and_move, shapes};
-use crate::type_patterns;
-use crate::{booking_status, studio_colors};
 use egui::Stroke;
 use oh3_core::TypePattern;
 use oh3_core::{BookingId, BookingStatus, EntryLink};
+use oh3_ui::style::STRIPE_WIDTH;
+use oh3_ui::test_support::{booked, customer, filled_rects, press_and_move, shapes};
+use oh3_ui::type_patterns;
+use oh3_ui::{booking_status, studio_colors};
 use rstest::rstest;
 
 const fn link(n: u128) -> EntryLink {
@@ -79,7 +79,7 @@ fn a_block_shows_its_bookings_status_at_its_top_right_and_says_it(
     assert!((icon.top() - inside.top()).abs() < 0.5, "{icon:?} {inside:?}");
     // One and a half times the small text's size, so it reads at a glance; the lines beside it, the first two, make room
     // for it.
-    let large = icon_height(&harness, status, 1.5 * crate::style::SMALL);
+    let large = icon_height(&harness, status, 1.5 * oh3_ui::style::SMALL);
     assert!((icon.height() - large).abs() < 0.5, "not {large}: {icon:?}");
     assert_eq!(color, look_of(&harness, TypePattern::Plain, status).mark);
     for text in [first_line, "Shooting", "10:00–13:00"] {
@@ -227,7 +227,7 @@ fn the_icon_stands_for_a_type_of_which_egui_leaves_only_the_dots(
         let mut fixture = calendar(CalendarMode::Week, status, side_by_side.collect());
         fixture
             .types
-            .push(crate::test_support::kind(3, "Fotoshooting", TypePattern::Plain));
+            .push(oh3_ui::test_support::kind(3, "Fotoshooting", TypePattern::Plain));
         fixture.harness_sized("de", vec2(window, 700.0))
     };
     // Without a known booking a block shows its text, however little is left of it.
@@ -288,10 +288,10 @@ fn a_block_too_low_for_the_icon_shows_it_smaller_or_leaves_it_out(
     let tall = week(6.0);
     let body = tall.state().state.hour_height() * 6.0;
     let height = |size| match size {
-        IconSize::Large => icon_height(&tall, status, 1.5 * crate::style::SMALL),
-        IconSize::Small => icon_height(&tall, status, 0.75 * crate::style::SMALL),
+        IconSize::Large => icon_height(&tall, status, 1.5 * oh3_ui::style::SMALL),
+        IconSize::Small => icon_height(&tall, status, 0.75 * oh3_ui::style::SMALL),
     };
-    let hour_height = 2.0 * (height(of) + TEXT_PADDING.y + room + 2.0 * crate::style::BLOCK_INSET);
+    let hour_height = 2.0 * (height(of) + TEXT_PADDING.y + room + 2.0 * oh3_ui::style::BLOCK_INSET);
 
     let harness = week(body / hour_height);
 
@@ -334,7 +334,7 @@ fn a_chip_shows_its_bookings_status_before_the_time_and_says_it(
     assert!((text.left() - icon.right() - 4.0).abs() < 0.5, "{text:?} {icon:?}");
     // A chip is one line of small text: its icon keeps that size.
     assert!(
-        (icon.height() - icon_height(&harness, status, crate::style::SMALL)).abs() < 0.5,
+        (icon.height() - icon_height(&harness, status, oh3_ui::style::SMALL)).abs() < 0.5,
         "{icon:?}"
     );
     assert!(chip.contains_rect(text), "{text:?} out of {chip:?}");
@@ -517,7 +517,7 @@ fn a_booking_cancelled_during_a_drag_ends_it(#[case] page: Option<u128>, #[case]
         usize::from(drops),
         "the preview"
     );
-    crate::test_support::pointer_button(&mut harness, to, false);
+    oh3_ui::test_support::pointer_button(&mut harness, to, false);
     assert_eq!(
         harness.state().actions.len(),
         usize::from(drops),

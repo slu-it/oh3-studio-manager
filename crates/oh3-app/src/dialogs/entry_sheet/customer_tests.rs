@@ -7,13 +7,13 @@ use super::super::tests::{Fixture, harness_with};
 use super::flow_tests::{checked, is_open, save_of, sent, titled};
 use super::tests::*;
 use super::*;
-use crate::app::directory::Directory;
-use crate::style::MIN_TOUCH;
-use crate::test_support::{booking, click_button, customer, customer_id, painted_in_field, placeholder_of, press};
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable};
 use oh3_core::{BookingId, CalendarEntry, Customer, EntryLink};
+use oh3_ui::directory::Directory;
+use oh3_ui::style::MIN_TOUCH;
+use oh3_ui::test_support::{booking, click_button, customer, customer_id, painted_in_field, placeholder_of, press};
 
 /// Anna (1), Berta (2) and Carla (3), who was deleted.
 fn customers() -> Vec<Customer> {
@@ -52,7 +52,7 @@ fn edit(link: EntryLink) -> Harness<'static, Fixture> {
     sheet("de", |dialogs| dialogs.open_edit_entry(&linked(link)))
 }
 
-const ANNA: EntryLink = EntryLink::Standalone(Some(crate::test_support::customer_id(1)));
+const ANNA: EntryLink = EntryLink::Standalone(Some(oh3_ui::test_support::customer_id(1)));
 
 /// Opens the picker, whose button is `button`, and clicks the row `row`.
 fn pick_customer(harness: &mut Harness<'static, Fixture>, button: &str, row: &str) {
@@ -63,7 +63,7 @@ fn pick_customer(harness: &mut Harness<'static, Fixture>, button: &str, row: &st
 /// What the sheet saved last was for.
 fn saved_link(harness: &Harness<'static, Fixture>) -> Option<EntryLink> {
     match sent(harness).pop() {
-        Some(crate::store::StoreCommand::SaveEntry { entry, .. }) => Some(entry.link),
+        Some(oh3_ui::store::StoreCommand::SaveEntry { entry, .. }) => Some(entry.link),
         _ => None,
     }
 }
@@ -220,7 +220,7 @@ fn with_the_customer_button_scrolled_out_of_view_nothing_is_painted_at_a_place_t
         harness.get_by_role_and_label(role, label).focus();
         harness.run_steps(8);
 
-        let shapes = crate::test_support::shapes(&harness);
+        let shapes = oh3_ui::test_support::shapes(&harness);
         let strays: Vec<_> = shapes
             .iter()
             .filter(|shape| match shape {

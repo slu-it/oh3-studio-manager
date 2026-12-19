@@ -4,12 +4,12 @@
 use super::entry_sheet::tests::{has_text, point_at, text_field};
 use super::stacked_booking_tests::*;
 use super::tests::{Fixture, focused};
-use crate::store::SavedId;
-use crate::test_support::{click_button, customer_id, press};
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use oh3_core::EntryLink;
+use oh3_ui::store::SavedId;
+use oh3_ui::test_support::{click_button, customer_id, press};
 
 const ADD_CUSTOMER: &str = "Neuer Kunde …";
 const CUSTOMER_FAILED: &str = "Der Kunde konnte nicht gespeichert werden.";

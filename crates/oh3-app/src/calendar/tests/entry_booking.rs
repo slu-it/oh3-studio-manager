@@ -3,9 +3,10 @@
 use super::drag_entry::app_showing;
 use super::*;
 use crate::app::OH3App;
-use crate::store::{FakeWorker, StoreCommand, StoreEvent};
-use crate::test_support::{booked, content_buttons, customer, heading, press};
+use crate::test_support::content_buttons;
 use oh3_core::{BookingId, BookingStatus, EntryLink, Page};
+use oh3_ui::store::{FakeWorker, StoreCommand, StoreEvent};
+use oh3_ui::test_support::{booked, customer, heading, press};
 
 const BLOCK: &str = "Shooting, 10:00–12:00, B, Event, Buchung bestätigt";
 const OPEN: &str = "Zur Buchung";
@@ -71,7 +72,7 @@ fn opening_an_entrys_booking_leads_to_the_bookings_own_page(#[case] key: Option<
 #[test]
 fn an_entrys_booking_opened_on_a_studios_page_leads_back_to_the_bookings() {
     let (mut harness, _worker) = app();
-    harness.state_mut().go(Page::Studio(crate::test_support::id(2)));
+    harness.state_mut().go(Page::Studio(oh3_ui::test_support::id(2)));
     harness.run();
     content_buttons(&harness, BLOCK)[0].click();
     harness.run();

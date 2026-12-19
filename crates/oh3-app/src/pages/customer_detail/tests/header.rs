@@ -77,8 +77,8 @@ fn save_new_booking(harness: &mut Harness<'static, OH3App>, worker: &FakeWorker)
         "setup: the save waits"
     );
     worker.emit(StoreEvent::Saved(
-        crate::store::SaveId(1),
-        Ok(crate::store::SavedId::Booking(NEW)),
+        oh3_ui::store::SaveId(1),
+        Ok(oh3_ui::store::SavedId::Booking(NEW)),
     ));
     harness.run();
 }
@@ -189,7 +189,7 @@ fn in_the_smallest_window_the_name_comes_before_the_buttons_and_their_text_is_ce
     ] {
         let rect = button(&harness, name);
         assert!(rect.top() >= title.bottom(), "{name} {rect:?} {title:?}");
-        let painted = crate::test_support::shapes(&harness)
+        let painted = oh3_ui::test_support::shapes(&harness)
             .into_iter()
             .find_map(|shape| match shape {
                 egui::Shape::Text(shape) if shape.galley.text().ends_with(text) => Some(shape.visual_bounding_rect()),

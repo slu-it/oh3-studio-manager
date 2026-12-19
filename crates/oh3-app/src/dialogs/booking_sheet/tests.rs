@@ -4,14 +4,14 @@
 use super::super::Dialogs;
 use super::super::tests::{Fixture, harness_with};
 use super::*;
-use crate::store::{Failure, FailureKind, SaveId, SavedId, StoreCommand};
-use crate::test_support::{booked, click_button, customer, customer_id, focused_name, press, save_is_disabled};
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable};
 use jiff::civil::date;
 use oh3_core::BookingStatus::{Confirmed, Editing};
 use oh3_core::{BookingInfo, BookingSummary, Customer, RawBooking};
+use oh3_ui::store::{Failure, FailureKind, SaveId, SavedId, StoreCommand};
+use oh3_ui::test_support::{booked, click_button, customer, customer_id, focused_name, press, save_is_disabled};
 
 mod delete;
 mod errors;

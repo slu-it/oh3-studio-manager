@@ -4,8 +4,8 @@
 use super::app::app;
 use super::*;
 use crate::app::OH3App;
-use crate::store::{Failure, FailureKind, FakeWorker, SaveId, StoreCommand, StoreEvent};
 use crate::test_support::click;
+use oh3_ui::store::{Failure, FailureKind, FakeWorker, SaveId, StoreCommand, StoreEvent};
 use std::time::Duration;
 
 const FAILED: &str = "Der Kalendereintrag konnte nicht gespeichert werden.";
@@ -44,7 +44,7 @@ fn the_sheet_stays_open_until_the_worker_confirms_and_then_closes() {
     assert_eq!(saves(&worker), [SaveId(1)]);
     harness.get_by_role_and_label(Role::Label, "Neuer Kalendereintrag");
 
-    worker.emit(StoreEvent::Saved(SaveId(1), Ok(crate::test_support::saved_entry())));
+    worker.emit(StoreEvent::Saved(SaveId(1), Ok(oh3_ui::test_support::saved_entry())));
     harness.run();
 
     assert!(
@@ -144,7 +144,7 @@ fn saving_with_a_worker_that_is_already_gone_fails_at_once() {
 fn a_save_that_is_answered_just_before_the_worker_ends_still_succeeds() {
     let (mut harness, worker) = saving();
 
-    worker.emit(StoreEvent::Saved(SaveId(1), Ok(crate::test_support::saved_entry())));
+    worker.emit(StoreEvent::Saved(SaveId(1), Ok(oh3_ui::test_support::saved_entry())));
     drop(worker);
     harness.run();
 
@@ -166,7 +166,7 @@ fn a_pending_save_asks_for_a_repaint_every_second_and_nothing_else_does() {
         "waiting for the answer"
     );
 
-    worker.emit(StoreEvent::Saved(SaveId(1), Ok(crate::test_support::saved_entry())));
+    worker.emit(StoreEvent::Saved(SaveId(1), Ok(oh3_ui::test_support::saved_entry())));
     harness.run();
 
     assert_eq!(
@@ -209,11 +209,14 @@ fn adding_a_customer() -> (Harness<'static, OH3App>, FakeWorker) {
 #[case::the_list_never(false)]
 fn a_customer_added_from_the_entry_sheet_is_saved_with_the_entry(#[case] list: bool) {
     let (mut harness, worker) = adding_a_customer();
-    let clara = crate::test_support::customer_id(2);
+    let clara = oh3_ui::test_support::customer_id(2);
 
-    worker.emit(StoreEvent::Saved(SaveId(1), Ok(crate::store::SavedId::Customer(clara))));
+    worker.emit(StoreEvent::Saved(
+        SaveId(1),
+        Ok(oh3_ui::store::SavedId::Customer(clara)),
+    ));
     if list {
-        worker.emit(StoreEvent::Customers(vec![crate::test_support::customer(
+        worker.emit(StoreEvent::Customers(vec![oh3_ui::test_support::customer(
             2,
             "Clara Neu",
             "",

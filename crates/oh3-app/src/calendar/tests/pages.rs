@@ -4,12 +4,13 @@ use super::app::{app, app_with, watched, week_of};
 use super::drag::{dragging, point};
 use super::*;
 use crate::app::OH3App;
-use crate::settings::Settings;
-use crate::settings::tests::MemoryStorage;
-use crate::store::StoreCommand;
-use crate::test_support::{click_sidebar, press_and_move};
+use crate::test_support::click_sidebar;
 use eframe::App as _;
 use oh3_core::Page;
+use oh3_ui::settings::Settings;
+use oh3_ui::store::StoreCommand;
+use oh3_ui::test_support::MemoryStorage;
+use oh3_ui::test_support::press_and_move;
 
 const DAY_LABEL: &str = "Montag, 14. Dezember 2026";
 const WEEK_LABEL: &str = "KW 51 · 14.–20. Dez. 2026";
@@ -110,10 +111,10 @@ fn today_on_a_studio_page_is_todays_date_on_the_overview() {
 }
 
 #[rstest::rstest]
-#[case::overview_to_a_studio(Page::Overview, Page::Studio(crate::test_support::id(1)))]
+#[case::overview_to_a_studio(Page::Overview, Page::Studio(oh3_ui::test_support::id(1)))]
 #[case::overview_to_a_page_without_a_calendar(Page::Overview, Page::Studios)]
-#[case::studio_to_a_page_without_a_calendar(Page::Studio(crate::test_support::id(1)), Page::Studios)]
-#[case::studio_to_the_overview(Page::Studio(crate::test_support::id(1)), Page::Overview)]
+#[case::studio_to_a_page_without_a_calendar(Page::Studio(oh3_ui::test_support::id(1)), Page::Studios)]
+#[case::studio_to_the_overview(Page::Studio(oh3_ui::test_support::id(1)), Page::Overview)]
 fn leaving_a_page_and_coming_back_scrolls_it_to_nine_again(#[case] start: Page, #[case] other: Page) {
     let (mut harness, _worker) = app();
     harness.state_mut().go(start);
@@ -139,7 +140,7 @@ fn a_drag_in_progress_is_over_after_the_app_switches_pages() {
     press_and_move(&mut harness, from, from + vec2(0.0, 60.0));
     assert!(dragging(&harness), "no drag to end");
 
-    harness.state_mut().go(Page::Studio(crate::test_support::id(1)));
+    harness.state_mut().go(Page::Studio(oh3_ui::test_support::id(1)));
     harness.run();
     harness.state_mut().go(Page::Overview);
     harness.run();

@@ -1,7 +1,7 @@
 //! A card on its own, in a `Ui` of a given width: where its lines lie.
 
 use super::*;
-use crate::style::CARD_PADDING;
+use oh3_ui::style::CARD_PADDING;
 
 /// Where the text painted as exactly `text` lies, and whether it was cut; panics unless it was painted once.
 fn text_at(harness: &Harness<'static>, text: &str) -> (Rect, bool) {
@@ -25,7 +25,7 @@ fn card_alone(width: f32) -> Harness<'static> {
     let directory = Directory::of(people(), vec![summary.clone()]);
     let mut harness = Harness::builder()
         .with_size(vec2(width, 300.0))
-        .with_context_setup(crate::style::apply)
+        .with_context_setup(oh3_ui::style::apply)
         .build_ui(move |ui| {
             card(ui, &summary, &directory, TODAY, row_height(ui));
         });

@@ -4,10 +4,11 @@
 use super::app::{app, watched, week_of};
 use super::*;
 use crate::app::OH3App;
-use crate::store::{FakeWorker, Store, StoreCommand, StoreEvent, Watch};
-use crate::test_support::{click_sidebar, press};
+use crate::test_support::click_sidebar;
 use oh3_core::TypePattern;
 use oh3_core::{Language, NewEntry};
+use oh3_ui::store::{FakeWorker, Store, StoreCommand, StoreEvent, Watch};
+use oh3_ui::test_support::press;
 
 /// 2026-12-14 23:30 in Berlin.
 fn late() -> Timestamp {
@@ -28,7 +29,7 @@ fn app_at(clock: fn() -> Timestamp) -> (Harness<'static, OH3App>, FakeWorker) {
         .with_settings(crate::test_support::week_settings(), Language::German);
     let mut harness = Harness::builder()
         .with_size(vec2(1200.0, 800.0))
-        .with_context_setup(crate::style::apply)
+        .with_context_setup(oh3_ui::style::apply)
         .build_ui_state(|ui, app: &mut OH3App| app.show(ui), app);
     worker.emit(StoreEvent::Studios(vec![
         coloured(1, "A", StudioColor::Blue),
@@ -142,7 +143,7 @@ fn command_n_opens_the_sheet() {
 fn click_slot(harness: &mut Harness<'static, OH3App>, header: &str, minutes: f32) {
     let column = rect_of(harness, Role::Label, header);
     let state = harness.state().shown_calendar();
-    let y = column.bottom() + crate::style::DAY_EDGE + minutes / 60.0 * state.hour_height() - state.offset();
+    let y = column.bottom() + oh3_ui::style::DAY_EDGE + minutes / 60.0 * state.hour_height() - state.offset();
     click_at_app(harness, pos2(column.center().x, y));
 }
 
@@ -298,8 +299,8 @@ fn saving_a_new_entry_sends_it_to_the_worker_and_keeps_the_sheet_until_the_answe
     assert!(harness.state_mut().dialogs_mut().is_open(), "closed before the answer");
     // Closing the sheet stops watching its day.
     worker.emit(StoreEvent::Saved(
-        crate::store::SaveId(1),
-        Ok(crate::test_support::saved_entry()),
+        oh3_ui::store::SaveId(1),
+        Ok(oh3_ui::test_support::saved_entry()),
     ));
     harness.run();
     assert_eq!(worker.commands(), [StoreCommand::Watch(week_watch())]);

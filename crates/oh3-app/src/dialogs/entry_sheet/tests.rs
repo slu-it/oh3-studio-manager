@@ -7,12 +7,12 @@ use rstest::rstest;
 use super::super::Dialogs;
 use super::super::tests::{Fixture, harness_with};
 use super::*;
-use crate::test_support::{coloured, id, kind, save_is_disabled, type_id};
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use jiff::civil::{Date, date};
 use oh3_core::{CalendarEntry, EntryDetails, RawDetails, StudioColor, at};
+use oh3_ui::test_support::{coloured, id, kind, save_is_disabled, type_id};
 
 pub(super) const DAY: Date = date(2026, 12, 14);
 
@@ -230,8 +230,8 @@ fn editing_shows_every_field_of_the_entry_and_a_delete_button() {
 fn the_studio_dropdown_lists_every_studio_in_order_each_with_its_colour_dot() {
     let mut harness = new_sheet("de", new_draft());
     let dark = harness.ctx.global_style().visuals.dark_mode;
-    let blue = crate::studio_colors::fill(StudioColor::Blue, dark);
-    let orange = crate::studio_colors::fill(StudioColor::Orange, dark);
+    let blue = oh3_ui::studio_colors::fill(StudioColor::Blue, dark);
+    let orange = oh3_ui::studio_colors::fill(StudioColor::Orange, dark);
 
     point_at(&mut harness, Role::ComboBox, "Studio");
 
@@ -240,7 +240,7 @@ fn the_studio_dropdown_lists_every_studio_in_order_each_with_its_colour_dot() {
         harness.get_by_role_and_label(Role::Button, "B").rect(),
     );
     assert!(a.bottom() <= b.top(), "A above B: {a:?} {b:?}");
-    let dots = |fill| crate::test_support::filled_circles(&harness, fill);
+    let dots = |fill| oh3_ui::test_support::filled_circles(&harness, fill);
     // A is also the shown value, so it has a dot there too.
     assert_eq!(dots(blue).len(), 2, "{:?}", dots(blue));
     let [(centre, diameter)] = dots(orange)[..] else {
@@ -401,10 +401,10 @@ pub(super) fn draft_with(studio: Option<u128>, start: Quarter, end: Quarter) -> 
 
 /// The placeholder of the title field.
 pub(super) fn title_placeholder(harness: &Harness<'static, Fixture>) -> Option<String> {
-    crate::test_support::placeholder_of(harness, "Titel")
+    oh3_ui::test_support::placeholder_of(harness, "Titel")
 }
 
 /// The texts painted inside the title field in the last frame.
 pub(super) fn painted_in_title(harness: &Harness<'static, Fixture>) -> Vec<String> {
-    crate::test_support::painted_in_field(harness, "Titel")
+    oh3_ui::test_support::painted_in_field(harness, "Titel")
 }

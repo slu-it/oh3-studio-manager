@@ -2,12 +2,13 @@
 
 use super::tests::{content_text, content_texts_equal, page, page_with, slot};
 use crate::app::OH3App;
-use crate::store::FakeWorker;
-use crate::studio_colors;
-use crate::style::SIDEBAR_WIDTH;
-use crate::test_support::{coloured, content_button, filled_circles, heading};
+use crate::test_support::content_button;
 use egui_kittest::Harness;
 use oh3_core::StudioColor;
+use oh3_ui::store::FakeWorker;
+use oh3_ui::studio_colors;
+use oh3_ui::style::SIDEBAR_WIDTH;
+use oh3_ui::test_support::{coloured, filled_circles, heading};
 
 /// The studios A (1, red) and B (2, purple) on the Studios page.
 fn red_and_purple() -> (Harness<'static, OH3App>, FakeWorker) {

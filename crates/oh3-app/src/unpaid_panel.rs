@@ -14,14 +14,15 @@ use jiff::civil::Date;
 use oh3_core::{BookingId, BookingSummary};
 use rust_i18n::t;
 
-use crate::app::directory::Directory;
-use crate::calendar::{format, until_next_minute};
-use crate::style::{
+use crate::calendar::until_next_minute;
+use oh3_ui::directory::Directory;
+use oh3_ui::format;
+use oh3_ui::style::{
     BODY, CARD_CORNER, CARD_PADDING, HIGHLIGHT_CORNER, ICON_HIGHLIGHT_GAP, MIN_TOUCH, SIDEBAR_WIDTH, UNPAID_CARD_GAP,
     UNPAID_MARGIN, UNPAID_STRIP_WIDTH, keep_focus_in_view, sidebar_fill,
 };
-use crate::widgets::keys;
-use crate::{booking_status, names};
+use oh3_ui::widgets::keys;
+use oh3_ui::{booking_status, names};
 
 /// Gap between a card's lines.
 const LINE_GAP: f32 = 2.0;

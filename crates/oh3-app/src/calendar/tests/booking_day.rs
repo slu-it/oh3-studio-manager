@@ -5,11 +5,11 @@ use super::drag::{button, dragging, new_range, point};
 use super::drag_touch::{lift, put_down, slide};
 use super::*;
 use crate::calendar::block::Look;
-use crate::style::{BEHIND_OPACITY, FADED_OPACITY};
-use crate::test_support::{booked, booking_id, cursor, customer, drag, entry_id, press_and_move, quarter, with_entry};
-use crate::{booking_status, studio_colors};
 use egui::{Key, Modifiers};
 use oh3_core::{BookingStatus, EntryLink};
+use oh3_ui::style::{BEHIND_OPACITY, FADED_OPACITY};
+use oh3_ui::test_support::{booked, booking_id, cursor, customer, drag, entry_id, press_and_move, quarter, with_entry};
+use oh3_ui::{booking_status, studio_colors};
 use rstest::rstest;
 
 const OWN: &str = "Shooting, 10:00–12:00, A, Buchung bestätigt";
@@ -93,7 +93,7 @@ fn the_keys_for_the_date_and_the_mode_do_nothing(
     fixture.state.set_date(date(2026, 12, 16));
     let mut harness = fixture.harness("de");
 
-    crate::test_support::press(&mut harness, key);
+    oh3_ui::test_support::press(&mut harness, key);
 
     let state = &harness.state().state;
     assert_eq!((state.mode(), state.date()), (CalendarMode::Day, date(2026, 12, 16)));
@@ -129,7 +129,7 @@ fn drawn(harness: &Harness<'static, Fixture>) -> [Vec<Drawn>; 2] {
             (full.gamma_multiply(FADED_OPACITY), Drawn::SeeThrough),
             (visuals.panel_fill.lerp_to_gamma(full, BEHIND_OPACITY), Drawn::Behind),
         ] {
-            let count = crate::test_support::filled_rects(harness, fill).len();
+            let count = oh3_ui::test_support::filled_rects(harness, fill).len();
             found.extend(std::iter::repeat_n(how, count));
         }
         found
@@ -242,7 +242,7 @@ fn whose_entry_it_is_counts_when_the_press_becomes_a_drag(
     harness.state_mut().entries[0].link = link;
     harness.step();
 
-    crate::test_support::move_to(&mut harness, to);
+    oh3_ui::test_support::move_to(&mut harness, to);
 
     assert_eq!(painted(&harness, "13:00–15:00").len(), usize::from(drags));
     button(&mut harness, to, false);
@@ -324,7 +324,7 @@ fn in_a_narrow_window_the_line_wraps_beside_the_zoom(#[case] window: f32, #[case
 
     let line = harness.get_by_label_contains("Storniert: ").rect();
     let zoom = rect_of(&harness, Role::Button, "Verkleinern");
-    assert!(line.height() > lines * crate::style::BODY, "too few lines: {line:?}");
+    assert!(line.height() > lines * oh3_ui::style::BODY, "too few lines: {line:?}");
     assert!(line.top() >= zoom.top() - 0.5, "{line:?} {zoom:?}");
     assert!(line.right() <= zoom.left(), "{line:?} {zoom:?}");
     assert!(line.bottom() <= rect_of(&harness, Role::Label, "A").top(), "{line:?}");

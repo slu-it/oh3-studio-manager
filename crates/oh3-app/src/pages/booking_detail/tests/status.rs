@@ -1,9 +1,9 @@
 //! The header's status dropdown, which saves at once, and its Edit and Delete.
 
 use super::*;
-use crate::store::{Failure, FailureKind, SaveId, SavedId};
 use oh3_core::BookingStatus::{Done, Editing};
 use oh3_core::NewBooking;
+use oh3_ui::store::{Failure, FailureKind, SaveId, SavedId};
 
 pub(super) const BANNER: &str = "Die Änderung konnte nicht gespeichert werden.";
 const SHEET: &str = "Buchung bearbeiten";
@@ -157,7 +157,7 @@ fn the_table_has_the_status_picked_before_the_worker_answers() {
         harness.get_by_role_and_label(Role::CheckBox, other).click();
         harness.run();
     }
-    crate::test_support::press(&mut harness, egui::Key::Escape);
+    oh3_ui::test_support::press(&mut harness, egui::Key::Escape);
     click(&mut harness, row);
 
     pick(&mut harness, "Nachbearbeitung");
@@ -346,7 +346,7 @@ fn a_click_beside_the_open_dropdown_only_closes_it() {
     );
 
     let beside = egui::pos2(SIZE.x - 60.0, BOTTOM - 40.0);
-    crate::test_support::drag(&mut harness, beside, beside);
+    oh3_ui::test_support::drag(&mut harness, beside, beside);
 
     assert!(harness.query_by_role_and_label(Role::Button, "Storniert").is_none());
     assert!(!harness.state_mut().dialogs_mut().is_open(), "a sheet opened");
@@ -375,12 +375,12 @@ fn a_click_beside_the_open_dropdown_is_none_on_what_is_under_the_header(#[case] 
         (heading(harness), dialog)
     };
 
-    crate::test_support::drag(&mut harness, at, at);
+    oh3_ui::test_support::drag(&mut harness, at, at);
     assert!(harness.query_by_role_and_label(Role::Button, "Storniert").is_none());
     assert_eq!(shown(&mut harness), (title.to_owned(), false));
 
     // The next one is.
-    crate::test_support::drag(&mut harness, at, at);
+    oh3_ui::test_support::drag(&mut harness, at, at);
     assert_ne!(shown(&mut harness), (title.to_owned(), false));
 }
 

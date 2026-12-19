@@ -4,10 +4,10 @@
 use super::entry_sheet::tests::{confirm, entry, new_draft, text_field, type_into};
 use super::tests::{Fixture, focused, harness_with};
 use super::*;
-use crate::test_support::{click_button, customer, press};
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
+use oh3_ui::test_support::{click_button, customer, press};
 use rstest::rstest;
 
 pub(super) const TALL: egui::Vec2 = egui::vec2(800.0, 1400.0);

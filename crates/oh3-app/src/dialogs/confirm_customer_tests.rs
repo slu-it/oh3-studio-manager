@@ -3,12 +3,12 @@
 
 use super::tests::{Fixture, NOW, harness};
 use super::*;
-use crate::test_support::{customer, customer_id, press};
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable};
 use jiff::civil::date;
 use oh3_core::Customer;
+use oh3_ui::test_support::{customer, customer_id, press};
 use rstest::rstest;
 
 const TITLE: &str = "Kunde löschen?";
@@ -271,7 +271,7 @@ fn a_failure_from_before_the_question_was_sent_is_not_the_dialogs() {
 
 #[test]
 fn a_failure_without_a_customer_dialog_changes_nothing() {
-    let mut harness = harness("de", |d| d.ask_delete(&crate::test_support::studio(1, "A")));
+    let mut harness = harness("de", |d| d.ask_delete(&oh3_ui::test_support::studio(1, "A")));
 
     harness.state_mut().dialogs.check_failed();
     harness.run();

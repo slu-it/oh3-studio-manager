@@ -23,11 +23,11 @@ use super::fields as common;
 use super::saving::{SaveState, WaitingSheet};
 use super::sheet_frame::{Answer, Contents, SheetFrame, Warning};
 use super::{Known, Step};
-use crate::app::directory::Directory;
-use crate::names::name_of;
-use crate::style::keep_focus_in_view;
-use crate::widgets::customer_picker::{Choice, CustomerPicker};
-use crate::widgets::status_dropdown;
+use oh3_ui::directory::Directory;
+use oh3_ui::names::name_of;
+use oh3_ui::style::keep_focus_in_view;
+use oh3_ui::widgets::customer_picker::{Choice, CustomerPicker};
+use oh3_ui::widgets::status_dropdown;
 
 /// The booking Save asks the dialogs to send: the one being edited, if any, and its checked values.
 #[derive(Debug)]

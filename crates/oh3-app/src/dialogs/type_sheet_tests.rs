@@ -2,11 +2,11 @@
 
 use super::tests::{Fixture, harness, harness_sized, is_open};
 use super::*;
-use crate::test_support::{click_button, kind, press, save_is_disabled, type_fields, type_id, type_text};
 use egui::accesskit::{Role, Toggled};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable};
 use oh3_core::TypePattern;
+use oh3_ui::test_support::{click_button, kind, press, save_is_disabled, type_fields, type_id, type_text};
 
 const NEW_TITLE: &str = "Neue Eintragsart";
 const EDIT_TITLE: &str = "Eintragsart bearbeiten";

@@ -2,10 +2,10 @@
 
 use super::tests::*;
 use super::*;
-use crate::test_support::{id, type_id};
 use egui::accesskit::{Role, Toggled};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable};
+use oh3_ui::test_support::{id, type_id};
 
 use super::super::tests::Fixture;
 

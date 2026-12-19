@@ -44,9 +44,9 @@ pub(crate) fn around_booking(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_support::id;
     use jiff::civil::date;
     use oh3_core::{EntryDetails, EntryId, TimeRange};
+    use oh3_ui::test_support::id;
     use uuid::Uuid;
 
     const BOOKING: BookingId = BookingId(Uuid::from_u128(1));

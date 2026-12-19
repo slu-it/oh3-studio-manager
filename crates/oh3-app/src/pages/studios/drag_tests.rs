@@ -4,13 +4,14 @@ use super::drag_support::{Target, centre, drag, insertion_lines, is_dimmed, poin
 
 use super::tests::{content_texts, page_with, theme};
 use crate::app::OH3App;
-use crate::store::{Failure, FailureKind, FakeWorker, StoreCommand, StoreEvent};
-use crate::style::MIN_TOUCH;
-use crate::test_support::{content_button, heading, id, sidebar_button, studio};
+use crate::test_support::{content_button, sidebar_button};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
 use egui_phosphor::regular::DOTS_SIX_VERTICAL;
 use oh3_core::StudioId;
+use oh3_ui::store::{Failure, FailureKind, FakeWorker, StoreCommand, StoreEvent};
+use oh3_ui::style::MIN_TOUCH;
+use oh3_ui::test_support::{heading, id, studio};
 use rstest::rstest;
 
 #[rstest]

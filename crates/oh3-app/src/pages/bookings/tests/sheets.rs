@@ -1,8 +1,8 @@
 //! The page opens the booking sheet and the delete dialog: the New button, Cmd/Ctrl+N, the pencil and the bin.
 
 use super::*;
-use crate::store::{SaveId, SavedId};
-use crate::test_support::heading;
+use oh3_ui::store::{SaveId, SavedId};
+use oh3_ui::test_support::heading;
 
 const NEW_SHEET: &str = "Neue Buchung";
 const EDIT_SHEET: &str = "Buchung bearbeiten";
@@ -96,7 +96,7 @@ fn the_bin_asks_which_booking_with_its_entries_and_confirming_archives_it() {
     harness.run();
     let commands = worker.commands();
     assert!(
-        matches!(commands.as_slice(), [crate::store::StoreCommand::ArchiveBooking(id, _)] if *id == bookings()[0].booking.id),
+        matches!(commands.as_slice(), [oh3_ui::store::StoreCommand::ArchiveBooking(id, _)] if *id == bookings()[0].booking.id),
         "{commands:?}"
     );
 }

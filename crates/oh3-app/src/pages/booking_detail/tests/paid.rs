@@ -2,9 +2,9 @@
 
 use super::status::{BANNER, failure, full, full_paid, page, pick, save_of, status};
 use super::*;
-use crate::store::{SaveId, SavedId};
 use oh3_core::BookingStatus::Editing;
 use oh3_core::NewBooking;
+use oh3_ui::store::{SaveId, SavedId};
 
 const PAID: &str = "Bezahlt";
 
@@ -110,7 +110,7 @@ fn the_focus_stays_on_the_checkbox_when_the_layout_changes() {
     harness.set_size(vec2(800.0, 500.0));
     harness.run_steps(8);
 
-    assert_eq!(crate::test_support::focused_name(&harness).as_deref(), Some(PAID));
+    assert_eq!(oh3_ui::test_support::focused_name(&harness).as_deref(), Some(PAID));
     assert!(
         harness.get_by_role_and_label(Role::CheckBox, PAID).rect().top()
             >= harness.get_by_role(Role::ComboBox).rect().bottom()

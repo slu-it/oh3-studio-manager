@@ -1,11 +1,11 @@
 //! The rows' rules: which bookings show, in which order, and what their cells say.
 
 use super::*;
-use crate::booking_status::{Payment, StatusSet};
-use crate::test_support::{booking, customer, id, studio, with_entry};
-use crate::widgets::table::Direction::{Ascending, Descending};
 use jiff::civil::date;
 use oh3_core::{BookingInfo, BookingStatus, EntryId, Quarter, RawBooking, TimeRange};
+use oh3_ui::booking_status::{Payment, StatusSet};
+use oh3_ui::test_support::{booking, customer, id, studio, with_entry};
+use oh3_ui::widgets::table::Direction::{Ascending, Descending};
 use rstest::rstest;
 
 const TODAY: Date = date(2026, 12, 16);
@@ -32,7 +32,7 @@ fn with_status(mut summary: BookingSummary, status: BookingStatus) -> BookingSum
 }
 
 fn of_customer(mut summary: BookingSummary, customer: u128) -> BookingSummary {
-    summary.booking.customer = crate::test_support::customer_id(customer);
+    summary.booking.customer = oh3_ui::test_support::customer_id(customer);
     summary
 }
 
@@ -67,7 +67,7 @@ fn shown(directory: &Directory, today: Date, listing: &Listing, sort: Sort<Colum
         .collect()
 }
 
-fn by(column: Column, direction: crate::widgets::table::Direction) -> Sort<Column> {
+fn by(column: Column, direction: oh3_ui::widgets::table::Direction) -> Sort<Column> {
     Sort { column, direction }
 }
 
@@ -109,7 +109,7 @@ fn the_period_follows_today_past_midnight() {
 fn each_period_starts_in_its_order(
     #[case] period: Period,
     #[case] column: Column,
-    #[case] direction: crate::widgets::table::Direction,
+    #[case] direction: oh3_ui::widgets::table::Direction,
 ) {
     assert_eq!(period.sort(), Sort { column, direction });
 }
@@ -138,7 +138,7 @@ fn a_customers_listing_keeps_their_bookings_only_and_otherwise_every_customers_s
         customer,
         ..listing(Period::All)
     };
-    let customer = crate::test_support::customer_id;
+    let customer = oh3_ui::test_support::customer_id;
 
     assert_eq!(shown(&list, TODAY, &of(Some(customer(2))), BY_DATE), [1, 3]);
     assert_eq!(shown(&list, TODAY, &of(Some(customer(1))), BY_DATE), [2]);

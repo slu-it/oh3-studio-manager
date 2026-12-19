@@ -7,13 +7,13 @@ use super::booking_tests::*;
 use super::flow_tests::{is_open, sent};
 use super::tests::*;
 use super::*;
-use crate::app::directory::Directory;
-use crate::style::MIN_TOUCH;
-use crate::test_support::click_button;
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable};
 use oh3_core::BookingId;
+use oh3_ui::directory::Directory;
+use oh3_ui::style::MIN_TOUCH;
+use oh3_ui::test_support::click_button;
 
 const OPEN: &str = "Zur Buchung";
 const SAVE_FIRST: &str = "Erst speichern oder abbrechen";

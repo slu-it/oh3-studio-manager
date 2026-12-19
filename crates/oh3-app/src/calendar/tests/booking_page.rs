@@ -7,12 +7,12 @@ use super::drag_entry::{range, update_of};
 use super::entry_sheet::{answer, expect, sheet};
 use super::*;
 use crate::app::OH3App;
-use crate::settings::Settings;
-use crate::settings::tests::MemoryStorage;
-use crate::store::{Failure, FailureKind, FakeWorker, SaveId, SavedId, StoreCommand, StoreEvent, Watch};
-use crate::test_support::{booked, booking_id, customer, drag, heading, id, with_entry};
 use eframe::App as _;
 use oh3_core::{BookingId, BookingStatus, BookingSummary, EntryLink, Page};
+use oh3_ui::settings::Settings;
+use oh3_ui::store::{Failure, FailureKind, FakeWorker, SaveId, SavedId, StoreCommand, StoreEvent, Watch};
+use oh3_ui::test_support::MemoryStorage;
+use oh3_ui::test_support::{booked, booking_id, customer, drag, heading, id, with_entry};
 use rstest::rstest;
 
 const BOOKING: BookingId = booking_id(5);
@@ -114,7 +114,7 @@ fn the_number_of_people_working_from_the_worker_marks_the_blocks_on_the_page() {
     let (mut harness, worker) = overview(BookingStatus::Confirmed);
     super::app::one_person_for_events(&worker);
     let typed = |entry: CalendarEntry| CalendarEntry {
-        kind: Some(crate::test_support::type_id(1)),
+        kind: Some(oh3_ui::test_support::type_id(1)),
         ..entry
     };
 
@@ -433,7 +433,7 @@ fn another_bookings_page_opens_at_that_bookings_first_entry() {
     click(&mut harness, "Vergrößern");
     click(&mut harness, "Vergrößern");
     let mut morning = with_entry(booked(6, 1, WEDNESDAY, BookingStatus::Confirmed, "Taufe", ""), 2, 8, 9);
-    morning.entries[0].id = crate::test_support::entry_id(9);
+    morning.entries[0].id = oh3_ui::test_support::entry_id(9);
     worker.emit(StoreEvent::Bookings(vec![
         booking(BookingStatus::Confirmed, WEDNESDAY, (14, 16)),
         morning,

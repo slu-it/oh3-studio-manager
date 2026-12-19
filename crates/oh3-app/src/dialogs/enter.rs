@@ -2,7 +2,7 @@
 
 use egui::{Id, InputState, Key};
 
-use crate::widgets::keys::first_press;
+use oh3_ui::widgets::keys::first_press;
 
 /// Whether Enter went down in this frame: a first press, not the repeat of a held key (holding Enter on the button that
 /// opens a sheet must not save the sheet).

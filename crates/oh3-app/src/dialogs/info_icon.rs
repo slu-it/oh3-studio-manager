@@ -7,7 +7,7 @@ use egui::{
 };
 use egui_phosphor::regular::INFO;
 
-use crate::style::{MIN_TOUCH, keep_focus_in_view};
+use oh3_ui::style::{MIN_TOUCH, keep_focus_in_view};
 
 /// The widest the popup's text gets before it wraps.
 const POPUP_WIDTH: f32 = 280.0;
@@ -70,10 +70,10 @@ pub(super) fn show(ui: &mut Ui, id: Id, label: Rect, (name, text): (&str, &str))
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_support::shapes;
     use egui::Shape;
     use egui_kittest::Harness;
     use egui_kittest::kittest::Queryable;
+    use oh3_ui::test_support::shapes;
 
     const NAME: &str = "Hinweis";
 
@@ -81,7 +81,7 @@ mod tests {
     fn icon() -> Harness<'static> {
         let mut harness = Harness::builder()
             .with_size(vec2(400.0, 200.0))
-            .with_context_setup(crate::style::apply)
+            .with_context_setup(oh3_ui::style::apply)
             .build_ui(|ui| {
                 let label = ui.label("Titel");
                 show(ui, Id::unique("icon"), label.rect, (NAME, "Optional."));

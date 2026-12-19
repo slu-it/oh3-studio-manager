@@ -3,8 +3,8 @@
 use oh3_core::{BookingErrors, CustomerId, NewBooking};
 use rust_i18n::t;
 
-use crate::app::directory::Directory;
-use crate::widgets::customer_picker::CustomerPicker;
+use oh3_ui::directory::Directory;
+use oh3_ui::widgets::customer_picker::CustomerPicker;
 
 /// What pressing Save (or Enter) does.
 #[derive(Debug, Clone, PartialEq)]

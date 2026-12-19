@@ -1,7 +1,7 @@
 //! The booking's data under the title: customer, day and people in a row, and the note.
 
 use super::*;
-use crate::style::BODY;
+use oh3_ui::style::BODY;
 
 const DAY: &str = "Freitag, 18. Dezember 2026";
 

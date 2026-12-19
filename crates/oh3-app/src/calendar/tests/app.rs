@@ -3,12 +3,13 @@
 use super::*;
 use crate::app::OH3App;
 use crate::app::calendar_wiring::with_breaks;
-use crate::settings::Settings;
-use crate::settings::tests::MemoryStorage;
-use crate::store::{FakeWorker, Store, StoreCommand, StoreEvent, Watch};
-use crate::test_support::{click_sidebar, heading};
+use crate::test_support::click_sidebar;
 use eframe::{App as _, Storage as _};
 use oh3_core::Language;
+use oh3_ui::settings::Settings;
+use oh3_ui::store::{FakeWorker, Store, StoreCommand, StoreEvent, Watch};
+use oh3_ui::test_support::MemoryStorage;
+use oh3_ui::test_support::heading;
 
 /// The app at the acceptance size (1200 × 800) on the fixed clock with `settings`, studios A and B confirmed.
 pub(super) fn app_with(settings: Settings) -> (Harness<'static, OH3App>, FakeWorker) {
@@ -19,7 +20,7 @@ pub(super) fn app_with(settings: Settings) -> (Harness<'static, OH3App>, FakeWor
         .with_settings(settings, Language::German);
     let mut harness = Harness::builder()
         .with_size(vec2(1200.0, 800.0))
-        .with_context_setup(crate::style::apply)
+        .with_context_setup(oh3_ui::style::apply)
         .build_ui_state(|ui, app: &mut OH3App| app.show(ui), app);
     worker.emit(StoreEvent::Studios(vec![
         coloured(1, "A", StudioColor::Blue),
@@ -59,7 +60,7 @@ pub(super) fn day_of(day: Date) -> TimeRange {
 fn the_overview_shows_its_title_then_the_toolbar_then_this_week_with_today_marked() {
     let (mut harness, _worker) = app();
     // The calendar as wide as at the acceptance size without the unpaid panel, which takes the sidebar's width.
-    harness.set_size(vec2(1200.0 + crate::style::SIDEBAR_WIDTH, 800.0));
+    harness.set_size(vec2(1200.0 + oh3_ui::style::SIDEBAR_WIDTH, 800.0));
     harness.run();
 
     assert_eq!(heading(&harness), "Übersicht");
@@ -189,7 +190,7 @@ fn the_grid_settles_at_nine_when_the_hour_height_changes_with_the_page() {
 
 /// Emits the type "Event" (1), which needs a person, and one person working.
 pub(super) fn one_person_for_events(worker: &FakeWorker) {
-    let mut event = crate::test_support::kind(1, "Event", oh3_core::TypePattern::Plain);
+    let mut event = oh3_ui::test_support::kind(1, "Event", oh3_core::TypePattern::Plain);
     event.needs_person = true;
     worker.emit(StoreEvent::EntryTypes(vec![event]));
     worker.emit(StoreEvent::PeopleWorking(oh3_core::PeopleWorking::MIN));
@@ -239,14 +240,14 @@ fn the_mode_and_zoom_are_saved() {
 #[test]
 fn the_shortcuts_work_on_the_overview_and_stop_while_a_dialog_is_open() {
     let (mut harness, _worker) = app();
-    crate::test_support::press(&mut harness, egui::Key::ArrowRight);
+    oh3_ui::test_support::press(&mut harness, egui::Key::ArrowRight);
     harness.get_by_label("KW 52 · 21.–27. Dez. 2026");
     let studio = coloured(1, "A", StudioColor::Blue);
     harness.state_mut().dialogs_mut().ask_delete(&studio);
     harness.run();
 
-    crate::test_support::press(&mut harness, egui::Key::ArrowRight);
-    crate::test_support::press(&mut harness, egui::Key::D);
+    oh3_ui::test_support::press(&mut harness, egui::Key::ArrowRight);
+    oh3_ui::test_support::press(&mut harness, egui::Key::D);
 
     // The open dialog hides the page from screen readers: ask the state.
     let calendar = harness.state().calendar();
@@ -278,12 +279,12 @@ fn the_shortcuts_work_on_a_studio_page_and_stop_while_the_delete_dialog_is_open(
     let (mut harness, _worker) = app();
     click_sidebar(&mut harness, "Studios");
     click_sidebar(&mut harness, "B");
-    crate::test_support::press(&mut harness, egui::Key::ArrowRight);
+    oh3_ui::test_support::press(&mut harness, egui::Key::ArrowRight);
     harness.get_by_label("KW 52 · 21.–27. Dez. 2026");
     click(&mut harness, "Löschen");
 
-    crate::test_support::press(&mut harness, egui::Key::ArrowRight);
-    crate::test_support::press(&mut harness, egui::Key::D);
+    oh3_ui::test_support::press(&mut harness, egui::Key::ArrowRight);
+    oh3_ui::test_support::press(&mut harness, egui::Key::D);
 
     // The open dialog hides the page from screen readers: ask the state.
     let calendar = harness.state().calendar();

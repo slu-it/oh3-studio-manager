@@ -7,7 +7,7 @@ use oh3_core::{
 };
 
 use super::{Asking, Dialogs, booking_sheet, confirm, customer_sheet, entry_sheet, sheet, type_sheet};
-use crate::app::directory::Directory;
+use oh3_ui::directory::Directory;
 
 impl Dialogs {
     /// Opens the sheet for a new studio.
@@ -137,7 +137,7 @@ impl Dialogs {
         self.confirm = Some(confirm::ConfirmDelete::new(confirm::Target::Entry {
             id: request.id,
             label: request.label,
-            date: crate::calendar::format::day_label(request.date),
+            date: oh3_ui::format::day_label(request.date),
         }));
     }
 
@@ -166,7 +166,7 @@ impl Dialogs {
         self.confirm = Some(confirm::ConfirmDelete::new(confirm::Target::Booking {
             id: request.id,
             customer: request.customer,
-            date: crate::calendar::format::day_label(request.day),
+            date: oh3_ui::format::day_label(request.day),
             cancelled: request.cancelled,
             entries: request.entries,
         }));

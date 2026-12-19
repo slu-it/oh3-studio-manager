@@ -2,15 +2,14 @@
 //! highlights, drag line) is tested through the Studios page, which shares it.
 
 use crate::app::OH3App;
-use crate::store::{CountOf, FakeWorker, Store, StoreCommand, StoreEvent};
-use crate::test_support::{
-    centre, click, click_content, content_button, content_buttons, drag, kind, press, shapes, test_harness, type_id,
-};
+use crate::test_support::{centre, click, click_content, content_button, content_buttons, test_harness};
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use oh3_core::EntryType;
 use oh3_core::TypePattern;
+use oh3_ui::store::{CountOf, FakeWorker, Store, StoreCommand, StoreEvent};
+use oh3_ui::test_support::{drag, kind, press, shapes, type_id};
 use rstest::rstest;
 
 type AppHarness = Harness<'static, OH3App>;
@@ -149,7 +148,7 @@ fn a_row_paints_the_types_name_and_nothing_after_it_not_even_the_pattern_name(
 
 /// The painted filled rects of `size` (the list's swatches), with their corner radius, top to bottom.
 fn swatches(harness: &AppHarness) -> Vec<(egui::Rect, u8)> {
-    let mut found: Vec<(egui::Rect, u8)> = crate::test_support::filled(harness, crate::type_patterns::grey(true))
+    let mut found: Vec<(egui::Rect, u8)> = oh3_ui::test_support::filled(harness, oh3_ui::type_patterns::grey(true))
         .into_iter()
         .filter(|(rect, _)| rect.size() == egui::vec2(28.0, 18.0))
         .map(|(rect, corner)| (rect, corner.nw))
@@ -190,8 +189,8 @@ fn every_row_has_a_28_by_18_grey_swatch_with_corner_3_before_its_label_and_the_a
 #[test]
 fn the_stripes_of_a_stripes_type_lie_inside_its_swatch() {
     let (harness, _worker) = tab();
-    let grey = crate::type_patterns::grey(true);
-    let color = crate::type_patterns::color(grey, crate::studio_colors::contrast_mark(grey));
+    let grey = oh3_ui::type_patterns::grey(true);
+    let color = oh3_ui::type_patterns::color(grey, oh3_ui::studio_colors::contrast_mark(grey));
     let swatch = swatches(&harness)[1].0;
 
     let lines: Vec<_> = harness
@@ -214,12 +213,12 @@ fn the_dragged_rows_swatch_is_dimmed() {
     let (mut harness, _worker) = tab();
     let grip = centre(&harness, "Shooting verschieben");
     let to = egui::pos2(grip.x, grip.y - 70.0);
-    let grey = crate::type_patterns::grey(true);
+    let grey = oh3_ui::type_patterns::grey(true);
 
-    crate::test_support::press_and_move(&mut harness, grip, to);
+    oh3_ui::test_support::press_and_move(&mut harness, grip, to);
 
-    let dimmed = crate::test_support::filled(&harness, grey.gamma_multiply(0.5));
-    let normal = crate::test_support::filled(&harness, grey);
+    let dimmed = oh3_ui::test_support::filled(&harness, grey.gamma_multiply(0.5));
+    let normal = oh3_ui::test_support::filled(&harness, grey);
     let sized = |found: Vec<(egui::Rect, egui::CornerRadius)>| {
         found
             .into_iter()
@@ -394,7 +393,7 @@ fn without_a_worker_the_old_order_comes_back_with_the_banner() {
 fn escape_keeps_the_order() {
     let (mut harness, worker) = tab();
     let from = centre(&harness, "Ärger verschieben");
-    crate::test_support::press_and_move(&mut harness, from, egui::pos2(from.x, from.y + 100.0));
+    oh3_ui::test_support::press_and_move(&mut harness, from, egui::pos2(from.x, from.y + 100.0));
 
     press(&mut harness, egui::Key::Escape);
 

@@ -9,8 +9,8 @@ use rust_i18n::t;
 
 use crate::dialogs::Dialogs;
 use crate::pages::configuration;
-use crate::studio_colors;
-use crate::style::{
+use oh3_ui::studio_colors;
+use oh3_ui::style::{
     BODY, HIGHLIGHT_CORNER, HIGHLIGHT_INSET, ICON_HIGHLIGHT_GAP, ROW_HEIGHT, SMALL, SUB_ROW_HEIGHT, keep_focus_in_view,
     leading_slot,
 };
@@ -332,7 +332,7 @@ fn row_button(ui: &Ui, id: Id, hit: Rect, right: f32, text: &str, look: Look) ->
                 studio_colors::dot(ui.painter(), center, DOT, fill);
             }
             if let Some(color) = accent {
-                crate::style::plus(ui, center, color);
+                oh3_ui::style::plus(ui, center, color);
             }
             left = text_left;
         }

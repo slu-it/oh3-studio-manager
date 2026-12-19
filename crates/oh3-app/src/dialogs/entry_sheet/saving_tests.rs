@@ -6,12 +6,12 @@ use rstest::rstest;
 use super::flow_tests::{edit_sheet, is_open, save_of, sent};
 use super::tests::*;
 use super::warning_tests::crowded;
-use crate::store::{Failure, FailureKind, SaveId, SavedId};
-use crate::test_support::{click_button, opacity_of, press, save_is_disabled};
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable};
 use oh3_core::RawDetails;
+use oh3_ui::store::{Failure, FailureKind, SaveId, SavedId};
+use oh3_ui::test_support::{click_button, opacity_of, press, save_is_disabled};
 
 use super::super::tests::{Fixture, focused};
 
@@ -123,7 +123,7 @@ fn the_answer_closes_the_sheet() {
     let mut harness = saving_sheet();
     assert!(is_open(&harness), "setup: waiting for the answer");
 
-    answer(&mut harness, 1, Ok(crate::test_support::saved_entry()));
+    answer(&mut harness, 1, Ok(oh3_ui::test_support::saved_entry()));
 
     assert!(!is_open(&harness));
     assert!(harness.state().dialogs.pending_saves().next().is_none());
@@ -142,7 +142,7 @@ fn with_two_sheets_waiting_an_answer_reaches_only_the_one_that_waits_for_it() {
     let pending: Vec<SaveId> = harness.state().dialogs.pending_saves().collect();
     assert_eq!(pending, [SaveId(1)]);
 
-    answer(&mut harness, 1, Ok(crate::test_support::saved_entry()));
+    answer(&mut harness, 1, Ok(oh3_ui::test_support::saved_entry()));
 
     assert!(
         !has_text(&harness, "Neuer Kalendereintrag"),
@@ -165,7 +165,7 @@ fn an_answer_to_another_attempt_changes_nothing(#[case] attempt: u64) {
     harness.run();
     assert_eq!(sent(&harness).len(), 2, "setup: the retry");
 
-    answer(&mut harness, attempt, Ok(crate::test_support::saved_entry()));
+    answer(&mut harness, attempt, Ok(oh3_ui::test_support::saved_entry()));
 
     assert!(is_open(&harness));
     assert!(harness.state().dialogs.pending_saves().next().is_some());
@@ -219,13 +219,13 @@ fn a_retry_sends_a_new_attempt_clears_the_message_and_the_answer_closes_the_shee
     let attempts: Vec<_> = sent(&harness)
         .into_iter()
         .map(|command| match command {
-            crate::store::StoreCommand::SaveEntry { save, .. } => save,
+            oh3_ui::store::StoreCommand::SaveEntry { save, .. } => save,
             other => panic!("{other:?}"),
         })
         .collect();
     assert_eq!(attempts, [SaveId(1), SaveId(2)]);
     assert!(!has_text(&harness, FAILED), "the message stays into the next attempt");
-    answer(&mut harness, 2, Ok(crate::test_support::saved_entry()));
+    answer(&mut harness, 2, Ok(oh3_ui::test_support::saved_entry()));
     assert!(!is_open(&harness));
 }
 

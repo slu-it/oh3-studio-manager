@@ -3,12 +3,12 @@
 
 use super::tests::{Fixture, assert_button_row, assert_disjoint, harness, harness_sized, is_open};
 use super::*;
-use crate::style;
-use crate::test_support::{click_button, id, kind, press, shapes, studio, type_id};
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use oh3_core::TypePattern;
+use oh3_ui::style;
+use oh3_ui::test_support::{click_button, id, kind, press, shapes, studio, type_id};
 
 fn asking() -> Harness<'static, Fixture> {
     harness("de", |d| d.ask_delete(&studio(7, "Studio A")))

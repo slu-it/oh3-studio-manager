@@ -5,11 +5,12 @@ use super::drag::{button, point};
 use super::entry_sheet::{answer, week_watch};
 use super::*;
 use crate::app::OH3App;
-use crate::store::{FakeWorker, StoreCommand, StoreEvent, Watch};
-use crate::test_support::{content_buttons, drag, filled_rects, pointer_button, press_and_move};
-use crate::test_support::{cursor, quarter};
+use crate::test_support::content_buttons;
 use oh3_core::TypePattern;
 use oh3_core::{EntryLink, NewEntry};
+use oh3_ui::store::{FakeWorker, StoreCommand, StoreEvent, Watch};
+use oh3_ui::test_support::{cursor, quarter};
+use oh3_ui::test_support::{drag, filled_rects, pointer_button, press_and_move};
 
 fn entry_id(n: u128) -> EntryId {
     EntryId(uuid::Uuid::from_u128(n))
@@ -27,7 +28,7 @@ pub(super) fn shooting() -> CalendarEntry {
         note: "Nebelmaschine".to_owned(),
     })
     .unwrap();
-    stored.link = EntryLink::Standalone(Some(crate::test_support::customer_id(5)));
+    stored.link = EntryLink::Standalone(Some(oh3_ui::test_support::customer_id(5)));
     stored
 }
 
@@ -62,7 +63,7 @@ pub(super) fn update_of(stored: CalendarEntry, time: TimeRange) -> StoreCommand 
 
 /// The fill of studio A's blocks.
 fn blue<S>(harness: &Harness<'static, S>) -> Color32 {
-    crate::studio_colors::fill(StudioColor::Blue, harness.ctx.global_style().visuals.dark_mode)
+    oh3_ui::studio_colors::fill(StudioColor::Blue, harness.ctx.global_style().visuals.dark_mode)
 }
 
 /// Whether the one block named `label` is in the column headed `header`.
@@ -160,8 +161,8 @@ fn a_drop_before_the_worker_sent_the_lists_after_a_save_keeps_what_the_sheet_cha
     assert_ne!(edited, shooting().details);
     // The worker confirms the save (the sheet closes) but its lists have not arrived yet.
     worker.emit(StoreEvent::Saved(
-        crate::store::SaveId(1),
-        Ok(crate::test_support::saved_entry()),
+        oh3_ui::store::SaveId(1),
+        Ok(oh3_ui::test_support::saved_entry()),
     ));
     harness.run();
 
@@ -211,7 +212,7 @@ fn a_drop_on_the_entries_own_place_sends_nothing() {
     let from = point(&harness, "Mo 14.12.", "11:00");
 
     press_and_move(&mut harness, from, from + vec2(20.0, 60.0));
-    crate::test_support::move_to(&mut harness, from + vec2(20.0, 0.0));
+    oh3_ui::test_support::move_to(&mut harness, from + vec2(20.0, 0.0));
     pointer_button(&mut harness, from + vec2(20.0, 0.0), false);
 
     assert_eq!(worker.commands(), []);
@@ -291,14 +292,14 @@ fn while_moving_the_entry_is_shown_at_its_new_place_over_the_others_and_faded_at
     press_and_move(&mut harness, grab, grab + vec2(0.0, 4.0 * hour));
 
     assert_eq!(rect_of(&harness, Role::Button, "Moved, 10:00–12:00, A"), before);
-    let faded: Vec<Rect> = filled_rects(&harness, blue.gamma_multiply(crate::style::FADED_OPACITY));
+    let faded: Vec<Rect> = filled_rects(&harness, blue.gamma_multiply(oh3_ui::style::FADED_OPACITY));
     assert_eq!(faded, [before], "the old place");
     let column = rect_of(&harness, Role::Label, "Mo 14.12.");
     let there = Rect::from_x_y_ranges(
         column.x_range(),
         point(&harness, "Mo 14.12.", "14:00").y..=point(&harness, "Mo 14.12.", "16:00").y,
     )
-    .shrink(crate::style::BLOCK_INSET);
+    .shrink(oh3_ui::style::BLOCK_INSET);
     let near = |a: Rect, b: Rect| a.min.distance(b.min) < 0.5 && a.max.distance(b.max) < 0.5;
     assert!(
         filled_rects(&harness, blue).iter().any(|&rect| near(rect, there)),
@@ -307,23 +308,23 @@ fn while_moving_the_entry_is_shown_at_its_new_place_over_the_others_and_faded_at
     );
     // Painted after the block it covers, with its time in the colour readable on the fill.
     let order = |fill: Color32, rect: Rect| {
-        crate::test_support::shapes(&harness)
+        oh3_ui::test_support::shapes(&harness)
             .iter()
             .position(|shape| matches!(shape, egui::Shape::Rect(drawn) if drawn.fill == fill && near(drawn.rect, rect)))
     };
     let below = rect_of(&harness, Role::Button, "Below, 14:00–16:00, B");
-    let orange = crate::studio_colors::fill(StudioColor::Orange, dark);
+    let orange = oh3_ui::studio_colors::fill(StudioColor::Orange, dark);
     assert!(order(orange, below) < order(blue, there), "under the other block");
     let times = painted(&harness, "14:00–16:00");
     assert_eq!(times.len(), 2, "{times:?}");
     assert!(times[1].0.left() < column.left() + 10.0, "{times:?}");
-    assert_eq!(times[1].1, crate::studio_colors::contrast_mark(blue));
+    assert_eq!(times[1].1, oh3_ui::studio_colors::contrast_mark(blue));
 }
 
 #[test]
 fn a_moving_entry_of_a_striped_type_keeps_its_stripes() {
     let lines = |harness: &Harness<'static, Fixture>| {
-        crate::test_support::shapes(harness)
+        oh3_ui::test_support::shapes(harness)
             .iter()
             .filter(|shape| matches!(shape, egui::Shape::LineSegment { points: [a, b], .. } if (a.x - b.x).abs() > 1.0 && (a.y - b.y).abs() > 1.0))
             .count()
@@ -454,8 +455,8 @@ fn saving_an_edit() -> (Harness<'static, OH3App>, FakeWorker) {
     (harness, worker)
 }
 
-fn refused() -> crate::store::Failure {
-    crate::store::Failure::new(crate::store::FailureKind::Save, "database is locked")
+fn refused() -> oh3_ui::store::Failure {
+    oh3_ui::store::Failure::new(oh3_ui::store::FailureKind::Save, "database is locked")
 }
 
 #[test]
@@ -489,9 +490,9 @@ fn an_entry_dragged_without_a_worker_goes_back_with_the_banner() {
 fn a_refused_edit_is_taken_back_even_when_no_list_follows() {
     let (mut harness, worker) = saving_an_edit();
 
-    worker.emit(StoreEvent::Saved(crate::store::SaveId(1), Err(refused())));
-    worker.emit(StoreEvent::Failed(crate::store::Failure::new(
-        crate::store::FailureKind::Load,
+    worker.emit(StoreEvent::Saved(oh3_ui::store::SaveId(1), Err(refused())));
+    worker.emit(StoreEvent::Failed(oh3_ui::store::Failure::new(
+        oh3_ui::store::FailureKind::Load,
         "cannot read",
     )));
     harness.run();
@@ -505,8 +506,8 @@ fn a_confirmed_edit_stays_shown_until_the_list_comes() {
     let (mut harness, worker) = saving_an_edit();
 
     worker.emit(StoreEvent::Saved(
-        crate::store::SaveId(1),
-        Ok(crate::test_support::saved_entry()),
+        oh3_ui::store::SaveId(1),
+        Ok(oh3_ui::test_support::saved_entry()),
     ));
     harness.run();
 
@@ -522,7 +523,7 @@ fn a_refused_edit_of_an_entry_that_left_the_list_brings_nothing_back() {
         ..week_watch()
     };
     answer(&mut harness, &worker, with_sheet_day, Vec::new());
-    worker.emit(StoreEvent::Saved(crate::store::SaveId(1), Err(refused())));
+    worker.emit(StoreEvent::Saved(oh3_ui::store::SaveId(1), Err(refused())));
     harness.run();
 
     assert_eq!(harness.state().entries(), []);

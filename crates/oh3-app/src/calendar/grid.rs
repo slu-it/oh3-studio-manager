@@ -11,9 +11,10 @@ use oh3_core::{
 
 use super::drag::Press;
 use super::staffing_marks::Staffing;
-use super::{CalendarAction, CalendarData, Scope, day_blocks, format};
-use crate::studio_colors;
-use crate::style::{
+use super::{CalendarAction, CalendarData, Scope, day_blocks};
+use oh3_ui::format;
+use oh3_ui::studio_colors;
+use oh3_ui::style::{
     BLOCK_INSET, CALENDAR_DOT, CALENDAR_HEADER_HEIGHT, DAY_EDGE, MIN_HOUR_HEIGHT, NOW_DOT, NOW_LINE_WIDTH,
     TIME_AXIS_WIDTH, off_hours_fill,
 };
@@ -380,7 +381,7 @@ fn paint_body(ui: &egui::Ui, grid: &Grid<'_>, origin: egui::Pos2) {
 
 /// The line at the current minute across today's columns, with a dot at each one's left end.
 fn paint_now_line(ui: &egui::Ui, grid: &Grid<'_>, to_screen: &impl Fn(Rect) -> Rect) {
-    let color = crate::style::destructive(ui.visuals());
+    let color = oh3_ui::style::destructive(ui.visuals());
     for (index, column) in grid.columns.iter().enumerate() {
         if column.date != grid.today {
             continue;

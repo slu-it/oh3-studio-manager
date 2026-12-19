@@ -49,8 +49,8 @@ use jiff::civil::Date;
 use oh3_core::{Booking, BookingId, CalendarEntry, CustomerId, EntryType, PeopleWorking, Studio, TimeRange};
 use oh3_storage::Upcoming;
 
-use crate::app::directory::Directory;
-use crate::store::{CountOf, Failure, SaveId, SavedId, StoreCommand};
+use oh3_ui::directory::Directory;
+use oh3_ui::store::{CountOf, Failure, SaveId, SavedId, StoreCommand};
 
 /// What the user did with a modal this frame.
 #[derive(Debug, PartialEq)]
@@ -402,6 +402,6 @@ fn next_save(saves: &mut u64) -> SaveId {
 fn escape_pressed<T>(ctx: &egui::Context, modal: &egui::ModalResponse<T>) -> bool {
     modal.is_top_modal
         && !modal.any_popup_open
-        && ctx.input(|input| crate::widgets::keys::first_press(input, egui::Key::Escape))
+        && ctx.input(|input| oh3_ui::widgets::keys::first_press(input, egui::Key::Escape))
         && ctx.input_mut(|input| input.consume_key(egui::Modifiers::NONE, egui::Key::Escape))
 }

@@ -1,11 +1,12 @@
 //! Tests of the main window as a whole: the startup error screen, store events and commands.
 
 use super::*;
-use crate::store::{FailureKind, StoreEvent};
-use crate::test_support::{id, studio, test_harness};
+use crate::test_support::test_harness;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use oh3_storage::{Database, StorageError};
+use oh3_ui::store::{FailureKind, StoreEvent};
+use oh3_ui::test_support::{id, studio};
 use std::path::PathBuf;
 use std::time::Duration;
 

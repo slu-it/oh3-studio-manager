@@ -1,6 +1,7 @@
 //! The toolbar: its buttons as touch targets in one row, in every mode, and wrapping when narrow.
 
 use super::*;
+use oh3_ui::format;
 
 /// The toolbar's buttons in German, in their order.
 pub(super) const TOOLBAR: [&str; 9] = [
@@ -61,7 +62,7 @@ fn the_toolbar_shows_its_buttons_as_touch_targets_in_one_row_and_the_range() {
 
 /// Width of the content area in the window's default size: 1200 less the sidebar and the page's margins, plus the 8-pt
 /// margin of the test harness on each side.
-const DEFAULT_CONTENT: f32 = 1200.0 - crate::style::SIDEBAR_WIDTH - 48.0 + 16.0;
+const DEFAULT_CONTENT: f32 = 1200.0 - oh3_ui::style::SIDEBAR_WIDTH - 48.0 + 16.0;
 
 // The longest labels of each mode: the longest weekday in the longest month on a two-digit day; the week across the
 // year end; the German week between two long short-month names (Sept.); the longest month name.
@@ -86,14 +87,14 @@ fn the_toolbar_fits_one_row_in_the_default_window_with_the_longest_label(
     let mut harness = Harness::builder()
         .with_size(vec2(DEFAULT_CONTENT, 700.0))
         .with_pixels_per_point(pixels_per_point)
-        .with_context_setup(crate::style::apply)
+        .with_context_setup(oh3_ui::style::apply)
         .build_ui_state(
             |ui, fixture: &mut Fixture| {
                 let data = CalendarData {
                     studios: &fixture.studios,
                     entry_types: &fixture.types,
                     entries: &fixture.entries,
-                    directory: &crate::app::directory::Directory::default(),
+                    directory: &oh3_ui::directory::Directory::default(),
                     hidden: None,
                     booking: None,
                     people_working: None,
@@ -130,14 +131,14 @@ fn the_toolbar_wraps_when_narrow_and_keeps_every_button() {
     rust_i18n::set_locale("de");
     let mut harness = Harness::builder()
         .with_size(vec2(500.0, 700.0))
-        .with_context_setup(crate::style::apply)
+        .with_context_setup(oh3_ui::style::apply)
         .build_ui_state(
             |ui, fixture: &mut Fixture| {
                 let data = CalendarData {
                     studios: &fixture.studios,
                     entry_types: &fixture.types,
                     entries: &fixture.entries,
-                    directory: &crate::app::directory::Directory::default(),
+                    directory: &oh3_ui::directory::Directory::default(),
                     hidden: None,
                     booking: None,
                     people_working: None,
@@ -257,7 +258,7 @@ fn the_label_room_holds_every_label_of_two_years_in_both_languages_and_no_more_t
         // The last frame's measure counts: the fonts of the first frames are not the final ones.
         let mut here = 0.0f32;
         let mut harness = Harness::builder()
-            .with_context_setup(crate::style::apply)
+            .with_context_setup(oh3_ui::style::apply)
             .build_ui(|ui| {
                 here = 0.0;
                 let mut day = date(2027, 1, 1);
@@ -361,7 +362,7 @@ fn measured(locale: &str, text: &str) -> f32 {
     rust_i18n::set_locale(locale);
     let mut width = 0.0;
     let mut harness = Harness::builder()
-        .with_context_setup(crate::style::apply)
+        .with_context_setup(oh3_ui::style::apply)
         .build_ui(|ui| width = toolbar::label_width(ui, text));
     harness.run();
     drop(harness);

@@ -2,12 +2,13 @@
 //! on a fake store and a fixed clock.
 
 use super::*;
-use crate::store::{Failure, FailureKind, FakeWorker, StoreEvent};
-use crate::test_support::{click_sidebar, customer, customer_id, test_harness};
+use crate::test_support::{click_sidebar, test_harness};
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable};
 use jiff::civil::date;
+use oh3_ui::store::{Failure, FailureKind, FakeWorker, StoreEvent};
+use oh3_ui::test_support::{customer, customer_id};
 
 /// 23:30 UTC on 14 December 2026: already the 15th in Berlin.
 fn late() -> Timestamp {

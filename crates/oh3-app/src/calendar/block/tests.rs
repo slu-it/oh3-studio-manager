@@ -1,10 +1,10 @@
 //! Tests of a block's text, name and look.
 
 use super::*;
-use crate::test_support::{booking, customer, customer_id};
 use oh3_core::BookingStatus;
 use oh3_core::TypePattern;
 use oh3_core::{BookingId, Customer, CustomerId};
+use oh3_ui::test_support::{booking, customer, customer_id};
 use rstest::rstest;
 
 /// Anna (1) and Carla (3), who was deleted, with the bookings 5, Anna's, 6, Carla's, and 7, Anna's "Hochzeit".
@@ -19,7 +19,7 @@ fn directory() -> Directory {
         vec![
             booking(5, 1, day),
             booking(6, 3, day),
-            crate::test_support::booked(7, 1, day, BookingStatus::Confirmed, "Hochzeit", ""),
+            oh3_ui::test_support::booked(7, 1, day, BookingStatus::Confirmed, "Hochzeit", ""),
         ],
     )
 }
@@ -403,7 +403,7 @@ fn a_block_takes_the_small_icon_where_the_large_one_would_leave_its_title_dots()
     let mut chosen = None;
     let mut setup = None;
     let mut harness = egui_kittest::Harness::new_ui(|ui| {
-        crate::style::apply(ui.ctx());
+        oh3_ui::style::apply(ui.ctx());
         let lines = [
             ("Fotoshooting", TextStyle::Small),
             ("Wedding", TextStyle::Body),

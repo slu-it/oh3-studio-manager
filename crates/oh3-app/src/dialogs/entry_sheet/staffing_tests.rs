@@ -2,14 +2,14 @@
 
 use super::logic::{partners, staffing_lines};
 use super::tests::{DAY, entry, new_draft, quarter};
-use crate::app::directory::Directory;
 use crate::dialogs::Known;
-use crate::test_support::{booked, coloured, kind, type_id};
 use jiff::civil::{Date, date};
 use oh3_core::{
     BookingId, BookingStatus, CalendarEntry, EntryConflicts, EntryDraft, EntryId, EntryLink, PeopleWorking, Quarter,
     StudioColor, TimeRange, TypePattern,
 };
+use oh3_ui::directory::Directory;
+use oh3_ui::test_support::{booked, coloured, kind, type_id};
 use rstest::rstest;
 
 /// The app's lists as the staffing warning reads them: studios A and B, type 1 needing a person, type 2 not; one

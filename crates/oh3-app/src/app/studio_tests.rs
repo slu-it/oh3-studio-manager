@@ -1,15 +1,14 @@
 //! View tests of adding, renaming and deleting studios and of the error banner, on the whole app.
 
 use super::*;
-use crate::store::{FailureKind, FakeWorker, StoreEvent};
-use crate::style::{MIN_TOUCH, SIDEBAR_WIDTH, SUB_ROW_HEIGHT};
-use crate::test_support::{
-    click, filled_circles, harness_with, has, heading, id, name, press, sidebar_button, studio, test_harness, type_text,
-};
+use crate::test_support::{click, harness_with, sidebar_button, test_harness};
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable};
 use oh3_core::{Page, StudioColor};
+use oh3_ui::store::{FailureKind, FakeWorker, StoreEvent};
+use oh3_ui::style::{MIN_TOUCH, SIDEBAR_WIDTH, SUB_ROW_HEIGHT};
+use oh3_ui::test_support::{filled_circles, has, heading, id, name, press, studio, type_text};
 
 /// The German app with studios A (1) and B (2); the Studios submenu is open and studio A's page shown.
 fn on_studio_a() -> (Harness<'static, OH3App>, FakeWorker) {
@@ -71,7 +70,7 @@ fn has_text(shape: &egui::Shape, color: egui::Color32) -> bool {
 
 /// The painted texts in the sidebar that equal `text`, with the rects they were painted in.
 fn sidebar_texts(harness: &Harness<'static, OH3App>, text: &str) -> Vec<egui::Rect> {
-    crate::test_support::shapes(harness)
+    oh3_ui::test_support::shapes(harness)
         .into_iter()
         .filter_map(|shape| match shape {
             egui::Shape::Text(painted) if painted.galley.text() == text && painted.pos.x < SIDEBAR_WIDTH => {
@@ -92,7 +91,7 @@ fn the_add_rows_text_is_indented_like_a_studio_and_its_plus_centred_on_the_dot()
     let name = sidebar_texts(&harness, "A");
     let plus = sidebar_texts(&harness, egui_phosphor::regular::PLUS);
     let dark = harness.ctx.global_style().visuals.dark_mode;
-    let dots: Vec<_> = filled_circles(&harness, crate::studio_colors::fill(StudioColor::Blue, dark))
+    let dots: Vec<_> = filled_circles(&harness, oh3_ui::studio_colors::fill(StudioColor::Blue, dark))
         .into_iter()
         .filter(|(centre, _)| centre.x < SIDEBAR_WIDTH)
         .collect();
@@ -265,7 +264,7 @@ fn the_delete_action_is_in_the_destructive_colour(#[case] theme: egui::Theme) {
     harness.ctx.set_theme(theme);
     harness.run();
 
-    let expected = crate::style::destructive(&harness.ctx.style_of(theme).visuals);
+    let expected = oh3_ui::style::destructive(&harness.ctx.style_of(theme).visuals);
     let painted = harness
         .output()
         .shapes

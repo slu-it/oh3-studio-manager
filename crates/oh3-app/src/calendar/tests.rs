@@ -38,13 +38,13 @@ use oh3_core::TypePattern;
 use toolbar_row::TOOLBAR;
 
 use super::*;
-use crate::test_support::{coloured, id, kind};
 use egui::accesskit::Role;
 use egui::{Color32, Pos2, Rect, pos2, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable};
 use jiff::civil::date;
 use oh3_core::{CalendarView, EntryDetails, EntryTypeId, HourSpan, MonthWeeks, Quarter, RawDetails, StudioColor, at};
+use oh3_ui::test_support::{coloured, id, kind};
 
 /// 2026-12-14 11:30 in Berlin (CET, UTC+1), a Monday.
 pub(super) fn now() -> Timestamp {
@@ -150,7 +150,7 @@ impl Fixture {
 
     /// The Day view on the page of the booking `n`.
     pub(super) fn of_booking(mut self, n: u128) -> Fixture {
-        let booking = crate::test_support::booking_id(n);
+        let booking = oh3_ui::test_support::booking_id(n);
         self.booking = Some(booking);
         self.mode(CalendarMode::Day).scope(Scope::Booking(booking))
     }
@@ -183,7 +183,7 @@ impl Fixture {
         rust_i18n::set_locale(locale);
         Harness::builder()
             .with_size(size)
-            .with_context_setup(crate::style::apply)
+            .with_context_setup(oh3_ui::style::apply)
             .build_ui_state(
                 |ui, fixture: &mut Fixture| {
                     let data = CalendarData {
@@ -427,7 +427,7 @@ fn without_studios_the_body_says_to_add_one_and_new_entry_is_disabled() {
     let monday = rect_of(&harness, Role::Label, "Mo 14.12.");
     assert!(hint.top() >= monday.bottom(), "{hint:?} not in the body");
     assert!(
-        (hint.center().x - f32::midpoint(crate::style::TIME_AXIS_WIDTH, SIZE.x)).abs() < 10.0,
+        (hint.center().x - f32::midpoint(oh3_ui::style::TIME_AXIS_WIDTH, SIZE.x)).abs() < 10.0,
         "{hint:?}"
     );
 }

@@ -5,10 +5,10 @@ use rstest::rstest;
 use super::flow_tests::*;
 use super::tests::*;
 use super::*;
-use crate::test_support::{click_button, save_is_disabled};
 use egui::accesskit::Role;
 use egui_kittest::kittest::Queryable;
 use oh3_core::{CalendarEntry, EntryDetails, at};
+use oh3_ui::test_support::{click_button, save_is_disabled};
 
 /// An entry of studio A titled "Shooting" from `start` to `end`, minutes after midnight of [`DAY`] (may pass 24:00).
 fn timed(n: u128, start: i64, end: i64) -> CalendarEntry {

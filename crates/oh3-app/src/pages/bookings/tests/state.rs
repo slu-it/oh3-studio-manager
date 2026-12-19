@@ -1,7 +1,7 @@
 //! What the page keeps, when it works its rows out, how it follows the clock, and the hostile lists.
 
 use super::*;
-use crate::test_support::type_text;
+use oh3_ui::test_support::type_text;
 use std::sync::atomic::{AtomicI64, Ordering};
 
 #[test]
@@ -83,7 +83,7 @@ fn past_midnight_the_lists_move_on_with_the_next_frame() {
         .with_clock(the_clock);
     let mut harness = Harness::builder()
         .with_size(WIDE)
-        .with_context_setup(crate::style::apply)
+        .with_context_setup(oh3_ui::style::apply)
         .build_ui_state(|ui, app: &mut OH3App| app.show(ui), app);
     worker.emit(StoreEvent::Studios(vec![studio(1, "Studio 1"), studio(2, "Studio 2")]));
     worker.emit(StoreEvent::Customers(people()));
@@ -128,7 +128,7 @@ fn the_keyboard_focus_stays_with_a_booking_when_rows_move() {
         [HOCHZEIT, neu, ANGEFRAGT],
         "setup: the new booking moved in above"
     );
-    assert_eq!(crate::test_support::focused_name(&harness).as_deref(), Some(ANGEFRAGT));
+    assert_eq!(oh3_ui::test_support::focused_name(&harness).as_deref(), Some(ANGEFRAGT));
 }
 
 /// `n` bookings of Anna on consecutive days from the 16th, titled "Buchung 0000" …
@@ -175,7 +175,7 @@ fn a_booking_with_thirty_entries_is_cut_inside_its_cell_and_the_icons_stay() {
         )
         .rect();
     assert!(row.right() <= pencil.left() + 0.5, "{row:?} reaches into {pencil:?}");
-    let text_right = crate::test_support::shapes(&harness)
+    let text_right = oh3_ui::test_support::shapes(&harness)
         .into_iter()
         .filter_map(|shape| match shape {
             egui::Shape::Text(text) if text.galley.text().starts_with("Studio 1 00:00") => {
@@ -225,7 +225,7 @@ fn a_customer_name_of_a_hundred_wide_characters_is_cut_inside_its_cell_and_the_i
         )
         .rect();
     assert!(row.right() <= pencil.left() + 0.5, "{row:?} reaches into {pencil:?}");
-    let text_right = crate::test_support::shapes(&harness)
+    let text_right = oh3_ui::test_support::shapes(&harness)
         .into_iter()
         .filter_map(|shape| match shape {
             egui::Shape::Text(text) if text.galley.text().starts_with('W') => Some(text.visual_bounding_rect().right()),

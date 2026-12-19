@@ -3,12 +3,12 @@
 
 use super::tests::*;
 use super::*;
-use crate::store::StoreCommand;
-use crate::test_support::{click_button, id, press, save_is_disabled};
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable};
 use oh3_core::{BookingId, CalendarEntry, EntryDetails, EntryLink, RawDetails};
+use oh3_ui::store::StoreCommand;
+use oh3_ui::test_support::{click_button, id, press, save_is_disabled};
 use rstest::rstest;
 
 use super::super::tests::Fixture;
@@ -42,7 +42,7 @@ pub(super) fn checked(draft: &EntryDraft) -> Box<oh3_core::NewEntry> {
 /// The command the sheet sends for its `attempt`-th save (the dialogs count from 1).
 pub(super) fn save_of(attempt: u64, editing: Option<EntryId>, entry: Box<oh3_core::NewEntry>) -> StoreCommand {
     StoreCommand::SaveEntry {
-        save: crate::store::SaveId(attempt),
+        save: oh3_ui::store::SaveId(attempt),
         editing,
         entry,
         today: DAY,

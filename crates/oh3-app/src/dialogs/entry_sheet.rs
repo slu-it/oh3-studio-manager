@@ -60,7 +60,7 @@ use super::saving::{SaveState, WaitingSheet};
 use super::sheet::PADDING;
 use super::sheet_frame::{Answer, Contents, SheetFrame, Warning, WarningLine};
 use super::{Known, Step};
-use crate::widgets::customer_picker::{Choice, CustomerPicker};
+use oh3_ui::widgets::customer_picker::{Choice, CustomerPicker};
 
 /// The narrowest sheet, in points, with the studio and the type side by side.
 const SIDE_BY_SIDE: f32 = 360.0;

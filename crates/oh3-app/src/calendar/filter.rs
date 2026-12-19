@@ -6,8 +6,8 @@ use egui::accesskit::Role;
 use egui::{Rect, Sense, Stroke, TextStyle, TextWrapMode, WidgetInfo, WidgetText, pos2, vec2};
 use oh3_core::{Studio, StudioId};
 
-use crate::studio_colors;
-use crate::style::{CALENDAR_DOT, FILTER_CHIP_GAP, FILTER_CHIP_HEIGHT, FILTER_CHIP_MAX_TEXT, FILTER_CHIP_PADDING};
+use oh3_ui::studio_colors;
+use oh3_ui::style::{CALENDAR_DOT, FILTER_CHIP_GAP, FILTER_CHIP_HEIGHT, FILTER_CHIP_MAX_TEXT, FILTER_CHIP_PADDING};
 
 /// Width of a hollow dot's ring.
 const RING_WIDTH: f32 = 1.5;

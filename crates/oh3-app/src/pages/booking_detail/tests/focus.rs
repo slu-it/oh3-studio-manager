@@ -2,9 +2,9 @@
 //! not depend on what is drawn before them.
 
 use super::*;
-use crate::store::{Failure, FailureKind};
-use crate::test_support::{focused_name, press};
 use egui::Key;
+use oh3_ui::store::{Failure, FailureKind};
+use oh3_ui::test_support::{focused_name, press};
 
 const NEW: &str = "Neuer Eintrag";
 const LINK: &str = "Eintrag zuordnen";

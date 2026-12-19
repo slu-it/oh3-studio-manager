@@ -1,10 +1,10 @@
 //! Tests of the staffing marks' geometry: which bars a block part gets, where, and inside the rounded block.
 
 use super::*;
-use crate::staffing_colors::ConflictKind::{BackToBack, Overlap};
 use jiff::Timestamp;
 use jiff::civil::date;
 use oh3_core::{EntryId, Quarter, at, day_range};
+use oh3_ui::staffing_colors::ConflictKind::{BackToBack, Overlap};
 use rstest::rstest;
 
 /// Monday 14 December 2026.
@@ -235,7 +235,7 @@ fn the_marks_show_from_today_on(#[case] day: Date, #[case] shown: bool) {
 fn partner_entry(n: u128, title: &str, start: (Date, &str), end: (Date, &str)) -> oh3_core::CalendarEntry {
     oh3_core::CalendarEntry {
         id: EntryId(uuid::Uuid::from_u128(n)),
-        studio: crate::test_support::id(2),
+        studio: oh3_ui::test_support::id(2),
         kind: None,
         time: span(start, end),
         link: oh3_core::EntryLink::Standalone(None),
@@ -254,8 +254,11 @@ fn ids(ns: &[u128]) -> Vec<EntryId> {
 /// The hover text on `DAY` of an entry with `conflicts` among `entries`, in `locale`.
 fn hover(locale: &str, conflicts: &EntryConflicts, entries: &[oh3_core::CalendarEntry]) -> Vec<String> {
     rust_i18n::set_locale(locale);
-    let studios = [crate::test_support::studio(1, "A"), crate::test_support::studio(2, "B")];
-    let directory = crate::app::directory::Directory::default();
+    let studios = [
+        oh3_ui::test_support::studio(1, "A"),
+        oh3_ui::test_support::studio(2, "B"),
+    ];
+    let directory = oh3_ui::directory::Directory::default();
     let data = CalendarData {
         studios: &studios,
         entry_types: &[],

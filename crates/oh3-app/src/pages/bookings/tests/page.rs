@@ -190,7 +190,7 @@ fn the_status_cell_is_an_icon_and_a_cancelled_rows_cells_are_all_weak() {
     let weak = harness.ctx.global_style().visuals.weak_text_color();
     let text = harness.ctx.global_style().visuals.widgets.inactive.text_color();
     let colour = |harness: &Harness<'static, OH3App>, shown: &str| {
-        let found: Vec<egui::Color32> = crate::test_support::shapes(harness)
+        let found: Vec<egui::Color32> = oh3_ui::test_support::shapes(harness)
             .into_iter()
             .filter_map(|shape| match shape {
                 egui::Shape::Text(t) if t.galley.text() == shown => {
@@ -205,12 +205,12 @@ fn the_status_cell_is_an_icon_and_a_cancelled_rows_cells_are_all_weak() {
     let glyphs = |harness: &Harness<'static, OH3App>, glyph: &str| colour(harness, glyph);
     // The done booking is in the normal colour, the cancelled one in the weak colour, icon and every cell.
     assert_eq!(
-        glyphs(&harness, crate::booking_status::glyph(Done)),
+        glyphs(&harness, oh3_ui::booking_status::glyph(Done)),
         text,
         "icon of the done one"
     );
     assert_eq!(
-        glyphs(&harness, crate::booking_status::glyph(Cancelled)),
+        glyphs(&harness, oh3_ui::booking_status::glyph(Cancelled)),
         weak,
         "icon of the cancelled one"
     );
@@ -227,7 +227,7 @@ fn no_entries_is_said_in_the_weak_colour() {
     let (harness, _worker) = page();
 
     let weak = harness.ctx.global_style().visuals.weak_text_color();
-    let none: Vec<egui::Color32> = crate::test_support::shapes(&harness)
+    let none: Vec<egui::Color32> = oh3_ui::test_support::shapes(&harness)
         .into_iter()
         .filter_map(|shape| match shape {
             egui::Shape::Text(t) if t.galley.text() == "Noch keine Kalendereinträge" => {
@@ -309,7 +309,7 @@ fn the_people_and_the_entries_of_a_cancelled_row_are_weak_too() {
 
     let weak = harness.ctx.global_style().visuals.weak_text_color();
     for shown in ["7", "Studio 1 09:00–10:00"] {
-        let found: Vec<egui::Color32> = crate::test_support::shapes(&harness)
+        let found: Vec<egui::Color32> = oh3_ui::test_support::shapes(&harness)
             .into_iter()
             .filter_map(|shape| match shape {
                 egui::Shape::Text(t) if t.galley.text() == shown => {

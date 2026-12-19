@@ -1,7 +1,7 @@
 //! The status filter, the search and what an empty table says.
 
 use super::*;
-use crate::test_support::{press, type_text};
+use oh3_ui::test_support::{press, type_text};
 
 fn type_in_search(harness: &mut Harness<'static, OH3App>, text: &str) {
     harness.get_by_role(Role::TextInput).focus();
@@ -75,7 +75,7 @@ fn a_click_beside_the_open_status_filter_closes_it_and_is_none_on_the_table(
     let list = harness.get_by_role_and_label(Role::CheckBox, "Storniert").rect();
     assert!(list.right() < at.x, "setup: {list:?} covers {at:?}");
 
-    crate::test_support::drag(&mut harness, at, at);
+    oh3_ui::test_support::drag(&mut harness, at, at);
     assert!(
         harness.query_by_role_and_label(Role::CheckBox, "Storniert").is_none(),
         "the list is still open"
@@ -83,7 +83,7 @@ fn a_click_beside_the_open_status_filter_closes_it_and_is_none_on_the_table(
     assert_eq!(outcome(&mut harness), before);
 
     // The next one is.
-    crate::test_support::drag(&mut harness, at, at);
+    oh3_ui::test_support::drag(&mut harness, at, at);
     assert_ne!(outcome(&mut harness), before);
 }
 

@@ -5,8 +5,8 @@ use super::drag::{button, dragging, point, scroll_bar};
 use super::drag_entry::app_showing;
 use super::entry_sheet::{answer, week_watch};
 use super::*;
-use crate::test_support::quarter;
-use crate::test_support::{drag, move_to, pointer_button, press, press_and_move};
+use oh3_ui::test_support::quarter;
+use oh3_ui::test_support::{drag, move_to, pointer_button, press, press_and_move};
 
 fn shooting() -> CalendarEntry {
     entry(7, 1, TODAY, "10:00", "12:00", "Shooting", None)

@@ -2,10 +2,10 @@
 
 use super::tests::*;
 use super::*;
-use crate::test_support::{click_button, id, name, press, save_is_disabled, studio, type_text};
 use egui::accesskit::Role;
 use egui_kittest::kittest::Queryable;
 use oh3_core::StudioColor;
+use oh3_ui::test_support::{click_button, id, name, press, save_is_disabled, studio, type_text};
 
 #[test]
 fn a_new_sheet_has_a_focused_empty_field_a_disabled_save_and_a_hint() {

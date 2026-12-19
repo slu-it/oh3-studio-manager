@@ -3,14 +3,15 @@
 use super::drag_support::{centre, drag};
 use super::tests::page_with;
 use crate::app::OH3App;
-use crate::store::FakeWorker;
-use crate::style::{CONTENT_MARGIN, SIDEBAR_WIDTH};
-use crate::test_support::{content_button, has, shapes, sidebar_button, studio};
+use crate::test_support::{content_button, sidebar_button};
 use egui::Rect;
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use egui_phosphor::regular::DOTS_SIX_VERTICAL;
+use oh3_ui::store::FakeWorker;
+use oh3_ui::style::{CONTENT_MARGIN, SIDEBAR_WIDTH};
+use oh3_ui::test_support::{has, shapes, studio};
 use rstest::rstest;
 
 /// The German page with 40 studios, "Studio 1" to "Studio 40": taller than the 600-point window.

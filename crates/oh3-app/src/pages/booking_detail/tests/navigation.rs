@@ -105,7 +105,7 @@ fn a_booking_deleted_while_its_page_is_open_leads_to_its_way_back(
 
 /// The texts painted inside `rect` in the last frame.
 fn painted_in(harness: &Harness<'static, OH3App>, rect: Rect) -> Vec<String> {
-    crate::test_support::shapes(harness)
+    oh3_ui::test_support::shapes(harness)
         .into_iter()
         .filter_map(|shape| match shape {
             egui::Shape::Text(text) if rect.contains(text.pos) => Some(text.galley.text().to_owned()),
@@ -252,7 +252,7 @@ fn a_long_customer_name_is_cut_and_pushes_nothing_out(#[case] size: egui::Vec2) 
         assert!(delete.right() < size.x, "{delete:?} is cut off");
         assert!((button.center().y - edit.center().y).abs() < 1.0, "{button:?} {edit:?}");
     }
-    let cut = crate::test_support::shapes(&harness)
+    let cut = oh3_ui::test_support::shapes(&harness)
         .into_iter()
         .any(|shape| match shape {
             egui::Shape::Text(text) => button.contains(text.pos) && text.galley.elided,

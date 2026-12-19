@@ -2,12 +2,13 @@
 
 use super::drag_support::{Target, centre, insertion_lines, move_to, pointer_button, press_and_move, three};
 use super::tests::{content_text, filled_in_content, theme};
-use crate::studio_colors;
-use crate::style::HIGHLIGHT_INSET;
-use crate::style::SIDEBAR_WIDTH;
-use crate::test_support::{content_button, cursor, filled_circles};
+use crate::test_support::content_button;
 use egui::Rect;
 use oh3_core::StudioColor;
+use oh3_ui::studio_colors;
+use oh3_ui::style::HIGHLIGHT_INSET;
+use oh3_ui::style::SIDEBAR_WIDTH;
+use oh3_ui::test_support::{cursor, filled_circles};
 use rstest::rstest;
 
 // The insertion line.

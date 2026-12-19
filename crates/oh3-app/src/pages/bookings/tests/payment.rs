@@ -1,8 +1,8 @@
 //! The payment filter: its dropdown, which rows it keeps, what an empty table says and what the page keeps of it.
 
 use super::*;
-use crate::test_support::{drag, shapes};
 use egui_phosphor::regular::CURRENCY_EUR;
+use oh3_ui::test_support::{drag, shapes};
 
 /// The five bookings with the first (Hochzeit) and the third (Porträts) paid.
 fn some_paid() -> Vec<BookingSummary> {

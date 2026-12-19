@@ -6,12 +6,12 @@ use rust_i18n::t;
 
 use super::bookings::title_width;
 use super::table_page;
-use crate::app::directory::Directory;
-use crate::customer_rows::{BY_NAME, Column, RowCache, column_text};
 use crate::dialogs::Dialogs;
-use crate::widgets::list_row::{RowAction, hashed};
-use crate::widgets::search_field;
-use crate::widgets::table::{self, Cell, RowLabels, Sort, Table, Width};
+use oh3_ui::customer_rows::{BY_NAME, Column, RowCache, column_text};
+use oh3_ui::directory::Directory;
+use oh3_ui::widgets::list_row::{RowAction, hashed};
+use oh3_ui::widgets::search_field;
+use oh3_ui::widgets::table::{self, Cell, RowLabels, Sort, Table, Width};
 
 /// What the page keeps while another page is shown: the search text, the order and the rows worked out for them. The
 /// table keeps its scroll position by its own id.

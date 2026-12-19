@@ -2,7 +2,7 @@
 
 use super::staffing::{event, on_the_bookings_page, overlapping, staffed};
 use super::*;
-use crate::test_support::shapes;
+use oh3_ui::test_support::shapes;
 use rstest::rstest;
 
 /// The painted text exactly `text` inside `block`.
@@ -80,7 +80,7 @@ fn the_status_icon_keeps_6_pt_from_the_right_side_bar() {
     let icon = text_in(
         &harness,
         own,
-        crate::booking_status::glyph(oh3_core::BookingStatus::Confirmed),
+        oh3_ui::booking_status::glyph(oh3_core::BookingStatus::Confirmed),
     );
 
     assert!((own.right() - icon.right() - 10.0).abs() < 0.5, "{icon:?} in {own:?}");
@@ -128,8 +128,8 @@ fn a_bottom_bar_takes_the_height_the_large_status_icon_needs(#[case] q: &str, #[
     entries[0].link = EntryLink::Booking(BookingId(uuid::Uuid::from_u128(5)));
     let mut fixture = staffed(entries).of_booking(5);
     fixture.directory = Directory::of(
-        vec![crate::test_support::customer(1, "Anna", "", "")],
-        vec![crate::test_support::booking(5, 1, TODAY)],
+        vec![oh3_ui::test_support::customer(1, "Anna", "", "")],
+        vec![oh3_ui::test_support::booking(5, 1, TODAY)],
     );
     let harness = fixture.harness("de");
     let block = rect_of(&harness, Role::Button, label);
@@ -137,7 +137,7 @@ fn a_bottom_bar_takes_the_height_the_large_status_icon_needs(#[case] q: &str, #[
     let icon = text_in(
         &harness,
         block,
-        crate::booking_status::glyph(oh3_core::BookingStatus::Confirmed),
+        oh3_ui::booking_status::glyph(oh3_core::BookingStatus::Confirmed),
     );
 
     assert!((block.height() - 28.6).abs() < 0.5, "setup: {block:?}");

@@ -2,7 +2,7 @@
 
 use oh3_core::BookingId;
 
-use super::directory::Directory;
+use oh3_ui::directory::Directory;
 
 /// The ids of [`oh3_core::unpaid`] of the directory's bookings, in its order, and which bookings list they are of.
 #[derive(Debug, Default)]
@@ -40,8 +40,8 @@ impl UnpaidList {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_support::{booking, booking_id, customer, with_entry};
     use jiff::civil::date;
+    use oh3_ui::test_support::{booking, booking_id, customer, with_entry};
 
     /// Unpaid bookings 1 (24 March, from 14:00), 2 (25 March) and 3 (24 March, from 10:00), and booking 4, paid: listed
     /// 3, 1, 2, neither id order.

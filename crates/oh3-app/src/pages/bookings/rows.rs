@@ -9,11 +9,11 @@ use oh3_core::{
     BookedEntry, BookingStatus, BookingSummary, CustomerId, Studio, clip_to_day, is_upcoming, matches, sort_key,
 };
 
-use crate::app::directory::Directory;
-use crate::booking_status::{Payment, StatusSet};
-use crate::calendar::format;
-use crate::names::{name_of, studio_name};
-use crate::widgets::table::{Direction, Sort};
+use oh3_ui::booking_status::{Payment, StatusSet};
+use oh3_ui::directory::Directory;
+use oh3_ui::format;
+use oh3_ui::names::{name_of, studio_name};
+use oh3_ui::widgets::table::{Direction, Sort};
 
 /// A column of the bookings table.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

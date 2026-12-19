@@ -7,7 +7,6 @@ mod booking_day;
 mod day_blocks;
 mod drag;
 mod filter;
-pub(crate) mod format;
 pub(crate) mod grid;
 mod keys;
 pub(crate) mod month;
@@ -32,8 +31,8 @@ use rust_i18n::t;
 pub(crate) use staffing_marks::busy_of;
 pub(crate) use state::State;
 
-use crate::app::directory::Directory;
-use crate::style::{CALENDAR_HEADER_HEIGHT, MIN_STUDIO_COLUMN};
+use oh3_ui::directory::Directory;
+use oh3_ui::style::{CALENDAR_HEADER_HEIGHT, MIN_STUDIO_COLUMN};
 
 /// Whose entries the calendar shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

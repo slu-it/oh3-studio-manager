@@ -6,13 +6,21 @@
 |---|---|---|---|
 | `oh3-core` | lib | Toolkit-free model and logic: commands in, state out (studios, entry types, entries, customers, bookings, what is upcoming for a customer, the unpaid list, staffing conflicts and people working (ADR 0018), text search and sort keys, calendar time and view, language, settings choices, navigation). No egui, no SQLite; no file, network or database I/O; only the ids' `new()` (`StudioId`, `EntryId`, `EntryTypeId`, `CustomerId`, `BookingId`) read the clock and OS randomness (ADR 0011); "now" and "today" are parameters (ADR 0013). | – |
 | `oh3-storage` | lib | Data directory resolution, SQLite connection, schema migrations, the tables (studios, entry types, entries, customers, bookings, planning). Example `seed`: plants scenarios for real-app checks through the public API (`run-app.sh --seed`, docs/testing.md). | `oh3-core` (model types: used since the studios table) |
-| `oh3-app` | bin `oh3-studio-manager` | egui views (thin adapters), i18n strings, wiring of core and storage, startup. | `oh3-core`, `oh3-storage` |
+| `oh3-ui` | lib | The UI kit the views share (ADR 0022): style and theme, studio and staffing colours, entry type patterns, booking status and text, contact lines, names, the settings (eframe storage), the storage worker and its channels (`store`), `Directory` (customers and bookings by id), date and time formatting (`format`), customer rows, the widgets. Feature `test-support`: the test hooks and `test_support` (fixtures, painted-shape queries, interactions) for the crates above. | `oh3-core`, `oh3-storage` |
+| `oh3-app` | bin `oh3-studio-manager` | egui views (thin adapters): app, pages, sidebar, calendar, sheets (`dialogs`), unpaid panel; wiring of core, storage and the kit, startup; the locale file's completeness test. | `oh3-core`, `oh3-storage`, `oh3-ui` |
 
-Direction: `oh3-app` → (`oh3-core`, `oh3-storage`). Library crates never depend on `oh3-app` or on a GUI crate.
-When storage needs model types, `oh3-storage` may depend on `oh3-core`, never the reverse. Unrelated feature crates
-do not depend on each other; the app crate wires them. A piece two crates need goes into a small shared crate.
+Direction: `oh3-app` → `oh3-ui` → (`oh3-core`, `oh3-storage`); the planned `oh3-calendar` and `oh3-sheets` go
+between `oh3-ui` and `oh3-app` in that order (ADR 0022). Model and storage crates never depend on a UI crate or on
+egui; a UI crate never depends on one above it, also not in its tests. When storage needs model types, `oh3-storage`
+may depend on `oh3-core`, never the reverse. Unrelated feature crates do not depend on each other; the app crate wires
+them. A piece two crates need goes into a small shared crate.
 
-Public surface: `pub` only for what another crate uses; everything else `pub(crate)` or private.
+Public surface: `pub` only for what another crate uses, with every module on its path `pub mod`; everything else
+`pub(crate)` or private; no re-export shims. Test hooks are `pub` only under `cfg(any(test, feature = "test-support"))`,
+and a crate above turns `test-support` on only in its `[dev-dependencies]` (ADR 0022).
+
+Strings: one `locales/app.toml` at the workspace root; every crate that uses `t!` has `i18n!` at its root and a
+`build.rs` that watches `../../locales` (ADR 0005, ADR 0022).
 
 ## Dependencies
 
@@ -21,17 +29,17 @@ Every external dependency has a row here (versions live in the workspace `Cargo.
 | Dependency | Used by | Why |
 |---|---|---|
 | `rstest` | all (dev) | Parameterized tests instead of copied tests. |
-| `rusqlite` (bundled, uuid) | `oh3-storage`, `oh3-app` (dev) | SQLite access; bundled SQLite gives every platform the same version (ADR 0003). The `uuid` feature stores a `Uuid` as a 16-byte BLOB (ADR 0011). In app tests: a second connection that breaks the file in ways the app never would. |
-| `jiff` (std, tzdb-bundle-always; no default features) | `oh3-core`, `oh3-storage`, `oh3-app` | Dates and instants for the calendar; Europe/Berlin from the tzdb compiled into the binary, so every OS uses the same rules and never reads its own zoneinfo (ADR 0013). `oh3-core` exposes `jiff::Timestamp` and `jiff::civil::Date` in its API and keeps the zone (`berlin()`) to itself; the app names them in the calendar and reads the clock (`Timestamp::now`) in one place, `OH3App::clock`. |
-| `uuid` (v7) | `oh3-core`, `oh3-app` (dev) | Entity ids: `StudioId` wraps a UUIDv7 the app makes (ADR 0011). In app tests: fixed ids from small numbers. |
+| `rusqlite` (bundled, uuid) | `oh3-storage`, `oh3-ui` (dev), `oh3-app` (dev) | SQLite access; bundled SQLite gives every platform the same version (ADR 0003). The `uuid` feature stores a `Uuid` as a 16-byte BLOB (ADR 0011). In `oh3-ui` and app tests: a second connection that breaks the file in ways the app never would. |
+| `jiff` (std, tzdb-bundle-always; no default features) | `oh3-core`, `oh3-storage`, `oh3-ui`, `oh3-app` | Dates and instants for the calendar; Europe/Berlin from the tzdb compiled into the binary, so every OS uses the same rules and never reads its own zoneinfo (ADR 0013). `oh3-core` exposes `jiff::Timestamp` and `jiff::civil::Date` in its API and keeps the zone (`berlin()`) to itself; the app names them in the calendar and reads the clock (`Timestamp::now`) in one place, `OH3App::clock`. |
+| `uuid` (v7) | `oh3-core`, `oh3-ui` (optional: `test-support`; dev), `oh3-app` (dev) | Entity ids: `StudioId` wraps a UUIDv7 the app makes (ADR 0011). In tests and `oh3_ui::test_support`: fixed ids from small numbers. |
 | `dirs` | `oh3-storage` | The OS per-user data directory (`~/Library/Application Support`, `$XDG_DATA_HOME`). |
 | `thiserror` | `oh3-storage` | Typed errors in library crates. |
-| `tempfile` | `oh3-storage`, `oh3-app` (dev) | Temp dirs in tests; never the user's real data dir. |
-| `eframe`, `egui` | `oh3-app` | GUI toolkit and native window/renderer (wgpu) (ADR 0004). eframe's `persistence` feature (brings `serde`, `ron`) stores the settings and the window geometry (ADR 0010). |
-| `egui-phosphor` (Regular) | `oh3-app` | Icon font (Phosphor) installed at startup: icon-only buttons with an SF-Symbols-like look (ADR 0009). |
-| `rust-i18n` | `oh3-app` | German/English strings from `locales/app.toml` via `t!` (ADR 0005). |
+| `tempfile` | `oh3-storage`, `oh3-ui` (dev), `oh3-app` (dev) | Temp dirs in tests; never the user's real data dir. |
+| `eframe`, `egui` | `oh3-ui`, `oh3-app` | GUI toolkit and native window/renderer (wgpu) (ADR 0004). eframe's `persistence` feature (brings `serde`, `ron`; turned on by `oh3-app`) stores the settings and the window geometry (ADR 0010); `oh3-ui` needs only the `eframe::Storage` trait, which has no feature gate. |
+| `egui-phosphor` (Regular) | `oh3-ui`, `oh3-app` | Icon font (Phosphor) installed at startup: icon-only buttons with an SF-Symbols-like look (ADR 0009). |
+| `rust-i18n` | `oh3-ui`, `oh3-app` | German/English strings from `locales/app.toml` via `t!` (ADR 0005); one `i18n!` per crate that uses `t!` (ADR 0022). |
 | `sys-locale` | `oh3-app` | The OS language at startup (ADR 0005). |
-| `tracing`, `tracing-subscriber` | `oh3-app` | Logging to stderr, filtered by `RUST_LOG`. |
-| `egui_kittest` | `oh3-app` (dev) | Headless view tests through the AccessKit tree (ADR 0006). |
+| `tracing`, `tracing-subscriber` | `oh3-ui` (`tracing`), `oh3-app` | Logging to stderr, filtered by `RUST_LOG`; the subscriber is set up in `oh3-app`. |
+| `egui_kittest` | `oh3-ui` (optional: `test-support`; dev), `oh3-app` (dev) | Headless view tests through the AccessKit tree (ADR 0006); `oh3_ui::test_support` queries harnesses with it. |
 | `x11rb` | `oh3-app` (dev) | Window tests close the real window with `WM_DELETE_WINDOW` and read its own pixels via Composite (in the lock file through winit). |
 | `toml` | `oh3-app` (dev) | Parses the locale file in the completeness test. |

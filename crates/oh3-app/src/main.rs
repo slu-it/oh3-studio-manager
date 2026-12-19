@@ -2,27 +2,14 @@
 
 mod app;
 mod app_icon;
-mod booking_status;
-mod booking_text;
 mod calendar;
-mod contact;
-mod customer_rows;
 mod dialogs;
-mod names;
 mod pages;
-mod settings;
 mod sidebar;
-mod staffing_colors;
 mod startup;
-mod store;
-mod studio_colors;
-mod style;
 #[cfg(test)]
 mod test_support;
-mod theme;
-mod type_patterns;
 mod unpaid_panel;
-mod widgets;
 
 use rust_i18n::t;
 
@@ -49,23 +36,23 @@ fn main() -> eframe::Result {
     tracing::info!(?os_language, "starting");
 
     let startup = startup::open_database();
-    let env_theme = theme::from_env(std::env::var("OH3_THEME").ok().as_deref());
+    let env_theme = oh3_ui::theme::from_env(std::env::var("OH3_THEME").ok().as_deref());
 
     let options = eframe::NativeOptions {
         viewport: viewport(),
         // The settings and the window geometry live in the data folder (ADR 0010); `None` is eframe's default place.
         persistence_path: oh3_storage::default_data_dir()
             .ok()
-            .map(|dir| dir.join(settings::FILE_NAME)),
+            .map(|dir| dir.join(oh3_ui::settings::FILE_NAME)),
         ..Default::default()
     };
     eframe::run_native(
         startup::APP_ID,
         options,
         Box::new(move |cc| {
-            let settings = settings::Settings::load(cc.storage);
-            settings::apply_startup(&cc.egui_ctx, settings, os_language, env_theme);
-            style::apply(&cc.egui_ctx);
+            let settings = oh3_ui::settings::Settings::load(cc.storage);
+            oh3_ui::settings::apply_startup(&cc.egui_ctx, settings, os_language, env_theme);
+            oh3_ui::style::apply(&cc.egui_ctx);
             let ctx = cc.egui_ctx.clone();
             Ok(Box::new(app::OH3App::new(startup, settings, os_language, move || {
                 ctx.request_repaint();

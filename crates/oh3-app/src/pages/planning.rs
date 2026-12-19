@@ -7,7 +7,7 @@ use egui_phosphor::regular::{MINUS, PLUS};
 use oh3_core::PeopleWorking;
 use rust_i18n::t;
 
-use crate::style::MIN_TOUCH;
+use oh3_ui::style::MIN_TOUCH;
 
 /// Draws the tab with `known` people working (none until the worker has said); returns the number the user stepped to.
 pub(crate) fn show(ui: &mut egui::Ui, known: Option<PeopleWorking>) -> Option<PeopleWorking> {

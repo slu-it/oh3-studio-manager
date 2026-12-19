@@ -1,11 +1,11 @@
 //! The customer's data under the title: email and phone with their copy buttons, and the notes.
 
 use super::*;
-use crate::style::BODY;
-use crate::test_support::focused_name;
 use egui::accesskit::Role;
 use egui::output::OutputCommand;
 use egui_phosphor::regular::{ENVELOPE_SIMPLE, PHONE};
+use oh3_ui::style::BODY;
+use oh3_ui::test_support::focused_name;
 use rstest::rstest;
 
 /// Anna with the notes `notes`.
@@ -216,7 +216,7 @@ fn a_long_email_is_cut_before_its_copy_button_which_stays_in_the_page() {
         (copy.right() - (SMALL.x - 34.0 - egui::style::ScrollStyle::solid().bar_width - 2.0)).abs() <= 1.5,
         "the button is at the page's right edge: {copy:?}"
     );
-    let cut = crate::test_support::shapes(&harness)
+    let cut = oh3_ui::test_support::shapes(&harness)
         .into_iter()
         .any(|shape| matches!(shape, egui::Shape::Text(text) if text.galley.elided && text.galley.text() == email));
     assert!(cut, "the email is not cut");
@@ -251,7 +251,7 @@ fn a_fact_that_does_not_fit_beside_the_other_goes_to_the_next_row_with_its_butto
 
 /// Where the text `text` was painted in the last frame, and its colour.
 fn painted(harness: &Harness<'static, OH3App>, text: &str) -> (Rect, egui::Color32) {
-    let found: Vec<_> = crate::test_support::shapes(harness)
+    let found: Vec<_> = oh3_ui::test_support::shapes(harness)
         .into_iter()
         .filter_map(|shape| match shape {
             egui::Shape::Text(shape) if shape.galley.text() == text => Some((

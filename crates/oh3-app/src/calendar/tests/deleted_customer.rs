@@ -5,10 +5,11 @@ use super::entry_sheet::{answer, week_watch};
 use super::*;
 use crate::app::OH3App;
 use crate::startup::Startup;
-use crate::store::{FakeWorker, Store, StoreCommand, StoreEvent};
-use crate::test_support::{content_buttons, customer, drag, press_and_move, week_settings};
+use crate::test_support::{content_buttons, week_settings};
 use oh3_core::{CustomerId, EntryLink, Language, NewBooking, NewEntry, StudioName};
 use oh3_storage::Database;
+use oh3_ui::store::{FakeWorker, Store, StoreCommand, StoreEvent};
+use oh3_ui::test_support::{customer, drag, press_and_move};
 use std::sync::mpsc::{Receiver, channel};
 use std::time::Duration;
 
@@ -75,7 +76,7 @@ fn app_on(db: Database) -> (Harness<'static, OH3App>, Receiver<()>) {
     .with_clock(wednesday);
     let harness = Harness::builder()
         .with_size(vec2(1200.0, 800.0))
-        .with_context_setup(crate::style::apply)
+        .with_context_setup(oh3_ui::style::apply)
         .build_ui_state(|ui, app: &mut OH3App| app.show(ui), app);
     (harness, events)
 }
@@ -127,7 +128,7 @@ fn with_entry_of_anna(locale: &str, day: Date) -> (Harness<'static, OH3App>, Fak
         .with_settings(week_settings(), Language::German);
     let mut harness = Harness::builder()
         .with_size(vec2(1200.0, 800.0))
-        .with_context_setup(crate::style::apply)
+        .with_context_setup(oh3_ui::style::apply)
         .build_ui_state(|ui, app: &mut OH3App| app.show(ui), app);
     let mut anna = customer(1, "Anna", "", "");
     anna.archived = true;
@@ -198,7 +199,7 @@ fn an_entry_storage_refuses_to_link_for_a_deleted_customer_says_so_by_their_name
     let dir = tempfile::tempdir().unwrap();
     let (db, studio, anna) = with_anna(&dir);
     let today = oh3_core::local(wednesday()).0;
-    let booking = crate::test_support::booking(1, 1, today).booking;
+    let booking = oh3_ui::test_support::booking(1, 1, today).booking;
     let booking = NewBooking {
         customer: anna,
         day: booking.day,

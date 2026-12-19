@@ -11,8 +11,8 @@ use oh3_storage::StorageError;
 
 use super::OH3App;
 use crate::calendar::{CalendarAction, CalendarOutput, Scope, State};
-use crate::settings::{CalendarSettings, Settings};
-use crate::store::{Failure, StoreCommand, Watch};
+use oh3_ui::settings::{CalendarSettings, Settings};
+use oh3_ui::store::{Failure, StoreCommand, Watch};
 
 impl OH3App {
     /// This app on another clock (view tests); the calendar starts again on its today.

@@ -1,12 +1,7 @@
 //! View tests of a booking's page, on the whole app: Wednesday 16 December 2026, 12:00 in Berlin.
 
 use crate::app::OH3App;
-use crate::settings::Settings;
-use crate::store::{FakeWorker, Store, StoreCommand, StoreEvent, Watch};
-use crate::test_support::{
-    booked, booking_id, click_sidebar, coloured, customer, customer_id, entry_id, heading, id, kind, quarter,
-    sidebar_button, type_id, with_entry,
-};
+use crate::test_support::{click_sidebar, sidebar_button};
 use egui::accesskit::{Role, Toggled};
 use egui::{Pos2, Rect, vec2};
 use egui_kittest::Harness;
@@ -18,6 +13,11 @@ use oh3_core::TypePattern;
 use oh3_core::{
     BookingInfo, BookingStatus, BookingSummary, CalendarEntry, Customer, CustomerDetails, EntryDetails, EntryLink,
     Language, Page, RawBooking, RawCustomer, RawDetails, StudioColor, TimeRange,
+};
+use oh3_ui::settings::Settings;
+use oh3_ui::store::{FakeWorker, Store, StoreCommand, StoreEvent, Watch};
+use oh3_ui::test_support::{
+    booked, booking_id, coloured, customer, customer_id, entry_id, heading, id, kind, quarter, type_id, with_entry,
 };
 use rstest::rstest;
 
@@ -72,7 +72,7 @@ fn app(locale: &str, size: egui::Vec2, bookings: Vec<BookingSummary>) -> (Harnes
         .with_size(size)
         // Since the booking sheet got its paid row, opening it takes more than the default 4 frames to settle.
         .with_max_steps(8)
-        .with_context_setup(crate::style::apply)
+        .with_context_setup(oh3_ui::style::apply)
         .build_ui_state(|ui, app: &mut OH3App| app.show(ui), app);
     worker.emit(StoreEvent::Studios(vec![
         coloured(1, "A", StudioColor::Blue),

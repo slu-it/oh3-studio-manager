@@ -10,9 +10,9 @@ use rust_i18n::t;
 
 use super::info_icon;
 use super::sheet_frame::WarningLine;
-use crate::calendar::format;
-use crate::style::{MIN_TOUCH, destructive, keep_focus_in_view};
-use crate::widgets::month_picker;
+use oh3_ui::format;
+use oh3_ui::style::{MIN_TOUCH, destructive, keep_focus_in_view};
+use oh3_ui::widgets::month_picker;
 
 /// Rows the note shows before it scrolls.
 pub(super) const NOTE_MAX_ROWS: f32 = 8.0;
@@ -183,10 +183,10 @@ pub(super) fn field_error(error: FieldError) -> String {
 mod tests {
     use super::*;
     use crate::dialogs::name_field::name_field;
-    use crate::test_support::below_the_middle;
     use egui::accesskit::Role;
     use egui_kittest::Harness;
     use egui_kittest::kittest::Queryable;
+    use oh3_ui::test_support::below_the_middle;
 
     /// Draws a single-line field with the keyboard focus over the text.
     type Field = fn(&mut Ui, &mut String);
@@ -201,7 +201,7 @@ mod tests {
     fn the_text_and_the_cursor_are_in_the_middle_of_a_single_line_field(#[case] field: Field) {
         let mut harness = Harness::builder()
             .with_size(egui::vec2(400.0, 200.0))
-            .with_context_setup(crate::style::apply)
+            .with_context_setup(oh3_ui::style::apply)
             .build_ui_state(move |ui, text: &mut String| field(ui, text), "Anna".to_owned());
         harness.run();
 

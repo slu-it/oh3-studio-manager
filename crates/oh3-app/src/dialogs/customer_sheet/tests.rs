@@ -6,13 +6,13 @@ use rstest::rstest;
 use super::super::Dialogs;
 use super::super::tests::{Fixture, harness_with};
 use super::*;
-use crate::app::directory::Directory;
-use crate::store::{Failure, FailureKind, SaveId, SavedId, StoreCommand};
-use crate::test_support::{click_button, customer, customer_id, focused_name, press, save_is_disabled};
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable};
 use egui_phosphor::regular::{ENVELOPE_SIMPLE, PHONE};
+use oh3_ui::directory::Directory;
+use oh3_ui::store::{Failure, FailureKind, SaveId, SavedId, StoreCommand};
+use oh3_ui::test_support::{click_button, customer, customer_id, focused_name, press, save_is_disabled};
 
 pub(super) fn anna() -> Customer {
     customer(1, "Anna Weber", "anna@example.com", "0170 111")
@@ -232,7 +232,7 @@ fn similar_customers_show_in_a_warning_with_name_phone_and_email_and_save_still_
 
 /// The texts painted in the last frame.
 fn painted_texts(harness: &Harness<'static, Fixture>) -> Vec<String> {
-    crate::test_support::shapes(harness)
+    oh3_ui::test_support::shapes(harness)
         .into_iter()
         .filter_map(|shape| match shape {
             egui::Shape::Text(shape) => Some(shape.galley.text().to_owned()),

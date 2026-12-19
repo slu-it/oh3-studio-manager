@@ -3,9 +3,9 @@
 
 use super::drag::{button, dragging, new_range, point, scroll_bar};
 use super::*;
-use crate::test_support::quarter;
-use crate::test_support::{move_to, pointer_button, press_and_move};
 use egui::Event;
+use oh3_ui::test_support::quarter;
+use oh3_ui::test_support::{move_to, pointer_button, press_and_move};
 
 const TUESDAY: Date = jiff::civil::date(2026, 12, 15);
 

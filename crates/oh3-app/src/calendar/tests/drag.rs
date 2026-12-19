@@ -6,7 +6,8 @@ use super::entry_sheet::{expect, sheet};
 use super::grid::y_of;
 use super::*;
 use crate::app::OH3App;
-use crate::test_support::{click_sidebar, drag, move_to, pointer_button, press_and_move, quarter};
+use crate::test_support::click_sidebar;
+use oh3_ui::test_support::{drag, move_to, pointer_button, press_and_move, quarter};
 
 /// What has a calendar: the fixture and the app.
 pub(super) trait HasCalendar {
@@ -47,13 +48,13 @@ pub(super) fn scroll_bar<S: HasCalendar>(harness: &Harness<'static, S>) -> Pos2 
 /// Whether anything is shown being dragged: an entry (its old place faded) or a selected range.
 pub(super) fn dragging<S>(harness: &Harness<'static, S>) -> bool {
     let visuals = harness.ctx.global_style().visuals.clone();
-    let blue = crate::studio_colors::fill(StudioColor::Blue, visuals.dark_mode);
+    let blue = oh3_ui::studio_colors::fill(StudioColor::Blue, visuals.dark_mode);
     [
-        blue.gamma_multiply(crate::style::FADED_OPACITY),
-        crate::style::selection_fill(&visuals),
+        blue.gamma_multiply(oh3_ui::style::FADED_OPACITY),
+        oh3_ui::style::selection_fill(&visuals),
     ]
     .iter()
-    .any(|&fill| !crate::test_support::filled_rects(harness, fill).is_empty())
+    .any(|&fill| !oh3_ui::test_support::filled_rects(harness, fill).is_empty())
 }
 
 pub(super) fn new_range(studio: Option<u128>, date: Date, start: &str, end: &str) -> CalendarAction {
@@ -185,13 +186,13 @@ fn the_selection_is_shown_with_its_time_at_the_columns_full_width_while_dragging
     let (text, ..) = painted_one(&harness, "10:00–12:00");
     let column = rect_of(&harness, Role::Label, "Mi 16.12.");
     assert!(column.x_range().contains(text.center().x), "{text:?} not in {column:?}");
-    let tint = crate::style::selection_fill(&harness.ctx.global_style().visuals);
+    let tint = oh3_ui::style::selection_fill(&harness.ctx.global_style().visuals);
     let expected = Rect::from_x_y_ranges(
         column.x_range(),
         point(&harness, "Mi 16.12.", "10:00").y..=point(&harness, "Mi 16.12.", "12:00").y,
     )
-    .shrink(crate::style::BLOCK_INSET);
-    let found = crate::test_support::filled_rects(&harness, tint);
+    .shrink(oh3_ui::style::BLOCK_INSET);
+    let found = oh3_ui::test_support::filled_rects(&harness, tint);
     assert_eq!(found.len(), 1, "{found:?}");
     assert!(
         found[0].min.distance(expected.min) < 0.5 && found[0].max.distance(expected.max) < 0.5,
@@ -209,7 +210,7 @@ fn the_time_of_a_selection_is_on_a_tag_around_it_that_the_body_s_bottom_pushes_u
     let tag_around = |harness: &Harness<'static, Fixture>, time: &str| {
         let accent = harness.ctx.global_style().visuals.hyperlink_color;
         let (text, _, body) = painted_one(harness, time);
-        let tags = crate::test_support::filled_rects(harness, accent);
+        let tags = oh3_ui::test_support::filled_rects(harness, accent);
         assert_eq!(tags.len(), 1, "{tags:?}");
         let around = text.expand2(crate::calendar::block::TEXT_PADDING);
         assert!((tags[0].min - around.min).length() < 1.0, "{tags:?} around {text}");
@@ -242,7 +243,7 @@ fn the_time_of_a_selection_that_starts_above_the_body_stays_in_view() {
 
     press_and_move(&mut harness, from, pos2(from.x, column.bottom() - 100.0));
 
-    let drawn: Vec<_> = crate::test_support::shapes(&harness)
+    let drawn: Vec<_> = oh3_ui::test_support::shapes(&harness)
         .into_iter()
         .filter_map(|shape| match shape {
             egui::Shape::Text(text) if text.galley.text().ends_with("–12:15") => {

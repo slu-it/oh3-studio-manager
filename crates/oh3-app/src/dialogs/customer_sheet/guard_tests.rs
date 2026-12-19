@@ -5,10 +5,10 @@ use super::tests::{
 };
 use super::*;
 use crate::dialogs::Dialogs;
-use crate::store::{SaveId, StoreCommand};
-use crate::test_support::{click_button, customer, focused_name, opacity_of, press};
 use egui::accesskit::Role;
 use egui_kittest::kittest::Queryable;
+use oh3_ui::store::{SaveId, StoreCommand};
+use oh3_ui::test_support::{click_button, customer, focused_name, opacity_of, press};
 
 #[test]
 fn a_name_of_a_hundred_wide_characters_stays_inside_the_sheet_and_in_the_warning_line() {

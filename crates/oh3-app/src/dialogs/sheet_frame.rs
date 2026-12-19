@@ -11,8 +11,8 @@ use super::enter::{enter_pressed, enter_saves};
 use super::fields::{WARNING_LINES, warning_box};
 use super::saving::SaveState;
 use super::sheet::{PADDING, WIDTH, WINDOW_GAP};
-use crate::style::MIN_TOUCH;
-use crate::widgets::keys::{self, drop_presses};
+use oh3_ui::style::MIN_TOUCH;
+use oh3_ui::widgets::keys::{self, drop_presses};
 
 /// Least height the fields' scroll area keeps in a short window.
 const MIN_FIELDS_HEIGHT: f32 = 3.0 * MIN_TOUCH;

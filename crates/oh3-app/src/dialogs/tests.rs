@@ -1,13 +1,13 @@
 //! View tests of the sheet and the dialog, on a bare [`Dialogs`] with a recording `send`.
 
 use super::*;
-use crate::style;
-use crate::test_support::studio;
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable};
 use oh3_core::TypePattern;
 use oh3_core::{EntryDraft, PeopleWorking, StudioColor};
+use oh3_ui::style;
+use oh3_ui::test_support::studio;
 
 pub(super) struct Fixture {
     pub(super) dialogs: Dialogs,
@@ -130,7 +130,7 @@ type Opener = fn(&mut Dialogs, &Studio, &EntryType);
 
 #[test]
 fn dialogs_are_open_from_the_moment_any_sheet_or_dialog_is_asked_for() {
-    let kind = crate::test_support::kind(1, "Event", TypePattern::Plain);
+    let kind = oh3_ui::test_support::kind(1, "Event", TypePattern::Plain);
     let openers: [(&str, Opener); 14] = [
         ("new studio sheet", |d, _, _| d.open_new()),
         ("edit studio sheet", |d, studio, _| d.open_edit(studio)),
@@ -149,16 +149,16 @@ fn dialogs_are_open_from_the_moment_any_sheet_or_dialog_is_asked_for() {
         }),
         ("new customer sheet", |d, _, _| d.open_new_customer()),
         ("edit customer sheet", |d, _, _| {
-            d.open_edit_customer(&crate::test_support::customer(1, "Anna", "", ""));
+            d.open_edit_customer(&oh3_ui::test_support::customer(1, "Anna", "", ""));
         }),
         ("delete customer dialog", |d, _, _| {
-            d.ask_delete_customer(&crate::test_support::customer(1, "Anna", "", ""));
+            d.ask_delete_customer(&oh3_ui::test_support::customer(1, "Anna", "", ""));
         }),
         ("new booking sheet", |d, _, _| {
             d.open_new_booking(jiff::civil::date(2026, 12, 14));
         }),
         ("edit booking sheet", |d, _, _| {
-            let summary = crate::test_support::booked(
+            let summary = oh3_ui::test_support::booked(
                 1,
                 1,
                 jiff::civil::date(2026, 12, 14),
@@ -169,7 +169,7 @@ fn dialogs_are_open_from_the_moment_any_sheet_or_dialog_is_asked_for() {
             d.open_edit_booking(&summary);
         }),
         ("delete booking dialog", |d, _, _| {
-            let summary = crate::test_support::booked(
+            let summary = oh3_ui::test_support::booked(
                 1,
                 1,
                 jiff::civil::date(2026, 12, 14),

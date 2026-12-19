@@ -1,9 +1,9 @@
 //! Tests of the drag's arithmetic.
 
 use super::*;
-use crate::test_support::quarter;
 use jiff::civil::{Date, date};
 use oh3_core::{EntryDetails, EntryLink, StudioId, at};
+use oh3_ui::test_support::quarter;
 use rstest::rstest;
 
 const MONDAY: Date = date(2026, 12, 14);

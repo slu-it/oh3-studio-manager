@@ -7,10 +7,10 @@ use rust_i18n::t;
 use crate::dialogs::Dialogs;
 
 pub(crate) fn show(ui: &mut egui::Ui, studio: &Studio, dialogs: &mut Dialogs) {
-    let dot = crate::studio_colors::fill(studio.color, ui.visuals().dark_mode);
+    let dot = oh3_ui::studio_colors::fill(studio.color, ui.visuals().dark_mode);
     super::header(ui, studio.name.as_str(), Some(dot), |ui| {
         // Right to left: the first button added is the rightmost.
-        let error = crate::style::destructive(ui.visuals());
+        let error = oh3_ui::style::destructive(ui.visuals());
         if super::action(ui, TRASH, &t!("action.delete"), Some(error)).clicked() {
             dialogs.ask_delete(studio);
         }
@@ -22,12 +22,13 @@ pub(crate) fn show(ui: &mut egui::Ui, studio: &Studio, dialogs: &mut Dialogs) {
 
 #[cfg(test)]
 mod tests {
-    use crate::store::{Failure, FailureKind, StoreEvent};
-    use crate::style::SIDEBAR_WIDTH;
-    use crate::test_support::{click_sidebar, coloured, filled_circles, focused_name, harness_with};
+    use crate::test_support::{click_sidebar, harness_with};
     use egui::accesskit::Role;
     use egui_kittest::kittest::Queryable;
     use oh3_core::StudioColor;
+    use oh3_ui::store::{Failure, FailureKind, StoreEvent};
+    use oh3_ui::style::SIDEBAR_WIDTH;
+    use oh3_ui::test_support::{coloured, filled_circles, focused_name};
 
     #[test]
     fn the_title_follows_a_20_point_dot_of_the_studios_colour() {
@@ -37,7 +38,7 @@ mod tests {
 
         let heading = harness.get_by_role(Role::Heading).rect();
         let dark = harness.ctx.global_style().visuals.dark_mode;
-        let dots: Vec<_> = filled_circles(&harness, crate::studio_colors::fill(StudioColor::Orange, dark))
+        let dots: Vec<_> = filled_circles(&harness, oh3_ui::studio_colors::fill(StudioColor::Orange, dark))
             .into_iter()
             .filter(|(centre, _)| centre.x >= SIDEBAR_WIDTH)
             .collect();

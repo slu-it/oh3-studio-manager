@@ -8,13 +8,13 @@ use jiff::Timestamp;
 use oh3_core::{BookingStatus, CalendarEntry, EntryId, EntryType, Studio, clip_to_day, local, sort_key};
 use rust_i18n::t;
 
-use crate::app::directory::Directory;
-use crate::booking_status;
-use crate::calendar::format;
-use crate::names::studio_name;
 use crate::pages::bookings;
-use crate::style::TABLE_CELL_PADDING;
-use crate::widgets::table::{self, Cell, Direction, Icon, Sort, Width};
+use oh3_ui::booking_status;
+use oh3_ui::directory::Directory;
+use oh3_ui::format;
+use oh3_ui::names::studio_name;
+use oh3_ui::style::TABLE_CELL_PADDING;
+use oh3_ui::widgets::table::{self, Cell, Direction, Icon, Sort, Width};
 
 /// A column of the entries' table.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -209,11 +209,11 @@ fn key(row: &Row<'_>, column: EntryColumn) -> Option<Key> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_support::{booked, entry_id, id, kind, quarter, studio, type_id};
     use jiff::civil::date;
     use oh3_core::BookingStatus::{Cancelled, Confirmed, Requested};
     use oh3_core::TypePattern;
     use oh3_core::{EntryDetails, EntryLink, RawDetails, TimeRange};
+    use oh3_ui::test_support::{booked, entry_id, id, kind, quarter, studio, type_id};
     use rstest::rstest;
 
     fn at(hours: i64) -> Timestamp {

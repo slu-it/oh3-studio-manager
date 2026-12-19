@@ -5,8 +5,8 @@ use egui::{Color32, Context, FontId, Id, TextStyle};
 use egui_phosphor::regular::CARET_UP;
 use jiff::civil::Date;
 
-use crate::calendar::format;
-use crate::style::{TABLE_CARET_GAP, TABLE_CELL_PADDING};
+use oh3_ui::format;
+use oh3_ui::style::{TABLE_CARET_GAP, TABLE_CELL_PADDING};
 
 /// The width of `text` on one line in the font of the table's cells.
 fn text_width(ctx: &Context, text: &str, font: &FontId) -> f32 {

@@ -2,11 +2,12 @@
 
 use super::*;
 use crate::calendar::grid::TEXT_GAP;
-use crate::style::{
+use egui::{Stroke, pos2};
+use oh3_ui::format;
+use oh3_ui::style::{
     CALENDAR_DOT, CALENDAR_HEADER_HEIGHT, DAY_EDGE, MIN_STUDIO_COLUMN, NOW_DOT, NOW_LINE_WIDTH, off_hours_fill,
 };
-use crate::test_support::{filled_circles, shapes};
-use egui::{Stroke, pos2};
+use oh3_ui::test_support::{filled_circles, shapes};
 
 /// The straight lines painted in the last frame with `stroke`: horizontal ones as (y, left, right), vertical ones as
 /// (x, top, bottom).
@@ -61,7 +62,7 @@ fn the_week_has_a_header_per_day_side_by_side_of_equal_width() {
         assert!((pair[0].right() - pair[1].left()).abs() < 0.5, "{cells:?}");
         assert!((pair[0].width() - pair[1].width()).abs() < 0.5, "{cells:?}");
     }
-    assert!(cells[0].left() > crate::style::TIME_AXIS_WIDTH, "{cells:?}");
+    assert!(cells[0].left() > oh3_ui::style::TIME_AXIS_WIDTH, "{cells:?}");
     // The header row is clipped right of the time axis: a cell scrolled sideways never paints over it.
     let (_, _, clip) = painted_one(&harness, WEEK[0]);
     assert!((clip.left() - cells[0].left()).abs() < 0.5, "{clip:?}, cells {cells:?}");
@@ -96,7 +97,7 @@ fn the_combined_day_has_a_header_per_studio_in_order_with_its_dot() {
         "{cells:?}"
     );
     let dark = harness.ctx.global_style().visuals.dark_mode;
-    let mut dot = filled_circles(&harness, crate::studio_colors::fill(StudioColor::Green, dark));
+    let mut dot = filled_circles(&harness, oh3_ui::studio_colors::fill(StudioColor::Green, dark));
     // The filter chips have dots too, above the grid.
     dot.retain(|(center, _)| center.y >= chips_bottom(&harness));
     assert_eq!(dot.len(), 1, "{dot:?}");
@@ -207,10 +208,10 @@ fn the_zoom_changes_the_hour_height_and_keeps_the_middle_hour(
 fn the_now_line_crosses_todays_column_at_the_minute_with_a_dot_at_its_left() {
     let harness = Fixture::new().harness("de");
     let monday = rect_of(&harness, Role::Label, "Mo 14.12.");
-    let red = crate::style::destructive(&harness.ctx.global_style().visuals);
+    let red = oh3_ui::style::destructive(&harness.ctx.global_style().visuals);
     let y = y_of(monday, &harness.state().state, 11.5 * 60.0);
 
-    let lines: Vec<[Pos2; 2]> = crate::test_support::shapes(&harness)
+    let lines: Vec<[Pos2; 2]> = oh3_ui::test_support::shapes(&harness)
         .into_iter()
         .filter_map(|shape| match shape {
             egui::Shape::LineSegment { points, stroke } if stroke.color == red && stroke.width == NOW_LINE_WIDTH => {
@@ -241,7 +242,7 @@ fn another_week_has_no_now_line() {
 
     click(&mut harness, "Weiter");
 
-    let red = crate::style::destructive(&harness.ctx.global_style().visuals);
+    let red = oh3_ui::style::destructive(&harness.ctx.global_style().visuals);
     assert_eq!(filled_circles(&harness, red), []);
 }
 
@@ -253,7 +254,7 @@ fn the_hours_outside_the_core_hours_are_shaded() {
     let state = &harness.state().state;
     let shade = off_hours_fill(&harness.ctx.global_style().visuals);
 
-    let bands = crate::test_support::filled_rects(&harness, shade);
+    let bands = oh3_ui::test_support::filled_rects(&harness, shade);
 
     let y = |hour: f32| y_of(monday, state, hour * 60.0);
     assert_eq!(bands.len(), 2, "{bands:?}");
@@ -320,7 +321,7 @@ fn a_header_cell_is_the_row_high_with_its_dot_and_name_centred_in_it_and_the_nam
         .harness("de");
     let cell = rect_of(&harness, Role::Label, long);
     let dark = harness.ctx.global_style().visuals.dark_mode;
-    let mut dot = filled_circles(&harness, crate::studio_colors::fill(StudioColor::Blue, dark));
+    let mut dot = filled_circles(&harness, oh3_ui::studio_colors::fill(StudioColor::Blue, dark));
     // The filter chips have dots and names too, above the grid.
     dot.retain(|(center, _)| center.y >= chips_bottom(&harness));
     let in_grid = painted_in_grid(&harness, long);

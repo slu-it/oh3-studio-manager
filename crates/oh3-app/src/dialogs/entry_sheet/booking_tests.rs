@@ -8,14 +8,14 @@ use super::super::tests::{Fixture, harness_with};
 use super::flow_tests::{checked, is_open, save_of, sent, titled};
 use super::tests::*;
 use super::*;
-use crate::app::directory::Directory;
-use crate::booking_status;
-use crate::style::MIN_TOUCH;
-use crate::test_support::{booked, click_button, customer, customer_id, press, shapes};
 use egui::accesskit::{Role, Toggled};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable};
 use oh3_core::{BookingId, BookingStatus, BookingSummary, CalendarEntry, Customer};
+use oh3_ui::booking_status;
+use oh3_ui::directory::Directory;
+use oh3_ui::style::MIN_TOUCH;
+use oh3_ui::test_support::{booked, click_button, customer, customer_id, press, shapes};
 
 const TUESDAY: jiff::civil::Date = jiff::civil::date(2026, 12, 15);
 const MONDAY_BUTTON: &str = "Datum, Montag, 14. Dezember 2026";
@@ -118,7 +118,7 @@ fn expected(names: &[&str], current: &str) -> Vec<(String, bool)> {
 /// The link of the entry the last save carries.
 fn saved_link(harness: &Harness<'static, Fixture>) -> Option<EntryLink> {
     match sent(harness).pop() {
-        Some(crate::store::StoreCommand::SaveEntry { entry, .. }) => Some(entry.link),
+        Some(oh3_ui::store::StoreCommand::SaveEntry { entry, .. }) => Some(entry.link),
         _ => None,
     }
 }

@@ -23,11 +23,11 @@ use oh3_core::{
 use rust_i18n::t;
 
 use crate::app::calendar_wiring::Calendars;
-use crate::app::directory::Directory;
 use crate::calendar::{self, CalendarData, CalendarOutput};
 use crate::dialogs::Dialogs;
-use crate::settings::Settings;
-use crate::style::{MIN_TOUCH, button_width, keep_focus_in_view};
+use oh3_ui::directory::Directory;
+use oh3_ui::settings::Settings;
+use oh3_ui::style::{MIN_TOUCH, button_width, keep_focus_in_view};
 
 /// What the user changed on a booking's page without a sheet; the app sends it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -196,7 +196,7 @@ fn title_label(ui: &mut egui::Ui, title: &str, dot: Option<egui::Color32>) {
         // Centred on the title's first line, also when the title wraps.
         let first_line = ui.text_style_height(&egui::TextStyle::Heading);
         let centre = egui::pos2(space.center().x, response.rect.top() + first_line / 2.0);
-        crate::studio_colors::dot(ui.painter(), centre, TITLE_DOT, fill);
+        oh3_ui::studio_colors::dot(ui.painter(), centre, TITLE_DOT, fill);
     }
 }
 
@@ -256,7 +256,7 @@ mod tests {
         let shown = title.clone();
         let mut harness = Harness::builder()
             .with_size(egui::vec2(600.0, 400.0))
-            .with_context_setup(crate::style::apply)
+            .with_context_setup(oh3_ui::style::apply)
             .build_ui(move |ui| header(ui, &shown, dot, |ui| drop(ui.button("Edit"))));
         harness.run();
         (harness, title)
@@ -270,7 +270,7 @@ mod tests {
 
         let heading = harness.get_by_role_and_label(Role::Heading, &title).rect();
         let action = harness.get_by_role_and_label(Role::Button, "Edit").rect();
-        assert!(heading.height() > 2.0 * crate::style::TITLE, "one line: {heading:?}");
+        assert!(heading.height() > 2.0 * oh3_ui::style::TITLE, "one line: {heading:?}");
         assert!(heading.right() < action.left(), "{heading:?} overlaps {action:?}");
         assert!(
             (600.0 - action.right()) < 20.0,
@@ -286,8 +286,8 @@ mod tests {
         let heading = harness.get_by_role_and_label(Role::Heading, &title).rect();
         let first_line = harness
             .ctx
-            .fonts_mut(|fonts| fonts.row_height(&egui::FontId::proportional(crate::style::TITLE)));
-        let dots = crate::test_support::filled_circles(&harness, fill);
+            .fonts_mut(|fonts| fonts.row_height(&egui::FontId::proportional(oh3_ui::style::TITLE)));
+        let dots = oh3_ui::test_support::filled_circles(&harness, fill);
         assert_eq!(dots.len(), 1, "{dots:?}");
         let (centre, diameter) = dots[0];
         assert_eq!(diameter, 20.0);
@@ -303,7 +303,7 @@ mod tests {
     fn without_a_dot_the_header_paints_no_circle() {
         let (harness, _) = long_header(None);
 
-        let circles = crate::test_support::shapes(&harness)
+        let circles = oh3_ui::test_support::shapes(&harness)
             .into_iter()
             .filter(|shape| matches!(shape, egui::Shape::Circle(_)))
             .count();

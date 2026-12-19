@@ -6,8 +6,8 @@ use egui::{Id, RichText, Ui};
 use egui_phosphor::regular::WARNING;
 use rust_i18n::t;
 
-use crate::store::{Failure, SaveId, SavedId};
-use crate::style::destructive;
+use oh3_ui::store::{Failure, SaveId, SavedId};
+use oh3_ui::style::destructive;
 
 /// How long a save may take before the sheet says "Saving …" and dims, in seconds of the UI's clock.
 const SAVING_DELAY: f64 = 0.5;

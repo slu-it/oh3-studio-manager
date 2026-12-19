@@ -3,7 +3,7 @@
 
 use oh3_core::{DEFAULT_TOP_HOUR, MonthWeeks};
 
-use crate::style::DAY_EDGE;
+use oh3_ui::style::DAY_EDGE;
 
 /// The accumulated factor at which the month view zooms in by a week.
 const STEP_IN: f32 = 1.25;

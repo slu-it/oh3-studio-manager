@@ -2,8 +2,8 @@
 //! customer.
 
 use super::*;
-use crate::test_support::with_entry;
 use oh3_core::BookingStatus;
+use oh3_ui::test_support::with_entry;
 use rstest::rstest;
 
 const NO_CUSTOMER: &str = "Bitte einen Kunden wählen";

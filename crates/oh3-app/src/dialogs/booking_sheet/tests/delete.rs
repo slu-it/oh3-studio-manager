@@ -1,7 +1,7 @@
 //! Deleting (archiving) a booking from its sheet: what the dialog says and what it sends.
 
 use super::*;
-use crate::test_support::with_entry;
+use oh3_ui::test_support::with_entry;
 use rstest::rstest;
 
 /// The Delete button of the dialog: the second of the two, the sheet's own being below it.

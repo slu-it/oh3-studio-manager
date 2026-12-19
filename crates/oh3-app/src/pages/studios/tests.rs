@@ -1,20 +1,19 @@
 //! View tests of the Studios page, on the whole app.
 
 use crate::app::OH3App;
-use crate::store::FakeWorker;
-use crate::style::{
-    CONTENT_MARGIN, HIGHLIGHT_INSET, ICON_HIGHLIGHT_GAP, MIN_TOUCH, ROW_HEIGHT, SIDEBAR_WIDTH, destructive,
-    sidebar_fill,
-};
-use crate::test_support::{
-    click_content, content_button, filled, harness_with, has, heading, shapes, sidebar_button, studio,
-};
-use crate::widgets::ordered_list::Parts;
+use crate::test_support::{click_content, content_button, harness_with, sidebar_button};
 use egui::accesskit::Role;
 use egui::{Color32, Rect};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use oh3_core::Studio;
+use oh3_ui::store::FakeWorker;
+use oh3_ui::style::{
+    CONTENT_MARGIN, HIGHLIGHT_INSET, ICON_HIGHLIGHT_GAP, MIN_TOUCH, ROW_HEIGHT, SIDEBAR_WIDTH, destructive,
+    sidebar_fill,
+};
+use oh3_ui::test_support::{filled, has, heading, shapes, studio};
+use oh3_ui::widgets::ordered_list::Parts;
 use rstest::rstest;
 
 /// The app with `studios` confirmed and the Studios page open.
@@ -271,7 +270,7 @@ fn the_rows_sit_in_a_rounded_card_that_stands_out_from_the_page(#[case] which: e
         content_button(&harness, "A").rect(),
         content_button(&harness, "Studio hinzufügen").rect(),
     );
-    assert_eq!(corner, egui::CornerRadius::from(crate::style::CARD_CORNER));
+    assert_eq!(corner, egui::CornerRadius::from(oh3_ui::style::CARD_CORNER));
     assert_eq!((rect.top(), rect.bottom()), (a.top(), add.bottom()), "spans the rows");
     assert!(rect.left() <= a.left() && rect.right() >= add.right(), "{rect:?}");
     let window = harness.ctx.content_rect();

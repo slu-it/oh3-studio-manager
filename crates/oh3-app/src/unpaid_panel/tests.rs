@@ -3,15 +3,7 @@
 
 use super::*;
 use crate::app::OH3App;
-use crate::settings::Settings;
-use crate::settings::tests::MemoryStorage;
-use crate::store::{FakeWorker, Store, StoreCommand, StoreEvent};
-use crate::style::SIDEBAR_WIDTH;
-use crate::style::{HIGHLIGHT_CORNER, ICON_HIGHLIGHT_GAP, UNPAID_STRIP_WIDTH, sidebar_fill};
-use crate::test_support::{
-    booked, booking_id, click_sidebar, customer, filled, filled_rects, focused_name, has, pointer_button, shapes,
-    with_entry,
-};
+use crate::test_support::click_sidebar;
 use eframe::{App as _, Storage as _};
 use egui::accesskit::Role;
 use egui::{Color32, Key, Rect, vec2};
@@ -21,6 +13,14 @@ use egui_phosphor::regular::CARET_LEFT;
 use jiff::civil::date;
 use oh3_core::BookingStatus::{Confirmed, Requested};
 use oh3_core::{Language, Page};
+use oh3_ui::settings::Settings;
+use oh3_ui::store::{FakeWorker, Store, StoreCommand, StoreEvent};
+use oh3_ui::style::SIDEBAR_WIDTH;
+use oh3_ui::style::{HIGHLIGHT_CORNER, ICON_HIGHLIGHT_GAP, UNPAID_STRIP_WIDTH, sidebar_fill};
+use oh3_ui::test_support::MemoryStorage;
+use oh3_ui::test_support::{
+    booked, booking_id, customer, filled, filled_rects, focused_name, has, pointer_button, shapes, with_entry,
+};
 use rstest::rstest;
 
 mod card;
@@ -59,7 +59,7 @@ fn app_with(settings: Settings, bookings: Vec<BookingSummary>) -> (Harness<'stat
         .with_settings(settings, Language::German);
     let mut harness = Harness::builder()
         .with_size(SIZE)
-        .with_context_setup(crate::style::apply)
+        .with_context_setup(oh3_ui::style::apply)
         .build_ui_state(|ui, app: &mut OH3App| app.show(ui), app);
     worker.emit(StoreEvent::Customers(people()));
     worker.emit(StoreEvent::Bookings(bookings));
@@ -165,7 +165,7 @@ fn a_card_is_named_by_status_day_customer_title_and_overdue(
     // nextest runs every test in its own process, so the global locale cannot leak into other tests.
     rust_i18n::set_locale(locale);
     let directory = directory();
-    let summary = directory.booking(crate::test_support::booking_id(booking)).unwrap();
+    let summary = directory.booking(oh3_ui::test_support::booking_id(booking)).unwrap();
 
     assert_eq!(card_name(summary, &directory, today), expected);
 }
@@ -321,7 +321,7 @@ fn the_panel_asks_for_a_frame_at_the_next_full_minute() {
     let directory = Directory::default();
     let mut open = true;
     let mut harness = Harness::builder()
-        .with_context_setup(crate::style::apply)
+        .with_context_setup(oh3_ui::style::apply)
         .build_ui(move |ui| {
             let now = "2026-12-16T11:00:15Z".parse().unwrap();
             show(ui, &[], &directory, now, &mut open);

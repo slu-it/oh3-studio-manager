@@ -4,9 +4,9 @@ use rstest::rstest;
 
 use super::flow_tests::*;
 use super::tests::*;
-use crate::test_support::{click_button, press};
 use egui::accesskit::Role;
 use egui_kittest::kittest::Queryable;
+use oh3_ui::test_support::{click_button, press};
 
 #[test]
 fn enter_while_the_delete_dialog_is_open_does_not_save_the_sheet() {

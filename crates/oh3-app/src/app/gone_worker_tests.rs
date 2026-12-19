@@ -1,14 +1,13 @@
 //! What the app says when a command cannot be queued because the storage worker has ended.
 
 use super::*;
-use crate::store::{FailureKind, SaveId, StoreEvent};
-use crate::test_support::{
-    booking_id, click, customer, customer_id, harness_with, id, name, studio, type_fields, type_id,
-};
+use crate::test_support::{click, harness_with};
 use egui_kittest::kittest::Queryable;
 use jiff::civil::{Date, date};
 use oh3_core::TypePattern;
 use oh3_core::{BookingInfo, BookingStatus, EntryDetails, EntryId, EntryLink, NewBooking, NewEntry, StudioColor};
+use oh3_ui::store::{FailureKind, SaveId, StoreEvent};
+use oh3_ui::test_support::{booking_id, customer, customer_id, id, name, studio, type_fields, type_id};
 
 const TODAY: Date = date(2026, 3, 30);
 const SAVE: SaveId = SaveId(1);

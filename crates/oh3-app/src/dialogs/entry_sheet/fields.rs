@@ -4,8 +4,8 @@ use egui::{Align, Atom, Button, ComboBox, Id, Ui, vec2};
 use oh3_core::{EntryType, EntryTypeId, Quarter, Studio, StudioError, StudioId, TimeError};
 use rust_i18n::t;
 
-use crate::studio_colors;
-use crate::style::keep_focus_in_view;
+use oh3_ui::studio_colors;
+use oh3_ui::style::keep_focus_in_view;
 
 /// Height of a time dropdown's open list.
 const TIME_LIST_HEIGHT: f32 = 264.0;

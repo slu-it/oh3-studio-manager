@@ -6,7 +6,7 @@ use egui::{Id, Ui};
 use egui_phosphor::regular::PLUS;
 
 use crate::dialogs::Dialogs;
-use crate::style::MIN_TOUCH;
+use oh3_ui::style::MIN_TOUCH;
 
 /// The header's "new" button with a plus and `text`; returns whether it was clicked. Its accessible name is the text
 /// alone.

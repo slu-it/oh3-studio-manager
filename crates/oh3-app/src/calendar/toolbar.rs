@@ -8,9 +8,9 @@ use jiff::civil::Date;
 use oh3_core::{CalendarMode, CalendarView};
 use rust_i18n::t;
 
-use super::format;
-use crate::style::{MIN_TOUCH, keep_focus_in_view};
-use crate::widgets::{month_picker, segmented};
+use oh3_ui::format;
+use oh3_ui::style::{MIN_TOUCH, keep_focus_in_view};
+use oh3_ui::widgets::{month_picker, segmented};
 
 /// What a click in the toolbar asks for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

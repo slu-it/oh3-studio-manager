@@ -6,7 +6,7 @@ use jiff::civil::Date;
 use oh3_core::{CalendarEntry, EntryDraft, EntryId, EntryLink, Quarter, TimeRange, floor_quarter, snap};
 
 use super::grid::{Column, LAST_START_MINUTES};
-use crate::style::RESIZE_HANDLE;
+use oh3_ui::style::RESIZE_HANDLE;
 
 /// How long a finger rests before it drags instead of scrolling, in seconds.
 pub(crate) const TOUCH_HOLD: f64 = 0.4;

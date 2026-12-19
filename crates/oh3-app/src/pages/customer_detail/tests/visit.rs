@@ -1,10 +1,10 @@
 //! What belongs to a visit: the segment, the order and the scroll position; and a customer with very many bookings.
 
 use super::*;
-use crate::test_support::focused_name;
 use egui::Key;
 use egui::accesskit::Toggled;
 use oh3_storage::Upcoming;
+use oh3_ui::test_support::focused_name;
 use rstest::rstest;
 
 /// `count` bookings of customer `customer`, numbered from `first`, on consecutive days from 2020, titled "Titel n".

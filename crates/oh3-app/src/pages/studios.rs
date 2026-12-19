@@ -6,9 +6,9 @@ use oh3_core::{Navigation, Page, Studio, StudioId};
 use rust_i18n::t;
 
 use crate::dialogs::Dialogs;
-use crate::studio_colors;
-use crate::widgets::list_row::RowAction;
-use crate::widgets::ordered_list::{self, Leading, Row};
+use oh3_ui::studio_colors;
+use oh3_ui::widgets::list_row::RowAction;
+use oh3_ui::widgets::ordered_list::{self, Leading, Row};
 
 /// Draws the page; returns the new order of all studio ids when the user dropped a studio in a new place.
 pub(crate) fn show(

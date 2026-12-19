@@ -11,8 +11,9 @@ use rust_i18n::t;
 use super::block::Place;
 use super::grid::{Column, column_entries};
 use super::staffing_marks::{self, Inset, Staffing};
-use super::{CalendarData, block, day_blocks, format};
-use crate::style::{
+use super::{CalendarData, block, day_blocks};
+use oh3_ui::format;
+use oh3_ui::style::{
     BLOCK_CORNER, MONTH_CELL_PADDING, MONTH_CHIP_GAP, MONTH_CHIP_HEIGHT, MONTH_HEADER_HEIGHT, MONTH_NUMBER_CIRCLE,
     MONTH_NUMBER_ROW, keep_focus_in_view,
 };

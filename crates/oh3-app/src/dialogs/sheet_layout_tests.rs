@@ -2,11 +2,11 @@
 
 use super::tests::*;
 use super::*;
-use crate::style;
-use crate::test_support::{click_button, press, studio, type_text};
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
+use oh3_ui::style;
+use oh3_ui::test_support::{click_button, press, studio, type_text};
 
 #[test]
 fn the_buttons_and_the_field_are_touch_sized() {

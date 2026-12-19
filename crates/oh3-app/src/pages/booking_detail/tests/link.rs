@@ -1,9 +1,9 @@
 //! Putting one of the day's standalone entries into the booking, in the list under "Eintrag zuordnen".
 
 use super::*;
-use crate::store::{Failure, FailureKind};
-use crate::test_support::{customer_id, focused_name, press};
 use egui::Key;
+use oh3_ui::store::{Failure, FailureKind};
+use oh3_ui::test_support::{customer_id, focused_name, press};
 
 const LINK: &str = "Eintrag zuordnen";
 const NONE: &str = "Keine freien Kalendereinträge an diesem Tag";
@@ -145,13 +145,13 @@ fn a_click_beside_the_list_closes_it_and_is_none_on_the_day_below() {
     let beside = egui::pos2(SIZE.x - 60.0, BOTTOM - 40.0);
     assert!(list.right() < beside.x, "setup: {list:?} covers {beside:?}");
 
-    crate::test_support::drag(&mut harness, beside, beside);
+    oh3_ui::test_support::drag(&mut harness, beside, beside);
     assert_eq!(rows(&harness), [""; 0]);
     assert!(!harness.state_mut().dialogs_mut().is_open(), "a sheet opened");
     assert_eq!(worker.commands(), []);
 
     // The next one is.
-    crate::test_support::drag(&mut harness, beside, beside);
+    oh3_ui::test_support::drag(&mut harness, beside, beside);
     assert!(harness.state_mut().dialogs_mut().is_open());
 }
 

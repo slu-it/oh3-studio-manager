@@ -3,7 +3,7 @@
 use egui::{Id, RichText, TextEdit, Ui, WidgetText, vec2};
 
 use super::enter::{enter_pressed, enter_saves};
-use crate::style::MIN_TOUCH;
+use oh3_ui::style::MIN_TOUCH;
 
 /// Draws the label `label` and a full-width text field for `text` (at most `char_limit` characters if given) with the
 /// id `field_id`. `focus_pending` is set while the sheet has not yet asked for the keyboard focus: the first call

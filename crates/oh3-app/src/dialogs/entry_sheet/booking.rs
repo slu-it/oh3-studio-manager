@@ -12,12 +12,12 @@ use rust_i18n::t;
 
 use super::Form;
 use super::ids::Ids;
-use crate::app::directory::Directory;
-use crate::booking_status;
-use crate::booking_text::people;
 use crate::dialogs::Known;
 use crate::dialogs::booking_sheet::Preset;
-use crate::style::{MIN_TOUCH, button_width, keep_focus_in_view};
+use oh3_ui::booking_status;
+use oh3_ui::booking_text::people;
+use oh3_ui::directory::Directory;
+use oh3_ui::style::{MIN_TOUCH, button_width, keep_focus_in_view};
 
 /// Height of the open list: six items without scrolling, each a touch target with the gap below it.
 const LIST_HEIGHT: f32 = 6.0 * (MIN_TOUCH + 10.0);

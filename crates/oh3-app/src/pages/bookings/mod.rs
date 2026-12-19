@@ -6,13 +6,14 @@ use oh3_core::{BookingSummary, Page, Studio};
 use rust_i18n::t;
 
 use super::{PageContext, table_page};
-use crate::app::directory::Directory;
-use crate::booking_status::{self, Payment, StatusSet};
-use crate::calendar::{format, until_next_minute};
-use crate::widgets::list_row::{RowAction, hashed};
-use crate::widgets::table::{self, Cell, Icon, RowLabels, Sort, Table, Width};
-use crate::widgets::{payment_filter, status_dropdown, status_filter};
-use crate::widgets::{search_field, segmented};
+use crate::calendar::until_next_minute;
+use oh3_ui::booking_status::{self, Payment, StatusSet};
+use oh3_ui::directory::Directory;
+use oh3_ui::format;
+use oh3_ui::widgets::list_row::{RowAction, hashed};
+use oh3_ui::widgets::table::{self, Cell, Icon, RowLabels, Sort, Table, Width};
+use oh3_ui::widgets::{payment_filter, status_dropdown, status_filter};
+use oh3_ui::widgets::{search_field, segmented};
 pub(in crate::pages) use rows::{Column, Listing, Period, RowCache};
 pub(in crate::pages) use widths::{date_width, time_width, title_width};
 

@@ -7,8 +7,8 @@ use rust_i18n::t;
 use super::Step;
 use super::buttons::{Choice, Look, button_row};
 use super::name_field::{hint_line, name_field};
-use crate::store::StoreCommand;
-use crate::widgets::swatches::swatches;
+use oh3_ui::store::StoreCommand;
+use oh3_ui::widgets::swatches::swatches;
 
 /// The sheet's width on a wide window, in points.
 pub(super) const WIDTH: f32 = 480.0;
@@ -146,7 +146,7 @@ pub(crate) fn save_outcome(mode: &Mode, text: &str, color: StudioColor) -> SaveO
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_support::{id, name};
+    use oh3_ui::test_support::{id, name};
 
     fn editing(text: &str) -> Mode {
         editing_in(text, StudioColor::Blue)

@@ -3,7 +3,7 @@
 use oh3_core::{BookingId, DEFAULT_TOP_HOUR, clip_to_day};
 use rust_i18n::t;
 
-use crate::app::directory::Directory;
+use oh3_ui::directory::Directory;
 
 /// The hour at the top when the calendar opens: an hour before the first entry of `booking` as far as the app knows any,
 /// else the default one, as without a booking. It may be before midnight: the scroll range ends there. The list of bookings
@@ -27,9 +27,9 @@ pub(super) fn note(booking: BookingId, directory: &Directory) -> Option<String> 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_support::{booking, booking_id, with_entry};
     use jiff::civil::date;
     use oh3_core::{BookingSummary, moved_to_day};
+    use oh3_ui::test_support::{booking, booking_id, with_entry};
 
     /// The booking 1 with entries from and to these hours.
     fn with(entries: &[(u8, u8)]) -> BookingSummary {

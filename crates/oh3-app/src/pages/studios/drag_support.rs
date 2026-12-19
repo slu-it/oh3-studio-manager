@@ -3,18 +3,19 @@
 
 use super::tests::{filled_in_content, page_with};
 use crate::app::OH3App;
-use crate::store::FakeWorker;
-use crate::style::{HIGHLIGHT_INSET, SIDEBAR_WIDTH};
-use crate::test_support::{content_button, shapes, studio};
+use crate::test_support::content_button;
 use egui::{Pos2, Rect};
 use egui_kittest::Harness;
+use oh3_ui::store::FakeWorker;
+use oh3_ui::style::{HIGHLIGHT_INSET, SIDEBAR_WIDTH};
+use oh3_ui::test_support::{shapes, studio};
 
 /// The German page with studios A (1), B (2) and C (3) in that order.
 pub(super) fn three() -> (Harness<'static, OH3App>, FakeWorker) {
     page_with("de", vec![studio(1, "A"), studio(2, "B"), studio(3, "C")])
 }
 
-pub(super) use crate::test_support::{drag, move_to, pointer_button, press_and_move};
+pub(super) use oh3_ui::test_support::{drag, move_to, pointer_button, press_and_move};
 
 pub(super) use crate::test_support::centre;
 

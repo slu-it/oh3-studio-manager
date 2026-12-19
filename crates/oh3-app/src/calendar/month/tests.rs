@@ -2,10 +2,10 @@
 
 use super::*;
 use crate::calendar::tests::{TODAY, entry};
-use crate::style::{MONTH_CELL_PADDING, MONTH_CHIP_GAP, MONTH_CHIP_HEIGHT, MONTH_NUMBER_ROW};
-use crate::test_support::studio;
 use egui::{pos2, vec2};
 use jiff::civil::date;
+use oh3_ui::style::{MONTH_CELL_PADDING, MONTH_CHIP_GAP, MONTH_CHIP_HEIGHT, MONTH_NUMBER_ROW};
+use oh3_ui::test_support::studio;
 use rstest::rstest;
 
 /// The cell height that fits exactly `chips` chip lines.

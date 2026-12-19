@@ -2,10 +2,10 @@
 
 use super::drag::{dragging, point, scroll_bar};
 use super::*;
-use crate::style::MIN_STUDIO_COLUMN;
-use crate::test_support::drag;
-use crate::test_support::quarter;
 use egui::{Event, PointerButton, TouchPhase};
+use oh3_ui::style::MIN_STUDIO_COLUMN;
+use oh3_ui::test_support::drag;
+use oh3_ui::test_support::quarter;
 
 /// Length of a frame, in seconds.
 const FRAME: f64 = 1.0 / 60.0;

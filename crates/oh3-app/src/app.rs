@@ -6,18 +6,19 @@ use oh3_core::{
 };
 use oh3_storage::{StorageError, Upcoming};
 
-use self::directory::Directory;
 use self::unpaid_list::UnpaidList;
 use crate::dialogs::{Dialogs, Known};
 use crate::pages::PageContext;
 use crate::pages::bookings::BookingsState;
 use crate::pages::customer_detail::CustomerPageState;
 use crate::pages::customers::CustomersState;
-use crate::settings::{self, Settings};
 use crate::startup::Startup;
-use crate::store::{CountOf, Failure, SaveId, Store, StoreCommand, Watch};
-use crate::widgets::banner;
-use crate::{pages, sidebar, style, unpaid_panel};
+use crate::{pages, sidebar, unpaid_panel};
+use oh3_ui::directory::Directory;
+use oh3_ui::settings::{self, Settings};
+use oh3_ui::store::{CountOf, Failure, SaveId, Store, StoreCommand, Watch};
+use oh3_ui::style;
+use oh3_ui::widgets::banner;
 
 /// How often the window looks again while a save or a check waits, to notice a worker that ended without a word.
 const ANSWER_POLL: std::time::Duration = std::time::Duration::from_secs(1);
@@ -467,7 +468,6 @@ impl eframe::App for OH3App {
 mod booking_changes;
 pub(crate) mod booking_entries;
 pub(crate) mod calendar_wiring;
-pub(crate) mod directory;
 mod startup_error;
 mod store_events;
 pub(crate) mod unpaid_list;

@@ -9,9 +9,9 @@ use super::buttons::{Choice, Look, button_row};
 use super::info_icon;
 use super::name_field::{hint_line, name_field, reserved_line};
 use super::sheet::{PADDING, WIDTH, WINDOW_GAP};
-use crate::store::StoreCommand;
-use crate::style::keep_focus_in_view;
-use crate::widgets::pattern_swatches::pattern_swatches;
+use oh3_ui::store::StoreCommand;
+use oh3_ui::style::keep_focus_in_view;
+use oh3_ui::widgets::pattern_swatches::pattern_swatches;
 
 /// What the sheet edits.
 #[derive(Debug, Clone, PartialEq)]
@@ -251,7 +251,7 @@ pub(crate) fn shared_with(pattern: TypePattern, editing: Option<EntryTypeId>, ty
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_support::{kind, type_fields, type_id};
+    use oh3_ui::test_support::{kind, type_fields, type_id};
     use rstest::rstest;
 
     fn types() -> Vec<EntryType> {

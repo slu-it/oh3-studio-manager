@@ -1,9 +1,9 @@
 //! Tests of the booking field's rules.
 
 use super::*;
-use crate::test_support::{booked, customer, customer_id};
 use jiff::civil::date;
 use oh3_core::{BookingStatus, BookingSummary, Customer};
+use oh3_ui::test_support::{booked, customer, customer_id};
 use rstest::rstest;
 
 const DAY: Date = date(2026, 12, 14);

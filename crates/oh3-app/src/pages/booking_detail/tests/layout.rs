@@ -1,7 +1,7 @@
 //! The page as a whole: how high the day view is, what scrolls, and that the focus is always in view.
 
 use super::*;
-use crate::test_support::focused_name;
+use oh3_ui::test_support::focused_name;
 
 /// A window of the least size.
 const SMALL: egui::Vec2 = vec2(800.0, 500.0);

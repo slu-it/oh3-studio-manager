@@ -21,7 +21,7 @@ use super::fields as common;
 use super::saving::{SaveState, WaitingSheet};
 use super::sheet_frame::{Answer, Contents, SheetFrame, Warning, WarningLine};
 use super::{Known, Step};
-use crate::contact;
+use oh3_ui::contact;
 
 /// The customer Save asks the dialogs to send: the one being edited, if any, and its checked data.
 #[derive(Debug)]

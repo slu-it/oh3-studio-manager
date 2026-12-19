@@ -73,7 +73,7 @@ fn the_title_hint_is_the_shown_name_of_the_picked_customer_and_nothing_else(
     #[case] customer: Option<u128>,
     #[case] expected: Option<&str>,
 ) {
-    use crate::test_support::{customer as person, customer_id};
+    use oh3_ui::test_support::{customer as person, customer_id};
     // nextest runs every test in its own process, so setting the global locale here cannot leak into other tests.
     rust_i18n::set_locale("de");
     let mut dora = person(2, "Dora Gone", "", "");

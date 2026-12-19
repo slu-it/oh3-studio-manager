@@ -16,7 +16,7 @@ fn sheet_title_shown(harness: &Harness<'static, OH3App>) -> Option<&'static str>
 fn the_new_customer_button_has_a_plus_and_opens_the_empty_sheet() {
     let (mut harness, _worker) = page(people());
     assert_eq!(sheet_title_shown(&harness), None, "setup");
-    let plus = crate::test_support::shapes(&harness).into_iter().any(
+    let plus = oh3_ui::test_support::shapes(&harness).into_iter().any(
         |shape| matches!(shape, egui::Shape::Text(text) if text.galley.text().starts_with(egui_phosphor::regular::PLUS)),
     );
     assert!(plus, "no plus before the text");
@@ -65,7 +65,7 @@ fn a_click_on_the_row_opens_the_page_of_that_customer_and_no_sheet() {
     harness.get_by_role_and_label(Role::Button, ANNA).click();
     harness.run();
 
-    assert_eq!(crate::test_support::heading(&harness), "Anna Weber");
+    assert_eq!(oh3_ui::test_support::heading(&harness), "Anna Weber");
     assert_eq!(sheet_title_shown(&harness), None);
     let row = crate::test_support::sidebar_button(&harness, "Kunden")
         .accesskit_node()

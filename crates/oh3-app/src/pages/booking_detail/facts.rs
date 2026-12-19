@@ -3,11 +3,11 @@
 use egui::{Id, Label, Ui};
 use oh3_core::{Booking, CustomerId};
 
-use crate::app::directory::Directory;
-use crate::booking_text::people;
-use crate::calendar::format;
-use crate::names::name_of;
-use crate::widgets::link;
+use oh3_ui::booking_text::people;
+use oh3_ui::directory::Directory;
+use oh3_ui::format;
+use oh3_ui::names::name_of;
+use oh3_ui::widgets::link;
 
 /// Space between two facts in the row.
 const GAP: f32 = 24.0;

@@ -1,16 +1,17 @@
 //! The app's view of entry types, entries, the watch and counts, on a fake store.
 
 use super::*;
-use crate::store::{CountOf, StoreEvent, Watch};
-use crate::test_support::{id, test_harness};
+use crate::test_support::test_harness;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use jiff::Timestamp;
 use oh3_core::TypePattern;
 use oh3_core::{CalendarEntry, EntryDetails, EntryId, EntryType, EntryTypeId, TimeRange, TypeName};
+use oh3_ui::store::{CountOf, StoreEvent, Watch};
+use oh3_ui::test_support::id;
 
 /// The app on the Studios page: the Overview's calendar would set the watch every frame.
-fn app() -> (Harness<'static, OH3App>, crate::store::FakeWorker) {
+fn app() -> (Harness<'static, OH3App>, oh3_ui::store::FakeWorker) {
     let (store, worker) = Store::fake();
     let mut app = OH3App::with_store(store);
     app.navigation.go(oh3_core::Page::Studios);
@@ -153,7 +154,8 @@ fn an_entry_count_from_the_store_is_kept() {
 
 #[test]
 fn opening_a_delete_dialog_forgets_the_last_count_until_its_own_arrives() {
-    use crate::test_support::{click, click_content, harness_with, studio};
+    use crate::test_support::{click, click_content, harness_with};
+    use oh3_ui::test_support::studio;
     let (mut harness, worker) = harness_with("de", vec![studio(1, "A")]);
     worker.emit(StoreEvent::EntryCount(CountOf::Studio(id(1)), 5));
     harness.run();
@@ -178,7 +180,7 @@ fn opening_a_delete_dialog_forgets_the_last_count_until_its_own_arrives() {
     &["Einstellungen", "Eintragsarten"],
     "Event löschen",
     "Eintragsart löschen?",
-    CountOf::Type(crate::test_support::type_id(1))
+    CountOf::Type(oh3_ui::test_support::type_id(1))
 )]
 fn the_enter_that_opens_a_delete_dialog_leaves_it_open_without_an_older_count(
     #[case] page: &[&str],
@@ -186,7 +188,8 @@ fn the_enter_that_opens_a_delete_dialog_leaves_it_open_without_an_older_count(
     #[case] title: &str,
     #[case] of: CountOf,
 ) {
-    use crate::test_support::{click, has, kind, studio};
+    use crate::test_support::click;
+    use oh3_ui::test_support::{has, kind, studio};
     let (mut harness, worker) = crate::test_support::harness_with("de", vec![studio(1, "A")]);
     worker.emit(StoreEvent::EntryTypes(vec![kind(1, "Event", TypePattern::Plain)]));
     worker.emit(StoreEvent::EntryCount(of, 5));

@@ -9,10 +9,10 @@ use super::entries::{Facts, Row, cell, columns, order};
 use super::state::{CustomerPageState, Segment};
 use crate::pages::PageContext;
 use crate::pages::bookings::{self, Listing};
-use crate::style::{MIN_TOUCH, ROW_HEIGHT};
-use crate::widgets::list_row::{RowAction, hashed};
-use crate::widgets::segmented;
-use crate::widgets::table::{self, RowLabels, Table};
+use oh3_ui::style::{MIN_TOUCH, ROW_HEIGHT};
+use oh3_ui::widgets::list_row::{RowAction, hashed};
+use oh3_ui::widgets::segmented;
+use oh3_ui::widgets::table::{self, RowLabels, Table};
 
 /// Space left and right of the text of a segment.
 const SEGMENT_PADDING: f32 = 16.0;

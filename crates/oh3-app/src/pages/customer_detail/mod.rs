@@ -14,7 +14,7 @@ use rust_i18n::t;
 pub(crate) use state::CustomerPageState;
 
 use super::{PageContext, action};
-use crate::style::{MIN_TOUCH, button_width, destructive};
+use oh3_ui::style::{MIN_TOUCH, button_width, destructive};
 
 /// The room the title keeps at least, in points, before the actions go to the row of the way back.
 const LEAST_TITLE: f32 = 200.0;

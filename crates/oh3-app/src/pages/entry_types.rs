@@ -7,9 +7,9 @@ use oh3_core::{EntryType, EntryTypeId, TypePattern};
 use rust_i18n::t;
 
 use crate::dialogs::Dialogs;
-use crate::type_patterns;
-use crate::widgets::list_row::RowAction;
-use crate::widgets::ordered_list::{self, Leading, Row};
+use oh3_ui::type_patterns;
+use oh3_ui::widgets::list_row::RowAction;
+use oh3_ui::widgets::ordered_list::{self, Leading, Row};
 
 /// What a screen reader hears after a type's name: its pattern unless plain, then that it needs a team member.
 fn accessible_suffix(kind: &EntryType) -> Option<String> {

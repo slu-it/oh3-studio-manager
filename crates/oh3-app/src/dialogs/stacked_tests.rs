@@ -7,12 +7,12 @@ use super::layer_tests::{
 };
 use super::tests::{Fixture, focused, harness_with};
 use super::*;
-use crate::store::{FailureKind, SaveId, SavedId};
-use crate::test_support::{click_button, customer, customer_id, press};
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable};
 use oh3_core::EntryLink;
+use oh3_ui::store::{FailureKind, SaveId, SavedId};
+use oh3_ui::test_support::{click_button, customer, customer_id, press};
 
 const ADD: &str = "Neuer Kunde …";
 const ENTRY_FAILED: &str = "Der Kalendereintrag konnte nicht gespeichert werden.";

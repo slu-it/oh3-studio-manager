@@ -8,9 +8,9 @@ use super::Form;
 use super::booking::booking_in;
 use super::ids::{Field, Ids};
 use super::logic::title_hint;
-use crate::app::directory::Directory;
 use crate::dialogs::Known;
 use crate::dialogs::fields as common;
+use oh3_ui::directory::Directory;
 
 impl Form {
     /// The placeholder of the empty title for the draft as it is in this frame.

@@ -11,11 +11,12 @@ use oh3_core::{
 use rust_i18n::t;
 
 use super::Form;
-use crate::app::directory::Directory;
-use crate::calendar::{block, busy_of, format};
+use crate::calendar::{block, busy_of};
 use crate::dialogs::Known;
 use crate::dialogs::sheet_frame::WarningLine;
-use crate::names::studio_name;
+use oh3_ui::directory::Directory;
+use oh3_ui::format;
+use oh3_ui::names::studio_name;
 
 /// What pressing Save (or Enter) does.
 #[derive(Debug, Clone, PartialEq)]

@@ -4,11 +4,11 @@
 use super::tests::Fixture;
 use super::type_sheet_tests::{editing, is_open_edit, new_sheet, pick, selected};
 use super::*;
-use crate::test_support::{click_button, focused_name, kind, press, type_text};
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use oh3_core::TypePattern;
+use oh3_ui::test_support::{click_button, focused_name, kind, press, type_text};
 
 const NOTE: &str = "Auch bei: Shooting";
 
@@ -131,7 +131,7 @@ fn the_edited_type_is_not_in_its_own_note() {
 #[test]
 fn the_note_speaks_english() {
     let mut harness = super::tests::harness("en", Dialogs::open_new_type);
-    harness.state_mut().types = vec![crate::test_support::kind(2, "Shooting", TypePattern::Stripes)];
+    harness.state_mut().types = vec![oh3_ui::test_support::kind(2, "Shooting", TypePattern::Stripes)];
     harness.run();
 
     harness.get_by_role_and_label(Role::RadioButton, "Stripes").click();

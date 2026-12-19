@@ -1,9 +1,6 @@
 //! View tests of a customer's page, on the whole app: Wednesday 16 December 2026, 12:00 in Berlin.
 
 use crate::app::OH3App;
-use crate::settings::Settings;
-use crate::store::{FakeWorker, Store, StoreCommand, StoreEvent};
-use crate::test_support::{booked, coloured, customer, customer_id, entry_id, heading, id, kind, quarter, type_id};
 use egui::accesskit::Role;
 use egui::{Pos2, Rect, vec2};
 use egui_kittest::Harness;
@@ -16,6 +13,9 @@ use oh3_core::{
     BookingSummary, CalendarEntry, Customer, EntryDetails, EntryLink, Language, Page, RawDetails, StudioColor,
     TimeRange,
 };
+use oh3_ui::settings::Settings;
+use oh3_ui::store::{FakeWorker, Store, StoreCommand, StoreEvent};
+use oh3_ui::test_support::{booked, coloured, customer, customer_id, entry_id, heading, id, kind, quarter, type_id};
 
 mod entry_sort;
 mod facts;
@@ -61,7 +61,7 @@ fn app(
         .with_size(size)
         // Since the booking sheet got its paid row, opening it takes more than the default 4 frames to settle.
         .with_max_steps(8)
-        .with_context_setup(crate::style::apply)
+        .with_context_setup(oh3_ui::style::apply)
         .build_ui_state(|ui, app: &mut OH3App| app.show(ui), app);
     worker.emit(StoreEvent::Studios(vec![
         coloured(1, "A", StudioColor::Blue),

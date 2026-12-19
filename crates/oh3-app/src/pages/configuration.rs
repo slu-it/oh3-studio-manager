@@ -4,8 +4,8 @@ use oh3_core::{ConfigTab, EntryType, EntryTypeId, LanguageChoice, Navigation, Pa
 use rust_i18n::t;
 
 use crate::dialogs::Dialogs;
-use crate::settings::Settings;
-use crate::widgets::segmented;
+use oh3_ui::settings::Settings;
+use oh3_ui::widgets::segmented;
 
 /// The tabs in the order the sidebar's submenu and the tab control list them.
 pub(crate) const TABS: [ConfigTab; 3] = [ConfigTab::Display, ConfigTab::EntryTypes, ConfigTab::Planning];
@@ -95,12 +95,13 @@ pub(super) fn row<R>(ui: &mut egui::Ui, label: &str, control: impl FnOnce(&mut e
 mod tests {
     use super::*;
     use crate::app::OH3App;
-    use crate::store::Store;
-    use crate::test_support::{heading, nth_content_button, test_harness};
+    use crate::test_support::{nth_content_button, test_harness};
     use egui::accesskit::{Role, Toggled};
     use egui_kittest::Harness;
     use egui_kittest::kittest::{NodeT as _, Queryable};
     use oh3_core::Language;
+    use oh3_ui::store::Store;
+    use oh3_ui::test_support::heading;
     use rstest::rstest;
 
     type AppHarness = Harness<'static, OH3App>;
@@ -281,7 +282,7 @@ mod tests {
         harness.run();
         harness.get_by_role_and_label(Role::Button, "Dark").click();
         harness.run();
-        let mut storage = crate::settings::tests::MemoryStorage::default();
+        let mut storage = oh3_ui::test_support::MemoryStorage::default();
 
         eframe::App::save(harness.state_mut(), &mut storage);
 

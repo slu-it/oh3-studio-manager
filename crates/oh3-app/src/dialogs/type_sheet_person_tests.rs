@@ -5,12 +5,12 @@ use super::layer_tests::hold_frame;
 use super::tests::{Fixture, harness, is_open};
 use super::type_sheet_tests::{is_open_edit, new_sheet};
 use super::*;
-use crate::style::MIN_TOUCH;
-use crate::test_support::{click_button, focused_name, kind, press, type_fields, type_id, type_text};
 use egui::accesskit::{Role, Toggled};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable};
 use oh3_core::TypePattern;
+use oh3_ui::style::MIN_TOUCH;
+use oh3_ui::test_support::{click_button, focused_name, kind, press, type_fields, type_id, type_text};
 
 const BOX: &str = "Bindet eine Person aus dem Team";
 const ICON: &str = "Hinweis zur Person aus dem Team";

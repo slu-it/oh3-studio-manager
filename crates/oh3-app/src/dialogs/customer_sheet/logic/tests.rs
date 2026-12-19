@@ -1,8 +1,8 @@
 //! Tests of the customer sheet's rules.
 
 use super::*;
-use crate::test_support::customer;
 use oh3_core::{FieldError, NameError};
+use oh3_ui::test_support::customer;
 use rstest::rstest;
 
 fn raw(name: &str, email: &str, phone: &str) -> RawCustomer {

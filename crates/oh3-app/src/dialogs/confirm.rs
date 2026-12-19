@@ -11,7 +11,7 @@ use rust_i18n::t;
 use super::buttons::{Choice, Look, button_alone, button_row};
 use super::enter::enter_pressed;
 use super::{Known, Step};
-use crate::store::{CountOf, StoreCommand};
+use oh3_ui::store::{CountOf, StoreCommand};
 
 /// The dialog's width, in points.
 const WIDTH: f32 = 400.0;

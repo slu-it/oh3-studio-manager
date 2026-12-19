@@ -2,10 +2,11 @@
 //! customer is deleted, on a fake store.
 
 use super::*;
-use crate::store::{FakeWorker, StoreEvent};
-use crate::test_support::{customer, customer_id, entry_id, id, test_harness};
+use crate::test_support::test_harness;
 use egui_kittest::Harness;
 use oh3_core::{EntryDetails, EntryLink, Page, TimeRange};
+use oh3_ui::store::{FakeWorker, StoreEvent};
+use oh3_ui::test_support::{customer, customer_id, entry_id, id};
 
 /// The app on the page of customer 1, Anna, who is in the list with Bert (2); the commands so far are drained.
 fn app() -> (Harness<'static, OH3App>, FakeWorker) {

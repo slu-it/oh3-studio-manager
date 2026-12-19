@@ -1,14 +1,15 @@
 //! The app's view of customers, bookings and the watched booking, on a fake store.
 
 use super::*;
-use crate::store::{Failure, FailureKind, FakeWorker, SaveId, StoreEvent, Watch};
-use crate::test_support::{id, saved_entry, test_harness};
+use crate::test_support::test_harness;
 use egui_kittest::Harness;
 use jiff::civil::date;
 use oh3_core::{
     Booking, BookingId, BookingInfo, BookingStatus, BookingSummary, Customer, CustomerDetails, EntryDetails, EntryId,
     EntryLink, NewBooking, NewEntry, RawCustomer, RawDetails, TimeRange,
 };
+use oh3_ui::store::{Failure, FailureKind, FakeWorker, SaveId, StoreEvent, Watch};
+use oh3_ui::test_support::{id, saved_entry};
 use uuid::Uuid;
 
 /// The app on the Studios page: the Overview's calendar would set the watch every frame.

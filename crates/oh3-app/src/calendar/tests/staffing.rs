@@ -3,10 +3,10 @@
 
 use super::drag::point;
 use super::*;
-use crate::staffing_colors::{self, ConflictKind};
-use crate::style::BEHIND_OPACITY;
-use crate::test_support::shapes;
 use oh3_core::{BookingId, EntryLink, PeopleWorking};
+use oh3_ui::staffing_colors::{self, ConflictKind};
+use oh3_ui::style::BEHIND_OPACITY;
+use oh3_ui::test_support::shapes;
 use rstest::rstest;
 
 /// Tuesday 15 December 2026, 11:30 in Berlin: Monday is yesterday.
@@ -167,8 +167,8 @@ pub(super) fn on_the_bookings_page() -> Fixture {
     entries[0].link = EntryLink::Booking(BookingId(uuid::Uuid::from_u128(5)));
     let mut fixture = staffed(entries).of_booking(5);
     fixture.directory = Directory::of(
-        vec![crate::test_support::customer(1, "Anna", "", "")],
-        vec![crate::test_support::booking(5, 1, TODAY)],
+        vec![oh3_ui::test_support::customer(1, "Anna", "", "")],
+        vec![oh3_ui::test_support::booking(5, 1, TODAY)],
     );
     fixture
 }
@@ -294,8 +294,8 @@ fn hovering_a_marked_block_names_its_partners_overlaps_first_and_then_how_many_m
 /// The directory with the customer of booking 5 and that booking in `status`.
 fn directory_with_booking(status: oh3_core::BookingStatus) -> Directory {
     Directory::of(
-        vec![crate::test_support::customer(1, "Anna", "", "")],
-        vec![crate::test_support::booked(5, 1, TODAY, status, "", "")],
+        vec![oh3_ui::test_support::customer(1, "Anna", "", "")],
+        vec![oh3_ui::test_support::booked(5, 1, TODAY, status, "", "")],
     )
 }
 
@@ -335,10 +335,10 @@ fn a_cancelled_bookings_entries_neither_mark_nor_are_marked_on_its_own_page() {
     entries[1].link = booking(6);
     let mut fixture = staffed(entries).of_booking(5);
     fixture.directory = Directory::of(
-        vec![crate::test_support::customer(1, "Anna", "", "")],
+        vec![oh3_ui::test_support::customer(1, "Anna", "", "")],
         vec![
-            crate::test_support::booked(5, 1, TODAY, oh3_core::BookingStatus::Cancelled, "", ""),
-            crate::test_support::booked(6, 1, TODAY, oh3_core::BookingStatus::Confirmed, "", ""),
+            oh3_ui::test_support::booked(5, 1, TODAY, oh3_core::BookingStatus::Cancelled, "", ""),
+            oh3_ui::test_support::booked(6, 1, TODAY, oh3_core::BookingStatus::Confirmed, "", ""),
         ],
     );
 
@@ -387,10 +387,10 @@ fn back_to_back_in_bookings(second: u128) -> Fixture {
     entries[1].link = booking_link(second);
     let mut fixture = staffed(entries);
     fixture.directory = Directory::of(
-        vec![crate::test_support::customer(1, "Anna", "", "")],
+        vec![oh3_ui::test_support::customer(1, "Anna", "", "")],
         vec![
-            crate::test_support::booked(5, 1, TODAY, oh3_core::BookingStatus::Confirmed, "", ""),
-            crate::test_support::booked(6, 1, TODAY, oh3_core::BookingStatus::Confirmed, "", ""),
+            oh3_ui::test_support::booked(5, 1, TODAY, oh3_core::BookingStatus::Confirmed, "", ""),
+            oh3_ui::test_support::booked(6, 1, TODAY, oh3_core::BookingStatus::Confirmed, "", ""),
         ],
     );
     fixture

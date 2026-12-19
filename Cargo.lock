@@ -2649,6 +2649,7 @@ dependencies = [
  "jiff",
  "oh3-core",
  "oh3-storage",
+ "oh3-ui",
  "rstest",
  "rusqlite",
  "rust-i18n",
@@ -2681,6 +2682,25 @@ dependencies = [
  "rusqlite",
  "tempfile",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "oh3-ui"
+version = "1.0.0"
+dependencies = [
+ "eframe",
+ "egui",
+ "egui-phosphor",
+ "egui_kittest",
+ "jiff",
+ "oh3-core",
+ "oh3-storage",
+ "rstest",
+ "rusqlite",
+ "rust-i18n",
+ "tempfile",
+ "tracing",
+ "uuid",
 ]
 
 [[package]]

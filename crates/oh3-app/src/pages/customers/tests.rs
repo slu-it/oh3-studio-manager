@@ -1,16 +1,15 @@
 //! View tests of the Customers page, on the whole app.
 
 use crate::app::OH3App;
-use crate::store::{FakeWorker, Store, StoreEvent};
-use crate::style::SIDEBAR_WIDTH;
-use crate::test_support::{
-    booked, click_sidebar, content_buttons, customer, focused_name, heading, press, week_settings,
-};
+use crate::test_support::{click_sidebar, content_buttons, week_settings};
 use egui::accesskit::Role;
 use egui::vec2;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable};
 use oh3_core::{BookingSummary, Customer};
+use oh3_ui::store::{FakeWorker, Store, StoreEvent};
+use oh3_ui::style::SIDEBAR_WIDTH;
+use oh3_ui::test_support::{booked, customer, focused_name, heading, press};
 
 /// A window wide enough for all four columns.
 pub(super) const WIDE: egui::Vec2 = vec2(1280.0, 800.0);
@@ -45,7 +44,7 @@ pub(super) fn page_at(
     let app = OH3App::with_store(store).with_settings(week_settings(), oh3_core::Language::German);
     let mut harness = Harness::builder()
         .with_size(size)
-        .with_context_setup(crate::style::apply)
+        .with_context_setup(oh3_ui::style::apply)
         .build_ui_state(|ui, app: &mut OH3App| app.show(ui), app);
     worker.emit(StoreEvent::Customers(customers));
     harness.run();
@@ -362,7 +361,7 @@ fn a_name_of_a_hundred_wide_characters_is_cut_inside_its_cell_and_the_icons_stay
     let row = harness
         .get_by_role_and_label(Role::Button, &format!("{long}, a@example.com, 0"))
         .rect();
-    let text_right = crate::test_support::shapes(&harness)
+    let text_right = oh3_ui::test_support::shapes(&harness)
         .into_iter()
         .filter_map(|shape| match shape {
             egui::Shape::Text(text) if text.galley.text().starts_with('W') => Some(text.visual_bounding_rect().right()),

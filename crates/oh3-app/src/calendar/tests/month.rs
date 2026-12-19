@@ -3,12 +3,13 @@
 
 use super::*;
 use crate::calendar::month::{self, Fit};
-use crate::studio_colors::{contrast_mark, fill};
-use crate::style::{
+use oh3_ui::format;
+use oh3_ui::studio_colors::{contrast_mark, fill};
+use oh3_ui::style::{
     BLOCK_CORNER, DOT_RADIUS, MONTH_CELL_PADDING, MONTH_CHIP_GAP, MONTH_CHIP_HEIGHT, MONTH_NUMBER_CIRCLE,
     MONTH_NUMBER_ROW,
 };
-use crate::test_support::{filled, filled_circles, shapes};
+use oh3_ui::test_support::{filled, filled_circles, shapes};
 use rstest::rstest;
 
 pub(super) fn month() -> Fixture {
@@ -157,7 +158,7 @@ fn a_chip_shows_time_and_title_in_the_studio_colour_inside_its_cell() {
     );
     assert_eq!(color, contrast_mark(blue));
     assert!(chip.contains_rect(text), "{text:?} not in {chip:?}");
-    assert!(text.height() < crate::style::BODY, "Small text: {text:?}");
+    assert!(text.height() < oh3_ui::style::BODY, "Small text: {text:?}");
     let second = rect_of(&harness, Role::Button, "Other, 14:30–15:30, B");
     assert!(chip.bottom() <= second.top(), "sorted by start: {chip:?} {second:?}");
     painted_one(&harness, "14:30 Other");
@@ -251,7 +252,7 @@ fn a_dotted_type_paints_dots_on_its_chip_and_a_plain_one_does_not() {
         fixture.types[1].pattern = TypePattern::Dots;
         let harness = fixture.harness("de");
         let blue = fill(StudioColor::Blue, dark(&harness));
-        let color = crate::type_patterns::color(blue, contrast_mark(blue));
+        let color = oh3_ui::type_patterns::color(blue, contrast_mark(blue));
         let chip = rect_of(&harness, Role::Button, &format!("Closed, 10:00–12:00, A, {name}"));
         let centres: Vec<Pos2> = shapes(&harness)
             .into_iter()
@@ -267,7 +268,7 @@ fn a_dotted_type_paints_dots_on_its_chip_and_a_plain_one_does_not() {
 
     let (chip, centres) = dotted(2, "Blockiert");
     assert_ne!(centres, []);
-    let inside = crate::type_patterns::clip(chip, BLOCK_CORNER, TypePattern::Dots);
+    let inside = oh3_ui::type_patterns::clip(chip, BLOCK_CORNER, TypePattern::Dots);
     for centre in centres {
         assert!(inside.contains(centre), "{centre:?} outside {inside:?}");
     }

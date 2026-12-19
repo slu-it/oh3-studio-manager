@@ -3,11 +3,11 @@
 
 use super::tests::{Fixture, focused, harness, harness_sized, is_open, new_sheet, studio_in, swatch_names};
 use super::*;
-use crate::test_support::{click_button, id, name, press, type_text};
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable};
 use oh3_core::StudioColor;
+use oh3_ui::test_support::{click_button, id, name, press, type_text};
 
 /// The swatches' rects, in focus order.
 fn swatch_rects(harness: &Harness<'static, Fixture>) -> Vec<egui::Rect> {

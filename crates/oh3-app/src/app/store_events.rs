@@ -1,8 +1,8 @@
 //! The app's side of the storage worker's answers.
 
 use super::{OH3App, State};
-use crate::store::{Failure, FailureKind, SaveId, SavedId, StoreCommand, StoreEvent};
 use oh3_core::EntryId;
+use oh3_ui::store::{Failure, FailureKind, SaveId, SavedId, StoreCommand, StoreEvent};
 
 impl OH3App {
     /// Takes in what the storage worker reported since the last frame.
@@ -162,8 +162,8 @@ pub(super) fn gone() -> Failure {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::store::Store;
     use oh3_core::PeopleWorking;
+    use oh3_ui::store::Store;
 
     #[test]
     fn the_people_working_from_the_store_replace_the_number_known() {

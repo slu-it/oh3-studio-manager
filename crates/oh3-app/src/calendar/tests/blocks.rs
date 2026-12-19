@@ -2,7 +2,7 @@
 
 use super::grid::y_of;
 use super::*;
-use crate::studio_colors::{contrast_mark, fill};
+use oh3_ui::studio_colors::{contrast_mark, fill};
 
 /// The block's button named `label`.
 fn block(harness: &Harness<'static, Fixture>, label: &str) -> Rect {
@@ -61,8 +61,8 @@ fn an_entry_fill_is_its_studios_colour_with_round_corners() {
         ])
         .harness("de");
 
-    let blue = crate::test_support::filled(&harness, fill(StudioColor::Blue, dark(&harness)));
-    let orange = crate::test_support::filled(&harness, fill(StudioColor::Orange, dark(&harness)));
+    let blue = oh3_ui::test_support::filled(&harness, fill(StudioColor::Blue, dark(&harness)));
+    let orange = oh3_ui::test_support::filled(&harness, fill(StudioColor::Orange, dark(&harness)));
 
     assert_eq!(
         blue,
@@ -114,8 +114,8 @@ fn an_untyped_block_shows_its_title_or_nothing() {
 
 /// Two entries of studio A without a title, at 10:00 for Anna and at 14:00 in a booking of Berta's, and who they are.
 pub(super) fn for_customers(fixture: Fixture) -> Fixture {
-    use crate::test_support::{booking, customer, customer_id};
     use oh3_core::{BookingId, EntryLink};
+    use oh3_ui::test_support::{booking, customer, customer_id};
     let own = EntryLink::Standalone(Some(customer_id(1)));
     let booked = EntryLink::Booking(BookingId(uuid::Uuid::from_u128(5)));
     let untitled = |n, start, end, link| CalendarEntry {
@@ -177,7 +177,7 @@ fn the_time_shows_only_when_it_fits_above_the_bottom_padding(#[case] room: f32, 
     let body = tall.state().state.hour_height() * 6.0;
     let need = block::TEXT_PADDING.y + title + time + block::TEXT_PADDING.y;
     // The block is the hour less its inset at the top and the bottom.
-    let hour_height = need + room + 2.0 * crate::style::BLOCK_INSET;
+    let hour_height = need + room + 2.0 * oh3_ui::style::BLOCK_INSET;
 
     let harness = Fixture::new()
         .span(body / hour_height)
@@ -211,7 +211,7 @@ fn an_entry_across_midnight_is_a_block_in_each_days_column_up_to_and_from_midnig
     let evening = block(&harness, "X, 22:00–24:00, A");
     let night = block(&harness, "X, 00:00–02:00, A");
 
-    let inset = crate::style::BLOCK_INSET;
+    let inset = oh3_ui::style::BLOCK_INSET;
     assert!(monday.x_range().contains(evening.center().x), "{evening:?}");
     assert!(
         (evening.top() - inset - y_of(monday, state, 22.0 * 60.0)).abs() < 0.5,
@@ -318,7 +318,7 @@ fn tabbing_to_a_block_above_the_view_scrolls_it_below_the_header_and_outlines_it
         "{rect:?} under the header row or off screen"
     );
     let selection = harness.ctx.global_style().visuals.selection.stroke;
-    let outlines: Vec<Rect> = crate::test_support::shapes(&harness)
+    let outlines: Vec<Rect> = oh3_ui::test_support::shapes(&harness)
         .into_iter()
         .filter_map(|shape| match shape {
             egui::Shape::Rect(shape) if shape.stroke == selection => Some(shape.rect),
@@ -347,14 +347,14 @@ fn tabbing_to_a_block_under_the_time_axis_scrolls_it_right_of_the_axis() {
         egui::Modifiers::SHIFT,
     );
     let green = fill(StudioColor::Green, dark(&harness));
-    let under = crate::test_support::filled_rects(&harness, green);
+    let under = oh3_ui::test_support::filled_rects(&harness, green);
     assert!(under[0].left() < first.left(), "not under the axis: {under:?}");
 
     tab_to(&mut harness, "Early, 10:00–11:00, S1");
 
     // The painted block, right of the axis: where the first column started before the sideways scroll. (The header
     // cell moves with its column, so it is no measure.)
-    let painted = crate::test_support::filled_rects(&harness, green);
+    let painted = oh3_ui::test_support::filled_rects(&harness, green);
     assert!(
         painted[0].left() >= first.left() - 0.5,
         "{painted:?} under the axis, which ends at {}",
@@ -452,7 +452,7 @@ fn a_deleted_customer_is_marked_and_the_mark_is_cut_first(
     #[case] whole: &str,
 ) {
     let name = "Maximiliane von Hohenstein";
-    let mut gone = crate::test_support::customer(1, name, "", "");
+    let mut gone = oh3_ui::test_support::customer(1, name, "", "");
     gone.archived = true;
     let own = CalendarEntry {
         link: oh3_core::EntryLink::Standalone(Some(gone.id)),
@@ -467,7 +467,7 @@ fn a_deleted_customer_is_marked_and_the_mark_is_cut_first(
 
     harness.get_by_label(&format!("{name} (gelöscht), 10:00–12:00, A"));
     let marked = format!("{whole} (gelöscht)");
-    let shown: Vec<String> = crate::test_support::shapes(&harness)
+    let shown: Vec<String> = oh3_ui::test_support::shapes(&harness)
         .into_iter()
         .filter_map(|shape| match shape {
             egui::Shape::Text(text) if text.galley.text() == marked => Some(text.galley.rows[0].text()),

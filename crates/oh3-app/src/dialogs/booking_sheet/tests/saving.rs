@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::dialogs::entry_sheet::tests::{has_text, point_at};
-use crate::test_support::with_entry;
+use oh3_ui::test_support::with_entry;
 use rstest::rstest;
 
 #[test]

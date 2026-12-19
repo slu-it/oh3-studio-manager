@@ -5,8 +5,8 @@ use super::drag::{button, point};
 use super::drag_entry::{app_showing, range, update_of};
 use super::drag_touch::{lift, put_down, slide};
 use super::*;
-use crate::test_support::{drag, filled_rects, pointer_button, press_and_move, quarter};
 use oh3_core::{BookingId, EntryLink};
+use oh3_ui::test_support::{drag, filled_rects, pointer_button, press_and_move, quarter};
 
 const BOOKING: BookingId = BookingId(uuid::Uuid::from_u128(5));
 const THURSDAY: Date = date(2026, 12, 17);
@@ -68,7 +68,7 @@ fn week(entry: CalendarEntry) -> Harness<'static, Fixture> {
 #[test]
 fn the_preview_of_a_bookings_entry_stays_in_its_column() {
     let mut harness = week(shooting());
-    let orange = crate::studio_colors::fill(StudioColor::Orange, harness.ctx.global_style().visuals.dark_mode);
+    let orange = oh3_ui::studio_colors::fill(StudioColor::Orange, harness.ctx.global_style().visuals.dark_mode);
     let (from, to) = (
         point(&harness, "Mo 14.12.", "10:40"),
         point(&harness, "Do 17.12.", "14:10"),
@@ -133,7 +133,7 @@ fn the_link_counts_as_it_is_when_the_press_becomes_a_drag(
     harness.state_mut().entries = vec![linked(dragged)];
     harness.step();
 
-    crate::test_support::move_to(&mut harness, to);
+    oh3_ui::test_support::move_to(&mut harness, to);
     // And another one during the drag, which decides nothing any more. An entry put into a booking only now may so be
     // dropped on another day: storage refuses that (`EntryNotOnBookingDay`), a failed save like any other.
     harness.state_mut().entries = vec![linked(pressed)];

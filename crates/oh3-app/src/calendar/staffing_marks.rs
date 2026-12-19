@@ -15,11 +15,12 @@ use oh3_core::{
 };
 use rust_i18n::t;
 
-use super::{CalendarData, block, format};
-use crate::app::directory::Directory;
-use crate::names::studio_name;
-use crate::staffing_colors::{self, ConflictKind};
-use crate::style::{BEHIND_OPACITY, BLOCK_CORNER};
+use super::{CalendarData, block};
+use oh3_ui::directory::Directory;
+use oh3_ui::format;
+use oh3_ui::names::studio_name;
+use oh3_ui::staffing_colors::{self, ConflictKind};
+use oh3_ui::style::{BEHIND_OPACITY, BLOCK_CORNER};
 
 /// How thick a bar is, inside the block.
 const BAR: f32 = 6.0;
@@ -41,7 +42,7 @@ struct Cached {
 }
 
 /// The staffing conflicts of `data`'s entries with `people` working. A cancelled booking's entries keep nobody busy, also
-/// on its own page, where they are drawn ([`Directory::shows`](crate::app::directory::Directory::shows) with no page).
+/// on its own page, where they are drawn ([`Directory::shows`](oh3_ui::directory::Directory::shows) with no page).
 /// Worked out again only when the entries that keep someone busy, their times or the number of people changed since the
 /// last frame: for 2 000 entries the sweep takes about 0.7 ms, the comparison 16 µs (release build).
 pub(crate) fn conflicts(ctx: &egui::Context, data: &CalendarData<'_>, people: PeopleWorking) -> Arc<Conflicts> {
@@ -69,7 +70,7 @@ fn busy(data: &CalendarData<'_>) -> Vec<Busy> {
 }
 
 /// The entries among `entries` whose type in `types` needs a person, without those of a cancelled booking (they keep
-/// nobody busy, also on the booking's own page: [`Directory::shows`](crate::app::directory::Directory::shows) with no
+/// nobody busy, also on the booking's own page: [`Directory::shows`](oh3_ui::directory::Directory::shows) with no
 /// page). The calendar and the entry sheet both count the same entries.
 pub(crate) fn busy_of(entries: &[CalendarEntry], types: &[EntryType], directory: &Directory) -> Vec<Busy> {
     let cancelled: HashSet<EntryId> = entries
