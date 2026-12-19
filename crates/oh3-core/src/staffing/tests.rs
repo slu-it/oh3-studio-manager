@@ -6,7 +6,9 @@ use rstest::rstest;
 use uuid::Uuid;
 
 use super::*;
-use crate::{CustomerId, EntryDetails, EntryLink, EntryTypeId, Quarter, StudioId, TypeName, TypePattern, at};
+use crate::{
+    CustomerId, EntryDetails, EntryLink, EntryTypeId, Quarter, StaffingRole, StudioId, TypeName, TypePattern, at,
+};
 
 const DAY: Date = date(2026, 6, 1);
 const NEXT_DAY: Date = date(2026, 6, 2);
@@ -83,12 +85,16 @@ fn marked(conflicts: &Conflicts) -> Vec<(u128, EntryConflicts)> {
         .collect()
 }
 
-fn entry_type(n: u128, needs_person: bool) -> EntryType {
+fn entry_type(n: u128, binds: bool) -> EntryType {
     EntryType {
         id: EntryTypeId(Uuid::from_u128(n)),
         name: TypeName::parse("Typ").unwrap(),
         pattern: TypePattern::Plain,
-        needs_person,
+        staffing: if binds {
+            StaffingRole::Binds
+        } else {
+            StaffingRole::NeedsFree
+        },
     }
 }
 

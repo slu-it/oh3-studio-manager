@@ -286,15 +286,16 @@ fn the_table_refuses_a_status_that_is_no_key_and_a_paid_that_is_no_flag(#[case] 
     );
 }
 
-/// Each entry type's name and flag, in the user's order.
-const FLAGS: &str = "SELECT name, needs_person FROM entry_types ORDER BY position, id";
+/// Each entry type's name and staffing role, in the user's order.
+const ROLES: &str = "SELECT name, staffing FROM entry_types ORDER BY position, id";
 const PLANNING: &str = "SELECT * FROM planning";
 
 #[rstest]
-#[case::flag_two("UPDATE entry_types SET needs_person = 2")]
-#[case::flag_minus_one("UPDATE entry_types SET needs_person = -1")]
-#[case::flag_as_word("UPDATE entry_types SET needs_person = 'ja'")]
-#[case::flag_null("UPDATE entry_types SET needs_person = NULL")]
+#[case::role_capitalised("UPDATE entry_types SET staffing = 'Binds'")]
+#[case::role_empty("UPDATE entry_types SET staffing = ''")]
+#[case::role_unknown("UPDATE entry_types SET staffing = 'needs'")]
+#[case::role_null("UPDATE entry_types SET staffing = NULL")]
+#[case::role_as_the_old_flag("UPDATE entry_types SET staffing = 1")]
 #[case::nobody_working("UPDATE planning SET people_working = 0")]
 #[case::ten_working("UPDATE planning SET people_working = 10")]
 #[case::a_fraction_working("UPDATE planning SET people_working = 2.5")]
@@ -309,10 +310,10 @@ const PLANNING: &str = "SELECT * FROM planning";
 #[case::a_null_break("UPDATE planning SET break_minutes = NULL")]
 #[case::a_second_row("INSERT INTO planning (id, people_working) VALUES (2, 3)")]
 #[case::a_row_without_id("INSERT INTO planning (people_working) VALUES (3)")]
-fn the_tables_refuse_a_flag_that_is_no_flag_a_number_outside_one_to_nine_and_a_second_row(#[case] sql: &str) {
+fn the_tables_refuse_a_role_that_is_no_key_a_number_outside_one_to_nine_and_a_second_row(#[case] sql: &str) {
     let tmp = tempfile::tempdir().unwrap();
     let db = Database::open_in(tmp.path()).unwrap();
-    let before = [FLAGS, PLANNING].map(|sql| rows(db.connection(), sql));
+    let before = [ROLES, PLANNING].map(|sql| rows(db.connection(), sql));
 
     let result = db.connection().execute(sql, []);
 
@@ -321,17 +322,12 @@ fn the_tables_refuse_a_flag_that_is_no_flag_a_number_outside_one_to_nine_and_a_s
         text.contains("CHECK constraint failed") || text.contains("NOT NULL constraint failed")
     };
     assert!(matches!(&result, Err(err) if refused(err)), "{result:?}");
-    assert_eq!([FLAGS, PLANNING].map(|sql| rows(db.connection(), sql)), before);
+    assert_eq!([ROLES, PLANNING].map(|sql| rows(db.connection(), sql)), before);
 }
 
 // The columns' INTEGER affinity turns a text of digits into its number before the CHECK runs (as for
 // `bookings.people`), so such a text is stored as the integer it spells, which the app reads like any other.
 #[rstest]
-#[case::flag(
-    "UPDATE entry_types SET needs_person = '1' WHERE name = 'Event'",
-    "SELECT typeof(needs_person), needs_person FROM entry_types WHERE name = 'Event'",
-    1
-)]
 #[case::people_working(
     "UPDATE planning SET people_working = '3'",
     "SELECT typeof(people_working), people_working FROM planning",

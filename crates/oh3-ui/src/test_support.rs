@@ -129,12 +129,18 @@ pub fn type_name(text: &str) -> TypeName {
     TypeName::parse(text).unwrap()
 }
 
-/// What a new or edited entry type is saved with: a valid name, `pattern` and whether it needs a person.
-pub fn type_fields(text: &str, pattern: oh3_core::TypePattern, needs_person: bool) -> TypeFields {
+/// What a new or edited entry type is saved with: a valid name, `pattern` and the role the type sheet's checkbox gives:
+/// [`StaffingRole::Binds`](oh3_core::StaffingRole::Binds) if `binds`, else
+/// [`StaffingRole::NeedsFree`](oh3_core::StaffingRole::NeedsFree).
+pub fn type_fields(text: &str, pattern: oh3_core::TypePattern, binds: bool) -> TypeFields {
     TypeFields {
         name: type_name(text),
         pattern,
-        needs_person,
+        staffing: if binds {
+            oh3_core::StaffingRole::Binds
+        } else {
+            oh3_core::StaffingRole::NeedsFree
+        },
     }
 }
 
@@ -144,7 +150,7 @@ pub fn kind(n: u128, text: &str, pattern: oh3_core::TypePattern) -> EntryType {
         id: type_id(n),
         name: type_name(text),
         pattern,
-        needs_person: false,
+        staffing: oh3_core::StaffingRole::NeedsFree,
     }
 }
 

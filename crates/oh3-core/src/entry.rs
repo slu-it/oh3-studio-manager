@@ -149,14 +149,14 @@ impl StaffingRole {
     }
 }
 
-/// A stored entry type: its name, the pattern its entries are drawn with, and whether its entries take a team member.
+/// A stored entry type: its name, the pattern its entries are drawn with, and what its entries mean for the team.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EntryType {
     pub id: EntryTypeId,
     pub name: TypeName,
     pub pattern: TypePattern,
-    /// Whether an entry of this type keeps one team member busy for the whole entry plus the break (ADR 0018).
-    pub needs_person: bool,
+    /// Whether an entry of this type keeps a team member busy, needs somebody free or only blocks time (ADR 0023).
+    pub staffing: StaffingRole,
 }
 
 /// What adding or updating an entry type writes: all of it but its id and its place in the list.
@@ -164,8 +164,8 @@ pub struct EntryType {
 pub struct TypeFields {
     pub name: TypeName,
     pub pattern: TypePattern,
-    /// Whether an entry of this type keeps one team member busy (ADR 0018).
-    pub needs_person: bool,
+    /// What an entry of this type means for the team (ADR 0023).
+    pub staffing: StaffingRole,
 }
 
 /// A valid entry type name: one line, trimmed, 1 to [`MAX_TYPE_NAME_CHARS`] characters.

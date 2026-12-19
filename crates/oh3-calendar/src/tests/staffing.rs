@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::style::BEHIND_OPACITY;
-use oh3_core::{BookingId, BreakLength, EntryLink, PeopleWorking, Planning};
+use oh3_core::{BookingId, BreakLength, EntryLink, PeopleWorking, Planning, StaffingRole};
 use oh3_ui::staffing_colors::{self, ConflictKind};
 use oh3_ui::test_support::shapes;
 use rstest::rstest;
@@ -15,11 +15,11 @@ pub(super) fn tuesday() -> Timestamp {
 
 pub(super) const TUESDAY: Date = date(2026, 12, 15);
 
-/// The Week of all studios with `entries`, one person working with a break of 15 minutes, and "Event" (type 1) needing
+/// The Week of all studios with `entries`, one person working with a break of 15 minutes, and "Event" (type 1) binding
 /// one.
 pub(super) fn staffed(entries: Vec<CalendarEntry>) -> Fixture {
     let mut fixture = Fixture::new().entries(entries);
-    fixture.types[0].needs_person = true;
+    fixture.types[0].staffing = StaffingRole::Binds;
     fixture.planning = Some(planning(1, 15));
     fixture
 }
@@ -312,7 +312,7 @@ fn directory_with_booking(status: oh3_core::BookingStatus) -> Directory {
     fixture.entries[1] = event(2, 2, TODAY, "14:00", "15:00", "Portrait");
 })]
 #[case::a_second_person_works(|fixture: &mut Fixture| fixture.planning = Some(planning(2, 15)))]
-#[case::the_type_needs_nobody_any_more(|fixture: &mut Fixture| fixture.types[0].needs_person = false)]
+#[case::the_type_binds_nobody_any_more(|fixture: &mut Fixture| fixture.types[0].staffing = StaffingRole::NeedsFree)]
 #[case::the_booking_of_an_entry_is_cancelled(|fixture: &mut Fixture| {
     fixture.directory = directory_with_booking(oh3_core::BookingStatus::Cancelled);
 })]

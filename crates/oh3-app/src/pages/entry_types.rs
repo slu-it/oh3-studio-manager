@@ -3,7 +3,7 @@
 //! name is no button: there is no page of a type to open.
 
 use egui_phosphor::regular::USER;
-use oh3_core::{EntryType, EntryTypeId, TypePattern};
+use oh3_core::{EntryType, EntryTypeId, StaffingRole, TypePattern};
 use rust_i18n::t;
 
 use oh3_sheets::Dialogs;
@@ -14,7 +14,7 @@ use oh3_ui::widgets::ordered_list::{self, Leading, Row};
 /// What a screen reader hears after a type's name: its pattern unless plain, then that it needs a team member.
 fn accessible_suffix(kind: &EntryType) -> Option<String> {
     let pattern = (kind.pattern != TypePattern::Plain).then(|| type_patterns::name(kind.pattern));
-    let person = kind.needs_person.then(|| t!("type.needs_person_suffix").into_owned());
+    let person = (kind.staffing == StaffingRole::Binds).then(|| t!("type.needs_person_suffix").into_owned());
     let parts: Vec<String> = [pattern, person].into_iter().flatten().collect();
     (!parts.is_empty()).then(|| parts.join(", "))
 }
@@ -33,7 +33,7 @@ pub(crate) fn show(ui: &mut egui::Ui, types: &[EntryType], dialogs: &mut Dialogs
                 label: name,
                 leading: Leading::Pattern(kind.pattern),
                 accessible_suffix: suffix.as_deref(),
-                trailing_icon: kind.needs_person.then_some(USER),
+                trailing_icon: (kind.staffing == StaffingRole::Binds).then_some(USER),
                 opens: false,
                 edit_label: t!("type.edit_label", name = name).into_owned(),
                 delete_label: t!("type.delete_label", name = name).into_owned(),

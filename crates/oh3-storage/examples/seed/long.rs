@@ -1,6 +1,8 @@
 //! The `long` scenario: texts at the length limits and enough rows to scroll every list.
 
-use oh3_core::{EntryLink, MAX_NAME_CHARS, MAX_TYPE_NAME_CHARS, StudioColor, TypeFields, TypeName, TypePattern};
+use oh3_core::{
+    EntryLink, MAX_NAME_CHARS, MAX_TYPE_NAME_CHARS, StaffingRole, StudioColor, TypeFields, TypeName, TypePattern,
+};
 
 use crate::Failure;
 use crate::kit::{Kit, Person, Reservation, Slot, storage};
@@ -81,7 +83,7 @@ pub(crate) fn long(kit: &Kit<'_>) -> Result<(), Failure> {
         .add_entry_type(&TypeFields {
             name: long_type,
             pattern: TypePattern::Dots,
-            needs_person: false,
+            staffing: StaffingRole::NeedsFree,
         })
         .map_err(storage)?;
     let studios = [

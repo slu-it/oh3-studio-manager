@@ -29,7 +29,7 @@ const REBUILD_STUDIOS: &str = "
 
 /// A future rebuild of `entry_types` that allows longer names, without the rule's first statement.
 const REBUILD_TYPES: &str = "
-    CREATE TABLE entry_types_copy AS SELECT id, name, position, pattern, needs_person FROM entry_types;
+    CREATE TABLE entry_types_copy AS SELECT id, name, position, pattern, staffing FROM entry_types;
     DROP TABLE entry_types;
     CREATE TABLE entry_types (
         id BLOB PRIMARY KEY NOT NULL CHECK (typeof(id) = 'blob' AND length(id) = 16),
@@ -37,10 +37,10 @@ const REBUILD_TYPES: &str = "
         position INTEGER NOT NULL,
         pattern TEXT NOT NULL DEFAULT 'plain'
             CHECK (pattern IN ('plain', 'stripes', 'reverse_stripes', 'dots', 'wide_stripes')),
-        needs_person INTEGER NOT NULL DEFAULT 0 CHECK (needs_person IN (0, 1))
+        staffing TEXT NOT NULL DEFAULT 'free' CHECK (staffing IN ('binds', 'free', 'marker'))
     ) WITHOUT ROWID;
-    INSERT INTO entry_types (id, name, position, pattern, needs_person)
-        SELECT id, name, position, pattern, needs_person FROM entry_types_copy;
+    INSERT INTO entry_types (id, name, position, pattern, staffing)
+        SELECT id, name, position, pattern, staffing FROM entry_types_copy;
     DROP TABLE entry_types_copy;";
 
 /// A future rebuild of `customers` that allows longer names, without the rule's first statement.

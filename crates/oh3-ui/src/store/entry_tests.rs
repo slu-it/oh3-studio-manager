@@ -47,13 +47,13 @@ fn titles(entries: &[CalendarEntry]) -> Vec<String> {
     entries.iter().map(|entry| entry.details.title().to_owned()).collect()
 }
 
-/// The types' names, each with its pattern's key unless it is plain and "person" if it needs one in brackets.
+/// The types' names, each with its pattern's key unless it is plain and "person" if it binds one in brackets.
 fn type_names(types: &[EntryType]) -> Vec<String> {
     types
         .iter()
         .map(|kind| {
             let pattern = (kind.pattern != TypePattern::Plain).then_some(kind.pattern.key());
-            let person = kind.needs_person.then_some("person");
+            let person = (kind.staffing == oh3_core::StaffingRole::Binds).then_some("person");
             let marks: Vec<&str> = pattern.into_iter().chain(person).collect();
             if marks.is_empty() {
                 kind.name.as_str().to_owned()

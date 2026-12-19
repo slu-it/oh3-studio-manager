@@ -6,7 +6,7 @@ use std::borrow::Cow;
 use jiff::civil::Date;
 use oh3_core::{
     Booking, Busy, CalendarEntry, CustomerId, DraftErrors, EntryConflicts, EntryDraft, EntryId, EntryLink, NewEntry,
-    Planning, Quarter, TimeRange, draft_conflicts, overlapping,
+    Planning, Quarter, StaffingRole, TimeRange, draft_conflicts, overlapping,
 };
 use rust_i18n::t;
 
@@ -114,9 +114,12 @@ pub(super) fn staffing_lines(
     kept: Option<TimeRange>,
     known: &Known<'_>,
 ) -> Vec<WarningLine> {
-    let flagged = draft
-        .kind
-        .is_some_and(|kind| known.entry_types.iter().any(|t| t.id == kind && t.needs_person));
+    let flagged = draft.kind.is_some_and(|kind| {
+        known
+            .entry_types
+            .iter()
+            .any(|t| t.id == kind && t.staffing == StaffingRole::Binds)
+    });
     let time = kept.map_or_else(|| draft.time(), Ok);
     let (Some(planning), Ok(time), true) = (known.planning, time, flagged) else {
         return Vec::new();

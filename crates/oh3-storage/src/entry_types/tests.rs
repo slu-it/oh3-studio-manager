@@ -1,8 +1,8 @@
 //! Tests of the `entry_types` table: its seeds, schema and the `Database` entry type methods.
 
 use oh3_core::{
-    EntryDetails, EntryType, EntryTypeId, NameError, NewEntry, SEED_ENTRY_TYPES, StudioColor, StudioName, TimeRange,
-    TypeFields, TypeName, TypePattern,
+    EntryDetails, EntryType, EntryTypeId, NameError, NewEntry, SEED_ENTRY_TYPES, StaffingRole, StudioColor, StudioName,
+    TimeRange, TypeFields, TypeName, TypePattern,
 };
 
 use rstest::rstest;
@@ -14,23 +14,32 @@ fn open(dir: &tempfile::TempDir) -> Database {
     Database::open_in(dir.path()).unwrap()
 }
 
-/// The seed types as `entry_types()` lists them: in the constant's order, all plain, only the first (Fotoshooting)
-/// needing a person.
+/// The planning roles of the seed types, in the constant's order: Fotoshooting binds, Blockiert marks, the others need
+/// somebody free.
+const SEED_ROLES: [StaffingRole; 5] = [
+    StaffingRole::Binds,
+    StaffingRole::NeedsFree,
+    StaffingRole::NeedsFree,
+    StaffingRole::Marker,
+    StaffingRole::NeedsFree,
+];
+
+/// The seed types as `entry_types()` lists them: in the constant's order, all plain, with [`SEED_ROLES`].
 fn seeds() -> Vec<EntryType> {
     SEED_ENTRY_TYPES
         .iter()
-        .enumerate()
-        .map(|(index, &(id, text))| EntryType {
+        .zip(SEED_ROLES)
+        .map(|(&(id, text), staffing)| EntryType {
             id,
             name: TypeName::parse(text).unwrap(),
             pattern: TypePattern::Plain,
-            needs_person: index == 0,
+            staffing,
         })
         .collect()
 }
 
 #[test]
-fn a_new_database_has_the_seed_types_in_order_all_plain_and_only_fotoshooting_needs_a_person() {
+fn a_new_database_has_the_seed_types_in_order_all_plain_with_their_planning_roles() {
     let tmp = tempfile::tempdir().unwrap();
 
     assert_eq!(open(&tmp).entry_types().unwrap(), seeds());
@@ -88,16 +97,45 @@ fn a_stored_unknown_pattern_is_an_error_naming_the_type_and_the_key() {
     );
 }
 
+#[test]
+fn a_stored_unknown_planning_role_is_an_error_naming_the_type_and_the_key() {
+    let tmp = tempfile::tempdir().unwrap();
+    let db = open(&tmp);
+    db.connection()
+        .execute_batch("PRAGMA ignore_check_constraints = ON;")
+        .unwrap();
+    let id = EntryTypeId::new();
+    db.connection()
+        .execute(
+            "INSERT INTO entry_types (id, name, staffing, position) VALUES (?1, 'Umbau', 'unknown', 5)",
+            [id.0],
+        )
+        .unwrap();
+
+    let result = db.entry_types();
+
+    assert!(
+        matches!(&result, Err(StorageError::InvalidTypeStaffing { id: found, key }) if *found == id && key == "unknown"),
+        "{result:?}"
+    );
+    assert_eq!(
+        result.map_err(|err| err.to_string()),
+        Err(format!(
+            "entry type {id} has an unknown planning role in the database: \"unknown\""
+        ))
+    );
+}
+
 fn name(text: &str) -> TypeName {
     TypeName::parse(text).unwrap()
 }
 
-/// What `add_entry_type` and `update_entry_type` take: `text` as the name, and a type that needs no person.
+/// What `add_entry_type` and `update_entry_type` take: `text` as the name, and a type that needs somebody free.
 fn fields(text: &str, pattern: TypePattern) -> TypeFields {
     TypeFields {
         name: name(text),
         pattern,
-        needs_person: false,
+        staffing: StaffingRole::NeedsFree,
     }
 }
 
@@ -148,34 +186,35 @@ fn adding_a_name_that_exists_ignoring_case_fails_and_writes_nothing(#[case] firs
 }
 
 #[rstest]
-#[case::needing_a_person(true)]
-#[case::needing_none(false)]
-fn an_added_type_keeps_whether_it_needs_a_person_and_it_survives_reopening(#[case] needs_person: bool) {
+#[case::binding(StaffingRole::Binds)]
+#[case::needing_somebody_free(StaffingRole::NeedsFree)]
+#[case::marking(StaffingRole::Marker)]
+fn an_added_type_keeps_its_planning_role_and_it_survives_reopening(#[case] staffing: StaffingRole) {
     let tmp = tempfile::tempdir().unwrap();
     let db = open(&tmp);
 
     let added = db
         .add_entry_type(&TypeFields {
-            needs_person,
+            staffing,
             ..fields("Kurs", TypePattern::Dots)
         })
         .unwrap();
     drop(db);
 
     assert_eq!(
-        (added.name.as_str(), added.pattern, added.needs_person),
-        ("Kurs", TypePattern::Dots, needs_person)
+        (added.name.as_str(), added.pattern, added.staffing),
+        ("Kurs", TypePattern::Dots, staffing)
     );
     assert_eq!(open(&tmp).entry_types().unwrap(), [seeds(), vec![added]].concat());
 }
 
-/// The seed type at `index` with another name and pattern.
+/// The seed type at `index` with another name and pattern, needing somebody free (as [`fields`] stores it).
 fn seed_changed(index: usize, text: &str, pattern: TypePattern) -> EntryType {
     EntryType {
         id: SEED_ENTRY_TYPES[index].0,
         name: name(text),
         pattern,
-        needs_person: false,
+        staffing: StaffingRole::NeedsFree,
     }
 }
 
@@ -207,11 +246,14 @@ fn update_changes_name_and_pattern_of_only_that_type() {
     assert_eq!(read, expected);
 }
 
-// Fotoshooting needs a person and Event none: each update turns the flag the other way and changes only that type.
+// Fotoshooting binds, Blockiert marks and Event needs somebody free: each update gives one of them another role and
+// changes only that type.
 #[rstest]
-#[case::fotoshooting_to_none(0, false)]
-#[case::event_to_one(4, true)]
-fn update_sets_whether_the_type_needs_a_person(#[case] index: usize, #[case] needs_person: bool) {
+#[case::fotoshooting_to_free(0, StaffingRole::NeedsFree)]
+#[case::blocked_to_binds(3, StaffingRole::Binds)]
+#[case::event_to_binds(4, StaffingRole::Binds)]
+#[case::event_to_marker(4, StaffingRole::Marker)]
+fn update_sets_the_planning_role_of_the_type(#[case] index: usize, #[case] staffing: StaffingRole) {
     let tmp = tempfile::tempdir().unwrap();
     let db = open(&tmp);
     let seed = &seeds()[index];
@@ -219,12 +261,12 @@ fn update_sets_whether_the_type_needs_a_person(#[case] index: usize, #[case] nee
     let changed = TypeFields {
         name: seed.name.clone(),
         pattern: seed.pattern,
-        needs_person,
+        staffing,
     };
     db.update_entry_type(seed.id, &changed).unwrap();
 
     let mut expected = seeds();
-    expected[index].needs_person = needs_person;
+    expected[index].staffing = staffing;
     assert_eq!(db.entry_types().unwrap(), expected);
 }
 

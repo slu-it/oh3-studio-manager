@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet, BinaryHeap, HashMap, HashSet};
 
 use jiff::{SignedDuration, Timestamp};
 
-use crate::{BookingId, CalendarEntry, EntryId, EntryType, EntryTypeId, TimeRange};
+use crate::{BookingId, CalendarEntry, EntryId, EntryType, EntryTypeId, StaffingRole, TimeRange};
 
 /// The number of people working, 1 to 9.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -113,12 +113,12 @@ pub struct Busy {
     pub booking: Option<BookingId>,
 }
 
-/// The entries among `entries` whose type in `types` needs a person, in their order. An entry without a type, or with
+/// The entries among `entries` whose type in `types` binds a person ([`StaffingRole::Binds`]), in their order. An entry without a type, or with
 /// a type not in `types`, needs none.
 pub fn busy_entries(entries: &[CalendarEntry], types: &[EntryType]) -> Vec<Busy> {
     let flagged: HashSet<EntryTypeId> = types
         .iter()
-        .filter(|kind| kind.needs_person)
+        .filter(|kind| kind.staffing == StaffingRole::Binds)
         .map(|kind| kind.id)
         .collect();
     entries

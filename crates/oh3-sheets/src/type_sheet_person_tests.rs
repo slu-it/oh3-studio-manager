@@ -8,7 +8,7 @@ use super::*;
 use egui::accesskit::{Role, Toggled};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable};
-use oh3_core::TypePattern;
+use oh3_core::{StaffingRole, TypeFields, TypePattern};
 use oh3_ui::style::MIN_TOUCH;
 use oh3_ui::test_support::{click_button, focused_name, kind, press, type_fields, type_id, type_text};
 
@@ -25,10 +25,10 @@ fn ticked(harness: &Harness<'static, Fixture>) -> bool {
         == Some(Toggled::True)
 }
 
-/// The sheet editing Shooting (2), needing a team member or not.
-fn editing_flagged(needs_person: bool) -> Harness<'static, Fixture> {
+/// The sheet editing Shooting (2) with the planning role `staffing`.
+fn editing(staffing: StaffingRole) -> Harness<'static, Fixture> {
     let edited = EntryType {
-        needs_person,
+        staffing,
         ..kind(2, "Shooting", TypePattern::Stripes)
     };
     let mut harness = harness("de", |d| d.open_edit_type(&edited));
@@ -36,10 +36,20 @@ fn editing_flagged(needs_person: bool) -> Harness<'static, Fixture> {
     harness
 }
 
+/// The sheet editing Shooting (2), binding a team member or needing somebody free.
+fn editing_flagged(binds: bool) -> Harness<'static, Fixture> {
+    editing(if binds {
+        StaffingRole::Binds
+    } else {
+        StaffingRole::NeedsFree
+    })
+}
+
 #[rstest::rstest]
 #[case::new(new_sheet(), false)]
 #[case::edit_of_a_plain_one(editing_flagged(false), false)]
 #[case::edit_of_a_flagged_one(editing_flagged(true), true)]
+#[case::edit_of_a_marker(editing(StaffingRole::Marker), false)]
 fn the_checkbox_starts_with_the_types_flag_and_unticked_on_a_new_type(
     #[case] harness: Harness<'static, Fixture>,
     #[case] expected: bool,
@@ -87,6 +97,39 @@ fn ticking_only_the_flag_of_an_edit_sends_the_update() {
         [StoreCommand::UpdateType(
             type_id(2),
             type_fields("Shooting", TypePattern::Stripes, true)
+        )]
+    );
+}
+
+// Until the sheet offers the three roles (ADR 0023), the box sets Binds when ticked and NeedsFree when unticked, and a
+// role the box was not touched for is kept: a Marker type renamed stays a Marker.
+#[rstest::rstest]
+#[case::a_binding_one_unticked(StaffingRole::Binds, 1, StaffingRole::NeedsFree)]
+#[case::a_marker_ticked(StaffingRole::Marker, 1, StaffingRole::Binds)]
+#[case::a_marker_ticked_and_unticked(StaffingRole::Marker, 2, StaffingRole::NeedsFree)]
+#[case::a_marker_untouched(StaffingRole::Marker, 0, StaffingRole::Marker)]
+fn the_checkbox_sets_the_role_and_an_untouched_one_keeps_it(
+    #[case] before: StaffingRole,
+    #[case] clicks: usize,
+    #[case] after: StaffingRole,
+) {
+    let mut harness = editing(before);
+    type_text(&mut harness, " 2");
+
+    for _ in 0..clicks {
+        harness.get_by_role_and_label(Role::CheckBox, BOX).click();
+        harness.run();
+    }
+    click_button(&mut harness, "Speichern");
+
+    assert_eq!(
+        harness.state().sent,
+        [StoreCommand::UpdateType(
+            type_id(2),
+            TypeFields {
+                staffing: after,
+                ..type_fields("Shooting 2", TypePattern::Stripes, false)
+            }
         )]
     );
 }

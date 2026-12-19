@@ -67,6 +67,11 @@ pub enum StorageError {
     #[error("entry type {id} has an unknown pattern in the database: {key:?}")]
     InvalidTypePattern { id: EntryTypeId, key: String },
 
+    /// A stored entry type planning role is no known key (the file was changed outside the app, or written by a newer
+    /// app).
+    #[error("entry type {id} has an unknown planning role in the database: {key:?}")]
+    InvalidTypeStaffing { id: EntryTypeId, key: String },
+
     /// Another entry type already has this name, ignoring case; nothing was written.
     #[error("an entry type named {name:?} exists already (ignoring case)")]
     DuplicateTypeName { name: String },

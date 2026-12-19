@@ -40,7 +40,7 @@ impl World {
             coloured(2, "B", StudioColor::Orange),
         ];
         let mut flagged = kind(1, "Event", TypePattern::Plain);
-        flagged.needs_person = true;
+        flagged.staffing = oh3_core::StaffingRole::Binds;
         let types = [flagged, kind(2, "Frei", TypePattern::Plain)];
         let known = Known {
             studios: &studios,

@@ -1,6 +1,6 @@
 //! The `entry_types` table: the kinds of entry (shooting, rental, …) in the order the user arranged them.
 
-use oh3_core::{EntryType, EntryTypeId, TypeFields, TypeName, TypePattern};
+use oh3_core::{EntryType, EntryTypeId, StaffingRole, TypeFields, TypeName, TypePattern};
 use rusqlite::Connection;
 
 use crate::database::{delete_ordered, query, reorder};
@@ -9,7 +9,7 @@ use crate::{Database, StorageError};
 /// All entry types in the user's order, read on `conn` (the database or a transaction on it).
 fn read_types(conn: &Connection) -> Result<Vec<EntryType>, StorageError> {
     let mut stmt = conn
-        .prepare("SELECT id, name, pattern, needs_person FROM entry_types ORDER BY position, id")
+        .prepare("SELECT id, name, pattern, staffing FROM entry_types ORDER BY position, id")
         .map_err(query)?;
     let rows = stmt
         .query_map([], |row| {
@@ -17,20 +17,21 @@ fn read_types(conn: &Connection) -> Result<Vec<EntryType>, StorageError> {
                 EntryTypeId(row.get(0)?),
                 row.get::<_, String>(1)?,
                 row.get::<_, String>(2)?,
-                row.get::<_, bool>(3)?,
+                row.get::<_, String>(3)?,
             ))
         })
         .map_err(query)?;
     let mut types = Vec::new();
     for row in rows {
-        let (id, stored, key, needs_person) = row.map_err(query)?;
+        let (id, stored, key, role) = row.map_err(query)?;
         let name = TypeName::parse(&stored).map_err(|reason| StorageError::InvalidTypeName { id, reason })?;
         let pattern = TypePattern::from_key(&key).ok_or(StorageError::InvalidTypePattern { id, key })?;
+        let staffing = StaffingRole::from_key(&role).ok_or(StorageError::InvalidTypeStaffing { id, key: role })?;
         types.push(EntryType {
             id,
             name,
             pattern,
-            needs_person,
+            staffing,
         });
     }
     Ok(types)
@@ -62,7 +63,8 @@ impl Database {
     ///
     /// # Errors
     /// [`StorageError::Query`]; [`StorageError::InvalidTypeName`] if a stored name breaks the name rule,
-    /// [`StorageError::InvalidTypePattern`] if a stored pattern is no known key.
+    /// [`StorageError::InvalidTypePattern`] if a stored pattern is no known key, [`StorageError::InvalidTypeStaffing`]
+    /// if a stored planning role is none.
     pub fn entry_types(&self) -> Result<Vec<EntryType>, StorageError> {
         read_types(&self.conn)
     }
@@ -71,21 +73,21 @@ impl Database {
     ///
     /// # Errors
     /// [`StorageError::DuplicateTypeName`] if a stored type has the same name ignoring case (nothing written),
-    /// [`StorageError::InvalidTypeName`], [`StorageError::InvalidTypePattern`] (both from the uniqueness check's read of
-    /// the stored types), [`StorageError::Query`].
+    /// [`StorageError::InvalidTypeName`], [`StorageError::InvalidTypePattern`], [`StorageError::InvalidTypeStaffing`]
+    /// (all from the uniqueness check's read of the stored types), [`StorageError::Query`].
     pub fn add_entry_type(&self, fields: &TypeFields) -> Result<EntryType, StorageError> {
         let TypeFields {
             name,
             pattern,
-            needs_person,
+            staffing,
         } = fields;
         let tx = self.write_transaction()?;
         ensure_unique(&tx, name, None)?;
         let id = EntryTypeId::new();
         tx.execute(
-            "INSERT INTO entry_types (id, name, pattern, needs_person, position)
+            "INSERT INTO entry_types (id, name, pattern, staffing, position)
              VALUES (?1, ?2, ?3, ?4, (SELECT coalesce(max(position) + 1, 0) FROM entry_types))",
-            (id.0, name.as_str(), pattern.key(), needs_person),
+            (id.0, name.as_str(), pattern.key(), staffing.key()),
         )
         .map_err(query)?;
         tx.commit().map_err(query)?;
@@ -93,29 +95,29 @@ impl Database {
             id,
             name: name.clone(),
             pattern: *pattern,
-            needs_person: *needs_person,
+            staffing: *staffing,
         })
     }
 
-    /// Gives entry type `id` new `fields`: name, pattern and whether it needs a person, together.
+    /// Gives entry type `id` new `fields`: name, pattern and planning role, together.
     ///
     /// # Errors
     /// [`StorageError::EntryTypeNotFound`], [`StorageError::DuplicateTypeName`] if another type has the name
     /// ignoring case (nothing changed in both cases), [`StorageError::InvalidTypeName`],
-    /// [`StorageError::InvalidTypePattern`] (both from the uniqueness check's read of the stored types),
-    /// [`StorageError::Query`].
+    /// [`StorageError::InvalidTypePattern`], [`StorageError::InvalidTypeStaffing`] (all from the uniqueness check's read
+    /// of the stored types), [`StorageError::Query`].
     pub fn update_entry_type(&self, id: EntryTypeId, fields: &TypeFields) -> Result<(), StorageError> {
         let TypeFields {
             name,
             pattern,
-            needs_person,
+            staffing,
         } = fields;
         let tx = self.write_transaction()?;
         ensure_unique(&tx, name, Some(id))?;
         let changed = tx
             .execute(
-                "UPDATE entry_types SET name = ?1, pattern = ?2, needs_person = ?3 WHERE id = ?4",
-                (name.as_str(), pattern.key(), needs_person, id.0),
+                "UPDATE entry_types SET name = ?1, pattern = ?2, staffing = ?3 WHERE id = ?4",
+                (name.as_str(), pattern.key(), staffing.key(), id.0),
             )
             .map_err(query)?;
         // Dropping the transaction rolls it back; it changed nothing anyway.

@@ -166,7 +166,7 @@ pub(super) fn staffing_sheet(size: egui::Vec2, entries: Vec<CalendarEntry>) -> H
     };
     let mut harness = sheet_in("de", size, |d| d.open_new_entry(draft), entries);
     let state = harness.state_mut();
-    state.types[0].needs_person = true;
+    state.types[0].staffing = oh3_core::StaffingRole::Binds;
     state.planning = Some(working(1));
     harness.run_steps(8);
     harness
@@ -213,7 +213,7 @@ fn the_staffing_box_speaks_english() {
         |d| d.open_new_entry(draft),
         vec![staffed(10, 2, "13:00", "14:00", "Wedding")],
     );
-    harness.state_mut().types[0].needs_person = true;
+    harness.state_mut().types[0].staffing = oh3_core::StaffingRole::Binds;
     harness.state_mut().planning = Some(working(1));
     harness.run_steps(8);
 
@@ -252,7 +252,7 @@ fn the_box_comes_with_a_type_that_needs_a_person_and_goes_with_one_that_does_not
         |d| d.open_new_entry(new_draft()),
         vec![staffed(10, 2, "12:30", "13:30", "Eins")],
     );
-    harness.state_mut().types[0].needs_person = true;
+    harness.state_mut().types[0].staffing = oh3_core::StaffingRole::Binds;
     harness.state_mut().planning = Some(working(1));
     harness.run_steps(3);
     assert!(!has_text(&harness, STAFFING_TITLE), "untyped");

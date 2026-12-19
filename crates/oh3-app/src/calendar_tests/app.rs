@@ -190,7 +190,7 @@ fn the_grid_settles_at_nine_when_the_hour_height_changes_with_the_page() {
 /// Emits the type "Event" (1), which needs a person, and one person working.
 pub(super) fn one_person_for_events(worker: &FakeWorker) {
     let mut event = oh3_ui::test_support::kind(1, "Event", oh3_core::TypePattern::Plain);
-    event.needs_person = true;
+    event.staffing = oh3_core::StaffingRole::Binds;
     worker.emit(StoreEvent::EntryTypes(vec![event]));
     worker.emit(StoreEvent::Planning(oh3_core::Planning::default()));
 }

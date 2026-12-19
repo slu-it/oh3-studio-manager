@@ -1,6 +1,6 @@
 //! The `staffing` scenario: two people working and the three kinds of staffing mark on yesterday, today, tomorrow.
 
-use oh3_core::{PeopleWorking, StudioColor};
+use oh3_core::{PeopleWorking, StaffingRole, StudioColor};
 
 use crate::Failure;
 use crate::kit::{Kit, Slot, storage};
@@ -14,10 +14,10 @@ pub(crate) fn staffing(kit: &Kit<'_>) -> Result<(), Failure> {
     let two = PeopleWorking::new(2).ok_or_else(|| Failure::Storage("two people cannot work".to_owned()))?;
     kit.db.set_people_working(two).map_err(storage)?;
     let types = kit.types()?;
-    let needing = types.iter().find(|kind| kind.needs_person);
-    let needing = needing.ok_or_else(|| Failure::Storage("no entry type needs a person".to_owned()))?;
-    let alone = types.iter().find(|kind| !kind.needs_person);
-    let alone = alone.ok_or_else(|| Failure::Storage("every entry type needs a person".to_owned()))?;
+    let needing = types.iter().find(|kind| kind.staffing == StaffingRole::Binds);
+    let needing = needing.ok_or_else(|| Failure::Storage("no entry type binds a person".to_owned()))?;
+    let alone = types.iter().find(|kind| kind.staffing == StaffingRole::NeedsFree);
+    let alone = alone.ok_or_else(|| Failure::Storage("no entry type needs somebody free".to_owned()))?;
     let studios = [
         kit.studio("Studio Nord", StudioColor::Blue)?,
         kit.studio("Studio Süd", StudioColor::Orange)?,
@@ -119,7 +119,7 @@ mod tests {
             let (found, entries) = on_day(&db, offset);
             let free = entry_titled(&entries, "Ohne Person");
             let kind = types.iter().find(|kind| Some(kind.id) == free.kind).unwrap();
-            assert!(!kind.needs_person);
+            assert_eq!(kind.staffing, oh3_core::StaffingRole::NeedsFree);
             let overlapped = entry_titled(&entries, "Überlappung 1");
             assert!(free.time.overlaps(&overlapped.time), "it must overlap the three");
             assert!(found.of(free.id).is_none());

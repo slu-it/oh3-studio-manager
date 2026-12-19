@@ -1,7 +1,9 @@
 //! The add/edit sheet of an entry type: its name and its pattern, and what Save does with them.
 
 use egui::{Checkbox, Context, Id, Modal, RichText, UiBuilder};
-use oh3_core::{EntryType, EntryTypeId, MAX_TYPE_NAME_CHARS, NameError, TypeFields, TypeName, TypePattern};
+use oh3_core::{
+    EntryType, EntryTypeId, MAX_TYPE_NAME_CHARS, NameError, StaffingRole, TypeFields, TypeName, TypePattern,
+};
 use rust_i18n::t;
 
 use super::Step;
@@ -29,8 +31,9 @@ pub(super) struct TypeSheet {
     text: String,
     /// The pattern the type's entries are drawn with: plain for a new type, the type's when editing; stored only on Save.
     pattern: TypePattern,
-    /// Whether the type's entries need a team member: unticked for a new type, the type's when editing; stored only on Save.
-    needs_person: bool,
+    /// The type's planning role: needing somebody free for a new type, the type's when editing; stored only on Save. The
+    /// checkbox shows and sets only whether it binds (ADR 0023): a role it was not touched for is kept.
+    staffing: StaffingRole,
     /// Set until the first frame asked for the keyboard focus.
     focus_pending: bool,
     /// Tells this opening's text field from every other's, so undo history does not carry over between sheets.
@@ -39,15 +42,15 @@ pub(super) struct TypeSheet {
 
 impl TypeSheet {
     pub(super) fn new(mode: Mode, opening: u64) -> Self {
-        let (text, pattern, needs_person) = match &mode {
-            Mode::New => (String::new(), TypePattern::Plain, false),
-            Mode::Edit(kind) => (kind.name.as_str().to_owned(), kind.pattern, kind.needs_person),
+        let (text, pattern, staffing) = match &mode {
+            Mode::New => (String::new(), TypePattern::Plain, StaffingRole::NeedsFree),
+            Mode::Edit(kind) => (kind.name.as_str().to_owned(), kind.pattern, kind.staffing),
         };
         Self {
             mode,
             text,
             pattern,
-            needs_person,
+            staffing,
             focus_pending: true,
             opening,
         }
@@ -86,7 +89,7 @@ impl TypeSheet {
             None,
             &mut self.focus_pending,
         );
-        let outcome = save_outcome(&self.mode, &self.text, self.pattern, self.needs_person, types);
+        let outcome = save_outcome(&self.mode, &self.text, self.pattern, self.staffing, types);
         let hint = match &outcome {
             SaveOutcome::Invalid(problem) => Some(problem.hint()),
             SaveOutcome::Unchanged | SaveOutcome::Send(_) => None,
@@ -139,15 +142,18 @@ impl TypeSheet {
 }
 
 impl TypeSheet {
-    /// The checkbox "needs a team member" with the info icon right of its text. The checkbox is the first widget of its
-    /// scope, whose id comes from the opening as the other fields' do. Enter on it only toggles it (`enter_saves`).
+    /// The checkbox "needs a team member" with the info icon right of its text, ticked while the role binds; ticking or
+    /// unticking it sets the role ([`role_of_the_box`]). The checkbox is the first widget of its scope, whose id comes
+    /// from the opening as the other fields' do. Enter on it only toggles it (`enter_saves`).
     fn needs_person_row(&mut self, ui: &mut egui::Ui) {
         let scope = UiBuilder::new().scope_id(Id::unique(("type_needs_person", self.opening)));
+        let mut binds = self.staffing == StaffingRole::Binds;
         let checkbox = ui
-            .scope_builder(scope, |ui| {
-                ui.add(Checkbox::new(&mut self.needs_person, t!("type.needs_person")))
-            })
+            .scope_builder(scope, |ui| ui.add(Checkbox::new(&mut binds, t!("type.needs_person"))))
             .inner;
+        if checkbox.changed() {
+            self.staffing = role_of_the_box(binds);
+        }
         keep_focus_in_view(&checkbox);
         let (name, info) = (t!("type.needs_person_info_name"), t!("type.needs_person_info"));
         info_icon::show(
@@ -156,6 +162,15 @@ impl TypeSheet {
             checkbox.rect,
             (&name, &info),
         );
+    }
+}
+
+/// The role the checkbox "needs a team member" sets when it becomes `ticked`: binding, else needing somebody free.
+fn role_of_the_box(ticked: bool) -> StaffingRole {
+    if ticked {
+        StaffingRole::Binds
+    } else {
+        StaffingRole::NeedsFree
     }
 }
 
@@ -191,12 +206,13 @@ pub(crate) enum SaveOutcome {
     Send(StoreCommand),
 }
 
-/// The outcome of saving `text`, `pattern` and the flag `needs_person` in `mode`, with `types` the confirmed entry types.
+/// The outcome of saving `text`, `pattern` and the planning role `staffing` in `mode`, with `types` the confirmed entry
+/// types.
 pub(crate) fn save_outcome(
     mode: &Mode,
     text: &str,
     pattern: TypePattern,
-    needs_person: bool,
+    staffing: StaffingRole,
     types: &[EntryType],
 ) -> SaveOutcome {
     let name = match TypeName::parse(text) {
@@ -219,9 +235,9 @@ pub(crate) fn save_outcome(
         Mode::New => SaveOutcome::Send(StoreCommand::AddType(TypeFields {
             name,
             pattern,
-            needs_person,
+            staffing,
         })),
-        Mode::Edit(kind) if kind.name == name && kind.pattern == pattern && kind.needs_person == needs_person => {
+        Mode::Edit(kind) if kind.name == name && kind.pattern == pattern && kind.staffing == staffing => {
             SaveOutcome::Unchanged
         }
         Mode::Edit(kind) => SaveOutcome::Send(StoreCommand::UpdateType(
@@ -229,7 +245,7 @@ pub(crate) fn save_outcome(
             TypeFields {
                 name,
                 pattern,
-                needs_person,
+                staffing,
             },
         )),
     }
@@ -270,7 +286,7 @@ mod tests {
     #[case::same_name_trimmed("  ärger ", Problem::Taken)]
     fn a_new_name_that_is_empty_too_long_or_taken_is_invalid(#[case] text: &str, #[case] problem: Problem) {
         assert_eq!(
-            save_outcome(&Mode::New, text, TypePattern::Plain, false, &types()),
+            save_outcome(&Mode::New, text, TypePattern::Plain, StaffingRole::NeedsFree, &types()),
             SaveOutcome::Invalid(problem)
         );
     }
@@ -280,7 +296,7 @@ mod tests {
         let text = "x".repeat(50);
 
         assert_eq!(
-            save_outcome(&Mode::New, &text, TypePattern::Plain, false, &types()),
+            save_outcome(&Mode::New, &text, TypePattern::Plain, StaffingRole::NeedsFree, &types()),
             SaveOutcome::Send(StoreCommand::AddType(type_fields(&text, TypePattern::Plain, false)))
         );
     }
@@ -293,64 +309,77 @@ mod tests {
     #[case::wide_stripes(TypePattern::WideStripes)]
     fn a_new_type_is_added_with_the_trimmed_name_and_the_pattern(#[case] pattern: TypePattern) {
         assert_eq!(
-            save_outcome(&Mode::New, "  Umbau ", pattern, false, &types()),
+            save_outcome(&Mode::New, "  Umbau ", pattern, StaffingRole::NeedsFree, &types()),
             SaveOutcome::Send(StoreCommand::AddType(type_fields("Umbau", pattern, false)))
         );
     }
 
-    #[rstest]
-    #[case::needing_a_person(true)]
-    #[case::needing_none(false)]
-    fn a_changed_name_updates_the_type_and_keeps_whether_it_needs_a_person(#[case] needs_person: bool) {
-        let edited = EntryType {
-            needs_person,
+    /// Shooting (2) with the planning role `staffing`.
+    fn shooting(staffing: StaffingRole) -> EntryType {
+        EntryType {
+            staffing,
             ..kind(2, "Shooting", TypePattern::Stripes)
-        };
+        }
+    }
 
+    /// What updating Shooting (2) to `text` with stripes and `staffing` sends.
+    fn update(text: &str, staffing: StaffingRole) -> SaveOutcome {
+        SaveOutcome::Send(StoreCommand::UpdateType(
+            type_id(2),
+            TypeFields {
+                staffing,
+                ..type_fields(text, TypePattern::Stripes, false)
+            },
+        ))
+    }
+
+    #[rstest]
+    #[case::binding(StaffingRole::Binds)]
+    #[case::needing_somebody_free(StaffingRole::NeedsFree)]
+    #[case::marking(StaffingRole::Marker)]
+    fn a_changed_name_updates_the_type_and_keeps_its_planning_role(#[case] staffing: StaffingRole) {
         assert_eq!(
             save_outcome(
-                &Mode::Edit(edited),
+                &Mode::Edit(shooting(staffing)),
                 "Fotoshooting",
                 TypePattern::Stripes,
-                needs_person,
+                staffing,
                 &types()
             ),
-            SaveOutcome::Send(StoreCommand::UpdateType(
-                type_id(2),
-                type_fields("Fotoshooting", TypePattern::Stripes, needs_person)
-            ))
+            update("Fotoshooting", staffing)
         );
     }
 
     #[rstest]
-    #[case::ticked(false, true)]
-    #[case::unticked(true, false)]
-    fn a_changed_flag_alone_updates_the_type(#[case] before: bool, #[case] after: bool) {
-        let edited = EntryType {
-            needs_person: before,
-            ..kind(2, "Shooting", TypePattern::Stripes)
+    #[case::ticked(StaffingRole::NeedsFree, StaffingRole::Binds)]
+    #[case::unticked(StaffingRole::Binds, StaffingRole::NeedsFree)]
+    #[case::a_marker_ticked(StaffingRole::Marker, StaffingRole::Binds)]
+    fn a_changed_role_alone_updates_the_type(#[case] before: StaffingRole, #[case] after: StaffingRole) {
+        assert_eq!(
+            save_outcome(
+                &Mode::Edit(shooting(before)),
+                "Shooting",
+                TypePattern::Stripes,
+                after,
+                &types()
+            ),
+            update("Shooting", after)
+        );
+    }
+
+    #[rstest]
+    #[case::binding(true)]
+    #[case::needing_somebody_free(false)]
+    fn a_new_type_is_added_with_the_role_of_the_sheets_checkbox(#[case] binds: bool) {
+        let staffing = if binds {
+            StaffingRole::Binds
+        } else {
+            StaffingRole::NeedsFree
         };
 
         assert_eq!(
-            save_outcome(&Mode::Edit(edited), "Shooting", TypePattern::Stripes, after, &types()),
-            SaveOutcome::Send(StoreCommand::UpdateType(
-                type_id(2),
-                type_fields("Shooting", TypePattern::Stripes, after)
-            ))
-        );
-    }
-
-    #[rstest]
-    #[case::needing_a_person(true)]
-    #[case::needing_none(false)]
-    fn a_new_type_is_added_with_the_sheets_flag(#[case] needs_person: bool) {
-        assert_eq!(
-            save_outcome(&Mode::New, "Umbau", TypePattern::Plain, needs_person, &types()),
-            SaveOutcome::Send(StoreCommand::AddType(type_fields(
-                "Umbau",
-                TypePattern::Plain,
-                needs_person
-            )))
+            save_outcome(&Mode::New, "Umbau", TypePattern::Plain, staffing, &types()),
+            SaveOutcome::Send(StoreCommand::AddType(type_fields("Umbau", TypePattern::Plain, binds)))
         );
     }
 
@@ -361,7 +390,7 @@ mod tests {
                 &Mode::Edit(kind(2, "Shooting", TypePattern::Stripes)),
                 "Shooting",
                 TypePattern::Plain,
-                false,
+                StaffingRole::NeedsFree,
                 &types()
             ),
             SaveOutcome::Send(StoreCommand::UpdateType(
@@ -380,7 +409,7 @@ mod tests {
                 &Mode::Edit(kind(2, "Shooting", pattern)),
                 " Shooting ",
                 pattern,
-                false,
+                StaffingRole::NeedsFree,
                 &types()
             ),
             SaveOutcome::Unchanged
@@ -394,7 +423,7 @@ mod tests {
                 &Mode::Edit(kind(1, "Ärger", TypePattern::Plain)),
                 "ÄRGER",
                 TypePattern::Plain,
-                false,
+                StaffingRole::NeedsFree,
                 &types()
             ),
             SaveOutcome::Send(StoreCommand::UpdateType(
@@ -411,7 +440,7 @@ mod tests {
                 &Mode::Edit(kind(1, "Ärger", TypePattern::Plain)),
                 "shooting",
                 TypePattern::Plain,
-                false,
+                StaffingRole::NeedsFree,
                 &types()
             ),
             SaveOutcome::Invalid(Problem::Taken)
@@ -425,7 +454,7 @@ mod tests {
                 &Mode::Edit(kind(1, "Ärger", TypePattern::Plain)),
                 "",
                 TypePattern::Plain,
-                false,
+                StaffingRole::NeedsFree,
                 &types()
             ),
             SaveOutcome::Invalid(Problem::Empty)

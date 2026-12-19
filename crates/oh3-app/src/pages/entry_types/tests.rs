@@ -81,10 +81,18 @@ fn a_patterned_types_row_is_named_with_its_pattern_and_a_plain_ones_without(
     assert!(harness.query_by_label("Ärger, Ohne").is_none());
 }
 
-/// `kind`, needing a team member.
+/// `kind`, binding a team member.
 fn flagged(n: u128, name: &str, pattern: TypePattern) -> EntryType {
     EntryType {
-        needs_person: true,
+        staffing: oh3_core::StaffingRole::Binds,
+        ..kind(n, name, pattern)
+    }
+}
+
+/// `kind`, only blocking time.
+fn marking(n: u128, name: &str, pattern: TypePattern) -> EntryType {
+    EntryType {
+        staffing: oh3_core::StaffingRole::Marker,
         ..kind(n, name, pattern)
     }
 }
@@ -94,6 +102,7 @@ fn flagged(n: u128, name: &str, pattern: TypePattern) -> EntryType {
 #[case::patterned_and_flagged(flagged(1, "Shooting", TypePattern::Dots), "Shooting, Punkte, bindet eine Person")]
 #[case::patterned_only(kind(1, "Shooting", TypePattern::Dots), "Shooting, Punkte")]
 #[case::neither(kind(1, "Shooting", TypePattern::Plain), "Shooting")]
+#[case::a_marker(marking(1, "Shooting", TypePattern::Plain), "Shooting")]
 fn a_rows_name_ends_with_its_pattern_and_that_it_needs_a_person(#[case] row: EntryType, #[case] name: &str) {
     let (harness, _worker) = tab_with(vec![row]);
 
@@ -124,6 +133,7 @@ fn only_a_row_that_needs_a_person_paints_the_user_icon() {
     let (harness, _worker) = tab_with(vec![
         kind(1, "Ärger", TypePattern::Plain),
         flagged(2, "Shooting", TypePattern::Plain),
+        marking(3, "Sperre", TypePattern::Plain),
     ]);
 
     let icons = painted_texts(&harness, egui_phosphor::regular::USER);

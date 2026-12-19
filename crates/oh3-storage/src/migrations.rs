@@ -8,9 +8,10 @@ use crate::StorageError;
 
 /// The app's schema migrations, oldest first. Append only from release 1.0 on: never edit or reorder a released entry.
 /// Entry 1 is the baseline of 2026-12-18 that replaced the pre-1.0 migrations (ADR 0019); entry 2 the first one after
-/// release 1.0. Files of the older history at versions 3 to 7 are refused as too new; a development file at the old
-/// version 1 (studios only) fails migration 2 (it has no `planning` table), one at the old version 2 opens as current
-/// and its first read fails.
+/// release 1.0; entry 3 the planning role of the entry types (ADR 0023). Files of the older history at versions 4 to 7
+/// are refused as too new; a development file at the old version 1 (studios only) fails migration 2 (it has no
+/// `planning` table), one at the old version 2 gets only migration 3 and one at the old version 3 opens as current:
+/// both fail at their first read or before. Test data only: delete it.
 ///
 /// The rebuild rule. A migration runs inside the migration transaction with `foreign_keys` ON, which it cannot switch
 /// off there. So references to other tables never have an `ON DELETE` (or `ON UPDATE`) action: dropping a table deletes
@@ -140,6 +141,19 @@ pub(crate) const MIGRATIONS: &[&str] = &[
     // existing row takes the DEFAULT, 30. typeof() for the same reason as on `people_working` (the baseline above).
     "ALTER TABLE planning ADD COLUMN break_minutes INTEGER NOT NULL DEFAULT 30
         CHECK (typeof(break_minutes) = 'integer' AND break_minutes BETWEEN 5 AND 60 AND break_minutes % 5 = 0);",
+    // 2026-12-19 (ADR 0023): `entry_types.staffing`, the type's planning role, replaces the flag `needs_person`. The key
+    // of `oh3_core::StaffingRole`: 'binds' (an entry keeps a team member busy, what the flag said), 'free' (it needs
+    // somebody free while it runs) or 'marker' (it only blocks time). Its DEFAULT fills a row that leaves it out:
+    // 'free', the role of every type that did not bind. Every type that bound binds; the seed "Blockiert" (its fixed
+    // id, also when renamed) marks unless it bound. ADD COLUMN and DROP COLUMN, no rebuild: SQLite changes the table in
+    // place, keeps every row of it and of the tables that reference it, and checks the foreign keys afterwards
+    // (measured with SQLite 3.55.0, foreign keys on, in the migration transaction: no violation). The dropped column's
+    // own CHECK goes with it; nothing else names it.
+    "ALTER TABLE entry_types ADD COLUMN staffing TEXT NOT NULL DEFAULT 'free'
+        CHECK (staffing IN ('binds', 'free', 'marker'));
+    UPDATE entry_types SET staffing = 'binds' WHERE needs_person = 1;
+    UPDATE entry_types SET staffing = 'marker' WHERE id = X'01a26cb3000070008000000000000004' AND needs_person = 0;
+    ALTER TABLE entry_types DROP COLUMN needs_person;",
 ];
 
 /// The schema version this app knows: the number of migrations.
