@@ -15,11 +15,12 @@ touch device.
 
 ## Decision
 
-- **Sizes** live in `crates/oh3-ui/src/style.rs` (the calendar's own in `crates/oh3-calendar/src/style.rs`) and are applied once at startup to both themes by `style::apply`
-  (main's creator closure; view tests use the same function through `app::test_harness`): body and button text
-  17 pt, large title (`TextStyle::Heading`) 28 pt, small text 13 pt, monospace 15 pt; `spacing.interact_size`
-  44 × 44, so every button, text field, combo box and checkbox row is at least 44 pt tall; button padding 14 × 8,
-  item spacing 12 × 10, checkbox icons 22 pt.
+- **Sizes** live in `crates/oh3-ui/src/style.rs` (the calendar's and the app's own in `crates/oh3-calendar/src/style.rs`
+  and `crates/oh3-app/src/style.rs`) and are applied once at startup to both themes by `style::apply` (main's creator
+  closure; view tests use the same function through `app::test_harness`): body and button text 17 pt, large title
+  (`TextStyle::Heading`) 28 pt, small text 13 pt, monospace 15 pt; `spacing.interact_size` 44 × 44, so every button,
+  text field, combo box and checkbox row is at least 44 pt tall; button padding 14 × 8, item spacing 12 × 10, checkbox
+  icons 22 pt.
 - **Layout:** a sidebar on the left, fixed 280 pt wide, not resizable, scrolling vertically; the open page on the
   right with a margin of 24 pt left and right and 20 pt top and bottom (`style::CONTENT_MARGIN`). The sidebar's
   background is the panel colour moved 8 % toward the text colour (`style::sidebar_fill`): a shade lighter than the

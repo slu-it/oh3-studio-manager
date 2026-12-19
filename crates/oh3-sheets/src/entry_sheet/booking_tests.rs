@@ -1,5 +1,6 @@
-//! View tests of the entry sheet's booking: the list of the day's bookings, what picking one or none does to the date and
-//! the customer. The button that opens the booking is in `open_booking_tests.rs`. The booking sheet above this one is in `stacked_booking_tests.rs`.
+//! View tests of the entry sheet's booking: the list of the day's bookings, what picking one or none does to the date
+//! and the customer. The button that opens the booking is in `open_booking_tests.rs`. The booking sheet above this one
+//! is in `stacked_booking_tests.rs`.
 
 use rstest::rstest;
 

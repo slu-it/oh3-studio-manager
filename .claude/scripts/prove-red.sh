@@ -5,7 +5,7 @@
 #   prove-red.sh --red <file> [<crate>…] -E '<nextest filter>' [--ui --display <n>]
 #       a test written before its code: runs verify.sh --no-lint on the filter; red = the test fails on its
 #       assertion. Appends "<test path>\tbefore-code\t<first message line of the panic>\t<binary id>" per failing
-#       test (binary id as nextest prints it: oh3-core, oh3-app::bin/oh3-studio-manager, oh3-app::window_smoke).
+#       test (binary id as nextest prints it: oh3-core, oh3-ui, oh3-app::bin/oh3-studio-manager, oh3-app::window_smoke).
 #       --ui [--display <n>] runs the #[ignore]d window tests the way verify.sh --ui does (--display needs --ui).
 #   prove-red.sh --red <file> [<crate>…] -E '<filter>' --break <path>:<line> [--with '<text>']
 #       a test written after its code: replaces that line of <path> (default: with nothing, the line stays so later

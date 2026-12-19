@@ -91,8 +91,8 @@ A spike (2026-12-19, rust-i18n 4.2.4, egui 0.38, resolver 3) measured:
 - **Where a test lives.** A test that starts the whole app (`OH3App`) lives in `oh3-app`, even when it is about the
   calendar (`crates/oh3-app/src/calendar_tests/`); a test of the calendar alone, on its `Fixture`, lives in
   `oh3-calendar`. A file that mixes both is split test by test and the halves keep their names. The helpers both halves
-  use (`Fixture`, entries, `point`, `y_of`, `range`, `update_of`, …) are in `oh3_calendar::test_support`; a trait the app
-  implements for itself (`HasCalendar for OH3App`) is implemented in `oh3-app`. A test hook is a getter under
+  use (`Fixture`, entries, `point`, `y_of`, `range`, `update_of`, …) are in `oh3_calendar::test_support`; a trait the
+  app implements for itself (`HasCalendar for OH3App`) is implemented in `oh3-app`. A test hook is a getter under
   `cfg(any(test, feature = "test-support"))`; a field's visibility cannot depend on a feature, so a test of another
   crate reads a private field through an accessor the production code has anyway (`State::date`).
 - **i18n.** One locale file for all crates, `locales/app.toml` at the workspace root (ADR 0005). Every crate that uses

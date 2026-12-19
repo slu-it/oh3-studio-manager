@@ -139,18 +139,18 @@ to bottom:
 - **Titel/Title** (first; focused on open, at most 100 characters, optional; Tab goes icon, Title, Customer): the label
   has an info icon (i) right of it:
   "Optional. Ohne Titel zeigt die Buchung den Namen des Kunden." on hover and, on click, tap or Space/Enter, in a popup under
-  it (`oh3-sheets/src/info_icon.rs`; Escape closes the popup, not the sheet). While the field is empty it shows the customer picked
-  as its placeholder (`CustomerPicker::known_name`: the name with "(gelöscht)" for a deleted customer, the name of one just
-  added); none when no customer is picked or the customer is unknown. The placeholder follows a pick in the same frame
-  (the pick asks egui for another pass, `request_discard`). The popup closes when the icon loses the keyboard focus, so
-  Enter in the title saves; one opened by a click stays open.
+  it (`oh3-sheets/src/info_icon.rs`; Escape closes the popup, not the sheet). While the field is empty it shows the
+  customer picked as its placeholder (`CustomerPicker::known_name`: the name with "(gelöscht)" for a deleted customer,
+  the name of one just added); none when no customer is picked or the customer is unknown. The placeholder follows a
+  pick in the same frame (the pick asks egui for another pass, `request_discard`). The popup closes when the icon loses
+  the keyboard focus, so Enter in the title saves; one opened by a click stays open.
 - **Kunde/Customer:** the customer picker (`customers.md`), required. No customer: "Bitte einen Kunden wählen" once the user
   picked or tried to save. "Neuer Kunde …" opens the customer sheet above this one; the saved customer is the booking's.
-- **Datum/Date:** the date button and month picker shared with the entry sheet (`oh3-sheets/src/fields.rs`, `date_field`); a new
-  booking starts on today. While editing, a changed day shows under it "Der Kalendereintrag der Buchung zieht mit um."/"Die %{count}
-  Kalendereinträge der Buchung ziehen mit um." (The booking's calendar entry moves along / The booking's %{count} calendar entries move along.),
-  when the booking has entries. A save that cannot move an entry (a time the clock skips) fails like any save; the worker's
-  text is shown.
+- **Datum/Date:** the date button and month picker shared with the entry sheet (`oh3-sheets/src/fields.rs`,
+  `date_field`); a new booking starts on today. While editing, a changed day shows under it "Der Kalendereintrag der
+  Buchung zieht mit um."/"Die %{count} Kalendereinträge der Buchung ziehen mit um." (The booking's calendar entry moves
+  along / The booking's %{count} calendar entries move along.), when the booking has entries. A save that cannot move an
+  entry (a time the clock skips) fails like any save; the worker's text is shown.
 - **Status:** the dropdown with icons, "Bestätigt" for a new booking.
 - **Bezahlt/Paid:** a checkbox directly under the status, next in the Tab order; a new booking starts unticked, an edit shows the
   stored flag. A change of the flag alone is a change (Save sends it); ticking and unticking again is none. Enter does not save
@@ -192,7 +192,8 @@ booking's page), `booking_status.rs` (icons and names, `StatusSet`, `Payment`), 
 `entries.rs` (chips and buttons), `link.rs` (the list to link from), with `app/booking_changes.rs` (the quick saves: a
 status, the paid flag or a link sent without a sheet; `Directory::set_paid` next to `set_status`) and
 `app/booking_entries.rs` (whose entries are drawn). The sheet: `oh3-sheets/src/booking_sheet.rs` with
-`booking_sheet/{logic,ids}.rs`, opened in `oh3-sheets/src/opening.rs`, deleted in `oh3-sheets/src/confirm.rs` (`Target::Booking`). The
-store commands `SaveBooking`, `ArchiveBooking`, `LinkEntry` are in `crates/oh3-ui/src/store.rs`. Tests in
-`pages/{bookings,booking_detail}/tests/` and `oh3-sheets/src/booking_sheet/tests/`. Strings `booking.*` in `locales/app.toml`.
-Model: `crates/oh3-core/src/{booking,upcoming}.rs`.
+`booking_sheet/{logic,ids}.rs`, opened in `oh3-sheets/src/opening.rs`, deleted in `oh3-sheets/src/confirm.rs`
+(`Target::Booking`). The store commands `SaveBooking`, `ArchiveBooking`, `LinkEntry` are in
+`crates/oh3-ui/src/store.rs`. Tests in `pages/{bookings,booking_detail}/tests/` and
+`oh3-sheets/src/booking_sheet/tests/`. Strings `booking.*` in `locales/app.toml`. Model:
+`crates/oh3-core/src/{booking,upcoming}.rs`.

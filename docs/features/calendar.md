@@ -321,9 +321,9 @@ Overview's panel of unpaid bookings is open ([unpaid bookings](unpaid-list.md)).
 
 ## Key bindings
 Active while a calendar page is shown, no sheet or dialog is open (`Dialogs::is_open`, which includes the entry sheet and its delete confirm; a new modal must add itself to it and to the
-test in `oh3-sheets/src/tests.rs`), no popup is open (`egui::Popup::is_any_open`, the month picker) and no text field has the focus; each
-key is consumed (`consume_key`) so egui does not act on it too. The plain keys (arrows, T, D, W, M) do not fire with
-Shift or Alt held.
+test in `oh3-sheets/src/tests.rs`), no popup is open (`egui::Popup::is_any_open`, the month picker) and no text field
+has the focus; each key is consumed (`consume_key`) so egui does not act on it too. The plain keys (arrows, T, D, W, M)
+do not fire with Shift or Alt held.
 
 | Key | Action |
 | --- | --- |
@@ -343,15 +343,16 @@ into view (and the grid, where the page around it scrolls too) below the header 
 `style::keep_focus_in_view` would leave it under them).
 
 ## Code
-Entry sheet: `crates/oh3-sheets/src/entry_sheet.rs` (`EntrySheet`, its `Form`), `oh3-sheets/src/sheet_frame.rs` (`SheetFrame`:
-the layout with the footer height measured from the last frame, the Enter and Escape guards and the buttons, shared by every
-sheet whose fields scroll), `entry_sheet/logic.rs` (`Outcome`, `outcome`, `end_after_moving_start`, overlaps, `staffing_lines`),
-`entry_sheet/ids.rs` (`Field`, `Ids`), `entry_sheet/booking.rs` (the booking field and its rules), `entry_sheet/fields.rs`
-(the other dropdowns), `oh3-sheets/src/fields.rs` (text fields, error line,
-warning box), `oh3-sheets/src/saving.rs` (`SaveState`: the wait for the worker's answer and its status lines); tests in
-`entry_sheet/booking/tests.rs`, `entry_sheet/{tests,flow_tests,booking_tests,open_booking_tests,customer_tests,deleted_customer_tests,enter_tests,error_tests,stored_time_tests,layout_tests,warning_tests,focus_tests,dropdown_tests,saving_tests}.rs`,
-`oh3-sheets/src/{layer_tests,stacked_tests,stacked_booking_tests,three_sheets_tests}.rs` (the delete confirm and the customer and
-booking sheets above it);
+Entry sheet: `crates/oh3-sheets/src/entry_sheet.rs` (`EntrySheet`, its `Form`), `oh3-sheets/src/sheet_frame.rs`
+(`SheetFrame`: the layout with the footer height measured from the last frame, the Enter and Escape guards and the
+buttons, shared by every sheet whose fields scroll), `entry_sheet/logic.rs` (`Outcome`, `outcome`,
+`end_after_moving_start`, overlaps, `staffing_lines`), `entry_sheet/ids.rs` (`Field`, `Ids`), `entry_sheet/booking.rs`
+(the booking field and its rules), `entry_sheet/fields.rs` (the other dropdowns), `oh3-sheets/src/fields.rs` (text
+fields, error line, warning box), `oh3-sheets/src/saving.rs` (`SaveState`: the wait for the worker's answer and its
+status lines); tests in `entry_sheet/booking/tests.rs`,
+`entry_sheet/{tests,flow_tests,booking_tests,open_booking_tests,customer_tests,deleted_customer_tests,enter_tests,error_tests,stored_time_tests,layout_tests,warning_tests,focus_tests,dropdown_tests,saving_tests}.rs`,
+`oh3-sheets/src/{layer_tests,stacked_tests,stacked_booking_tests,three_sheets_tests}.rs` (the delete confirm and the
+customer and booking sheets above it);
 `oh3-sheets/src/confirm.rs` (`Target::Entry`), `oh3-sheets/src/enter.rs` (`enter_saves`, `enter_pressed`),
 `crates/oh3-ui/src/widgets/{month_picker,customer_picker}.rs`; app tests in
 `crates/oh3-app/src/calendar_tests/{entry_sheet,entry_booking}.rs` and `crates/oh3-calendar/src/tests/{go_to,slots}.rs`.

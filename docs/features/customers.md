@@ -43,12 +43,13 @@ can still be edited; but a deleted customer gets nothing upcoming again (ADR 001
   (`CustomersState` in `OH3App`).
 - **Keys**, while no sheet, dialog or popup is open: Cmd/Ctrl+N opens the new-customer sheet, Cmd/Ctrl+F focuses the
   search field.
-- **Customer sheet** (`oh3-sheets/src/customer_sheet.rs`): a modal like the entry sheet (`calendar.md`: width, scrolling fields in
-  a short window, Enter, Escape, Tab, backdrop). Title "Neuer Kunde"/"New customer" or "Kunde bearbeiten"/"Edit customer";
-  fields Name (focused on open), E-Mail, Telefon, Notizen/Notes (four to eight rows); buttons Cancel and Save, when
-  editing Delete at the left. Enter saves from the name, email and phone fields, not from the notes. The layout, the
-  buttons and the Enter and Escape rules are the shared frame's (`oh3-sheets/src/sheet_frame.rs`), the fields those of
-  `oh3-sheets/src/fields.rs` (`text_line`, `note_field`, `error_line`, `warning_box`).
+- **Customer sheet** (`oh3-sheets/src/customer_sheet.rs`): a modal like the entry sheet (`calendar.md`: width, scrolling
+  fields in a short window, Enter, Escape, Tab, backdrop). Title "Neuer Kunde"/"New customer" or "Kunde
+  bearbeiten"/"Edit customer"; fields Name (focused on open), E-Mail, Telefon, Notizen/Notes (four to eight rows);
+  buttons Cancel and Save, when editing Delete at the left. Enter saves from the name, email and phone fields, not from
+  the notes. The layout, the buttons and the Enter and Escape rules are the shared frame's
+  (`oh3-sheets/src/sheet_frame.rs`), the fields those of `oh3-sheets/src/fields.rs` (`text_line`, `note_field`,
+  `error_line`, `warning_box`).
   - Errors show under a field once it was edited or a save was tried; Save is disabled while anything is invalid. Name:
     empty ("Bitte einen Namen eingeben"), over 100 characters; email, phone, notes: the rules of `CustomerDetails::parse`.
   - **Email taken** (`oh3_core::email_owner`, ignoring case, archived customers and the one being edited left out): the

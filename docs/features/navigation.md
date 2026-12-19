@@ -77,6 +77,6 @@ saves (when the name is valid and no swatch or button has the focus) and Escape 
 cancels and Enter does nothing (`studios.md`; the entry type sheet and dialog behave the same, `entry-types.md`).
 
 ## Code
-`crates/oh3-core/src/navigation.rs` (model), `crates/oh3-app/src/sidebar.rs`, `crates/oh3-ui/src/style.rs`,
-`crates/oh3-app/src/pages/`;
+`crates/oh3-core/src/navigation.rs` (model), `crates/oh3-app/src/sidebar.rs`, `crates/oh3-app/src/style.rs`,
+`crates/oh3-ui/src/style.rs`, `crates/oh3-app/src/pages/`;
 strings `nav.*` in `locales/app.toml`. Design: ADR 0009.

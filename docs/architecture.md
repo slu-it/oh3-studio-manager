@@ -13,8 +13,8 @@
 
 Direction: `oh3-app` → `oh3-sheets` → `oh3-calendar` → `oh3-ui` → (`oh3-core`, `oh3-storage`) (ADR 0022).
 Model and storage crates never depend on a UI crate or on egui; a UI crate never depends on one above it, also not in
-its tests. When storage needs model types, `oh3-storage` may depend on `oh3-core`, never the reverse. Unrelated feature crates do not depend on each other; the app crate wires
-them. A piece two crates need goes into a small shared crate.
+its tests. When storage needs model types, `oh3-storage` may depend on `oh3-core`, never the reverse. Unrelated feature
+crates do not depend on each other; the app crate wires them. A piece two crates need goes into a small shared crate.
 
 Public surface: `pub` only for what another crate uses, with every module on its path `pub mod`; everything else
 `pub(crate)` or private; no re-export shims. Test hooks are `pub` only under `cfg(any(test, feature = "test-support"))`,

@@ -52,10 +52,10 @@ A new test is shown red with `.claude/scripts/prove-red.sh --red <file> [<crate>
 filter through `verify.sh --no-lint` and appends one line per test that fails on its assertion (compile errors,
 `todo!()` panics, an empty filter and tests that stay green are not red), in the form
 `<test path>\t<before-code | broken <path>:<line>>\t<panic message>\t<binary id>` (the binary id as nextest prints
-it: `oh3-core`, `oh3-app::bin/oh3-studio-manager`, `oh3-app::window_smoke`). For a test written after its code,
-`--break <path>:<line> [--with '<text>']` breaks the line it covers for the run and restores the file. For Rust tests
-the red log is written only by this script (a package with only bash script tests keeps a hand-written red log, which
-the main session checks with `comm` against the case names its tests print);
+it: `oh3-core`, `oh3-ui`, `oh3-app::bin/oh3-studio-manager`, `oh3-app::window_smoke`). For a test written after its
+code, `--break <path>:<line> [--with '<text>']` breaks the line it covers for the run and restores the file. For Rust
+tests the red log is written only by this script (a package with only bash script tests keeps a hand-written red log,
+which the main session checks with `comm` against the case names its tests print);
 `.claude/scripts/check-red.sh <base> --red <file>` lists every new test (and rstest case) of the diff without a line
 in it and ends `check-red: OK (…)` when none is missing. A line counts only for the test of its full path (the module
 path from the file, `#[path]` and inline modules, then the function) and only with the binary id of a binary that

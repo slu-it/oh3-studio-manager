@@ -13,7 +13,9 @@
 
 ## Touch-ready
 - The app is built for touch as well as mouse (ADR 0009): sizes come from `crates/oh3-ui/src/style.rs` (text sizes,
-  `MIN_TOUCH` 44 pt, sidebar and row heights) and, for the calendar only, `crates/oh3-calendar/src/style.rs`; never hard-code a size a constant there already names.
+  `MIN_TOUCH` 44 pt, sidebar and row heights) and, for what only one crate uses, that crate's `style.rs`
+  (`crates/oh3-calendar/src/style.rs`, `crates/oh3-app/src/style.rs`); never hard-code a size a constant there already
+  names.
 - Every tap target is at least 44 × 44 pt; egui widgets get that from `spacing.interact_size`, custom widgets check
   it themselves. The calendar is the exception (ADR 0009): month chips are 20 pt tall, the resize handles of a block
   are at most 8 pt, and a short block is as tall as its time. The target that is large enough lies behind them: the
@@ -118,11 +120,12 @@
   one that closed a layer or a list is held, the frame gives the focus back to what had it in the sheet, so the next Enter does
   not save.
 - A single-line field as tall as a touch target sets `align(Align2::LEFT_CENTER)`: the theme puts its text at the top.
-- **Info icon by a label** (`oh3-sheets/src/info_icon.rs`, `LineExtras::info` of `text_line_with`): its text shows on hover and as a
-  popup under the icon on click, tap, or Space and Enter while it has the focus (touch, ADR 0009). The icon takes no room in the
-  layout (the label's row keeps its height); its hit area is as tall as that row and at least 44 wide. Escape closes the popup first,
-  not the sheet (`escape_pressed`: no popup open). The text is also the icon's accessible description. Hovered or focused,
-  the faint glyph gets a highlight behind it, and the focus also a ring in the selection stroke (the calendar's chips' focus ring).
+- **Info icon by a label** (`oh3-sheets/src/info_icon.rs`, `LineExtras::info` of `text_line_with`): its text shows on
+  hover and as a popup under the icon on click, tap, or Space and Enter while it has the focus (touch, ADR 0009). The
+  icon takes no room in the layout (the label's row keeps its height); its hit area is as tall as that row and at least
+  44 wide. Escape closes the popup first, not the sheet (`escape_pressed`: no popup open). The text is also the icon's
+  accessible description. Hovered or focused, the faint glyph gets a highlight behind it, and the focus also a ring in
+  the selection stroke (the calendar's chips' focus ring).
 - **A field whose empty value falls back to something** shows the fallback as its placeholder (`TextEdit::hint_text`, `LineExtras::hint`),
   and nothing when there is none.
 

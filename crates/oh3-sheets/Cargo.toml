@@ -1,6 +1,6 @@
 [package]
 name = "oh3-sheets"
-description = "OH3 Studio Manager sheets: the side sheets and dialogs for studios, entries, bookings, customers and entry types"
+description = "OH3 Studio Manager: the sheets and dialogs for studios, entries, bookings, customers and entry types"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
