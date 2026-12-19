@@ -5,7 +5,7 @@
 #   setup-display.sh [N]        install missing tools, then start display :N (default 90) with openbox, or repair it
 #                               if its lock exists but the server does not answer. Prints "display=:N".
 #   setup-display.sh --install  only install the tools (apt): Xvfb, openbox, xdotool, ImageMagick (import),
-#                               xdpyinfo, Mesa software renderers (GL llvmpipe, Vulkan lavapipe)
+#                               xdpyinfo, python3-xlib (run-app.sh --close), Mesa software renderers (GL llvmpipe, Vulkan lavapipe)
 #   setup-display.sh --stop N   stop display :N and its window manager
 #
 # Display numbers: see lib/common.sh (agents use the number from their brief).
@@ -15,7 +15,7 @@
 
 set -u
 
-pkgs=(xvfb openbox xdotool imagemagick x11-utils mesa-vulkan-drivers libgl1-mesa-dri libegl1 libvulkan1
+pkgs=(xvfb openbox xdotool imagemagick x11-utils python3-xlib mesa-vulkan-drivers libgl1-mesa-dri libegl1 libvulkan1
   libxkbcommon-x11-0 libxcursor1 libxrandr2 libxi6 fonts-dejavu-core)
 
 install_tools() {
