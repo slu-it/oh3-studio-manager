@@ -39,6 +39,11 @@ real data. Since then `MIGRATIONS` (`crates/oh3-storage/src/migrations.rs`) is a
 never edited or reordered, because the studio's database already ran it (ADR 0003, ADR 0019). Every later release
 must open the data of every earlier one; deleting the database is no longer a way out.
 
+The way back is closed by each release that migrates: once it has opened the database, an older release refuses the
+file as too new (ADR 0003). The first such release is the one with migration 2 (2026-12-19, the configurable staffing
+break, ADR 0018). Before installing it, every machine that opens the same data gets the new build, and a backup copy
+of the data folder is kept until it has run for a while.
+
 ## First start of an unsigned build on macOS
 
 The builds are only ad-hoc signed (no Apple developer account yet), so macOS warns once.

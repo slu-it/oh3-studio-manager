@@ -8,8 +8,9 @@ use crate::StorageError;
 
 /// The app's schema migrations, oldest first. Append only from release 1.0 on: never edit or reorder a released entry.
 /// Entry 1 is the baseline of 2026-12-18 that replaced the pre-1.0 migrations (ADR 0019); entry 2 the first one after
-/// release 1.0. Files of the older history at versions 3 to 7 are refused as too new; a development file at version 1
-/// (studios only) or 2 is not caught: it opens as current and its first read fails.
+/// release 1.0. Files of the older history at versions 3 to 7 are refused as too new; a development file at the old
+/// version 1 (studios only) fails migration 2 (it has no `planning` table), one at the old version 2 opens as current
+/// and its first read fails.
 ///
 /// The rebuild rule. A migration runs inside the migration transaction with `foreign_keys` ON, which it cannot switch
 /// off there. So references to other tables never have an `ON DELETE` (or `ON UPDATE`) action: dropping a table deletes

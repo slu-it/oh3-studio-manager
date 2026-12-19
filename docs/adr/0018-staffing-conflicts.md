@@ -90,11 +90,11 @@ customer, so the person goes straight on (Stefan, testing the feature).
 - **One continuous shooting.** When an entry F of E's booking starts in E's break (`E.end <= F.start < E.end + BREAK`)
   and takes it, E's break ends at F's start `s`: E keeps its person busy over `[E.start, s)`, the gap `[E.end, s)` too
   (the person stays with the customer), and at `s` the person moves on to F. So E and F never mark each other. The
-  break after the last entry of the chain is the full 15 minutes.
+  break after the last entry of the chain is the full break.
 - **One start takes one break.** Only one person can go on to F, so each start of a booking takes at most one of that
   booking's breaks it lies in and no other start took. Of several it takes the one that **ended last**: the person who
   just finished goes straight on, the others rest their full break. On a tie, the one that started first, then the lower
-  id. A booking's starts take breaks in time order, then by id. A break no start takes keeps its 15 minutes.
+  id. A booking's starts take breaks in time order, then by id. A break no start takes stays full.
   Example, N = 2: E1 10–12 (X, studio A) and E2 10–12 (X, studio B), then F 12–13 (X) and H 12:05–13 (Y). F takes E1's
   break (the tie goes to the lower id); E2's runs until 12:15, so at 12:05 E2's break, F and H need three people: E2
   ends too close to H, H starts too close after E2. With E1 ending 11:58 instead, F (from 12:05) takes E2's break, the

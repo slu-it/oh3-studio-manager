@@ -82,10 +82,11 @@ a round adds its items to the topics they belong to.
       studio colours, in 15- and 30-minute blocks and behind a booking's own entries (mixed with the panel: still
       noticed?); text cut cleanly at the tape; the 4-pt tape on month chips; the drag preview's time tag below its top
       bar. Amber and red told apart at a glance?
-- [ ] The Planning tab's stepper (− number +) and its disabled look at 1 and 9; the person icon after a type's name in
-      the entry types list; the checkbox "Bindet eine Person aus dem Team" and its (i) in the entry type sheet; the entry
-      sheet with both warning boxes ("+N weitere" on the title row), and the tighter title row of every warning box (the
-      similar-customers one too).
+- [ ] The Planning tab's steppers (− value +): people disabled at 1 and 9, the break ("30 Min.") disabled at 5 and 60,
+      its value as wide at "5 Min." as at "60 Min."; the person icon after a type's name in the entry types list; the
+      checkbox "Bindet eine Person aus dem Team" and its (i) in the entry type sheet; the entry sheet with both warning
+      boxes ("+N weitere" on the title row), and the tighter title row of every warning box (the similar-customers one
+      too).
 
 ## Trackpad, mouse, touch
 - [ ] Pinch over the calendar zooms the hours around the pointer (day, week) and steps the month view's weeks;
@@ -137,8 +138,9 @@ a round adds its items to the topics they belong to.
       shows it cut with "…"); after saving a new booking, does VoiceOver tell that the booking's page opened?
 
 - [ ] Staffing: a marked block or chip ends in ", Personalkonflikt"; an entry types row ("Fotoshooting, bindet eine
-      Person"); the stepper ("Weniger", "Mehr", "Personen im Dienst: 2"); the checkbox and its (i); the warning box's
-      lines ("Überschneidung: 12:30–14:00 Familie Kaya, Studio C").
+      Person"); the steppers ("Weniger", "Mehr", "Personen im Dienst: 2"; "Kürzer", "Länger", "Pause nach jedem
+      Eintrag: 30 Minuten"); the checkbox and its (i); the warning box's lines ("Überschneidung: 12:30–14:00 Familie
+      Kaya, Studio C").
 
 ## Real data size
 - [ ] With a copy of real data or some hundred customers and bookings: searching, sorting and scrolling the tables and

@@ -11,8 +11,9 @@ Where the studio's data lives and how the app opens it. Decision and reasons: AD
   ([configuration](configuration.md)).
 - The schema is migrated to the version the app knows (currently 2: the baseline of 2026-12-18, ADR 0019, and
   migration 2 of 2026-12-19, `planning.break_minutes`, the first after release 1.0). A file of the pre-1.0 history at
-  versions 3 to 7 (test data only) is refused as too new; a development file at the old version 1 or 2 is not caught:
-  it opens as current, and its first read fails (the studio list does not load). Delete either.
+  versions 3 to 7 (test data only) is refused as too new; a development file at the old version 1 fails migration 2
+  (it has no `planning` table) and the app does not start; one at the old version 2 opens as current, and its first
+  read fails (the studio list does not load). Delete any of them.
 - Diagram of all tables, columns, rules and references, generated from a new database by a test:
   [database schema diagram](../diagrams/database-schema.mmd) (Mermaid); table rules and indexes:
   [database schema](../diagrams/database-schema.md).

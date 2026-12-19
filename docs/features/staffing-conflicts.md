@@ -91,7 +91,7 @@ in the [configuration](configuration.md) and the [entry types](entry-types.md). 
 - The sweep runs once a frame, on the list with the dragged entry's time swapped
   (`staffing_marks::conflicts_moved`; a type that needs nobody, or a cancelled booking, changes nothing). The kept result's
   key is the list's content, so it is a miss only while the target changes. The grid works the conflicts out itself
-  (`Grid::people`), so during a drag the stored list is not swept as well.
+  (`Grid::planning`), so during a drag the stored list is not swept as well.
 
 ## Month
 - A chip of an entry with a conflict on that day has a 4-pt stripe on its left edge, inside the chip and cut to its rounded
