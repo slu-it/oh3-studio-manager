@@ -5,5 +5,7 @@
 //! file and runs no thread; the callers own the clock and the order of the steps.
 
 mod name;
+mod retention;
 
 pub use name::{BackupKind, BackupName};
+pub use retention::{Pruned, backups_in, newest, prune, remove_stale_temps};
