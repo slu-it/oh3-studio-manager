@@ -44,7 +44,6 @@ fn app() -> OH3App {
 #[case::delete_type(StoreCommand::DeleteType(type_id(1)))]
 #[case::reorder_types(StoreCommand::ReorderTypes(vec![type_id(1)]))]
 #[case::set_people_working(StoreCommand::SetPeopleWorking(PeopleWorking::MIN))]
-#[case::set_break_length(StoreCommand::SetBreakLength(oh3_core::BreakLength::MIN))]
 #[case::move_entry(StoreCommand::UpdateEntry(ENTRY, entry(), TODAY))]
 #[case::delete_entry(StoreCommand::DeleteEntry(ENTRY))]
 #[case::link_entry(StoreCommand::LinkEntry(ENTRY, booking_id(1), TODAY))]
@@ -58,40 +57,53 @@ fn a_change_that_cannot_be_queued_shows_in_the_banner(#[case] command: StoreComm
     assert_eq!(app.last_error, Some(gone()));
 }
 
-/// A step of the Planning tab: the people working or the break, each to a value other than the planning's below.
-fn step_people(app: &mut OH3App) {
-    app.set_people_working(PeopleWorking::new(3).unwrap());
-}
-
-fn step_break(app: &mut OH3App) {
-    app.set_break_length(oh3_core::BreakLength::new(30).unwrap());
-}
-
-#[rstest::rstest]
-#[case::people(step_people)]
-#[case::break_length(step_break)]
-fn a_planning_step_that_cannot_be_queued_is_taken_back(#[case] step: fn(&mut OH3App)) {
+#[test]
+fn a_number_of_people_working_that_cannot_be_queued_is_taken_back() {
     let mut app = app();
+    let [two, three] = [2, 3].map(|n| PeopleWorking::new(n).unwrap());
     let before = oh3_core::Planning {
-        people: PeopleWorking::new(2).unwrap(),
+        people: two,
         break_length: oh3_core::BreakLength::MAX,
     };
     app.planning = Some(before);
 
-    step(&mut app);
+    app.set_people_working(three);
 
     assert_eq!(app.planning, Some(before));
     assert_eq!(app.last_error, Some(gone()));
 }
 
 // Nothing is sent, so the gone worker leaves no banner either.
-#[rstest::rstest]
-#[case::people(step_people)]
-#[case::break_length(step_break)]
-fn without_a_known_planning_a_planning_step_sends_nothing(#[case] step: fn(&mut OH3App)) {
+#[test]
+fn without_a_known_planning_a_step_of_the_people_working_sends_nothing() {
     let mut app = app();
 
-    step(&mut app);
+    app.set_people_working(PeopleWorking::MAX);
+
+    assert_eq!((app.planning, app.last_error), (None, None));
+}
+
+#[test]
+fn a_break_that_cannot_be_queued_is_taken_back() {
+    let mut app = app();
+    let before = oh3_core::Planning {
+        people: PeopleWorking::MIN,
+        break_length: oh3_core::BreakLength::MAX,
+    };
+    app.planning = Some(before);
+
+    app.set_break_length(oh3_core::BreakLength::MIN);
+
+    assert_eq!(app.planning, Some(before));
+    assert_eq!(app.last_error, Some(gone()));
+}
+
+// Nothing is sent, so the gone worker leaves no banner either.
+#[test]
+fn without_a_known_planning_a_step_of_the_break_sends_nothing() {
+    let mut app = app();
+
+    app.set_break_length(oh3_core::BreakLength::MAX);
 
     assert_eq!((app.planning, app.last_error), (None, None));
 }
