@@ -17,6 +17,7 @@ use oh3_storage::Database;
 mod colours;
 mod everyday;
 mod kit;
+mod long;
 mod staffing;
 
 use kit::{Kit, storage};
@@ -118,7 +119,7 @@ fn plant(db: &Database, scenario: Scenario, today: Date) -> Result<(), Failure> 
         Scenario::Everyday => everyday::everyday(&kit),
         Scenario::Colours => colours::colours(&kit),
         Scenario::Staffing => staffing::staffing(&kit),
-        Scenario::Long => Ok(()),
+        Scenario::Long => long::long(&kit),
     }
 }
 
