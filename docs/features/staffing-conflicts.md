@@ -1,7 +1,8 @@
 # Staffing conflicts
 
 Where the entries ask for more team members than are working, the calendar marks them. The rule is decided in
-[ADR 0018](../adr/0018-staffing-conflicts.md); the flag per entry type, the number of people working and the break are set
+[ADR 0018](../adr/0018-staffing-conflicts.md) and [ADR 0023](../adr/0023-planning-role-and-nobody-free.md); the planning role
+per entry type, the number of people working and the break are set
 in the [configuration](configuration.md) and the [entry types](entry-types.md). Warn only: nothing is refused because of a mark.
 
 ## The rule in short
@@ -174,9 +175,10 @@ in the [configuration](configuration.md) and the [entry types](entry-types.md). 
   the start's day, so none of them shows the extra entries.
 
 ## Cost
-- One sweep, O(n log n) over the watched entries, on the UI thread. Measured (release build, aarch64 sandbox, 2 000 entries
-  over six weeks in four studios, two of three types flagged, two people): 0.7 ms a frame; 1 000 entries 0.22 ms, 300
-  entries 0.03 ms. So the result is kept from frame to frame in egui's memory (`staffing_marks::conflicts`) and worked out
+- O(n log n) on the UI thread: the sweeps over the bound entries' starts, ends and break ends, plus the merge of each
+  booking's busy spans for the watched entries. Measured before ADR 0023, with bound entries only (release build,
+  aarch64 sandbox, 2 000 entries over six weeks in four studios, two of three types flagged, two people): 0.7 ms a frame;
+  1 000 entries 0.22 ms, 300 entries 0.03 ms; not measured again with watched entries. So the result is kept from frame to frame in egui's memory (`staffing_marks::conflicts`) and worked out
   again only when the entries that keep someone busy or are watched (id, time and booking, in order, both lists: the key is
   the whole `Staffed`, so a change in either recomputes) or the planning (the number of
   people or the break) changed; building that list and comparing it costs 16 µs for 2 000 entries (measured with the bound list only, before ADR 0023 added the watched one). The key is the list's content, not the slices' address: the app

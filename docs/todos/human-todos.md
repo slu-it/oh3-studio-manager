@@ -145,7 +145,7 @@ a round adds its items to the topics they belong to.
 ## Real data size
 - [ ] With a copy of real data or some hundred customers and bookings: searching, sorting and scrolling the tables and
       typing in the customer picker without lag on the Mac.
-- [ ] Staffing marks with a full month of flagged entries (the sweep took 0.7 ms for 2 000 entries in the sandbox,
+- [ ] Staffing marks with a full month of entries that bind a person or need somebody free (the sweep took 0.7 ms for 2 000 entries in the sandbox,
       cached between frames): the month view and dragging an entry in a busy week without lag on the Mac.
 - [ ] The unpaid panel with some hundred unpaid bookings (old Done ones from before the paid flag show too): scrolling
       and Tab through the cards without lag on the Mac.
@@ -174,5 +174,7 @@ a round adds its items to the topics they belong to.
       at 800 × 500 it is cut at the left until the panel is collapsed (kept so on purpose, ADR 0017). Still right after
       some days of use?
 - [ ] Staffing conflicts: one number of people working for every day (per weekday or per date are ideas in
-      `docs/ideas/staffing-extras.md`). Right for now? Migration 7 flagged only Fotoshooting: should Event or
-      All-You-Can-Shoot need a team member too (Einstellungen › Eintragsarten)?
+      `docs/ideas/staffing-extras.md`). Right for now?
+- [ ] Planning roles after the update (migration 3, ADR 0023): Fotoshooting binds a person, Blockiert is a marker, every
+      other type (Mietstudio, All-You-Can-Shoot, Event, your own) needs somebody free, and entries without a type are
+      warned too. Right for each type, or should some bind a person or only mark time (Einstellungen › Eintragsarten)?

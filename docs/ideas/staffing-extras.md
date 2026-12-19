@@ -1,6 +1,6 @@
 # Idea: staffing extras
 
-Not decided. Left out of the staffing round (ADR 0018) on purpose: one number of people working, one flag per type.
+Not decided. Left out of the staffing round (ADR 0018) on purpose: one number of people working, one flag per type (since ADR 0023 a planning role per type).
 
 - **People working per weekday or per date:** the studio is staffed differently on a Saturday or in the holidays. A table
   by weekday with a date that overrides it. To decide: where the user edits it (the Planning tab grows a week or a
@@ -11,5 +11,5 @@ Not decided. Left out of the staffing round (ADR 0018) on purpose: one number of
   on which day, and a person on each entry that needs one. The conflict rule then asks "is this person busy" instead of
   "are there enough people". This is the same list as the photographers on a booking in [customer and booking
   extras](customer-and-booking-extras.md): decide them together.
-- **A type needing more than one person:** a flag becomes a count (a shoot with an assistant needs two). The busy count
+- **A type needing more than one person:** the role "binds a person" gets a count (a shoot with an assistant needs two). The busy count
   of ADR 0018 then adds the type's number instead of one per entry.

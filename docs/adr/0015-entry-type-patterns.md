@@ -53,7 +53,8 @@ a CHECK of the column itself does not stop it.
 - Name and pattern are written together: `StoreCommand::AddType(name, pattern)` / `UpdateType(id, name, pattern)`,
   `Database::add_entry_type(name, pattern)` / `update_entry_type(id, name, pattern)`, on the storage worker thread
   (ADR 0008). Since ADR 0018 the flag `needs_person` goes with them: both take one `TypeFields { name, pattern,
-  needs_person }` (`AddType(fields)`, `UpdateType(id, fields)`), so no argument can be swapped.
+  needs_person }` (`AddType(fields)`, `UpdateType(id, fields)`), so no argument can be swapped. (Since ADR 0023 the
+  flag is the planning role: `TypeFields { name, pattern, staffing }`.)
 - Adding a pattern later takes: the enum variant, its arm in `key()` and its place in `TypePattern::ALL` (`from_key`
   reads `ALL`); its drawing and its names (de and en) in the app; and a table-rebuild migration of `entry_types` with
   the longer CHECK, following the rebuild rule in the `MIGRATIONS` doc comment (`calendar_entries.type_id` references

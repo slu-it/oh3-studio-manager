@@ -43,7 +43,8 @@ struct Cached {
 /// booking's entries keep nobody busy and need nobody free, also on its own page, where they are drawn
 /// ([`Directory::shows`](oh3_ui::directory::Directory::shows) with no page). Worked out again only when the entries
 /// that keep someone busy or need somebody free, their times, the number of people or the break changed since the last
-/// frame: for 2 000 entries the sweep takes about 0.7 ms, the comparison 16 µs (release build).
+/// frame: for 2 000 bound entries the sweep took about 0.7 ms, the comparison 16 µs (release build, measured before the
+/// watched entries of ADR 0023).
 pub(crate) fn conflicts(ctx: &egui::Context, data: &CalendarData<'_>, planning: Planning) -> Arc<Conflicts> {
     conflicts_of(ctx, staffed(data), planning)
 }

@@ -87,7 +87,7 @@ Alternatives:
 ## Consequences
 
 - `oh3-core` (role, rule), `oh3-storage` (migration 3, read and write by key), the type sheet and the types list
-  change; the calendar and the entry sheet pass both lists and show the warning (package 2).
+  change; the calendar and the entry sheet pass both lists and show the warning.
 - An entry of a type the studio never thought about (every type but the binding ones and Blockiert) needs somebody
   free: the studio sees warnings on types that need nobody and should set them to Marker
   (with the radio buttons of the type sheet).

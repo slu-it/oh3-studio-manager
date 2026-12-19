@@ -7,13 +7,12 @@ use crate::kit::{Kit, Slot, storage};
 
 /// Two people work. Yesterday, today and tomorrow each have:
 /// - three entries needing a person, 09:00 to 11:00 in three studios (an overlap: three run, two work),
-/// - an entry of a type needing nobody, 09:30 to 10:30 in the fourth studio (it overlaps and must not count),
+/// - an entry of a type needing somebody free ("Mietstudio"), 09:30 to 10:30 in the fourth studio: it never counts,
+///   and it is warned while the three are bound (ADR 0023),
 /// - two entries 13:00 to 14:00 in two studios and one at 14:00 to 15:00 in a third, without the break between them
 ///   (two alone would be no conflict with two people: the start of the third cuts both breaks, three are busy),
 /// - an entry of a type that only marks time ("Blockiert"), 13:00 to 14:00 in the fourth studio: never counted, never
 ///   warned (ADR 0023).
-///
-/// The entry needing nobody is one that needs somebody free: with the three bound, nobody is (ADR 0023).
 pub(crate) fn staffing(kit: &Kit<'_>) -> Result<(), Failure> {
     let two = PeopleWorking::new(2).ok_or_else(|| Failure::Storage("two people cannot work".to_owned()))?;
     kit.db.set_people_working(two).map_err(storage)?;

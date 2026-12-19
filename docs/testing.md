@@ -137,7 +137,8 @@ when run by hand, and a data folder that already has a studio is refused. The sc
   paid, one requested) and entries on every day from 2 days before to 4 after today.
 - `colours`: 8 studios, one per colour, with today one entry per entry type in each (every pattern on every colour).
 - `staffing`: 2 people working; yesterday, today and tomorrow each have an overlap of three, a back-to-back start that
-  cuts two breaks, and an overlapping entry of a type that needs no person (it must stay unmarked).
+  cuts two breaks, an overlapping entry of a type needing somebody free (red side bars: nobody is free while the three
+  run, ADR 0023) and a "Blockiert" entry (a marker type) in a busy time that stays unmarked.
 - `long`: texts at the length limits (with wrapping words and one name without a space), 200 customers and 200 bookings
   over the 60 days before and after today.
 
