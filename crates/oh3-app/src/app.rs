@@ -5,6 +5,7 @@ use oh3_core::{CalendarEntry, CustomerId, EntryType, Language, Navigation, Plann
 use oh3_storage::{StorageError, Upcoming};
 
 use self::backup_status::BackupStatus;
+use self::backup_wiring::BackupParts;
 use self::unpaid_list::UnpaidList;
 use crate::pages;
 use crate::pages::PageContext;
@@ -117,22 +118,18 @@ impl OH3App {
         os_language: Language,
         notify: impl Fn() + Clone + Send + 'static,
     ) -> Self {
-        let (state, backups, data_dir) = match startup {
+        let (state, parts) = match startup {
             Startup::Ready(db) => {
                 let data_dir = db
                     .path()
                     .parent()
                     .map_or_else(Default::default, std::path::Path::to_path_buf);
-                (
-                    State::Ready(Store::start(db, notify.clone())),
-                    Some(Backups::start(data_dir.clone(), backup_settings.clone(), notify)),
-                    data_dir,
-                )
+                let parts = BackupParts::started(data_dir, &backup_settings, notify.clone());
+                (State::Ready(Store::start(db, notify)), parts)
             }
-            Startup::Failed(err) => (State::Failed(err), None, std::path::PathBuf::default()),
+            Startup::Failed(err) => (State::Failed(err), BackupParts::without_database()),
         };
-        let backup = (backups, BackupTabState::real(data_dir));
-        Self::with_state(state, backup, settings, backup_settings, os_language)
+        Self::with_state(state, parts, settings, backup_settings, os_language)
     }
 
     /// A ready app on `store`, without opening a database: view tests pass [`Store::fake`].
@@ -140,7 +137,7 @@ impl OH3App {
     pub(crate) fn with_store(store: Store) -> Self {
         Self::with_state(
             State::Ready(store),
-            (None, BackupTabState::inert()),
+            BackupParts::inert(),
             Settings::default(),
             BackupSettings::default(),
             Language::German,
@@ -170,7 +167,7 @@ impl OH3App {
 
     fn with_state(
         state: State,
-        (backups, backup_tab): (Option<Backups>, BackupTabState),
+        BackupParts { backups, tab }: BackupParts,
         settings: Settings,
         backup_settings: BackupSettings,
         os_language: Language,
@@ -205,7 +202,7 @@ impl OH3App {
             backups,
             backup_status: BackupStatus::default(),
             backup_settings,
-            backup_tab,
+            backup_tab: tab,
             #[cfg(test)]
             page_hook: None,
         }

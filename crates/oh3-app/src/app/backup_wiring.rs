@@ -1,12 +1,50 @@
 //! The app's side of the backup thread: what it reports, what the pages ask of it, and the end (ADR 0024).
 
-use oh3_ui::backup::{BackupCommand, BackupEvent, ExitOutcome};
+use oh3_ui::backup::{BackupCommand, BackupEvent, Backups, ExitOutcome};
 use oh3_ui::settings::BackupSettings;
 
 use super::{OH3App, State};
 
 /// How long the exit waits for the exit backup.
 pub(super) const EXIT_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
+
+/// What an app is started with for the backups: the thread's handle (none without a database) and the Backup tab's state.
+#[derive(Debug)]
+pub(super) struct BackupParts {
+    pub(super) backups: Option<oh3_ui::backup::Backups>,
+    pub(super) tab: crate::pages::backup::BackupTabState,
+}
+
+impl BackupParts {
+    /// The backup thread on the database in `data_dir`, and a tab for that folder.
+    pub(super) fn started(
+        data_dir: std::path::PathBuf,
+        settings: &BackupSettings,
+        notify: impl Fn() + Send + 'static,
+    ) -> Self {
+        Self {
+            backups: Some(Backups::start(data_dir.clone(), settings.clone(), notify)),
+            tab: crate::pages::backup::BackupTabState::real(data_dir),
+        }
+    }
+
+    /// No thread, and a tab on no data folder: the app that could not open its database.
+    pub(super) fn without_database() -> Self {
+        Self {
+            backups: None,
+            tab: crate::pages::backup::BackupTabState::real(std::path::PathBuf::new()),
+        }
+    }
+
+    /// No thread and an inert tab: for app tests that do not look at the backups.
+    #[cfg(test)]
+    pub(super) fn inert() -> Self {
+        Self {
+            backups: None,
+            tab: crate::pages::backup::BackupTabState::inert(),
+        }
+    }
+}
 
 impl OH3App {
     /// Takes in what the backup thread reported since the last frame.
