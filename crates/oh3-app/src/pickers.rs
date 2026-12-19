@@ -57,7 +57,8 @@ pub(crate) fn check_pick(picked: &Path, data_dir: &Path) -> Result<Option<PathBu
     Ok(Some(picked.to_owned()))
 }
 
-/// `path` with symlinks and `..` resolved; a path that is not there is resolved by its parent, so that a folder not made
+/// `path` with symlinks and `..` resolved (the dialog returns only folders that exist, so a `..` after a missing part
+/// cannot come from it); a path that is not there is resolved by its parent, so that a folder not made
 /// yet still compares with the ones that are.
 fn canonical(path: &Path) -> PathBuf {
     if let Ok(found) = path.canonicalize() {

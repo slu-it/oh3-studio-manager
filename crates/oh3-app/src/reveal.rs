@@ -37,6 +37,8 @@ pub(crate) enum Outcome {
     Exited { success: bool },
     /// It could not be started.
     SpawnFailed(io::Error),
+    /// Waiting for it failed; it was killed.
+    WaitFailed(io::Error),
     /// It was still running after the timeout and was killed.
     TimedOut,
 }
@@ -49,6 +51,7 @@ pub(crate) fn run_command(program: &str, args: &[OsString], timeout: Duration) -
         Outcome::Exited { success: true } => {}
         Outcome::Exited { success: false } => tracing::warn!(program, "the command exited with an error"),
         Outcome::SpawnFailed(err) => tracing::warn!(program, %err, "the command could not be started"),
+        Outcome::WaitFailed(err) => tracing::warn!(program, %err, "waiting for the command failed; it was killed"),
         Outcome::TimedOut => tracing::warn!(program, "the command timed out and was killed"),
     }
     outcome
@@ -74,7 +77,11 @@ fn run(program: &str, args: &[OsString], timeout: Duration) -> Outcome {
                 };
             }
             Ok(None) => {}
-            Err(err) => return Outcome::SpawnFailed(err),
+            Err(err) => {
+                drop(child.kill());
+                drop(child.wait());
+                return Outcome::WaitFailed(err);
+            }
         }
         if Instant::now() >= deadline {
             // Killed and collected, so that no zombie is left; both can fail only when the child is gone already.
