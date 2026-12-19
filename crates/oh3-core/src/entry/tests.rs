@@ -117,6 +117,37 @@ fn the_default_pattern_is_plain() {
     assert_eq!(TypePattern::default(), TypePattern::Plain);
 }
 
+#[test]
+fn every_staffing_role_is_found_again_by_its_key() {
+    let found: Vec<Option<StaffingRole>> = StaffingRole::ALL
+        .iter()
+        .map(|role| StaffingRole::from_key(role.key()))
+        .collect();
+
+    assert_eq!(found, StaffingRole::ALL.map(Some));
+}
+
+#[test]
+fn the_staffing_role_keys_are_the_roles_in_order() {
+    let keys: Vec<&str> = StaffingRole::ALL.iter().map(|role| role.key()).collect();
+
+    assert_eq!(keys, ["binds", "free", "marker"]);
+}
+
+#[rstest]
+#[case::empty("")]
+#[case::capitalised("Binds")]
+#[case::the_old_flag("needs_person")]
+#[case::trailing_space("free ")]
+fn other_texts_are_no_staffing_role_key(#[case] key: &str) {
+    assert_eq!(StaffingRole::from_key(key), None);
+}
+
+#[test]
+fn a_type_needs_somebody_free_by_default() {
+    assert_eq!(StaffingRole::default(), StaffingRole::NeedsFree);
+}
+
 fn name(text: &str) -> TypeName {
     TypeName::parse(text).unwrap()
 }

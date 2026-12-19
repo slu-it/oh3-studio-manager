@@ -118,6 +118,37 @@ impl TypePattern {
     }
 }
 
+/// What an entry of a type means for the team (ADR 0023): the planning role the staffing rule reads.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum StaffingRole {
+    /// An entry keeps one team member busy for its whole time and the break after it (ADR 0018).
+    Binds,
+    /// An entry needs somebody free while it runs: it is warned where every person working is bound.
+    #[default]
+    NeedsFree,
+    /// An entry only blocks time: it is never counted and never warned.
+    Marker,
+}
+
+impl StaffingRole {
+    /// Every role, in the order the type sheet offers them.
+    pub const ALL: [StaffingRole; 3] = [StaffingRole::Binds, StaffingRole::NeedsFree, StaffingRole::Marker];
+
+    /// The lowercase English key the database stores. It must never change for a released role.
+    pub fn key(self) -> &'static str {
+        match self {
+            StaffingRole::Binds => "binds",
+            StaffingRole::NeedsFree => "free",
+            StaffingRole::Marker => "marker",
+        }
+    }
+
+    /// The role with this exact key (case-sensitive); the inverse of [`StaffingRole::key`].
+    pub fn from_key(key: &str) -> Option<StaffingRole> {
+        StaffingRole::ALL.into_iter().find(|role| role.key() == key)
+    }
+}
+
 /// A stored entry type: its name, the pattern its entries are drawn with, and whether its entries take a team member.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EntryType {
