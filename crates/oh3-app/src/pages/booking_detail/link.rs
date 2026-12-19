@@ -9,8 +9,8 @@ use jiff::civil::Date;
 use oh3_core::{Booking, CalendarEntry, EntryId, EntryLink, clip_to_day, local};
 use rust_i18n::t;
 
-use crate::calendar::block::main_text;
 use crate::pages::{PageContext, placed_action};
+use oh3_calendar::block::main_text;
 use oh3_ui::format;
 use oh3_ui::names::{name_of, studio_name};
 use oh3_ui::style::{HIGHLIGHT_INSET, MIN_TOUCH, keep_focus_in_view};

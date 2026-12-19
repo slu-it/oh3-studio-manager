@@ -15,6 +15,7 @@ path = "src/main.rs"
 [dependencies]
 oh3-core.workspace = true
 oh3-storage.workspace = true
+oh3-calendar.workspace = true
 oh3-ui.workspace = true
 eframe = { workspace = true, features = ["persistence"] }
 egui.workspace = true
@@ -26,6 +27,7 @@ tracing.workspace = true
 tracing-subscriber.workspace = true
 
 [dev-dependencies]
+oh3-calendar = { workspace = true, features = ["test-support"] }
 oh3-ui = { workspace = true, features = ["test-support"] }
 egui_kittest.workspace = true
 x11rb.workspace = true

@@ -14,7 +14,7 @@ use jiff::civil::Date;
 use oh3_core::{BookingId, BookingSummary};
 use rust_i18n::t;
 
-use crate::calendar::until_next_minute;
+use oh3_calendar::until_next_minute;
 use oh3_ui::directory::Directory;
 use oh3_ui::format;
 use oh3_ui::style::{

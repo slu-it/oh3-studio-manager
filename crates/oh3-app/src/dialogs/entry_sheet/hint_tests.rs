@@ -5,7 +5,7 @@ use rstest::rstest;
 
 use super::tests::*;
 use super::*;
-use crate::calendar::block::main_text;
+use oh3_calendar::block::main_text;
 use oh3_core::{BookingStatus, Customer};
 use oh3_ui::directory::Directory;
 use oh3_ui::test_support::{booked, booking, customer, customer_id};

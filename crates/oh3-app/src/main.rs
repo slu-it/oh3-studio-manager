@@ -2,7 +2,8 @@
 
 mod app;
 mod app_icon;
-mod calendar;
+#[cfg(test)]
+mod calendar_tests;
 mod dialogs;
 mod pages;
 mod sidebar;

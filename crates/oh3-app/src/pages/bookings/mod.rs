@@ -6,7 +6,7 @@ use oh3_core::{BookingSummary, Page, Studio};
 use rust_i18n::t;
 
 use super::{PageContext, table_page};
-use crate::calendar::until_next_minute;
+use oh3_calendar::until_next_minute;
 use oh3_ui::booking_status::{self, Payment, StatusSet};
 use oh3_ui::directory::Directory;
 use oh3_ui::format;

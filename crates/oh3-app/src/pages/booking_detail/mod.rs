@@ -13,7 +13,7 @@ use rust_i18n::t;
 use self::entries::Asked;
 use super::{BookingChange, PageContext, action};
 use crate::app::booking_entries::around_booking;
-use crate::calendar::{self, CalendarAction, CalendarData, CalendarOutput, Scope};
+use oh3_calendar::{self, CalendarAction, CalendarData, CalendarOutput, Scope};
 use oh3_ui::directory::Directory;
 use oh3_ui::names::name_of;
 use oh3_ui::style::{MIN_DAY_VIEW, MIN_TOUCH, button_width, destructive, keep_focus_in_view};
@@ -210,7 +210,7 @@ fn day_view(ui: &mut Ui, cx: &mut PageContext<'_>, booking: &Booking, height: f3
     state.set_date(booking.day);
     let shortcuts = !cx.dialogs.is_open();
     let shown = ui.scope_builder(UiBuilder::new().max_rect(rect), |ui| {
-        calendar::show(ui, state, Scope::Booking(booking.id), &data, cx.now, shortcuts)
+        oh3_calendar::show(ui, state, Scope::Booking(booking.id), &data, cx.now, shortcuts)
     });
     shown.inner
 }

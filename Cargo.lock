@@ -2647,6 +2647,7 @@ dependencies = [
  "egui-phosphor",
  "egui_kittest",
  "jiff",
+ "oh3-calendar",
  "oh3-core",
  "oh3-storage",
  "oh3-ui",
@@ -2660,6 +2661,21 @@ dependencies = [
  "tracing-subscriber",
  "uuid",
  "x11rb",
+]
+
+[[package]]
+name = "oh3-calendar"
+version = "1.0.0"
+dependencies = [
+ "egui",
+ "egui-phosphor",
+ "egui_kittest",
+ "jiff",
+ "oh3-core",
+ "oh3-ui",
+ "rstest",
+ "rust-i18n",
+ "uuid",
 ]
 
 [[package]]

@@ -23,8 +23,8 @@ use oh3_core::{
 use rust_i18n::t;
 
 use crate::app::calendar_wiring::Calendars;
-use crate::calendar::{self, CalendarData, CalendarOutput};
 use crate::dialogs::Dialogs;
+use oh3_calendar::{self, CalendarData, CalendarOutput};
 use oh3_ui::directory::Directory;
 use oh3_ui::settings::Settings;
 use oh3_ui::style::{MIN_TOUCH, button_width, keep_focus_in_view};
@@ -125,10 +125,10 @@ pub(crate) fn show(ui: &mut egui::Ui, cx: &mut PageContext<'_>) {
             if let Some(studio) = cx.studios.iter().find(|studio| studio.id == id) {
                 studio_detail::show(ui, studio, cx.dialogs);
                 let data = cx.calendar_data();
-                cx.calendar_output = Some(calendar::show(
+                cx.calendar_output = Some(oh3_calendar::show(
                     ui,
                     &mut cx.calendars.studio,
-                    calendar::Scope::Studio(id),
+                    oh3_calendar::Scope::Studio(id),
                     &data,
                     cx.now,
                     !cx.dialogs.is_open(),

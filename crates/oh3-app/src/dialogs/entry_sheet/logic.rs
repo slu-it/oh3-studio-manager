@@ -11,9 +11,9 @@ use oh3_core::{
 use rust_i18n::t;
 
 use super::Form;
-use crate::calendar::{block, busy_of};
 use crate::dialogs::Known;
 use crate::dialogs::sheet_frame::WarningLine;
+use oh3_calendar::{block, busy_of};
 use oh3_ui::directory::Directory;
 use oh3_ui::format;
 use oh3_ui::names::studio_name;

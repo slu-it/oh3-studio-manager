@@ -10,7 +10,7 @@ use oh3_core::{
 use oh3_storage::StorageError;
 
 use super::OH3App;
-use crate::calendar::{CalendarAction, CalendarOutput, Scope, State};
+use oh3_calendar::{CalendarAction, CalendarOutput, Scope, State};
 use oh3_ui::settings::{CalendarSettings, Settings};
 use oh3_ui::store::{Failure, StoreCommand, Watch};
 

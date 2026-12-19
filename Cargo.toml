@@ -16,6 +16,7 @@ repository = "https://github.com/slu-it/oh3-studio-manager"
 oh3-core = { path = "crates/oh3-core" }
 oh3-storage = { path = "crates/oh3-storage" }
 oh3-ui = { path = "crates/oh3-ui" }
+oh3-calendar = { path = "crates/oh3-calendar" }
 
 dirs = "7.0.0"
 eframe = "0.38.0"

@@ -1,0 +1,33 @@
+[package]
+name = "oh3-calendar"
+description = "OH3 Studio Manager calendar: toolbar, day, week and month views, entry blocks, dragging and staffing marks"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[features]
+# The test hooks (`State::mode`, …) and the calendar's view-test helpers (`test_support`). Higher crates turn it on in
+# their `[dev-dependencies]` only, so the release binary has none of it (ADR 0022).
+test-support = ["oh3-ui/test-support", "dep:egui_kittest", "dep:uuid"]
+
+[dependencies]
+oh3-core.workspace = true
+oh3-ui.workspace = true
+egui.workspace = true
+egui-phosphor.workspace = true
+jiff.workspace = true
+rust-i18n.workspace = true
+egui_kittest = { workspace = true, optional = true }
+uuid = { workspace = true, optional = true }
+
+[dev-dependencies]
+oh3-ui = { workspace = true, features = ["test-support"] }
+egui_kittest.workspace = true
+rstest.workspace = true
+uuid.workspace = true
+
+[lints]
+workspace = true
