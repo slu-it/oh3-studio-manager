@@ -124,7 +124,11 @@ the sheet, the blocks and chips, and the dragging below.
   entry across midnight is a block up to 24:00 in one column and one from 00:00 in the next, each named with its day's
   part; a zero-length part is drawn a minute long), side by side where they overlap (`lanes`), each the lane's share of
   the column inset 1 pt, corners 4 pt, filled in the studio's colour; text in black or white by APCA contrast (ADR 0021: white on red, blue, purple, pink and the light teal, black on the
-  others): the type's name (small, only for a known type), the main text, then "10:00–12:00" (small) if it fits whole.
+  others): the type's name (small, only for a known type), the main text, then "10:00–12:00" (small) if it fits whole,
+  then the notes (`block::notes`): the entry's, the booking's, the customer's (a deleted one's too), each small, wrapped to
+  the line's width and in the same colour, 3 pt (`NOTE_GAP`) below the line before; a note is drawn only whole, the first
+  that does not fit ends them (a shorter one after it is not drawn), none without the time; empty ones are left out. Month
+  chips and the accessible name do not have them.
   The main text (`block::main_text`) is the title, else the booking's title, else the name of the customer the entry is for
   (its own, or its booking's), a deleted one with the mark at its end as everywhere ("Anna Weber (gelöscht)"/"(deleted)"; a line
   too short for it cuts the mark first), else nothing; each line truncated, all clipped to the block. The type's pattern (ADR 0015, `type_patterns.rs`) is drawn in
