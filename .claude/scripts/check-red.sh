@@ -35,6 +35,18 @@
 # and neither counted nor missing.
 # Prints "missing: <file>:<line> <fn>" / "missing case: <file>:<line> <fn> (<k> of <n> cases red): case_<n>, …"
 # per gap.
+# The first line is "checkout=<root>": the checkout whose diff is checked (the script's own checkout, not the caller's
+# directory: run the copy in the worktree that holds the tests). When the diff has no new test, each valid red line's
+# fn (its last path segment; the fn before case_<n> or a #[values] run for rstest lines) must be a `fn <name>` in a
+# changed .rs file of the checkout (committed, uncommitted or untracked), as for a fix extending an old test; else the
+# red log belongs to another checkout: FAILED ("the red log has <n> lines but <root> has no new tests against
+# <base>, and no changed .rs file there has the fn of <k> of them (<fn>, ...)", "(empty)" for a line without a
+# name; then "no .rs change here: a bash-only package skips check-red; else run the copy …" when the checkout has
+# no .rs change at all). An old test strengthened only through a helper or a table in another file fails this rule
+# (its own file is unchanged): touch the test, or tell the main session. A package with Rust and bash tests and no
+# new Rust test keeps its bash lines in a separate red file, not in the one given to check-red.
+# A whitespace-only line counts as blank. A valid red line matching no new test is listed as
+# "unmatched red: <test path>" (information only: a test can be renamed after its red proof, or extended).
 # Last line: "check-red: OK (<n> new tests, all red)" or "check-red: FAILED (<m> missing)"
 # (with "<b> not written by prove-red" when only such lines are the trouble).
 # Exit codes: 0 OK, 1 FAILED, 3 usage error.
@@ -56,6 +68,7 @@ while [ $# -gt 0 ]; do
   esac
   shift
 done
+echo "checkout=$ROOT"
 if [ -z "$base" ] || [ -z "$red_file" ]; then echo "check-red: usage: check-red.sh <base> --red <file>"; exit 3; fi
 case "$red_file" in /*) ;; *) red_file="$start_dir/$red_file" ;; esac
 git rev-parse --verify -q "$base^{commit}" >/dev/null || { echo "check-red: unknown commit $base"; exit 3; }
@@ -253,7 +266,7 @@ valid=() valid_bin=()
 bad=0
 if [ -f "$red_file" ]; then
   while IFS= read -r line; do
-    [ -z "$line" ] && continue
+    [[ "$line" =~ ^[[:space:]]*$ ]] && continue
     IFS=$'\t' read -r f1 f2 _ f4 _ <<<"$line"
     case "$f2" in
       before-code | "broken "?*:[0-9]*) valid+=("$f1"); valid_bin+=("$f4") ;;
@@ -262,19 +275,61 @@ if [ -f "$red_file" ]; then
   done <"$red_file"
 fi
 
+# No new test in the diff but valid red lines: each line must be for a test fn that a changed .rs file of this checkout
+# (committed, uncommitted or untracked: $files) still has, as a fix that extends an existing test does. A line whose fn
+# no changed file has belongs to the tests of another checkout: the check ran in the wrong one. The fn of a line is
+# its last path segment; for an rstest case (<fn>::case_<n>…) the segment before the case, and for a #[values] run
+# (<fn>::<param>_<n>_…) the segment before the run as well.
+if [ "${#e_name[@]}" -eq 0 ] && [ "${#valid[@]}" -gt 0 ]; then
+  declare -A fns_now=()
+  if [ "${#files[@]}" -gt 0 ]; then
+    while read -r _ n; do fns_now[$n]=1; done < <(grep -ohE '(^|[^A-Za-z0-9_])fn[[:space:]]+[A-Za-z_][A-Za-z0-9_]*' -- "${files[@]}" | sed -E 's/.*fn[[:space:]]+/fn /')
+  fi
+  # has_fn <name>: a changed .rs file has `fn <name>` (an empty name, e.g. of a line "::", has none)
+  has_fn() { [ -n "$1" ] && [ -n "${fns_now[$1]+x}" ]; }
+  foreign=()
+  for r in "${!valid[@]}"; do
+    IFS=: read -r -a segs <<<"${valid[$r]//::/:}"
+    last="${segs[-1]}" shown="${segs[-1]}" ok=""
+    has_fn "$last" && ok=1
+    for s in "${!segs[@]}"; do
+      # an rstest case: the fn is the segment before the first case_<n>
+      if [ "$s" -gt 0 ] && [[ "${segs[$s]}" =~ ^case_[0-9]+ ]]; then
+        shown="${segs[$((s - 1))]}"
+        has_fn "$shown" && ok=1
+        break
+      fi
+    done
+    # a #[values] run of an rstest without cases
+    if [ -z "$ok" ] && [ "${#segs[@]}" -gt 1 ] && [[ "$last" =~ ^[A-Za-z_][A-Za-z0-9_]*_[0-9]+(_|$) ]] && has_fn "${segs[-2]}"; then ok=1; fi
+    [ -n "$ok" ] || foreign+=("${shown:-(empty)}")
+  done
+  if [ "${#foreign[@]}" -gt 0 ]; then
+    listed="$(printf '%s, ' "${foreign[@]:0:5}")"
+    listed="${listed%, }"
+    [ "${#foreign[@]}" -le 5 ] || listed="$listed, …"
+    advice="run the copy in the worktree that holds the tests"
+    [ "${#files[@]}" -gt 0 ] || advice="no .rs change here: a bash-only package skips check-red; else $advice"
+    echo "check-red: the red log has $((${#valid[@]} + bad)) lines but $ROOT has no new tests against $base, and no changed .rs file there has the fn of ${#foreign[@]} of them ($listed); $advice"
+    echo "check-red: FAILED (0 new tests, $((${#valid[@]} + bad)) red lines)"
+    exit 1
+  fi
+fi
+
 # lines by key prefix: "<p>" -> the lines whose first field is <p> or starts with "<p>::" (each line under every
 # prefix of its path), so a test looks only at the lines of its key instead of all of them
 declare -A by_prefix=()
 for r in "${!valid[@]}"; do
   p="${valid[$r]}"
   while :; do
-    by_prefix[$p]+=" $r"
+    [ -z "$p" ] || by_prefix[$p]+=" $r" # a line "::" has an empty prefix: no key is empty
     case "$p" in *::*) p="${p%::*}" ;; *) break ;; esac
   done
 done
 
 total=0
 missing=0
+used=()
 for i in "${!e_name[@]}"; do
   n="${e_name[$i]}" need="${e_need[$i]}" mp="${e_mod[$i]}"
   if [ "${e_os[$i]}" -eq 1 ]; then echo "not runnable here: ${e_file[$i]}:${e_line[$i]} $n (cfg target_os)"; continue; fi
@@ -289,6 +344,7 @@ for i in "${!e_name[@]}"; do
       bin_ok "${valid_bin[$r]}" "$i" || continue
       rest="${f1#"$key::case_"}"
       nr="${rest%%[!0-9]*}"
+      used[r]=1
       got_case[$((10#${nr:-0}))]=1 # as a number: case_01 once a fn has 10 cases or more; no case is 0
       continue
     elif [ "${e_values[$i]}" -eq 1 ]; then
@@ -300,6 +356,7 @@ for i in "${!e_name[@]}"; do
     fi
     # only a line of a binary the test runs in counts (a line without a binary id counts for nothing)
     bin_ok "${valid_bin[$r]}" "$i" || continue
+    used[r]=1
     found=$((found + 1))
   done
   lacking=""
@@ -315,6 +372,11 @@ for i in "${!e_name[@]}"; do
     fi
     missing=$((missing + need - found))
   fi
+done
+
+# information only: a test can be renamed after its red proof
+for r in "${!valid[@]}"; do
+  [ -n "${used[r]+x}" ] || echo "unmatched red: ${valid[$r]}"
 done
 
 if [ "$missing" -eq 0 ] && [ "$bad" -eq 0 ]; then echo "check-red: OK ($total new tests, all red)"; exit 0; fi

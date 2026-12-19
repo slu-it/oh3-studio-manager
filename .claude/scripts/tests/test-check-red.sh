@@ -127,6 +127,7 @@ expect_exit "new rstest with one of two cases red: exit 1" 1 check
 expect_out_has "new rstest: one of two" "many (1 of 2 cases red)"
 red_line "a::b::many::case_2_big"
 expect_exit "new rstest with both cases red: exit 0" 0 check
+expect_out_lacks "new rstest with both cases red: no case line is listed as unmatched" "unmatched red:"
 expect_last "new rstest: both red, counted as two tests" "check-red: OK (2 new tests, all red)"
 
 new_repo
@@ -542,6 +543,77 @@ expect_exit "a directory example's line with a single-file example's id does not
 expect_out "a directory example's line with another id: the test is missing" "missing: crates/oh3-core/examples/dx/sub.rs:2 sub_test"
 : >"$red"; red_bin "tests::single" "oh3-core::example/ex"; red_bin "rooted" "oh3-core::bin/dx"; red_bin "sub::sub_test" "oh3-core::example/dx"
 expect_exit "a bin id for an example's test does not count: exit 1" 1 check
+
+# --- the checked checkout is named, and a red log is not checked against a checkout without its tests
+new_repo; add_tests "$AB" "$NEW_ONE"; red_line "a::b::more::new_one"
+check >"$WORK/o1" 2>&1
+if [ "$(head -n 1 "$WORK/o1")" = "checkout=$(cd "$repo" && pwd)" ]; then pass "the first output line names the checkout"; else fail "the first output line names the checkout" "first line: $(head -n 1 "$WORK/o1")"; fi
+
+new_repo; add_tests "$AB" "$NEW_ONE"; red_line "a::b::more::new_one"; red_line "a::b::more::renamed_since"
+expect_exit "a red line matching no new test: exit 0" 0 check
+expect_out "a red line matching no new test is listed" "unmatched red: a::b::more::renamed_since"
+expect_out_lacks "a red line matching a new test is not listed" "unmatched red: a::b::more::new_one"
+expect_last "a red line matching no new test: last line" "check-red: OK (1 new tests, all red)"
+
+# a worktree holds the new test and its red log; the check run from the main checkout sees no new test
+new_repo
+git -C "$repo" worktree add -q -b feat "$WORK/wt" "$base"
+printf '%s\n' "$NEW_ONE" >>"$WORK/wt/$AB"
+git -C "$WORK/wt" add -A; git -C "$WORK/wt" commit -q -m "add a test"
+red_line "a::b::more::new_one"; red_line "a::b::more::second"
+expect_exit "red lines but no new test in the checkout (the main one): exit 1" 1 check
+expect_out_has "wrong checkout: the message names the red line count, the checkout, the base" "the red log has 2 lines but $(cd "$repo" && pwd) has no new tests against $base"
+expect_out_has "wrong checkout: the message points at the worktree's copy" "run the copy in the worktree that holds the tests"
+expect_last "wrong checkout: last line" "check-red: FAILED (0 new tests, 2 red lines)"
+expect_out_has "wrong checkout without any .rs change: the message names the bash-only case" "no .rs change here: a bash-only package skips check-red; else run the copy in the worktree that holds the tests"
+expect_exit "the same red log checked by the worktree's copy: exit 0" 0 bash "$WORK/wt/.claude/scripts/check-red.sh" "$base" --red "$red"
+# the main checkout has an unrelated uncommitted .rs change: still no fn of the red lines there
+sed -i 's|^pub fn prod() {}|pub fn prod() { let _y = 2; }|' "$repo/$AB"
+expect_exit "red lines but no new test, an unrelated uncommitted .rs change in the main checkout: exit 1" 1 check
+expect_out_has "unrelated .rs change: the message names the lines whose fn no changed .rs file has" "has no new tests against $base, and no changed .rs file there has the fn of 2 of them (new_one, second)"
+expect_last "unrelated .rs change: last line" "check-red: FAILED (0 new tests, 2 red lines)"
+expect_out_lacks "unrelated .rs change: no bash-only advice (the checkout has a .rs change)" "no .rs change here"
+
+# a fix extends an existing test: no new test fn, one red line for the old one; the checkout has the .rs change
+new_repo
+printf '%s\n' '    // extended' >>"$repo/$W"
+sed -i 's|^    fn works() {}|    fn works() { let _x = 1; }|' "$repo/$W"
+red_line "w::tests::works"
+expect_exit "an existing test extended, its red line, no new test: OK, listed as unmatched: exit 0" 0 check
+expect_out "an existing test extended: its line is listed as unmatched" "unmatched red: w::tests::works"
+expect_last "an existing test extended: last line" "check-red: OK (0 new tests, all red)"
+# the same, plus a line of another checkout's test: each line needs its fn in a changed .rs file
+red_line "a::b::more::elsewhere"
+expect_exit "an existing test extended plus a line whose fn no changed .rs file has: exit 1" 1 check
+expect_out_has "extended plus a foreign line: the message names only the foreign line" "no changed .rs file there has the fn of 1 of them (elsewhere)"
+# a red line whose test path has no name in it ("::"; a leading tab is dropped by read, so the path is never empty), no
+# new test: another checkout's line, named "(empty)"
+new_repo
+printf '%s\n' '    // extended' >>"$repo/$W"
+printf '::\tbefore-code\tx\toh3-core\n' >"$red"
+expect_exit "a red line with an empty fn name, no new test: exit 1" 1 check
+expect_out_has "a red line with an empty fn name: named (empty)" "no changed .rs file there has the fn of 1 of them ((empty))"
+expect_out_lacks "a red line with an empty fn name: no shell error" "bad array subscript"
+# a "::" red line beside a new test and its line: listed as unmatched, no shell error
+new_repo; add_tests "$AB" "$NEW_ONE"; red_line "a::b::more::new_one"; printf '::\tbefore-code\tx\toh3-core\n' >>"$red"
+check >"$WORK/out" 2>&1
+expect_out_lacks "a red line with an empty fn name beside a new test: no shell error" "bad array subscript"
+# an existing rstest extended (no new case): its case lines name the fn before case_<n>, a run under #[values] too
+new_repo
+sed -i 's|^    fn old_cases(#\[case\] n: u32) {}|    fn old_cases(#[case] n: u32) { let _z = n; }|' "$repo/$AB"
+red_line "a::b::tests::old_cases::case_2"; red_line "a::b::tests::old_cases::case_1_named::v_1_1"
+expect_exit "an existing rstest extended, case lines, no new test: exit 0" 0 check
+# an existing #[values] rstest extended: its run line names the fn before the run
+new_repo
+printf '\n#[rstest]\nfn vals(#[values(1, 2)] v: u32) {}\n' >>"$repo/$W"
+git -C "$repo" commit -q -am "values rstest"; base="$(git -C "$repo" rev-parse HEAD)"
+sed -i 's|^fn vals(#\[values(1, 2)\] v: u32) {}|fn vals(#[values(1, 2)] v: u32) { let _z = v; }|' "$repo/$W"
+red_line "w::vals::v_1_1"
+expect_exit "an existing values rstest extended, a run line, no new test: exit 0" 0 check
+
+new_repo; printf '\n\n   \n' >"$red"
+expect_exit "a red log of blank lines only counts as empty: exit 0" 0 check
+expect_last "a red log of blank lines only: last line" "check-red: OK (0 new tests, all red)"
 
 # --- paths and options
 new_repo
