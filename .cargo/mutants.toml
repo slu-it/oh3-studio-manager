@@ -12,6 +12,8 @@ exclude_globs = [
 exclude_re = [
   " Store::fake( |$)",
   " FakeWorker::",
+  " Backups::fake( |$)",
+  " FakeBackupThread::",
   " Directory::(of_customers|replace_customers|replace_bookings|of)( |$)",
   " StatusSet::of( |$)",
   " RowCache::computed( |$)",

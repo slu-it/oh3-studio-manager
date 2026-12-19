@@ -28,6 +28,7 @@ impl Schedule {
     }
 
     /// When the next interval backup is due; `None` while the interval is Off.
+    #[cfg(test)]
     pub(super) fn due(&self) -> Option<Timestamp> {
         self.due
     }
