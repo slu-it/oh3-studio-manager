@@ -67,6 +67,13 @@ impl BackupTabState {
         Self::new(data_dir, crate::pickers::real_picker(), crate::reveal::real_runner())
     }
 
+    /// A tab whose dialog never answers and whose file manager does nothing, on no data folder: for app tests that do not
+    /// look at the Backup tab.
+    #[cfg(test)]
+    pub(crate) fn inert() -> Self {
+        Self::new(PathBuf::new(), Arc::new(|_| None), Arc::new(|_| {}))
+    }
+
     /// The tab with `picker` for the dialog and `runner` for the file manager: tests pass fakes.
     pub(crate) fn new(data_dir: PathBuf, picker: Picker, runner: Runner) -> Self {
         Self {

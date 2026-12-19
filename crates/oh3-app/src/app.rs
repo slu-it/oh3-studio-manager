@@ -89,7 +89,7 @@ pub(crate) struct OH3App {
     backup_status: BackupStatus,
     /// The backup folder and interval as the user last picked them.
     backup_settings: BackupSettings,
-    /// What the Backup tab keeps: the folder dialog, the file manager and what it said last.
+    /// What the Backup tab keeps (dialog, file manager, last notice).
     backup_tab: BackupTabState,
     /// What a view test makes a page do: called with the page's context after the page is drawn.
     #[cfg(test)]
@@ -119,7 +119,6 @@ impl OH3App {
     ) -> Self {
         let (state, backups, data_dir) = match startup {
             Startup::Ready(db) => {
-                // The backup thread opens the same file by its folder.
                 let data_dir = db
                     .path()
                     .parent()
@@ -130,11 +129,10 @@ impl OH3App {
                     data_dir,
                 )
             }
-            Startup::Failed(err) => (State::Failed(err), None, std::path::PathBuf::new()),
+            Startup::Failed(err) => (State::Failed(err), None, Default::default()),
         };
-        let mut app = Self::with_state(state, backups, settings, backup_settings, os_language);
-        app.backup_tab = BackupTabState::real(data_dir);
-        app
+        let backup = (backups, BackupTabState::real(data_dir));
+        Self::with_state(state, backup, settings, backup_settings, os_language)
     }
 
     /// A ready app on `store`, without opening a database: view tests pass [`Store::fake`].
@@ -142,7 +140,7 @@ impl OH3App {
     pub(crate) fn with_store(store: Store) -> Self {
         Self::with_state(
             State::Ready(store),
-            None,
+            (None, BackupTabState::inert()),
             Settings::default(),
             BackupSettings::default(),
             Language::German,
@@ -172,7 +170,7 @@ impl OH3App {
 
     fn with_state(
         state: State,
-        backups: Option<Backups>,
+        (backups, backup_tab): (Option<Backups>, BackupTabState),
         settings: Settings,
         backup_settings: BackupSettings,
         os_language: Language,
@@ -207,7 +205,7 @@ impl OH3App {
             backups,
             backup_status: BackupStatus::default(),
             backup_settings,
-            backup_tab: BackupTabState::real(std::path::PathBuf::new()),
+            backup_tab,
             #[cfg(test)]
             page_hook: None,
         }
