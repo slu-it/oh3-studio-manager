@@ -23,8 +23,9 @@
 # field is the key (plain test), starts with "<key>::case_<n>" (case), or is the key or a run "<key>::<p>_<n>_…" of
 # it (#[values]/fixtures-only rstest; a test in a module named like the fn is none), and its binary id (4th field)
 # is one the test runs in: package = the crate's [package] name (crates/<c>/Cargo.toml, else <c>), binary = <stem>
-# for crates/<c>/tests/<stem>.rs, the lib or a bin target (<pkg>, <pkg>::bin/<name>) for src/ (a crate with both
-# lib.rs and main.rs is not told apart; none has both). A line without a binary id counts for nothing.
+# for crates/<c>/tests/<stem>.rs, "example/<name>" for crates/<c>/examples/<name>.rs and <name>/…, the lib or a bin
+# target (<pkg>, <pkg>::bin/<name>) for src/ (a crate with both lib.rs and main.rs is not told apart; none has both).
+# A line without a binary id counts for nothing.
 # Red line form (prove-red.sh): "<test path>\t<before-code | broken <path>:<line>>\t<panic message>\t<binary id>".
 # Only lines whose second field is "before-code" or "broken <path>:<line>" count; other non-blank lines are reported
 # as "not written by prove-red: <line>" and fail the check. A missing red file counts as empty; a relative --red path
@@ -119,7 +120,8 @@ tests_of() {
   '
 }
 
-# module path of a file: crates/c/src/a/b.rs -> a::b; a/mod.rs -> a; lib.rs/main.rs -> ""; crates/c/tests/x.rs -> "".
+# module path of a file: crates/c/src/a/b.rs -> a::b; a/mod.rs -> a; lib.rs/main.rs -> ""; crates/c/tests/x.rs -> "";
+# crates/c/examples/x.rs and examples/x/main.rs -> ""; examples/x/a/b.rs -> a::b (relative to the example's root).
 # Decided by the path after crates/<c>/ (in a case pattern * also matches "/": src/x/tests/a.rs is a module).
 mod_path() {
   local p="$1" rel decl
@@ -134,6 +136,11 @@ mod_path() {
   esac
   case "$p" in
     */src/*) rel="${p#*/src/}" ;;
+    */examples/*)
+      # an example's root (<name>.rs, <name>/main.rs) has no module path; other files are modules of it
+      rel="${p#*/examples/}"
+      case "$rel" in */*) rel="${rel#*/}" ;; *) rel="main" ;; esac
+      ;;
     *) rel="$p" ;;
   esac
   rel="${rel%.rs}"
@@ -175,6 +182,7 @@ bin_ok() {
   rest="${e_file[$i]#crates/*/}"
   case "$rest" in
     tests/*) rest="${rest#tests/}"; [ "$part" = "${rest%.rs}" ] ;;
+    examples/*) rest="${rest#examples/}"; rest="${rest%%/*}"; [ "$part" = "example/${rest%.rs}" ] ;;
     *) [ -z "$part" ] || [ "${part#bin/}" != "$part" ] ;;
   esac
 }

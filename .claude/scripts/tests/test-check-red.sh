@@ -523,6 +523,26 @@ printf '\n#[test]\nfn old_one() {}\n' >>"$repo/$W"
 expect_exit "a test moved between two existing files counts as new: exit 1" 1 check
 expect_out_has "moved between existing files: new at its destination" "$W:"
 
+# --- examples: crates/<c>/examples/<name>.rs or <name>/…; the root (<name>.rs, <name>/main.rs) has no module path
+new_repo
+mkdir -p "$repo/crates/oh3-core/examples/dx"
+printf '#[cfg(test)]\nmod tests {\n    #[test]\n    fn single() {}\n}\n' >"$repo/crates/oh3-core/examples/ex.rs"
+printf '#[test]\nfn rooted() {}\n' >"$repo/crates/oh3-core/examples/dx/main.rs"
+printf '#[test]\nfn sub_test() {}\n' >"$repo/crates/oh3-core/examples/dx/sub.rs"
+red_bin "tests::single" "oh3-core::example/ex"; red_bin "rooted" "oh3-core::example/dx"; red_bin "sub::sub_test" "oh3-core::example/dx"
+expect_exit "examples with lines by module path and example id: exit 0" 0 check
+expect_last "examples with lines: all red" "check-red: OK (3 new tests, all red)"
+: >"$red"; red_bin "tests::single" "oh3-core::example/other"; red_bin "rooted" "oh3-core::example/dx"; red_bin "sub::sub_test" "oh3-core::example/dx"
+expect_exit "an example's line with another example's id does not count: exit 1" 1 check
+expect_out "an example's line with another example's id: the test is missing" "missing: crates/oh3-core/examples/ex.rs:4 single"
+: >"$red"; red_bin "tests::single" "oh3-core"; red_bin "rooted" "oh3-core::example/dx"; red_bin "sub::sub_test" "oh3-core::example/dx"
+expect_exit "an example's line with the bare package id does not count: exit 1" 1 check
+: >"$red"; red_bin "tests::single" "oh3-core::example/ex"; red_bin "rooted" "oh3-core::example/dx"; red_bin "sub::sub_test" "oh3-core::example/ex"
+expect_exit "a directory example's line with a single-file example's id does not count: exit 1" 1 check
+expect_out "a directory example's line with another id: the test is missing" "missing: crates/oh3-core/examples/dx/sub.rs:2 sub_test"
+: >"$red"; red_bin "tests::single" "oh3-core::example/ex"; red_bin "rooted" "oh3-core::bin/dx"; red_bin "sub::sub_test" "oh3-core::example/dx"
+expect_exit "a bin id for an example's test does not count: exit 1" 1 check
+
 # --- paths and options
 new_repo
 printf '#[test]\nfn umlaut() {}\n' >"$repo/crates/oh3-core/src/über.rs"
