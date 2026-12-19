@@ -118,7 +118,14 @@ A spike (2026-12-19, rust-i18n 4.2.4, egui 0.38, resolver 3) measured:
 ## Consequences
 
 - An edit in a calendar, sheet or page file no longer rebuilds or retests the kit; a mutant in the kit runs the kit's
-  tests first. The timings of the Context are measured again after the round (P4) and added here.
+  tests first. Measured after the round with the spike's commands (same edits, same 15 mutants, `-j 1`):
+  - `verify.sh --changed` after a one-line edit: in `oh3-sheets` 15.5 s instead of about 21 s (1733 tests run), in
+    `oh3-calendar` 19 s (2524 tests), in `oh3-ui` unchanged at 21-22.5 s: the kit's dependents are every UI crate,
+    so its 3279 tests all run.
+  - Per mutant (pass 1, mutants 2-5 of each file): the build fell from 2.9-3.3 s to 1.0-1.2 s in all three crates;
+    the tests fell from 7.8 s to 0.7 s for a widget (two mutants only a late oh3-app test caught are now caught by
+    oh3-ui's own tests in 0.9 s), from 1.5 to 1.2 s for the calendar and from 1.6 to 0.9 s for the sheets. The
+    outcomes were the same (14 caught, 1 unviable).
 - The kit's public surface is wide (about 120 paths used by the crates above, plus the test hooks), because the
   crates above use the widgets' fields directly.
 - `Directory`'s setters (`set_customers`, `set_bookings`, `set_booking`, `set_status`, `set_paid`) and the
