@@ -198,10 +198,29 @@ fn check(staging: &Path) -> Result<(), StorageError> {
 pub(crate) fn quick_check(path: &Path) -> Result<(), String> {
     let conn =
         Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY).map_err(|error| error.to_string())?;
-    let report: Vec<String> = conn
-        .prepare("PRAGMA quick_check")
-        .and_then(|mut statement| statement.query_map([], |row| row.get(0))?.collect())
-        .map_err(|error| error.to_string())?;
+    quick_check_on(&conn)
+}
+
+/// `quick_check` on `conn`: `Ok` when it reports exactly `ok`, else its report. On a damaged file it may report rows
+/// and then fail (measured: a page with an invalid type gives one row, then `SQLITE_CORRUPT`); the error then ends the
+/// report.
+pub(crate) fn quick_check_on(conn: &Connection) -> Result<(), String> {
+    let mut statement = conn.prepare("PRAGMA quick_check").map_err(|error| error.to_string())?;
+    let mut rows = statement.query([]).map_err(|error| error.to_string())?;
+    let mut report = Vec::new();
+    loop {
+        match rows
+            .next()
+            .and_then(|row| row.map(|row| row.get::<_, String>(0)).transpose())
+        {
+            Ok(Some(line)) => report.push(line),
+            Ok(None) => break,
+            Err(error) => {
+                report.push(error.to_string());
+                break;
+            }
+        }
+    }
     if report == ["ok"] {
         Ok(())
     } else {
