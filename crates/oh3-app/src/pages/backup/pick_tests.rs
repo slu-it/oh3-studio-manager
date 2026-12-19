@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use super::tests::{TabHarness, answering, has, is_disabled, recording, reveal_name, settle, tab_with};
 use super::*;
@@ -269,4 +269,34 @@ fn the_folder_not_found_line_goes_when_a_later_show_in_finder_works() {
     settle(&mut harness, |harness| !has(harness, &text));
 
     assert_eq!(*seen.lock().unwrap(), [gone]);
+}
+
+#[test]
+fn the_frame_that_takes_the_dialogs_answer_already_shows_the_new_path() {
+    let other = tempfile::tempdir().unwrap();
+    let mut harness = german(picked_folder("/x/y"), answering(Some(other.path().to_owned())));
+    harness.get_by_role_and_label(Role::Button, CHOOSE).click();
+    harness.step();
+
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while harness.state().tab.picker.is_pending() {
+        assert!(Instant::now() < deadline, "no answer in 5 s");
+        std::thread::sleep(Duration::from_millis(1));
+        harness.step();
+    }
+
+    // One frame took the answer: the path is the new one in that very frame, not in the next.
+    harness.get_by_label(&other.path().display().to_string());
+}
+
+#[test]
+fn a_folder_not_found_answer_about_another_folder_than_the_current_one_is_not_shown() {
+    let gone = tempfile::tempdir().unwrap().path().join("gone");
+    let mut harness = german(picked_folder("/x/y"), answering(None));
+    let ctx = harness.ctx.clone();
+    harness.state_mut().tab.reveal = crate::reveal::reveal(gone.clone(), false, recording().0, &ctx);
+
+    settle(&mut harness, |harness| harness.state().tab.reveal.is_none());
+
+    assert!(!has(&harness, &format!("Ordner nicht gefunden: {}", gone.display())));
 }

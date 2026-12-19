@@ -116,13 +116,15 @@ fn rows(ui: &mut egui::Ui, view: BackupView<'_>) -> BackupChanges {
     let mut new = settings.clone();
     take_answers(tab, &mut new);
 
+    // What is drawn is the settings as this frame changed them, so that an answer shows at once.
+    let current = new.clone();
     let default_folder = tab.default_folder();
-    let path = match &settings.folder {
+    let path = match &current.folder {
         None => t!("backup.default_folder", path = default_folder.display().to_string()).into_owned(),
         Some(folder) => folder.display().to_string(),
     };
     super::configuration::row(ui, &t!("backup.folder"), |ui| ui.add(Label::new(path).wrap()));
-    folder_buttons(ui, settings, &mut new, tab, &default_folder);
+    folder_buttons(ui, &current, &mut new, tab, &default_folder);
     if new.folder != settings.folder {
         // A line about the old folder does not belong to the new one.
         tab.notice = None;
@@ -181,7 +183,10 @@ fn take_answers(tab: &mut BackupTabState, new: &mut BackupSettings) {
     let answer = tab.reveal.as_ref().map(Receiver::try_recv);
     match answer {
         Some(Ok(Revealed::NotFound(folder))) => {
-            tab.notice = Some(Notice::NotFound(folder));
+            // An answer about a folder that is no longer the current one is stale.
+            if new.folder.as_ref() == Some(&folder) {
+                tab.notice = Some(Notice::NotFound(folder));
+            }
             tab.reveal = None;
         }
         Some(Ok(Revealed::Shown)) => {
