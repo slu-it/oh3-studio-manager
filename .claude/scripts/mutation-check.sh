@@ -98,6 +98,23 @@ listed() {
 summarize() {
   local run="$1" out="$1/mutants.out" status
   status="$(cat "$run/exit" 2>/dev/null || echo 2)"
+  if [ -f "$run/precheck.failed" ]; then
+    echo "run=$run"
+    [ -f "$run/seconds" ] && echo "minutes=$(( ($(cat "$run/seconds") + 30) / 60 ))"
+    [ -f "$run/linker" ] && echo "linker=$(cat "$run/linker")"
+    if [ "$(cat "$run/precheck.failed")" = build ]; then
+      grep -E -A6 '^error' "$run/precheck-build.log" | head -40
+      echo "mutation-check: INCOMPLETE (the unmutated tree does not build)"
+      exit 2
+    fi
+    if grep -qE '^ *(FAIL|SIGSEGV|SIGABRT|TIMEOUT) \[' "$run/precheck.log"; then
+      grep -E '^ *(FAIL|SIGSEGV|SIGABRT|TIMEOUT) \[' "$run/precheck.log" | sed -E 's/^ +//' | sort -u | head -20
+    else
+      tail -20 "$run/precheck.log"
+    fi
+    echo "mutation-check: INCOMPLETE (the unmutated tree fails its tests)"
+    exit 2
+  fi
   if [ ! -d "$out" ]; then
     tail -20 "$run/log"
     echo "mutation-check: INCOMPLETE (no results; log: $run/log)"
@@ -126,9 +143,10 @@ summarize() {
   echo "caught=${caught:-0} missed=${missed:-0} timeout=${timeout:-0} unviable=${unviable:-0}" \
     "accepted=${#accepted_hits[@]} gaps=${#gap_hits[@]}"
   [ -f "$run/seconds" ] && echo "minutes=$(( ($(cat "$run/seconds") + 30) / 60 ))"
+  [ -f "$run/precheck" ] && cat "$run/precheck"
   [ -f "$run/linker" ] && echo "linker=$(cat "$run/linker")"
-  if grep -qE 'baseline.*fail|FAILED in an unmutated tree' "$run/log"; then
-    grep -E -A5 'FAILED in an unmutated tree|baseline' "$run/log" | head -20
+  if grep -q 'failed in an unmutated tree' "$run/log"; then
+    grep -A5 'failed in an unmutated tree' "$run/log" | head -20
     echo "mutation-check: INCOMPLETE (the unmutated tree fails its tests)"
     exit 2
   fi
@@ -243,11 +261,9 @@ copies="$copies_root/$(basename "$run")"
 mkdir -p "$run"
 ln -sfn "$run" "$RUNS/latest"
 
-# --test-workspace: a mutant in one crate is also tested by the crates depending on it.
-# --minimum-test-timeout: longer than the window test's own 30 s deadline, so a missing window is a failure, not a
-# timeout.
-args=(mutants --test-tool nextest --test-workspace=true --minimum-test-timeout 60 --jobs "$jobs" --output "$run"
-  --no-shuffle)
+# Shared by the passes (see the header): tool, jobs, order. Each pass adds its own --output, --test-workspace and the
+# --baseline skip --timeout the pre-check measured.
+args=(--test-tool nextest --jobs "$jobs" --no-shuffle)
 for f in "${files[@]}"; do args+=(--file "$f"); done
 if [ "${#packages[@]}" -gt 0 ]; then
   for p in "${packages[@]}"; do args+=(--package "$p"); done
@@ -291,13 +307,41 @@ if [ "$ui" -eq 1 ]; then
   echo "ui=:$display"
 fi
 
+# The pre-check: the workspace's tests in this checkout, before any mutant (replaces cargo-mutants' baseline, which
+# only runs the mutated package's tests). Sets precheck_seconds; on a failure writes precheck.failed and returns 1.
+precheck() {
+  local test_args=(nextest run --workspace --no-fail-fast --status-level fail --final-status-level fail)
+  [ "$ui" -eq 1 ] && test_args+=(--run-ignored all)
+  if ! cargo nextest run --workspace --no-run >"$run/precheck-build.log" 2>&1; then
+    echo build >"$run/precheck.failed"
+    return 1
+  fi
+  local t0 status
+  t0=$(date +%s)
+  env "${ui_env[@]}" cargo "${test_args[@]}" >"$run/precheck.log" 2>&1
+  status=$?
+  precheck_seconds=$(( $(date +%s) - t0 ))
+  if [ "$status" -ne 0 ]; then
+    echo tests >"$run/precheck.failed"
+    return 1
+  fi
+}
+
 runner() {
-  local start status
+  local start status timeout
   start=$(date +%s)
   mkdir -p "$copies"
-  env -u CARGO_TARGET_DIR "${ui_env[@]}" "${link_env[@]}" CARGO_PROFILE_DEV_DEBUG=0 \
-    TMPDIR="$copies" cargo "${args[@]}" >"$run/log" 2>&1
-  status=$?
+  if precheck; then
+    timeout=$(( precheck_seconds * 3 ))
+    [ "$timeout" -ge 60 ] || timeout=60
+    echo "precheck=${precheck_seconds}s timeout=${timeout}s" >"$run/precheck"
+    env -u CARGO_TARGET_DIR "${ui_env[@]}" "${link_env[@]}" CARGO_PROFILE_DEV_DEBUG=0 \
+      TMPDIR="$copies" cargo mutants --test-workspace=true --baseline skip --timeout "$timeout" --output "$run" \
+      "${args[@]}" >"$run/log" 2>&1
+    status=$?
+  else
+    status=2
+  fi
   echo $(( $(date +%s) - start )) > "$run/seconds"
   echo "$status" > "$run/exit.tmp" && mv "$run/exit.tmp" "$run/exit"
 }
