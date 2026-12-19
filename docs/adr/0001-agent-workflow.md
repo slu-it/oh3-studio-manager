@@ -21,13 +21,15 @@ reading all docs or none, unbounded polling shells, forgotten workarounds in rea
 - Anything an agent can forget is done by a script or hook in `.claude/scripts/`.
 - Tests are written red before green, on the lowest level that can show the behaviour; a mutation run over the diff
   checks the tests at the end of each package. The runs are bounded: one over the diff, reruns only over the files
-  concerned, window tests once after the review; what no test reaches is a known gap in `.claude/mutants/gaps.tsv`
-  (amended 2026-12-13, see `docs/process-lessons.md`).
-- Amended 2026-12-19 (retrospective of the first six days): the red log is written only by `prove-red.sh` and checked
-  by `check-red.sh` against the diff's new tests, not by hand; a mutation run first runs every workspace test itself
-  (cargo-mutants' own baseline tests only the mutated crate), tests each mutant with its own crate first and the
-  uncaught ones with every test, and reruns with `--rerun` (`--iterate`) instead of file lists; the workflow scripts
-  have bash tests (`.claude/scripts/tests/`, run by `full-build.sh`); merging, clean-up and brief headers are scripted.
+  concerned (superseded 2026-12-19: `--rerun`), window tests once after the review; what no test reaches is a known
+  gap in `.claude/mutants/gaps.tsv` (amended 2026-12-13, see `docs/process-lessons.md`).
+- Amended 2026-12-19 (retrospective of the first six days): for Rust tests the red log is written only by
+  `prove-red.sh` and checked by `check-red.sh` against the diff's new tests, not by hand (a package with only bash
+  script tests keeps a hand-written red log, which the main session checks with `comm` against the case names its
+  tests print); a mutation run first runs every workspace test itself (cargo-mutants' own baseline tests only the
+  mutated crate), tests each mutant with its own crate first and the uncaught ones with every test, and reruns with
+  `--rerun` (`--iterate`) instead of file lists; the workflow scripts have bash tests (`.claude/scripts/tests/`, run
+  by `full-build.sh`); merging, clean-up and brief headers are scripted.
   Opus implementers only for storage/schema, concurrency, a new ADR's core rule, timing widgets and a package that
   failed review twice: on UI packages Opus passed its first review no more often than Sonnet (31 % vs 27 %) at about
   five times the cost.

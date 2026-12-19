@@ -30,7 +30,10 @@ and the worktree's `verify.sh`/`tests/run.sh`; `test-cleanup-agent.sh` starts re
 named `cargo`, `Xvfb`, … that block on a fifo, on displays 193-195 so no real agent's display is touched) and stops
 them in `on_exit`; `test-new-brief.sh` checks the written brief and the printed prompt header. A guard (a refusal, an
 abort) is shown red by breaking the line that decides it, not only by a missing script. Never run script tests inside a
-`git rebase -x`: git exports `GIT_DIR` there.
+`git rebase -x`: git exports `GIT_DIR` there. Every script that runs git unsets the git location variables itself
+(`lib/common.sh`, `check-docs-index.sh`); `test-git-env.sh` runs each with `GIT_DIR` pointing to another repository.
+`test-modes.sh` checks that the scripts and the script tests are 100755 in the index. `merge-package.sh` keeps every
+step's output in its log, checks the formatting of the branch (`verify.sh --changed --no-fmt`) and never applies it.
 
 ## Red first
 
@@ -39,15 +42,26 @@ filter through `verify.sh --no-lint` and appends one line per test that fails on
 `todo!()` panics, an empty filter and tests that stay green are not red), in the form
 `<test path>\t<before-code | broken <path>:<line>>\t<panic message>\t<binary id>` (the binary id as nextest prints
 it: `oh3-core`, `oh3-app::bin/oh3-studio-manager`, `oh3-app::window_smoke`). For a test written after its code,
-`--break <path>:<line> [--with '<text>']` breaks the line it covers for the run and restores the file. The red log
-is written only by this script; `.claude/scripts/check-red.sh <base> --red <file>` lists every new test (and rstest
-case) of the diff without a line in it and ends `check-red: OK (…)` when none is missing. A line counts only for the
-test of its full path (the module path from the file, `#[path]` and inline modules, then the function) and only with
-the binary id of a binary that test runs in; a line without a binary id counts for nothing. An rstest needs one red
-line per `#[case]` (its runs under `#[values]` count once per case); a case added to an old rstest needs the line of
-its position (`case_<n>`); a `#[values]`-only rstest one line per function.
+`--break <path>:<line> [--with '<text>']` breaks the line it covers for the run and restores the file. For Rust tests
+the red log is written only by this script (a package with only bash script tests keeps a hand-written red log, which
+the main session checks with `comm` against the case names its tests print);
+`.claude/scripts/check-red.sh <base> --red <file>` lists every new test (and rstest case) of the diff without a line
+in it and ends `check-red: OK (…)` when none is missing. A line counts only for the test of its full path (the module
+path from the file, `#[path]` and inline modules, then the function) and only with the binary id of a binary that
+test runs in; a line without a binary id counts for nothing. An rstest needs one red line per `#[case]` (its runs
+under `#[values]` count once per case); a case added to an old rstest needs the line of its position (`case_<n>`); a
+`#[values]`-only rstest one line per function.
 A test under `#[cfg(target_os = …)]` for another OS cannot run here: `check-red.sh` lists it as `not runnable here:`
 for the report instead of asking for a line.
+`check-red.sh` checks its own checkout and says so on its first line, `checkout=<root>`: run the copy in the worktree
+that holds the tests. When the diff has no new tests, each red line's function (the last path segment, or the
+function before `case_<n>` or a `#[values]` run) must be a `fn` in a changed `.rs` file of that checkout (committed,
+uncommitted or untracked), as for a fix that extends an old test; a line whose function no changed file has fails
+the check as a red log of another checkout. An old test strengthened only through a helper or a table in another
+file fails it too (its own file is unchanged): touch the test, or tell the main session. A package with Rust and bash
+tests and no new Rust test keeps its bash lines in a separate red file, not in the one given to `check-red.sh`; a
+package with only bash tests skips `check-red.sh`. A red line matching no new test is listed as
+`unmatched red: <test path>` for information (a test renamed after its red proof, or an old test extended).
 
 ## Mutation runs
 
@@ -96,9 +110,10 @@ Tests pass in the Linux aarch64 sandbox but run in CI on Linux x86_64 and macOS 
 See `.claude/scripts/run-app.sh` (header): throwaway `HOME`/XDG dirs, own Xvfb display, screenshots with
 `import -window root`.
 
-`run-app.sh --seed <scenario>` plants data before the app starts: it runs the example `crates/oh3-storage/examples/seed/` (`main.rs` and a file per scenario)
-(only the public storage API, values built through the core's checks; every entry is placed relative to today's Berlin
-date, or `--today YYYY-MM-DD` when run by hand; a data folder that already has a studio is refused). The scenarios:
+`run-app.sh --seed <scenario>` plants data before the app starts: it runs the example
+`crates/oh3-storage/examples/seed/` (`main.rs` and a file per scenario), which uses only the public storage API and
+values built through the core's checks. Every entry is placed relative to today's Berlin date, or `--today YYYY-MM-DD`
+when run by hand, and a data folder that already has a studio is refused. The scenarios:
 
 - `everyday`: 4 studios, 5 customers, 5 bookings (two studios in one, two of one customer, two unpaid and past, one
   paid, one requested) and entries on every day from 2 days before to 4 after today.
@@ -112,6 +127,7 @@ The seed is test tooling: cargo-mutants does not mutate example targets, so its 
 
 `run-app.sh --close PID` closes the window like a window manager's close button (`WM_DELETE_WINDOW`, python3-xlib) and
 waits up to 10 s, so eframe saves its settings; `--stop` kills. `app-drive.sh [--display N] <command> … [-- <command> …]`
-drives the window: `click`, `dclick`, `drag` (press, move and release in one call), `press` (press and move in one call,
-no release) and `release`, `key`, `hold <keysym> <ms>`, `type`, `shot <file>`, `wait <ms>`. Its tests and those of
-`run-app.sh` are `.claude/scripts/tests/test-app-drive.sh` and `test-run-app.sh`.
+drives the window: `click`, `dclick`, `drag` (a slow drag: press, then 8 moves, a pause of `APP_DRIVE_STEP_MS`
+(default 50 ms) after the press and after each move, release), `press` (press and move in one call, no release) and
+`release`, `key`, `hold <keysym> <ms>`, `type`, `shot <file>`, `wait <ms>`. Its tests and those of `run-app.sh` are
+`.claude/scripts/tests/test-app-drive.sh` and `test-run-app.sh`.

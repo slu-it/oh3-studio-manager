@@ -13,7 +13,7 @@ worktree may start from a stale commit instead; if your branch has no commits of
 
 Process:
 1. Red before green, per behaviour: write the test, run `.claude/scripts/prove-red.sh --red <scratch>/red.txt
-   <crate> -E '<filter>'`: it runs the test, and appends the red line (the script's form, never hand-written) for
+   <crate> -E '<filter>'`: runs the test, appends the red line (script's form; by hand only in a bash-only package) for
    each test that fails on its assertion (not a compile error, not `todo!()`); do it before writing that behaviour's
    code. A test written after its code is shown red with `--break <path>:<line> [--with '<text>']` on the line it
    covers (the script restores the file; not inside the file's inline `#[cfg(test)]` module); window tests: add
