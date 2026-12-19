@@ -51,6 +51,61 @@ impl Default for PeopleWorking {
     }
 }
 
+/// How long a team member rests after an entry before the next one: 5 to 60 minutes in steps of 5 (ADR 0018,
+/// configurable break). The studio sets it on the Planning tab; it is stored with the people working.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct BreakLength(u8);
+
+impl BreakLength {
+    /// Five minutes, the shortest.
+    pub const MIN: BreakLength = BreakLength(5);
+    /// An hour, the longest.
+    pub const MAX: BreakLength = BreakLength(60);
+    /// The step between two lengths, in minutes.
+    pub const STEP: u8 = 5;
+
+    /// A break of `minutes`, if that is 5 to 60 and a multiple of 5.
+    pub fn new(minutes: u8) -> Option<BreakLength> {
+        ((BreakLength::MIN.0..=BreakLength::MAX.0).contains(&minutes) && minutes.is_multiple_of(BreakLength::STEP))
+            .then_some(BreakLength(minutes))
+    }
+
+    /// The length in minutes.
+    pub fn minutes(self) -> u8 {
+        self.0
+    }
+
+    /// Five minutes shorter, unless this is [`BreakLength::MIN`].
+    pub fn shorter(self) -> Option<BreakLength> {
+        BreakLength::new(self.0.checked_sub(BreakLength::STEP)?)
+    }
+
+    /// Five minutes longer, unless this is [`BreakLength::MAX`].
+    pub fn longer(self) -> Option<BreakLength> {
+        BreakLength::new(self.0.checked_add(BreakLength::STEP)?)
+    }
+
+    /// The length as a duration.
+    pub fn duration(self) -> SignedDuration {
+        SignedDuration::from_mins(i64::from(self.0))
+    }
+}
+
+/// Half an hour.
+impl Default for BreakLength {
+    fn default() -> BreakLength {
+        BreakLength(30)
+    }
+}
+
+/// The studio's planning settings the staffing rule reads, stored in the database so that every machine agrees: the
+/// number of people working and the break after each entry.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Planning {
+    pub people: PeopleWorking,
+    pub break_length: BreakLength,
+}
+
 /// An entry that keeps a team member busy (its type needs a person): its id, its running time and its booking.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Busy {
