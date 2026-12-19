@@ -6,6 +6,7 @@ mod app_icon;
 mod calendar_tests;
 mod pages;
 mod pickers;
+mod reveal;
 mod sidebar;
 mod startup;
 mod style;
