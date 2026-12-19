@@ -113,10 +113,7 @@ impl TypeSheet {
                 self.fields(ui, types)
             });
         let (enter, outcome) = shown.inner;
-        if self
-            .fields_height
-            .is_none_or(|last| (last - shown.content_size.y).abs() > 0.5)
-        {
+        if self.fields_height.is_none_or(|last| moved(last, shown.content_size.y)) {
             self.fields_height = Some(shown.content_size.y);
             ui.ctx().request_repaint();
         }
@@ -128,7 +125,7 @@ impl TypeSheet {
         let (cancel, save) = button_row(ui, &cancel, &save);
         // The next frame leaves this much room below the fields.
         let footer = save.rect.bottom() - shown.inner_rect.bottom();
-        if self.footer_height.is_none_or(|last| (last - footer).abs() > 0.5) {
+        if self.footer_height.is_none_or(|last| moved(last, footer)) {
             self.footer_height = Some(footer);
             ui.ctx().request_repaint();
         }
@@ -243,6 +240,11 @@ fn staffing_choices() -> [(StaffingRole, std::borrow::Cow<'static, str>); 3] {
         (StaffingRole::NeedsFree, t!("type.staffing_free")),
         (StaffingRole::Marker, t!("type.staffing_marker")),
     ]
+}
+
+/// Whether a height measured in two frames differs by more than the half point that laid-out text varies by.
+pub(super) fn moved(last: f32, now: f32) -> bool {
+    (last - now).abs() > 0.5
 }
 
 /// Why a name cannot be saved.

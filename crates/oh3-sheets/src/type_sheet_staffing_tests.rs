@@ -2,6 +2,7 @@
 
 use super::layer_tests::hold_frame;
 use super::tests::{Fixture, harness, harness_sized, is_open};
+use super::type_sheet::moved;
 use super::type_sheet_tests::{is_open_edit, new_sheet};
 use super::*;
 use egui::accesskit::{Role, Toggled};
@@ -362,6 +363,27 @@ fn in_an_800_by_500_window_the_title_and_the_buttons_lie_inside_it() {
 }
 
 #[test]
+fn in_a_short_window_the_sheet_fills_the_height_the_window_leaves_it() {
+    let harness = sheet_in(egui::vec2(800.0, 500.0));
+
+    let title = harness.get_by_label("Neue Eintragsart").rect();
+    let cancel = harness.get_by_role_and_label(Role::Button, "Abbrechen").rect();
+    // 16 between the window and the sheet and 20 of padding inside it.
+    assert!((title.top() - 36.0).abs() < 1.5, "title {title:?}");
+    assert!((cancel.bottom() - 464.0).abs() < 1.5, "Cancel {cancel:?}");
+}
+
+#[test]
+fn in_a_very_short_window_the_fields_keep_three_touch_targets_of_height() {
+    let harness = sheet_in(egui::vec2(800.0, 250.0));
+
+    let title = harness.get_by_label("Neue Eintragsart").rect();
+    let cancel = harness.get_by_role_and_label(Role::Button, "Abbrechen").rect();
+    let between = cancel.top() - title.bottom();
+    assert!((161.0..=163.0).contains(&between), "{between}");
+}
+
+#[test]
 fn tab_to_the_marker_radio_in_an_800_by_500_window_scrolls_it_between_the_title_and_the_buttons() {
     let mut harness = sheet_in(egui::vec2(800.0, 500.0));
     for _ in 0..8 {
@@ -425,4 +447,14 @@ someone free: the calendar and the entry sheet warn when everybody working is bo
 blocks time and is left out of the planning. People and break: Configuration › Planning."
         )
     );
+}
+
+#[rstest::rstest]
+#[case::the_same(100.0, 100.0, false)]
+#[case::half_a_point_more(100.0, 100.5, false)]
+#[case::half_a_point_less(100.5, 100.0, false)]
+#[case::a_little_more(100.0, 100.6, true)]
+#[case::a_little_less(100.6, 100.0, true)]
+fn a_height_counts_as_changed_from_more_than_half_a_point(#[case] last: f32, #[case] now: f32, #[case] changed: bool) {
+    assert_eq!(moved(last, now), changed);
 }
