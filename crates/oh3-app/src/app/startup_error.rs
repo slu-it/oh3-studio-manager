@@ -17,6 +17,11 @@ pub(super) fn show(ui: &mut egui::Ui, err: &StorageError) {
                 StorageError::SchemaTooNew { path, .. } => {
                     ui.label(t!("startup.db_error.too_new", path = path.display()));
                 }
+                StorageError::PreUpdateBackup { .. } => {
+                    ui.label(t!("startup.db_error.pre_update"));
+                    ui.add_space(6.0);
+                    ui.monospace(err.to_string());
+                }
                 other => {
                     ui.label(t!("startup.db_error.generic"));
                     ui.add_space(6.0);

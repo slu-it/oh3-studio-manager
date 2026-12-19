@@ -88,6 +88,37 @@ fn other_errors_show_the_generic_text_and_the_technical_detail() {
     harness.get_by_label(&detail);
 }
 
+#[rstest::rstest]
+#[case::german(
+    "de",
+    "Vor dem Aktualisieren der Daten konnte keine Sicherung geschrieben werden. Die Daten wurden nicht verändert."
+)]
+#[case::english(
+    "en",
+    "No backup could be written before updating the data. The data was not changed."
+)]
+fn a_failed_backup_before_the_update_says_so_and_shows_the_technical_text_below(
+    #[case] locale: &str,
+    #[case] text: &str,
+) {
+    let err = StorageError::PreUpdateBackup {
+        attempts: vec![(PathBuf::from("/backups"), "disk full".to_owned())],
+    };
+    let detail = err.to_string();
+
+    let harness = harness(Startup::Failed(err), locale);
+
+    let words = harness.get_by_label(text).rect();
+    let technical = harness.get_by_label(&detail).rect();
+    assert!(technical.top() >= words.bottom(), "{technical:?} below {words:?}");
+    assert!(harness.query_by_label_contains("Beim Öffnen der Datenbank").is_none());
+    assert!(
+        harness
+            .query_by_label_contains("An error occurred while opening")
+            .is_none()
+    );
+}
+
 #[test]
 fn a_list_from_the_store_replaces_the_shown_studios() {
     let (store, worker) = Store::fake();
