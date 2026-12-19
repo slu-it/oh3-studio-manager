@@ -35,12 +35,14 @@ status) is described below; the restore is not built yet.
 
 ## The Backup tab
 `pages/backup.rs`, the fourth tab of the Configuration page ([configuration](configuration.md)), in the style of the
-Planning tab: label above control, 44 pt targets. Top to bottom (German / English):
+Planning tab: label above control, 44 pt targets. The rows scroll in a vertical area of their own (`backup-scroll`) in a small window; everything that takes the focus
+keeps it in view. Top to bottom (German / English):
 1. **Folder**, "Sicherungsordner" / "Backup folder": the path below it, wrapping and selectable ("Standard: <path>" /
    "Default: <path>" for the default folder). Then a row of buttons: "Ordner wählen …" / "Choose folder …" (disabled
    while a dialog is open), "Standard" / "Default" (disabled on the default folder; sets the folder to none) and "Im
    Finder zeigen" / "Show in Finder" (macOS) or "Ordner öffnen" / "Open folder" (elsewhere). Under them, in the error
-   colour, the refusal of the last pick or "Ordner nicht gefunden: <path>" / "Folder not found: <path>".
+   colour, the refusal of the last pick or "Ordner nicht gefunden: <path>" / "Folder not found: <path>". A refusal goes
+   with the next good pick; the not-found line also when the folder changes by any route or a later "Show in Finder" works.
 2. **Interval**, "Automatisch sichern" / "Back up automatically": a segmented control "Aus"/"Off", "15 Min."/"15 min",
    "30 Min.", "1 Std."/"1 h", "2 Std.", "4 Std.".
 3. **"Jetzt sichern" / "Back up now"**; while any backup runs it is disabled and reads "Wird gesichert …" / "Backing up
