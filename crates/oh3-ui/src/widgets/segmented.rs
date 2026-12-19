@@ -1,9 +1,13 @@
-//! A segmented control (iPad style): a row of equal segments in a rounded container, the selected one filled.
+//! A segmented control (iPad style): a row of segments in a rounded container, the selected one filled. The segments
+//! are equally wide where that cuts no label, else as wide as their labels (`widths.rs`).
 
 use egui::accesskit::Role;
 use egui::{Id, Sense, TextStyle, TextWrapMode, Ui, WidgetInfo, WidgetText, pos2, vec2};
 
 use crate::style::{CARD_CORNER, MIN_TOUCH, keep_focus_in_view};
+
+mod widths;
+use widths::{label_widths, segment_widths};
 
 /// Narrowest a segment gets, so short labels do not make a cramped control.
 const MIN_SEGMENT_WIDTH: f32 = 120.0;
@@ -17,22 +21,22 @@ const TEXT_PADDING: f32 = 10.0;
 /// Draws one segment per `(value, label)` in `options` and sets `selected` to the value of a clicked segment (or of a
 /// focused one the user activates with Enter or Space). Returns whether the selection changed. `id_salt` tells
 /// several controls on one page apart. Each segment is at least `MIN_TOUCH` tall; the control is as wide as
-/// `available_width` allows, but at most as wide as its segments need.
+/// `available_width` allows, but at most as wide as its segments need: segments are equally wide, unless that would cut a
+/// label, and then each is as wide as its label with the padding.
 pub fn show<T: Copy + PartialEq>(
     ui: &mut Ui,
     id_salt: &'static str,
     options: &[(T, String)],
     selected: &mut T,
 ) -> bool {
-    let count = as_f32(options.len().max(1));
-    let width = control_width(ui.available_width(), count, widest_label(ui, options));
-    show_with_width(
+    let widths = segment_widths(ui.available_width(), &label_widths(ui, options));
+    show_with_widths(
         ui,
         id_salt,
         options,
         selected,
-        width,
-        TEXT_PADDING,
+        &widths.segments,
+        widths.padding,
         TextWrapMode::Truncate,
     )
 }
@@ -48,29 +52,30 @@ pub fn show_fitted<T: Copy + PartialEq>(
 ) -> bool {
     let count = as_f32(options.len().max(1));
     let width = fitted_width(count, widest_label(ui, options), padding);
-    show_with_width(ui, id_salt, options, selected, width, padding, TextWrapMode::Extend)
+    let widths = vec![width / count; options.len()];
+    show_with_widths(ui, id_salt, options, selected, &widths, padding, TextWrapMode::Extend)
 }
 
-/// [`show`] for a control `width` wide whose segments keep `padding` free left and right of their text, laid out in
-/// `wrap` (`Extend`: never elided, whatever rounding leaves of the room).
-fn show_with_width<T: Copy + PartialEq>(
+/// [`show`] for segments `widths` wide, which keep `padding` free left and right of their text, laid out in `wrap`
+/// (`Extend`: never elided, whatever rounding leaves of the room).
+fn show_with_widths<T: Copy + PartialEq>(
     ui: &mut Ui,
     id_salt: &'static str,
     options: &[(T, String)],
     selected: &mut T,
-    width: f32,
+    widths: &[f32],
     padding: f32,
     wrap: TextWrapMode,
 ) -> bool {
     let id = ui.scope_id().with(id_salt);
-    let (container, _) = ui.allocate_exact_size(vec2(width, MIN_TOUCH), Sense::hover());
+    let (container, _) = ui.allocate_exact_size(vec2(widths.iter().sum(), MIN_TOUCH), Sense::hover());
     if ui.is_rect_visible(container) {
         ui.painter()
             .rect_filled(container, CARD_CORNER, ui.visuals().extreme_bg_color);
     }
     let mut chosen = None;
     for (index, (value, label)) in options.iter().enumerate() {
-        let rect = segment_rect(container, index, options.len());
+        let rect = segment_rect(container, widths, index);
         let is_selected = value == selected;
         let response = ui.interact(rect, segment_id(id, index), Sense::click());
         response.widget_info(|| WidgetInfo::selected(Role::Button, ui.is_enabled(), is_selected, label));
@@ -115,10 +120,10 @@ fn fitted_width(count: f32, widest: f32, padding: f32) -> f32 {
     count * (widest + 2.0 * padding)
 }
 
-/// The `index`th of `count` equally wide segments of `container`.
-fn segment_rect(container: egui::Rect, index: usize, count: usize) -> egui::Rect {
-    let width = container.width() / as_f32(count.max(1));
-    let left = container.left() + width * as_f32(index);
+/// The `index`th segment of `container`, the segments `widths` wide one after the other.
+fn segment_rect(container: egui::Rect, widths: &[f32], index: usize) -> egui::Rect {
+    let left = container.left() + widths[..index].iter().sum::<f32>();
+    let width = widths.get(index).copied().unwrap_or_default();
     egui::Rect::from_min_max(pos2(left, container.top()), pos2(left + width, container.bottom()))
 }
 
@@ -147,15 +152,7 @@ fn segment_id(control: Id, index: usize) -> Id {
 }
 
 fn widest_label<T>(ui: &Ui, options: &[(T, String)]) -> f32 {
-    options
-        .iter()
-        .map(|(_, label)| {
-            WidgetText::from(label.as_str())
-                .into_galley(ui, Some(TextWrapMode::Extend), f32::INFINITY, TextStyle::Button)
-                .size()
-                .x
-        })
-        .fold(0.0, f32::max)
+    label_widths(ui, options).into_iter().fold(0.0, f32::max)
 }
 
 #[cfg(test)]
@@ -355,7 +352,7 @@ mod tests {
             .build_ui_state(
                 move |ui, value: &mut u8| {
                     let options = [(0, "Tag".to_owned()), (1, "Woche".to_owned())];
-                    show_with_width(ui, "narrow", &options, value, width, 0.0, wrap);
+                    show_with_widths(ui, "narrow", &options, value, &[width / 2.0; 2], 0.0, wrap);
                 },
                 0,
             );
@@ -410,17 +407,19 @@ mod tests {
     }
 
     #[test]
-    fn segments_split_the_container_evenly() {
+    fn segments_follow_each_other_by_their_widths() {
         let container = egui::Rect::from_min_size(pos2(10.0, 20.0), vec2(300.0, 44.0));
 
-        let rects: Vec<_> = (0..3).map(|index| segment_rect(container, index, 3)).collect();
+        let rects: Vec<_> = (0..3)
+            .map(|index| segment_rect(container, &[60.0, 100.0, 140.0], index))
+            .collect();
 
         assert_eq!(
             rects,
             [
-                egui::Rect::from_min_size(pos2(10.0, 20.0), vec2(100.0, 44.0)),
-                egui::Rect::from_min_size(pos2(110.0, 20.0), vec2(100.0, 44.0)),
-                egui::Rect::from_min_size(pos2(210.0, 20.0), vec2(100.0, 44.0)),
+                egui::Rect::from_min_size(pos2(10.0, 20.0), vec2(60.0, 44.0)),
+                egui::Rect::from_min_size(pos2(70.0, 20.0), vec2(100.0, 44.0)),
+                egui::Rect::from_min_size(pos2(170.0, 20.0), vec2(140.0, 44.0)),
             ]
         );
     }

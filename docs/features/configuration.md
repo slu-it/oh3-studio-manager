@@ -2,7 +2,8 @@
 
 ## Behaviour
 - The Configuration page (sidebar entry "Einstellungen" / "Configuration") has the page header and below it a tab
-  control: a row of equal segments in a rounded container, the selected one filled, each at least 44 pt tall. The
+  control: a row of segments in a rounded container (equal ones, or as wide as their labels where equal ones would cut a
+  label: [ui conventions](../ui-conventions.md)), the selected one filled, each at least 44 pt tall. The
   shown tab is the one of the open page; a click on a segment navigates to that tab ([navigation](navigation.md)).
   There are four tabs: "Darstellung" / "Display", "Eintragsarten" / "Entry types" ([entry
   types](entry-types.md)), "Planung" / "Planning" and "Datensicherung" / "Backup"

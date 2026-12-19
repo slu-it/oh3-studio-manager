@@ -20,6 +20,9 @@
   it themselves. The calendar is the exception (ADR 0009): month chips are 20 pt tall, the resize handles of a block
   are at most 8 pt, and a short block is as tall as its time. The target that is large enough lies behind them: the
   entry sheet a click opens, or the day's cell (44 pt or more) in the month view.
+- A segmented control (`widgets/segmented.rs`) has equal segments where each fits its label; where equal ones would cut a
+  label, each segment is as wide as its label plus padding, with less padding where only that fits, and the labels are scaled
+  down only if even bare they do not fit the room.
 - Icons come from egui-phosphor (Regular). Every icon-only button gets a translated accessible name; a custom widget
   reports role, label and selected state with `Response::widget_info`.
 - An email or a phone number without a label of its own carries its icon in front (`contact.rs`, the one place for the
