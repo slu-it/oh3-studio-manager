@@ -389,3 +389,105 @@ fn of_five_partners_three_are_listed_and_two_counted() {
 
     assert_eq!((lines.len(), lines.last().map(String::as_str)), (4, Some("+2 weitere")));
 }
+
+#[rstest]
+#[case::up_to_midnight(DAY, (1320, 1440), vec![
+    bar(Overlap, [100.0, 1380.0, 106.0, 1439.0]),
+    bar(Overlap, [194.0, 1380.0, 200.0, 1439.0]),
+])]
+#[case::from_midnight(DAY.tomorrow().unwrap(), (0, 120), vec![
+    bar(Overlap, [100.0, 1.0, 106.0, 60.0]),
+    bar(Overlap, [194.0, 1.0, 200.0, 60.0]),
+])]
+fn a_nobody_free_span_across_midnight_is_cut_to_each_parts_day_and_drawn_as_an_overlap(
+    #[case] day: Date,
+    #[case] part: (u16, u16),
+    #[case] expected: Vec<Bar>,
+) {
+    let time = span((DAY, "22:00"), (DAY.tomorrow().unwrap(), "02:00"));
+    let conflicts = EntryConflicts {
+        no_one_free: vec![span((DAY, "23:00"), (DAY.tomorrow().unwrap(), "01:00"))],
+        no_one_free_partners: partner(),
+        ..EntryConflicts::default()
+    };
+
+    assert_eq!(bars_of(&conflicts, time, day, part), expected);
+}
+
+#[test]
+fn a_part_with_only_a_nobody_free_span_has_the_red_kind_and_no_top_or_bottom_bar() {
+    let time = span((DAY, "10:00"), (DAY, "12:00"));
+    let conflicts = EntryConflicts {
+        no_one_free: vec![span((DAY, "10:30"), (DAY, "11:00"))],
+        no_one_free_partners: partner(),
+        ..EntryConflicts::default()
+    };
+
+    let marks = part_marks(&conflicts, &time, &day_range(DAY));
+
+    assert_eq!((marks.kind(), marks.top, marks.bottom), (Some(Overlap), false, false));
+}
+
+#[rstest]
+#[case::german_after_the_overlaps("de", &[2], &[3], &[], [
+    "Überschneidung mit „O“ (B, 10:00–11:00)",
+    "Niemand frei: „N“ (B, 10:00–11:00)",
+    "Keine 15 Minuten Pause nach „P“ (B, bis 09:00)",
+])]
+#[case::english_after_the_overlaps("en", &[2], &[3], &[], [
+    "Overlaps \"O\" (B, 10:00–11:00)",
+    "Nobody free: \"N\" (B, 10:00–11:00)",
+    "No 15-minute break after \"P\" (B, until 09:00)",
+])]
+#[case::german_before_the_breaks("de", &[], &[3], &[4], [
+    "Niemand frei: „N“ (B, 10:00–11:00)",
+    "Keine 15 Minuten Pause nach „P“ (B, bis 09:00)",
+    "Keine 15 Minuten Pause vor „Q“ (B, ab 12:00)",
+])]
+fn the_hover_text_puts_the_nobody_free_lines_after_the_overlaps_and_before_the_breaks(
+    #[case] locale: &str,
+    #[case] overlaps: &[u128],
+    #[case] after: &[u128],
+    #[case] before: &[u128],
+    #[case] expected: [&str; 3],
+) {
+    // Entry 2 overlaps, 3 ends before, 4 starts after, 5 keeps everybody busy.
+    let entries = [
+        partner_entry(2, "O", (DAY, "10:00"), (DAY, "11:00")),
+        partner_entry(3, "P", (DAY, "08:00"), (DAY, "09:00")),
+        partner_entry(4, "Q", (DAY, "12:00"), (DAY, "13:00")),
+        partner_entry(5, "N", (DAY, "10:00"), (DAY, "11:00")),
+    ];
+    let conflicts = EntryConflicts {
+        overlap_partners: ids(overlaps),
+        no_one_free_partners: ids(&[5]),
+        ends_too_close: ids(before),
+        starts_too_close: ids(after),
+        ..EntryConflicts::default()
+    };
+
+    assert_eq!(hover(locale, 15, &conflicts, &entries), expected);
+}
+
+#[test]
+fn the_nobody_free_lines_count_towards_the_cap() {
+    let entries: Vec<_> = (2..=6)
+        .map(|n| partner_entry(n, "N", (DAY, "10:00"), (DAY, "11:00")))
+        .collect();
+    let conflicts = EntryConflicts {
+        no_one_free_partners: ids(&[2, 3, 4, 5, 6]),
+        ..EntryConflicts::default()
+    };
+
+    let lines = hover("de", 15, &conflicts, &entries);
+
+    assert_eq!(
+        lines,
+        [
+            "Niemand frei: „N“ (B, 10:00–11:00)",
+            "Niemand frei: „N“ (B, 10:00–11:00)",
+            "Niemand frei: „N“ (B, 10:00–11:00)",
+            "+2 weitere"
+        ]
+    );
+}

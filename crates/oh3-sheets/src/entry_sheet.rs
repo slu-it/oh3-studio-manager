@@ -28,6 +28,8 @@ mod ids;
 mod layout_tests;
 mod logic;
 #[cfg(test)]
+mod nobody_free_tests;
+#[cfg(test)]
 mod open_booking_tests;
 #[cfg(test)]
 mod saving_tests;
@@ -239,8 +241,9 @@ impl Contents for Form {
         .into_owned()
     }
 
-    /// The entries of the draft's studio that share time with it, then, for a type that needs a person, those it has
-    /// staffing trouble with ([`staffing_lines`]).
+    /// The entries of the draft's studio that share time with it, then, for a draft of a type that binds a person or
+    /// needs somebody free (also an unknown type or none; never a marker type), those it has staffing trouble with
+    /// ([`staffing_lines`]).
     fn warnings(&self, known: &Known<'_>) -> Vec<Warning> {
         let overlaps: Vec<WarningLine> = overlaps(
             self.editing,

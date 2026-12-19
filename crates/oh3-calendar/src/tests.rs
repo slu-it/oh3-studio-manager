@@ -20,6 +20,7 @@ mod mode;
 mod month;
 mod month_staffing;
 mod month_use;
+mod nobody_free;
 mod patterns;
 mod resize;
 mod slots;

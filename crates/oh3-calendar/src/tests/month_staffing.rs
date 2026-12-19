@@ -1,6 +1,7 @@
 //! The staffing stripes on the month view's chips (ADR 0018): which chips have one, its colour, and the end of the name.
 
 use super::month::month;
+use super::nobody_free::rented;
 use super::staffing::{TUESDAY, amber, dark, event, marked, overlapping, red, staffed, tuesday};
 use super::*;
 use oh3_ui::staffing_colors::{self, ConflictKind};
@@ -193,4 +194,23 @@ fn a_chip_has_no_hover_text_for_its_conflict() {
         .filter(|shape| matches!(shape, egui::Shape::Text(text) if text.galley.text().starts_with("Überschneidung")))
         .count();
     assert_eq!(tooltips, 0);
+}
+
+#[test]
+fn a_chip_warned_that_nobody_is_free_has_the_red_stripe_and_the_name_suffix() {
+    let mut fixture = rented();
+    fixture.state = month().weeks(2).state;
+    let harness = fixture.harness("de");
+
+    let chip = rect_of(
+        &harness,
+        Role::Button,
+        "Miet, 10:30–12:00, B, Mietstudio, Personalkonflikt",
+    );
+
+    let stripe = stripes(&harness, red(&harness), chip);
+    assert_eq!(stripe.len(), 1, "{stripe:?}");
+    assert_eq!(stripe[0].left(), chip.left());
+    // The shooting that keeps her busy is marked by no conflict of its own.
+    harness.get_by_label("Shooting, 10:00–11:00, A, Event");
 }

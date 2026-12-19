@@ -168,6 +168,7 @@ overlap = { de = "Überschneidet sich mit:", en = "Overlaps with:" }
 staffing_title = { de = "Nicht genug Personen im Dienst (%{count}):", en = "Not enough people working (%{count}):" }
 # Its lines: %{line} is "12:00–14:00 Hochzeit Müller, Studio B".
 staffing_overlaps = { de = "Überschneidung: %{line}", en = "Overlap: %{line}" }
+staffing_no_one_free = { de = "Niemand frei: %{line}", en = "Nobody free: %{line}" }
 staffing_no_break = { de = "Keine %{minutes} Min. Pause: %{line}", en = "No %{minutes}-min break: %{line}" }
 delete_title = { de = "Kalendereintrag löschen?", en = "Delete calendar entry?" }
 delete_text = { de = "„%{label}“ am %{date} wird endgültig gelöscht.", en = "\"%{label}\" on %{date} will be deleted permanently." }
@@ -400,8 +401,9 @@ block = { de = "%{text}, %{time}, %{studio}", en = "%{text}, %{time}, %{studio}"
 block_typed = { de = "%{text}, %{time}, %{studio}, %{kind}", en = "%{text}, %{time}, %{studio}, %{kind}" }
 # The end of a block's accessible name when its entry has a staffing conflict (ADR 0018).
 staffing_conflict = { de = "Personalkonflikt", en = "staffing conflict" }
-# A block's hover text, one line per partner: it overlaps it, it starts in its break, it ends where the partner's break is cut.
+# A block's hover text, one line per partner: it overlaps it, it keeps everybody busy while it needs somebody free ("nobody free"), it starts in its break, it ends where the partner's break is cut.
 staffing_overlap = { de = "Überschneidung mit „%{text}“ (%{studio}, %{start}–%{end})", en = "Overlaps \"%{text}\" (%{studio}, %{start}–%{end})" }
+staffing_no_one_free = { de = "Niemand frei: „%{text}“ (%{studio}, %{start}–%{end})", en = "Nobody free: \"%{text}\" (%{studio}, %{start}–%{end})" }
 staffing_after = { de = "Keine %{minutes} Minuten Pause nach „%{text}“ (%{studio}, bis %{end})", en = "No %{minutes}-minute break after \"%{text}\" (%{studio}, until %{end})" }
 staffing_before = { de = "Keine %{minutes} Minuten Pause vor „%{text}“ (%{studio}, ab %{start})", en = "No %{minutes}-minute break before \"%{text}\" (%{studio}, from %{start})" }
 

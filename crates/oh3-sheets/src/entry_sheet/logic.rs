@@ -6,14 +6,14 @@ use std::borrow::Cow;
 use jiff::civil::Date;
 use oh3_core::{
     Booking, Busy, CalendarEntry, Counted, CustomerId, DraftErrors, EntryConflicts, EntryDraft, EntryId, EntryLink,
-    NewEntry, Planning, Quarter, Staffed, StaffingRole, TimeRange, draft_conflicts, overlapping,
+    NewEntry, Planning, Quarter, StaffingRole, TimeRange, draft_conflicts, overlapping,
 };
 use rust_i18n::t;
 
 use super::Form;
 use crate::Known;
 use crate::sheet_frame::WarningLine;
-use oh3_calendar::{block, busy_of};
+use oh3_calendar::{block, staffed_of};
 use oh3_ui::directory::Directory;
 use oh3_ui::format;
 use oh3_ui::names::studio_name;
@@ -103,61 +103,75 @@ fn part_span(entry: &CalendarEntry, day: Date) -> String {
     }
 }
 
-/// The lines of the staffing warning (ADR 0018): the other entries the draft shares staffing trouble with, overlaps first,
-/// then those whose break it cuts or that cut its own; none when the draft's type needs nobody, the planning (people working, break) is
-/// not known, its time is not valid or its time ends at or before today's midnight. The draft takes the place of `editing` (a new entry has none)
-/// among every studio's entries that keep someone busy, at `kept`, the stored time, instead of its own where there is one,
-/// with its link's booking: right after an entry of its own booking it needs no break.
+/// The lines of the staffing warning (ADR 0018, ADR 0023): the other entries the draft shares staffing trouble with,
+/// overlaps first, then those that keep everybody busy while the draft needs somebody free, then those whose break it
+/// cuts or that cut its own; none when the draft's type is a marker (it needs nobody), the planning (people working,
+/// break) is not known, its time is not valid or its time ends at or before today's midnight. The draft takes the place
+/// of `editing` (a new entry has none) among every studio's entries that keep someone busy or need somebody free, at
+/// `kept`, the stored time, instead of its own where there is one, with its link's booking: right after an entry of its
+/// own booking it needs no break, and while one of them is busy somebody is with its customer.
 pub(super) fn staffing_lines(
     editing: Option<EntryId>,
     draft: &EntryDraft,
     kept: Option<TimeRange>,
     known: &Known<'_>,
 ) -> Vec<WarningLine> {
-    let flagged = draft.kind.is_some_and(|kind| {
-        known
-            .entry_types
-            .iter()
-            .any(|t| t.id == kind && t.staffing == StaffingRole::Binds)
-    });
+    let role = draft
+        .kind
+        .and_then(|kind| known.entry_types.iter().find(|t| t.id == kind))
+        .map(|kind| kind.staffing);
+    let counted = match role {
+        Some(StaffingRole::Binds) => Counted::Bound,
+        Some(StaffingRole::Marker) => return Vec::new(),
+        Some(StaffingRole::NeedsFree) | None => Counted::Watched,
+    };
     let time = kept.map_or_else(|| draft.time(), Ok);
-    let (Some(planning), Ok(time), true) = (known.planning, time, flagged) else {
+    let (Some(planning), Ok(time)) = (known.planning, time) else {
         return Vec::new();
     };
     // The calendar marks the part of an entry on today or later: so does the sheet, by the last day the time touches.
-    // An entry of a cancelled booking keeps nobody busy, so it has nothing to warn of either.
+    // An entry of a cancelled booking keeps nobody busy and needs nobody free, so it has nothing to warn of either.
     if oh3_core::day_range(known.today).start() >= time.end() || !known.directory.shows(draft.link, None) {
         return Vec::new();
     }
-    let busy = busy_of(known.entries, known.entry_types, known.directory);
+    let staffed = staffed_of(known.entries, known.entry_types, known.directory);
     // A new entry has no id yet: a fresh one is in no list, so nothing is taken out for it.
     let own = Busy {
         id: editing.unwrap_or_else(EntryId::new),
         time,
         booking: draft.link.booking(),
     };
-    // No watched entries yet: the sheet shows no warning that nobody is free (ADR 0023).
-    let staffed = Staffed {
-        bound: busy,
-        watched: Vec::new(),
-    };
-    let conflicts = draft_conflicts(own, Counted::Bound, &staffed, planning);
+    let conflicts = draft_conflicts(own, counted, &staffed, planning);
     partners(&conflicts, known.entries)
         .into_iter()
-        .map(|(entry, overlaps)| staffing_line(entry, overlaps, draft.date, planning, known))
+        .map(|(entry, kind)| staffing_line(entry, kind, draft.date, planning, known))
         .collect()
 }
 
-/// The partners in `conflicts` among `entries` (one not there is left out) with whether they overlap the draft: the
-/// overlaps first, then the others, each by start, then id. ([`EntryConflicts`] holds no entry in two groups.)
-pub(super) fn partners<'a>(conflicts: &EntryConflicts, entries: &'a [CalendarEntry]) -> Vec<(&'a CalendarEntry, bool)> {
+/// How a partner shares staffing trouble with the draft.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Shares {
+    /// It runs while the draft does.
+    Overlap,
+    /// It keeps everybody busy while the draft, which needs somebody free, runs.
+    NoOneFree,
+    /// Its break is cut by the draft, or the draft's by it.
+    TooClose,
+}
+
+/// The partners in `conflicts` among `entries` (one not there is left out) with how they share trouble with the draft:
+/// the overlaps first, then those keeping everybody busy, then the others, each by start, then id. ([`EntryConflicts`]
+/// holds no entry in two groups.)
+pub(super) fn partners<'a>(
+    conflicts: &EntryConflicts,
+    entries: &'a [CalendarEntry],
+) -> Vec<(&'a CalendarEntry, Shares)> {
     let find = |id: &EntryId| entries.iter().find(|entry| entry.id == *id);
-    let mut found: Vec<(&CalendarEntry, bool)> = conflicts
-        .overlap_partners
-        .iter()
-        .filter_map(find)
-        .map(|entry| (entry, true))
-        .collect();
+    let group = |ids: &[EntryId], shares| -> Vec<(&'a CalendarEntry, Shares)> {
+        ids.iter().filter_map(find).map(|entry| (entry, shares)).collect()
+    };
+    let mut found = group(&conflicts.overlap_partners, Shares::Overlap);
+    found.extend(group(&conflicts.no_one_free_partners, Shares::NoOneFree));
     let mut others: Vec<&CalendarEntry> = conflicts
         .starts_too_close
         .iter()
@@ -165,16 +179,16 @@ pub(super) fn partners<'a>(conflicts: &EntryConflicts, entries: &'a [CalendarEnt
         .filter_map(find)
         .collect();
     others.sort_by_key(|entry| (entry.time.start(), entry.id));
-    found.extend(others.into_iter().map(|entry| (entry, false)));
+    found.extend(others.into_iter().map(|entry| (entry, Shares::TooClose)));
     found
 }
 
-/// "12:00–14:00 Hochzeit Müller, Studio B – überschneidet sich" / "… – keine 30 Min. Pause": the partner's part of the
-/// draft's day `day` (else of the day it starts on, with that day's short date in front), its main text, else "Entry", and
-/// its studio.
+/// "12:00–14:00 Hochzeit Müller, Studio B" after "Überschneidung: " / "Niemand frei: " / "Keine 30 Min. Pause: ": the
+/// partner's part of the draft's day `day` (else of the day it starts on, with that day's short date in front), its
+/// main text, else "Entry", and its studio.
 fn staffing_line(
     entry: &CalendarEntry,
-    overlaps: bool,
+    shares: Shares,
     day: Date,
     planning: Planning,
     known: &Known<'_>,
@@ -185,14 +199,14 @@ fn staffing_line(
     let studio = studio_name(known.studios, entry.studio);
     let line = format!("{when} {text}, {studio}");
     WarningLine::plain(
-        if overlaps {
-            t!("entry.staffing_overlaps", line = line)
-        } else {
-            t!(
+        match shares {
+            Shares::Overlap => t!("entry.staffing_overlaps", line = line),
+            Shares::NoOneFree => t!("entry.staffing_no_one_free", line = line),
+            Shares::TooClose => t!(
                 "entry.staffing_no_break",
                 minutes = planning.break_length.minutes(),
                 line = line
-            )
+            ),
         }
         .into_owned(),
     )

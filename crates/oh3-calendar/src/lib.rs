@@ -32,7 +32,7 @@ use oh3_core::{
 
 use grid::{Geometry, Grid};
 use rust_i18n::t;
-pub use staffing_marks::busy_of;
+pub use staffing_marks::staffed_of;
 pub use state::State;
 
 use crate::style::{CALENDAR_HEADER_HEIGHT, MIN_STUDIO_COLUMN};

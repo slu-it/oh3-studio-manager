@@ -9,7 +9,7 @@ use egui::epaint::{RoundedRect, tessellator::path::rounded_rectangle};
 use egui::{Color32, Id, Pos2, Rect, Shape, Stroke, Vec2, pos2, vec2};
 use jiff::civil::Date;
 use oh3_core::{
-    Busy, CalendarEntry, Conflicts, EntryConflicts, EntryId, EntryType, Planning, Staffed, TimeRange, clip_to_range,
+    CalendarEntry, Conflicts, EntryConflicts, EntryId, EntryType, Planning, Staffed, TimeRange, clip_to_range,
     staffed_entries,
 };
 use rust_i18n::t;
@@ -34,68 +34,72 @@ pub(crate) struct Staffing<'a> {
 /// The last frame's conflicts, and what they were worked out from.
 #[derive(Debug)]
 struct Cached {
-    busy: Vec<Busy>,
+    staffed: Staffed,
     planning: Planning,
     conflicts: Arc<Conflicts>,
 }
 
-/// The staffing conflicts of `data`'s entries with the people working and the break of `planning`. A cancelled booking's entries keep nobody busy, also
-/// on its own page, where they are drawn ([`Directory::shows`](oh3_ui::directory::Directory::shows) with no page).
-/// Worked out again only when the entries that keep someone busy, their times, the number of people or the break changed
-/// since the last frame: for 2 000 entries the sweep takes about 0.7 ms, the comparison 16 µs (release build).
+/// The staffing conflicts of `data`'s entries with the people working and the break of `planning`. A cancelled
+/// booking's entries keep nobody busy and need nobody free, also on its own page, where they are drawn
+/// ([`Directory::shows`](oh3_ui::directory::Directory::shows) with no page). Worked out again only when the entries
+/// that keep someone busy or need somebody free, their times, the number of people or the break changed since the last
+/// frame: for 2 000 entries the sweep takes about 0.7 ms, the comparison 16 µs (release build).
 pub(crate) fn conflicts(ctx: &egui::Context, data: &CalendarData<'_>, planning: Planning) -> Arc<Conflicts> {
-    conflicts_of(ctx, busy(data), planning)
+    conflicts_of(ctx, staffed(data), planning)
 }
 
 /// [`conflicts`] with the entry `id` running `time` instead of its stored time: what they would be after a drop there.
-/// An entry that keeps nobody busy (no such type, a cancelled booking) changes nothing.
+/// The entry runs at its target in the list that holds it, bound or watched; an entry in neither (a marker type, a
+/// cancelled booking) changes nothing.
 pub(crate) fn conflicts_moved(
     ctx: &egui::Context,
     data: &CalendarData<'_>,
     planning: Planning,
     (id, time): (EntryId, TimeRange),
 ) -> Arc<Conflicts> {
-    let mut busy = busy(data);
-    if let Some(moved) = busy.iter_mut().find(|entry| entry.id == id) {
+    let mut staffed = staffed(data);
+    let moved = staffed
+        .bound
+        .iter_mut()
+        .chain(staffed.watched.iter_mut())
+        .find(|entry| entry.id == id);
+    if let Some(moved) = moved {
         moved.time = time;
     }
-    conflicts_of(ctx, busy, planning)
+    conflicts_of(ctx, staffed, planning)
 }
 
-/// The entries of `data` that keep someone busy; a cancelled booking's keep nobody, also on its own page.
-fn busy(data: &CalendarData<'_>) -> Vec<Busy> {
-    busy_of(data.entries, data.entry_types, data.directory)
+/// The entries of `data` the rule looks at; a cancelled booking's are in neither list, also on its own page.
+fn staffed(data: &CalendarData<'_>) -> Staffed {
+    staffed_of(data.entries, data.entry_types, data.directory)
 }
 
-/// The entries among `entries` whose type in `types` binds a person, without those of a cancelled booking (they keep
-/// nobody busy, also on the booking's own page: [`Directory::shows`](oh3_ui::directory::Directory::shows) with no
-/// page). The calendar and the entry sheet both count the same entries.
-pub fn busy_of(entries: &[CalendarEntry], types: &[EntryType], directory: &Directory) -> Vec<Busy> {
+/// The entries among `entries` the staffing rule looks at by the role of their type in `types` ([`staffed_entries()`]):
+/// those that bind a person and those that need somebody free, without those of a cancelled booking (they keep nobody
+/// busy and need nobody, also on the booking's own page: [`Directory::shows`](oh3_ui::directory::Directory::shows)
+/// with no page). The calendar and the entry sheet both count the same entries.
+pub fn staffed_of(entries: &[CalendarEntry], types: &[EntryType], directory: &Directory) -> Staffed {
     let cancelled: HashSet<EntryId> = entries
         .iter()
         .filter(|entry| !directory.shows(entry.link, None))
         .map(|entry| entry.id)
         .collect();
-    let mut busy = staffed_entries(entries, types).bound;
-    busy.retain(|entry| !cancelled.contains(&entry.id));
-    busy
+    let mut staffed = staffed_entries(entries, types);
+    staffed.bound.retain(|entry| !cancelled.contains(&entry.id));
+    staffed.watched.retain(|entry| !cancelled.contains(&entry.id));
+    staffed
 }
 
-/// The conflicts of `busy` with `planning`, from the last frame's when they are the same.
-fn conflicts_of(ctx: &egui::Context, busy: Vec<Busy>, planning: Planning) -> Arc<Conflicts> {
+/// The conflicts of `staffed` with `planning`, from the last frame's when they are the same.
+fn conflicts_of(ctx: &egui::Context, staffed: Staffed, planning: Planning) -> Arc<Conflicts> {
     let id = Id::unique("calendar staffing");
     let cached = ctx.data(|data| data.get_temp::<Arc<Cached>>(id));
-    if let Some(cached) = cached.filter(|cached| cached.planning == planning && cached.busy == busy) {
+    if let Some(cached) = cached.filter(|cached| cached.planning == planning && cached.staffed == staffed) {
         return Arc::clone(&cached.conflicts);
     }
-    // No watched entries yet: the calendar draws no warning that nobody is free (ADR 0023).
-    let staffed = Staffed {
-        bound: busy,
-        watched: Vec::new(),
-    };
     let conflicts = Arc::new(oh3_core::conflicts(&staffed, planning));
     let cached = Cached {
-        busy: staffed.bound,
+        staffed,
         planning,
         conflicts: Arc::clone(&conflicts),
     };
@@ -124,7 +128,8 @@ pub(crate) struct PartMarks {
     pub(crate) top: bool,
     /// The entry ends too close to others, and the part holds its end: a bar along the bottom.
     pub(crate) bottom: bool,
-    /// The entry's overlap spans on the part's day, in minutes since its midnight: bars along the sides.
+    /// The entry's overlap spans and its spans where nobody is free (ADR 0023: an entry has only one kind) on the part's
+    /// day, in minutes since its midnight: bars along the sides.
     pub(crate) overlaps: Vec<(u16, u16)>,
 }
 
@@ -137,6 +142,7 @@ pub(crate) fn part_marks(conflicts: &EntryConflicts, time: &TimeRange, day: &Tim
         overlaps: conflicts
             .overlaps
             .iter()
+            .chain(&conflicts.no_one_free)
             .filter_map(|span| clip_to_range(span, day))
             .collect(),
     }

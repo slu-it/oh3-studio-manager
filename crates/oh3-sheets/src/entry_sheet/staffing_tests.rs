@@ -13,35 +13,40 @@ use oh3_ui::directory::Directory;
 use oh3_ui::test_support::{booked, coloured, kind, type_id};
 use rstest::rstest;
 
-/// The app's lists as the staffing warning reads them: studios A and B, type 1 needing a person, type 2 not; one
-/// person works, with a break of 15 minutes.
-struct World {
-    entries: Vec<CalendarEntry>,
-    directory: Directory,
-    planning: Option<Planning>,
-    today: Date,
+/// The app's lists as the staffing warning reads them: studios A and B, type 1 binding a person, type 2 a marker,
+/// type 3 needing somebody free; one person works, with a break of 15 minutes.
+pub(super) struct World {
+    pub(super) entries: Vec<CalendarEntry>,
+    pub(super) directory: Directory,
+    pub(super) planning: Option<Planning>,
+    pub(super) today: Date,
+    pub(super) locale: &'static str,
 }
 
 impl World {
-    fn new(entries: Vec<CalendarEntry>) -> Self {
+    pub(super) fn new(entries: Vec<CalendarEntry>) -> Self {
         Self {
             entries,
             directory: Directory::default(),
             planning: Some(working(1)),
             today: DAY,
+            locale: "de",
         }
     }
 
     /// The shown lines of the warning for `draft` (a new entry unless `editing`) with `kept` as the stored time.
-    fn lines(&self, editing: Option<EntryId>, draft: &EntryDraft, kept: Option<TimeRange>) -> Vec<String> {
-        rust_i18n::set_locale("de");
+    pub(super) fn lines(&self, editing: Option<EntryId>, draft: &EntryDraft, kept: Option<TimeRange>) -> Vec<String> {
+        rust_i18n::set_locale(self.locale);
         let studios = [
             coloured(1, "A", StudioColor::Blue),
             coloured(2, "B", StudioColor::Orange),
         ];
         let mut flagged = kind(1, "Event", TypePattern::Plain);
         flagged.staffing = oh3_core::StaffingRole::Binds;
-        let types = [flagged, kind(2, "Frei", TypePattern::Plain)];
+        let mut marker = kind(2, "Frei", TypePattern::Plain);
+        marker.staffing = oh3_core::StaffingRole::Marker;
+        // Type 3 needs somebody free, the default.
+        let types = [flagged, marker, kind(3, "Miete", TypePattern::Plain)];
         let known = Known {
             studios: &studios,
             entry_types: &types,
@@ -63,7 +68,7 @@ impl World {
 }
 
 /// Entry `n` of studio `studio` with the flagged type, from `start` to `end`, titled `title`.
-fn staffed(n: u128, studio: u128, (start, end): (&str, &str), title: &str) -> CalendarEntry {
+pub(super) fn staffed(n: u128, studio: u128, (start, end): (&str, &str), title: &str) -> CalendarEntry {
     CalendarEntry {
         kind: Some(type_id(1)),
         ..entry(n, studio, start, end, title)
@@ -71,7 +76,7 @@ fn staffed(n: u128, studio: u128, (start, end): (&str, &str), title: &str) -> Ca
 }
 
 /// The new entry's draft (12:00 to 13:00 on [`DAY`]) with the type `kind`.
-fn draft_of(kind: Option<u128>) -> EntryDraft {
+pub(super) fn draft_of(kind: Option<u128>) -> EntryDraft {
     EntryDraft {
         kind: kind.map(type_id),
         ..new_draft()
@@ -89,17 +94,6 @@ fn a_flagged_draft_overlapping_a_flagged_entry_gets_its_line() {
     let lines = world.lines(None, &draft_of(Some(1)), None);
 
     assert_eq!(lines, ["Überschneidung: 12:30–13:30 Eins, A"]);
-}
-
-#[rstest]
-#[case::flagged(Some(1), 1)]
-#[case::unflagged(Some(2), 0)]
-#[case::untyped(None, 0)]
-#[case::unknown_type(Some(9), 0)]
-fn only_a_draft_of_a_type_that_needs_a_person_warns(#[case] kind: Option<u128>, #[case] count: usize) {
-    let world = World::new(vec![staffed(10, 1, ("12:30", "13:30"), "Eins")]);
-
-    assert_eq!(world.lines(None, &draft_of(kind), None).len(), count);
 }
 
 #[test]

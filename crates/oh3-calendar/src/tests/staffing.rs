@@ -80,8 +80,10 @@ pub(super) fn marked(harness: &Harness<'static, Fixture>, name: &str) -> bool {
 fn both_entries_of_an_overlap_say_so_at_the_end_of_their_names_and_an_entry_needing_nobody_does_not() {
     let mut entries = overlapping(TODAY);
     entries.push(entry(3, 2, TODAY, "10:00", "11:00", "Frei", Some(2)));
+    let mut fixture = staffed(entries);
+    fixture.types[1].staffing = StaffingRole::Marker;
 
-    let harness = staffed(entries).harness("de");
+    let harness = fixture.harness("de");
 
     assert!(marked(&harness, "Shooting, 10:00–12:00, A, Event"));
     assert!(marked(&harness, "Portrait, 11:00–13:00, B, Event"));

@@ -1,6 +1,7 @@
 //! The staffing marks while an entry is dragged in the day and week grid (ADR 0018): the preview and every other block
 //! show the marks they would have after the drop, the old place shows none.
 
+use super::nobody_free::rented_between;
 use super::staffing::{TUESDAY, amber, event, overlapping, polygons, red, staffed, tuesday};
 use super::*;
 use crate::block::TEXT_PADDING;
@@ -251,4 +252,59 @@ fn the_first_frame_the_pointer_reaches_the_conflicting_place_already_shows_the_b
     harness.step();
 
     assert_eq!(polygons(&harness, amber(&harness)).len(), 2);
+}
+
+const MIET_APART: &str = "Miet, 14:00–15:00, B, Mietstudio";
+
+#[test]
+fn a_watched_entry_dragged_into_the_time_everybody_is_busy_shows_the_bars_on_its_preview_and_out_of_it_none() {
+    let mut harness = rented_between("14:00", "15:00").harness("de");
+    assert_eq!(polygons(&harness, red(&harness)), [], "setup: nobody is warned");
+    let from = block(&harness, MIET_APART).center();
+
+    // Miet's preview starts at 10:30, while the shooting and its break keep her busy until 11:30.
+    let to = point(&harness, MONDAY, "11:00");
+    press_and_move(&mut harness, from, to);
+
+    let bars = polygons(&harness, red(&harness));
+    assert_eq!(bars.len(), 2, "{bars:?}");
+    let (top, bottom) = (point(&harness, MONDAY, "10:30").y, point(&harness, MONDAY, "11:30").y);
+    assert!(
+        bars.iter()
+            .all(|bar| bar.top() >= top - 0.5 && bar.bottom() <= bottom + 0.5),
+        "{bars:?}"
+    );
+
+    // Moved on, out of that time, the bars go.
+    let away = point(&harness, MONDAY, "16:30");
+    harness.hover_at(away);
+    harness.run();
+    assert_eq!(polygons(&harness, red(&harness)), []);
+}
+
+#[test]
+fn a_bound_entry_dragged_into_a_watched_ones_time_marks_it_before_the_drop() {
+    let mut harness = staffed(vec![
+        event(1, 1, TODAY, "14:00", "15:00", "Shooting"),
+        entry(2, 2, TODAY, "10:30", "12:00", "Miet", Some(3)),
+    ])
+    .harness("de");
+    harness.state_mut().types.push(oh3_ui::test_support::kind(
+        3,
+        "Mietstudio",
+        oh3_core::TypePattern::Plain,
+    ));
+    harness.state_mut().planning = Some(super::staffing::planning(1, 30));
+    harness.run();
+    assert_eq!(polygons(&harness, red(&harness)), [], "setup: nobody is warned");
+    let from = block(&harness, "Shooting, 14:00–15:00, A, Event").center();
+
+    // Shooting's preview starts at 10:00.
+    let to = point(&harness, MONDAY, "10:30");
+    press_and_move(&mut harness, from, to);
+
+    let miet = block(&harness, "Miet, 10:30–12:00, B, Mietstudio, Personalkonflikt");
+    let bars = polygons(&harness, red(&harness));
+    assert_eq!(bars.len(), 2, "{bars:?}");
+    assert!(bars.iter().all(|bar| miet.contains_rect(*bar)), "{bars:?}");
 }

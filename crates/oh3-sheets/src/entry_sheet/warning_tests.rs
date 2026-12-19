@@ -245,7 +245,7 @@ fn five_partners_show_three_lines_and_the_rest_as_a_count() {
 }
 
 #[test]
-fn the_box_comes_with_a_type_that_needs_a_person_and_goes_with_one_that_does_not() {
+fn the_box_shows_for_an_untyped_draft_and_a_type_that_binds_and_goes_with_a_marker_type() {
     let mut harness = sheet_in(
         "de",
         egui::vec2(800.0, 1400.0),
@@ -253,18 +253,16 @@ fn the_box_comes_with_a_type_that_needs_a_person_and_goes_with_one_that_does_not
         vec![staffed(10, 2, "12:30", "13:30", "Eins")],
     );
     harness.state_mut().types[0].staffing = oh3_core::StaffingRole::Binds;
+    harness.state_mut().types[1].staffing = oh3_core::StaffingRole::Marker;
     harness.state_mut().planning = Some(working(1));
     harness.run_steps(3);
-    assert!(!has_text(&harness, STAFFING_TITLE), "untyped");
+    assert!(has_text(&harness, STAFFING_TITLE), "untyped: it needs somebody free");
 
     pick(&mut harness, "Eintragsart", "Event");
     assert!(has_text(&harness, STAFFING_TITLE), "after picking Event");
 
     pick(&mut harness, "Eintragsart", "Blockiert");
-    assert!(
-        !has_text(&harness, STAFFING_TITLE),
-        "after picking a type that needs nobody"
-    );
+    assert!(!has_text(&harness, STAFFING_TITLE), "after picking a marker type");
 }
 
 #[test]

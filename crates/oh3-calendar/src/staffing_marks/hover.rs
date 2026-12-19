@@ -13,7 +13,8 @@ use oh3_ui::names::studio_name;
 const HOVER_LINES: usize = 3;
 
 /// The hover text of a block part on `day` whose entry has `conflicts`: a line per partner, the overlaps first, then
-/// those whose break it starts in, then those that start in its break, each by start (as `conflicts` has them); at most
+/// those that keep everybody busy while it needs somebody free ("nobody free"), then those whose break it starts in,
+/// then those that start in its break, each by start (as `conflicts` has them); at most
 /// [`HOVER_LINES`], then "+N more". Partners are found in `data`'s entries; one not there is left out. The break the lines
 /// name is that of `planning`, the one `conflicts` were worked out from.
 pub(crate) fn hover_text(conflicts: &EntryConflicts, day: Date, data: &CalendarData<'_>, planning: Planning) -> String {
@@ -33,6 +34,16 @@ pub(crate) fn hover_text(conflicts: &EntryConflicts, day: Date, data: &CalendarD
         let (start, end) = (at(entry.time.start()), at(entry.time.end()));
         t!(
             "calendar.staffing_overlap",
+            text = text(entry),
+            studio = studio(entry),
+            start = start,
+            end = end
+        )
+    });
+    let nobody_free = partners(&conflicts.no_one_free_partners).into_iter().map(|entry| {
+        let (start, end) = (at(entry.time.start()), at(entry.time.end()));
+        t!(
+            "calendar.staffing_no_one_free",
             text = text(entry),
             studio = studio(entry),
             start = start,
@@ -60,6 +71,7 @@ pub(crate) fn hover_text(conflicts: &EntryConflicts, day: Date, data: &CalendarD
         )
     });
     let mut lines: Vec<String> = overlaps
+        .chain(nobody_free)
         .chain(after)
         .chain(before)
         .map(std::borrow::Cow::into_owned)
