@@ -89,3 +89,21 @@ Tests pass in the Linux aarch64 sandbox but run in CI on Linux x86_64 and macOS 
 
 See `.claude/scripts/run-app.sh` (header): throwaway `HOME`/XDG dirs, own Xvfb display, screenshots with
 `import -window root`.
+
+`run-app.sh --seed <scenario>` plants data before the app starts: it runs the example `crates/oh3-storage/examples/seed/` (`main.rs` and a file per scenario)
+(only the public storage API, values built through the core's checks; every entry is placed relative to today's Berlin
+date, or `--today YYYY-MM-DD` when run by hand; a data folder that already has a studio is refused). The scenarios:
+
+- `everyday`: 4 studios, 5 customers, 5 bookings (two studios in one, two of one customer, two unpaid and past, one
+  paid, one requested) and entries on every day from 2 days before to 4 after today.
+- `colours`: 8 studios, one per colour, with today one entry per entry type in each (every pattern on every colour).
+- `staffing`: 2 people working; yesterday, today and tomorrow each have an overlap of three, a back-to-back start that
+  cuts two breaks, and an overlapping entry of a type that needs no person (it must stay unmarked).
+- `long`: texts at the length limits (with wrapping words and one name without a space), 200 customers and 200 bookings
+  over the 60 days before and after today.
+
+`run-app.sh --close PID` closes the window like a window manager's close button (`WM_DELETE_WINDOW`, python3-xlib) and
+waits up to 10 s, so eframe saves its settings; `--stop` kills. `app-drive.sh [--display N] <command> … [-- <command> …]`
+drives the window: `click`, `dclick`, `drag` (press, move and release in one call), `press` (press and move in one call,
+no release) and `release`, `key`, `hold <keysym> <ms>`, `type`, `shot <file>`, `wait <ms>`. Its tests and those of
+`run-app.sh` are `.claude/scripts/tests/test-app-drive.sh` and `test-run-app.sh`.

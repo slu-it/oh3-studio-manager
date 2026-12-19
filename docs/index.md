@@ -8,7 +8,7 @@ Grep this file for your task's words; open only matching docs. Row format:
 | Doc | Summary | Keywords | Related |
 |---|---|---|---|
 | [Architecture](architecture.md) | Crates, dependency direction, public surface, external dependencies with reasons | crates, workspace, dependencies, layering, pub | ADR 0002 |
-| [Testing](testing.md) | Test kinds, subsets, script tests, red first, mutation runs, choosing the level, fakes, portability, real app | tests, nextest, kittest, xvfb, portability, fakes, ui tests, script tests, red first, prove-red, check-red, mutation runs | ADR 0006 |
+| [Testing](testing.md) | Test kinds, subsets, script tests, red first, mutation runs, choosing the level, fakes, portability, real app | tests, nextest, kittest, xvfb, script tests, red first, prove-red, check-red, mutation runs, seed, app-drive, ui tests | ADR 0006 |
 | [Safety](safety.md) | Rules protecting the studio's data: files, DB, destructive actions, commands, network, secrets | data loss, database, schema, network, secrets, delete | ADR 0003 |
 | [UI conventions](ui-conventions.md) | Strings, i18n keys, theme colours, touch sizes, icons, popups, tables, long-running work, stacked sheets, stored state | ui, i18n, strings, theme, dark, threads, touch, icons, table, sheet, focus, popup | ADR 0005, ADR 0009 |
 | [Process lessons](process-lessons.md) | Incidents behind the agent-workflow rules, for humans | process, incidents, lessons, hooks, rules | ADR 0001 |

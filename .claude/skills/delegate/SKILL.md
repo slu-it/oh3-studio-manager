@@ -10,9 +10,10 @@ brief → `implementer` in a worktree (`isolation: "worktree"`) → `reviewer` �
 (SendMessage) → after "Merge: yes", the window-test mutation run if the brief asked for one → merge. Mutation runs
 are bounded (implementer.md step 6): one over the diff, then reruns with `--rerun <the failed run's dir>`.
 Leftovers for which the reviewer names no killing test go to `.claude/mutants/gaps.tsv` and the round report.
-After each merged package that changes what the user sees: a real-app check (`run-app.sh`, screenshots in both
-themes, looked at), also at 800 × 500 and with what tests cannot do: a press and move within one frame
-(`xdotool mousedown 1 mousemove X Y` in one call), Tab through every field, Enter right after a change (does the focus still
+After each merged package that changes what the user sees: a real-app check (`run-app.sh --seed <scenario>` plants
+data, `app-drive.sh` clicks, types and takes screenshots in both themes, looked at), also at 800 × 500 and with
+what tests cannot do: a press and move within one frame (`app-drive.sh press`), a held key (`app-drive.sh hold`), Tab
+through every field, Enter right after a change (does the focus still
 sit where it was?), two records with long texts one after the other, a window made larger while scrolled to its end, and a
 failing save for anything that writes
 (a second connection holding `BEGIN IMMEDIATE` on a copy of the data folder). After the last package: a cross-package review, `full-build.sh`, a last real-app check, then
