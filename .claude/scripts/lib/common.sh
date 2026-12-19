@@ -3,6 +3,10 @@
 # Sets ROOT (repository root) and, inside the agent sandbox, a CARGO_TARGET_DIR of its own so Linux sandbox builds
 # never clobber the user's macOS host builds in target/ (ADR 0002).
 
+# The caller's git location variables (a `git rebase -x` exec sets GIT_DIR) must not send git into another
+# repository: unset before anything runs git. Same set as tests/lib.sh.
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_PREFIX GIT_COMMON_DIR
+
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 export ROOT
 if [ -n "${SANDBOX_NAME:-}${SANDBOX_VM_ID:-}" ] && [ -z "${CARGO_TARGET_DIR:-}" ]; then

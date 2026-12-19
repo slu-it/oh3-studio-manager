@@ -13,6 +13,9 @@
 # Exit codes: 0 ok (or hook input not about docs/), 1 problems found, 2 problems found in --hook mode.
 
 set -u
+# The caller's git location variables (a `git rebase -x` exec sets GIT_DIR) must not send git into another repository
+# (this script does not source lib/common.sh, which unsets them).
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_PREFIX GIT_COMMON_DIR
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 
 if [ "${1:-}" = "--hook" ]; then

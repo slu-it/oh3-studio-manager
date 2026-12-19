@@ -33,8 +33,6 @@
 # Exit codes: 0 OK, 1 FAILED, 3 usage error or refused, 4 another merge holds the lock.
 
 set -u
-# The caller's git location variables (a `git rebase -x` exec sets GIT_DIR) must not send git into another repository.
-unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR
 # shellcheck source=lib/common.sh
 source "$(dirname "$0")/lib/common.sh"
 
