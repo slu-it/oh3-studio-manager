@@ -296,8 +296,9 @@ const HOVER_LINES: usize = 3;
 
 /// The hover text of a block part on `day` whose entry has `conflicts`: a line per partner, the overlaps first, then
 /// those whose break it starts in, then those that start in its break, each by start (as `conflicts` has them); at most
-/// [`HOVER_LINES`], then "+N more". Partners are found in `data`'s entries; one not there is left out.
-pub(crate) fn hover_text(conflicts: &EntryConflicts, day: Date, data: &CalendarData<'_>) -> String {
+/// [`HOVER_LINES`], then "+N more". Partners are found in `data`'s entries; one not there is left out. The break the lines
+/// name is that of `planning`, the one `conflicts` were worked out from.
+pub(crate) fn hover_text(conflicts: &EntryConflicts, day: Date, data: &CalendarData<'_>, planning: Planning) -> String {
     let partners = |ids: &[EntryId]| -> Vec<&CalendarEntry> {
         ids.iter()
             .filter_map(|id| data.entries.iter().find(|entry| entry.id == *id))
@@ -309,6 +310,7 @@ pub(crate) fn hover_text(conflicts: &EntryConflicts, day: Date, data: &CalendarD
     };
     let studio = |entry: &CalendarEntry| studio_name(data.studios, entry.studio);
     let at = |time: Timestamp| moment(time, day);
+    let minutes = planning.break_length.minutes();
     let overlaps = partners(&conflicts.overlap_partners).into_iter().map(|entry| {
         let (start, end) = (at(entry.time.start()), at(entry.time.end()));
         t!(
@@ -323,6 +325,7 @@ pub(crate) fn hover_text(conflicts: &EntryConflicts, day: Date, data: &CalendarD
         let end = at(entry.time.end());
         t!(
             "calendar.staffing_after",
+            minutes = minutes,
             text = text(entry),
             studio = studio(entry),
             end = end
@@ -332,6 +335,7 @@ pub(crate) fn hover_text(conflicts: &EntryConflicts, day: Date, data: &CalendarD
         let start = at(entry.time.start());
         t!(
             "calendar.staffing_before",
+            minutes = minutes,
             text = text(entry),
             studio = studio(entry),
             start = start

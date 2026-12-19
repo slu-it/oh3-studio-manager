@@ -77,9 +77,10 @@ pub(super) fn blocks(
             };
             let id = ui.scope_id().with(("calendar block", entry.id, column.date));
             let mut response = block::show(ui, id, &block);
-            if let Some(conflicts) = conflicts.filter(|_| block.staffing.is_some()) {
+            // Conflicts are worked out only from a known planning, which the hover text names the break of.
+            if let (Some(conflicts), Some(planning)) = (conflicts.filter(|_| block.staffing.is_some()), grid.planning) {
                 response = response.on_hover_ui(|ui| {
-                    ui.label(staffing_marks::hover_text(conflicts, column.date, grid.data));
+                    ui.label(staffing_marks::hover_text(conflicts, column.date, grid.data, planning));
                 });
             }
             keep_block_in_view(ui, &response);

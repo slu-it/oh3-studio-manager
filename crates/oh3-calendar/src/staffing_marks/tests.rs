@@ -252,7 +252,7 @@ fn ids(ns: &[u128]) -> Vec<EntryId> {
 }
 
 /// The hover text on `DAY` of an entry with `conflicts` among `entries`, in `locale`.
-fn hover(locale: &str, conflicts: &EntryConflicts, entries: &[oh3_core::CalendarEntry]) -> Vec<String> {
+fn hover(locale: &str, minutes: u8, conflicts: &EntryConflicts, entries: &[oh3_core::CalendarEntry]) -> Vec<String> {
     rust_i18n::set_locale(locale);
     let studios = [
         oh3_ui::test_support::studio(1, "A"),
@@ -268,22 +268,40 @@ fn hover(locale: &str, conflicts: &EntryConflicts, entries: &[oh3_core::Calendar
         booking: None,
         planning: None,
     };
-    hover_text(conflicts, DAY, &data).lines().map(str::to_owned).collect()
+    let planning = oh3_core::Planning {
+        break_length: oh3_core::BreakLength::new(minutes).unwrap(),
+        ..oh3_core::Planning::default()
+    };
+    hover_text(conflicts, DAY, &data, planning)
+        .lines()
+        .map(str::to_owned)
+        .collect()
 }
 
 #[rstest]
-#[case::german("de", [
+#[case::german("de", 15, [
     "Überschneidung mit „O“ (B, 10:00–11:00)",
     "Keine 15 Minuten Pause nach „P“ (B, bis 09:00)",
     "Keine 15 Minuten Pause vor „Q“ (B, ab 12:00)",
 ])]
-#[case::english("en", [
+#[case::english("en", 15, [
     "Overlaps \"O\" (B, 10:00–11:00)",
     "No 15-minute break after \"P\" (B, until 09:00)",
     "No 15-minute break before \"Q\" (B, from 12:00)",
 ])]
+#[case::german_half_an_hour("de", 30, [
+    "Überschneidung mit „O“ (B, 10:00–11:00)",
+    "Keine 30 Minuten Pause nach „P“ (B, bis 09:00)",
+    "Keine 30 Minuten Pause vor „Q“ (B, ab 12:00)",
+])]
+#[case::english_half_an_hour("en", 30, [
+    "Overlaps \"O\" (B, 10:00–11:00)",
+    "No 30-minute break after \"P\" (B, until 09:00)",
+    "No 30-minute break before \"Q\" (B, from 12:00)",
+])]
 fn the_hover_text_names_the_overlaps_then_the_entry_before_then_the_entry_after(
     #[case] locale: &str,
+    #[case] minutes: u8,
     #[case] expected: [&str; 3],
 ) {
     let entries = [
@@ -298,7 +316,7 @@ fn the_hover_text_names_the_overlaps_then_the_entry_before_then_the_entry_after(
         starts_too_close: ids(&[3]),
     };
 
-    assert_eq!(hover(locale, &conflicts, &entries), expected);
+    assert_eq!(hover(locale, minutes, &conflicts, &entries), expected);
 }
 
 #[rstest]
@@ -325,7 +343,7 @@ fn a_partners_time_on_another_day_has_its_date(
         ..EntryConflicts::default()
     };
 
-    assert_eq!(hover("de", &conflicts, &entries), [expected]);
+    assert_eq!(hover("de", 15, &conflicts, &entries), [expected]);
 }
 
 #[test]
@@ -337,7 +355,7 @@ fn a_partner_not_among_the_entries_is_left_out_and_one_without_a_text_is_an_entr
     };
 
     assert_eq!(
-        hover("de", &conflicts, &entries),
+        hover("de", 15, &conflicts, &entries),
         ["Überschneidung mit „Eintrag“ (B, 10:00–11:00)"]
     );
 }
@@ -352,7 +370,7 @@ fn three_partners_are_listed_without_a_line_of_more() {
         ..EntryConflicts::default()
     };
 
-    assert_eq!(hover("de", &conflicts, &entries).len(), 3);
+    assert_eq!(hover("de", 15, &conflicts, &entries).len(), 3);
 }
 
 #[test]
@@ -365,7 +383,7 @@ fn of_five_partners_three_are_listed_and_two_counted() {
         ..EntryConflicts::default()
     };
 
-    let lines = hover("de", &conflicts, &entries);
+    let lines = hover("de", 15, &conflicts, &entries);
 
     assert_eq!((lines.len(), lines.last().map(String::as_str)), (4, Some("+2 weitere")));
 }

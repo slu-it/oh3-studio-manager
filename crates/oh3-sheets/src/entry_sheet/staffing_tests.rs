@@ -395,7 +395,7 @@ fn a_draft_right_after_an_entry_of_its_booking_does_not_warn(#[case] booking: u1
 /// Eins (11:00 to 11:45) and the new draft from 12:00: a quarter of an hour apart, a conflict only with a longer break.
 #[rstest]
 #[case::a_quarter_of_an_hour(15, &[])]
-#[case::half_an_hour(30, &["Keine 15 Min. Pause: 11:00–11:45 Eins, B"])]
+#[case::half_an_hour(30, &["Keine 30 Min. Pause: 11:00–11:45 Eins, B"])]
 fn a_draft_warns_within_the_break_the_app_knows(#[case] minutes: u8, #[case] expected: &[&str]) {
     let mut world = World::new(vec![staffed(10, 2, ("11:00", "11:45"), "Eins")]);
     world.planning = Some(Planning {

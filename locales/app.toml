@@ -58,7 +58,13 @@ people = { de = "Personen im Dienst", en = "People working" }
 people_value = { de = "Personen im Dienst: %{count}", en = "People working: %{count}" }
 fewer = { de = "Weniger", en = "Fewer" }
 more = { de = "Mehr", en = "More" }
-explanation = { de = "So viele Kalendereinträge, die eine Person aus dem Team binden, können gleichzeitig laufen. Nach jedem braucht die Person 15 Minuten Pause. Kalender und Eintragsdialog warnen ab heute, wo das nicht reicht.", en = "This many calendar entries that need a team member can run at the same time. After each, that person needs a 15-minute break. From today on, the calendar and the entry sheet warn where this is not enough." }
+break = { de = "Pause nach jedem Eintrag", en = "Break after each entry" }
+break_minutes = { de = "%{minutes} Min.", en = "%{minutes} min" }
+# The break's accessible name; the break shows its minutes alone.
+break_value = { de = "Pause nach jedem Eintrag: %{minutes} Minuten", en = "Break after each entry: %{minutes} minutes" }
+shorter = { de = "Kürzer", en = "Shorter" }
+longer = { de = "Länger", en = "Longer" }
+explanation = { de = "So viele Kalendereinträge, die eine Person aus dem Team binden, können gleichzeitig laufen. Nach jedem braucht die Person die eingestellte Pause. Kalender und Eintragsdialog warnen ab heute, wo das nicht reicht.", en = "This many calendar entries that need a team member can run at the same time. After each, that person needs the break set here. From today on, the calendar and the entry sheet warn where this is not enough." }
 
 # Buttons shared by the sheet, the dialog and the detail page.
 [action]
@@ -106,7 +112,7 @@ also_used_by = { de = "Auch bei: %{names}", en = "Also used by: %{names}" }
 # The sheet's checkbox, the info icon by it (and what a screen reader calls the icon), and what a screen reader hears
 # after the name of a row of a type that needs a team member.
 needs_person = { de = "Bindet eine Person aus dem Team", en = "Needs a team member" }
-needs_person_info = { de = "Kalendereinträge dieser Art brauchen die ganze Zeit eine Person aus dem Team und danach 15 Minuten Pause. Kalender und Eintragsdialog warnen, wenn dafür nicht genug Personen im Dienst sind (Einstellungen › Planung).", en = "Calendar entries of this type need a team member the whole time, then a 15-minute break. The calendar and the entry sheet warn when there are not enough people working for that (Configuration › Planning)." }
+needs_person_info = { de = "Kalendereinträge dieser Art brauchen die ganze Zeit eine Person aus dem Team und danach eine Pause. Kalender und Eintragsdialog warnen, wenn dafür nicht genug Personen im Dienst sind (Einstellungen › Planung).", en = "Calendar entries of this type need a team member the whole time, then a break. The calendar and the entry sheet warn when there are not enough people working for that (Configuration › Planning)." }
 needs_person_info_name = { de = "Hinweis zur Person aus dem Team", en = "About the team member" }
 needs_person_suffix = { de = "bindet eine Person", en = "needs a team member" }
 # The sheet's hints while Save is disabled.
@@ -162,7 +168,7 @@ overlap = { de = "Überschneidet sich mit:", en = "Overlaps with:" }
 staffing_title = { de = "Nicht genug Personen im Dienst (%{count}):", en = "Not enough people working (%{count}):" }
 # Its lines: %{line} is "12:00–14:00 Hochzeit Müller, Studio B".
 staffing_overlaps = { de = "Überschneidung: %{line}", en = "Overlap: %{line}" }
-staffing_no_break = { de = "Keine 15 Min. Pause: %{line}", en = "No 15-min break: %{line}" }
+staffing_no_break = { de = "Keine %{minutes} Min. Pause: %{line}", en = "No %{minutes}-min break: %{line}" }
 delete_title = { de = "Kalendereintrag löschen?", en = "Delete calendar entry?" }
 delete_text = { de = "„%{label}“ am %{date} wird endgültig gelöscht.", en = "\"%{label}\" on %{date} will be deleted permanently." }
 
@@ -396,8 +402,8 @@ block_typed = { de = "%{text}, %{time}, %{studio}, %{kind}", en = "%{text}, %{ti
 staffing_conflict = { de = "Personalkonflikt", en = "staffing conflict" }
 # A block's hover text, one line per partner: it overlaps it, it starts in its break, it ends where the partner's break is cut.
 staffing_overlap = { de = "Überschneidung mit „%{text}“ (%{studio}, %{start}–%{end})", en = "Overlaps \"%{text}\" (%{studio}, %{start}–%{end})" }
-staffing_after = { de = "Keine 15 Minuten Pause nach „%{text}“ (%{studio}, bis %{end})", en = "No 15-minute break after \"%{text}\" (%{studio}, until %{end})" }
-staffing_before = { de = "Keine 15 Minuten Pause vor „%{text}“ (%{studio}, ab %{start})", en = "No 15-minute break before \"%{text}\" (%{studio}, from %{start})" }
+staffing_after = { de = "Keine %{minutes} Minuten Pause nach „%{text}“ (%{studio}, bis %{end})", en = "No %{minutes}-minute break after \"%{text}\" (%{studio}, until %{end})" }
+staffing_before = { de = "Keine %{minutes} Minuten Pause vor „%{text}“ (%{studio}, ab %{start})", en = "No %{minutes}-minute break before \"%{text}\" (%{studio}, from %{start})" }
 
 [calendar.weekday]
 mon = { de = "Montag", en = "Monday" }

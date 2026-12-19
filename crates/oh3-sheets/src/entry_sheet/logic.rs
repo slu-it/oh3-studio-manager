@@ -6,7 +6,7 @@ use std::borrow::Cow;
 use jiff::civil::Date;
 use oh3_core::{
     Booking, Busy, CalendarEntry, CustomerId, DraftErrors, EntryConflicts, EntryDraft, EntryId, EntryLink, NewEntry,
-    Quarter, TimeRange, draft_conflicts, overlapping,
+    Planning, Quarter, TimeRange, draft_conflicts, overlapping,
 };
 use rust_i18n::t;
 
@@ -136,7 +136,7 @@ pub(super) fn staffing_lines(
     let conflicts = draft_conflicts(own, &busy, planning);
     partners(&conflicts, known.entries)
         .into_iter()
-        .map(|(entry, overlaps)| staffing_line(entry, overlaps, draft.date, known))
+        .map(|(entry, overlaps)| staffing_line(entry, overlaps, draft.date, planning, known))
         .collect()
 }
 
@@ -161,10 +161,16 @@ pub(super) fn partners<'a>(conflicts: &EntryConflicts, entries: &'a [CalendarEnt
     found
 }
 
-/// "12:00–14:00 Hochzeit Müller, Studio B – überschneidet sich" / "… – keine 15 Min. Pause": the partner's part of the
+/// "12:00–14:00 Hochzeit Müller, Studio B – überschneidet sich" / "… – keine 30 Min. Pause": the partner's part of the
 /// draft's day `day` (else of the day it starts on, with that day's short date in front), its main text, else "Entry", and
 /// its studio.
-fn staffing_line(entry: &CalendarEntry, overlaps: bool, day: Date, known: &Known<'_>) -> WarningLine {
+fn staffing_line(
+    entry: &CalendarEntry,
+    overlaps: bool,
+    day: Date,
+    planning: Planning,
+    known: &Known<'_>,
+) -> WarningLine {
     let when = part_span(entry, day);
     let text =
         block::main_text(entry.details.title(), entry.link, known.directory).unwrap_or_else(|| t!("calendar.entry"));
@@ -174,7 +180,11 @@ fn staffing_line(entry: &CalendarEntry, overlaps: bool, day: Date, known: &Known
         if overlaps {
             t!("entry.staffing_overlaps", line = line)
         } else {
-            t!("entry.staffing_no_break", line = line)
+            t!(
+                "entry.staffing_no_break",
+                minutes = planning.break_length.minutes(),
+                line = line
+            )
         }
         .into_owned(),
     )

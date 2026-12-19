@@ -478,3 +478,21 @@ fn a_longer_break_alone_marks_the_start_it_now_cuts() {
 
     assert_eq!(a_quarter_apart_marks(&harness), ([true, true], 2));
 }
+
+#[test]
+fn the_hover_text_says_the_minutes_of_the_break_the_calendar_is_given() {
+    let entries = vec![
+        event(1, 1, TODAY, "10:00", "12:00", "X"),
+        event(4, 2, TODAY, "09:00", "09:30", "P"),
+    ];
+    let mut fixture = staffed(entries);
+    fixture.planning = Some(planning(1, 45));
+    let mut harness = fixture.span(24.0).harness("de");
+    let block = rect_of(&harness, Role::Button, "X, 10:00–12:00, A, Event, Personalkonflikt");
+
+    harness.hover_at(block.center());
+    harness.run_steps(8); // a tooltip waits until the pointer rests
+
+    let text = "Keine 45 Minuten Pause nach „P“ (B, bis 09:30)";
+    assert_eq!(painted(&harness, text).len(), 1, "no tooltip {text:?}");
+}

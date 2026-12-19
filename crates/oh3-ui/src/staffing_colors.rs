@@ -8,7 +8,7 @@ use crate::studio_colors::contrast_mark;
 /// What a staffing mark says.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ConflictKind {
-    /// No 15-minute break between two entries: amber.
+    /// No full break between two entries: amber.
     BackToBack,
     /// More entries running than people working: red.
     Overlap,

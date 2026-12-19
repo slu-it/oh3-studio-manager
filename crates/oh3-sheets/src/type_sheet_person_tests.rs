@@ -14,7 +14,7 @@ use oh3_ui::test_support::{click_button, focused_name, kind, press, type_fields,
 
 const BOX: &str = "Bindet eine Person aus dem Team";
 const ICON: &str = "Hinweis zur Person aus dem Team";
-const INFO: &str = "Kalendereinträge dieser Art brauchen die ganze Zeit eine Person aus dem Team und danach 15 Minuten Pause. \
+const INFO: &str = "Kalendereinträge dieser Art brauchen die ganze Zeit eine Person aus dem Team und danach eine Pause. \
 Kalender und Eintragsdialog warnen, wenn dafür nicht genug Personen im Dienst sind (Einstellungen › Planung).";
 
 fn ticked(harness: &Harness<'static, Fixture>) -> bool {
@@ -202,7 +202,7 @@ fn the_checkbox_and_its_info_speak_english() {
         .click();
     harness.run_steps(10);
     harness.get_by_label(
-        "Calendar entries of this type need a team member the whole time, then a 15-minute break. The calendar and the entry \
+        "Calendar entries of this type need a team member the whole time, then a break. The calendar and the entry \
 sheet warn when there are not enough people working for that (Configuration › Planning).",
     );
 }
