@@ -377,6 +377,7 @@ fn the_startup_error_screen_has_no_banner() {
     let mut app = OH3App::new(
         Startup::Failed(StorageError::NoDataDir),
         Settings::default(),
+        BackupSettings::default(),
         Language::German,
         || {},
     );

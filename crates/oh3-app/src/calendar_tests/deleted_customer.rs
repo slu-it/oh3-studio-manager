@@ -7,6 +7,7 @@ use crate::startup::Startup;
 use crate::test_support::{content_buttons, week_settings};
 use oh3_core::{CustomerId, EntryLink, Language, NewBooking, NewEntry, StudioName};
 use oh3_storage::Database;
+use oh3_ui::settings::BackupSettings;
 use oh3_ui::store::{FakeWorker, Store, StoreCommand, StoreEvent};
 use oh3_ui::test_support::{customer, drag, press_and_move};
 use std::sync::mpsc::{Receiver, channel};
@@ -68,10 +69,16 @@ fn shooting(studio: oh3_core::StudioId, day: Date, link: EntryLink) -> NewEntry 
 fn app_on(db: Database) -> (Harness<'static, OH3App>, Receiver<()>) {
     rust_i18n::set_locale("de");
     let (notify, events) = channel();
-    let app = OH3App::new(Startup::Ready(db), week_settings(), Language::German, move || {
-        // The test may have ended.
-        let _ = notify.send(());
-    })
+    let app = OH3App::new(
+        Startup::Ready(db),
+        week_settings(),
+        BackupSettings::default(),
+        Language::German,
+        move || {
+            // The test may have ended.
+            let _ = notify.send(());
+        },
+    )
     .with_clock(wednesday);
     let harness = Harness::builder()
         .with_size(vec2(1200.0, 800.0))

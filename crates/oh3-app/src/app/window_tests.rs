@@ -13,7 +13,13 @@ use std::time::Duration;
 // nextest runs every test in its own process, so setting the global locale here cannot leak into other tests.
 fn harness(startup: Startup, locale: &str) -> Harness<'static, OH3App> {
     rust_i18n::set_locale(locale);
-    let mut harness = test_harness(OH3App::new(startup, Settings::default(), Language::German, || {}));
+    let mut harness = test_harness(OH3App::new(
+        startup,
+        Settings::default(),
+        BackupSettings::default(),
+        Language::German,
+        || {},
+    ));
     harness.run();
     harness
 }
@@ -32,6 +38,7 @@ fn error_heading_sits_a_quarter_down_the_window() {
     let mut harness = test_harness(OH3App::new(
         Startup::Failed(too_new()),
         Settings::default(),
+        BackupSettings::default(),
         Language::German,
         || {},
     ));
@@ -162,17 +169,26 @@ fn a_ready_app_shows_the_studios_the_worker_loaded() {
         .add_studio(&oh3_core::StudioName::parse("A").unwrap(), oh3_core::StudioColor::Blue)
         .unwrap();
     let (repaint, repaints) = std::sync::mpsc::channel();
-    let app = OH3App::new(Startup::Ready(db), Settings::default(), Language::German, move || {
-        repaint.send(()).unwrap();
-    });
+    let app = OH3App::new(
+        Startup::Ready(db),
+        Settings::default(),
+        BackupSettings::default(),
+        Language::German,
+        move || {
+            repaint.send(()).unwrap();
+        },
+    );
     let mut harness = test_harness(app);
 
-    assert_eq!(
-        repaints.recv_timeout(Duration::from_secs(10)),
-        Ok(()),
-        "repaint requested"
-    );
+    // The backup thread calls `notify` too (it reports the newest backup at start): wait for the studios, not the
+    // first repaint.
     harness.run();
+    while harness.state().studios().is_empty() {
+        repaints
+            .recv_timeout(Duration::from_secs(10))
+            .expect("the worker has nothing more to say");
+        harness.run();
+    }
 
     assert_eq!(harness.state().studios(), [stored]);
 }

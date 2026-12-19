@@ -6,7 +6,7 @@
 
 mod common;
 
-use common::{WINDOW_DEADLINE, start_app, wait_for_window};
+use common::{WINDOW_DEADLINE, start_app, wait_for_file, wait_for_window};
 
 #[test]
 #[ignore = "needs an X display; run via .claude/scripts/verify.sh --ui"]
@@ -28,7 +28,7 @@ fn window_opens_and_database_is_created_in_the_data_dir() {
         "app exited after showing its window"
     );
     let db = home.path().join("data/oh3-studio-manager/oh3-studio-manager.sqlite3");
-    assert!(db.is_file(), "database not created at {}", db.display());
+    assert!(wait_for_file(&db), "database not created at {}", db.display());
 }
 
 #[test]
@@ -48,7 +48,7 @@ fn data_dir_override_replaces_the_data_dir() {
     );
 
     let db = dev_data.join(oh3_storage::DATABASE_FILE_NAME);
-    assert!(db.is_file(), "database not created at {}", db.display());
+    assert!(wait_for_file(&db), "database not created at {}", db.display());
     let default_dir = home.path().join("data/oh3-studio-manager");
     assert!(!default_dir.exists(), "the default data dir was created as well");
 }

@@ -3,6 +3,7 @@
 //! `oh3_ui::test_support`.
 
 use crate::app::OH3App;
+
 use egui::Pos2;
 use egui::accesskit::Role;
 use egui_kittest::kittest::{NodeT as _, Queryable};
@@ -10,6 +11,9 @@ use egui_kittest::{Harness, Node};
 use oh3_core::Studio;
 use oh3_ui::store::{FakeWorker, Store, StoreEvent};
 use oh3_ui::style::SIDEBAR_WIDTH;
+
+#[path = "../tests/common/old_database.rs"]
+pub(crate) mod old_database;
 
 /// The buttons labelled `label` in the sidebar, the left `SIDEBAR_WIDTH` points of the window. The content area can
 /// hold buttons of the same names (the Studios page lists the studios and has an add row), so a query over the

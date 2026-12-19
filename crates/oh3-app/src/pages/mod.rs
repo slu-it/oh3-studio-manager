@@ -22,11 +22,12 @@ use oh3_core::{
 };
 use rust_i18n::t;
 
+use crate::app::backup_status::BackupStatus;
 use crate::app::calendar_wiring::Calendars;
 use oh3_calendar::{self, CalendarData, CalendarOutput};
 use oh3_sheets::Dialogs;
 use oh3_ui::directory::Directory;
-use oh3_ui::settings::Settings;
+use oh3_ui::settings::{BackupSettings, Settings};
 use oh3_ui::style::{MIN_TOUCH, button_width, keep_focus_in_view};
 
 /// What the user changed on a booking's page without a sheet; the app sends it.
@@ -78,6 +79,16 @@ pub(crate) struct PageContext<'a> {
     pub(crate) set_people_working: Option<PeopleWorking>,
     /// Set by the Planning tab when the user stepped the break after each entry: the new break.
     pub(crate) set_break_length: Option<BreakLength>,
+    /// What the backup thread last reported, for the Backup tab.
+    #[cfg_attr(not(test), expect(dead_code, reason = "no page shows it yet (the Backup tab, P5)"))]
+    pub(crate) backup_status: &'a BackupStatus,
+    /// The backup folder and interval as the user last picked them.
+    #[cfg_attr(not(test), expect(dead_code, reason = "no page shows it yet (the Backup tab, P5)"))]
+    pub(crate) backup_settings: &'a BackupSettings,
+    /// Set by the Backup tab when the user picked another folder or interval: the new settings.
+    pub(crate) set_backup_settings: Option<BackupSettings>,
+    /// Set by the Backup tab when the user asked for a backup now.
+    pub(crate) backup_now: bool,
     /// Set by a booking's page when the user changed something without a sheet.
     pub(crate) booking_change: Option<BookingChange>,
     /// What the Bookings page keeps while another page is shown.

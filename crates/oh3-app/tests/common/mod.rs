@@ -71,6 +71,16 @@ pub(crate) fn wait_for_window(app: &mut App) -> Option<u32> {
     None
 }
 
+/// Polls until `path` is a file, or the deadline passes; whether it is. The window exists before eframe calls the
+/// creator, which opens the database: a file the creator makes is not there yet when the window is found.
+pub(crate) fn wait_for_file(path: &Path) -> bool {
+    let start = Instant::now();
+    while !path.is_file() && start.elapsed() < WINDOW_DEADLINE {
+        std::thread::sleep(POLL);
+    }
+    path.is_file()
+}
+
 /// Asks the window to close by sending `WM_DELETE_WINDOW`, as a window manager's close button does. (`xdotool` of
 /// this version has no `windowclose`, and CI runs Xvfb without a window manager.)
 pub(crate) fn request_close(window: u32) {

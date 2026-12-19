@@ -36,7 +36,6 @@ fn main() -> eframe::Result {
     rust_i18n::set_locale(os_language.code());
     tracing::info!(?os_language, "starting");
 
-    let startup = startup::open_database();
     let env_theme = oh3_ui::theme::from_env(std::env::var("OH3_THEME").ok().as_deref());
 
     let options = eframe::NativeOptions {
@@ -52,12 +51,20 @@ fn main() -> eframe::Result {
         options,
         Box::new(move |cc| {
             let settings = oh3_ui::settings::Settings::load(cc.storage);
+            let backup_settings = oh3_ui::settings::BackupSettings::load(cc.storage);
+            // Opened here, not before the window: the backup folder is in the settings, which only the creator can read.
+            let data_dir = oh3_storage::default_data_dir();
+            let startup = startup::open_database(data_dir, &backup_settings, &startup::berlin_now());
             oh3_ui::settings::apply_startup(&cc.egui_ctx, settings, os_language, env_theme);
             oh3_ui::style::apply(&cc.egui_ctx);
             let ctx = cc.egui_ctx.clone();
-            Ok(Box::new(app::OH3App::new(startup, settings, os_language, move || {
-                ctx.request_repaint();
-            })))
+            Ok(Box::new(app::OH3App::new(
+                startup,
+                settings,
+                backup_settings,
+                os_language,
+                move || ctx.request_repaint(),
+            )))
         }),
     )
 }

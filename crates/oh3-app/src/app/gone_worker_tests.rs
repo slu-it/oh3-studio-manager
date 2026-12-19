@@ -80,7 +80,7 @@ fn without_a_known_planning_a_step_of_the_people_working_sends_nothing() {
 
     app.set_people_working(PeopleWorking::MAX);
 
-    assert_eq!((app.planning, app.last_error), (None, None));
+    assert_eq!((app.planning, app.last_error.clone()), (None, None));
 }
 
 #[test]
@@ -105,7 +105,7 @@ fn without_a_known_planning_a_step_of_the_break_sends_nothing() {
 
     app.set_break_length(oh3_core::BreakLength::MAX);
 
-    assert_eq!((app.planning, app.last_error), (None, None));
+    assert_eq!((app.planning, app.last_error.clone()), (None, None));
 }
 
 // The sheet that waits for the save shows its failure; a read changes nothing the user could think is done.

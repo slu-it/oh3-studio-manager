@@ -4,6 +4,7 @@ use jiff::Timestamp;
 use oh3_core::{CalendarEntry, CustomerId, EntryType, Language, Navigation, Planning, Studio};
 use oh3_storage::{StorageError, Upcoming};
 
+use self::backup_status::BackupStatus;
 use self::unpaid_list::UnpaidList;
 use crate::pages;
 use crate::pages::PageContext;
@@ -12,8 +13,9 @@ use crate::pages::customer_detail::CustomerPageState;
 use crate::pages::customers::CustomersState;
 use crate::startup::Startup;
 use oh3_sheets::{Dialogs, Known};
+use oh3_ui::backup::Backups;
 use oh3_ui::directory::Directory;
-use oh3_ui::settings::{self, Settings};
+use oh3_ui::settings::{self, BackupSettings, Settings};
 use oh3_ui::store::{CountOf, Failure, SaveId, Store, StoreCommand, Watch};
 use oh3_ui::widgets::banner;
 
@@ -80,6 +82,15 @@ pub(crate) struct OH3App {
     calendars: calendar_wiring::Calendars,
     /// The only clock the calendar reads ("now" and "today"); tests fix it.
     clock: fn() -> Timestamp,
+    /// The backup thread's handle (ADR 0024); `None` when the database could not be opened, and in view tests.
+    backups: Option<Backups>,
+    /// What the backup thread last reported.
+    backup_status: BackupStatus,
+    /// The backup folder and interval as the user last picked them.
+    backup_settings: BackupSettings,
+    /// What a view test makes a page do: called with the page's context after the page is drawn.
+    #[cfg(test)]
+    page_hook: Option<fn(&mut PageContext<'_>)>,
 }
 
 /// Whether the database could be opened at startup.
@@ -92,26 +103,44 @@ enum State {
 }
 
 impl OH3App {
-    /// With an open database, starts the storage worker; it calls `notify` after every event (the app passes
-    /// `request_repaint`). `settings` are the stored display settings, already applied; `os_language` is what the
-    /// language choice "System" means.
+    /// With an open database, starts the storage worker and the backup thread for the same database file; both call
+    /// `notify` after every event (the app passes `request_repaint`). `settings` are the stored display settings,
+    /// already applied; `backup_settings` the stored backup folder and interval; `os_language` is what the language
+    /// choice "System" means.
     pub(crate) fn new(
         startup: Startup,
         settings: Settings,
+        backup_settings: BackupSettings,
         os_language: Language,
-        notify: impl Fn() + Send + 'static,
+        notify: impl Fn() + Clone + Send + 'static,
     ) -> Self {
-        let state = match startup {
-            Startup::Ready(db) => State::Ready(Store::start(db, notify)),
-            Startup::Failed(err) => State::Failed(err),
+        let (state, backups) = match startup {
+            Startup::Ready(db) => {
+                // The backup thread opens the same file by its folder.
+                let data_dir = db
+                    .path()
+                    .parent()
+                    .map_or_else(Default::default, std::path::Path::to_path_buf);
+                (
+                    State::Ready(Store::start(db, notify.clone())),
+                    Some(Backups::start(data_dir, backup_settings.clone(), notify)),
+                )
+            }
+            Startup::Failed(err) => (State::Failed(err), None),
         };
-        Self::with_state(state, settings, os_language)
+        Self::with_state(state, backups, settings, backup_settings, os_language)
     }
 
     /// A ready app on `store`, without opening a database: view tests pass [`Store::fake`].
     #[cfg(test)]
     pub(crate) fn with_store(store: Store) -> Self {
-        Self::with_state(State::Ready(store), Settings::default(), Language::German)
+        Self::with_state(
+            State::Ready(store),
+            None,
+            Settings::default(),
+            BackupSettings::default(),
+            Language::German,
+        )
     }
 
     /// The open page and where a booking's page leads back to.
@@ -135,7 +164,13 @@ impl OH3App {
         self
     }
 
-    fn with_state(state: State, settings: Settings, os_language: Language) -> Self {
+    fn with_state(
+        state: State,
+        backups: Option<Backups>,
+        settings: Settings,
+        backup_settings: BackupSettings,
+        os_language: Language,
+    ) -> Self {
         let clock: fn() -> Timestamp = Timestamp::now;
         Self {
             state,
@@ -163,6 +198,11 @@ impl OH3App {
             os_language,
             calendars: calendar_wiring::Calendars::new(settings, clock),
             clock,
+            backups,
+            backup_status: BackupStatus::default(),
+            backup_settings,
+            #[cfg(test)]
+            page_hook: None,
         }
     }
 
@@ -258,63 +298,80 @@ impl OH3App {
     /// startup error.
     pub(crate) fn show(&mut self, ui: &mut egui::Ui) {
         self.apply_store_events();
+        self.apply_backup_events();
         self.unpaid.update(&self.directory);
         let now = (self.clock)();
         match &self.state {
             State::Ready(_) => {
                 self.show_sides(ui, now);
                 let before = self.settings;
-                let (reordered, reordered_types, set_people_working, set_break_length, booking_change, shown) =
-                    egui::CentralPanel::default()
-                        .frame(egui::Frame::central_panel(ui.style()).inner_margin(crate::style::CONTENT_MARGIN))
-                        .show(ui, |ui| {
-                            if let Some(failure) = &self.last_error {
-                                // A scope counts for one id, as the line below does without a banner: the page's widgets keep
-                                // theirs, and the focus, when the banner comes or goes.
-                                if ui.scope(|ui| banner::show(ui, failure, &self.directory)).inner {
-                                    self.last_error = None;
-                                }
-                            } else {
-                                ui.skip_ahead_auto_ids(1);
+                let (
+                    reordered,
+                    reordered_types,
+                    set_people_working,
+                    set_break_length,
+                    booking_change,
+                    shown,
+                    backup_request,
+                ) = egui::CentralPanel::default()
+                    .frame(egui::Frame::central_panel(ui.style()).inner_margin(crate::style::CONTENT_MARGIN))
+                    .show(ui, |ui| {
+                        if let Some(failure) = &self.last_error {
+                            // A scope counts for one id, as the line below does without a banner: the page's widgets keep
+                            // theirs, and the focus, when the banner comes or goes.
+                            if ui.scope(|ui| banner::show(ui, failure, &self.directory)).inner {
+                                self.last_error = None;
                             }
-                            let mut cx = PageContext {
-                                studios: &self.studios,
-                                entry_types: &self.entry_types,
-                                entries: &self.entries,
-                                entries_known: self.entries_known,
-                                booking_entries: &self.booking_entries,
-                                customer_entries: self
-                                    .customer_entries
-                                    .as_ref()
-                                    .map(|(customer, entries)| (*customer, entries.as_slice())),
-                                directory: &self.directory,
-                                navigation: &mut self.navigation,
-                                settings: &mut self.settings,
-                                dialogs: &mut self.dialogs,
-                                reordered: None,
-                                reordered_types: None,
-                                planning: self.planning,
-                                set_people_working: None,
-                                set_break_length: None,
-                                booking_change: None,
-                                bookings: &mut self.bookings_state,
-                                customers: &mut self.customers_state,
-                                customer_page: &mut self.customer_page,
-                                calendars: &mut self.calendars,
-                                now,
-                                calendar_output: None,
-                            };
-                            pages::show(ui, &mut cx);
-                            (
-                                cx.reordered,
-                                cx.reordered_types,
-                                cx.set_people_working,
-                                cx.set_break_length,
-                                cx.booking_change,
-                                cx.calendar_output,
-                            )
-                        })
-                        .inner;
+                        } else {
+                            ui.skip_ahead_auto_ids(1);
+                        }
+                        let mut cx = PageContext {
+                            studios: &self.studios,
+                            entry_types: &self.entry_types,
+                            entries: &self.entries,
+                            entries_known: self.entries_known,
+                            booking_entries: &self.booking_entries,
+                            customer_entries: self
+                                .customer_entries
+                                .as_ref()
+                                .map(|(customer, entries)| (*customer, entries.as_slice())),
+                            directory: &self.directory,
+                            navigation: &mut self.navigation,
+                            settings: &mut self.settings,
+                            dialogs: &mut self.dialogs,
+                            reordered: None,
+                            reordered_types: None,
+                            planning: self.planning,
+                            set_people_working: None,
+                            set_break_length: None,
+                            backup_status: &self.backup_status,
+                            backup_settings: &self.backup_settings,
+                            set_backup_settings: None,
+                            backup_now: false,
+                            booking_change: None,
+                            bookings: &mut self.bookings_state,
+                            customers: &mut self.customers_state,
+                            customer_page: &mut self.customer_page,
+                            calendars: &mut self.calendars,
+                            now,
+                            calendar_output: None,
+                        };
+                        pages::show(ui, &mut cx);
+                        #[cfg(test)]
+                        if let Some(hook) = self.page_hook {
+                            hook(&mut cx);
+                        }
+                        (
+                            cx.reordered,
+                            cx.reordered_types,
+                            cx.set_people_working,
+                            cx.set_break_length,
+                            cx.booking_change,
+                            cx.calendar_output,
+                            (cx.set_backup_settings, cx.backup_now),
+                        )
+                    })
+                    .inner;
                 if let Some(order) = reordered {
                     self.reorder(order);
                 }
@@ -326,6 +383,7 @@ impl OH3App {
                     self.change_booking(change);
                 }
                 self.calendar_shown(shown);
+                self.apply_backup_request(backup_request);
                 self.apply_settings_change(ui.ctx(), before);
                 self.show_dialogs(ui.ctx());
             }
@@ -383,6 +441,13 @@ impl OH3App {
     }
 }
 
+/// Ends the backups after the writes: the store goes first (see `OH3App::finish_backups`).
+impl Drop for OH3App {
+    fn drop(&mut self) {
+        self.finish_backups();
+    }
+}
+
 impl eframe::App for OH3App {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         self.show(ui);
@@ -391,6 +456,7 @@ impl eframe::App for OH3App {
     /// The display settings and how the calendars were left: their mode and zoom.
     fn save(&mut self, storage: &mut dyn eframe::Storage) {
         self.settings_to_save().save(storage);
+        self.backup_settings.save(storage);
     }
 
     /// egui's memory (theme preference, scroll offsets, areas) would be a second store for the theme (ADR 0010).
@@ -399,6 +465,8 @@ impl eframe::App for OH3App {
     }
 }
 
+pub(crate) mod backup_status;
+mod backup_wiring;
 mod booking_changes;
 pub(crate) mod booking_entries;
 pub(crate) mod calendar_wiring;
@@ -407,6 +475,8 @@ mod startup_error;
 mod store_events;
 pub(crate) mod unpaid_list;
 
+#[cfg(test)]
+mod backup_tests;
 #[cfg(test)]
 mod booking_tests;
 #[cfg(test)]
