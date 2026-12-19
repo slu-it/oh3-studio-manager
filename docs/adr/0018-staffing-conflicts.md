@@ -142,8 +142,8 @@ The fixed 15 minutes become a setting the studio chooses (Stefan, after release 
 - **The watch widens by the maximum.** The calendar's range and the entry sheet's day are watched 60 minutes
   (`BreakLength::MAX`) further on each side, whatever the setting: a change of the break then needs no new watch. The
   extra entries are the few within an hour of the shown days (not measured).
-- **Setting it.** A stepper on the Configuration page's Planning tab sends `SetBreakLength`; it and the minutes in the
-  warning texts (which still say 15) follow in a second step.
+- **Setting it.** A stepper on the Configuration page's Planning tab (5-minute steps, 5 to 60) sends `SetBreakLength`;
+  the calendar's hover lines and the entry sheet's line say the set minutes.
 
 Alternatives:
 - The break in `settings.ron`: each machine would warn differently, as for the people working.
@@ -154,5 +154,6 @@ Alternatives:
 
 - The calendar (marks on entries), the entry sheet and the configuration (flag per type, the number) build on
   `oh3_core::staffing`; storage adds migration 7 with the `planning` table and the flag column.
-- Back-to-back conflicts depended on a fixed 15-minute break; the amendment "configurable break" made it a setting.
+- Back-to-back conflicts depended on a fixed 15-minute break; the amendment "configurable break" made it a setting,
+  stepped on the Planning tab in 5-minute steps from 5 to 60; the hover and sheet texts say the set minutes.
 - Warn-only means a wrong number of people working only changes the marks, never the data.

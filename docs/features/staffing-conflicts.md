@@ -108,9 +108,10 @@ in the [configuration](configuration.md) and the [entry types](entry-types.md). 
 - Hovering a block part with bars shows one line per partner: the overlaps first, then the entries it starts too close
   after, then those that start too close after it; each group by the partner's start.
   - „Überschneidung mit „Titel“ (Studio, 10:00–11:00)“ / `Overlaps "Title" (Studio, 10:00–11:00)`
-  - „Keine 15 Minuten Pause nach „Titel“ (Studio, bis 10:00)“ / `No 15-minute break after "Title" (Studio, until 10:00)`
-  - „Keine 15 Minuten Pause vor „Titel“ (Studio, ab 12:00)“ / `No 15-minute break before "Title" (Studio, from 12:00)`
+  - „Keine 30 Minuten Pause nach „Titel“ (Studio, bis 10:00)“ / `No 30-minute break after "Title" (Studio, until 10:00)`
+  - „Keine 30 Minuten Pause vor „Titel“ (Studio, ab 12:00)“ / `No 30-minute break before "Title" (Studio, from 12:00)`
 
+  The minutes are the planning's break (`%{minutes}`, 30 shown here); the Planning tab sets it.
   The title is the partner's main text (`block::main_text`), else "Eintrag" / "Entry". Times are Berlin wall clock; a time on
   another day than the block part's has that day before it ("So 13.12. 23:00" / "Sun 13 Dec 23:00"), the midnight that ends
   the part's day is "24:00". At most three lines, then "+N weitere" / "+N more". A partner the calendar's entries do not
@@ -134,8 +135,8 @@ in the [configuration](configuration.md) and the [entry types](entry-types.md). 
 - One line per partner, each once (the core never has a partner in two of an entry's groups, so the sheet does not
   deduplicate): the overlaps first, then the short breaks (starts or ends too close, one list), each by
   start, then id. The kind comes first, so a cut line keeps it: "Überschneidung: 12:00–14:00 Hochzeit Müller, Studio B" /
-  "Keine 15 Min. Pause: …" (EN "Overlap: …", "No 15-min break: …"). The time is the partner's part of the draft's day; a
-  partner that has none there shows its start's day with the short date in front ("Di 15.12. 00:00–01:00 …"). The text is
+  "Keine 30 Min. Pause: …" (EN "Overlap: …", "No 30-min break: …"; the minutes are the planning's break). The time is
+  the partner's part of the draft's day; a partner that has none there shows its start's day with the short date in front ("Di 15.12. 00:00–01:00 …"). The text is
   the main text, else "Eintrag" / "Entry". The spoken text is the shown text.
 - Lines per box: three and "+N weitere" / "+N more" on a row of its own for one box, like the overlap box. While both
   boxes show, each shows one line and its count right-aligned on the title row (`WARNINGS_TOGETHER_LINES` in the sheet

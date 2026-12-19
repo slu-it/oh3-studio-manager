@@ -37,9 +37,9 @@ conflicts (ADR 0018).
   editing; it and the icon are each at least 44 pt tall, and ticking it moves nothing (the row is always there). The
   icon (`oh3-sheets/src/info_icon.rs`, as on the entry sheet's title) is named "Hinweis zur Person aus dem Team"/"About
   the team member" and shows, on hover and as a popup on a click, a tap or Space/Enter: "Kalendereinträge dieser Art
-  brauchen die ganze Zeit eine Person aus dem Team und danach 15 Minuten Pause. Kalender und Eintragsdialog warnen, wenn
+  brauchen die ganze Zeit eine Person aus dem Team und danach eine Pause. Kalender und Eintragsdialog warnen, wenn
   dafür nicht genug Personen im Dienst sind (Einstellungen › Planung)."/"Calendar entries of this type need a team
-  member the whole time, then a 15-minute break. The calendar and the entry sheet warn when there are not enough people
+  member the whole time, then a break. The calendar and the entry sheet warn when there are not enough people
   working for that (Configuration › Planning)." (ADR 0018). While the name cannot be saved a hint shows below the field
   and Save is disabled: "Bitte einen Namen eingeben"/"Please enter a name" (empty), "Der Name darf höchstens 50 Zeichen
   lang sein"/"The name may have at most 50 characters" (too long) or "Diese Eintragsart gibt es schon"/"This entry type

@@ -13,19 +13,29 @@
   - "Erscheinungsbild" / "Theme": System, Hell / Light, Dunkel / Dark.
   Both default to System. A change applies at once: labels follow in the next frame, the window title is set again,
   the theme switches.
-- Planning tab (`pages/planning.rs`): the label "Personen im Dienst" / "People working" over a stepper, and under it the
-  weak, wrapping explanation ("So viele Kalendereinträge, die eine Person aus dem Team binden, können gleichzeitig laufen. Nach
-  jedem braucht die Person 15 Minuten Pause. Kalender und Eintragsdialog warnen ab heute, wo das nicht reicht."/"This many
-  calendar entries that need a team member can run at the same time. After each, that person needs a 15-minute break. From today
-  on, the calendar and the entry sheet warn where this is not enough."; ADR 0018). The stepper is a `−` button (Phosphor
-  `MINUS`, "Weniger"/"Fewer"), the number and a `+` button (`PLUS`, "Mehr"/"More"); each button is at least 44 × 44 pt. The
-  number is a label named "Personen im Dienst: 2"/"People working: 2". The number is 1 to 9: `−` is disabled at 1 and `+`
-  at 9 (`PeopleWorking::fewer()`/`more()` return none). Until the worker has said the stored number the number shows "–"
-  and both buttons are disabled. A click shows the new number at once and sends `SetPeopleWorking(n)`; nothing asks
-  first, it is reversible. The worker sends the stored number again after every `SetPeopleWorking`, so a failure shows in the error
-  banner and the stored number comes back. The buttons' ids come from fixed names (`people-fewer`, `people-more`), so the
-  focus stays on `+` while the number changes (Space twice gives two steps). A button that reaches its limit (9 or 1) is disabled and loses the focus, so the other button takes it when the stepped one had it. The page reports the step through
-  `PageContext::set_people_working`; `app.rs` (`set_people_working`) applies and sends it.
+- Planning tab (`pages/planning.rs`), top to bottom: the label "Personen im Dienst" / "People working" over a stepper, the
+  label "Pause nach jedem Eintrag" / "Break after each entry" over a second stepper, and under both the weak, wrapping
+  explanation ("So viele Kalendereinträge, die eine Person aus dem Team binden, können gleichzeitig laufen. Nach jedem
+  braucht die Person die eingestellte Pause. Kalender und Eintragsdialog warnen ab heute, wo das nicht reicht."/"This many
+  calendar entries that need a team member can run at the same time. After each, that person needs the break set here. From
+  today on, the calendar and the entry sheet warn where this is not enough."; ADR 0018). Both steppers are one function
+  (`stepper`) with their own ids, names and value text. A stepper is a `−` button (Phosphor `MINUS`), the value and a `+`
+  button (`PLUS`); each button is at least 44 × 44 pt.
+  - People: buttons "Weniger"/"Fewer" and "Mehr"/"More"; the value is the number, a label named "Personen im Dienst: 2"/
+    "People working: 2". It is 1 to 9: `−` is disabled at 1 and `+` at 9 (`PeopleWorking::fewer()`/`more()` return none).
+    Ids `people-fewer`, `people-more`.
+  - Break: buttons "Kürzer"/"Shorter" and "Länger"/"Longer"; the value shows "30 Min."/"30 min", a label named "Pause nach
+    jedem Eintrag: 30 Minuten"/"Break after each entry: 30 minutes". It is as wide as the widest value ("60 Min.") and at
+    least a button, so the stepper keeps its width while stepping. A click steps by 5 minutes, 5 to 60: `−` is disabled
+    at 5 and `+` at 60 (`BreakLength::shorter()`/`longer()`). Ids `break-shorter`, `break-longer`.
+  - Both: until the worker has said the stored planning the value shows "–" and both buttons are disabled. A click shows the
+    new value at once and sends `SetPeopleWorking(n)` / `SetBreakLength(b)`, the other value left as it was; nothing asks
+    first, it is reversible. The worker sends the stored planning again after every such command, so a failure shows in
+    the error banner and the stored value comes back. The buttons' ids come from fixed names, so the focus stays on `+`
+    while the value changes (Space twice gives two steps). A button that reaches its limit is disabled and loses the focus,
+    so the other button of the same stepper takes it when the stepped one had it.
+  The tab reports the step (`PlanningStep::{People, Break}`) through `PageContext::set_people_working` /
+  `set_break_length`; `app.rs` (`set_people_working`, `set_break_length`, called by `set_planning`) applies and sends it.
 - Each segment is a button for screen readers with its selected state, can be focused and is activated with Enter or
   Space.
 
@@ -33,8 +43,7 @@
 - The number of people working is not in `settings.ron`: it is a row of the database's planning table
   ([data storage](data-storage.md)), so that every machine on the same data warns alike (ADR 0018). The same row holds
   the break after an entry (`break_minutes`, 5 to 60 minutes in steps of 5, 30 by default; ADR 0018 amendment
-  "configurable break"); its stepper on the Planning tab follows in a later step, until then the break stays 30
-  minutes unless the file is changed.
+  "configurable break"); the Planning tab steps it.
 - The choices are saved by eframe (on exit and every 30 s) as strings `language` (`system|de|en`) and `theme`
   (`system|light|dark`) in `settings.ron`, together with the calendars' mode and zoom, once for the Overview and
   once for the studio pages: `overview_mode`/`studio_mode` (`day|week|month`), `*_hours` (the zoom's hours as a

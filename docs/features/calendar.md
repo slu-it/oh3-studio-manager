@@ -178,8 +178,8 @@ the sheet, the blocks and chips, and the dragging below.
     entries that are only in the booking's list.
 - **No studios:** the grid without entries and the hint "Lege zuerst ein Studio an"/"Add a studio first" centred in
   the body (the month too); New entry disabled; no chips.
-- **Watch:** every frame the shown page reports the range of its days; the app watches it and 15 minutes before and after
-  it, as it does the entry sheet's day (`with_breaks`: the staffing rule needs an end or a start that close to the days
+- **Watch:** every frame the shown page reports the range of its days; the app watches it and 60 minutes (`BreakLength::MAX`) before
+  and after it, as it does the entry sheet's day (`with_breaks`: the staffing rule needs an end or a start that close to the days
   shown, [staffing conflicts](staffing-conflicts.md)); only a change is sent (`OH3App::watch`). The grid and the month
   draw only their days. The entries of one watched booking arrive apart from these (`Watch.booking`, ADR 0008), so a cancelled
   booking's entries never show in the Overview or on a studio's page. Entries for a new range arrive a frame or more later; the grid is empty meanwhile.
