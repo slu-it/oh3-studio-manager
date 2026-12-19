@@ -10,8 +10,8 @@ use egui::{Color32, Id, Pos2, Rect, Shape, Stroke, Vec2, pos2, vec2};
 use jiff::Timestamp;
 use jiff::civil::Date;
 use oh3_core::{
-    Busy, CalendarEntry, Conflicts, EntryConflicts, EntryId, EntryType, Planning, TimeRange, busy_entries,
-    clip_to_range, day_range, local,
+    Busy, CalendarEntry, Conflicts, EntryConflicts, EntryId, EntryType, Planning, Staffed, TimeRange, clip_to_range,
+    day_range, local, staffed_entries,
 };
 use rust_i18n::t;
 
@@ -70,7 +70,7 @@ fn busy(data: &CalendarData<'_>) -> Vec<Busy> {
     busy_of(data.entries, data.entry_types, data.directory)
 }
 
-/// The entries among `entries` whose type in `types` needs a person, without those of a cancelled booking (they keep
+/// The entries among `entries` whose type in `types` binds a person, without those of a cancelled booking (they keep
 /// nobody busy, also on the booking's own page: [`Directory::shows`](oh3_ui::directory::Directory::shows) with no
 /// page). The calendar and the entry sheet both count the same entries.
 pub fn busy_of(entries: &[CalendarEntry], types: &[EntryType], directory: &Directory) -> Vec<Busy> {
@@ -79,7 +79,7 @@ pub fn busy_of(entries: &[CalendarEntry], types: &[EntryType], directory: &Direc
         .filter(|entry| !directory.shows(entry.link, None))
         .map(|entry| entry.id)
         .collect();
-    let mut busy = busy_entries(entries, types);
+    let mut busy = staffed_entries(entries, types).bound;
     busy.retain(|entry| !cancelled.contains(&entry.id));
     busy
 }
@@ -91,9 +91,14 @@ fn conflicts_of(ctx: &egui::Context, busy: Vec<Busy>, planning: Planning) -> Arc
     if let Some(cached) = cached.filter(|cached| cached.planning == planning && cached.busy == busy) {
         return Arc::clone(&cached.conflicts);
     }
-    let conflicts = Arc::new(oh3_core::conflicts(&busy, planning));
+    // No watched entries yet: the calendar draws no warning that nobody is free (ADR 0023).
+    let staffed = Staffed {
+        bound: busy,
+        watched: Vec::new(),
+    };
+    let conflicts = Arc::new(oh3_core::conflicts(&staffed, planning));
     let cached = Cached {
-        busy,
+        busy: staffed.bound,
         planning,
         conflicts: Arc::clone(&conflicts),
     };

@@ -35,7 +35,8 @@ pub use language::Language;
 pub use navigation::{ConfigTab, Navigation, Page, Section};
 pub use settings::{LanguageChoice, ThemeChoice};
 pub use staffing::{
-    BreakLength, Busy, Conflicts, EntryConflicts, PeopleWorking, Planning, busy_entries, conflicts, draft_conflicts,
+    BreakLength, Busy, Conflicts, Counted, EntryConflicts, PeopleWorking, Planning, Staffed, conflicts,
+    draft_conflicts, staffed_entries,
 };
 pub use studio::{MAX_NAME_CHARS, NameError, Studio, StudioColor, StudioId, StudioName, moved};
 pub use text::{FieldError, matches, sort_key};

@@ -5,8 +5,8 @@ use std::borrow::Cow;
 
 use jiff::civil::Date;
 use oh3_core::{
-    Booking, Busy, CalendarEntry, CustomerId, DraftErrors, EntryConflicts, EntryDraft, EntryId, EntryLink, NewEntry,
-    Planning, Quarter, StaffingRole, TimeRange, draft_conflicts, overlapping,
+    Booking, Busy, CalendarEntry, Counted, CustomerId, DraftErrors, EntryConflicts, EntryDraft, EntryId, EntryLink,
+    NewEntry, Planning, Quarter, Staffed, StaffingRole, TimeRange, draft_conflicts, overlapping,
 };
 use rust_i18n::t;
 
@@ -136,7 +136,12 @@ pub(super) fn staffing_lines(
         time,
         booking: draft.link.booking(),
     };
-    let conflicts = draft_conflicts(own, &busy, planning);
+    // No watched entries yet: the sheet shows no warning that nobody is free (ADR 0023).
+    let staffed = Staffed {
+        bound: busy,
+        watched: Vec::new(),
+    };
+    let conflicts = draft_conflicts(own, Counted::Bound, &staffed, planning);
     partners(&conflicts, known.entries)
         .into_iter()
         .map(|(entry, overlaps)| staffing_line(entry, overlaps, draft.date, planning, known))

@@ -36,6 +36,7 @@ pub(super) fn conflicts(top: bool, bottom: bool, overlaps: Vec<TimeRange>) -> En
         overlaps,
         ends_too_close: partners(bottom),
         starts_too_close: partners(top),
+        ..EntryConflicts::default()
     }
 }
 
@@ -314,6 +315,7 @@ fn the_hover_text_names_the_overlaps_then_the_entry_before_then_the_entry_after(
         overlap_partners: ids(&[2]),
         ends_too_close: ids(&[4]),
         starts_too_close: ids(&[3]),
+        ..EntryConflicts::default()
     };
 
     assert_eq!(hover(locale, minutes, &conflicts, &entries), expected);

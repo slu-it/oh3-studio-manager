@@ -41,6 +41,14 @@ fn busy_across(n: u128, start: (Date, &str), end: (Date, &str)) -> Busy {
     }
 }
 
+/// `entries` as the bound ones, with nothing watched.
+fn bound(entries: &[Busy]) -> Staffed {
+    Staffed {
+        bound: entries.to_vec(),
+        watched: Vec::new(),
+    }
+}
+
 fn ids(ns: &[u128]) -> Vec<EntryId> {
     ns.iter().map(|&n| id(n)).collect()
 }
@@ -85,16 +93,12 @@ fn marked(conflicts: &Conflicts) -> Vec<(u128, EntryConflicts)> {
         .collect()
 }
 
-fn entry_type(n: u128, binds: bool) -> EntryType {
+fn entry_type(n: u128, staffing: StaffingRole) -> EntryType {
     EntryType {
         id: EntryTypeId(Uuid::from_u128(n)),
         name: TypeName::parse("Typ").unwrap(),
         pattern: TypePattern::Plain,
-        staffing: if binds {
-            StaffingRole::Binds
-        } else {
-            StaffingRole::NeedsFree
-        },
+        staffing,
     }
 }
 
@@ -132,57 +136,6 @@ fn people_working_step_by_one_within_one_to_nine(#[case] stepped: Option<PeopleW
 #[test]
 fn one_person_works_by_default() {
     assert_eq!(PeopleWorking::default().get(), 1);
-}
-
-const FLAGGED: u128 = 1;
-const UNFLAGGED: u128 = 2;
-const UNKNOWN: u128 = 3;
-
-#[rstest]
-#[case::flagged(Some(FLAGGED), true)]
-#[case::unflagged(Some(UNFLAGGED), false)]
-#[case::unknown_type(Some(UNKNOWN), false)]
-#[case::no_type(None, false)]
-fn only_entries_of_a_type_that_needs_a_person_keep_one_busy(#[case] kind: Option<u128>, #[case] kept: bool) {
-    let types = [entry_type(FLAGGED, true), entry_type(UNFLAGGED, false)];
-    let entries = [
-        calendar_entry(7, kind, "10:00", "11:00"),
-        calendar_entry(8, Some(FLAGGED), "10:00", "11:00"),
-    ];
-
-    let expected: Vec<Busy> = entries
-        .iter()
-        .filter(|entry| kept || entry.id == id(8))
-        .map(|entry| Busy {
-            id: entry.id,
-            time: entry.time,
-            booking: None,
-        })
-        .collect();
-    assert_eq!(busy_entries(&entries, &types), expected);
-}
-
-#[rstest]
-#[case::standalone(EntryLink::Standalone(Some(CustomerId(Uuid::from_u128(4)))), None)]
-#[case::of_a_booking(
-    EntryLink::Booking(BookingId(Uuid::from_u128(5))),
-    Some(BookingId(Uuid::from_u128(5)))
-)]
-fn an_entry_that_keeps_one_busy_has_the_booking_of_its_link(
-    #[case] link: EntryLink,
-    #[case] booking: Option<BookingId>,
-) {
-    let types = [entry_type(FLAGGED, true)];
-    let entries = [CalendarEntry {
-        link,
-        ..calendar_entry(7, Some(FLAGGED), "10:00", "11:00")
-    }];
-
-    let found: Vec<Option<BookingId>> = busy_entries(&entries, &types)
-        .iter()
-        .map(|entry| entry.booking)
-        .collect();
-    assert_eq!(found, [booking]);
 }
 
 #[rstest]
@@ -344,30 +297,17 @@ fn more_entries_busy_than_people_working_are_marked(
     #[case] working: u8,
     #[case] expected: Vec<(u128, EntryConflicts)>,
 ) {
-    assert_eq!(marked(&conflicts(&entries, people(working))), expected);
-}
-
-#[test]
-fn entries_that_keep_nobody_busy_never_conflict() {
-    let types = [entry_type(FLAGGED, true), entry_type(UNFLAGGED, false)];
-    let entries = [
-        calendar_entry(1, Some(FLAGGED), "10:00", "12:00"),
-        calendar_entry(2, Some(UNFLAGGED), "11:00", "13:00"),
-        calendar_entry(3, Some(UNKNOWN), "11:00", "13:00"),
-        calendar_entry(4, None, "11:00", "13:00"),
-    ];
-
-    assert!(conflicts(&busy_entries(&entries, &types), people(1)).is_empty());
+    assert_eq!(marked(&conflicts(&bound(&entries), people(working))), expected);
 }
 
 #[test]
 fn the_conflicts_of_an_entry_are_found_by_its_id() {
     let found = conflicts(
-        &[
+        &bound(&[
             busy(1, "10:00", "12:00"),
             busy(2, "12:00", "13:00"),
             busy(3, "15:00", "16:00"),
-        ],
+        ]),
         people(1),
     );
 
@@ -383,6 +323,8 @@ fn the_conflicts_of_an_entry_are_found_by_its_id() {
 #[case::overlap_partner(EntryConflicts { overlap_partners: ids(&[1]), ..EntryConflicts::default() }, false)]
 #[case::ends_too_close(ends(&[1]), false)]
 #[case::starts_too_close(starts(&[1]), false)]
+#[case::no_one_free_span(EntryConflicts { no_one_free: vec![busy(0, "10:00", "11:00").time], ..EntryConflicts::default() }, false)]
+#[case::no_one_free_partner(EntryConflicts { no_one_free_partners: ids(&[1]), ..EntryConflicts::default() }, false)]
 fn an_entry_has_no_conflict_exactly_when_it_has_no_mark(#[case] marks: EntryConflicts, #[case] empty: bool) {
     assert_eq!(marks.is_empty(), empty);
 }
@@ -430,7 +372,7 @@ fn ten_thousand_entries_are_marked_where_the_pattern_conflicts() {
         };
         expected.push((n, marks));
     }
-    assert_eq!(marked(&conflicts(&entries, people(1))), expected);
+    assert_eq!(marked(&conflicts(&bound(&entries), people(1))), expected);
 }
 
 /// Entry `n` of the dense pattern: starts every 25 minutes (n * 25 + (n * n) % 40 minutes after midnight of [`DAY`]) and
@@ -456,7 +398,7 @@ fn dense(n: u128) -> Busy {
 #[case::three_people(3)]
 fn an_entry_never_has_one_partner_in_two_of_the_groups(#[case] working: u8) {
     let entries: Vec<Busy> = (0..300).map(dense).collect();
-    let found = conflicts(&entries, people(working));
+    let found = conflicts(&bound(&entries), people(working));
     // One start takes one break: as many starts go straight on as breaks are cut.
     let hand_overs = hand_overs(&entries, people(working).break_length.duration());
     let cut = hand_overs.cuts.iter().flatten().count();
@@ -502,7 +444,7 @@ fn a_break_past_the_last_instant_lasts_until_it() {
     let entries = [before_the_last_instant(1, 120, 10), before_the_last_instant(2, 5, 0)];
 
     assert_eq!(
-        marked(&conflicts(&entries, people(1))),
+        marked(&conflicts(&bound(&entries), people(1))),
         [(1, ends(&[2])), (2, starts(&[1]))]
     );
 }
@@ -524,8 +466,12 @@ fn a_draft_conflicts_with_the_stored_entries_but_its_own(#[case] draft: Busy, #[
         busy(3, "12:40", "13:00"),
     ];
 
-    assert_eq!(draft_conflicts(draft, &stored, people(1)), expected);
+    assert_eq!(
+        draft_conflicts(draft, Counted::Bound, &bound(&stored), people(1)),
+        expected
+    );
 }
 
 mod break_tests;
+mod no_one_free;
 mod same_booking;

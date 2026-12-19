@@ -1,17 +1,18 @@
 //! Staffing conflicts: where more entries keep a team member busy than people are working (ADR 0018).
 
 use std::cmp::Reverse;
-use std::collections::{BTreeMap, BTreeSet, BinaryHeap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, BinaryHeap, HashMap};
 
 use jiff::{SignedDuration, Timestamp};
 
 use crate::{BookingId, CalendarEntry, EntryId, EntryType, EntryTypeId, StaffingRole, TimeRange};
 
+mod no_one_free;
 mod planning;
 
 pub use planning::{BreakLength, PeopleWorking, Planning};
 
-/// An entry that keeps a team member busy (its type needs a person): its id, its running time and its booking.
+/// An entry the staffing rule looks at: its id, its running time and its booking.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Busy {
     pub id: EntryId,
@@ -21,23 +22,46 @@ pub struct Busy {
     pub booking: Option<BookingId>,
 }
 
-/// The entries among `entries` whose type in `types` binds a person ([`StaffingRole::Binds`]), in their order. An entry without a type, or with
-/// a type not in `types`, needs none.
-pub fn busy_entries(entries: &[CalendarEntry], types: &[EntryType]) -> Vec<Busy> {
-    let flagged: HashSet<EntryTypeId> = types
-        .iter()
-        .filter(|kind| kind.staffing == StaffingRole::Binds)
-        .map(|kind| kind.id)
-        .collect();
-    entries
-        .iter()
-        .filter(|entry| entry.kind.is_some_and(|kind| flagged.contains(&kind)))
-        .map(|entry| Busy {
+/// The entries the staffing rule looks at (ADR 0023), each in the order of the entries it was taken from.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Staffed {
+    /// The entries that keep a team member busy: those of a type that binds ([`StaffingRole::Binds`]).
+    pub bound: Vec<Busy>,
+    /// The entries that need somebody free while they run: every entry but the bound ones and those of a type that
+    /// only marks time ([`StaffingRole::Marker`]). An entry without a type, or with a type not in the list, is watched.
+    pub watched: Vec<Busy>,
+}
+
+/// The entries among `entries` that bind a person or are watched, by the planning role of their type in `types`: an
+/// entry of a type that binds is bound, one of a type that marks is left out, every other one is watched (also one
+/// without a type or with a type not in `types`).
+pub fn staffed_entries(entries: &[CalendarEntry], types: &[EntryType]) -> Staffed {
+    let roles: HashMap<EntryTypeId, StaffingRole> = types.iter().map(|kind| (kind.id, kind.staffing)).collect();
+    let mut staffed = Staffed::default();
+    for entry in entries {
+        let busy = Busy {
             id: entry.id,
             time: entry.time,
             booking: entry.link.booking(),
-        })
-        .collect()
+        };
+        match entry.kind.and_then(|kind| roles.get(&kind)) {
+            Some(StaffingRole::Binds) => staffed.bound.push(busy),
+            Some(StaffingRole::Marker) => {}
+            Some(StaffingRole::NeedsFree) | None => staffed.watched.push(busy),
+        }
+    }
+    staffed
+}
+
+/// How the entry sheet's draft counts for the staffing rule: as a bound entry or as a watched one ([`Staffed`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Counted {
+    /// The draft's type binds: it joins [`Staffed::bound`], keeps a team member busy and is never warned that nobody
+    /// is free.
+    Bound,
+    /// The draft's type needs somebody free (or it has none): it joins [`Staffed::watched`] and may be warned that
+    /// nobody is free.
+    Watched,
 }
 
 /// The staffing conflicts of every entry that has one.
@@ -74,6 +98,11 @@ pub struct EntryConflicts {
     /// The entry starts too close to others: it starts in their break while more entries keep someone busy than people
     /// work. Those in their break then; empty if it does not.
     pub starts_too_close: Vec<EntryId>,
+    /// The times, within a watched entry's own, where every person working is bound by others and none of them is with
+    /// this entry's booking (ADR 0023); sorted and apart. A bound entry never has them.
+    pub no_one_free: Vec<TimeRange>,
+    /// The bound entries keeping someone busy at some time in [`EntryConflicts::no_one_free`].
+    pub no_one_free_partners: Vec<EntryId>,
 }
 
 impl EntryConflicts {
@@ -83,12 +112,15 @@ impl EntryConflicts {
             && self.overlap_partners.is_empty()
             && self.ends_too_close.is_empty()
             && self.starts_too_close.is_empty()
+            && self.no_one_free.is_empty()
+            && self.no_one_free_partners.is_empty()
     }
 }
 
-/// The staffing conflicts of every entry in `busy` with the people working and the break of `planning`. All studios
+/// The staffing conflicts of every entry in `staffed` with the people working and the break of `planning`. All studios
 /// count together: one team.
 ///
+/// The bound entries mark each other as follows.
 /// An entry keeps a person busy from its start until the break after its end. An entry of a booking that starts in the
 /// break of another entry of the same booking takes that person on: the break ends at its start, the two never mark each
 /// other, and its start cuts no other break. Each start takes at most one break, the one that ended last. An overlap is
@@ -96,7 +128,12 @@ impl EntryConflicts {
 /// conflict is a start that cuts other entries' breaks while more entries are busy (running or in their break) than
 /// people work: those in their break end too close, those starting start too close. A sweep over the starts, ends and
 /// break ends: O(n log n) plus the partners found.
-pub fn conflicts(busy: &[Busy], planning: Planning) -> Conflicts {
+///
+/// A watched entry is warned that nobody is free where the bound entries keep at least as many people busy (running or
+/// in their break) as work, except where a bound entry of its own booking does: that person is with its customer
+/// (ADR 0023). The watched entries never mark the bound ones.
+pub fn conflicts(staffed: &Staffed, planning: Planning) -> Conflicts {
+    let busy = &staffed.bound;
     let people = usize::from(planning.people.get());
     let rest = planning.break_length.duration();
     let hand_overs = hand_overs(busy, rest);
@@ -104,20 +141,36 @@ pub fn conflicts(busy: &[Busy], planning: Planning) -> Conflicts {
     let mut found: Vec<Found> = vec![Found::default(); busy.len()];
     overlaps(busy, &changes, people, &mut found);
     back_to_back(&changes, &hand_overs.continues, people, &mut found);
-    let by_entry = busy
+    let mut by_entry: BTreeMap<EntryId, EntryConflicts> = busy
         .iter()
         .zip(found)
         .map(|(entry, found)| (entry.id, found.into_conflicts(entry.id, busy)))
         .filter(|(_, marks)| !marks.is_empty())
         .collect();
+    by_entry.extend(no_one_free::warned(
+        busy,
+        &hand_overs.cuts,
+        rest,
+        &changes,
+        &staffed.watched,
+        people,
+    ));
     Conflicts { by_entry }
 }
 
-/// The conflicts of `draft` when it stands in for the entry with its id among `busy` (if there is one): the entry sheet
-/// passes the edited entry's id, or a new one for a new entry. The edited entry never conflicts with its stored self.
-pub fn draft_conflicts(draft: Busy, busy: &[Busy], planning: Planning) -> EntryConflicts {
-    let mut with_draft: Vec<Busy> = busy.iter().filter(|entry| entry.id != draft.id).copied().collect();
-    with_draft.push(draft);
+/// The conflicts of `draft` when it stands in for the entry with its id in either list of `staffed` (if there is one) and
+/// joins the list `counted` names: the entry sheet passes the edited entry's id, or a new one for a new entry. The edited
+/// entry never conflicts with its stored self.
+pub fn draft_conflicts(draft: Busy, counted: Counted, staffed: &Staffed, planning: Planning) -> EntryConflicts {
+    let others = |list: &[Busy]| -> Vec<Busy> { list.iter().filter(|entry| entry.id != draft.id).copied().collect() };
+    let mut with_draft = Staffed {
+        bound: others(&staffed.bound),
+        watched: others(&staffed.watched),
+    };
+    match counted {
+        Counted::Bound => with_draft.bound.push(draft),
+        Counted::Watched => with_draft.watched.push(draft),
+    }
     conflicts(&with_draft, planning)
         .by_entry
         .remove(&draft.id)
@@ -129,6 +182,12 @@ pub fn draft_conflicts(draft: Busy, busy: &[Busy], planning: Planning) -> EntryC
 /// ([`hand_overs()`]).
 fn free_at(entry: &Busy, rest: SignedDuration) -> Timestamp {
     entry.time.end().checked_add(rest).unwrap_or(Timestamp::MAX)
+}
+
+/// When `entry` stops keeping its person busy: at `cut`, the start that took its break ([`hand_overs()`]), else after a
+/// full break of `rest`.
+fn freed(entry: &Busy, cut: Option<Timestamp>, rest: SignedDuration) -> Timestamp {
+    cut.unwrap_or_else(|| free_at(entry, rest))
 }
 
 /// The hand-overs within bookings (ADR 0018, same booking), by index into `busy`: where an entry's break ends early because
@@ -207,7 +266,7 @@ fn changes(busy: &[Busy], cuts: &[Option<Timestamp>], rest: SignedDuration) -> V
             [
                 (entry.time.start(), Change::Start, index),
                 (entry.time.end(), Change::End, index),
-                (cuts[index].unwrap_or_else(|| free_at(entry, rest)), Change::Free, index),
+                (freed(entry, cuts[index], rest), Change::Free, index),
             ]
         })
         .collect();
@@ -217,7 +276,7 @@ fn changes(busy: &[Busy], cuts: &[Option<Timestamp>], rest: SignedDuration) -> V
 
 /// Marks every entry with the parts of it that run where more than `people` entries run, and finds their partners.
 fn overlaps(busy: &[Busy], changes: &[(Timestamp, Change, usize)], people: usize, found: &mut [Found]) {
-    let spans = overlap_spans(changes, people);
+    let spans = spans(changes, Change::End, people + 1);
     let mut queries = Vec::new();
     for (owner, entry) in busy.iter().enumerate() {
         for (from, until) in meeting(&spans, entry.time.start(), entry.time.end()) {
@@ -225,24 +284,29 @@ fn overlaps(busy: &[Busy], changes: &[(Timestamp, Change, usize)], people: usize
             queries.push(Query { owner, from, until });
         }
     }
-    answer(busy, changes, &mut queries, found);
+    let partners = answer(busy, changes, &mut queries, Change::End);
+    for (query, partners) in queries.iter().zip(partners) {
+        found[query.owner].overlap_partners.extend(partners);
+    }
 }
 
-/// The maximal spans `[from, until)` where more than `people` entries run, sorted and apart.
-fn overlap_spans(changes: &[(Timestamp, Change, usize)], people: usize) -> Vec<(Timestamp, Timestamp)> {
+/// The maximal spans `[from, until)` where at least `count` entries are counted, sorted and apart: an entry counts from
+/// its start until its change `leaves` ([`Change::End`]: while it runs, [`Change::Free`]: while it keeps its person
+/// busy).
+fn spans(changes: &[(Timestamp, Change, usize)], leaves: Change, count: usize) -> Vec<(Timestamp, Timestamp)> {
     let mut spans = Vec::new();
-    let mut running = 0_usize;
+    let mut counted = 0_usize;
     let mut since = None;
     for group in changes.chunk_by(|a, b| a.0 == b.0) {
         let at = group[0].0;
         for &(_, change, _) in group {
-            match change {
-                Change::Start => running += 1,
-                Change::End => running -= 1,
-                Change::Free => {}
+            if change == Change::Start {
+                counted += 1;
+            } else if change == leaves {
+                counted -= 1;
             }
         }
-        match (since, running > people) {
+        match (since, counted >= count) {
             (None, true) => since = Some(at),
             (Some(from), false) => {
                 spans.push((from, at));
@@ -267,7 +331,7 @@ fn meeting(
         .map(move |&(start, end)| (start.max(from), end.min(until)))
 }
 
-/// The partners of entry `owner` in one of its overlap spans: the entries running at some instant of `[from, until)`.
+/// The partners of entry `owner` in one of its spans: the entries counted at some instant of `[from, until)`.
 #[derive(Debug)]
 struct Query {
     owner: usize,
@@ -275,34 +339,36 @@ struct Query {
     until: Timestamp,
 }
 
-/// Finds the partners of every query in one sweep: those running at `from`, from the set kept while passing the
-/// changes, and those starting after `from` and before `until`, from the entries by start.
-fn answer(busy: &[Busy], changes: &[(Timestamp, Change, usize)], queries: &mut [Query], found: &mut [Found]) {
+/// Finds the partners of every query in one sweep: those counted at `from` (from their start until their change
+/// `leaves`, as in [`spans()`]), from the set kept while passing the changes, and those starting after `from` and before
+/// `until`, from the entries by start. Sorts `queries` by `from`; the partners are in that order, one list per query.
+fn answer(
+    busy: &[Busy],
+    changes: &[(Timestamp, Change, usize)],
+    queries: &mut [Query],
+    leaves: Change,
+) -> Vec<Vec<usize>> {
     queries.sort_unstable_by_key(|query| query.from);
     let mut by_start: Vec<usize> = (0..busy.len()).collect();
     by_start.sort_unstable_by_key(|&index| busy[index].time.start());
-    let mut running = BTreeSet::new();
+    let mut counted = BTreeSet::new();
     let mut changes = changes.iter().peekable();
+    let mut partners = Vec::with_capacity(queries.len());
     for query in queries.iter() {
         while let Some(&(_, change, index)) = changes.next_if(|&&(at, _, _)| at <= query.from) {
-            match change {
-                Change::Start => {
-                    running.insert(index);
-                }
-                Change::End => {
-                    running.remove(&index);
-                }
-                Change::Free => {}
+            if change == Change::Start {
+                counted.insert(index);
+            } else if change == leaves {
+                counted.remove(&index);
             }
         }
         let after = by_start.partition_point(|&index| busy[index].time.start() <= query.from);
         let starting = by_start[after..]
             .iter()
             .take_while(|&&index| busy[index].time.start() < query.until);
-        found[query.owner]
-            .overlap_partners
-            .extend(running.iter().chain(starting).copied());
+        partners.push(counted.iter().chain(starting).copied().collect());
     }
+    partners
 }
 
 /// Marks the back-to-back conflicts: at each instant entries start, if more entries are busy (running, the starting
@@ -372,6 +438,7 @@ impl Found {
             overlap_partners: sorted(self.overlap_partners),
             ends_too_close: sorted(self.ends_too_close),
             starts_too_close: sorted(self.starts_too_close),
+            ..EntryConflicts::default()
         }
     }
 }

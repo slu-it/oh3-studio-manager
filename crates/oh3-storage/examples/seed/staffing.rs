@@ -46,7 +46,7 @@ pub(crate) fn staffing(kit: &Kit<'_>) -> Result<(), Failure> {
 #[cfg(test)]
 mod tests {
     use jiff::civil::date;
-    use oh3_core::{CalendarEntry, PeopleWorking, busy_entries, conflicts, day_range};
+    use oh3_core::{CalendarEntry, PeopleWorking, Staffed, conflicts, day_range, staffed_entries};
     use oh3_storage::Database;
 
     use crate::Scenario;
@@ -64,8 +64,11 @@ mod tests {
     fn on_day(db: &Database, offset: i32) -> (oh3_core::Conflicts, Vec<CalendarEntry>) {
         let day = TODAY.checked_add(jiff::Span::new().days(offset)).unwrap();
         let entries = db.entries_in(&day_range(day)).unwrap();
-        let busy = busy_entries(&entries, &db.entry_types().unwrap());
-        (conflicts(&busy, db.planning().unwrap()), entries)
+        let bound = Staffed {
+            bound: staffed_entries(&entries, &db.entry_types().unwrap()).bound,
+            watched: Vec::new(),
+        };
+        (conflicts(&bound, db.planning().unwrap()), entries)
     }
 
     #[test]

@@ -208,7 +208,7 @@ fn the_entries_of_one_booking_follow_each_other_without_a_break(
     #[case] working: u8,
     #[case] expected: Vec<(u128, EntryConflicts)>,
 ) {
-    assert_eq!(marked(&conflicts(&entries, people(working))), expected);
+    assert_eq!(marked(&conflicts(&bound(&entries), people(working))), expected);
 }
 
 #[rstest]
@@ -224,5 +224,8 @@ fn a_draft_follows_its_bookings_entry_without_a_break(
     #[case] stored: &[Busy],
     #[case] expected: EntryConflicts,
 ) {
-    assert_eq!(draft_conflicts(draft, stored, people(1)), expected);
+    assert_eq!(
+        draft_conflicts(draft, Counted::Bound, &bound(stored), people(1)),
+        expected
+    );
 }

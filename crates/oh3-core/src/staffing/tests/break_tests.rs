@@ -66,7 +66,7 @@ fn an_entry_starting_within_the_break_set_after_another_starts_too_close(
     let entries = [busy(1, "10:00", "11:00"), busy(2, start, "12:30")];
 
     assert_eq!(
-        marked(&conflicts(&entries, one_person_with_a_break_of(minutes))),
+        marked(&conflicts(&bound(&entries), one_person_with_a_break_of(minutes))),
         expected
     );
 }
@@ -95,7 +95,7 @@ fn an_entry_of_the_same_booking_takes_the_break_only_while_it_lasts(
     ];
 
     assert_eq!(
-        marked(&conflicts(&entries, one_person_with_a_break_of(minutes))),
+        marked(&conflicts(&bound(&entries), one_person_with_a_break_of(minutes))),
         expected
     );
 }
@@ -105,7 +105,12 @@ fn a_draft_starts_too_close_within_the_break_set() {
     let stored = [busy(1, "10:00", "11:00")];
 
     assert_eq!(
-        draft_conflicts(busy(2, "11:20", "12:30"), &stored, one_person_with_a_break_of(30)),
+        draft_conflicts(
+            busy(2, "11:20", "12:30"),
+            Counted::Bound,
+            &bound(&stored),
+            one_person_with_a_break_of(30)
+        ),
         starts(&[1])
     );
 }
