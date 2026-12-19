@@ -11,6 +11,8 @@ pub enum ConfigTab {
     EntryTypes,
     /// The planning: how many people work.
     Planning,
+    /// The backups: folder, interval and "Back up now".
+    Backup,
 }
 
 /// A page of the content area.

@@ -13,7 +13,12 @@ use oh3_ui::settings::Settings;
 use oh3_ui::widgets::segmented;
 
 /// The tabs in the order the sidebar's submenu and the tab control list them.
-pub(crate) const TABS: [ConfigTab; 3] = [ConfigTab::Display, ConfigTab::EntryTypes, ConfigTab::Planning];
+pub(crate) const TABS: [ConfigTab; 4] = [
+    ConfigTab::Display,
+    ConfigTab::EntryTypes,
+    ConfigTab::Planning,
+    ConfigTab::Backup,
+];
 
 /// The label of `tab`: its sidebar row and its segment.
 pub(crate) fn tab_label(tab: ConfigTab) -> String {
@@ -21,6 +26,7 @@ pub(crate) fn tab_label(tab: ConfigTab) -> String {
         ConfigTab::Display => t!("nav.display"),
         ConfigTab::EntryTypes => t!("nav.entry_types"),
         ConfigTab::Planning => t!("nav.planning"),
+        ConfigTab::Backup => t!("nav.backup"),
     }
     .into_owned()
 }
@@ -74,6 +80,7 @@ pub(crate) fn show(
             },
             None => Changes::default(),
         },
+        ConfigTab::Backup => Changes::default(),
     }
 }
 
@@ -186,6 +193,16 @@ mod tests {
             y("Darstellung") < y("Eintragsarten") && y("Eintragsarten") < y("Planung"),
             "sidebar rows"
         );
+    }
+
+    #[test]
+    fn the_backup_tab_is_the_fourth_segment_and_the_fourth_sidebar_row() {
+        let harness = on_configuration(Settings::default(), Language::German);
+
+        let x = |label: &str| nth_content_button(&harness, label, 0).rect().left();
+        assert!(x("Planung") < x("Datensicherung"), "segments");
+        let y = |label: &str| crate::test_support::sidebar_buttons(&harness, label)[0].rect().top();
+        assert!(y("Planung") < y("Datensicherung"), "sidebar rows");
     }
 
     #[test]

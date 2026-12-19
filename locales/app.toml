@@ -20,6 +20,7 @@ configuration = { de = "Einstellungen", en = "Configuration" }
 display = { de = "Darstellung", en = "Display" }
 entry_types = { de = "Eintragsarten", en = "Entry types" }
 planning = { de = "Planung", en = "Planning" }
+backup = { de = "Datensicherung", en = "Backup" }
 # Accessible names of the chevron buttons; %{name} is the section's label.
 expand = { de = "%{name} aufklappen", en = "Expand %{name}" }
 collapse = { de = "%{name} zuklappen", en = "Collapse %{name}" }
