@@ -5,10 +5,14 @@ Where the entries ask for more team members than are working, the calendar marks
 in the [configuration](configuration.md) and the [entry types](entry-types.md). Warn only: nothing is refused because of a mark.
 
 ## The rule in short
-- An entry of a type that needs a person (`EntryType::needs_person`) keeps one person busy from its start until the
-  break after its end. The break is the Planning setting (`BreakLength`): 5 to 60 minutes in steps of 5, 30 by default,
-  stored in the database (`planning.break_minutes`, ADR 0018 amendment "configurable break"). Entries without a type or
-  of an unknown type never count.
+- An entry of a type that binds a person (`EntryType::staffing` is `StaffingRole::Binds`, ADR 0023) keeps one person
+  busy from its start until the break after its end. The break is the Planning setting (`BreakLength`): 5 to 60 minutes
+  in steps of 5, 30 by default, stored in the database (`planning.break_minutes`, ADR 0018 amendment "configurable
+  break"). Entries without a type or of an unknown type never count.
+- **Nobody free** (ADR 0023): every other entry, except those of a Marker type such as "Blockiert", needs somebody free
+  while it runs. Where the bound entries keep at least as many people busy as work, it is warned, except where a bound
+  entry of its own booking keeps someone busy. The rule is in the core; the calendar and the entry sheet do not show it
+  yet.
 - All studios count together: one team. People working is one number, 1 to 9, stored in the database beside the break;
   both travel together as `Planning`.
 - **Overlap:** more such entries run at once than people work. Each entry is marked over the part of its time where that
@@ -182,5 +186,10 @@ in the [configuration](configuration.md) and the [entry types](entry-types.md). 
   in `locales/app.toml`.
 - View tests in `crates/oh3-calendar/src/tests/{staffing,staffing_text,drag_staffing,month_staffing}.rs`, the app's
   wiring in `crates/oh3-app/src/calendar_tests/{app,booking_page,entry_sheet}.rs`.
-- Core: `oh3_core::{busy_entries, conflicts, draft_conflicts, Busy, Conflicts, EntryConflicts, PeopleWorking,
-  BreakLength, Planning}` (ADR 0018); the rule's tests of the break in `crates/oh3-core/src/staffing/tests/break_tests.rs`.
+- Core: `oh3_core::{staffed_entries, conflicts, draft_conflicts, Staffed, Counted, Busy, Conflicts, EntryConflicts,
+  PeopleWorking, BreakLength, Planning}` (ADR 0018, 0023; `PeopleWorking`, `BreakLength`, `Planning` in
+  `staffing/planning.rs`); the rule's tests of the break in `crates/oh3-core/src/staffing/tests/break_tests.rs`.
+- Nobody free (ADR 0023): `crates/oh3-core/src/staffing/no_one_free.rs` warns the watched entries
+  (`EntryConflicts::no_one_free`, `no_one_free_partners`); tests in `staffing/tests/no_one_free.rs`. The calendar and
+  the entry sheet pass no watched entries yet (`staffing_marks::conflicts_of`, `entry_sheet/logic.rs::staffing_lines`),
+  so the app shows no such warning so far.

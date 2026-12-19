@@ -9,11 +9,12 @@ Where the studio's data lives and how the app opens it. Decision and reasons: AD
   - `OH3_DATA_DIR` replaces the folder (development; `./local-dev.sh` uses `tmp/dev-data`).
 - The same folder holds `settings.ron`, the language and theme choices and the window geometry
   ([configuration](configuration.md)).
-- The schema is migrated to the version the app knows (currently 2: the baseline of 2026-12-18, ADR 0019, and
-  migration 2 of 2026-12-19, `planning.break_minutes`, the first after release 1.0). A file of the pre-1.0 history at
-  versions 3 to 7 (test data only) is refused as too new; a development file at the old version 1 fails migration 2
-  (it has no `planning` table) and the app does not start; one at the old version 2 opens as current, and its first
-  read fails (the studio list does not load). Delete any of them.
+- The schema is migrated to the version the app knows (currently 3: the baseline of 2026-12-18, ADR 0019, migration 2
+  of 2026-12-19, `planning.break_minutes`, the first after release 1.0, and migration 3 of 2026-12-19,
+  `entry_types.staffing` in place of `needs_person`, ADR 0023). A file of the pre-1.0 history at versions 4 to 7 (test
+  data only) is refused as too new; a development file at the old version 1 fails migration 2 (it has no `planning`
+  table) and the app does not start; one at the old version 2 gets only migration 3 and one at the old version 3 opens
+  as current: both fail at their first read or before. Delete any of them.
 - Diagram of all tables, columns, rules and references, generated from a new database by a test:
   [database schema diagram](../diagrams/database-schema.mmd) (Mermaid); table rules and indexes:
   [database schema](../diagrams/database-schema.md).
@@ -35,7 +36,7 @@ Where the studio's data lives and how the app opens it. Decision and reasons: AD
       index on it, so a reorder can rewrite the positions one by one inside its transaction.
     - Deleting a studio deletes its entries first, in the same transaction; an unknown studio is
       `StudioNotFound` and nothing changes.
-  - `entry_types` (`WITHOUT ROWID`): `id`, `name`, `position`, `pattern`, `needs_person`.
+  - `entry_types` (`WITHOUT ROWID`): `id`, `name`, `position`, `pattern`, `staffing`.
     - `id`: the `EntryTypeId`, a UUIDv7 as a 16-byte BLOB like the studios' (same `CHECK`). The five seeds
       the migration inserts (Fotoshooting, Mietstudio, All-You-Can-Shoot, Blockiert, Event, positions 0 to 4, all
       plain) have the fixed ids of `oh3_core::SEED_ENTRY_TYPES` (ADR 0013), so every database has the same ids
@@ -48,11 +49,14 @@ Where the studio's data lives and how the app opens it. Decision and reasons: AD
     - `pattern`: the key of a `TypePattern` (`plain`, `stripes`, `reverse_stripes`, `dots`, `wide_stripes`), the
       pattern the type's entries are drawn with (ADR 0015). `NOT NULL DEFAULT 'plain'` with a `CHECK` on the five
       keys. Reading maps the key back; an unknown one is `InvalidTypePattern`.
-    - `needs_person`: whether the type's entries keep a team member busy (ADR 0018). `INTEGER NOT NULL DEFAULT 0
-      CHECK (needs_person IN (0, 1))`. Of the seeds only "Fotoshooting" is flagged, by its fixed id. Adding and
-      updating a type write it together with name and pattern (`TypeFields`). The INTEGER affinity turns a digit text
-      such as `'1'` into the number before the CHECK runs, so it is stored as an integer; `2`, `-1`, `'ja'` and NULL
-      are refused.
+    - `staffing`: the type's planning role (ADR 0023), the key of a `StaffingRole`: `binds` (its entries keep a team
+      member busy, ADR 0018), `free` (they need somebody free while they run) or `marker` (they only block time).
+      `TEXT NOT NULL DEFAULT 'free' CHECK (staffing IN ('binds', 'free', 'marker'))`; `'Binds'`, `''`, `'needs'`,
+      `1` and NULL are refused. Of the seeds "Fotoshooting" binds and "Blockiert" marks, by their fixed ids; the others
+      need somebody free. Adding and updating a type write it together with name and pattern (`TypeFields`). Reading
+      maps the key back; an unknown one is `InvalidTypeStaffing`. Migration 3 added it in place of the flag
+      `needs_person` (`ADD COLUMN`, then `DROP COLUMN`, no rebuild): every type that bound binds, "Blockiert" (also
+      renamed) marks unless it bound, all others need somebody free; every row stays.
     - `position`: the user's order, as for studios (new last, delete moves up, reorder lists every type once or
       fails with `TypeReorderMismatch`).
     - Deleting a type sets `type_id` of its entries to NULL first, in the same transaction; the entries stay. An

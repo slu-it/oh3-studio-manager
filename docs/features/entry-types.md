@@ -3,8 +3,11 @@
 An entry type labels entries ("Shooting", "Umbau"): an id, a name and the pattern its entries are drawn with (plain
 or one of four, ADR 0015). The user manages them on the second tab of the Configuration page, in the order they
 arranged by dragging. Storage, the seed types and the worker's commands are in `data-storage.md` and ADR 0008. A
-type can be flagged as keeping a team member busy (`needs_person`); its entries then count for the staffing
-conflicts (ADR 0018).
+type has a planning role (`staffing`, ADR 0023): its entries keep a team member busy (Binds, they count for the
+staffing conflicts, ADR 0018), need somebody free while they run (NeedsFree, the default) or only block time (Marker,
+the seed "Blockiert"). Until the type sheet offers the three roles, its checkbox "needs a team member" maps to the
+role: ticked for Binds; ticking sets Binds, unticking NeedsFree; a Marker type saved without touching the box stays a
+marker.
 
 ## Behaviour
 - **Tab:** Configuration > "Eintragsarten"/"Entry types" (sidebar sub row, or the second segment of the tab control;
@@ -13,8 +16,8 @@ conflicts (ADR 0018).
   grey swatch 28 × 18 pt with the type's pattern (flat for plain), the labels and the add row's text starting after it;
   a row's name is plain text, no button (there is no page of a type). The pattern's name is not painted: the swatch shows
   it, and its name is only for screen readers ("Shooting, Punkte"/"Shooting, Dots" for a patterned type, "Shooting"
-  for a plain one; `Row::accessible_suffix`). The only thing painted after the name is the icon of a type that needs a
-  team member: a Phosphor `USER` icon
+  for a plain one; `Row::accessible_suffix`). The only thing painted after the name is the icon of a type that binds a
+  team member (role Binds; not for NeedsFree or Marker): a Phosphor `USER` icon
   (Regular) in the label's colour, painted only, with no node of its own (`Row::trailing_icon`; the label is cut to leave it
   room); its row's name then ends with ", bindet eine Person"/", needs a team member" after the pattern
   ("Shooting, Punkte, bindet eine Person"; "Shooting, bindet eine Person" for a plain one). Then pencil ("X bearbeiten"/"Edit X"), trash ("X
@@ -33,8 +36,9 @@ conflicts (ADR 0018).
   naming the other types with the chosen pattern (none for plain or when no other has it; the full text, so it may
   wrap to two lines; its height is reserved for the tallest note any pattern would show, so the buttons never move), the
   checkbox "Bindet eine Person aus dem Team"/"Needs a team member" with the info icon right of its text (below) and
-  Cancel/Save. The choices are stored only by Save. The checkbox is unticked for a new type and has the type's flag when
-  editing; it and the icon are each at least 44 pt tall, and ticking it moves nothing (the row is always there). The
+  Cancel/Save. The choices are stored only by Save. The checkbox is unticked for a new type (NeedsFree) and ticked when
+  editing a type that binds; ticking sets Binds, unticking NeedsFree, and a role the box was not touched for is saved
+  as it was (a Marker stays a Marker); it and the icon are each at least 44 pt tall, and ticking it moves nothing (the row is always there). The
   icon (`oh3-sheets/src/info_icon.rs`, as on the entry sheet's title) is named "Hinweis zur Person aus dem Team"/"About
   the team member" and shows, on hover and as a popup on a click, a tap or Space/Enter: "Kalendereinträge dieser Art
   brauchen die ganze Zeit eine Person aus dem Team und danach eine Pause. Kalender und Eintragsdialog warnen, wenn
@@ -44,8 +48,8 @@ conflicts (ADR 0018).
   and Save is disabled: "Bitte einen Namen eingeben"/"Please enter a name" (empty), "Der Name darf höchstens 50 Zeichen
   lang sein"/"The name may have at most 50 characters" (too long) or "Diese Eintragsart gibt es schon"/"This entry type
   already exists" (another type has the name). Save sends `AddType(fields)` or `UpdateType(id, fields)` (`TypeFields`:
-  name, pattern, `needs_person`); an edit that changes neither name, pattern nor flag closes without a command; one that
-  changes only the flag sends `UpdateType`. A duplicate name that slips past this check (another instance) comes back as
+  name, pattern, `staffing`); an edit that changes neither name, pattern nor role closes without a command; one that
+  changes only the role sends `UpdateType`. A duplicate name that slips past this check (another instance) comes back as
   a failed save in the error banner.
 - **Delete confirmation:** a modal "Eintragsart löschen?"/"Delete entry type?" with "„X“ wird endgültig
   gelöscht."/"\"X\" will be deleted permanently." and a second line from the count of entries of that type, which

@@ -3,6 +3,9 @@
 - **Status:** Accepted; amended 2026-12-18 (same booking), 2026-12-19 (configurable break)
 - Amended 2026-12-18 by [0019](0019-schema-baseline-and-diagram.md): migration 7 is folded into one baseline
   migration; the schema version restarted at 1.
+- Amended 2026-12-19 by [0023](0023-planning-role-and-nobody-free.md): the flag `needs_person` became the planning
+  role `StaffingRole` (Binds is the flag; migration 3), `busy_entries` became `staffed_entries`, and entries that need
+  somebody free are warned where everybody working is bound.
 - **Date:** 2026-12-18
 
 ## Context

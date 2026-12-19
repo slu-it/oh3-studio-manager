@@ -197,7 +197,8 @@ The number of people working (ADR 0018) lives in the database, so it comes from 
 - At start the worker sends `Studios`, `EntryTypes`, `Customers`, `Bookings` and last `PeopleWorking` (`AT_START`). The
   app keeps it as `people_working: Option<PeopleWorking>`, `None` until the first answer: whoever reads it marks
   nothing while it is `None`.
-- `AddType(TypeFields)` and `UpdateType(id, TypeFields)` carry the type's name, pattern and `needs_person` together.
+- `AddType(TypeFields)` and `UpdateType(id, TypeFields)` carry the type's name, pattern and `needs_person` together
+  (since ADR 0023 the planning role `staffing` in its place).
 - The table of the last amendment gets a row:
 
   | Command | Lists |
