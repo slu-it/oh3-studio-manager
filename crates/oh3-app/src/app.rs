@@ -129,7 +129,7 @@ impl OH3App {
                     data_dir,
                 )
             }
-            Startup::Failed(err) => (State::Failed(err), None, Default::default()),
+            Startup::Failed(err) => (State::Failed(err), None, std::path::PathBuf::default()),
         };
         let backup = (backups, BackupTabState::real(data_dir));
         Self::with_state(state, backup, settings, backup_settings, os_language)

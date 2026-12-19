@@ -226,3 +226,46 @@ fn show_in_finder_on_a_missing_picked_folder_says_so_in_the_error_colour_and_run
     let error = harness.ctx.global_style().visuals.error_fg_color;
     assert_eq!(super::tests::text_color(&harness, &text), error);
 }
+
+/// The tab on a picked folder that is gone, after "Show in Finder" said so.
+fn not_found(gone: &std::path::Path) -> (TabHarness, Arc<Mutex<Vec<PathBuf>>>, String) {
+    let (runner, seen) = recording();
+    let mut harness = tab_with(
+        "de",
+        BackupSettings {
+            folder: Some(gone.to_owned()),
+            ..BackupSettings::default()
+        },
+        BackupStatus::default(),
+        answering(None),
+        runner,
+    );
+    let text = format!("Ordner nicht gefunden: {}", gone.display());
+    harness.get_by_role_and_label(Role::Button, reveal_name("de")).click();
+    settle(&mut harness, |harness| has(harness, &text));
+    (harness, seen, text)
+}
+
+#[test]
+fn the_folder_not_found_line_goes_when_the_folder_is_reset_to_the_default() {
+    let gone = tempfile::tempdir().unwrap().path().join("gone");
+    let (mut harness, _seen, text) = not_found(&gone);
+
+    harness.get_by_role_and_label(Role::Button, "Standard").click();
+    harness.run();
+
+    assert!(!has(&harness, &text), "the line stayed");
+}
+
+#[test]
+fn the_folder_not_found_line_goes_when_a_later_show_in_finder_works() {
+    let data = tempfile::tempdir().unwrap();
+    let gone = data.path().join("gone");
+    let (mut harness, seen, text) = not_found(&gone);
+    std::fs::create_dir(&gone).unwrap();
+
+    harness.get_by_role_and_label(Role::Button, reveal_name("de")).click();
+    settle(&mut harness, |harness| !has(harness, &text));
+
+    assert_eq!(*seen.lock().unwrap(), [gone]);
+}

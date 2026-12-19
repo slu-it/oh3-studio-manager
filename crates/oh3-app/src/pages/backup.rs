@@ -113,6 +113,10 @@ pub(crate) fn show(ui: &mut egui::Ui, view: BackupView<'_>) -> BackupChanges {
     };
     super::configuration::row(ui, &t!("backup.folder"), |ui| ui.add(Label::new(path).wrap()));
     folder_buttons(ui, settings, &mut new, tab, &default_folder);
+    if new.folder != settings.folder {
+        // A line about the old folder does not belong to the new one.
+        tab.notice = None;
+    }
     // The buttons have ids of their own: the line coming and going moves none of them.
     if let Some(notice) = &tab.notice {
         let text = RichText::new(notice.text()).color(ui.visuals().error_fg_color);
@@ -170,7 +174,11 @@ fn take_answers(tab: &mut BackupTabState, new: &mut BackupSettings) {
             tab.notice = Some(Notice::NotFound(folder));
             tab.reveal = None;
         }
-        Some(Ok(Revealed::Shown) | Err(TryRecvError::Disconnected)) => tab.reveal = None,
+        Some(Ok(Revealed::Shown)) => {
+            tab.notice = None;
+            tab.reveal = None;
+        }
+        Some(Err(TryRecvError::Disconnected)) => tab.reveal = None,
         Some(Err(TryRecvError::Empty)) | None => {}
     }
 }
