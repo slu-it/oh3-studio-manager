@@ -46,6 +46,33 @@ pub(super) fn set(names: &[String]) -> BTreeSet<String> {
     names.iter().cloned().collect()
 }
 
+/// Equality for the tests that compare whole event lists; production has none, because a `Store` has none. A
+/// `Restored` equals nothing here: the restore tests match its outcome instead.
+impl PartialEq for BackupEvent {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Latest(a), Self::Latest(b)) => a == b,
+            (Self::Running(a), Self::Running(b)) => a == b,
+            (
+                Self::Done { name, path },
+                Self::Done {
+                    name: other_name,
+                    path: other_path,
+                },
+            ) => (name, path) == (other_name, other_path),
+            (Self::Skipped, Self::Skipped) => true,
+            (
+                Self::Failed { kind, detail },
+                Self::Failed {
+                    kind: other_kind,
+                    detail: other_detail,
+                },
+            ) => (kind, detail) == (other_kind, other_detail),
+            _ => false,
+        }
+    }
+}
+
 /// The `Done` event of the backup `file_name` in `folder`.
 fn done(folder: &Path, file_name: &str) -> BackupEvent {
     BackupEvent::Done {

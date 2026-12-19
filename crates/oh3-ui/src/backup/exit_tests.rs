@@ -218,15 +218,15 @@ fn the_real_clock_is_now_in_berlin() {
 #[test]
 fn fake_events_arrive_via_try_events() {
     let (backups, thread) = Backups::fake();
-    let failed = BackupEvent::Failed {
+    let failed = || BackupEvent::Failed {
         kind: Some(BackupKind::Manual),
         detail: "x".to_owned(),
     };
 
     thread.emit(BackupEvent::Skipped);
-    thread.emit(failed.clone());
+    thread.emit(failed());
 
-    assert_eq!(backups.try_events(), vec![BackupEvent::Skipped, failed]);
+    assert_eq!(backups.try_events(), vec![BackupEvent::Skipped, failed()]);
     assert_eq!(backups.try_events(), vec![]);
 }
 

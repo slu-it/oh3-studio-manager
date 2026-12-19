@@ -68,6 +68,8 @@ impl BackupStatus {
                 self.last = Some(LastBackup::Failed { kind, detail, at });
                 return banner;
             }
+            // P6b: the app sends no restore yet, so no answer comes; P6b takes the store from it.
+            BackupEvent::Restored(_) => {}
         }
         None
     }

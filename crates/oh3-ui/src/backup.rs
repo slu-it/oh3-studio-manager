@@ -1,14 +1,20 @@
 //! The app's side of the backup thread `oh3-backup` (ADR 0024): the commands it takes, the events it answers with and
 //! the [`Backups`] handle that holds both channels. The thread owns its own connection to the database file, the clock
-//! and the interval timer (`worker.rs`, `schedule.rs`); it never touches the storage worker (ADR 0008).
+//! and the interval timer (`worker.rs`, `schedule.rs`); it never touches the storage worker (ADR 0008), except during a
+//! restore, when the app hands it the [`Store`] (`restore.rs`).
 
+mod restore;
 mod schedule;
 mod worker;
 
 use std::cell::Cell;
+#[cfg(any(test, feature = "test-support"))]
+use std::cell::RefCell;
+#[cfg(any(test, feature = "test-support"))]
+use std::collections::VecDeque;
 use std::io;
 use std::path::PathBuf;
-use std::sync::{Arc, mpsc};
+use std::sync::{Arc, Mutex, PoisonError, mpsc};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
@@ -16,6 +22,7 @@ use jiff::{Timestamp, ZonedDateTime};
 use oh3_storage::{BackupKind, BackupName, BackupSource, BackupTarget, StorageError, Written};
 
 use crate::settings::BackupSettings;
+use crate::store::Store;
 
 /// The wall clock the thread reads: now in Europe/Berlin. Injected, so tests move time on.
 pub type Clock = Arc<dyn Fn() -> ZonedDateTime + Send + Sync>;
@@ -34,8 +41,8 @@ pub enum BackupCommand {
     Now,
 }
 
-/// What the backup thread reports.
-#[derive(Debug, Clone, PartialEq)]
+/// What the backup thread reports. Neither `Clone` nor `PartialEq`: [`BackupEvent::Restored`] may carry the [`Store`].
+#[derive(Debug)]
 pub enum BackupEvent {
     /// The newest backup in the folder, at start and after a folder change; `None` when there is none or the folder
     /// cannot be read.
@@ -48,6 +55,34 @@ pub enum BackupEvent {
     Skipped,
     /// A backup failed, or (`kind` `None`) the database could not be opened at start. `detail` is the technical text.
     Failed { kind: Option<BackupKind>, detail: String },
+    /// The answer to [`Backups::restore`], after the pre-restore backup's own events.
+    Restored(RestoreOutcome),
+}
+
+/// How a restore ended (ADR 0024, Restore). Every outcome but `Lost` gives the app a [`Store`] again.
+#[derive(Debug)]
+pub enum RestoreOutcome {
+    /// The picked file is the database now, migrated if it was older; `store` runs on it. `restored` is the picked
+    /// file's name, `pre_restore` the backup of the data it replaced.
+    Done {
+        store: Store,
+        restored: String,
+        pre_restore: BackupName,
+    },
+    /// The picked file was refused, or the pre-restore backup failed: nothing changed, and `store` is the one handed
+    /// over, untouched.
+    Refused { store: Store, detail: String },
+    /// The restore failed after the store was closed; `store` is a new one on the old data. `put_back` says whether the
+    /// picked file was already the database and the pre-restore backup was put back in its place; `detail` is the
+    /// first error.
+    Failed {
+        store: Store,
+        detail: String,
+        put_back: bool,
+    },
+    /// The restored file did not open and the old data could not be put back, or the old database did not open again:
+    /// there is no store. The old data is in the pre-restore backup `pre_restore`.
+    Lost { detail: String, pre_restore: PathBuf },
 }
 
 /// How the exit backup of [`Backups::finish_with_exit`] ended.
@@ -63,12 +98,18 @@ pub enum ExitOutcome {
     Gone,
 }
 
-/// What goes over the command channel: a command, or the exit with the channel its outcome goes back on.
+/// What goes over the command channel: a command, a restore with the store handed over, or the exit with the channel
+/// its outcome goes back on.
 #[derive(Debug)]
 enum Message {
     Command(BackupCommand),
+    Restore { picked: PathBuf, store: Store },
     Exit(mpsc::Sender<Result<PathBuf, String>>),
 }
+
+/// The notify the thread calls after every event and hands to the [`Store`] a restore starts: called from the backup
+/// thread and from that store's worker.
+type Notify = Arc<dyn Fn() + Send + Sync>;
 
 /// Writes one backup from the source; the real one is [`BackupSource::write`], a test's may wait or panic.
 type Write =
@@ -124,6 +165,7 @@ impl Backups {
         let (event_tx, events) = mpsc::channel();
         // Kept here: if spawning fails, the work (and its sender) is dropped, but the UI must still learn why.
         let failure = event_tx.clone();
+        let notify = shared(notify);
         let thread = match spawn(Box::new(move || worker::run(setup, &messages, &event_tx, &notify))) {
             Ok(thread) => Some(thread),
             Err(err) => {
@@ -153,6 +195,32 @@ impl Backups {
             tracing::error!(?command, "the backup thread is gone; command dropped");
             self.gone.set(true);
         }
+    }
+
+    /// Hands `store` to the thread, which restores the backup `picked` in place of the database (ADR 0024, Restore) and
+    /// answers with one [`BackupEvent::Restored`], after the pre-restore backup's `Running` and `Done` (or `Failed`).
+    /// Never blocks. Until the answer the app has no store. If the thread is gone, the store comes back at once.
+    ///
+    /// # Errors
+    /// The store, when the thread has ended (it panicked or never started).
+    // Its one `expect` cannot fail: see there.
+    #[allow(clippy::missing_panics_doc)]
+    pub fn restore(&self, picked: PathBuf, store: Store) -> Result<(), Store> {
+        let Some(commands) = &self.commands else {
+            return Err(store);
+        };
+        let Err(mpsc::SendError(message)) = commands.send(Message::Restore { picked, store }) else {
+            return Ok(());
+        };
+        tracing::error!("the backup thread is gone; restore not started");
+        self.gone.set(true);
+        let store = match message {
+            Message::Restore { store, .. } => Some(store),
+            Message::Command(_) | Message::Exit(_) => None,
+        };
+        // `send` gives back the very message it could not send: the restore built above.
+        #[allow(clippy::expect_used)]
+        Err(store.expect("send gives back the restore it was handed"))
     }
 
     /// Drains all events received so far; never blocks. Finding the channel disconnected after them means the thread
@@ -223,6 +291,8 @@ impl Backups {
             FakeBackupThread {
                 messages,
                 events: event_tx,
+                commands: RefCell::default(),
+                restores: RefCell::default(),
             },
         )
     }
@@ -232,13 +302,18 @@ impl Backups {
 // Behaves like the thread on the channel level because it holds the very channel ends `launch` hands the thread (same
 // `mpsc::channel` calls, same `Backups` fields): events reach `try_events`, commands sent with `send` arrive in order,
 // and dropping it makes the handle gone. The exit is answered at once as written (`answer_exit`), and as `Gone` once
-// it was dropped, as a thread that wrote it or had ended. Checked by the fake tests in `backup/exit_tests.rs`, which
-// use the same `Backups` calls as the thread tests.
+// it was dropped, as a thread that wrote it or had ended. A restore request holds the store as the thread would, until
+// a test takes it; a test answers it with `emit`. Checked by the fake tests in `backup/exit_tests.rs` and
+// `backup/restore_tests.rs`, which use the same `Backups` calls as the thread tests.
 #[cfg(any(test, feature = "test-support"))]
 #[derive(Debug)]
 pub struct FakeBackupThread {
     messages: mpsc::Receiver<Message>,
     events: mpsc::Sender<BackupEvent>,
+    /// Commands drained from the channel while looking for a restore request, not taken yet.
+    commands: RefCell<Vec<BackupCommand>>,
+    /// Restore requests drained from the channel while looking for commands, not taken yet.
+    restores: RefCell<VecDeque<(PathBuf, Store)>>,
 }
 
 #[cfg(any(test, feature = "test-support"))]
@@ -262,13 +337,26 @@ impl FakeBackupThread {
 
     /// Drains the commands sent so far.
     pub fn commands(&self) -> Vec<BackupCommand> {
-        self.messages
-            .try_iter()
-            .filter_map(|message| match message {
-                Message::Command(command) => Some(command),
-                Message::Exit(_) => None,
-            })
-            .collect()
+        self.drain();
+        self.commands.take()
+    }
+
+    /// Takes the oldest restore request not taken yet: the picked file and the store handed over. A test answers it
+    /// with [`FakeBackupThread::emit`] of a [`BackupEvent::Restored`] (a store for it: [`Store::fake`]).
+    pub fn take_restore(&self) -> Option<(PathBuf, Store)> {
+        self.drain();
+        self.restores.borrow_mut().pop_front()
+    }
+
+    /// Sorts what was sent so far into the commands and the restore requests; the exit is answered by `answer_exit`.
+    fn drain(&self) {
+        for message in self.messages.try_iter() {
+            match message {
+                Message::Command(command) => self.commands.borrow_mut().push(command),
+                Message::Restore { picked, store } => self.restores.borrow_mut().push_back((picked, store)),
+                Message::Exit(_) => {}
+            }
+        }
     }
 }
 
@@ -296,6 +384,13 @@ fn await_exit(answer: &mpsc::Receiver<Result<PathBuf, String>>, timeout: Duratio
     }
 }
 
+/// `notify` callable from two threads at once: the backup thread and the storage worker of a store a restore started.
+fn shared(notify: impl Fn() + Send + 'static) -> Notify {
+    let notify = Mutex::new(notify);
+    // A panic inside `notify` poisons the lock but leaves the closure as it was.
+    Arc::new(move || (notify.lock().unwrap_or_else(PoisonError::into_inner))())
+}
+
 /// The real clock: now in Europe/Berlin.
 fn berlin_now() -> ZonedDateTime {
     Timestamp::now().to_zoned_datetime(oh3_core::berlin().clone())
@@ -308,5 +403,7 @@ fn spawn_thread(work: Box<dyn FnOnce() + Send>) -> io::Result<JoinHandle<()>> {
 
 #[cfg(test)]
 mod exit_tests;
+#[cfg(test)]
+mod restore_tests;
 #[cfg(test)]
 mod tests;

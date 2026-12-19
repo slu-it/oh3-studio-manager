@@ -1,14 +1,15 @@
-//! The thread's side: the loop that owns the [`BackupSource`], the clock and the interval timer (ADR 0024).
+//! The thread's side: the loop that owns the [`BackupSource`], the clock and the interval timer (ADR 0024). The steps of
+//! a restore are in `restore.rs`.
 
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 use std::time::Duration;
 
 use jiff::ZonedDateTime;
-use oh3_storage::{BackupKind, BackupSource, BackupTarget, StorageError, Written, newest};
+use oh3_storage::{BackupKind, BackupName, BackupSource, BackupTarget, StorageError, Written, newest};
 
 use super::schedule::Schedule;
-use super::{BackupCommand, BackupEvent, Clock, Message, Write};
+use super::{BackupCommand, BackupEvent, Clock, Message, Notify, Write};
 use crate::settings::BackupSettings;
 
 /// What the thread starts with.
@@ -27,7 +28,7 @@ pub(super) fn run(
     setup: Setup,
     messages: &mpsc::Receiver<Message>,
     events: &mpsc::Sender<BackupEvent>,
-    notify: &dyn Fn(),
+    notify: &Notify,
 ) {
     let start = (setup.clock)();
     let mut worker = Worker {
@@ -52,6 +53,10 @@ pub(super) fn run(
         }
         match messages.recv_timeout(worker.schedule.wait(now.timestamp(), worker.setup.tick)) {
             Ok(Message::Command(command)) => worker.handle(command),
+            Ok(Message::Restore { picked, store }) => {
+                let outcome = worker.restore(&picked, store);
+                worker.out.emit(BackupEvent::Restored(outcome));
+            }
             Ok(Message::Exit(reply)) => return worker.exit(&reply),
             Err(mpsc::RecvTimeoutError::Timeout) => {}
             Err(mpsc::RecvTimeoutError::Disconnected) => return,
@@ -60,13 +65,14 @@ pub(super) fn run(
 }
 
 /// Where the events go.
-struct Out<'a> {
+pub(super) struct Out<'a> {
     events: &'a mpsc::Sender<BackupEvent>,
-    notify: &'a dyn Fn(),
+    /// Also handed to the store a restore starts.
+    pub(super) notify: &'a Notify,
 }
 
 impl Out<'_> {
-    fn emit(&self, event: BackupEvent) {
+    pub(super) fn emit(&self, event: BackupEvent) {
         // After a timed-out exit the handle may be gone; nobody waits for the event then.
         let _ = self.events.send(event);
         (self.notify)();
@@ -74,14 +80,15 @@ impl Out<'_> {
 }
 
 /// What the loop works with.
-struct Worker<'a> {
-    setup: Setup,
+pub(super) struct Worker<'a> {
+    pub(super) setup: Setup,
     schedule: Schedule,
-    /// The thread's own connection; `None` until it could be opened.
-    source: Option<BackupSource>,
-    /// `data_version` at the last successful backup of any kind in this session; `None` before the first.
-    last_version: Option<i64>,
-    out: Out<'a>,
+    /// The thread's own connection; `None` until it could be opened, and from a restore on until the next backup.
+    pub(super) source: Option<BackupSource>,
+    /// `data_version` at the last successful backup of any kind in this session; `None` before the first, and again
+    /// once a restore closed the source (another connection counts on its own).
+    pub(super) last_version: Option<i64>,
+    pub(super) out: Out<'a>,
 }
 
 impl Worker<'_> {
@@ -139,19 +146,19 @@ impl Worker<'_> {
         Ok(self.last_version == Some(version))
     }
 
-    /// Writes a backup of `kind`, always, and reports it: `Running`, then `Done` or `Failed`. Returns the file or the
-    /// technical text.
-    fn backup(&mut self, kind: BackupKind, now: &ZonedDateTime) -> Result<PathBuf, String> {
+    /// Writes a backup of `kind`, always, and reports it: `Running`, then `Done` or `Failed`. Returns its name and file,
+    /// or the technical text.
+    pub(super) fn backup(&mut self, kind: BackupKind, now: &ZonedDateTime) -> Result<(BackupName, PathBuf), String> {
         match self.write(kind, now) {
             Ok(written) => {
                 for (path, error) in &written.pruned.failed {
                     tracing::warn!(path = %path.display(), %error, "cannot delete an old backup");
                 }
                 self.out.emit(BackupEvent::Done {
-                    name: written.name,
+                    name: written.name.clone(),
                     path: written.path.clone(),
                 });
-                Ok(written.path)
+                Ok((written.name, written.path))
             }
             Err(error) => {
                 self.failed(kind, &error);
@@ -184,7 +191,7 @@ impl Worker<'_> {
     /// exits (ADR 0024).
     fn exit(mut self, reply: &mpsc::Sender<Result<PathBuf, String>>) {
         let now = (self.setup.clock)();
-        let outcome = self.backup(BackupKind::Exit, &now);
+        let outcome = self.backup(BackupKind::Exit, &now).map(|(_, path)| path);
         // After a timeout nobody waits for the answer.
         let _ = reply.send(outcome);
     }
