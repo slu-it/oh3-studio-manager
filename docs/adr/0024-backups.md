@@ -60,7 +60,8 @@ Measured on 2026-12-19 with rusqlite 0.44 (bundled SQLite) on Linux, in a scratc
 2. `quick_check` = `ok` on the staging file, opened read-only.
 3. Copy the staging file into the target folder as `.<final name>.tmp.nosync`: hidden, and the `.nosync` suffix keeps
    iCloud from syncing it. fsync the copy.
-4. Rename it to the final name, then fsync the folder. If the final name exists, `-2`, `-3`, … are tried instead. The
+4. Rename it to the final name, then fsync the folder (a failed folder sync after the rename is only logged, as SQLite
+   does for its own folder syncs: the backup is there). If the final name exists, `-2`, `-3`, … are tried instead. The
    existence check comes right before the rename; a race needs a second instance in the same second with the same kind,
    which is accepted. No rename lands on an existing file (`safety.md`). `hard_link` is not used, because of filesystems
    without hard links.
@@ -142,6 +143,7 @@ Any failure after step 5 reopens the old database.
 - Human todos (Mac):
   - NSOpenPanel and access to iCloud Drive (TCC).
   - The sync client never shows `.tmp.nosync` files.
+  - A picked folder on an SMB share or exFAT stick (`F_FULLFSYNC` has no fallback on macOS).
   - Cmd+Q writes the exit backup.
   - A restore from a file iCloud has not downloaded yet.
   - Finder reveal.

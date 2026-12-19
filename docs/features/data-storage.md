@@ -11,9 +11,9 @@ Where the studio's data lives and how the app opens it. Decision and reasons: AD
   ([configuration](configuration.md)).
 - It also holds `backup-staging/`, where a backup is first written with `VACUUM INTO` and checked before it is copied
   into the backup folder, and where a file picked for a restore is checked and staged. Between runs it is empty, except
-  for `restore.sqlite3` after a restore was refused because the database was still in use (`-wal`, `-shm` or
-  `-journal` beside it): a refused swap changes nothing, so it deletes nothing either, and the next restore replaces
-  the file. A run cut short by a crash may leave its staging file too.
+  for `restore.sqlite3` after a restore that was staged but not swapped in (refused because the database was still in
+  use, with `-wal`, `-shm` or `-journal` beside it; the pre-restore backup failed; or the swap itself failed): nothing
+  deletes it then, and the next restore replaces the file. A run cut short by a crash may leave its staging file too.
   When the file's schema is older than the app's (version 1 to below the known one), a `pre-update` backup is written
   into the backup folder (or the next one that works) before anything is written to the file; if none works, nothing is
   migrated and the start fails with the reason. A new file and a current one get no backup. Decision: ADR 0024.
