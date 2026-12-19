@@ -38,7 +38,9 @@ mod type_sheet;
 #[cfg(test)]
 mod type_sheet_pattern_tests;
 #[cfg(test)]
-mod type_sheet_person_tests;
+mod type_sheet_save_tests;
+#[cfg(test)]
+mod type_sheet_staffing_tests;
 #[cfg(test)]
 mod type_sheet_tests;
 
