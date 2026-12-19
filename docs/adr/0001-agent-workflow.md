@@ -23,6 +23,14 @@ reading all docs or none, unbounded polling shells, forgotten workarounds in rea
   checks the tests at the end of each package. The runs are bounded: one over the diff, reruns only over the files
   concerned, window tests once after the review; what no test reaches is a known gap in `.claude/mutants/gaps.tsv`
   (amended 2026-12-13, see `docs/process-lessons.md`).
+- Amended 2026-12-19 (retrospective of the first six days): the red log is written only by `prove-red.sh` and checked
+  by `check-red.sh` against the diff's new tests, not by hand; a mutation run first runs every workspace test itself
+  (cargo-mutants' own baseline tests only the mutated crate), tests each mutant with its own crate first and the
+  uncaught ones with every test, and reruns with `--rerun` (`--iterate`) instead of file lists; the workflow scripts
+  have bash tests (`.claude/scripts/tests/`, run by `full-build.sh`); merging, clean-up and brief headers are scripted.
+  Opus implementers only for storage/schema, concurrency, a new ADR's core rule, timing widgets and a package that
+  failed review twice: on UI packages Opus passed its first review no more often than Sonnet (31 % vs 27 %) at about
+  five times the cost.
 - What the sandbox cannot show (macOS, packaging, signing) goes to `docs/todos/human-todos.md` and is never claimed.
 - The agent commits finished steps on `master`; the user pushes.
 
