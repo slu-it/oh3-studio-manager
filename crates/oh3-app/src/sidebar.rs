@@ -8,11 +8,11 @@ use oh3_core::{ConfigTab, Navigation, Page, Section, Studio, StudioId};
 use rust_i18n::t;
 
 use crate::pages::configuration;
+use crate::style::SUB_ROW_HEIGHT;
 use oh3_sheets::Dialogs;
 use oh3_ui::studio_colors;
 use oh3_ui::style::{
-    BODY, HIGHLIGHT_CORNER, HIGHLIGHT_INSET, ICON_HIGHLIGHT_GAP, ROW_HEIGHT, SMALL, SUB_ROW_HEIGHT, keep_focus_in_view,
-    leading_slot,
+    BODY, HIGHLIGHT_CORNER, HIGHLIGHT_INSET, ICON_HIGHLIGHT_GAP, ROW_HEIGHT, SMALL, keep_focus_in_view, leading_slot,
 };
 
 /// Space between the highlight's left edge and the text, and between the text and the chevron.

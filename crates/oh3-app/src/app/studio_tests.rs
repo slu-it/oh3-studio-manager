@@ -1,13 +1,14 @@
 //! View tests of adding, renaming and deleting studios and of the error banner, on the whole app.
 
 use super::*;
+use crate::style::SUB_ROW_HEIGHT;
 use crate::test_support::{click, harness_with, sidebar_button, test_harness};
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable};
 use oh3_core::{Page, StudioColor};
 use oh3_ui::store::{FailureKind, FakeWorker, StoreEvent};
-use oh3_ui::style::{MIN_TOUCH, SIDEBAR_WIDTH, SUB_ROW_HEIGHT};
+use oh3_ui::style::{MIN_TOUCH, SIDEBAR_WIDTH};
 use oh3_ui::test_support::{filled_circles, has, heading, id, name, press, studio, type_text};
 
 /// The German app with studios A (1) and B (2); the Studios submenu is open and studio A's page shown.

@@ -296,7 +296,7 @@ impl OH3App {
                 let before = self.settings;
                 let (reordered, reordered_types, set_people_working, booking_change, shown) =
                     egui::CentralPanel::default()
-                        .frame(egui::Frame::central_panel(ui.style()).inner_margin(style::CONTENT_MARGIN))
+                        .frame(egui::Frame::central_panel(ui.style()).inner_margin(crate::style::CONTENT_MARGIN))
                         .show(ui, |ui| {
                             if let Some(failure) = &self.last_error {
                                 // A scope counts for one id, as the line below does without a banner: the page's widgets keep

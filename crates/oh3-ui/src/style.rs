@@ -6,25 +6,8 @@ use egui_phosphor::regular::PLUS;
 
 /// Width of the sidebar, in points.
 pub const SIDEBAR_WIDTH: f32 = 280.0;
-/// Space between the Overview's unpaid panel's edges and its content, left and right.
-const UNPAID_MARGIN_X: i8 = 12;
-/// Space between the unpaid panel's edges and its content: 12 pt left and right, 8 pt top and bottom.
-pub const UNPAID_MARGIN: egui::Margin = egui::Margin::symmetric(UNPAID_MARGIN_X, 8);
-/// Width of the line egui draws between a side panel and the page, inside the panel's width: egui's noninteractive
-/// stroke, which the themes keep.
-const PANEL_SEPARATOR: f32 = 1.0;
-/// Width of the collapsed unpaid panel: its expand button, the margins beside it and the line beside the page.
-pub const UNPAID_STRIP_WIDTH: f32 = MIN_TOUCH + 2.0 * UNPAID_MARGIN_X as f32 + PANEL_SEPARATOR;
-/// Gap between two cards of the unpaid panel.
-pub const UNPAID_CARD_GAP: f32 = 8.0;
-/// Space between an unpaid card's edges and its text, on every side.
-pub const CARD_PADDING: f32 = 10.0;
 /// Height of a top-level sidebar row.
 pub const ROW_HEIGHT: f32 = 48.0;
-/// Height of a submenu row.
-pub const SUB_ROW_HEIGHT: f32 = 44.0;
-/// Margin around a page in the content area: 24 pt left and right, 20 pt top and bottom.
-pub const CONTENT_MARGIN: egui::Margin = egui::Margin::symmetric(24, 20);
 /// Corner radius of a rounded container: the segmented control, the error banner, the studio list's card.
 pub const CARD_CORNER: f32 = 10.0;
 /// Corner radius of a row's or button's hover and selection highlight.
@@ -51,8 +34,6 @@ const SIDEBAR_TINT: f32 = 0.08;
 /// Space above 00:00 and below 24:00 in the day and week grid: half a Small text row (13 pt text, a row of 15 to 16 pt)
 /// rounded up, so an axis label centred on the first or last hour line shows whole at the body's edge.
 pub const DAY_EDGE: f32 = 8.0;
-/// Lowest the day grid on a booking's page gets, however much is above it: the page scrolls instead.
-pub const MIN_DAY_VIEW: f32 = 300.0;
 /// Corner radius of an entry block.
 pub const BLOCK_CORNER: f32 = 4.0;
 /// Distance between two stripes of a block with stripes, measured across them.
@@ -78,36 +59,11 @@ pub const FILTER_CHIP_PADDING: f32 = 14.0;
 pub const TABLE_CELL_PADDING: f32 = 8.0;
 /// Gap between a table column's title and the caret of the sort direction after it.
 pub const TABLE_CARET_GAP: f32 = 4.0;
-/// How opaque the accent tint of a range being selected in the grid is.
-const SELECTION_OPACITY: f32 = 0.3;
-/// How far the calendar's hours outside the core hours move from the light panel colour toward the text colour.
-const OFF_HOURS_TINT: f32 = 0.04;
-/// How far they move from the dark panel colour toward black.
-const OFF_HOURS_DARKENING: f32 = 1.0 / 3.0;
 
 /// The sidebar's background: the panel colour moved a little toward the text colour, so it is a shade lighter than
 /// the content area in the dark theme and a shade darker in the light one.
 pub fn sidebar_fill(visuals: &egui::Visuals) -> egui::Color32 {
     visuals.panel_fill.lerp_to_gamma(visuals.text_color(), SIDEBAR_TINT)
-}
-
-/// The shade of the calendar's hours outside the core hours, one value per theme: in the dark theme the panel colour
-/// moved a third of the way toward black (egui's 27 becomes 18, nine grey levels), so the night hours read as night and
-/// stay distinct from the lighter sidebar; in the light theme the panel colour moved slightly toward the text colour,
-/// half as far as the sidebar's.
-pub fn off_hours_fill(visuals: &egui::Visuals) -> egui::Color32 {
-    if visuals.dark_mode {
-        visuals
-            .panel_fill
-            .lerp_to_gamma(egui::Color32::BLACK, OFF_HOURS_DARKENING)
-    } else {
-        visuals.panel_fill.lerp_to_gamma(visuals.text_color(), OFF_HOURS_TINT)
-    }
-}
-
-/// The tint of a range being selected in the calendar: the accent colour, see-through so the blocks below stay visible.
-pub fn selection_fill(visuals: &egui::Visuals) -> egui::Color32 {
-    visuals.hyperlink_color.gamma_multiply(SELECTION_OPACITY)
 }
 
 /// The colour of destructive actions and error accents (Delete, the error banner): iOS-like system red, one value per
@@ -270,22 +226,6 @@ mod tests {
 
         assert!(grey(sidebar_fill(&dark)) > grey(dark.panel_fill), "dark");
         assert!(grey(sidebar_fill(&light)) < grey(light.panel_fill), "light");
-    }
-
-    #[test]
-    fn the_off_hours_are_darker_than_the_panel_in_dark_and_a_faint_shade_toward_the_text_in_light() {
-        let (dark, light) = (egui::Visuals::dark(), egui::Visuals::light());
-        let distance =
-            |visuals: &egui::Visuals, color: egui::Color32| i16::from(color.r()) - i16::from(visuals.panel_fill.r());
-
-        let night = distance(&dark, off_hours_fill(&dark));
-        let day = distance(&light, off_hours_fill(&light));
-
-        // Darker, and clearly so, but calmer than a black band.
-        assert!((-12..=-8).contains(&night), "dark: {night}");
-        // Toward the text (darker), nearer than the sidebar.
-        assert!(day < 0, "light: {day}");
-        assert!(day.abs() < distance(&light, sidebar_fill(&light)).abs(), "light: {day}");
     }
 
     #[test]

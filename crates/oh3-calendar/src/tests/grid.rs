@@ -2,10 +2,11 @@
 
 use super::*;
 use crate::grid::TEXT_GAP;
+use crate::style::off_hours_fill;
 use crate::style::{CALENDAR_HEADER_HEIGHT, MIN_STUDIO_COLUMN, NOW_DOT, NOW_LINE_WIDTH};
 use egui::{Stroke, pos2};
 use oh3_ui::format;
-use oh3_ui::style::{CALENDAR_DOT, DAY_EDGE, off_hours_fill};
+use oh3_ui::style::{CALENDAR_DOT, DAY_EDGE};
 use oh3_ui::test_support::{filled_circles, shapes};
 
 /// The straight lines painted in the last frame with `stroke`: horizontal ones as (y, left, right), vertical ones as

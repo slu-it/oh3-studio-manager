@@ -41,3 +41,50 @@ pub(crate) const FADED_OPACITY: f32 = 0.4;
 /// How far an entry that is none of the booking whose page it is on moves from the panel toward its own colours: far
 /// enough to see its studio, faint enough that the booking's own entries stand out.
 pub(crate) const BEHIND_OPACITY: f32 = 0.25;
+/// How opaque the accent tint of a range being selected in the grid is.
+const SELECTION_OPACITY: f32 = 0.3;
+/// How far the calendar's hours outside the core hours move from the light panel colour toward the text colour.
+const OFF_HOURS_TINT: f32 = 0.04;
+/// How far they move from the dark panel colour toward black.
+const OFF_HOURS_DARKENING: f32 = 1.0 / 3.0;
+
+/// The shade of the calendar's hours outside the core hours, one value per theme: in the dark theme the panel colour
+/// moved a third of the way toward black (egui's 27 becomes 18, nine grey levels), so the night hours read as night and
+/// stay distinct from the lighter sidebar; in the light theme the panel colour moved slightly toward the text colour,
+/// half as far as the sidebar's.
+pub(crate) fn off_hours_fill(visuals: &egui::Visuals) -> egui::Color32 {
+    if visuals.dark_mode {
+        visuals
+            .panel_fill
+            .lerp_to_gamma(egui::Color32::BLACK, OFF_HOURS_DARKENING)
+    } else {
+        visuals.panel_fill.lerp_to_gamma(visuals.text_color(), OFF_HOURS_TINT)
+    }
+}
+
+/// The tint of a range being selected in the calendar: the accent colour, see-through so the blocks below stay visible.
+pub(crate) fn selection_fill(visuals: &egui::Visuals) -> egui::Color32 {
+    visuals.hyperlink_color.gamma_multiply(SELECTION_OPACITY)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use oh3_ui::style::sidebar_fill;
+
+    #[test]
+    fn the_off_hours_are_darker_than_the_panel_in_dark_and_a_faint_shade_toward_the_text_in_light() {
+        let (dark, light) = (egui::Visuals::dark(), egui::Visuals::light());
+        let distance =
+            |visuals: &egui::Visuals, color: egui::Color32| i16::from(color.r()) - i16::from(visuals.panel_fill.r());
+
+        let night = distance(&dark, off_hours_fill(&dark));
+        let day = distance(&light, off_hours_fill(&light));
+
+        // Darker, and clearly so, but calmer than a black band.
+        assert!((-12..=-8).contains(&night), "dark: {night}");
+        // Toward the text (darker), nearer than the sidebar.
+        assert!(day < 0, "light: {day}");
+        assert!(day.abs() < distance(&light, sidebar_fill(&light)).abs(), "light: {day}");
+    }
+}

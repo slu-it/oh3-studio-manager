@@ -401,7 +401,7 @@ pub fn dragging<S>(harness: &Harness<'static, S>) -> bool {
     let blue = oh3_ui::studio_colors::fill(StudioColor::Blue, visuals.dark_mode);
     [
         blue.gamma_multiply(crate::style::FADED_OPACITY),
-        oh3_ui::style::selection_fill(&visuals),
+        crate::style::selection_fill(&visuals),
     ]
     .iter()
     .any(|&fill| !oh3_ui::test_support::filled_rects(harness, fill).is_empty())

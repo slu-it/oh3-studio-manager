@@ -13,10 +13,11 @@ use rust_i18n::t;
 use self::entries::Asked;
 use super::{BookingChange, PageContext, action};
 use crate::app::booking_entries::around_booking;
+use crate::style::MIN_DAY_VIEW;
 use oh3_calendar::{self, CalendarAction, CalendarData, CalendarOutput, Scope};
 use oh3_ui::directory::Directory;
 use oh3_ui::names::name_of;
-use oh3_ui::style::{MIN_DAY_VIEW, MIN_TOUCH, button_width, destructive, keep_focus_in_view};
+use oh3_ui::style::{MIN_TOUCH, button_width, destructive, keep_focus_in_view};
 use oh3_ui::widgets::list_row::RowAction;
 use oh3_ui::widgets::status_dropdown;
 

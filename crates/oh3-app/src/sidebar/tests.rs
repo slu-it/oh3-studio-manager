@@ -2,12 +2,13 @@
 
 use super::*;
 use crate::app::OH3App;
+use crate::style::SUB_ROW_HEIGHT;
 use crate::test_support::{click_sidebar, harness_with, sidebar_button, sidebar_buttons};
 use egui::accesskit::Toggled;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable};
 use oh3_ui::store::{FakeWorker, StoreEvent};
-use oh3_ui::style::{ROW_HEIGHT, SUB_ROW_HEIGHT};
+use oh3_ui::style::ROW_HEIGHT;
 use oh3_ui::test_support::{booking_id, customer_id, heading, id, studio};
 use rstest::rstest;
 

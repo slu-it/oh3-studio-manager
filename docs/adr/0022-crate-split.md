@@ -119,8 +119,10 @@ A spike (2026-12-19, rust-i18n 4.2.4, egui 0.38, resolver 3) measured:
 - `Directory`'s setters (`set_customers`, `set_bookings`, `set_booking`, `set_status`, `set_paid`) and the
   `replace_*` hooks are `pub` now, so the compiler no longer ensures that only `app/store_events` writes the directory.
   Kept for the move; narrowing it is a follow-up.
-- Some constants of `oh3_ui::style` serve one higher crate only (`SIDEBAR_WIDTH`, `UNPAID_*` the app). They move into
-  that crate when it is split out; the calendar's moved with it (oh3-calendar's `style.rs`).
+- Some constants of `oh3_ui::style` serve one higher crate only. They live in that crate's own `style.rs`:
+  oh3-calendar's (with `selection_fill` and `off_hours_fill`) and oh3-app's (`UNPAID_*`, `CARD_PADDING`,
+  `SUB_ROW_HEIGHT`, `CONTENT_MARGIN`, `MIN_DAY_VIEW`). `SIDEBAR_WIDTH` stays in `oh3_ui::style`: the calendar's tests
+  use it too. The widgets with one user crate stay in `oh3-ui` all the same: the widget kit stays together.
 - `oh3-ui`'s hooks under `test-support`: `Store::fake`, `FakeWorker`, `Directory::{of, of_customers,
   replace_customers, replace_bookings}`, `StatusSet::of`, `RowCache::computed` (customers page tests), and
   `MemoryStorage`, moved from `settings::tests` into `oh3_ui::test_support`.

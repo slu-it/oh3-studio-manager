@@ -1,7 +1,7 @@
 //! A card on its own, in a `Ui` of a given width: where its lines lie.
 
 use super::*;
-use oh3_ui::style::CARD_PADDING;
+use crate::style::CARD_PADDING;
 
 /// Where the text painted as exactly `text` lies, and whether it was cut; panics unless it was painted once.
 fn text_at(harness: &Harness<'static>, text: &str) -> (Rect, bool) {

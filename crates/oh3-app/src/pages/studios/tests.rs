@@ -1,6 +1,7 @@
 //! View tests of the Studios page, on the whole app.
 
 use crate::app::OH3App;
+use crate::style::CONTENT_MARGIN;
 use crate::test_support::{click_content, content_button, harness_with, sidebar_button};
 use egui::accesskit::Role;
 use egui::{Color32, Rect};
@@ -9,8 +10,7 @@ use egui_kittest::kittest::Queryable;
 use oh3_core::Studio;
 use oh3_ui::store::FakeWorker;
 use oh3_ui::style::{
-    CONTENT_MARGIN, HIGHLIGHT_INSET, ICON_HIGHLIGHT_GAP, MIN_TOUCH, ROW_HEIGHT, SIDEBAR_WIDTH, destructive,
-    sidebar_fill,
+    HIGHLIGHT_INSET, ICON_HIGHLIGHT_GAP, MIN_TOUCH, ROW_HEIGHT, SIDEBAR_WIDTH, destructive, sidebar_fill,
 };
 use oh3_ui::test_support::{filled, has, heading, shapes, studio};
 use oh3_ui::widgets::ordered_list::Parts;

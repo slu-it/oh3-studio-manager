@@ -3,6 +3,7 @@
 
 use super::*;
 use crate::app::OH3App;
+use crate::style::{CONTENT_MARGIN, SUB_ROW_HEIGHT};
 use crate::test_support::{click_sidebar, sidebar_button};
 use egui::accesskit::Role;
 use egui_kittest::Harness;
@@ -10,7 +11,7 @@ use egui_kittest::kittest::{NodeT as _, Queryable};
 use egui_phosphor::regular::PLUS;
 use oh3_core::StudioColor;
 use oh3_ui::studio_colors;
-use oh3_ui::style::{CONTENT_MARGIN, ICON_HIGHLIGHT_GAP, ROW_HEIGHT, SIDEBAR_WIDTH, SUB_ROW_HEIGHT};
+use oh3_ui::style::{ICON_HIGHLIGHT_GAP, ROW_HEIGHT, SIDEBAR_WIDTH};
 use oh3_ui::test_support::{coloured, filled_circles, filled_rects as filled, shapes, studio};
 use rstest::rstest;
 

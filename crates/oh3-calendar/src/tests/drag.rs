@@ -122,7 +122,7 @@ fn the_selection_is_shown_with_its_time_at_the_columns_full_width_while_dragging
     let (text, ..) = painted_one(&harness, "10:00–12:00");
     let column = rect_of(&harness, Role::Label, "Mi 16.12.");
     assert!(column.x_range().contains(text.center().x), "{text:?} not in {column:?}");
-    let tint = oh3_ui::style::selection_fill(&harness.ctx.global_style().visuals);
+    let tint = crate::style::selection_fill(&harness.ctx.global_style().visuals);
     let expected = Rect::from_x_y_ranges(
         column.x_range(),
         point(&harness, "Mi 16.12.", "10:00").y..=point(&harness, "Mi 16.12.", "12:00").y,

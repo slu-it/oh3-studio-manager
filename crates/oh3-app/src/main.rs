@@ -7,6 +7,7 @@ mod calendar_tests;
 mod pages;
 mod sidebar;
 mod startup;
+mod style;
 #[cfg(test)]
 mod test_support;
 mod unpaid_panel;

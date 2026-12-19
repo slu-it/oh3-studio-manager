@@ -12,10 +12,12 @@ use oh3_core::{
 use super::drag::Press;
 use super::staffing_marks::Staffing;
 use super::{CalendarAction, CalendarData, Scope, day_blocks};
-use crate::style::{BLOCK_INSET, CALENDAR_HEADER_HEIGHT, MIN_HOUR_HEIGHT, NOW_DOT, NOW_LINE_WIDTH, TIME_AXIS_WIDTH};
+use crate::style::{
+    BLOCK_INSET, CALENDAR_HEADER_HEIGHT, MIN_HOUR_HEIGHT, NOW_DOT, NOW_LINE_WIDTH, TIME_AXIS_WIDTH, off_hours_fill,
+};
 use oh3_ui::format;
 use oh3_ui::studio_colors;
-use oh3_ui::style::{CALENDAR_DOT, DAY_EDGE, off_hours_fill};
+use oh3_ui::style::{CALENDAR_DOT, DAY_EDGE};
 
 /// Minutes in an hour, as a coordinate factor.
 const MINUTES_PER_HOUR: f32 = 60.0;
