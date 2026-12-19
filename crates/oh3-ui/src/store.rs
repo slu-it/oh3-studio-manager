@@ -174,6 +174,8 @@ pub enum FailureKind {
     Load,
     /// A command that changes something failed.
     Save,
+    /// A backup failed (ADR 0024); the detail is the backup thread's technical text.
+    Backup,
 }
 
 /// A failure the worker reports: its kind and the technical text (the `StorageError`'s or the OS error's).

@@ -50,6 +50,7 @@ pub fn show(ui: &mut Ui, failure: &Failure, directory: &Directory) -> bool {
                         ui.label(match failure.kind {
                             FailureKind::Load => t!("banner.load_failed"),
                             FailureKind::Save => t!("banner.save_failed"),
+                            FailureKind::Backup => t!("banner.backup_failed"),
                         });
                         ui.label(RichText::new(detail(failure, directory)).small().weak());
                     });
@@ -145,6 +146,27 @@ mod tests {
             refused == 9,
             "the id"
         );
+    }
+
+    #[rstest::rstest]
+    #[case::german("de", "Datensicherung fehlgeschlagen")]
+    #[case::english("en", "Backup failed")]
+    fn a_backup_failure_has_its_own_title_and_shows_the_technical_text(#[case] locale: &str, #[case] title: &str) {
+        rust_i18n::set_locale(locale);
+        let mut harness = Harness::builder()
+            .with_size(egui::vec2(700.0, 300.0))
+            .with_context_setup(crate::style::apply)
+            .build_ui(|ui| {
+                show(
+                    ui,
+                    &Failure::new(FailureKind::Backup, "no space left"),
+                    &Directory::default(),
+                );
+            });
+        harness.run();
+
+        harness.get_by_label(title);
+        harness.get_by_label("no space left");
     }
 
     #[test]
