@@ -33,7 +33,7 @@ pub use entry::{
 };
 pub use language::Language;
 pub use navigation::{ConfigTab, Navigation, Page, Section};
-pub use settings::{LanguageChoice, ThemeChoice};
+pub use settings::{BackupInterval, LanguageChoice, ThemeChoice};
 pub use staffing::{
     BreakLength, Busy, Conflicts, Counted, EntryConflicts, PeopleWorking, Planning, Staffed, conflicts,
     draft_conflicts, staffed_entries,
