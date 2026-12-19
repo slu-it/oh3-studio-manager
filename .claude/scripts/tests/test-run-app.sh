@@ -64,7 +64,7 @@ note_pid() { sed -n 's/^pid=//p' "$WORK/out" >>"$PIDS"; }
 # --- --seed
 home="$WORK/home1"
 : >"$LOG"
-expect_exit "seed: exit 0" 0 "$RUN" --display 94 --home "$home" --seed everyday
+expect_exit "seed: exit 0" 0 "$RUN" --display 193 --home "$home" --seed everyday
 note_pid
 data="$home/.local/share/oh3-studio-manager"
 if grep -qxF "cargo run -q -p oh3-storage --example seed -- --data $data --scenario everyday" "$LOG"; then
@@ -80,7 +80,7 @@ else
 fi
 
 : >"$LOG"
-expect_exit "seed without --home: exit 0" 0 "$RUN" --display 94 --seed colours
+expect_exit "seed without --home: exit 0" 0 "$RUN" --display 193 --seed colours
 note_pid
 printed="$(sed -n 's/^data=//p' "$WORK/out")"
 if [ -n "$printed" ] && grep -qxF "cargo run -q -p oh3-storage --example seed -- --data $printed --scenario colours" "$LOG"; then
@@ -90,13 +90,13 @@ else
 fi
 
 : >"$LOG"
-FAKE_SEED_RC=2 expect_exit "seed failure: exit 4" 4 "$RUN" --display 94 --home "$WORK/home2" --seed everyday
+FAKE_SEED_RC=2 expect_exit "seed failure: exit 4" 4 "$RUN" --display 193 --home "$WORK/home2" --seed everyday
 expect_out_has "seed failure: names the scenario" "seeding 'everyday' failed"
 expect_out_has "seed failure: prints the seed's output" "seed boom"
 if grep -q '^app started' "$LOG"; then fail "seed failure: the app is not started" "calls: $(tr '\n' '|' <"$LOG")"; else pass "seed failure: the app is not started"; fi
 
 : >"$LOG"
-"$RUN" --display 94 --home "$WORK/home3" >"$WORK/out" 2>&1
+"$RUN" --display 193 --home "$WORK/home3" >"$WORK/out" 2>&1
 note_pid
 if grep -q '^cargo run' "$LOG"; then fail "no --seed: the example is not run" "calls: $(tr '\n' '|' <"$LOG")"; else pass "no --seed: the example is not run"; fi
 expect_exit "--seed without a scenario: exit 3" 3 "$RUN" --seed
@@ -106,27 +106,27 @@ expect_exit "--seed without a scenario: exit 3" 3 "$RUN" --seed
 sleep 30 &
 other=$!
 echo "$other" >>"$PIDS"
-expect_exit "close of a process that is no app: exit 2" 2 "$RUN" --close "$other" --display 94
+expect_exit "close of a process that is no app: exit 2" 2 "$RUN" --close "$other" --display 193
 expect_out_has "close of a process that is no app: says so" "is not a running oh3-studio-manager"
 if grep -q '^python3' "$LOG"; then fail "close of a process that is no app: sends nothing" "$(cat "$LOG")"; else pass "close of a process that is no app: sends nothing"; fi
 
 : >"$LOG"
 start_app
-FAKE_APP_PID=$APP_PID expect_exit "close: exit 0 when the app exits" 0 "$RUN" --close "$APP_PID" --display 94
+FAKE_APP_PID=$APP_PID expect_exit "close: exit 0 when the app exits" 0 "$RUN" --close "$APP_PID" --display 193
 expect_out_has "close: says closed" "closed $APP_PID"
-if grep -qE "^python3 .*/lib/close_window.py 94 4242$" "$LOG"; then pass "close: asks the window found on the display to close"; else fail "close: asks the window found on the display to close" "calls: $(tr '\n' '|' <"$LOG")"; fi
-if grep -qE "^xdotool DISPLAY=:94 search --all --pid $APP_PID " "$LOG"; then pass "close: looks for the window on --display"; else fail "close: looks for the window on --display" "calls: $(tr '\n' '|' <"$LOG")"; fi
+if grep -qE "^python3 .*/lib/close_window.py 193 4242$" "$LOG"; then pass "close: asks the window found on the display to close"; else fail "close: asks the window found on the display to close" "calls: $(tr '\n' '|' <"$LOG")"; fi
+if grep -qE "^xdotool DISPLAY=:193 search --all --pid $APP_PID " "$LOG"; then pass "close: looks for the window on --display"; else fail "close: looks for the window on --display" "calls: $(tr '\n' '|' <"$LOG")"; fi
 
 : >"$LOG"
 start_app
-RUN_APP_CLOSE_WAIT=1 expect_exit "close: exit 2 when the app does not exit" 2 "$RUN" --close "$APP_PID" --display 94
+RUN_APP_CLOSE_WAIT=1 expect_exit "close: exit 2 when the app does not exit" 2 "$RUN" --close "$APP_PID" --display 193
 expect_out_has "close: says it did not exit" "did not exit after the close request"
 # A killed process needs a moment to end: give it up to 1 s to disappear, then it must still be there.
 for _ in $(seq 1 10); do kill -0 "$APP_PID" 2>/dev/null || break; sleep 0.1; done
 if kill -0 "$APP_PID" 2>/dev/null; then pass "close: does not kill the app"; else fail "close: does not kill the app" "the process is gone"; fi
 
 : >"$LOG"
-FAKE_NO_WINDOW=1 expect_exit "close: exit 2 without a window" 2 "$RUN" --close "$APP_PID" --display 94
+FAKE_NO_WINDOW=1 expect_exit "close: exit 2 without a window" 2 "$RUN" --close "$APP_PID" --display 193
 expect_out_has "close: says there is no window" "has no window"
 if grep -q '^python3' "$LOG"; then fail "close without a window: sends nothing" "$(cat "$LOG")"; else pass "close without a window: sends nothing"; fi
 
