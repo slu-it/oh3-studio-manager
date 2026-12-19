@@ -16,6 +16,8 @@ source "$(dirname "$0")/lib.sh"
 
 FAKE="$WORK/fake"
 export FAKE
+repo=""
+export repo
 export OH3_MUTANTS_TMP="$WORK/copies"
 export OH3_MAX_MUTATION_RUNS=99
 export OH3_WAIT_ROUNDS=1 OH3_WAIT_STEP=0.1
@@ -37,6 +39,10 @@ case "$sub" in
       *" --no-run "*) [ -f "$FAKE/build.out" ] && cat "$FAKE/build.out"
         [ -f "$FAKE/build.status" ] && exit "$(cat "$FAKE/build.status")"; exit 0 ;;
     esac
+    if [ -f "$FAKE/hold" ]; then
+      touch "$FAKE/waiting"
+      timeout 30 bash -c 'until [ -f "$1" ]; do sleep 0.1; done' _ "$FAKE/release"
+    fi
     echo $(( $(cat "$FAKE/clock") + $(cat "$FAKE/nextest.seconds") )) >"$FAKE/clock"
     cat "$FAKE/nextest.out"
     exit "$(cat "$FAKE/nextest.status")" ;;
@@ -60,6 +66,8 @@ case "$sub" in
     done
     case " $* " in *" --iterate "*) cat "$d/in/caught.txt" "$d/in/previously_caught.txt" 2>/dev/null \
       | sort -u >"$out/mutants.out/previously_caught.txt" ;; esac
+    [ -f "$FAKE/m$n.edit" ] && echo edited >>"$repo/$(cat "$FAKE/m$n.edit")"
+    [ -f "$FAKE/m$n.create" ] && echo new >"$repo/$(cat "$FAKE/m$n.create")"
     [ -f "$FAKE/m$n.log" ] && cat "$FAKE/m$n.log"
     [ -f "$FAKE/m$n.status" ] && exit "$(cat "$FAKE/m$n.status")"
     exit 0 ;;
@@ -179,12 +187,6 @@ expect_exit "precheck non-zero without a FAIL line: exit 2" 2 mc
 expect_out_has "precheck non-zero without a FAIL line: shows the end of the log" "harness blew up"
 expect_last "precheck non-zero without a FAIL line: last line" "mutation-check: INCOMPLETE (the unmutated tree fails its tests)"
 
-new_case
-printf 'ERROR cargo test failed in an unmutated tree, so no mutants were tested\n' >"$FAKE/m1.log"
-echo 4 >"$FAKE/m1.status"
-expect_exit "tree changed during the run: exit 2" 2 mc
-expect_last "tree changed during the run: last line" "mutation-check: INCOMPLETE (the unmutated tree fails its tests)"
-
 # --- pass 1
 new_case
 expect_exit "pass 1: exit 0" 0 mc
@@ -227,6 +229,7 @@ expect_out_lacks "merged digest: pass 1's caught are no survivors" "$caught_a"
 new_case
 canned 1 timeout "$core_z"
 echo 3 >"$FAKE/m1.status"
+canned 2 caught "$core_z"
 expect_exit "pass 2: a timeout in oh3-core, caught by pass 2, exits 0" 0 mc
 expect_ncalls "pass 2: runs after a timeout in oh3-core" 2
 
@@ -307,5 +310,190 @@ mc >"$WORK/out" 2>&1
 nextest_has "phase: the pre-check is the precheck phase" "phase=precheck"
 if [ "$(cat "$FAKE/call1/phase")" = "pass 1" ]; then pass "phase: pass 1"; else fail "phase: pass 1" "phase was '$(cat "$FAKE/call1/phase")'"; fi
 if [ "$(cat "$FAKE/call2/phase")" = "pass 2" ]; then pass "phase: pass 2"; else fail "phase: pass 2" "phase was '$(cat "$FAKE/call2/phase")'"; fi
+
+# --- the rerun command of a failed run
+new_case
+canned 1 missed "$app_x"
+echo 2 >"$FAKE/m1.status"
+mc >"$WORK/out" 2>&1
+run="$(run_of_out)"
+base_hash="$(git -C "$repo" rev-parse HEAD)"
+expect_out "failed digest: the complete rerun command" \
+  "rerun: .claude/scripts/mutation-check.sh --base $base_hash -j 1 --rerun $run"
+expect_out_lacks "failed digest: no file list any more" "rerun only these files"
+
+new_case
+canned 1 missed "$app_x"
+echo 2 >"$FAKE/m1.status"
+mc --ui --display 94 -f "$APP" >"$WORK/out" 2>&1
+run="$(run_of_out)"
+base_hash="$(git -C "$repo" rev-parse HEAD)"
+expect_out "failed digest: the rerun command keeps ui, display and files" \
+  "rerun: .claude/scripts/mutation-check.sh --base $base_hash -f $APP -j 1 --ui --display 94 --rerun $run"
+
+# --- --rerun
+new_case
+canned 1 caught "$caught_a" "$caught_b"
+canned 1 missed "$core_x" "$core_y"
+canned 1 unviable "$unviable_u"
+echo 2 >"$FAKE/m1.status"
+canned 2 caught "$core_x"
+canned 2 missed "$core_y"
+echo 2 >"$FAKE/m2.status"
+mc >"$WORK/out" 2>&1
+run1="$(run_of_out)"
+printf '%s\t%s\t%s\n' "$CORE" "replace a -> bool with true" "old entry" >"$repo/.claude/mutants/accepted.tsv"
+canned 3 missed "$core_y"
+echo 2 >"$FAKE/m3.status"
+canned 4 missed "$core_y"
+echo 2 >"$FAKE/m4.status"
+expect_exit "rerun: the survivor of the first run still fails" 1 mc --rerun "$run1"
+run2="$(run_of_out)"
+call_has "rerun: pass 1 iterates" 3 "--iterate"
+call_has "rerun: pass 1 is still pass 1" 3 "--test-workspace=false"
+in_has "rerun: pass 1 starts with the caught of pass 1 of the run before" 3 caught.txt "$caught_a"
+in_has "rerun: pass 1 starts with the caught of pass 2 of the run before" 3 caught.txt "$core_x"
+in_has "rerun: pass 1 starts with the unviable of the run before" 3 unviable.txt "$unviable_u"
+in_lacks "rerun: pass 1 does not start with a survivor as caught" 3 caught.txt "$core_y"
+in_has "rerun: pass 2 starts with the earlier caught list" 4 previously_caught.txt "$core_x"
+in_has "rerun: pass 2 starts with the unviable of the run before" 4 unviable.txt "$unviable_u"
+expect_out_has "rerun: the digest counts this run's catches and the unviable of the runs before" \
+  "caught=0 missed=1 timeout=0 unviable=1 accepted=0 gaps=0"
+expect_out "rerun: the earlier catches are counted apart" "carried=3"
+expect_out_lacks "rerun: an entry for an earlier catch is no stale hint" "caught now"
+expect_out "rerun: the rerun hint names this run" \
+  "rerun: .claude/scripts/mutation-check.sh --base $(git -C "$repo" rev-parse HEAD) -j 1 --rerun $run2"
+canned 5 missed "$core_y"
+echo 2 >"$FAKE/m5.status"
+mc --rerun "$run2" >"$WORK/out" 2>&1
+in_has "rerun of a rerun: still starts with the unviable of the first run" 5 unviable.txt "$unviable_u"
+in_has "rerun of a rerun: starts with every caught" 5 caught.txt "$caught_b"
+
+new_case
+expect_exit "rerun: a folder without results is a usage error" 3 mc --rerun "$WORK/nowhere"
+expect_out_has "rerun: says what is missing" "--rerun needs a finished run's folder"
+
+new_case
+mc >"$WORK/out" 2>&1
+if grep -qF -- "--iterate" "$FAKE/call1/args"; then fail "no rerun: pass 1 runs everything" "has --iterate"; else pass "no rerun: pass 1 runs everything"; fi
+
+# --- --wait
+new_case
+mkdir -p "$WORK/w1"
+echo "pass 1" >"$WORK/w1/phase"
+echo "3/12 mutants tested" >"$WORK/w1/log"
+expect_exit "wait: a running run exits 5" 5 mc --wait "$WORK/w1"
+expect_out "wait: names pass 1" "phase: pass 1"
+expect_out_has "wait: pass 1's progress" "3/12 mutants tested"
+expect_last "wait: still running" "mutation-check: still running (call --wait again)"
+
+mkdir -p "$WORK/w2"
+echo "pass 2" >"$WORK/w2/phase"
+echo "12/12 mutants tested" >"$WORK/w2/log"
+echo "1/2 mutants tested" >"$WORK/w2/log2"
+mc --wait "$WORK/w2" >"$WORK/out" 2>&1
+expect_out "wait: names pass 2" "phase: pass 2"
+expect_out_has "wait: pass 2's progress, not pass 1's" "1/2 mutants tested"
+expect_out_lacks "wait: no stale pass 1 progress in pass 2" "12/12"
+
+mkdir -p "$WORK/w3"
+echo "precheck" >"$WORK/w3/phase"
+mc --wait "$WORK/w3" >"$WORK/out" 2>&1
+expect_out "wait: names the pre-check" "phase: precheck"
+
+# --- one run at a time
+new_case
+runs="$CARGO_TARGET_DIR/agent-logs/mutants"
+mkdir -p "$runs/20000101-000000"
+(exec -a mutation-check.sh sleep 60) &
+sleeper=$!
+on_exit "kill $sleeper 2>/dev/null"
+sleep 60 &
+bystander=$!
+on_exit "kill $bystander 2>/dev/null"
+echo "$sleeper" >"$runs/20000101-000000/runner.pid"
+echo precheck >"$runs/20000101-000000/phase"
+export OH3_MAX_MUTATION_RUNS=1
+expect_exit "one run at a time: a run in its pre-check counts" 4 mc
+expect_out_has "one run at a time: names it" "20000101-000000"
+expect_ncalls "one run at a time: nothing started" 0
+export OH3_MAX_MUTATION_RUNS=99
+mkdir -p "$OH3_MUTANTS_TMP/20000101-000000"
+touch -d '10 minutes ago' "$OH3_MUTANTS_TMP/20000101-000000"
+expect_exit "live run: the next run goes ahead when more are allowed" 0 mc
+if [ -d "$OH3_MUTANTS_TMP/20000101-000000" ]; then pass "live run: its copies are not cleaned up as stray"; else fail "live run: its copies are not cleaned up as stray" "folder removed"; fi
+echo "$bystander" >"$runs/20000101-000000/runner.pid"
+export OH3_MAX_MUTATION_RUNS=1
+expect_exit "one run at a time: a live process that is no runner does not count" 0 mc
+export OH3_MAX_MUTATION_RUNS=99
+echo 2999999 >"$runs/20000101-000000/runner.pid"
+export OH3_MAX_MUTATION_RUNS=1
+expect_exit "one run at a time: a dead run's pid does not count" 0 mc
+export OH3_MAX_MUTATION_RUNS=99
+echo 0 >"$runs/20000101-000000/exit"
+echo "$sleeper" >"$runs/20000101-000000/runner.pid"
+export OH3_MAX_MUTATION_RUNS=1
+expect_exit "one run at a time: a finished run does not count" 0 mc
+export OH3_MAX_MUTATION_RUNS=99
+
+# --- the tree must not change between the pre-check and the last pass
+new_case
+canned 1 missed "$core_x"
+echo 2 >"$FAKE/m1.status"
+echo "$CORE" >"$FAKE/m1.edit"
+expect_exit "tree changed in pass 1: exit 2" 2 mc
+expect_last "tree changed in pass 1: last line" "mutation-check: INCOMPLETE (the tree changed during the run)"
+expect_out "tree changed in pass 1: names the phase" "tree changed during: pass 1"
+mc --wait "$(run_of_out)" >"$WORK/out" 2>&1
+expect_out_has "tree changed in pass 1: the digest has a minutes line" "minutes="
+expect_out_has "tree changed in pass 1: the digest has a linker line" "linker="
+expect_ncalls "tree changed in pass 1: pass 2 does not start" 1
+
+new_case
+canned 1 missed "$core_x"
+echo 2 >"$FAKE/m1.status"
+echo "$CORE" >"$FAKE/m2.edit"
+expect_exit "tree changed in pass 2: exit 2" 2 mc
+expect_last "tree changed in pass 2: last line" "mutation-check: INCOMPLETE (the tree changed during the run)"
+expect_out "tree changed in pass 2: names the phase" "tree changed during: pass 2"
+
+new_case
+echo "$APP" >"$FAKE/m1.edit"
+expect_exit "tree changed in the only pass: exit 2" 2 mc
+expect_out "tree changed in the only pass: names pass 1" "tree changed during: pass 1"
+
+new_case
+echo crates/oh3-app/src/new.rs >"$FAKE/m1.create"
+expect_exit "a new untracked file counts as a change" 2 mc
+expect_last "a new untracked file: last line" "mutation-check: INCOMPLETE (the tree changed during the run)"
+
+new_case
+canned 1 missed "$core_x"
+echo 2 >"$FAKE/m1.status"
+mc >"$WORK/out" 2>&1
+expect_out_lacks "an unchanged tree is not reported" "tree changed"
+
+# --- a detached run is alive while its pre-check runs
+new_case
+touch "$FAKE/hold"
+export OH3_MAX_MUTATION_RUNS=1
+mc --detach >"$WORK/out" 2>&1
+run="$(run_of_out)"
+timeout 30 bash -c 'until [ -f "$1" ]; do sleep 0.1; done' _ "$FAKE/waiting"
+expect_exit "detach: a second run is refused while the first tests" 4 mc
+touch "$FAKE/release"
+OH3_WAIT_ROUNDS=100 OH3_WAIT_STEP=0.2 mc --wait "$run" >"$WORK/out" 2>&1
+expect_last "detach: the first run finishes" "mutation-check: OK (0 caught, 0 unviable, 0 accepted, 0 known gaps)"
+export OH3_MAX_MUTATION_RUNS=99
+
+# --- --rerun only from this checkout's runs
+new_case
+canned 1 missed "$app_x"
+echo 2 >"$FAKE/m1.status"
+mc >"$WORK/out" 2>&1
+run="$(run_of_out)"
+echo /somewhere/else >"$run/root"
+expect_exit "rerun: a run of another checkout is refused" 3 mc --rerun "$run"
+expect_out_has "rerun: names the reason" "another checkout"
 
 finish

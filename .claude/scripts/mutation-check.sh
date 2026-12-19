@@ -66,6 +66,7 @@ base=""
 all=0
 detach=0
 wait_run=""
+rerun=""
 waiting=0
 jobs=3
 ui=0
@@ -79,6 +80,7 @@ while [ $# -gt 0 ]; do
     -p) shift; packages+=("${1:-}") ;;
     -f) shift; files+=("${1:-}") ;;
     -j) shift; jobs="${1:-3}" ;;
+    --rerun) shift; rerun="${1:-}" ;;
     --ui) ui=1 ;;
     --display) shift; display="${1:-}" ;;
     --detach) detach=1 ;;
@@ -92,6 +94,21 @@ done
 # Succeeds when the list file has an entry for this file and mutation text.
 listed() {
   [ -f "$1" ] && awk -F'\t' -v f="$2" -v t="$3" '$1 == f && $2 == t {found=1} END {exit !found}' "$1"
+}
+
+# Writes <run>/final/{caught_now,caught,missed,timeout,unviable}.txt: the lists of both passes as one. caught_now = what
+# this run's passes caught; caught = that plus what earlier runs caught (--iterate moved those to previously_caught.txt;
+# the next --rerun starts from it); missed and timeout = pass 2's when it ran, else pass 1's; unviable = pass 1's plus
+# the ones an earlier run found (prev-unviable.txt).
+merge_lists() {
+  local run="$1" o1="$1/mutants.out" o2="$1/pass2/mutants.out" fin="$1/final" src="$1/mutants.out"
+  mkdir -p "$fin"
+  [ -d "$o2" ] && src="$o2"
+  cat "$o1/caught.txt" "$o2/caught.txt" 2>/dev/null | sort -u >"$fin/caught_now.txt"
+  cat "$fin/caught_now.txt" "$o1/previously_caught.txt" "$o2/previously_caught.txt" 2>/dev/null | sort -u >"$fin/caught.txt"
+  cat "$src/missed.txt" >"$fin/missed.txt" 2>/dev/null
+  cat "$src/timeout.txt" >"$fin/timeout.txt" 2>/dev/null
+  cat "$o1/unviable.txt" "$run/prev-unviable.txt" 2>/dev/null | sort -u >"$fin/unviable.txt"
 }
 
 # Prints the digest of a finished run directory and exits with the run's verdict.
@@ -115,23 +132,27 @@ summarize() {
     echo "mutation-check: INCOMPLETE (the unmutated tree fails its tests)"
     exit 2
   fi
+  if [ -f "$run/tree.changed" ]; then
+    echo "run=$run"
+    [ -f "$run/seconds" ] && echo "minutes=$(( ($(cat "$run/seconds") + 30) / 60 ))"
+    [ -f "$run/linker" ] && echo "linker=$(cat "$run/linker")"
+    echo "tree changed during: $(cat "$run/tree.changed")"
+    echo "mutation-check: INCOMPLETE (the tree changed during the run)"
+    exit 2
+  fi
   if [ ! -d "$out" ]; then
     tail -20 "$run/log"
     echo "mutation-check: INCOMPLETE (no results; log: $run/log)"
     exit 2
   fi
-  # Pass 1's lists, replaced by pass 2's for what pass 2 retested: caught = both passes', missed and timeout = pass 2's
-  # when it ran, unviable = pass 1's.
-  local o2="$run/pass2/mutants.out" fin="$run/final" passes=1 src="$out"
-  mkdir -p "$fin"
-  if [ -d "$o2" ]; then passes=2; src="$o2"; fi
-  cat "$out/caught.txt" "$o2/caught.txt" 2>/dev/null | sort -u >"$fin/caught.txt"
-  cat "$src/missed.txt" >"$fin/missed.txt" 2>/dev/null
-  cat "$src/timeout.txt" >"$fin/timeout.txt" 2>/dev/null
-  cat "$out/unviable.txt" >"$fin/unviable.txt" 2>/dev/null
+  local passes=1 fin="$run/final"
+  [ -d "$run/pass2/mutants.out" ] && passes=2
+  merge_lists "$run"
   out="$fin"
   local caught missed timeout unviable
-  caught=$(grep -c . "$out/caught.txt" 2>/dev/null || true)
+  local carried
+  caught=$(grep -c . "$out/caught_now.txt" 2>/dev/null || true)
+  carried=$(( $(grep -c . "$out/caught.txt" 2>/dev/null || true) - ${caught:-0} ))
   timeout=$(grep -c . "$out/timeout.txt" 2>/dev/null || true)
   unviable=$(grep -c . "$out/unviable.txt" 2>/dev/null || true)
   missed=$(grep -c . "$out/missed.txt" 2>/dev/null || true)
@@ -152,15 +173,11 @@ summarize() {
   echo "run=$run"
   echo "caught=${caught:-0} missed=${missed:-0} timeout=${timeout:-0} unviable=${unviable:-0}" \
     "accepted=${#accepted_hits[@]} gaps=${#gap_hits[@]}"
+  echo "carried=$carried"
   echo "passes=$passes"
   [ -f "$run/seconds" ] && echo "minutes=$(( ($(cat "$run/seconds") + 30) / 60 ))"
   [ -f "$run/precheck" ] && cat "$run/precheck"
   [ -f "$run/linker" ] && echo "linker=$(cat "$run/linker")"
-  if grep -q 'failed in an unmutated tree' "$run/log" "$run/log2" 2>/dev/null; then
-    grep -h -A5 'failed in an unmutated tree' "$run/log" "$run/log2" 2>/dev/null | head -20
-    echo "mutation-check: INCOMPLETE (the unmutated tree fails its tests)"
-    exit 2
-  fi
   if [ "$status" -ne 0 ] && [ "$status" -ne 2 ] && [ "$status" -ne 3 ]; then
     # cargo-mutants: 0 all caught, 2 missed mutants, 3 timeouts; anything else is a tool or build problem.
     tail -15 "$run/log"
@@ -177,7 +194,7 @@ summarize() {
     file="${line%%:*}"
     text="$(printf '%s' "$line" | sed -E 's/^[^:]+:[0-9]+:[0-9]+: //')"
     if listed "$ACCEPTED" "$file" "$text" || listed "$GAPS" "$file" "$text"; then stale+=("$line"); fi
-  done < <(cat "$out/caught.txt" 2>/dev/null)
+  done < <(cat "$out/caught_now.txt" 2>/dev/null)
   if [ "${#stale[@]}" -gt 0 ]; then
     echo "--- caught now, so remove their accepted.tsv/gaps.tsv entries ---"
     printf '%s\n' "${stale[@]}"
@@ -186,9 +203,7 @@ summarize() {
     echo "--- survivors (kill with a sharper test, remove dead code, accept with a reason," \
       "or after review list as a known gap) ---"
     printf '%s\n' "${survivors[@]}"
-    local rerun
-    rerun="$(printf '%s\n' "${survivors[@]}" | cut -d: -f1 | sort -u | sed 's/^/-f /' | tr '\n' ' ')"
-    echo "rerun only these files: $rerun"
+    echo "rerun: .claude/scripts/mutation-check.sh $(cat "$run/rerun-args" 2>/dev/null) --rerun $run"
     echo "mutation-check: FAILED (${#survivors[@]} survivors)"
     exit 1
   fi
@@ -200,12 +215,16 @@ summarize() {
 if [ "$waiting" -eq 1 ]; then
   [ -n "$wait_run" ] || wait_run="$(readlink "$RUNS/latest" 2>/dev/null || true)"
   [ -d "$wait_run" ] || { echo "mutation-check: no run to wait for"; exit 3; }
-  for _ in $(seq 1 50); do
+  for _ in $(seq 1 "${OH3_WAIT_ROUNDS:-50}"); do
     [ -f "$wait_run/exit" ] && summarize "$wait_run"
-    sleep 2
+    sleep "${OH3_WAIT_STEP:-2}"
   done
   echo "run=$wait_run"
-  grep -oE '[0-9]+/[0-9]+ mutants tested' "$wait_run/log" 2>/dev/null | tail -1
+  phase="$(cat "$wait_run/phase" 2>/dev/null)"
+  [ -n "$phase" ] && echo "phase: $phase"
+  progress_log="$wait_run/log"
+  [ "$phase" = "pass 2" ] && progress_log="$wait_run/log2"
+  grep -oE '[0-9]+/[0-9]+ mutants tested' "$progress_log" 2>/dev/null | tail -1
   echo "mutation-check: still running (call --wait again)"
   exit 5
 fi
@@ -220,6 +239,15 @@ for f in "${files[@]}"; do
     exit 3
   fi
 done
+
+if [ -n "$rerun" ] && [ ! -d "$rerun/mutants.out" ]; then
+  echo "mutation-check: --rerun needs a finished run's folder (the one a digest prints as run=...), got '$rerun'"
+  exit 3
+fi
+if [ -n "$rerun" ] && [ -f "$rerun/root" ] && [ "$(cat "$rerun/root")" != "$ROOT" ]; then
+  echo "mutation-check: --rerun '$rerun' belongs to another checkout ($(cat "$rerun/root")): its lists name other files"
+  exit 3
+fi
 
 # Where the copies go: the machine's own disk, never the sandbox's virtiofs mount (see the header).
 if [ -n "${OH3_MUTANTS_TMP:-}" ]; then
@@ -237,6 +265,16 @@ live_runs=()
 for pid in $(pgrep -x cargo-mutants); do
   out="$(tr '\0' '\n' < "/proc/$pid/cmdline" 2>/dev/null | grep -A1 -x -- --output | tail -1)"
   [ -n "$out" ] && live_runs+=("$(basename "$out")")
+done
+
+# A run is also alive while its runner is: before and between cargo-mutants' passes no such process exists.
+for pidfile in "$RUNS"/*/runner.pid; do
+  [ -f "$pidfile" ] || continue
+  rdir="$(dirname "$pidfile")"
+  [ -f "$rdir/exit" ] && continue
+  rpid="$(cat "$pidfile")"
+  # The pid must still be a mutation-check: after a hard kill and a restart it may belong to any process.
+  case "$(ps -p "$rpid" -o args= 2>/dev/null)" in *mutation-check.sh*) live_runs+=("$(basename "$rdir")") ;; esac
 done
 
 # Copies of runs that are no longer alive: left by a killed run. Its stray builds first, then its folder.
@@ -299,6 +337,33 @@ if [ "$all" -eq 0 ]; then
   echo "base=$base"
 fi
 
+echo "$ROOT" >"$run/root"
+# The command that repeats this run's selection, for the digest's rerun hint.
+{
+  if [ "$all" -eq 1 ]; then printf -- '--all'; else printf -- '--base %s' "$(git rev-parse --verify "$base^{commit}" 2>/dev/null || echo "$base")"; fi
+  for p in "${packages[@]}"; do printf -- ' -p %s' "$p"; done
+  for f in "${files[@]}"; do printf -- ' -f %s' "$f"; done
+  [ "$jobs" -eq 3 ] || printf -- ' -j %s' "$jobs"
+  if [ "$ui" -eq 1 ]; then
+    printf -- ' --ui'
+    [ "$display" = "$DISPLAY_VERIFY" ] || printf -- ' --display %s' "$display"
+  fi
+  echo
+} >"$run/rerun-args"
+
+# --rerun: pass 1 starts from the earlier run's final lists, so --iterate tests only what was missed or timed out, what
+# moved and what is new (cargo-mutants skips by full name, line and column included).
+iterate_first=()
+if [ -n "$rerun" ]; then
+  merge_lists "$rerun"
+  mkdir -p "$run/mutants.out"
+  cp "$rerun/final/caught.txt" "$run/mutants.out/caught.txt"
+  cp "$rerun/final/unviable.txt" "$run/mutants.out/unviable.txt"
+  cp "$rerun/final/unviable.txt" "$run/prev-unviable.txt"
+  iterate_first=(--iterate)
+  echo "rerun=$rerun"
+fi
+
 link_env=()
 if [ "$(uname -s)-$(uname -m)" = "Linux-aarch64" ] && command -v ld.lld >/dev/null 2>&1 \
     && [ -z "${CARGO_ENCODED_RUSTFLAGS+set}" ]; then
@@ -317,6 +382,24 @@ if [ "$ui" -eq 1 ]; then
   ui_env=(-u WAYLAND_DISPLAY DISPLAY=":$display" LIBGL_ALWAYS_SOFTWARE=1)
   echo "ui=:$display"
 fi
+
+# A hash of the checkout's state: HEAD, every change to tracked files, the names and contents of untracked files that
+# are not ignored. The pre-check certifies this state once; the passes copy it minutes later (--baseline skip means
+# cargo-mutants never notices an edit in between: a failing test would count as "caught").
+tree_fingerprint() {
+  {
+    git rev-parse HEAD
+    git diff HEAD --binary
+    git ls-files --others --exclude-standard -z | sort -z | xargs -0 -r sha256sum
+  } 2>&1 | sha256sum
+}
+
+# Fails, and records the phase in tree.changed, when the checkout is not what the pre-check ran on.
+tree_unchanged() {
+  [ "$(tree_fingerprint)" = "$fingerprint" ] && return 0
+  echo "$1" >"$run/tree.changed"
+  return 1
+}
 
 # The pre-check: the workspace's tests in this checkout, before any mutant (replaces cargo-mutants' baseline, which
 # only runs the mutated package's tests). Sets precheck_seconds; on a failure writes precheck.failed and returns 1.
@@ -363,8 +446,10 @@ mutants_pass() {
 }
 
 runner() {
-  local start status timeout pass_extra=()
+  local start status timeout pass_extra=("${iterate_first[@]}") fingerprint
   start=$(date +%s)
+  fingerprint="$(tree_fingerprint)"
+  echo "$BASHPID" >"$run/runner.pid"
   mkdir -p "$copies"
   echo precheck >"$run/phase"
   if precheck; then
@@ -374,20 +459,28 @@ runner() {
     mutants_pass "pass 1" "$run" "$run/log" false
     status=$?
     if { [ "$status" -eq 0 ] || [ "$status" -eq 2 ] || [ "$status" -eq 3 ]; } && needs_pass2; then
-      # Pass 2 starts from pass 1's results, so --iterate retests only the mutants no test killed.
-      mkdir -p "$run/pass2/mutants.out"
-      for k in caught previously_caught; do
-        [ -f "$run/mutants.out/$k.txt" ] && cp "$run/mutants.out/$k.txt" "$run/pass2/mutants.out/$k.txt"
-      done
-      [ -f "$run/mutants.out/unviable.txt" ] && cp "$run/mutants.out/unviable.txt" "$run/pass2/mutants.out/unviable.txt"
-      pass_extra=(--iterate)
-      mutants_pass "pass 2" "$run/pass2" "$run/log2" true
-      status=$?
+      if tree_unchanged "pass 1"; then
+        # Pass 2 starts from pass 1's results, so --iterate retests only the mutants no test killed.
+        mkdir -p "$run/pass2/mutants.out"
+        for k in caught previously_caught; do
+          [ -f "$run/mutants.out/$k.txt" ] && cp "$run/mutants.out/$k.txt" "$run/pass2/mutants.out/$k.txt"
+        done
+        cat "$run/mutants.out/unviable.txt" "$run/prev-unviable.txt" 2>/dev/null | sort -u \
+          >"$run/pass2/mutants.out/unviable.txt"
+        pass_extra=(--iterate)
+        mutants_pass "pass 2" "$run/pass2" "$run/log2" true
+        status=$?
+        tree_unchanged "pass 2" || status=2
+      else
+        status=2
+      fi
+    else
+      tree_unchanged "pass 1" || status=2
     fi
   else
     status=2
   fi
-  echo done >"$run/phase"
+  echo "done" >"$run/phase"
   echo $(( $(date +%s) - start )) > "$run/seconds"
   echo "$status" > "$run/exit.tmp" && mv "$run/exit.tmp" "$run/exit"
 }
