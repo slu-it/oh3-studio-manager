@@ -17,7 +17,7 @@ impl OH3App {
                     self.studios = studios;
                 }
                 StoreEvent::EntryTypes(types) => self.entry_types = types,
-                StoreEvent::PeopleWorking(people) => self.people_working = Some(people),
+                StoreEvent::Planning(planning) => self.planning = Some(planning),
                 // An answer for earlier ranges (the user navigated on) is stale. One for these ranges counts even if the
                 // booking changed since: the worker sends no second one for that.
                 StoreEvent::Entries(watch, entries) => {
@@ -162,21 +162,24 @@ pub(super) fn gone() -> Failure {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oh3_core::PeopleWorking;
+    use oh3_core::{BreakLength, PeopleWorking, Planning};
     use oh3_ui::store::Store;
 
     #[test]
-    fn the_people_working_from_the_store_replace_the_number_known() {
+    fn the_planning_from_the_store_replaces_the_planning_known() {
         let (store, worker) = Store::fake();
         let mut app = OH3App::with_store(store);
-        assert_eq!(app.people_working, None, "known before the worker said");
-        let [two, nine] = [2, 9].map(|n| PeopleWorking::new(n).unwrap());
+        assert_eq!(app.planning, None, "known before the worker said");
+        let planning = |people, minutes| Planning {
+            people: PeopleWorking::new(people).unwrap(),
+            break_length: BreakLength::new(minutes).unwrap(),
+        };
 
-        worker.emit(StoreEvent::PeopleWorking(two));
+        worker.emit(StoreEvent::Planning(planning(2, 15)));
         app.apply_store_events();
-        worker.emit(StoreEvent::PeopleWorking(nine));
+        worker.emit(StoreEvent::Planning(planning(9, 45)));
         app.apply_store_events();
 
-        assert_eq!(app.people_working, Some(nine));
+        assert_eq!(app.planning, Some(planning(9, 45)));
     }
 }

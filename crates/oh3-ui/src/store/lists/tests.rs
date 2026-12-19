@@ -9,7 +9,7 @@ use crate::test_support::{id, name, type_fields, type_id};
 use jiff::Timestamp;
 use jiff::civil::date;
 use oh3_core::{BookingId, BookingStatus, CustomerId, EntryDetails, EntryId, EntryLink, NewEntry, StudioColor};
-use oh3_core::{PeopleWorking, TypePattern};
+use oh3_core::{BreakLength, PeopleWorking, TypePattern};
 use uuid::Uuid;
 
 /// The place of `command`'s kind among [`KINDS`]. Exhaustive: a new command does not compile until it has a number, and
@@ -36,11 +36,12 @@ fn kind(command: &StoreCommand) -> usize {
         StoreCommand::CountEntries(_) => 17,
         StoreCommand::CheckCustomer(..) => 18,
         StoreCommand::SetPeopleWorking(_) => 19,
+        StoreCommand::SetBreakLength(_) => 20,
     }
 }
 
 /// How many numbers [`kind`] gives.
-const KINDS: usize = 20;
+const KINDS: usize = 21;
 
 #[test]
 fn every_command_names_the_lists_it_may_have_changed() {
@@ -113,6 +114,7 @@ fn every_command_names_the_lists_it_may_have_changed() {
         (StoreCommand::CountEntries(CountOf::Studio(id(1))), &[]),
         (StoreCommand::CheckCustomer(customer, today), &[]),
         (StoreCommand::SetPeopleWorking(PeopleWorking::MAX), &[Planning]),
+        (StoreCommand::SetBreakLength(BreakLength::MAX), &[Planning]),
     ];
 
     for (number, (command, lists)) in table.iter().enumerate() {

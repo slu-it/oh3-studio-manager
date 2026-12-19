@@ -61,12 +61,26 @@ fn a_change_that_cannot_be_queued_shows_in_the_banner(#[case] command: StoreComm
 fn a_number_of_people_working_that_cannot_be_queued_is_taken_back() {
     let mut app = app();
     let [two, three] = [2, 3].map(|n| PeopleWorking::new(n).unwrap());
-    app.people_working = Some(two);
+    let before = oh3_core::Planning {
+        people: two,
+        break_length: oh3_core::BreakLength::MAX,
+    };
+    app.planning = Some(before);
 
     app.set_people_working(three);
 
-    assert_eq!(app.people_working, Some(two));
+    assert_eq!(app.planning, Some(before));
     assert_eq!(app.last_error, Some(gone()));
+}
+
+// Nothing is sent, so the gone worker leaves no banner either.
+#[test]
+fn without_a_known_planning_a_step_of_the_people_working_sends_nothing() {
+    let mut app = app();
+
+    app.set_people_working(PeopleWorking::MAX);
+
+    assert_eq!((app.planning, app.last_error), (None, None));
 }
 
 // The sheet that waits for the save shows its failure; a read changes nothing the user could think is done.

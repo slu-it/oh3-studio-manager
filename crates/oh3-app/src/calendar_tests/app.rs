@@ -191,7 +191,7 @@ pub(super) fn one_person_for_events(worker: &FakeWorker) {
     let mut event = oh3_ui::test_support::kind(1, "Event", oh3_core::TypePattern::Plain);
     event.needs_person = true;
     worker.emit(StoreEvent::EntryTypes(vec![event]));
-    worker.emit(StoreEvent::PeopleWorking(oh3_core::PeopleWorking::MIN));
+    worker.emit(StoreEvent::Planning(oh3_core::Planning::default()));
 }
 
 #[rstest::rstest]

@@ -5,7 +5,7 @@ use crate::test_support::{click, test_harness};
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable};
-use oh3_core::PeopleWorking;
+use oh3_core::{BreakLength, PeopleWorking, Planning};
 use oh3_ui::store::{FakeWorker, Store, StoreCommand, StoreEvent};
 use oh3_ui::style::MIN_TOUCH;
 use oh3_ui::test_support::{focused_name, press};
@@ -17,13 +17,26 @@ fn people(n: u8) -> PeopleWorking {
     PeopleWorking::new(n).unwrap()
 }
 
+/// `n` people working and a break of 45 minutes, not the default.
+fn planning(n: u8) -> Planning {
+    Planning {
+        people: people(n),
+        break_length: BreakLength::new(45).unwrap(),
+    }
+}
+
+/// The planning the worker sends with `n` people working.
+fn planned(n: u8) -> StoreEvent {
+    StoreEvent::Planning(planning(n))
+}
+
 /// The `locale` app with the Planning tab open, `known` people working told by the worker (none: not yet).
 fn tab_in(locale: &str, known: Option<u8>) -> (AppHarness, FakeWorker) {
     rust_i18n::set_locale(locale);
     let (store, worker) = Store::fake();
     let mut harness = test_harness(OH3App::with_store(store));
     if let Some(n) = known {
-        worker.emit(StoreEvent::PeopleWorking(people(n)));
+        worker.emit(planned(n));
     }
     harness.run();
     let (expand, tab) = if locale == "de" {
@@ -70,14 +83,18 @@ fn the_number_is_a_label_named_with_the_count() {
 #[rstest]
 #[case::more("Mehr", 2, 3)]
 #[case::fewer("Weniger", 2, 1)]
-fn a_click_shows_the_new_number_at_once_and_sends_it(#[case] button: &str, #[case] before: u8, #[case] after: u8) {
+fn a_click_shows_the_new_number_at_once_keeps_the_break_and_sends_it(
+    #[case] button: &str,
+    #[case] before: u8,
+    #[case] after: u8,
+) {
     let (mut harness, worker) = tab(Some(before));
 
     harness.get_by_role_and_label(Role::Button, button).click();
     harness.run();
 
     assert_eq!(worker.commands(), [StoreCommand::SetPeopleWorking(people(after))]);
-    assert_eq!(harness.state().people_working(), Some(people(after)));
+    assert_eq!(harness.state().planning(), Some(planning(after)));
     harness.get_by_label(&format!("Personen im Dienst: {after}"));
 }
 
@@ -167,7 +184,7 @@ fn the_number_the_worker_sends_back_replaces_the_optimistic_one() {
     harness.get_by_label("Personen im Dienst: 3");
 
     // A failed write: the worker sends the stored number again.
-    worker.emit(StoreEvent::PeopleWorking(people(2)));
+    worker.emit(planned(2));
     harness.run();
 
     assert!(

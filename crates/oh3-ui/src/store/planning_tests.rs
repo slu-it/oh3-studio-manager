@@ -1,4 +1,4 @@
-//! Store tests for the number of people working, with a real database.
+//! Store tests for the planning settings (people working, break), with a real database.
 
 use super::tests::{START, answers, events, raw, start};
 use super::*;
@@ -14,6 +14,14 @@ fn people(n: u8) -> PeopleWorking {
     PeopleWorking::new(n).unwrap()
 }
 
+/// `n` people working and a break of `minutes`.
+fn planning(n: u8, minutes: u8) -> Planning {
+    Planning {
+        people: people(n),
+        break_length: BreakLength::new(minutes).unwrap(),
+    }
+}
+
 #[test]
 fn setting_the_people_working_stores_the_number_and_sends_it() {
     let tmp = tempfile::tempdir().unwrap();
@@ -21,7 +29,24 @@ fn setting_the_people_working_stores_the_number_and_sends_it() {
 
     let received = answers(&store, &signals, StoreCommand::SetPeopleWorking(people(9)));
 
-    assert_eq!(received, [StoreEvent::PeopleWorking(people(9))]);
+    assert_eq!(received, [StoreEvent::Planning(planning(9, 30))]);
+}
+
+#[test]
+fn setting_the_break_stores_it_and_sends_the_planning() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (store, signals) = started(&tmp);
+
+    let received = answers(&store, &signals, StoreCommand::SetBreakLength(BreakLength::MAX));
+
+    assert_eq!(received, [StoreEvent::Planning(planning(1, 60))]);
+    assert_eq!(
+        Database::open_in(tmp.path())
+            .unwrap()
+            .planning()
+            .map_err(|err| err.to_string()),
+        Ok(planning(1, 60))
+    );
 }
 
 #[test]
@@ -38,7 +63,7 @@ fn a_failed_set_sends_the_failure_then_the_number_stored() {
     let failure = Failure::new(FailureKind::Save, "database query failed: refused");
     assert_eq!(
         received,
-        [StoreEvent::Failed(failure), StoreEvent::PeopleWorking(people(1))]
+        [StoreEvent::Failed(failure), StoreEvent::Planning(planning(1, 30))]
     );
 }
 

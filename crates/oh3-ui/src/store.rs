@@ -13,8 +13,9 @@ use std::thread::JoinHandle;
 use jiff::Timestamp;
 use jiff::civil::Date;
 use oh3_core::{
-    BookingId, BookingSummary, CalendarEntry, Customer, CustomerDetails, CustomerId, EntryId, EntryType, EntryTypeId,
-    NewBooking, NewEntry, PeopleWorking, Studio, StudioColor, StudioId, StudioName, TimeRange, TypeFields,
+    BookingId, BookingSummary, BreakLength, CalendarEntry, Customer, CustomerDetails, CustomerId, EntryId, EntryType,
+    EntryTypeId, NewBooking, NewEntry, PeopleWorking, Planning, Studio, StudioColor, StudioId, StudioName, TimeRange,
+    TypeFields,
 };
 use oh3_storage::{Database, StorageError, Upcoming};
 
@@ -39,6 +40,8 @@ pub enum StoreCommand {
     ReorderTypes(Vec<EntryTypeId>),
     /// Stores the number of people working (ADR 0018).
     SetPeopleWorking(PeopleWorking),
+    /// Stores the break after an entry (ADR 0018, configurable break).
+    SetBreakLength(BreakLength),
     // The records to save are boxed (`NewEntry`, `CustomerDetails`, `NewBooking`): inline, the largest of them would
     // set the size of every command, and of the dialogs' enums holding one.
     // Writes that could give a deleted customer something upcoming carry today, the Berlin date, for that rule
@@ -135,8 +138,8 @@ pub enum StoreEvent {
     Customers(Vec<Customer>),
     /// All bookings that are not archived, with a summary of their entries.
     Bookings(Vec<BookingSummary>),
-    /// The number of people working, as stored.
-    PeopleWorking(PeopleWorking),
+    /// The planning settings, as stored: the number of people working and the break after an entry.
+    Planning(Planning),
     /// The entries meeting either range of that watch, each once, ordered by start then id.
     Entries(Watch, Vec<CalendarEntry>),
     /// The entries of the watched booking, whatever its status. Apart from `Entries`, so that those of a cancelled

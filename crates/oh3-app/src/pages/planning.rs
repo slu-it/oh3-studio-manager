@@ -4,14 +4,16 @@
 use egui::accesskit::Role;
 use egui::{Button, Id, Label, Response, RichText, UiBuilder, WidgetInfo, vec2};
 use egui_phosphor::regular::{MINUS, PLUS};
-use oh3_core::PeopleWorking;
+use oh3_core::{PeopleWorking, Planning};
 use rust_i18n::t;
 
 use oh3_ui::style::MIN_TOUCH;
 
-/// Draws the tab with `known` people working (none until the worker has said); returns the number the user stepped to.
-pub(crate) fn show(ui: &mut egui::Ui, known: Option<PeopleWorking>) -> Option<PeopleWorking> {
-    let stepped = super::configuration::row(ui, &t!("planning.people"), |ui| stepper(ui, known));
+/// Draws the tab with the `known` planning (none until the worker has said); returns the number of people the user
+/// stepped to.
+pub(crate) fn show(ui: &mut egui::Ui, known: Option<Planning>) -> Option<PeopleWorking> {
+    let people = known.map(|planning| planning.people);
+    let stepped = super::configuration::row(ui, &t!("planning.people"), |ui| stepper(ui, people));
     ui.label(RichText::new(t!("planning.explanation")).weak());
     stepped
 }

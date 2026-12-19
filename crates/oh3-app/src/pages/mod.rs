@@ -18,7 +18,7 @@ use egui_phosphor::regular::CARET_LEFT;
 use jiff::Timestamp;
 use oh3_core::{
     BookingId, BookingStatus, CalendarEntry, CustomerId, EntryId, EntryType, EntryTypeId, Navigation, Page,
-    PeopleWorking, Studio, StudioId,
+    PeopleWorking, Planning, Studio, StudioId,
 };
 use rust_i18n::t;
 
@@ -71,9 +71,9 @@ pub(crate) struct PageContext<'a> {
     /// Set by the Configuration page's entry types tab when the user dropped a type in a new place: the new order of
     /// all entry type ids.
     pub(crate) reordered_types: Option<Vec<EntryTypeId>>,
-    /// The number of people working as the worker last said, or as the last step set it at once, before the worker answered;
-    /// none until it has said.
-    pub(crate) people_working: Option<PeopleWorking>,
+    /// The planning settings (people working, break) as the worker last said, or as the last step set them at once,
+    /// before the worker answered; none until it has said.
+    pub(crate) planning: Option<Planning>,
     /// Set by the Configuration page's Planning tab when the user stepped the number of people working: the new number.
     pub(crate) set_people_working: Option<PeopleWorking>,
     /// Set by a booking's page when the user changed something without a sheet.
@@ -102,7 +102,7 @@ impl<'a> PageContext<'a> {
             directory: self.directory,
             hidden: None,
             booking: None,
-            people_working: self.people_working,
+            people_working: self.planning.map(|planning| planning.people),
         }
     }
 }
@@ -143,7 +143,7 @@ pub(crate) fn show(ui: &mut egui::Ui, cx: &mut PageContext<'_>) {
                 cx.settings,
                 cx.entry_types,
                 cx.dialogs,
-                cx.people_working,
+                cx.planning,
             );
             cx.reordered_types = changes.reordered_types;
             cx.set_people_working = changes.people_working;

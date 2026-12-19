@@ -56,7 +56,7 @@ pub(super) fn events(store: &Store, signals: &Receiver<()>, count: usize) -> Vec
 }
 
 #[test]
-fn start_sends_the_studios_types_customers_bookings_and_people_working_and_no_entries() {
+fn start_sends_the_studios_types_customers_bookings_and_planning_and_no_entries() {
     let tmp = tempfile::tempdir().unwrap();
     let db = Database::open_in(tmp.path()).unwrap();
     let studios = vec![
@@ -76,10 +76,10 @@ fn start_sends_the_studios_types_customers_bookings_and_people_working_and_no_en
         StoreEvent::EntryTypes(types),
         StoreEvent::Customers(customers),
         StoreEvent::Bookings(bookings),
-        StoreEvent::PeopleWorking(people),
+        StoreEvent::Planning(planning),
     ] = received.as_slice()
     else {
-        panic!("expected studios, types, customers, bookings, people working, got {received:?}");
+        panic!("expected studios, types, customers, bookings, planning, got {received:?}");
     };
     assert_eq!(sent, &studios);
     let ids: Vec<EntryTypeId> = types.iter().map(|kind| kind.id).collect();
@@ -92,7 +92,7 @@ fn start_sends_the_studios_types_customers_bookings_and_people_working_and_no_en
             entries: vec![]
         }]
     );
-    assert_eq!(people.get(), 1);
+    assert_eq!((planning.people.get(), planning.break_length.minutes()), (1, 30));
 }
 
 #[rstest]
@@ -204,7 +204,7 @@ fn a_list_that_cannot_be_read_at_start_is_a_load_failure() {
         StoreEvent::EntryTypes(_),
         StoreEvent::Customers(_),
         StoreEvent::Bookings(_),
-        StoreEvent::PeopleWorking(_),
+        StoreEvent::Planning(_),
     ] = received.as_slice()
     else {
         panic!("expected the failure, then the other lists, got {received:?}");

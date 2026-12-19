@@ -1,6 +1,8 @@
 //! The Configuration page: a tab control and the open tab.
 
-use oh3_core::{ConfigTab, EntryType, EntryTypeId, LanguageChoice, Navigation, Page, PeopleWorking, ThemeChoice};
+use oh3_core::{
+    ConfigTab, EntryType, EntryTypeId, LanguageChoice, Navigation, Page, PeopleWorking, Planning, ThemeChoice,
+};
 use rust_i18n::t;
 
 use oh3_sheets::Dialogs;
@@ -29,7 +31,7 @@ pub(crate) struct Changes {
     pub(crate) people_working: Option<PeopleWorking>,
 }
 
-/// Draws the page, with `people` working as the worker last said.
+/// Draws the page, with the `planning` the worker last said.
 pub(crate) fn show(
     ui: &mut egui::Ui,
     tab: ConfigTab,
@@ -37,7 +39,7 @@ pub(crate) fn show(
     settings: &mut Settings,
     types: &[EntryType],
     dialogs: &mut Dialogs,
-    people: Option<PeopleWorking>,
+    planning: Option<Planning>,
 ) -> Changes {
     super::header(ui, &t!("nav.configuration"), None, |_| {});
     let mut shown = tab;
@@ -57,7 +59,7 @@ pub(crate) fn show(
             ..Changes::default()
         },
         ConfigTab::Planning => Changes {
-            people_working: super::planning::show(ui, people),
+            people_working: super::planning::show(ui, planning),
             ..Changes::default()
         },
     }

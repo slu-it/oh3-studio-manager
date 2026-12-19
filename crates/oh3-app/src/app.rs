@@ -2,7 +2,8 @@
 
 use jiff::Timestamp;
 use oh3_core::{
-    CalendarEntry, CustomerId, EntryType, EntryTypeId, Language, Navigation, Page, PeopleWorking, Studio, StudioId,
+    CalendarEntry, CustomerId, EntryType, EntryTypeId, Language, Navigation, Page, PeopleWorking, Planning, Studio,
+    StudioId,
 };
 use oh3_storage::{StorageError, Upcoming};
 
@@ -32,9 +33,9 @@ pub(crate) struct OH3App {
     studios: Vec<Studio>,
     /// All entry types in the user's order, as the storage worker last reported them.
     entry_types: Vec<EntryType>,
-    /// The number of people working, as the storage worker last reported it; `None` until it has (ADR 0018). A step on the
-    /// Configuration page sets it at once, before the worker answers.
-    people_working: Option<PeopleWorking>,
+    /// The planning settings (people working, break), as the storage worker last reported them; `None` until it has
+    /// (ADR 0018). A step on the Configuration page sets them at once, before the worker answers.
+    planning: Option<Planning>,
     /// All customers and bookings, as the storage worker last reported them, found by id.
     directory: Directory,
     /// The ids of the unpaid bookings in `directory`, for the Overview's panel.
@@ -144,7 +145,7 @@ impl OH3App {
             state,
             studios: Vec::new(),
             entry_types: Vec::new(),
-            people_working: None,
+            planning: None,
             directory: Directory::default(),
             unpaid: UnpaidList::default(),
             entries: Vec::new(),
@@ -187,10 +188,10 @@ impl OH3App {
         &self.entry_types
     }
 
-    /// The number of people working, as last confirmed by the storage worker or set by the user since.
+    /// The planning settings, as last confirmed by the storage worker or set by the user since.
     #[cfg(test)]
-    pub(crate) fn people_working(&self) -> Option<PeopleWorking> {
-        self.people_working
+    pub(crate) fn planning(&self) -> Option<Planning> {
+        self.planning
     }
 
     /// The entries of the current watch, as last confirmed by the storage worker.
@@ -323,7 +324,7 @@ impl OH3App {
                                 dialogs: &mut self.dialogs,
                                 reordered: None,
                                 reordered_types: None,
-                                people_working: self.people_working,
+                                planning: self.planning,
                                 set_people_working: None,
                                 booking_change: None,
                                 bookings: &mut self.bookings_state,
@@ -394,10 +395,13 @@ impl OH3App {
     /// stored this one or not, so a failure (shown in the banner) brings the old number back; without a worker it comes
     /// back at once.
     fn set_people_working(&mut self, people: PeopleWorking) {
-        let before = self.people_working;
-        self.people_working = Some(people);
+        // The stepper steps only from a known planning; without one there is no break to keep, so nothing is sent.
+        let Some(before) = self.planning else {
+            return;
+        };
+        self.planning = Some(Planning { people, ..before });
         if !self.send(StoreCommand::SetPeopleWorking(people)) {
-            self.people_working = before;
+            self.planning = Some(before);
         }
     }
 
@@ -417,7 +421,7 @@ impl OH3App {
             directory: &self.directory,
             customer_upcoming: self.customer_upcoming,
             today: oh3_core::local(now).0,
-            people_working: self.people_working,
+            people_working: self.planning.map(|planning| planning.people),
             now,
         };
         self.dialogs.show(ctx, self.entry_count, &known, |command| {
