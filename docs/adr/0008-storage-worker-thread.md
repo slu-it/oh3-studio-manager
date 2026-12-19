@@ -243,6 +243,9 @@ drops an app on a fake does not wait for the timeout.
   write, then `Done` or `Failed`; `Skipped` for an interval backup with nothing changed. A connection that cannot be
   opened at start is a `Failed` without a kind; the thread opens it again before the next backup, and a failure then
   is that backup's `Failed`. A prune that could not delete a file is only logged.
-- The drop order at exit, the `Store` first (its queued writes finish and its connection closes), then
-  `finish_with_exit(30 s)` (the exit backup comes after the last write, and the backup connection closes last, so
-  `-wal` and `-shm` go), is wired into `OH3App` in the next step of the backups, not yet.
+- The drop order at exit is wired in `impl Drop for OH3App` (`app/backup_wiring.rs`, `finish_backups`): the `Store`
+  first (its queued writes finish and its connection closes), then `finish_with_exit(30 s)` (the exit backup comes
+  after the last write, and the backup connection closes last, so `-wal` and `-shm` go); the outcome is logged. A test
+  with 300 queued writes fails with the order reversed. Like the `Store`'s `Drop`, it relies on eframe 0.38 dropping
+  the `App` on the main thread, and it runs only from `Drop`, never inside a frame: `notify` (`request_repaint`) runs
+  on the backup thread meanwhile. The backup thread starts only when the database opened.

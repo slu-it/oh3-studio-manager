@@ -51,7 +51,8 @@ id>`. `rusqlite_migration` 2.9 (the usual migration crate) required rusqlite 0.4
 - Connection settings: 5 s busy timeout (set before the first read; rusqlite's default is the same, measured, so
   no test can tell the two apart),
   WAL journal, `foreign_keys = ON`.
-- The app opens the database on the main thread before the event loop starts; on failure the window shows the
+- The app opens the database on the main thread in the eframe creator, before the first frame (the backup folder is a
+  setting, so the creator reads the settings first; ADR 0024); on failure the window shows the
   error instead of crashing. After opening, the `Database` moves to the storage worker thread, the only place that
   uses it (ADR 0008).
 

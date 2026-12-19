@@ -16,7 +16,10 @@ Where the studio's data lives and how the app opens it. Decision and reasons: AD
   deletes it then, and the next restore replaces the file. A run cut short by a crash may leave its staging file too.
   When the file's schema is older than the app's (version 1 to below the known one), a `pre-update` backup is written
   into the backup folder (or the next one that works) before anything is written to the file; if none works, nothing is
-  migrated and the start fails with the reason. A new file and a current one get no backup. Decision: ADR 0024.
+  migrated and the start fails with the reason (the window says that no backup could be written before updating the
+  data and that the data was not changed, with the technical text below). A new file and a current one get no backup.
+  The database is opened in the eframe creator, after the backup settings are read, because the backup folder is one of
+  them: the picked folder first, then `backups/` in the data folder. Decision: ADR 0024; behaviour: [backup](backup.md).
 - The schema is migrated to the version the app knows (currently 3: the baseline of 2026-12-18, ADR 0019, migration 2
   of 2026-12-19, `planning.break_minutes`, the first after release 1.0, and migration 3 of 2026-12-19,
   `entry_types.staffing` in place of `needs_person`, ADR 0023). A file of the pre-1.0 history at versions 4 to 7 (test
@@ -169,6 +172,8 @@ Where the studio's data lives and how the app opens it. Decision and reasons: AD
   window then shows a translated error with the path and the reason.
 
 ## Code
+`crates/oh3-app/src/startup.rs`: `open_database()` (data folder, backup settings and the Berlin time as parameters),
+`backup_targets()`; the creator in `main.rs` calls it.
 `crates/oh3-storage`: `default_data_dir()`, `Database::open_in()`, `Database::open_in_with_backup()` (the pre-update
 backup), `StorageError`; migrations in `migrations.rs`; backups in `backup/` (ADR 0024): names (`BackupName`,
 `BackupKind`) in `name.rs`; `backups_in`, `prune`, `newest`, `remove_stale_temps` in `retention.rs`; `BackupSource`
