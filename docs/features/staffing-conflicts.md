@@ -1,22 +1,25 @@
 # Staffing conflicts
 
 Where the entries ask for more team members than are working, the calendar marks them. The rule is decided in
-[ADR 0018](../adr/0018-staffing-conflicts.md); the flag per entry type and the number of people working are set in the
-[configuration](configuration.md) and the [entry types](entry-types.md). Warn only: nothing is refused because of a mark.
+[ADR 0018](../adr/0018-staffing-conflicts.md); the flag per entry type, the number of people working and the break are set
+in the [configuration](configuration.md) and the [entry types](entry-types.md). Warn only: nothing is refused because of a mark.
 
 ## The rule in short
-- An entry of a type that needs a person (`EntryType::needs_person`) keeps one person busy from its start until 15
-  minutes (`BREAK`) after its end. Entries without a type or of an unknown type never count.
-- All studios count together: one team. People working is one number, 1 to 9, stored in the database.
+- An entry of a type that needs a person (`EntryType::needs_person`) keeps one person busy from its start until the
+  break after its end. The break is the Planning setting (`BreakLength`): 5 to 60 minutes in steps of 5, 30 by default,
+  stored in the database (`planning.break_minutes`, ADR 0018 amendment "configurable break"). Entries without a type or
+  of an unknown type never count.
+- All studios count together: one team. People working is one number, 1 to 9, stored in the database beside the break;
+  both travel together as `Planning`.
 - **Overlap:** more such entries run at once than people work. Each entry is marked over the part of its time where that
   is so; its partners are the others running then.
 - **Back-to-back:** an entry starts while others are still in their break and more are busy than people work. The one
   starting "starts too close"; those in their break "end too close". See the ADR for the exact rule and its examples.
 - **Same booking:** an entry of a booking that starts in the break of another entry of the same booking ends that break
   there: the person goes straight on with the same customer, so the two never mark each other, also in two studios.
-  Each start takes one break only, the one that ended last (the others rest their full 15 minutes), so two entries of
+  Each start takes one break only, the one that ended last (the others rest their full break), so two entries of
   a booking ending together and one starting after them still leave one person on a break. The break after the last
-  of them is the full 15 minutes, two of them running at once still overlap, and entries of different bookings or
+  of them is the full break, two of them running at once still overlap, and entries of different bookings or
   standalone ones never chain, even for one customer (ADR 0018, amendment "same booking").
 
 ## What counts
@@ -27,8 +30,8 @@ Where the entries ask for more team members than are working, the calendar marks
 - A cancelled booking's entries never count, on every page: also on that booking's own page, where they are drawn, they
   neither mark nor are marked (`Directory::shows` with no page). That covers the frames between a status change and the
   worker's next list too.
-- While the worker has not said how many people work (`people_working` is `None` until its first
-  `StoreEvent::PeopleWorking`), nothing is marked.
+- While the worker has not said how many people work and how long the break is (`planning` is `None` until its first
+  `StoreEvent::Planning`), nothing is marked.
 - **Today and later:** a block part on a day before today (the Berlin date of the app's clock) shows no marks, no hover
   text and no end of its name; all of today does, its hours that are past too. A block that crosses midnight from
   yesterday is marked on today's part only. Yesterday's entries still count: yesterday's 23:55 end counts against today's
@@ -118,7 +121,7 @@ Where the entries ask for more team members than are working, the calendar marks
 ## Entry sheet
 - A second warning box under the studio overlap box (`entry.staffing_title`, "Nicht genug Personen im Dienst (N):" /
   "Not enough people working (N):", N the number of people working). It only warns: Save still works.
-- It shows when the draft's type needs a person, the number of people working is known, its time (the kept one, else the
+- It shows when the draft's type needs a person, the planning (people working, break) is known, its time (the kept one, else the
   draft's) is valid, its time ends after the start of today (some part of it lies on today or later), the draft is not an
   entry of a cancelled booking, and it has a partner. A time that ends exactly at today's midnight does not reach today.
   The sheet is about the entry as a whole: once any part of its time is today or later it warns for every partner, also
@@ -141,12 +144,13 @@ Where the entries ask for more team members than are working, the calendar marks
   every box.
 - `Contents::warnings` of the sheet frame gives the boxes in the order they are drawn; the footer height is measured from
   the last frame.
-- `Known.people_working` is the app's `people_working`.
+- `Known.planning` is the app's `planning`.
 
 ## Watch
-- The calendar's watched range and the entry sheet's day are watched 15 minutes further on each side
-  (`app/calendar_wiring.rs`, `with_breaks`): an end that close before the first day shown, or a start that close after the
-  last, decides a back-to-back mark on the days shown. The grid and the month still draw only their days
+- The calendar's watched range and the entry sheet's day are watched 60 minutes further on each side, the longest break
+  (`BreakLength::MAX`), whatever the break set (`app/calendar_wiring.rs`, `with_breaks`): an end that close before the
+  first day shown, or a start that close after the last, decides a back-to-back mark on the days shown, and a change of
+  the break needs no new watch. The grid and the month still draw only their days
   (`clip_to_range` in `grid::column_entries`);
   the entry sheet's day is the draft's day joined with the kept time, if there is one (it may run over midnight, `EntrySheet::watched_range`),
   so the staffing warning has the entries a break around that time too; the entry sheet's overlap warning goes by the kept time if there is one, else the draft's own, and a booking's page's entries and its "Link entry" list by
@@ -156,8 +160,8 @@ Where the entries ask for more team members than are working, the calendar marks
 - One sweep, O(n log n) over the watched entries, on the UI thread. Measured (release build, aarch64 sandbox, 2 000 entries
   over six weeks in four studios, two of three types flagged, two people): 0.7 ms a frame; 1 000 entries 0.22 ms, 300
   entries 0.03 ms. So the result is kept from frame to frame in egui's memory (`staffing_marks::conflicts`) and worked out
-  again only when the entries that keep someone busy (id, time and booking, in order) or the number of people changed; building that
-  list and comparing it costs 16 µs for 2 000 entries. The key is the list's content, not the slices' address: the app
+  again only when the entries that keep someone busy (id, time and booking, in order) or the planning (the number of
+  people or the break) changed; building that list and comparing it costs 16 µs for 2 000 entries. The key is the list's content, not the slices' address: the app
   changes an entry's time in its list in place (`OH3App::show_entry`), and a booking's page builds its list anew each frame.
 
 ## Code
@@ -168,13 +172,14 @@ Where the entries ask for more team members than are working, the calendar marks
   `crates/oh3-calendar/src/staffing_marks/{tests,tape_tests}.rs`.
 - Entry sheet: `oh3-sheets/src/entry_sheet/logic.rs` (`staffing_lines`, `partners`, `staffing_line`),
   `oh3_calendar::busy_of`, `Form::warnings` in
-  `oh3-sheets/src/entry_sheet.rs`, `Known.people_working` (`oh3-sheets/src/lib.rs`); strings `entry.staffing_*`; tests
+  `oh3-sheets/src/entry_sheet.rs`, `Known.planning` (`oh3-sheets/src/lib.rs`); strings `entry.staffing_*`; tests
   in `entry_sheet/{staffing_tests,warning_tests,layout_tests}.rs`.
 - `crates/oh3-ui/src/staffing_colors.rs`: `ConflictKind`, `fill`, `stripe`.
-- Wiring: `CalendarData::people_working` (from `PageContext::calendar_data`), `oh3_calendar::show`,
-  `grid::Grid::people`,
+- Wiring: `CalendarData::planning` (from `PageContext::calendar_data`), `oh3_calendar::show`,
+  `grid::Grid::planning`,
   `day_blocks::{aim, conflicts, blocks, follow}`, `block::Block::staffing`, `month::MonthGrid::staffing`; `app/calendar_wiring.rs` (`with_breaks`). Strings `calendar.staffing_*`
   in `locales/app.toml`.
 - View tests in `crates/oh3-calendar/src/tests/{staffing,staffing_text,drag_staffing,month_staffing}.rs`, the app's
   wiring in `crates/oh3-app/src/calendar_tests/{app,booking_page,entry_sheet}.rs`.
-- Core: `oh3_core::{busy_entries, conflicts, draft_conflicts, Busy, Conflicts, EntryConflicts, PeopleWorking, BREAK}` (ADR 0018).
+- Core: `oh3_core::{busy_entries, conflicts, draft_conflicts, Busy, Conflicts, EntryConflicts, PeopleWorking,
+  BreakLength, Planning}` (ADR 0018); the rule's tests of the break in `crates/oh3-core/src/staffing/tests/break_tests.rs`.

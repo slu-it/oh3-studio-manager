@@ -28,7 +28,11 @@ at a glance.
 - **Append-only from release 1.0 on.** No migration is edited or reordered after the first release. Before that, a
   migration may still be changed, as long as nobody holds a database made with it. A tripwire test
   (`a_new_database_is_at_the_version_of_the_one_migration_and_has_exactly_these_tables`) asserts one migration. The
-  first migration after 1.0 updates it.
+  first migration after 1.0 updates it. (Since 2026-12-19 migration 2, `planning.break_minutes`, exists, ADR 0018
+  amendment "configurable break"; the tripwire, now
+  `a_new_database_is_at_the_version_of_the_two_migrations_and_has_exactly_these_tables`, asserts two. A pre-1.0 test
+  file at the old version 2 is no longer refused as too new: it opens as current and its first read fails; versions 3
+  to 7 stay refused. Test data only: delete it.)
 - **Generated diagram.** `docs/diagrams/database-schema.mmd` holds a Mermaid `erDiagram` of a freshly opened database.
   `docs/diagrams/database-schema.md` links to it and lists the table-level rules and indexes. The diagram shows every
   column with its type, PK/FK, NOT NULL, DEFAULT and CHECK, and every reference with its cardinality (nullable → zero or

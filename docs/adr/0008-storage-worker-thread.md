@@ -3,7 +3,7 @@
 - **Status:** Accepted; amended 2026-12-13 (bookings); amended 2026-12-16 (the booking sheet waits for the save);
   amended 2026-12-16 (customers and bookings: each command names its lists; a save without a sheet);
   amended 2026-12-17 (the watched customer); amended 2026-12-18 (people working); amended 2026-12-18 (a new
-  booking the list lacks is added without entries)
+  booking the list lacks is added without entries); amended 2026-12-19 (planning: people working and break)
 - Since 2026-12-16 the code calls a booking of this ADR a calendar entry (`CalendarEntry`); only the last amendment
   means the bookings of ADR 0014.
 - **Date:** 2026-12-13
@@ -203,3 +203,18 @@ The number of people working (ADR 0018) lives in the database, so it comes from 
   | Command | Lists |
   | --- | --- |
   | `SetPeopleWorking` | people working |
+
+## Amendment: planning, people working and break (2026-12-19)
+
+The break after an entry became a setting stored beside the number of people working (ADR 0018, amendment
+"configurable break"). The two travel together as `Planning`.
+
+- The list `Planning` is sent as `Planning(Planning)` (it replaces `PeopleWorking(PeopleWorking)`), read from the row in
+  one query (`Database::planning()`); also last at start. The app keeps `planning: Option<Planning>`, `None` until the
+  first answer; whoever reads it marks nothing while it is `None`. A step of the people working keeps the known break.
+- `SetBreakLength(BreakLength)` stores the break; like `SetPeopleWorking`, a failure is a `Failed(Save)` followed by the
+  stored planning. The table of the amendment "customers and bookings" gets a row:
+
+  | Command | Lists |
+  | --- | --- |
+  | `SetBreakLength` | planning |

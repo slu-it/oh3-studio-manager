@@ -9,9 +9,10 @@ Where the studio's data lives and how the app opens it. Decision and reasons: AD
   - `OH3_DATA_DIR` replaces the folder (development; `./local-dev.sh` uses `tmp/dev-data`).
 - The same folder holds `settings.ron`, the language and theme choices and the window geometry
   ([configuration](configuration.md)).
-- The schema is migrated to the version the app knows (currently 1: the baseline of 2026-12-18, ADR 0019). A file
-  of the pre-1.0 history (versions 2 to 7, test data only) is refused as too new; a development file at the old
-  version 1 is not caught, and the studio list then fails to load. Delete either.
+- The schema is migrated to the version the app knows (currently 2: the baseline of 2026-12-18, ADR 0019, and
+  migration 2 of 2026-12-19, `planning.break_minutes`, the first after release 1.0). A file of the pre-1.0 history at
+  versions 3 to 7 (test data only) is refused as too new; a development file at the old version 1 or 2 is not caught:
+  it opens as current, and its first read fails (the studio list does not load). Delete either.
 - Diagram of all tables, columns, rules and references, generated from a new database by a test:
   [database schema diagram](../diagrams/database-schema.mmd) (Mermaid); table rules and indexes:
   [database schema](../diagrams/database-schema.md).
@@ -61,9 +62,16 @@ Where the studio's data lives and how the app opens it. Decision and reasons: AD
     - `people_working`: how many people work, `INTEGER NOT NULL DEFAULT 1` with `CHECK (typeof(people_working) =
       'integer' AND people_working BETWEEN 1 AND 9)`; 1 in a new database. As for `bookings.people`, a digit text such
       as `'3'` is stored as the number; 0, 10, `2.5`, `'drei'` and NULL are refused.
-    - `people_working()` reads it as a `PeopleWorking`; without the row it is `PlanningMissing`, a stored number outside
-      1 to 9 (only by editing the file with the CHECKs off) `InvalidPeopleWorking`. `set_people_working()` updates
-      the row; without it, `PlanningMissing` and nothing is written.
+    - `break_minutes` (migration 2, ADR 0018 amendment "configurable break"): the break after an entry, `INTEGER NOT
+      NULL DEFAULT 30` with `CHECK (typeof(break_minutes) = 'integer' AND break_minutes BETWEEN 5 AND 60 AND
+      break_minutes % 5 = 0)`; 30 in a new database, and the existing row of a version-1 file gets 30 on update
+      (`ALTER TABLE … ADD COLUMN` takes the DEFAULT). A digit text such as `'45'` is stored as the number; 0, 4, 7, 61,
+      `2.5`, `'dreißig'` and NULL are refused.
+    - `planning()` reads both columns at once as a `Planning` (`PeopleWorking` and `BreakLength`); without the row (a
+      file changed by hand) it is `PlanningMissing`; a stored number outside 1 to 9 is `InvalidPeopleWorking` and a
+      stored break outside 5 to 60 in steps of 5 `InvalidBreakLength` (these two only by editing the file with the
+      CHECKs off). `set_people_working()` and
+      `set_break_length()` update their column of the row; without it, `PlanningMissing` and nothing is written.
   - `customers` (`WITHOUT ROWID`):
     - `id`: the `CustomerId`, a UUIDv7 as a 16-byte BLOB (same `CHECK`).
     - `name`: required, the rule and the `CHECK` of the studios' names. `email` (up to 200 characters), `phone` (40),
@@ -155,7 +163,7 @@ entries), `reorder_studios`) in `studios.rs`; entry type methods (`entry_types`,
 `entries_of_booking`, `entries_of_customer`, `add_entry`, `update_entry`, `link_entry`, `delete_entry`, `entry_count_for_studio`,
 `entry_count_for_type`) in `entries.rs`; customer methods (`customers`, `add_customer`, `update_customer`,
 `customer_upcoming`, `archive_customer`) in `customers.rs`; booking methods (`bookings`, `add_booking`,
-`update_booking`, `archive_booking`) in `bookings.rs`; `people_working` and `set_people_working` in `planning.rs`; the
+`update_booking`, `archive_booking`) in `bookings.rs`; `planning`, `set_people_working` and `set_break_length` in `planning.rs`; the
 write transaction and the delete/reorder of ordered tables
 shared in `database.rs`. All run on the storage worker thread (`crates/oh3-ui/src/store/worker.rs`, ADR 0008); which
 lists a command sends again is in `store/lists.rs`. Model types and their rules:

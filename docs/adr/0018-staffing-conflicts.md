@@ -1,6 +1,6 @@
 # 0018. Staffing conflicts: entries that keep a team member busy, people working, one sweep
 
-- **Status:** Accepted; amended 2026-12-18 (same booking)
+- **Status:** Accepted; amended 2026-12-18 (same booking), 2026-12-19 (configurable break)
 - Amended 2026-12-18 by [0019](0019-schema-baseline-and-diagram.md): migration 7 is folded into one baseline
   migration; the schema version restarted at 1.
 - **Date:** 2026-12-18
@@ -22,6 +22,8 @@ month view): one sweep, which stays cheap at these sizes.
 
 **Which entries.** An entry type has a flag `needs_person` (`EntryType`): an entry of a flagged type keeps one person
 busy from its start until 15 minutes (`BREAK`) after its end, busy = `[start, end + BREAK)`, running = `[start, end)`.
+(Since the amendment "configurable break" the break is a setting, `BreakLength`, default 30 minutes; `BREAK` below
+stands for it. The examples keep their 15 minutes.)
 Entries without a type, or with a type id not in the types list, are never flagged (`busy_entries`). The rule ignores
 the studio: all studios count together, one team.
 
@@ -120,9 +122,37 @@ earlier start, then the lower id). A start takes the top break unless that one i
 it, so the event order at one instant (starts, ends, frees) makes it not count at `s`; the back-to-back sweep leaves
 the starts that took a break out of its marks. O(n log n) plus the partners found.
 
+## Amendment: configurable break (2026-12-19)
+
+The fixed 15 minutes become a setting the studio chooses (Stefan, after release 1.0), with 30 minutes by default.
+
+- **The length.** `BreakLength`: 5 to 60 minutes in steps of 5 (`MIN`, `MAX`, `STEP`, `shorter`, `longer`), default 30
+  (Stefan's choice).
+- **Stored with the people working.** In the `planning` row, column `break_minutes` (migration 2, the first after
+  release 1.0, ADR 0019): an `ALTER TABLE … ADD COLUMN` with `DEFAULT 30` and a CHECK (integer, 5 to 60, a multiple of
+  5), so the live database's row gets 30 on update and keeps its people working and every other row. Like the number
+  of people, it lives in the database so that every machine of the studio agrees. A stored value outside the rule (a
+  file changed by hand) is `StorageError::InvalidBreakLength`.
+- **One value for the rule.** `Planning` carries the number of people working and the break. `Database::planning()`
+  reads both columns at once, the worker sends them as `StoreEvent::Planning`, the app keeps `Option<Planning>`, and
+  `conflicts` and `draft_conflicts` take it: the break replaces `BREAK` everywhere it was used (an entry's free instant
+  `end + break`, the hand-over window `end <= start < end + break`). `StoreCommand::SetBreakLength` stores a new length
+  and sends the planning again. The calendar's kept result is keyed by the whole `Planning`, so a changed break works
+  the marks out again.
+- **The watch widens by the maximum.** The calendar's range and the entry sheet's day are watched 60 minutes
+  (`BreakLength::MAX`) further on each side, whatever the setting: a change of the break then needs no new watch. The
+  extra entries are the few within an hour of the shown days (not measured).
+- **Setting it.** A stepper on the Configuration page's Planning tab sends `SetBreakLength`; it and the minutes in the
+  warning texts (which still say 15) follow in a second step.
+
+Alternatives:
+- The break in `settings.ron`: each machine would warn differently, as for the people working.
+- A watch that follows the setting: a change of the break would need a new watch, and until its answer the entries a
+  longer break newly reaches would be missing.
+
 ## Consequences
 
 - The calendar (marks on entries), the entry sheet and the configuration (flag per type, the number) build on
   `oh3_core::staffing`; storage adds migration 7 with the `planning` table and the flag column.
-- Back-to-back conflicts depend on a fixed 15-minute break; a different break would need a setting and a change here.
+- Back-to-back conflicts depended on a fixed 15-minute break; the amendment "configurable break" made it a setting.
 - Warn-only means a wrong number of people working only changes the marks, never the data.
