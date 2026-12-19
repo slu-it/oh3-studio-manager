@@ -21,8 +21,8 @@ remove the worktrees (never before the gate is green).
 
 One implementer at a time: worktrees still share the target dir and the mutation-run folder. One mutation run at a time
 across the main session and every agent (`mutation-check.sh` refuses a second, exit 4): the main session's own run waits
-until the implementer's has finished, and vice versa. Parallel packages need `worktree-check.sh`, `merge-package.sh` and
-an ADR on per-worktree `CARGO_TARGET_DIR` first.
+until the implementer's has finished, and vice versa. Parallel packages need `worktree-check.sh` and an ADR on
+per-worktree `CARGO_TARGET_DIR` first (`merge-package.sh` exists and takes a lock, so two merges never run at once).
 
 Role files created or changed in this session may not be listed as agent types yet: until they are, use the
 `claude` agent type with "read and follow `.claude/agents/<role>.md`" and the role's model.
@@ -58,13 +58,14 @@ Read the finished brief against the plan's Decisions: a brief that says somethin
 8. The agent's prompt names `prove-red.sh` (writes the red log, one line per new test and rstest case) and
    `check-red.sh <base> --red <file>` (its last line goes into the report); a hand-written or summarised red log is
    sent back before the review.
-9. Base commit: paste the output of `git rev-parse master`, never type a hash. Its display number (ADR 0006) and its
-   scratch folder (`<session scratchpad>/<package>`), both named explicitly. The agent's prompt itself (not only the
-   brief) says: "if `git log -1` is not <base>, `git reset --hard <base>` first". Worktrees share the target dir
-   (`/etc/sandbox-persistent.sh` sets one `CARGO_TARGET_DIR` for every shell): after building in a second checkout,
-   `touch` the sources before the next verify, or a stale binary runs. While an implementer builds, the main session
-   runs its own `verify.sh`/`run-app.sh` with `BASH_ENV= CARGO_TARGET_DIR=$ROOT/target/sandbox-main`; else the
-   other checkout swaps the test binary mid-run ("Permission denied", foreign results). Remove that dir at round end.
+9. `new-brief.sh <package> --display N --scratch <dir>` writes the brief's skeleton (base commit = `git rev-parse master`,
+   display, scratch folder, one heading per item above) and prints the agent's prompt header: role file, brief path, base
+   with "only before your first commit: if `git log -1` is not <base>, `git reset --hard <base>`", scratch folder, display (ADR
+   0006; it refuses 90-92 and a display another brief in `<dir>` uses) and the red-log rule. Paste that header, never type
+   a hash. What stays by hand: worktrees share the target dir (`/etc/sandbox-persistent.sh` sets one `CARGO_TARGET_DIR`
+   for every shell), so while an implementer builds, the main session runs its own `verify.sh`/`run-app.sh` with
+   `BASH_ENV= CARGO_TARGET_DIR=$ROOT/target/sandbox-main`; else the other checkout swaps the test binary mid-run
+   ("Permission denied", foreign results). `cleanup-agent.sh --round-end` removes that dir.
 10. The interactions the plan decided (which thread does what, who starts and stops background work, which package
    owns which migration), repeated in every brief that provides or uses them.
 
@@ -82,14 +83,30 @@ Read the finished brief against the plan's Decisions: a brief that says somethin
 - A requirement change while a package runs waits for the next review message.
 
 ## Merge
-The worktree's `git status --short` is empty. In the worktree: `GIT_SEQUENCE_EDITOR=: git rebase -i --autosquash
-master`, then `git rebase -x 'cargo check --all-targets' master` (every commit compiles), then `touch
-crates/oh3-app/src/main.rs` and the worktree's own `.claude/scripts/verify.sh --changed` and `--ui` (the main checkout's
-copy tests the main checkout; without the touch a stale binary runs). Compare the test count with the implementer's. In the main tree: `git merge --ff-only <branch>`. Never two merges at once.
-If the autosquash conflicts: abort, soft-reset to `master` and regroup into logical commits; `git diff <old head>
-HEAD` must stay empty.
+From the main checkout: `.claude/scripts/merge-package.sh <worktree> [--expect-tests N] [--no-ui] [--display N]`
+(`--expect-tests` = the implementer's count; `--display` defaults to 90, the display the main session's window tests
+use: the main session runs merges, so the brief's display is not passed). It refuses a dirty worktree, a main checkout
+off master or with modified tracked files, a git that fails on those checks, and a second merge at the same time (one
+lock in the git dir, exit 4; it says when the holder is gone and the folder can be removed). Then: autosquash onto
+master, `cargo check` on every commit, `touch crates/oh3-app/src/main.rs`, the worktree's own `verify.sh --changed`
+(test count compared), for a branch touching `.claude/scripts/` the script tests, `shellcheck` and the index modes, the
+worktree's `verify.sh --ui` (unless `--no-ui`), then `git merge --ff-only`. It ends `merge-package: OK <branch> <head>`
+or `merge-package: FAILED (<step>)` with the step's output tail; read that, never the success lines alone.
+Stays manual: if the rebase onto master stops (a conflict), the script aborts it, which leaves the
+branch on its old base, and says so. In the worktree, first squash on the old base: `GIT_SEQUENCE_EDITOR=: GIT_EDITOR=true
+git rebase -i --autosquash $(git merge-base master HEAD)`; if that conflicts too (a fixup against a later commit of
+its own branch), abort, soft-reset to that merge-base (never to `master` itself: that would revert master's newer
+commits) and regroup into logical commits. Either way `git diff <old head> HEAD` must stay empty. Then `git rebase
+master`, resolve the conflicts with master's newer commits, and run `merge-package.sh` again. Never run script tests
+inside a `git rebase -x`.
 
 ## Housekeeping
-When an agent reports: list its leftover processes (`ps -eo pid,etime,args | grep -E 'cargo|rustc|oh3|Xvfb'`) and
-stop them; of the Xvfb displays only those the agent's brief named. In the round report: Sonnet/Opus counts, Nits
-dropped, what was not verified, timings per package with their mutation minutes (the `minutes=` lines).
+After each agent reports: `.claude/scripts/cleanup-agent.sh --worktree <path> --displays <the brief's display>` (add
+`--dry-run` to look first; `<path>` is exactly one folder under `.claude/worktrees/`). It stops the agent's cargo,
+rustc, linker, app, test-binary and Xvfb processes by cwd and display, never by command-line pattern, and refuses
+displays 90-92. After the gate is green: `cleanup-agent.sh --round-end` (refuses while a build of this checkout runs)
+removes the merged, clean, unlocked worktrees and their branches, lists unmerged, dirty and locked ones (`kept (locked:
+<reason>)`), prunes, and deletes `target/sandbox-main`. A lock is the only sign that an agent may still be in a worktree
+(it names the main claude process, which outlives the agent), so `--include-locked` (unlock, then remove) is passed only
+after every agent of the round has reported. In the round report: Sonnet/Opus counts, Nits dropped, what was not
+verified, timings per package with their mutation minutes (the `minutes=` lines).

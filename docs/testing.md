@@ -25,6 +25,12 @@ holding a copy of the scripts (`make_fixture_repo`), fake tools first on `PATH` 
 prints canned nextest lines and records its arguments), a temp `CARGO_TARGET_DIR`, and the `expect_*` helpers.
 Red first as for Rust tests: the case fails on its assertion before the script change. Canned output uses lines
 copied from real logs.
+`test-merge-package.sh` builds a fixture repository with a real `git worktree` and fakes for `cargo`, `shellcheck`
+and the worktree's `verify.sh`/`tests/run.sh`; `test-cleanup-agent.sh` starts real stand-in processes (executables
+named `cargo`, `Xvfb`, … that block on a fifo, on displays 193-195 so no real agent's display is touched) and stops
+them in `on_exit`; `test-new-brief.sh` checks the written brief and the printed prompt header. A guard (a refusal, an
+abort) is shown red by breaking the line that decides it, not only by a missing script. Never run script tests inside a
+`git rebase -x`: git exports `GIT_DIR` there.
 
 ## Red first
 
