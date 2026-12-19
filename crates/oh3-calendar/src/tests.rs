@@ -1,6 +1,7 @@
 //! View tests of the calendar on a fixed clock: Monday 14 December 2026, 11:30 in Berlin. This file holds the shared
 //! fixture and the toolbar's tests; the grid, the blocks and the app's wiring have their own files.
 
+mod block_notes;
 mod blocks;
 mod booking_day;
 mod booking_look;

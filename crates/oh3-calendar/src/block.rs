@@ -12,6 +12,9 @@ use egui::{
 use oh3_core::{BookingStatus, EntryLink, StudioColor, TypePattern};
 use rust_i18n::t;
 
+pub(crate) mod notes;
+pub(crate) use notes::notes;
+
 use super::staffing_marks::{self, Marked};
 use crate::style::{BEHIND_OPACITY, FADED_OPACITY};
 use oh3_ui::booking_status;
@@ -45,11 +48,13 @@ pub(crate) struct Block<'a> {
     pub(crate) faded: bool,
     /// Its staffing marks; `None` without a conflict shown on its day.
     pub(crate) staffing: Option<Marked>,
+    /// The notes shown below the time, entry → booking → customer, empty ones left out ([`notes::notes`]).
+    pub(crate) notes: Vec<&'a str>,
 }
 
 /// Draws `block` as a button of its own (`id`), clipped to `ui`'s clip rect: the fill with rounded corners, its type's
-/// pattern, then the type (small), the main text and, if it fits whole, the time (small), each one line, in the colour
-/// readable on the fill, with the icon of its booking's status ([`paint_lines`]). A focused block gets the selection stroke
+/// pattern, then the type (small), the main text and, if it fits whole, the time (small), each one line, then the notes
+/// ([`notes::notes`]: small, wrapped, each whole or not at all), in the colour readable on the fill, with the icon of its booking's status ([`paint_lines`]). A focused block gets the selection stroke
 /// around it. It senses drags whether it can be dragged or not: a drag on it is none of the slots or the scroll area
 /// under it.
 pub(crate) fn show(ui: &egui::Ui, id: Id, block: &Block<'_>) -> egui::Response {
@@ -146,6 +151,14 @@ fn paint_lines(ui: &egui::Ui, painter: &egui::Painter, block: &Block<'_>) {
         text_painter.galley(pos2(text_rect.left(), top), galley, mark);
         top += height;
     }
+    // Below the time, the last line: if it was not drawn, no note fits either.
+    let area = notes::Area {
+        text: text_rect,
+        width,
+        top,
+        beside,
+    };
+    notes::paint(ui, &text_painter, &block.notes, &area, mark);
 }
 
 /// The status icon at a block's top right, as far as the lines beside it care.

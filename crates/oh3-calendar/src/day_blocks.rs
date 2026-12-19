@@ -70,6 +70,7 @@ pub(super) fn blocks(
                 time: format::time_span(start, end),
                 studio: studio.name.as_str(),
                 faded,
+                notes: block::notes(entry.details.note(), entry.link, grid.data.directory),
                 // A part without bars says nothing of the conflict: it lies on another part's day.
                 staffing: conflicts.and_then(|conflicts| {
                     staffing_marks::marked(conflicts, (&entry.time, &day), rect, y_at, !grid.data.is_own(entry))
