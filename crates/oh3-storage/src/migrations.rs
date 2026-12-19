@@ -7,8 +7,9 @@ use rusqlite::{Connection, TransactionBehavior};
 use crate::StorageError;
 
 /// The app's schema migrations, oldest first. Append only from release 1.0 on: never edit or reorder a released entry.
-/// Entry 1 is the baseline of 2026-12-18 that replaced the pre-1.0 migrations (ADR 0019). Files of the older history at
-/// versions 2 to 7 are refused as too new; a development file at version 1 (studios only) is not caught.
+/// Entry 1 is the baseline of 2026-12-18 that replaced the pre-1.0 migrations (ADR 0019); entry 2 the first one after
+/// release 1.0. Files of the older history at versions 3 to 7 are refused as too new; a development file at version 1
+/// (studios only) or 2 is not caught: it opens as current and its first read fails.
 ///
 /// The rebuild rule. A migration runs inside the migration transaction with `foreign_keys` ON, which it cannot switch
 /// off there. So references to other tables never have an `ON DELETE` (or `ON UPDATE`) action: dropping a table deletes
@@ -131,6 +132,13 @@ pub(crate) const MIGRATIONS: &[&str] = &[
             CHECK (typeof(people_working) = 'integer' AND people_working BETWEEN 1 AND 9)
     );
     INSERT INTO planning (id, people_working) VALUES (1, 1);",
+    // 2026-12-19, the first migration after release 1.0 (ADR 0018, configurable break): `planning.break_minutes`, the
+    // break a team member rests after an entry before the next one, 5 to 60 minutes in steps of 5. Until then the break
+    // was a fixed 15 minutes in the code; the studio now sets it, and every machine must agree on it like on the people
+    // working. ADD COLUMN, no rebuild: SQLite adds a column with a CHECK and a constant DEFAULT in place, and the
+    // existing row takes the DEFAULT, 30. typeof() for the same reason as on `people_working` (the baseline above).
+    "ALTER TABLE planning ADD COLUMN break_minutes INTEGER NOT NULL DEFAULT 30
+        CHECK (typeof(break_minutes) = 'integer' AND break_minutes BETWEEN 5 AND 60 AND break_minutes % 5 = 0);",
 ];
 
 /// The schema version this app knows: the number of migrations.

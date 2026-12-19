@@ -300,6 +300,13 @@ const PLANNING: &str = "SELECT * FROM planning";
 #[case::a_fraction_working("UPDATE planning SET people_working = 2.5")]
 #[case::a_word_working("UPDATE planning SET people_working = 'drei'")]
 #[case::null_working("UPDATE planning SET people_working = NULL")]
+#[case::no_break("UPDATE planning SET break_minutes = 0")]
+#[case::a_break_of_four("UPDATE planning SET break_minutes = 4")]
+#[case::a_break_of_sixty_one("UPDATE planning SET break_minutes = 61")]
+#[case::a_break_of_seven("UPDATE planning SET break_minutes = 7")]
+#[case::a_break_of_a_fraction("UPDATE planning SET break_minutes = 2.5")]
+#[case::a_break_as_word("UPDATE planning SET break_minutes = 'dreißig'")]
+#[case::a_null_break("UPDATE planning SET break_minutes = NULL")]
 #[case::a_second_row("INSERT INTO planning (id, people_working) VALUES (2, 3)")]
 #[case::a_row_without_id("INSERT INTO planning (people_working) VALUES (3)")]
 fn the_tables_refuse_a_flag_that_is_no_flag_a_number_outside_one_to_nine_and_a_second_row(#[case] sql: &str) {
@@ -329,6 +336,11 @@ fn the_tables_refuse_a_flag_that_is_no_flag_a_number_outside_one_to_nine_and_a_s
     "UPDATE planning SET people_working = '3'",
     "SELECT typeof(people_working), people_working FROM planning",
     3
+)]
+#[case::break_minutes(
+    "UPDATE planning SET break_minutes = '45'",
+    "SELECT typeof(break_minutes), break_minutes FROM planning",
+    45
 )]
 fn a_text_of_digits_is_stored_as_the_integer_it_spells(#[case] sql: &str, #[case] read: &str, #[case] stored: i64) {
     let tmp = tempfile::tempdir().unwrap();

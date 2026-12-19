@@ -65,13 +65,13 @@ mod tests {
         let day = TODAY.checked_add(jiff::Span::new().days(offset)).unwrap();
         let entries = db.entries_in(&day_range(day)).unwrap();
         let busy = busy_entries(&entries, &db.entry_types().unwrap());
-        (conflicts(&busy, db.people_working().unwrap()), entries)
+        (conflicts(&busy, db.planning().unwrap().people), entries)
     }
 
     #[test]
     fn two_people_work() {
         let (_dir, db) = planted(Scenario::Staffing, TODAY);
-        assert_eq!(db.people_working().unwrap(), PeopleWorking::new(2).unwrap());
+        assert_eq!(db.planning().unwrap().people, PeopleWorking::new(2).unwrap());
     }
 
     #[test]

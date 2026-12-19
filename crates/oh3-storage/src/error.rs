@@ -136,6 +136,10 @@ pub enum StorageError {
     #[error("the number of people working in the database is not 1 to 9: {stored}")]
     InvalidPeopleWorking { stored: i64 },
 
+    /// The stored break is not 5 to 60 minutes in steps of 5 (the file was changed outside the app).
+    #[error("the break in the database is not 5 to 60 minutes in steps of 5: {stored}")]
+    InvalidBreakLength { stored: i64 },
+
     /// A stored booking breaks the booking rules (the file was changed outside the app).
     #[error("booking {id} has invalid data in the database: {reason}")]
     InvalidBooking { id: BookingId, reason: String },

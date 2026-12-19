@@ -87,7 +87,10 @@ impl Worker<'_> {
                 List::Types => self.emit_read(self.db.entry_types(), StoreEvent::EntryTypes),
                 List::Customers => self.emit_read(self.db.customers(), StoreEvent::Customers),
                 List::Bookings => self.emit_read(self.db.bookings(), StoreEvent::Bookings),
-                List::Planning => self.emit_read(self.db.people_working(), StoreEvent::PeopleWorking),
+                List::Planning => self.emit_read(
+                    self.db.planning().map(|planning| planning.people),
+                    StoreEvent::PeopleWorking,
+                ),
                 List::Entries => {
                     if !self.watch.same_ranges(&Watch::default()) {
                         self.send_entries();

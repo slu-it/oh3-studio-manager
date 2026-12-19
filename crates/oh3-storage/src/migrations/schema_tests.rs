@@ -5,8 +5,8 @@ use rstest::rstest;
 use rusqlite::types::Value;
 
 use super::schema_rule_tests::{rows, text};
-use super::{MIGRATIONS, current_version, known_version};
-use crate::Database;
+use super::{MIGRATIONS, current_version, known_version, migrate};
+use crate::{DATABASE_FILE_NAME, Database};
 
 /// The names of the file's tables or indexes, the ones SQLite makes itself left out.
 fn names(conn: &rusqlite::Connection, kind: &str) -> Vec<String> {
@@ -19,13 +19,13 @@ fn names(conn: &rusqlite::Connection, kind: &str) -> Vec<String> {
 }
 
 #[test]
-fn a_new_database_is_at_the_version_of_the_one_migration_and_has_exactly_these_tables() {
+fn a_new_database_is_at_the_version_of_the_two_migrations_and_has_exactly_these_tables() {
     let tmp = tempfile::tempdir().unwrap();
 
     let db = Database::open_in(tmp.path()).unwrap();
 
-    // A tripwire: the first migration after release 1.0 updates this test.
-    assert_eq!(MIGRATIONS.len(), 1);
+    // A tripwire: each new migration updates this test (released ones are never edited, ADR 0019).
+    assert_eq!(MIGRATIONS.len(), 2);
     assert_eq!(
         current_version(db.connection(), db.path()).unwrap(),
         known_version(MIGRATIONS)
@@ -147,12 +147,51 @@ fn references_have_no_actions(#[case] table: &str, #[case] expected: &[&str]) {
 }
 
 #[test]
-fn planning_holds_one_row_with_one_person_working() {
+fn planning_holds_one_row_with_one_person_working_and_a_break_of_half_an_hour() {
     let tmp = tempfile::tempdir().unwrap();
     let db = Database::open_in(tmp.path()).unwrap();
 
     assert_eq!(
         rows(db.connection(), "SELECT * FROM planning"),
-        Ok(vec![vec![Value::Integer(1), Value::Integer(1)]])
+        Ok(vec![vec![Value::Integer(1), Value::Integer(1), Value::Integer(30)]])
     );
+}
+
+/// The rows of every table but `planning`, whose rows the second migration changes, in a fixed order.
+const UNCHANGED: [&str; 5] = [
+    "SELECT * FROM studios ORDER BY id",
+    "SELECT * FROM entry_types ORDER BY id",
+    "SELECT * FROM customers ORDER BY id",
+    "SELECT * FROM bookings ORDER BY id",
+    "SELECT * FROM calendar_entries ORDER BY id",
+];
+
+// The file of release 1.0: the baseline only, with three people working, a studio and an entry type of the user.
+#[test]
+fn a_file_of_the_first_version_gets_a_break_of_half_an_hour_and_keeps_its_rows() {
+    let tmp = tempfile::tempdir().unwrap();
+    let path = tmp.path().join(DATABASE_FILE_NAME);
+    let mut conn = rusqlite::Connection::open(&path).unwrap();
+    migrate(&mut conn, &path, &MIGRATIONS[..1]).unwrap();
+    conn.execute_batch(
+        "UPDATE planning SET people_working = 3;
+        INSERT INTO studios (id, name, position) VALUES (x'00000000000000000000000000000007', 'A', 0);
+        INSERT INTO entry_types (id, name, position, needs_person)
+            VALUES (x'00000000000000000000000000000020', 'Eigener', 5, 1);",
+    )
+    .unwrap();
+    let before = UNCHANGED.map(|sql| rows(&conn, sql));
+    drop(conn);
+
+    let db = Database::open_in(tmp.path()).unwrap();
+
+    assert_eq!(current_version(db.connection(), db.path()).unwrap(), 2);
+    assert_eq!(
+        rows(
+            db.connection(),
+            "SELECT id, people_working, break_minutes FROM planning"
+        ),
+        Ok(vec![vec![Value::Integer(1), Value::Integer(3), Value::Integer(30)]])
+    );
+    assert_eq!(UNCHANGED.map(|sql| rows(db.connection(), sql)), before);
 }
