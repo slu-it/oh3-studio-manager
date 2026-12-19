@@ -17,8 +17,14 @@ UI strings are German and English (rust-i18n); code, docs and commits are Englis
 - Subset: `.claude/scripts/verify.sh [<crate>] [-E '<nextest filter>'] [--changed]` (usage in its header). Ends with
   `verify: OK|FAILED|INCOMPLETE`; full log path is printed.
 - Full gate: `.claude/scripts/full-build.sh` (main session only, after the last review). Read its output in full.
-- Mutation run: `.claude/scripts/mutation-check.sh` (usage in its header; `--detach`/`--wait`).
-- Run the real app: `.claude/scripts/run-app.sh` (throwaway home, own Xvfb display, screenshots).
+- Mutation run: `.claude/scripts/mutation-check.sh` (usage in its header; `--detach`/`--wait`, `--rerun <run>`).
+- Red proof: `.claude/scripts/prove-red.sh` writes the red log, `.claude/scripts/check-red.sh <base> --red <file>`
+  checks it covers every new test.
+- Run the real app: `.claude/scripts/run-app.sh` (throwaway home, own Xvfb display, screenshots; `--seed <scenario>`,
+  `--close PID`); drive it with `.claude/scripts/app-drive.sh` (click, drag, key, type, shot).
+- Main session's round tools: `.claude/scripts/new-brief.sh`, `.claude/scripts/merge-package.sh`,
+  `.claude/scripts/cleanup-agent.sh` (usage in their headers; the delegate skill says when).
+- Workflow script tests: `.claude/scripts/tests/run.sh` (also part of `full-build.sh`).
 - Missing cargo tools (and lld on aarch64 Linux): `.claude/scripts/setup-tools.sh`; display tools:
   `.claude/scripts/setup-display.sh`.
 - Format/lint by hand: `cargo fmt`, `cargo clippy --all-targets -- -D warnings`.
