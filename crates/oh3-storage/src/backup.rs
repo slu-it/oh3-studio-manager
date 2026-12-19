@@ -1,11 +1,16 @@
-//! File names and folder housekeeping of the database backups (ADR 0024).
+//! The database backups (ADR 0024).
 //!
-//! This layer is pure: it builds and parses the names of backup files, finds the backups in a folder, applies the
-//! retention rules after a backup was written and removes stale temp files. It writes no backup, opens no SQLite
-//! file and runs no thread; the callers own the clock and the order of the steps.
+//! `name` and `retention` are pure: they build and parse the names of backup files, find the backups in a folder,
+//! apply the retention rules after a backup was written and remove stale temp files. `write` writes a backup of the
+//! live database through a staging file, and `restore` checks, stages and swaps in a picked file. Nothing here runs a
+//! thread; the callers own the clock, the thread and the order of the steps.
 
 mod name;
+mod restore;
 mod retention;
+mod write;
 
 pub use name::{BackupKind, BackupName};
+pub use restore::NotRestorable;
 pub use retention::{Pruned, backups_in, newest, prune, remove_stale_temps};
+pub use write::{BACKUP_DIR_NAME, BackupSource, BackupTarget, STAGING_DIR_NAME, Written};

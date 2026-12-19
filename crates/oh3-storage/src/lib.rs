@@ -16,7 +16,10 @@ mod studios;
 #[cfg(test)]
 mod test_support;
 
-pub use backup::{BackupKind, BackupName, Pruned, backups_in, newest, prune, remove_stale_temps};
+pub use backup::{
+    BACKUP_DIR_NAME, BackupKind, BackupName, BackupSource, BackupTarget, NotRestorable, Pruned, STAGING_DIR_NAME,
+    Written, backups_in, newest, prune, remove_stale_temps,
+};
 pub use customers::Upcoming;
 pub use data_dir::{APP_DIR_NAME, DATA_DIR_ENV, data_dir_in, default_data_dir};
 pub use database::{DATABASE_FILE_NAME, Database};

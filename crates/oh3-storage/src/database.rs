@@ -8,7 +8,7 @@ use crate::StorageError;
 use crate::migrations::{MIGRATIONS, current_version, ensure_known, known_version, migrate};
 
 /// How long a write waits for another connection's lock before failing.
-const BUSY_TIMEOUT: Duration = Duration::from_secs(5);
+pub(crate) const BUSY_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// File name of the database inside the data directory.
 pub const DATABASE_FILE_NAME: &str = "oh3-studio-manager.sqlite3";

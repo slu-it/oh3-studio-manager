@@ -1,5 +1,6 @@
 use std::path::PathBuf;
 
+use crate::backup::NotRestorable;
 use jiff::civil::Date;
 use oh3_core::{BookingId, CustomerId, EntryId, EntryTypeId, NameError, StudioId};
 
@@ -148,4 +149,49 @@ pub enum StorageError {
     /// A stored booking breaks the booking rules (the file was changed outside the app).
     #[error("booking {id} has invalid data in the database: {reason}")]
     InvalidBooking { id: BookingId, reason: String },
+
+    /// The backup folder the user picked does not exist or is no folder; nothing was created (ADR 0024).
+    #[error("backup folder {path} does not exist or is no folder")]
+    BackupFolderMissing { path: PathBuf },
+
+    /// A file step of a backup or restore failed on this file or folder; the temp and staging files of the step were
+    /// removed.
+    #[error("backup failed at {path}: {source}")]
+    BackupIo {
+        path: PathBuf,
+        #[source]
+        source: std::io::Error,
+    },
+
+    /// The staging copy of a backup or restore failed its `quick_check`; it was removed.
+    #[error("the backup copy {path} failed its check: {detail}")]
+    BackupCheck { path: PathBuf, detail: String },
+
+    /// The file picked for a restore cannot be restored; nothing was changed.
+    #[error("{path} cannot be restored: {reason}")]
+    NotRestorable { path: PathBuf, reason: NotRestorable },
+
+    /// The database still has a `-wal`, `-shm` or `-journal` file beside it: some connection or program has it open, or
+    /// left changes behind. Nothing was changed.
+    #[error("database {path} is still in use (its -wal, -shm or -journal file exists)")]
+    DatabaseInUse { path: PathBuf },
+
+    /// The backup before a schema migration failed in every folder tried; nothing was migrated or written.
+    #[error(
+        "no backup before the update could be written, so the database was not updated: {}",
+        attempts_text(attempts)
+    )]
+    PreUpdateBackup { attempts: Vec<(PathBuf, String)> },
+}
+
+/// The folders tried for a pre-update backup with their errors, for [`StorageError::PreUpdateBackup`].
+fn attempts_text(attempts: &[(PathBuf, String)]) -> String {
+    if attempts.is_empty() {
+        return "no backup folder was given".to_owned();
+    }
+    attempts
+        .iter()
+        .map(|(path, error)| format!("{}: {error}", path.display()))
+        .collect::<Vec<_>>()
+        .join("; ")
 }

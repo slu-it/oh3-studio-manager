@@ -41,7 +41,7 @@ Every external dependency has a row here (versions live in the workspace `Cargo.
 | `egui-phosphor` (Regular) | `oh3-ui`, `oh3-calendar`, `oh3-sheets`, `oh3-app` | Icon font (Phosphor) installed at startup: icon-only buttons with an SF-Symbols-like look (ADR 0009). |
 | `rust-i18n` | `oh3-ui`, `oh3-calendar`, `oh3-sheets`, `oh3-app` | German/English strings from `locales/app.toml` via `t!` (ADR 0005); one `i18n!` per crate that uses `t!` (ADR 0022). |
 | `sys-locale` | `oh3-app` | The OS language at startup (ADR 0005). |
-| `tracing`, `tracing-subscriber` | `oh3-ui` (`tracing`), `oh3-app` | Logging to stderr, filtered by `RUST_LOG`; the subscriber is set up in `oh3-app`. |
+| `tracing`, `tracing-subscriber` | `oh3-storage` and `oh3-ui` (`tracing`), `oh3-app` | Logging to stderr, filtered by `RUST_LOG`; the subscriber is set up in `oh3-app`. In `oh3-storage`: only a failed folder sync after a backup's or restore's rename (ADR 0024). |
 | `egui_kittest` | `oh3-ui` and `oh3-calendar` (optional: `test-support`; dev), `oh3-sheets` (dev), `oh3-app` (dev) | Headless view tests through the AccessKit tree (ADR 0006); `oh3_ui::test_support` and `oh3_calendar::test_support` query harnesses with it. |
 | `x11rb` | `oh3-app` (dev) | Window tests close the real window with `WM_DELETE_WINDOW` and read its own pixels via Composite (in the lock file through winit). |
 | `toml` | `oh3-app` (dev) | Parses the locale file in the completeness test. |
