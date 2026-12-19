@@ -4,8 +4,8 @@ use super::*;
 use crate::test_support::{click, harness_with};
 use egui_kittest::kittest::Queryable;
 use jiff::civil::{Date, date};
-use oh3_core::TypePattern;
 use oh3_core::{BookingInfo, BookingStatus, EntryDetails, EntryId, EntryLink, NewBooking, NewEntry, StudioColor};
+use oh3_core::{PeopleWorking, TypePattern};
 use oh3_ui::store::{FailureKind, SaveId, StoreEvent};
 use oh3_ui::test_support::{booking_id, customer, customer_id, id, name, studio, type_fields, type_id};
 

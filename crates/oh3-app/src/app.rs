@@ -1,24 +1,20 @@
 //! The main window.
 
 use jiff::Timestamp;
-use oh3_core::{
-    BreakLength, CalendarEntry, CustomerId, EntryType, EntryTypeId, Language, Navigation, Page, PeopleWorking,
-    Planning, Studio, StudioId,
-};
+use oh3_core::{CalendarEntry, CustomerId, EntryType, Language, Navigation, Planning, Studio};
 use oh3_storage::{StorageError, Upcoming};
 
 use self::unpaid_list::UnpaidList;
+use crate::pages;
 use crate::pages::PageContext;
 use crate::pages::bookings::BookingsState;
 use crate::pages::customer_detail::CustomerPageState;
 use crate::pages::customers::CustomersState;
 use crate::startup::Startup;
-use crate::{pages, sidebar, unpaid_panel};
 use oh3_sheets::{Dialogs, Known};
 use oh3_ui::directory::Directory;
 use oh3_ui::settings::{self, Settings};
 use oh3_ui::store::{CountOf, Failure, SaveId, Store, StoreCommand, Watch};
-use oh3_ui::style;
 use oh3_ui::widgets::banner;
 
 /// How often the window looks again while a save or a check waits, to notice a worker that ended without a word.
@@ -266,34 +262,7 @@ impl OH3App {
         let now = (self.clock)();
         match &self.state {
             State::Ready(_) => {
-                egui::Panel::left("sidebar")
-                    .resizable(false)
-                    .exact_size(style::SIDEBAR_WIDTH)
-                    .frame(
-                        egui::Frame::side_top_panel(ui.style())
-                            .inner_margin(egui::Margin::symmetric(0, 8))
-                            .fill(style::sidebar_fill(ui.visuals())),
-                    )
-                    .show(ui, |ui| {
-                        sidebar::show(
-                            ui,
-                            &mut self.navigation,
-                            &self.studios,
-                            &mut self.dialogs,
-                            self.unpaid.len(),
-                        );
-                    });
-                if self.navigation.page() == Page::Overview {
-                    let open = &mut self.settings.unpaid_open;
-                    if let Some(id) = unpaid_panel::show(ui, self.unpaid.ids(), &self.directory, now, open) {
-                        self.navigation.go(Page::Booking(id));
-                        // The page would be drawn in the panel's width this once: show the frame drawn again without it.
-                        ui.ctx().request_discard("a card opened a booking");
-                    }
-                } else {
-                    // The panel counts for one id either way: the page's widgets keep theirs when it comes or goes.
-                    ui.skip_ahead_auto_ids(1);
-                }
+                self.show_sides(ui, now);
                 let before = self.settings;
                 let (reordered, reordered_types, set_people_working, set_break_length, booking_change, shown) =
                     egui::CentralPanel::default()
@@ -366,70 +335,6 @@ impl OH3App {
         }
     }
 
-    /// Shows the studios in `order` at once and asks the worker to store it; `order` is a permutation of the current
-    /// studio ids (the Studios page builds it from this list). The worker's next list replaces this optimistic one (the
-    /// old order, after a failure); without a worker the old order comes back at once. The sidebar, drawn before the page, follows in the next frame: the release event of
-    /// the drop makes egui request one (`PointerState::wants_repaint`; the drop tests wait only for requested frames).
-    fn reorder(&mut self, order: Vec<StudioId>) {
-        let before = self.studios.clone();
-        self.studios
-            .sort_by_key(|studio| order.iter().position(|id| *id == studio.id));
-        if !self.send(StoreCommand::Reorder(order)) {
-            self.studios = before;
-        }
-    }
-
-    /// Shows the entry types in `order` at once and asks the worker to store it; `order` is a permutation of the
-    /// current entry type ids (the types tab builds it from this list). The worker's next list replaces this
-    /// optimistic one (the old order, after a failure); without a worker the old order comes back at once.
-    fn reorder_types(&mut self, order: Vec<EntryTypeId>) {
-        let before = self.entry_types.clone();
-        self.entry_types
-            .sort_by_key(|kind| order.iter().position(|id| *id == kind.id));
-        if !self.send(StoreCommand::ReorderTypes(order)) {
-            self.entry_types = before;
-        }
-    }
-
-    /// Shows `people` working at once and asks the worker to store it. The worker answers with the stored number whether it
-    /// stored this one or not, so a failure (shown in the banner) brings the old number back; without a worker it comes
-    /// back at once.
-    fn set_people_working(&mut self, people: PeopleWorking) {
-        // The stepper steps only from a known planning; without one there is no break to keep, so nothing is sent.
-        let Some(before) = self.planning else {
-            return;
-        };
-        self.planning = Some(Planning { people, ..before });
-        if !self.send(StoreCommand::SetPeopleWorking(people)) {
-            self.planning = Some(before);
-        }
-    }
-
-    /// Applies what the Planning tab stepped to this frame, if anything.
-    fn set_planning(&mut self, people: Option<PeopleWorking>, length: Option<BreakLength>) {
-        if let Some(people) = people {
-            self.set_people_working(people);
-        }
-        if let Some(length) = length {
-            self.set_break_length(length);
-        }
-    }
-
-    /// Shows the break `length` at once and asks the worker to store it; like [`Self::set_people_working`], the worker's
-    /// answer replaces it.
-    fn set_break_length(&mut self, length: BreakLength) {
-        let Some(before) = self.planning else {
-            return;
-        };
-        self.planning = Some(Planning {
-            break_length: length,
-            ..before
-        });
-        if !self.send(StoreCommand::SetBreakLength(length)) {
-            self.planning = Some(before);
-        }
-    }
-
     /// Draws the open sheet or dialog over the window and sends what the user confirmed.
     fn show_dialogs(&mut self, ctx: &egui::Context) {
         self.fail_what_waits_for_a_gone_worker();
@@ -497,6 +402,7 @@ impl eframe::App for OH3App {
 mod booking_changes;
 pub(crate) mod booking_entries;
 pub(crate) mod calendar_wiring;
+mod page_requests;
 mod startup_error;
 mod store_events;
 pub(crate) mod unpaid_list;
