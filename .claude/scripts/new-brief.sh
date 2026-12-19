@@ -9,8 +9,9 @@
 # one-line reminder of what goes there. Prints "brief=<path>" and the prompt header: the role file to follow, the
 # brief's path, the base commit with the reset command, the scratch folder, the display and the red-log rule
 # (prove-red.sh --red, check-red.sh <base> --red).
-# Refuses (exit 3): an existing brief (unless --force), displays 90-92 (the main session's, lib/common.sh), a display
-# the "Display:" line of another brief in <dir> already names, a display that is not a number, missing arguments.
+# Refuses (exit 3): an existing brief (unless --force), displays 90-92 (the main session's, lib/common.sh), any display
+# outside 93-99 (the range handed to agents; ADR 0006), a display the "Display:" line of another brief in <dir> already
+# names, a display that is not a number, missing arguments.
 # Exit codes: 0 OK, 3 usage error or refused.
 
 set -u
@@ -40,6 +41,7 @@ case "$display" in ''|*[!0-9]*) refuse "display '$display' is not a number" ;; e
 case "$display" in
   "$DISPLAY_VERIFY"|"$DISPLAY_RUN_APP"|"$DISPLAY_FULL_BUILD") refuse "display $display belongs to the main session (verify, run-app, full-build)" ;;
 esac
+case "$display" in 9[3-9]) ;; *) refuse "display $display is outside 93-99, the displays handed to agents (lib/common.sh)" ;; esac
 
 folder="$scratch/$package"
 brief="$folder/brief.md"
