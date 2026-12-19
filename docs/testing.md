@@ -43,6 +43,15 @@ its position (`case_<n>`); a `#[values]`-only rstest one line per function.
 A test under `#[cfg(target_os = …)]` for another OS cannot run here: `check-red.sh` lists it as `not runnable here:`
 for the report instead of asking for a line.
 
+## Mutation runs
+
+`mutation-check.sh` (header: usage and measurements) first runs every test of the workspace in the checkout, the pre-
+check; a failing test ends the run before any mutant is built (cargo-mutants' own baseline runs only the mutated
+package's tests and would call such a tree fully caught). Pass 1 tests each mutant with its own crate's tests; pass 2
+reruns all of pass 1's survivors (oh3-app's too) with every test of the workspace as soon as one sits in
+`oh3-core`/`oh3-storage`. After fixing survivors, `--rerun <the failed run's dir>` tests only what that run missed,
+what moved and what is new.
+
 ## Generated docs
 
 `docs/diagrams/database-schema.md` and the diagram it links to, `docs/diagrams/database-schema.mmd`, are generated

@@ -28,14 +28,20 @@ Process:
    (`GIT_SEQUENCE_EDITOR=: git rebase -i --autosquash -x 'cargo check -q --all-targets' <base>`, then `git diff <your
    branch> <throwaway>` is empty): an equal tree does not show a fixup that uses a helper from a later commit.
 6. Mutation run, bounded: `.claude/scripts/mutation-check.sh --base <base commit> --detach` prints `run=<dir>`; then
-   `--wait <dir>` until it is done (exit 5 means still running: call it again).
-   - Handle every survivor per `.claude/rules/testing.md` first, then rerun once with `--base <base commit>` and `-f`
-     for the files the failed run printed plus every production file your fixes changed. Never rerun the whole diff
-     for one survivor. What is left after that rerun goes into the report with its line and why no test reaches it;
-     the reviewer decides between a named killing test and a known gap (`.claude/mutants/gaps.tsv`).
-   - Review fixes: rerun with `--base <base commit>` and `-f` for every production file the fixes changed or whose
-     tests they changed, plus the files of the survivors the reviewer named. Not `--base <last reviewed commit>`: a
-     test-only fix has no production lines, and that run mutates nothing.
+   `--wait <dir>` until it is done (exit 5 means still running: call it again). Commit or finish your edits before
+   starting a run, and neither edit nor commit in that checkout until `--wait` has returned: any change ends the run
+   INCOMPLETE (the tree changed during the run).
+   - Handle every survivor per `.claude/rules/testing.md` first, then rerun once with `--base <base commit> --rerun
+     <the failed run's dir>` (the digest prints the complete command): it tests only what that run missed, what moved
+     and what is new, so the files your fixes changed are covered. Never rerun the whole diff for one survivor. What
+     is left after that rerun goes into the report with its line and why no test reaches it; the reviewer decides
+     between a named killing test and a known gap (`.claude/mutants/gaps.tsv`).
+   - Review fixes: rerun with `--base <base commit> --rerun <the last run's dir>`, not `--base <last reviewed
+     commit>`: a test-only fix has no production lines, and that run mutates nothing. The survivors the reviewer
+     named are in that run's list already, and a new production file's mutants are new in the diff; no `-f` list. A
+     fix that removes or rewrites a test that killed mutants, without touching production lines, is the exception:
+     run `--base <base commit> -f <the production file it tested>` without `--rerun`, since a rerun skips what the
+     earlier run caught.
    - Window tests (`--ui --display <brief's number>`) only when the brief asks for them, once, after the reviewer's
      "Merge: yes" when the main session asks: `--base <base commit> --ui` with `-f` for the files whose leftovers
      the brief's wiring explains; no such leftovers, no run. A survivor it shows gets a red-first `fixup!` that the

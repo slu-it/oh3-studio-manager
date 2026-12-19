@@ -8,7 +8,7 @@ description: Run a round of work packages through implementer and reviewer subag
 ## Order per package
 brief → `implementer` in a worktree (`isolation: "worktree"`) → `reviewer` → fixes by the same implementer
 (SendMessage) → after "Merge: yes", the window-test mutation run if the brief asked for one → merge. Mutation runs
-are bounded (implementer.md step 6): one over the diff, then reruns only with `-f` for the files concerned.
+are bounded (implementer.md step 6): one over the diff, then reruns with `--rerun <the failed run's dir>`.
 Leftovers for which the reviewer names no killing test go to `.claude/mutants/gaps.tsv` and the round report.
 After each merged package that changes what the user sees: a real-app check (`run-app.sh`, screenshots in both
 themes, looked at), also at 800 × 500 and with what tests cannot do: a press and move within one frame
@@ -28,7 +28,9 @@ Role files created or changed in this session may not be listed as agent types y
 
 ## Small fix by the main session
 One file, a few lines: fix it yourself, test red first, commit, run
-`mutation-check.sh --base <commit before the fix>`, then a `reviewer` on `git diff <commit before>..HEAD`.
+`mutation-check.sh --base <commit before the fix>`, then a `reviewer` on `git diff <commit before>..HEAD`. Commit before
+starting the run and neither edit nor commit in that checkout until `--wait` has returned: any change ends the run
+INCOMPLETE (the tree changed during the run).
 
 ## Model choice: split first, escalate second
 Sonnet by default. Opus for an implementer only for: schema-migration or storage internals; concurrency; the core

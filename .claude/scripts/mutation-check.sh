@@ -3,6 +3,7 @@
 #
 # Usage:
 #   mutation-check.sh [--base <commit>] [--all] [-p <package>] [-f <file>]... [-j N]   run in the foreground
+#   mutation-check.sh ... --rerun <run dir>   only what the earlier run left over (see --rerun below)
 #   mutation-check.sh ... --detach    start in the background; prints "run=<dir>" and returns at once
 #   mutation-check.sh --wait [<dir>]  waits up to 100 s (inside the Bash tool's 2-minute default) for the latest
 #                                     (or given) run; exit 5 if it still runs — then call --wait again. Never write
@@ -11,14 +12,50 @@
 # --base: diff base (default: merge-base of master and HEAD); uncommitted changes to tracked files count too.
 #   On master itself that default is HEAD: pass --base <commit before the change>, or the run is INCOMPLETE.
 # --all: every mutant of the selected packages (gap backfill), not only the diff.
-# -f <file>: only mutants in this file, path from the repo root (repeatable; combines with the diff). A FAILED run
-#   prints the -f list of the files with survivors. When to run what: implementer.md step 6.
+# -f <file>: only mutants in this file, path from the repo root (repeatable; combines with the diff). When to run
+#   what: implementer.md step 6.
+# --rerun <run dir>: after a FAILED run and its fixes, test only what that run missed or timed out, what moved in the
+#   diff and what is new. The new run's pass 1 starts from the earlier run's final lists (caught = both passes', plus
+#   the ones its own earlier runs caught; unviable) and adds --iterate, which skips a mutant by its full name
+#   (file:line:col: text); missed and timeout mutants are always retested. Usable with --base, -f, --ui. The FAILED
+#   digest ends with the complete command: "rerun: mutation-check.sh --base <hash> [-f ..] [--ui] --rerun <this run>".
 # --ui [--display N]: also run the #[ignore]d window tests, on Xvfb :N (default 90). For startup wiring (main.rs,
 #   App::ui, data-dir resolution) that only a window test reaches; once per package, after review (step 6).
 # Accepted survivors live in .claude/mutants/accepted.tsv: "<file>\t<mutation text>\t<reason>" — the mutation text is
 # the part of cargo-mutants' line after "file:line:col: ", so line shifts don't break entries. The reason names the
 # input that cannot tell the mutant apart. Known gaps live in .claude/mutants/gaps.tsv, same format, the reason naming
 # why no test reaches the mutant (the reviewer agreed). Both still run, are reported separately and do not fail a run.
+#
+# A run has three phases (--wait prints "phase: precheck|pass 1|pass 2" and the progress line of the running pass):
+# 1. precheck (replaces cargo-mutants' own baseline): `cargo nextest run --workspace --no-run`, then every test of the
+#    workspace, in this checkout (with --ui: plus the window tests, --run-ignored all, on the run's display). A failing
+#    test ends the run: the digest lists it and says "INCOMPLETE (the unmutated tree fails its tests)" (a build error:
+#    "does not build"), exit 2, no mutant is built. cargo-mutants runs with --baseline skip --timeout T,
+#    T = max(60, 3 x the pre-check's test seconds); the digest prints "precheck=<s>s timeout=<T>s". Why (spike with
+#    cargo-mutants 27.1.0, 2026-12-19): the baseline runs only the mutated package's tests whatever --test-workspace
+#    says, so a failing oh3-app test with a mutation in oh3-core passed it and made every mutant look caught; a failing
+#    test in the mutated package stops the run with exit 4 ("cargo test failed in an unmutated tree"); --baseline
+#    skip alone would make a broken tree look fully caught; without a baseline the timeout is --timeout or a fixed
+#    300 s and --minimum-test-timeout is ignored. The pre-check certifies the checkout once and --baseline skip means
+#    nothing re-checks it, so the script fingerprints the tree (HEAD, changes to tracked files, names and contents of
+#    untracked files that are not ignored) before the pre-check and compares it before pass 2 and after the last pass;
+#    a difference ends the run "INCOMPLETE (the tree changed during the run)" and names the phase. Do not edit the
+#    checkout while a run is going. The --ui pre-check runs the window tests in parallel, like the passes (and unlike
+#    verify.sh --ui's one-at-a-time profile): they read their pixels through Composite, and the pre-check should see
+#    what the mutation tests see.
+# 2. pass 1: every mutant, --test-workspace=false: nextest runs only the mutated crate's tests and stops at the first
+#    failing one (1.5-4 s; with --test-workspace=true oh3-app's roughly 2000 tests come first, so a mutant only an
+#    oh3-core test catches waited about 12 s).
+# 3. pass 2, only when pass 1 left a missed or timeout mutant in a crate other workspace crates depend on
+#    (with_dependents in lib/common.sh: oh3-core and oh3-storage today): --test-workspace=true --iterate over the same
+#    diff, its output folder $run/pass2 prepared with pass 1's caught, previously_caught and unviable lists, so only
+#    the uncaught mutants run again, now with every test.
+# The digest merges the passes: caught = both, missed and timeout = pass 2's when it ran, else pass 1's, unviable =
+# pass 1's; "passes=1|2" says which ran. caught= counts only what this run's passes caught (caught_now); carried=
+# counts what earlier runs caught and a --rerun skipped. Accepted/gaps entries work on the merged missed lists, the
+# stale-entry hint on caught_now. A --rerun refuses a run of another checkout (the runs folder is shared through
+# CARGO_TARGET_DIR): exit 3. A run counts as running from its start (runner.pid), also in the pre-check, when no
+# cargo-mutants process exists.
 #
 # Builds run in copies, one folder per run, with CARGO_TARGET_DIR unset so parallel jobs do not share a target dir,
 # and without debug info (CARGO_PROFILE_DEV_DEBUG=0; the dev profile's line tables only, no test reads them). The copies live
@@ -45,7 +82,7 @@
 # works in the copies (a hard-killed run can leave those behind). There is no lock file to clear; a run killed before
 # it finished never writes its exit file, so --wait on it reports "still running": start a new run instead.
 #
-# Exit codes: 0 no survivors outside accepted.tsv/gaps.tsv, 1 survivors, 2 incomplete (baseline failed, tool missing),
+# Exit codes: 0 no survivors outside accepted.tsv/gaps.tsv, 1 survivors, 2 incomplete (pre-check failed, tool missing),
 #             3 usage error, 4 too many runs active or too little room for the copies, 5 still running (--wait).
 
 set -u
@@ -105,7 +142,8 @@ merge_lists() {
   mkdir -p "$fin"
   [ -d "$o2" ] && src="$o2"
   cat "$o1/caught.txt" "$o2/caught.txt" 2>/dev/null | sort -u >"$fin/caught_now.txt"
-  cat "$fin/caught_now.txt" "$o1/previously_caught.txt" "$o2/previously_caught.txt" 2>/dev/null | sort -u >"$fin/caught.txt"
+  cat "$fin/caught_now.txt" "$o1/previously_caught.txt" "$o2/previously_caught.txt" 2>/dev/null \
+    | sort -u >"$fin/caught.txt"
   cat "$src/missed.txt" >"$fin/missed.txt" 2>/dev/null
   cat "$src/timeout.txt" >"$fin/timeout.txt" 2>/dev/null
   cat "$o1/unviable.txt" "$run/prev-unviable.txt" 2>/dev/null | sort -u >"$fin/unviable.txt"
@@ -437,7 +475,7 @@ needs_pass2() {
   return 1
 }
 
-# One cargo-mutants pass: <name> <output dir> <log> <--test-workspace value>; prints its exit status.
+# One cargo-mutants pass: <name> <output dir> <log> <--test-workspace value>; returns its exit status.
 mutants_pass() {
   echo "$1" >"$run/phase"
   env -u CARGO_TARGET_DIR "${ui_env[@]}" "${link_env[@]}" CARGO_PROFILE_DEV_DEBUG=0 TMPDIR="$copies" \
