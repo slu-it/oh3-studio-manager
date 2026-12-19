@@ -5,10 +5,12 @@
 #   new-brief.sh <package> --display N --scratch <dir> [--force]
 #
 # Writes <dir>/<package>/brief.md: a title line, "Base commit:" (the output of git rev-parse master, never typed),
-# "Display:", "Scratch folder:" (<dir>/<package>), then one heading per brief item of the delegate skill, each with a
-# one-line reminder of what goes there. Prints "brief=<path>" and the prompt header: the role file to follow, the
-# brief's path, the base commit with the reset command, the scratch folder, the display and the red-log rule
-# (prove-red.sh --red, check-red.sh <base> --red).
+# "Display:", "Scratch folder:" (<dir>/<package>), then one heading per brief item 1-10 of the delegate skill
+# ("The brief"), numbered as there, each with a one-line reminder of what goes there (items 8, red log form, and 9,
+# base, display, scratch, say that the prompt header and the lines above hold them), and an unnumbered "Report"
+# heading last. Prints "brief=<path>" and the prompt header: the role file to follow, the brief's path, the base
+# commit with the reset command, the scratch folder, the display and the red-log rule (prove-red.sh --red,
+# check-red.sh <base> --red; a package with only bash script tests skips check-red and writes its red log by hand).
 # Refuses (exit 3): an existing brief (unless --force), displays 90-92 (the main session's, lib/common.sh), any display
 # outside 93-99 (the range handed to agents; ADR 0006), a display the "Display:" line of another brief in <dir> already
 # names, a display that is not a number, missing arguments.
@@ -67,8 +69,8 @@ Observable behaviour, one bullet per criterion.
 ## 2. Files
 Files and types to touch; anything else needs a stop-and-report. Every claim about existing code is read there first.
 
-## 3. Facts read in code
-What existing code does (call order, setters, keys), with file and line; signatures and thread of new API; foreign tools as measured.
+## 3. New API
+Signatures and behaviour of new API, incl. which thread it runs on; foreign tools as measured.
 
 ## 4. Tests and red first
 Tests per behaviour and level; existing test files to extend (one near 500 lines: name the file to split into); the input on which only each guard decides; the failing-on-master test for a fix; hostile inputs.
@@ -82,11 +84,17 @@ Grep docs/ for the name of every replaced API or command and list each hit.
 ## 7. Docs to read
 The docs with their sections, so the agent skips the index.
 
-## 8. Interactions
+## 8. Red log form
+Held by the prompt header (and the lines above); write only exceptions here.
+
+## 9. Base, display, scratch
+Held by the prompt header (and the lines above); write only exceptions here.
+
+## 10. Interactions
 What the plan decided: which thread does what, who starts and stops background work, which package owns which migration.
 
-## 9. Report
-Per implementer.md: commits, check-red.sh last line, verify.sh last line, mutation runs with their minutes= line, deviations, what needs a real-app look.
+## Report
+Per implementer.md: commits, check-red.sh last line (Rust tests), verify.sh last line, mutation runs with their minutes= line, deviations, what needs a real-app look.
 MD
 
 echo "brief=$brief"
@@ -95,5 +103,5 @@ cat <<HEADER
 You are the implementer for package $package of OH3 Studio Manager. Read and follow \`.claude/agents/implementer.md\`, then the brief: $brief
 Base commit: $base; only before your first commit: if \`git log -1\` is not $base, \`git reset --hard $base\`.
 Your scratch folder: $folder. Display if you need one: $display.
-Red log: $folder/red.txt: record each red with \`.claude/scripts/prove-red.sh --red $folder/red.txt …\`; before reporting run \`.claude/scripts/check-red.sh $base --red $folder/red.txt\` and give its last line.
+Red log: $folder/red.txt: record each red with \`.claude/scripts/prove-red.sh --red $folder/red.txt …\`; before reporting run \`.claude/scripts/check-red.sh $base --red $folder/red.txt\` and give its last line. A package with only bash script tests skips check-red.sh and writes its red log by hand: \`<test file>: <case name><TAB><before-code|broken <path>:<line>><TAB><failure>\`, one line per new or changed case; the main session checks it with \`comm\`. A package with Rust and bash tests keeps its bash lines in a separate red file, which the main session checks with \`comm\`, not in the one given to check-red.sh.
 HEADER

@@ -25,14 +25,23 @@ expect_same_line "brief: display" "Display:" "Display: 96"
 expect_same_line "brief: scratch folder" "Scratch folder:" "Scratch folder: $scratch/P9"
 want="## 1. Goal and acceptance criteria
 ## 2. Files
-## 3. Facts read in code
+## 3. New API
 ## 4. Tests and red first
 ## 5. Test targets
 ## 6. Docs to update
 ## 7. Docs to read
-## 8. Interactions
-## 9. Report"
+## 8. Red log form
+## 9. Base, display, scratch
+## 10. Interactions
+## Report"
 if [ "$(grep '^## ' "$brief")" = "$want" ]; then pass "brief: one heading per brief item, in order"; else fail "brief: one heading per brief item, in order" "got $(grep '^## ' "$brief" | tr '\n' ';')"; fi
+# items 8 and 9 are held by the prompt header and the lines above the headings
+for item in "8. Red log form" "9. Base, display, scratch"; do
+  got="$(grep -A1 -F -- "## $item" "$brief" | tail -n 1)"
+  if [ "$got" = "Held by the prompt header (and the lines above); write only exceptions here." ]; then pass "brief: item ${item%%.*} says the prompt header holds it"; else fail "brief: item ${item%%.*} says the prompt header holds it" "got '$got'"; fi
+done
+if grep -qF "check-red.sh last line (Rust tests)" "$brief"; then pass "brief: the Report heading asks for check-red's last line for Rust tests"; else fail "brief: the Report heading asks for check-red's last line for Rust tests" "$(tail -n 1 "$brief")"; fi
+if [ "$(tail -n 2 "$brief" | head -n 1)" = "## Report" ]; then pass "brief: Report is the last heading, unnumbered"; else fail "brief: Report is the last heading, unnumbered" "got '$(tail -n 2 "$brief" | head -n 1)'"; fi
 # every heading is followed by a one-line reminder and a blank line
 bad="$(awk '/^## /{h=$0; getline r; getline b; if (r == "" || b != "") print h}' "$brief")"
 if [ -z "$bad" ]; then pass "brief: every heading has a one-line reminder"; else fail "brief: every heading has a one-line reminder" "$bad"; fi
@@ -56,6 +65,9 @@ expect_out_has "header: scratch folder" "Your scratch folder: $scratch/P7"
 expect_out_has "header: display" "Display if you need one: 98"
 expect_out_has "header: red log rule, recording" "record each red with \`.claude/scripts/prove-red.sh --red $scratch/P7/red.txt …\`"
 expect_out_has "header: red log rule, check" "before reporting run \`.claude/scripts/check-red.sh $base --red $scratch/P7/red.txt\` and give its last line"
+expect_out_has "header: red log rule, bash-only packages skip check-red" "A package with only bash script tests skips check-red.sh and writes its red log by hand"
+expect_out_has "header: red log rule, a package with Rust and bash tests keeps the bash lines apart" "A package with Rust and bash tests keeps its bash lines in a separate red file, which the main session checks with \`comm\`"
+expect_out_has "header: red log rule, the hand-written form and its check" "\`<test file>: <case name><TAB><before-code|broken <path>:<line>><TAB><failure>\`, one line per new or changed case; the main session checks it with \`comm\`"
 
 # refusals
 before="$(cat "$brief")"

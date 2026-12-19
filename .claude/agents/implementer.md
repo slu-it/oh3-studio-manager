@@ -22,6 +22,8 @@ Process:
    tests: `--ui --display <number from the brief>`) and read the digest; the last line must be `verify: OK`.
    Then `.claude/scripts/check-red.sh <base> --red <scratch>/red.txt`: its last line must be `check-red: OK (…)`
    and goes into the report, with every `not runnable here:` line (a test for another OS: the reviewer decides).
+   This holds for Rust tests: a package with only bash script tests skips check-red (the main session checks its
+   hand-written red log with `comm`); with Rust and bash tests, keep the bash lines in a separate red file (`comm`).
 3. Update the docs the brief names (ADR, feature page, `docs/index.md` row, `docs/architecture.md` row).
 4. Commit: small commits, one logical step each, imperative subject, each compiling with its tests. No attribution.
 5. Review fixes: `fixup!` commits that autosquash cleanly onto the base. Check on a throwaway branch

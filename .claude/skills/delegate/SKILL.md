@@ -53,26 +53,35 @@ Read the finished brief against the plan's Decisions: a brief that says somethin
 5. Test targets beyond `verify.sh --changed`; whether the package needs the window-test mutation run (wiring only
    window tests reach). A package that changes what the window shows where (a panel, a margin, a page's layout) runs
    `verify.sh --ui` too: the window tests read pixels at fixed places.
-6. Docs to update (a package that replaces an API or command: grep `docs/` for its name and list every hit),
-   7. docs to read (with sections), so it skips the index.
+6. Docs to update (a package that replaces an API or command: grep `docs/` for its name and list every hit).
+7. Docs to read (with sections), so it skips the index.
 8. The agent's prompt names `prove-red.sh` (writes the red log, one line per new test and rstest case) and
-   `check-red.sh <base> --red <file>` (its last line goes into the report); a hand-written or summarised red log is
-   sent back before the review.
+   `check-red.sh <base> --red <file>` (its last line goes into the report); for Rust tests a hand-written or
+   summarised red log is sent back before the review. A package with only bash script tests skips `check-red.sh`: its
+   red log is hand-written, one line per new or changed case, `<test file>: <case name>\t<before-code|broken
+   <path>:<line>>\t<failure>`, and the main session checks it with `comm` (Review loop).
 9. `new-brief.sh <package> --display N --scratch <dir>` writes the brief's skeleton (base commit = `git rev-parse master`,
-   display, scratch folder, one heading per item above) and prints the agent's prompt header: role file, brief path, base
-   with "only before your first commit: if `git log -1` is not <base>, `git reset --hard <base>`", scratch folder, display (ADR
-   0006; it refuses 90-92 and a display another brief in `<dir>` uses) and the red-log rule. Paste that header, never type
-   a hash. What stays by hand: worktrees share the target dir (`/etc/sandbox-persistent.sh` sets one `CARGO_TARGET_DIR`
-   for every shell), so while an implementer builds, the main session runs its own `verify.sh`/`run-app.sh` with
-   `BASH_ENV= CARGO_TARGET_DIR=$ROOT/target/sandbox-main`; else the other checkout swaps the test binary mid-run
-   ("Permission denied", foreign results). `cleanup-agent.sh --round-end` removes that dir.
+   display, scratch folder, one heading per item 1-10 above with the skill's wording shortened, items 8 and 9 saying
+   that the prompt header and the lines above hold them, and an unnumbered "Report" heading last) and prints the
+   agent's prompt header: role file, brief path, base with "only before your first commit: if `git log -1` is not
+   <base>, `git reset --hard <base>`", scratch folder, display (ADR 0006; it refuses everything but 93-99 and a display
+   another brief in `<dir>` uses) and the red-log rule. Paste that header, never type a hash. What stays by hand:
+   worktrees share the target dir (`/etc/sandbox-persistent.sh` sets one `CARGO_TARGET_DIR` for every shell), so while
+   an implementer builds, the main session runs its own `verify.sh`/`run-app.sh` with `BASH_ENV=
+   CARGO_TARGET_DIR=$ROOT/target/sandbox-main`; else the other checkout swaps the test binary mid-run ("Permission
+   denied", foreign results). `cleanup-agent.sh --round-end` removes that dir.
 10. The interactions the plan decided (which thread does what, who starts and stops background work, which package
    owns which migration), repeated in every brief that provides or uses them.
 
 ## Review loop
-- Give the reviewer the diff command, the brief and the report, not your conclusions. Run
-  `.claude/scripts/check-red.sh <base> --red <red.txt>` before the review; tests never seen red (any `missing:` line)
-  go back before the review.
+- Give the reviewer the diff command, the brief and the report, not your conclusions. Run the worktree's copy,
+  `<worktree>/.claude/scripts/check-red.sh <base> --red <red.txt>` (its first line, `checkout=<root>`, names what it
+  checked; from the main checkout it sees no new tests and fails), before the review. It goes back before the review
+  when the last line is anything other than `check-red: OK …`, not only on `missing:`. `unmatched red:` lines are
+  information (a test renamed after its red proof or extended). `check-red.sh` applies to Rust tests: a package
+  with only bash script tests keeps a hand-written red log (brief item 8 names its form), which the main session
+  checks with `comm` against the case names its tests print; a package with Rust and bash tests keeps its bash lines
+  in a separate red file, checked the same way, not in the one given to `check-red.sh`.
 - The check is by name, done by the script, not by the report's word: every new `fn` under
   `#[test]`/`#[rstest]`/`#[tokio::test]` of the diff, and every rstest case, needs its line in the red log.
 - Before sending a finding back, check it: declared errors, every caller, the call order, and library defaults
@@ -88,10 +97,14 @@ From the main checkout: `.claude/scripts/merge-package.sh <worktree> [--expect-t
 use: the main session runs merges, so the brief's display is not passed). It refuses a dirty worktree, a main checkout
 off master or with modified tracked files, a git that fails on those checks, and a second merge at the same time (one
 lock in the git dir, exit 4; it says when the holder is gone and the folder can be removed). Then: autosquash onto
-master, `cargo check` on every commit, `touch crates/oh3-app/src/main.rs`, the worktree's own `verify.sh --changed`
-(test count compared), for a branch touching `.claude/scripts/` the script tests, `shellcheck` and the index modes, the
-worktree's `verify.sh --ui` (unless `--no-ui`), then `git merge --ff-only`. It ends `merge-package: OK <branch> <head>`
-or `merge-package: FAILED (<step>)` with the step's output tail; read that, never the success lines alone.
+master, `cargo check` on every commit, `touch crates/oh3-app/src/main.rs`, the worktree's own
+`verify.sh --changed --no-fmt` (formatting is checked, never applied: an unformatted branch fails there with a hint:
+run `cargo fmt` in the worktree, commit it as a `fixup!`, run `merge-package.sh` again; test count compared), for a
+branch touching `.claude/scripts/` the script tests, `shellcheck` and the index modes (the top-level scripts,
+`tests/run.sh` and `tests/test-*.sh` must be 100755), the worktree's `verify.sh --ui` (unless `--no-ui`), then
+`git merge --ff-only`. It ends `merge-package: OK <branch> <head>` or `merge-package: FAILED (<step>)` with the step's
+output tail; read that, never the success lines alone. The log named on its first line keeps every step's output, on
+success too.
 Stays manual: if the rebase onto master stops (a conflict), the script aborts it, which leaves the
 branch on its old base, and says so. In the worktree, first squash on the old base: `GIT_SEQUENCE_EDITOR=: GIT_EDITOR=true
 git rebase -i --autosquash $(git merge-base master HEAD)`; if that conflicts too (a fixup against a later commit of
