@@ -2,8 +2,8 @@
 
 use jiff::Timestamp;
 use oh3_core::{
-    CalendarEntry, CustomerId, EntryType, EntryTypeId, Language, Navigation, Page, PeopleWorking, Planning, Studio,
-    StudioId,
+    BreakLength, CalendarEntry, CustomerId, EntryType, EntryTypeId, Language, Navigation, Page, PeopleWorking,
+    Planning, Studio, StudioId,
 };
 use oh3_storage::{StorageError, Upcoming};
 
@@ -295,7 +295,7 @@ impl OH3App {
                     ui.skip_ahead_auto_ids(1);
                 }
                 let before = self.settings;
-                let (reordered, reordered_types, set_people_working, booking_change, shown) =
+                let (reordered, reordered_types, set_people_working, set_break_length, booking_change, shown) =
                     egui::CentralPanel::default()
                         .frame(egui::Frame::central_panel(ui.style()).inner_margin(crate::style::CONTENT_MARGIN))
                         .show(ui, |ui| {
@@ -326,6 +326,7 @@ impl OH3App {
                                 reordered_types: None,
                                 planning: self.planning,
                                 set_people_working: None,
+                                set_break_length: None,
                                 booking_change: None,
                                 bookings: &mut self.bookings_state,
                                 customers: &mut self.customers_state,
@@ -339,6 +340,7 @@ impl OH3App {
                                 cx.reordered,
                                 cx.reordered_types,
                                 cx.set_people_working,
+                                cx.set_break_length,
                                 cx.booking_change,
                                 cx.calendar_output,
                             )
@@ -350,9 +352,7 @@ impl OH3App {
                 if let Some(order) = reordered_types {
                     self.reorder_types(order);
                 }
-                if let Some(people) = set_people_working {
-                    self.set_people_working(people);
-                }
+                self.set_planning(set_people_working, set_break_length);
                 if let Some(change) = booking_change {
                     self.change_booking(change);
                 }
@@ -401,6 +401,31 @@ impl OH3App {
         };
         self.planning = Some(Planning { people, ..before });
         if !self.send(StoreCommand::SetPeopleWorking(people)) {
+            self.planning = Some(before);
+        }
+    }
+
+    /// Applies what the Planning tab stepped to this frame, if anything.
+    fn set_planning(&mut self, people: Option<PeopleWorking>, length: Option<BreakLength>) {
+        if let Some(people) = people {
+            self.set_people_working(people);
+        }
+        if let Some(length) = length {
+            self.set_break_length(length);
+        }
+    }
+
+    /// Shows the break `length` at once and asks the worker to store it; like [`Self::set_people_working`], the worker's
+    /// answer replaces it.
+    fn set_break_length(&mut self, length: BreakLength) {
+        let Some(before) = self.planning else {
+            return;
+        };
+        self.planning = Some(Planning {
+            break_length: length,
+            ..before
+        });
+        if !self.send(StoreCommand::SetBreakLength(length)) {
             self.planning = Some(before);
         }
     }

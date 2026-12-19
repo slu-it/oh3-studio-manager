@@ -1,9 +1,12 @@
 //! The Configuration page: a tab control and the open tab.
 
 use oh3_core::{
-    ConfigTab, EntryType, EntryTypeId, LanguageChoice, Navigation, Page, PeopleWorking, Planning, ThemeChoice,
+    BreakLength, ConfigTab, EntryType, EntryTypeId, LanguageChoice, Navigation, Page, PeopleWorking, Planning,
+    ThemeChoice,
 };
 use rust_i18n::t;
+
+use super::planning::PlanningStep;
 
 use oh3_sheets::Dialogs;
 use oh3_ui::settings::Settings;
@@ -29,6 +32,8 @@ pub(crate) struct Changes {
     pub(crate) reordered_types: Option<Vec<EntryTypeId>>,
     /// The number of people working the user stepped to.
     pub(crate) people_working: Option<PeopleWorking>,
+    /// The break after each entry the user stepped to.
+    pub(crate) break_length: Option<BreakLength>,
 }
 
 /// Draws the page, with the `planning` the worker last said.
@@ -58,9 +63,16 @@ pub(crate) fn show(
             reordered_types: super::entry_types::show(ui, types, dialogs),
             ..Changes::default()
         },
-        ConfigTab::Planning => Changes {
-            people_working: super::planning::show(ui, planning),
-            ..Changes::default()
+        ConfigTab::Planning => match super::planning::show(ui, planning) {
+            Some(PlanningStep::People(people)) => Changes {
+                people_working: Some(people),
+                ..Changes::default()
+            },
+            Some(PlanningStep::Break(length)) => Changes {
+                break_length: Some(length),
+                ..Changes::default()
+            },
+            None => Changes::default(),
         },
     }
 }

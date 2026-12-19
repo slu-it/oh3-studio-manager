@@ -11,14 +11,14 @@ use oh3_ui::style::MIN_TOUCH;
 use oh3_ui::test_support::{focused_name, press};
 use rstest::rstest;
 
-type AppHarness = Harness<'static, OH3App>;
+pub(super) type AppHarness = Harness<'static, OH3App>;
 
-fn people(n: u8) -> PeopleWorking {
+pub(super) fn people(n: u8) -> PeopleWorking {
     PeopleWorking::new(n).unwrap()
 }
 
 /// `n` people working and a break of 45 minutes, not the default.
-fn planning(n: u8) -> Planning {
+pub(super) fn planning(n: u8) -> Planning {
     Planning {
         people: people(n),
         break_length: BreakLength::new(45).unwrap(),
@@ -32,11 +32,21 @@ fn planned(n: u8) -> StoreEvent {
 
 /// The `locale` app with the Planning tab open, `known` people working told by the worker (none: not yet).
 fn tab_in(locale: &str, known: Option<u8>) -> (AppHarness, FakeWorker) {
+    tab_planned(locale, known.map(planning))
+}
+
+/// The German app with the Planning tab open, the worker having told `known` (none: not yet).
+pub(super) fn tab_with(known: Option<Planning>) -> (AppHarness, FakeWorker) {
+    tab_planned("de", known)
+}
+
+/// The `locale` app with the Planning tab open, the worker having told `known` (none: not yet).
+pub(super) fn tab_planned(locale: &str, known: Option<Planning>) -> (AppHarness, FakeWorker) {
     rust_i18n::set_locale(locale);
     let (store, worker) = Store::fake();
     let mut harness = test_harness(OH3App::with_store(store));
-    if let Some(n) = known {
-        worker.emit(planned(n));
+    if let Some(known) = known {
+        worker.emit(StoreEvent::Planning(known));
     }
     harness.run();
     let (expand, tab) = if locale == "de" {
@@ -51,11 +61,11 @@ fn tab_in(locale: &str, known: Option<u8>) -> (AppHarness, FakeWorker) {
     (harness, worker)
 }
 
-fn tab(known: Option<u8>) -> (AppHarness, FakeWorker) {
+pub(super) fn tab(known: Option<u8>) -> (AppHarness, FakeWorker) {
     tab_in("de", known)
 }
 
-fn is_disabled(harness: &AppHarness, name: &str) -> bool {
+pub(super) fn is_disabled(harness: &AppHarness, name: &str) -> bool {
     harness
         .get_by_role_and_label(Role::Button, name)
         .accesskit_node()

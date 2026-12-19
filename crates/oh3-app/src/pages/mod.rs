@@ -17,8 +17,8 @@ use egui::accesskit::Role;
 use egui_phosphor::regular::CARET_LEFT;
 use jiff::Timestamp;
 use oh3_core::{
-    BookingId, BookingStatus, CalendarEntry, CustomerId, EntryId, EntryType, EntryTypeId, Navigation, Page,
-    PeopleWorking, Planning, Studio, StudioId,
+    BookingId, BookingStatus, BreakLength, CalendarEntry, CustomerId, EntryId, EntryType, EntryTypeId, Navigation,
+    Page, PeopleWorking, Planning, Studio, StudioId,
 };
 use rust_i18n::t;
 
@@ -76,6 +76,8 @@ pub(crate) struct PageContext<'a> {
     pub(crate) planning: Option<Planning>,
     /// Set by the Configuration page's Planning tab when the user stepped the number of people working: the new number.
     pub(crate) set_people_working: Option<PeopleWorking>,
+    /// Set by the Planning tab when the user stepped the break after each entry: the new break.
+    pub(crate) set_break_length: Option<BreakLength>,
     /// Set by a booking's page when the user changed something without a sheet.
     pub(crate) booking_change: Option<BookingChange>,
     /// What the Bookings page keeps while another page is shown.
@@ -147,6 +149,7 @@ pub(crate) fn show(ui: &mut egui::Ui, cx: &mut PageContext<'_>) {
             );
             cx.reordered_types = changes.reordered_types;
             cx.set_people_working = changes.people_working;
+            cx.set_break_length = changes.break_length;
         }
     }
 }
