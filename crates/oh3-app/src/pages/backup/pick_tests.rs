@@ -38,7 +38,8 @@ fn picked_folder(folder: &str) -> BackupSettings {
 /// Clicks "Ordner wählen …" and waits until the dialog has answered.
 fn choose(harness: &mut TabHarness) {
     harness.get_by_role_and_label(Role::Button, CHOOSE).click();
-    settle(harness, |harness| !is_disabled(harness, CHOOSE));
+    // The click is taken in the first frame, which starts the pick: no longer pending means it has answered.
+    settle(harness, |harness| !harness.state().tab.picker.is_pending());
 }
 
 #[test]
@@ -59,7 +60,7 @@ fn choosing_starts_a_pick_and_the_button_is_disabled_until_the_dialog_answers() 
 
     assert!(is_disabled(&harness, CHOOSE), "enabled while the dialog is open");
     release.send(()).unwrap();
-    settle(&mut harness, |harness| !is_disabled(harness, CHOOSE));
+    settle(&mut harness, |harness| !harness.state().tab.picker.is_pending());
 }
 
 #[test]
