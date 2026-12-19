@@ -114,6 +114,14 @@ expect_doc_call "doc: --changed documents the changed package" " -p oh3-core "
 expect_doc_call "doc: --changed documents its dependents" " -p oh3-app "
 expect_doc_calls "doc: --changed documents them in one call" 1
 
+# --- --changed with --no-fmt (merge-package): formatting is checked, not applied
+new_case 0 "$PASS_LOG"
+mkdir -p "$repo/crates/oh3-core/src"; echo x >"$repo/crates/oh3-core/src/new.rs"
+expect_exit "--changed --no-fmt: accepted, exit 0" 0 verify --changed --no-fmt
+expect_out "--changed --no-fmt: selects the changed packages" "packages: oh3-app oh3-core"
+if grep -qF 'fmt --all -- --check' "$FAKE/args.log"; then pass "--changed --no-fmt: checks the formatting"; else fail "--changed --no-fmt: checks the formatting" "calls: $(tr '\n' ';' <"$FAKE/args.log")"; fi
+if grep -q '^fmt --all RUSTDOCFLAGS' "$FAKE/args.log"; then fail "--changed --no-fmt: does not apply the formatting" "cargo fmt --all ran"; else pass "--changed --no-fmt: does not apply the formatting"; fi
+
 new_case 0 "$PASS_LOG"
 expect_exit "doc: skipped with --no-lint (tests pass, clippy skipped)" 2 verify --no-lint oh3-core
 expect_doc_calls "doc: --no-lint does not run it" 0
