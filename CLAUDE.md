@@ -20,6 +20,7 @@ UI strings are German and English (rust-i18n); code, docs and commits are Englis
 - Mutation run: `.claude/scripts/mutation-check.sh` (usage in its header; `--detach`/`--wait`, `--rerun <run>`).
 - Red proof: `.claude/scripts/prove-red.sh` writes the red log, `.claude/scripts/check-red.sh <base> --red <file>`
   checks it covers every new test.
+- Test set of a move-only package: `.claude/scripts/test-inventory.sh --out <file>` before, `--compare <file>` after.
 - Run the real app: `.claude/scripts/run-app.sh` (throwaway home, own Xvfb display, screenshots; `--seed <scenario>`,
   `--close PID`); drive it with `.claude/scripts/app-drive.sh` (click, drag, key, type, shot).
 - Main session's round tools: `.claude/scripts/new-brief.sh`, `.claude/scripts/merge-package.sh`,

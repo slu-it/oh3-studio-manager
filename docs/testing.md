@@ -35,6 +35,17 @@ abort) is shown red by breaking the line that decides it, not only by a missing 
 `test-modes.sh` checks that the scripts and the script tests are 100755 in the index. `merge-package.sh` keeps every
 step's output in its log, checks the formatting of the branch (`verify.sh --changed --no-fmt`) and never applies it.
 
+`test-inventory.sh` is for packages that only move code: `--out <file>` writes the sorted list of every test's leaf
+name (binary id and module path dropped, `#[ignore]`d window tests included, `count=<n>` last), and `--compare <file>`
+after the move ends `test-inventory: OK (<n> tests)` when the set is the same, else lists each `missing:`/`added:`
+leaf, each duplicate leaf (`duplicate leaf: <name> ×<k>`) and a `duplicate leaves: <n>` line. A test that moved to
+another module keeps its leaf, so a move-only package proves its test set unchanged. Blind spot: losing a test while
+adding another with the same leaf as one that exists several times (two `works` in different modules) is no
+difference; the reviewer of a move package checks the duplicate leaves by hand. Without `--from` the script first
+touches the source file of every cargo target (`touch_targets` in `lib/common.sh`: the `src_path` of each target in
+`cargo metadata --no-deps`; a failing metadata is exit 1), as `merge-package.sh` does before its verify: the target
+dir is shared between worktrees.
+
 ## Red first
 
 A new test is shown red with `.claude/scripts/prove-red.sh --red <file> [<crate>…] -E '<filter>'`: it runs the
