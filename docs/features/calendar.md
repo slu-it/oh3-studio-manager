@@ -141,7 +141,7 @@ the sheet, the blocks and chips, and the dragging below.
   shrunk by r·(1−1/√2), so a dot is whole and nothing leaves the rounded corners. Only the part of a block the screen
   shows is worked out (`dots_within`; the grid stays anchored at the clip's top left). Entries of unknown studios are not drawn. Each block is its own button: "Shooting,
   10:00–12:00, Studio A, Event" (main text, else "Eintrag"/"Entry"; the type only when typed); a click reports
-  `OpenEntry`; a focused block gets the selection stroke. Where entries need more team members than work, from today on,
+  `OpenEntry`; a focused block gets the selection stroke. Where entries need more team members than work, or an entry needs somebody free and nobody is, from today on,
   blocks carry amber and red bars, a hover text naming the other entries and ", Personalkonflikt" / ", staffing conflict"
   at the end of their name ([staffing conflicts](staffing-conflicts.md)).
 - **Of a booking** (blocks and chips; the preview while dragging takes only their `block::Look`): the status of the
@@ -257,8 +257,8 @@ as they opened; changing one of them sends the times of the sheet (ADR 0013). Wh
 the same studio (touching is no overlap; the edited entry never overlaps itself), a warning box lists them
 ("10:00–12:00" and the main text, else "Entry"); it only warns, Save still works. The box shows three lines of
 one row each (long titles are cut) and "+N weitere" for the rest (one line, the count on the title row, while the staffing box shows too); the footer's height is measured from the last frame,
-so the fields scroll and the buttons stay in the window. Under it, while the draft's type needs a person and too few people
-work for it, a second box ("Nicht genug Personen im Dienst (N):") lists the entries it has staffing trouble with, in all
+so the fields scroll and the buttons stay in the window. Under it, while the draft's type binds a person or needs somebody free (also an unknown type or no type; never a marker type) and
+too few people are free for it, a second box ("Nicht genug Personen im Dienst (N):") lists the entries it has staffing trouble with, in all
 studios; it too only warns ([staffing conflicts](staffing-conflicts.md#entry-sheet)). For this the app watches the sheet's day as well
 (`Watch.sheet_day`, set while the sheet is open and cleared on close; a change of only the sheet's day keeps the
 calendar's entries on screen until the answer comes). Edit has Delete on the left, which opens the entry delete

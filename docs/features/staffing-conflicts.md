@@ -8,11 +8,13 @@ in the [configuration](configuration.md) and the [entry types](entry-types.md). 
 - An entry of a type that binds a person (`EntryType::staffing` is `StaffingRole::Binds`, ADR 0023) keeps one person
   busy from its start until the break after its end. The break is the Planning setting (`BreakLength`): 5 to 60 minutes
   in steps of 5, 30 by default, stored in the database (`planning.break_minutes`, ADR 0018 amendment "configurable
-  break"). Entries without a type or of an unknown type never count.
+  break"). Entries of a Marker type never bind a person; entries without a type or of an unknown type do not bind one either (they are watched, below).
 - **Nobody free** (ADR 0023): every other entry, except those of a Marker type such as "Blockiert", needs somebody free
-  while it runs. Where the bound entries keep at least as many people busy as work, it is warned, except where a bound
-  entry of its own booking keeps someone busy. The rule is in the core; the calendar and the entry sheet do not show it
-  yet.
+  while it runs; it is "watched", also when it has no type or a type that is not in the list. Where the bound entries
+  keep at least as many people busy as work, it is warned, except where a bound entry of its own booking keeps someone
+  busy (that person is with its customer). Marker entries are in neither list: never counted, never warned. A bound entry
+  is never warned that nobody is free. The rule is in the core; the calendar draws it like an overlap and the entry sheet
+  has a line for it (below).
 - All studios count together: one team. People working is one number, 1 to 9, stored in the database beside the break;
   both travel together as `Planning`.
 - **Overlap:** more such entries run at once than people work. Each entry is marked over the part of its time where that
@@ -50,7 +52,9 @@ in the [configuration](configuration.md) and the [entry types](entry-types.md). 
   - **amber** along the **bottom** edge of the part that holds its end, when it ends too close; a part that holds neither
     (the middle of a split entry) has none;
   - **red** along the **left and the right** edge over each overlap span, cut to the part's day, from the span's start to its
-    end.
+    end; a watched entry has the same red bars over each of its **nobody free** spans (`EntryConflicts::no_one_free`),
+    pixel for pixel as an overlap's: `part_marks` clips both lists into `PartMarks::overlaps` (an entry is never bound and
+    watched, so they do not mix), and the text inset is the same.
   Both kinds can sit on one block; red is painted after amber, so it lies over it where a side bar meets the top or the
   bottom bar.
 - Each bar is a warning tape: the bar's colour with diagonal stripes in black or white by APCA contrast with
@@ -81,6 +85,8 @@ in the [configuration](configuration.md) and the [entry types](entry-types.md). 
 - While an entry is moved or resized in the Day or Week grid, the conflicts are those the entries would have after the
   drop: the dragged entry runs at the drag's target (the quarter hours the preview shows, on the target column's day), its
   stored time does not count. The studio does not matter to the rule.
+  - A watched entry dragged into a time where everybody is bound shows the bars on its preview; a bound entry dragged
+    there marks the watched entries it now blocks; dragged out, the bars go.
   - The preview (the target rectangle) carries the marks of its entry at the target, as a block does; its time tag sits
     below the top bar if it has one (6 pt lower), so it does not hide it. Every other block
     shows the marks it would then have: one that would conflict gains them, one that would be freed loses them. Their hover
@@ -93,14 +99,15 @@ in the [configuration](configuration.md) and the [entry types](entry-types.md). 
   origin is known (`day_blocks::aim`), and the conflicts, the blocks and the preview all go by it: the marks never lag a
   frame behind the preview. In the frame of the drop the marks show the target, in the next the stored time.
 - The sweep runs once a frame, on the list with the dragged entry's time swapped
-  (`staffing_marks::conflicts_moved`; a type that needs nobody, or a cancelled booking, changes nothing). The kept result's
+  (`staffing_marks::conflicts_moved`: the entry runs at its target in the list that holds it, bound or watched; a marker
+  type, or a cancelled booking, changes nothing). The kept result's
   key is the list's content, so it is a miss only while the target changes. The grid works the conflicts out itself
   (`Grid::planning`), so during a drag the stored list is not swept as well.
 
 ## Month
 - A chip of an entry with a conflict on that day has a 4-pt stripe on its left edge, inside the chip and cut to its rounded
   corner, as a tape like a block's bars (the stripes are 4 pt wide and 8 pt apart along the chip's height, anchored to
-  its top left corner), and its text starts 4 pt further right, right of the stripe: red if the entry has an overlap span on that day, else amber (a
+  its top left corner), and its text starts 4 pt further right, right of the stripe: red if the entry has an overlap or a nobody free span on that day, else amber (a
   back-to-back mark). Only on days from today on (`shown_on`), and only where that day's part would carry a bar on the Week
   grid (an entry across midnight that conflicts on the first day only has the stripe on that day's chip).
 - The chip's accessible name ends with ", Personalkonflikt" / ", staffing conflict" like a block's
@@ -110,8 +117,11 @@ in the [configuration](configuration.md) and the [entry types](entry-types.md). 
 
 ## Hover text and name
 - Hovering a block part with bars shows one line per partner: the overlaps first, then the entries it starts too close
-  after, then those that start too close after it; each group by the partner's start.
+  after, then those that start too close after it; each group by the partner's start. Between the overlaps and the breaks
+  come the entries that keep everybody busy while a watched entry runs ("nobody free", `no_one_free_partners`).
   - „Überschneidung mit „Titel“ (Studio, 10:00–11:00)“ / `Overlaps "Title" (Studio, 10:00–11:00)`
+  - „Niemand frei: „Titel“ (Studio, 10:00–11:00)“ / `Nobody free: "Title" (Studio, 10:00–11:00)` (key
+    `calendar.staffing_no_one_free`; times as the overlap line gives them)
   - „Keine 30 Minuten Pause nach „Titel“ (Studio, bis 10:00)“ / `No 30-minute break after "Title" (Studio, until 10:00)`
   - „Keine 30 Minuten Pause vor „Titel“ (Studio, ab 12:00)“ / `No 30-minute break before "Title" (Studio, from 12:00)`
 
@@ -126,7 +136,8 @@ in the [configuration](configuration.md) and the [entry types](entry-types.md). 
 ## Entry sheet
 - A second warning box under the studio overlap box (`entry.staffing_title`, "Nicht genug Personen im Dienst (N):" /
   "Not enough people working (N):", N the number of people working). It only warns: Save still works.
-- It shows when the draft's type needs a person, the planning (people working, break) is known, its time (the kept one, else the
+- It shows when the draft's type binds a person or needs somebody free (also a draft without a type or with one not in
+  the list: `Counted::Bound` for a type that binds, else `Counted::Watched`), never for a Marker type, the planning (people working, break) is known, its time (the kept one, else the
   draft's) is valid, its time ends after the start of today (some part of it lies on today or later), the draft is not an
   entry of a cancelled booking, and it has a partner. A time that ends exactly at today's midnight does not reach today.
   The sheet is about the entry as a whole: once any part of its time is today or later it warns for every partner, also
@@ -134,12 +145,13 @@ in the [configuration](configuration.md) and the [entry types](entry-types.md). 
   yesterday-to-today entry, so the sheet agrees with it there).
   The draft stands in for the edited entry (a new one is a fresh id), at the stored time where the sheet keeps it, else
   at its own, with the booking of its link: right after an entry of its own booking it needs no break. The other
-  entries are those that keep someone busy, in all studios, without a cancelled booking's: `busy_of`, the function the
-  calendar counts with too (`staffing_marks::busy_of`).
+  entries are those that keep someone busy or need somebody free, in all studios, without a cancelled booking's:
+  `staffed_of`, the function the calendar counts with too (`staffing_marks::staffed_of`, both lists).
 - One line per partner, each once (the core never has a partner in two of an entry's groups, so the sheet does not
-  deduplicate): the overlaps first, then the short breaks (starts or ends too close, one list), each by
-  start, then id. The kind comes first, so a cut line keeps it: "Überschneidung: 12:00–14:00 Hochzeit Müller, Studio B" /
-  "Keine 30 Min. Pause: …" (EN "Overlap: …", "No 30-min break: …"; the minutes are the planning's break). The time is
+  deduplicate): the overlaps first, then those that keep everybody busy (a watched draft), then the short breaks (starts or ends too
+  close, one list), each by start, then id (`logic::Shares`: `Overlap`, `NoOneFree`, `TooClose`). A draft is either bound or
+  watched, so a box has overlaps or nobody-free lines, not both. The kind comes first, so a cut line keeps it: "Überschneidung: 12:00–14:00 Hochzeit Müller, Studio B" /
+  "Keine 30 Min. Pause: …" "Niemand frei: …" (EN "Overlap: …", "Nobody free: …", "No 30-min break: …"; key `entry.staffing_no_one_free`; the minutes are the planning's break). The time is
   the partner's part of the draft's day; a partner that has none there shows its start's day with the short date in front ("Di 15.12. 00:00–01:00 …"). The text is
   the main text, else "Eintrag" / "Entry". The spoken text is the shown text.
 - Lines per box: three and "+N weitere" / "+N more" on a row of its own for one box, like the overlap box. While both
@@ -165,31 +177,31 @@ in the [configuration](configuration.md) and the [entry types](entry-types.md). 
 - One sweep, O(n log n) over the watched entries, on the UI thread. Measured (release build, aarch64 sandbox, 2 000 entries
   over six weeks in four studios, two of three types flagged, two people): 0.7 ms a frame; 1 000 entries 0.22 ms, 300
   entries 0.03 ms. So the result is kept from frame to frame in egui's memory (`staffing_marks::conflicts`) and worked out
-  again only when the entries that keep someone busy (id, time and booking, in order) or the planning (the number of
-  people or the break) changed; building that list and comparing it costs 16 µs for 2 000 entries. The key is the list's content, not the slices' address: the app
+  again only when the entries that keep someone busy or are watched (id, time and booking, in order, both lists: the key is
+  the whole `Staffed`, so a change in either recomputes) or the planning (the number of
+  people or the break) changed; building that list and comparing it costs 16 µs for 2 000 entries (measured with the bound list only, before ADR 0023 added the watched one). The key is the list's content, not the slices' address: the app
   changes an entry's time in its list in place (`OH3App::show_entry`), and a booking's page builds its list anew each frame.
 
 ## Code
 - `crates/oh3-calendar/src/staffing_marks.rs`: `Staffing` (the conflicts and today, handed to the grid and the month),
   `conflicts`
-  and `conflicts_moved` (the kept result), `of_part`, `marked`, `stripe`, `shown_on`, `part_marks` and `bars` (pure geometry), `clipped` (a bar cut to the rounded
-  block), `tape_stripes`, `Inset`, `Marked::paint`, `hover_text`, `name_conflict`; tests in
+  and `conflicts_moved` (the kept result), `staffed_of`, `of_part`, `marked`, `stripe`, `shown_on`, `part_marks` and `bars` (pure geometry), `clipped` (a bar cut to the rounded
+  block), `tape_stripes`, `Inset`, `Marked::paint`, `name_conflict`; `hover_text` in `staffing_marks/hover.rs`; tests in
   `crates/oh3-calendar/src/staffing_marks/{tests,tape_tests}.rs`.
 - Entry sheet: `oh3-sheets/src/entry_sheet/logic.rs` (`staffing_lines`, `partners`, `staffing_line`),
-  `oh3_calendar::busy_of`, `Form::warnings` in
+  `oh3_calendar::staffed_of`, `Form::warnings` in
   `oh3-sheets/src/entry_sheet.rs`, `Known.planning` (`oh3-sheets/src/lib.rs`); strings `entry.staffing_*`; tests
-  in `entry_sheet/{staffing_tests,warning_tests,layout_tests}.rs`.
+  in `entry_sheet/{staffing_tests,nobody_free_tests,warning_tests,layout_tests}.rs`.
 - `crates/oh3-ui/src/staffing_colors.rs`: `ConflictKind`, `fill`, `stripe`.
 - Wiring: `CalendarData::planning` (from `PageContext::calendar_data`), `oh3_calendar::show`,
   `grid::Grid::planning`,
   `day_blocks::{aim, conflicts, blocks, follow}`, `block::Block::staffing`, `month::MonthGrid::staffing`; `app/calendar_wiring.rs` (`with_breaks`). Strings `calendar.staffing_*`
   in `locales/app.toml`.
-- View tests in `crates/oh3-calendar/src/tests/{staffing,staffing_text,drag_staffing,month_staffing}.rs`, the app's
+- View tests in `crates/oh3-calendar/src/tests/{staffing,nobody_free,staffing_text,drag_staffing,month_staffing}.rs`, the app's
   wiring in `crates/oh3-app/src/calendar_tests/{app,booking_page,entry_sheet}.rs`.
 - Core: `oh3_core::{staffed_entries, conflicts, draft_conflicts, Staffed, Counted, Busy, Conflicts, EntryConflicts,
   PeopleWorking, BreakLength, Planning}` (ADR 0018, 0023; `PeopleWorking`, `BreakLength`, `Planning` in
   `staffing/planning.rs`); the rule's tests of the break in `crates/oh3-core/src/staffing/tests/break_tests.rs`.
 - Nobody free (ADR 0023): `crates/oh3-core/src/staffing/no_one_free.rs` warns the watched entries
-  (`EntryConflicts::no_one_free`, `no_one_free_partners`); tests in `staffing/tests/no_one_free.rs`. The calendar and
-  the entry sheet pass no watched entries yet (`staffing_marks::conflicts_of`, `entry_sheet/logic.rs::staffing_lines`),
-  so the app shows no such warning so far.
+  (`EntryConflicts::no_one_free`, `no_one_free_partners`); tests in `staffing/tests/no_one_free.rs`. The calendar
+  (`staffing_marks::conflicts_of`) and the entry sheet (`entry_sheet/logic.rs::staffing_lines`) pass both lists.

@@ -63,12 +63,18 @@ draft stands in for the entry with its id in either list and joins the list `cou
 
 **Warn only**, as in ADR 0018.
 
-**What this package does not show yet.** The calendar and the entry sheet pass no watched entries, so nothing is
-warned in the app yet: no mark, hover line or name changes. The look (red side bars on a warned block, "Niemand frei"
-lines in the hover text and the entry sheet) follows in a second package, the type sheet's three-way segmented control
-in a third. Until then the type sheet's checkbox "needs a team member" maps to the role: ticked for Binds; ticking sets
+**What the app shows.** The look is decided with Stefan (2026-12-19): a watched entry's warning is drawn **like an
+overlap**: red side bars over its `no_one_free` spans (cut to each part's day, the same text inset), a red month stripe
+and ", Personalkonflikt" at the end of the name, on today and later. The hover text has a line per partner after the
+overlaps and before the break lines, "Niemand frei: „Titel“ (Studio, 10:00–11:00)" (key `calendar.staffing_no_one_free`),
+and the entry sheet's box lines "Niemand frei: 10:00–11:00 Hochzeit Müller, Studio B" (key `entry.staffing_no_one_free`).
+The sheet's box shows for a draft of a type that binds (`Counted::Bound`) or that needs somebody free, has no type or
+an unknown one (`Counted::Watched`), never for a Marker type. The calendar's `staffed_of` replaces `busy_of` and gives
+both lists; the cache key is the whole `Staffed`. A drag runs the dragged entry at its target in the list that holds it.
+Until package 3, the type sheet's checkbox "needs a team member" maps to the role: ticked for Binds; ticking sets
 Binds, unticking NeedsFree; a Marker type saved without touching the box stays a marker. The types list's person icon
-and the screen reader's "bindet eine Person" show for Binds only.
+and the screen reader's "bindet eine Person" show for Binds only. The type sheet's three-way segmented control follows
+in package 3.
 
 Alternatives:
 - Warn only entries that have no customer or booking linked: fragile, a rented studio is often linked to a customer
@@ -80,8 +86,8 @@ Alternatives:
 ## Consequences
 
 - `oh3-core` (role, rule), `oh3-storage` (migration 3, read and write by key), the type sheet and the types list
-  change; the calendar and the entry sheet only follow the new signatures.
+  change; the calendar and the entry sheet pass both lists and show the warning (package 2).
 - An entry of a type the studio never thought about (every type but the binding ones and Blockiert) needs somebody
-  free once package 2 shows it: the studio may see warnings on types that need nobody and should set them to Marker
+  free: the studio sees warnings on types that need nobody and should set them to Marker
   (with the segmented control of package 3).
 - The schema is at version 3; the diagram is regenerated (`docs/diagrams/database-schema.mmd`).

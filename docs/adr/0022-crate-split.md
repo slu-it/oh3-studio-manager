@@ -39,7 +39,7 @@ A spike (2026-12-19, rust-i18n 4.2.4, egui 0.38, resolver 3) measured:
     as `DAY_EDGE`, `CALENDAR_DOT` or `SIDEBAR_WIDTH`, stays in `oh3_ui::style`).
   - `oh3-sheets` (lib): the sheets (the former `dialogs` module of `oh3-app`): `Dialogs`, the state of which modals are
     open and which saves they wait for, `Known`, what the app last confirmed, and the studio, entry type, entry, booking
-    and customer sheets with the delete confirmation. They use the kit and `oh3_calendar::{block, busy_of}`.
+    and customer sheets with the delete confirmation. They use the kit and `oh3_calendar::{block, staffed_of}`.
   - `oh3-app` (bin `oh3-studio-manager`): app, pages, sidebar, unpaid panel, startup, the app icon, and every test
     that starts the whole app. The package and binary names stay, so CI, packaging and the window tests are unchanged.
   - The split went one crate per package: oh3-ui, then oh3-calendar, then oh3-sheets.
