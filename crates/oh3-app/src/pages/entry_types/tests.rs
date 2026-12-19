@@ -102,11 +102,12 @@ fn marking(n: u128, name: &str, pattern: TypePattern) -> EntryType {
 #[case::patterned_and_flagged(flagged(1, "Shooting", TypePattern::Dots), "Shooting, Punkte, bindet eine Person")]
 #[case::patterned_only(kind(1, "Shooting", TypePattern::Dots), "Shooting, Punkte")]
 #[case::neither(kind(1, "Shooting", TypePattern::Plain), "Shooting")]
-#[case::a_marker(marking(1, "Shooting", TypePattern::Plain), "Shooting")]
-fn a_rows_name_ends_with_its_pattern_and_that_it_needs_a_person(#[case] row: EntryType, #[case] name: &str) {
+#[case::a_marker(marking(1, "Shooting", TypePattern::Plain), "Shooting, nur Markierung")]
+#[case::a_patterned_marker(marking(1, "Shooting", TypePattern::Dots), "Shooting, Punkte, nur Markierung")]
+fn a_rows_name_ends_with_its_pattern_and_its_planning_role(#[case] row: EntryType, #[case] name: &str) {
     let (harness, _worker) = tab_with(vec![row]);
 
-    harness.get_by_label(name);
+    assert!(harness.query_by_label(name).is_some(), "no row named {name:?}");
 }
 
 /// The painted texts `needle`: where and in which colour.
@@ -140,6 +141,20 @@ fn only_a_row_that_needs_a_person_paints_the_user_icon() {
     assert_eq!(icons.len(), 1, "{icons:?}");
     let name = harness.get_by_label("Shooting, bindet eine Person").rect();
     assert_eq!(icons[0].0.center().y, name.center().y, "in the flagged row");
+}
+
+#[test]
+fn only_a_marker_row_paints_the_flag_icon() {
+    let (harness, _worker) = tab_with(vec![
+        kind(1, "Ärger", TypePattern::Plain),
+        flagged(2, "Shooting", TypePattern::Plain),
+        marking(3, "Sperre", TypePattern::Plain),
+    ]);
+
+    let icons = painted_texts(&harness, egui_phosphor::regular::FLAG);
+    assert_eq!(icons.len(), 1, "{icons:?}");
+    let name = harness.get_by_label("Sperre, nur Markierung").rect();
+    assert_eq!(icons[0].0.center().y, name.center().y, "in the marker row");
 }
 
 #[rstest]
@@ -251,12 +266,18 @@ fn the_tab_is_in_english() {
     rust_i18n::set_locale("en");
     let (store, worker) = Store::fake();
     let mut harness = test_harness(OH3App::with_store(store));
-    worker.emit(StoreEvent::EntryTypes(vec![kind(2, "Shooting", TypePattern::Stripes)]));
+    worker.emit(StoreEvent::EntryTypes(vec![
+        kind(2, "Shooting", TypePattern::Stripes),
+        marking(4, "Closed", TypePattern::Plain),
+        flagged(5, "Shoot", TypePattern::Plain),
+    ]));
     harness.run();
     click(&mut harness, "Expand Configuration");
     click(&mut harness, "Entry types");
 
     harness.get_by_label("Shooting, Stripes");
+    harness.get_by_label("Closed, marker only");
+    harness.get_by_label("Shoot, needs a team member");
     for label in ["Add entry type", "Edit Shooting", "Delete Shooting", "Move Shooting"] {
         content_button(&harness, label);
     }

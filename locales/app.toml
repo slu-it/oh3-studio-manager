@@ -115,6 +115,7 @@ needs_person = { de = "Bindet eine Person aus dem Team", en = "Needs a team memb
 needs_person_info = { de = "Kalendereinträge dieser Art brauchen die ganze Zeit eine Person aus dem Team und danach eine Pause. Kalender und Eintragsdialog warnen, wenn dafür nicht genug Personen im Dienst sind (Einstellungen › Planung).", en = "Calendar entries of this type need a team member the whole time, then a break. The calendar and the entry sheet warn when there are not enough people working for that (Configuration › Planning)." }
 needs_person_info_name = { de = "Hinweis zur Person aus dem Team", en = "About the team member" }
 needs_person_suffix = { de = "bindet eine Person", en = "needs a team member" }
+marker_suffix = { de = "nur Markierung", en = "marker only" }
 # The sheet's hints while Save is disabled.
 name_hint = { de = "Bitte einen Namen eingeben", en = "Please enter a name" }
 name_too_long = { de = "Der Name darf höchstens %{max} Zeichen lang sein", en = "The name may have at most %{max} characters" }

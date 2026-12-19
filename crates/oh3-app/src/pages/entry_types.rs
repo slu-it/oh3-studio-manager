@@ -2,7 +2,7 @@
 //! confirmed order and an add row last. A pencil edits a type, a trash deletes it, dragging its grip moves it. A row's
 //! name is no button: there is no page of a type to open.
 
-use egui_phosphor::regular::USER;
+use egui_phosphor::regular::{FLAG, USER};
 use oh3_core::{EntryType, EntryTypeId, StaffingRole, TypePattern};
 use rust_i18n::t;
 
@@ -11,11 +11,16 @@ use oh3_ui::type_patterns;
 use oh3_ui::widgets::list_row::RowAction;
 use oh3_ui::widgets::ordered_list::{self, Leading, Row};
 
-/// What a screen reader hears after a type's name: its pattern unless plain, then that it needs a team member.
+/// What a screen reader hears after a type's name: its pattern unless plain, then its planning role when it is not
+/// the default.
 fn accessible_suffix(kind: &EntryType) -> Option<String> {
     let pattern = (kind.pattern != TypePattern::Plain).then(|| type_patterns::name(kind.pattern));
-    let person = (kind.staffing == StaffingRole::Binds).then(|| t!("type.needs_person_suffix").into_owned());
-    let parts: Vec<String> = [pattern, person].into_iter().flatten().collect();
+    let role = match kind.staffing {
+        StaffingRole::Binds => Some(t!("type.needs_person_suffix").into_owned()),
+        StaffingRole::NeedsFree => None,
+        StaffingRole::Marker => Some(t!("type.marker_suffix").into_owned()),
+    };
+    let parts: Vec<String> = [pattern, role].into_iter().flatten().collect();
     (!parts.is_empty()).then(|| parts.join(", "))
 }
 
@@ -33,7 +38,11 @@ pub(crate) fn show(ui: &mut egui::Ui, types: &[EntryType], dialogs: &mut Dialogs
                 label: name,
                 leading: Leading::Pattern(kind.pattern),
                 accessible_suffix: suffix.as_deref(),
-                trailing_icon: (kind.staffing == StaffingRole::Binds).then_some(USER),
+                trailing_icon: match kind.staffing {
+                    StaffingRole::Binds => Some(USER),
+                    StaffingRole::NeedsFree => None,
+                    StaffingRole::Marker => Some(FLAG),
+                },
                 opens: false,
                 edit_label: t!("type.edit_label", name = name).into_owned(),
                 delete_label: t!("type.delete_label", name = name).into_owned(),
