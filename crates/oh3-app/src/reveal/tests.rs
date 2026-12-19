@@ -2,24 +2,25 @@
 
 use std::sync::Mutex;
 
+use rstest::rstest;
+
 use super::*;
 
-#[cfg(target_os = "macos")]
-#[test]
-fn the_command_is_open_with_the_folder_as_one_argument() {
-    let (program, args) = reveal_command(Path::new("/Users/a b/Backups"));
+#[rstest]
+#[case::macos(true, "open")]
+#[case::elsewhere(false, "xdg-open")]
+fn the_command_is_the_systems_opener_with_the_folder_as_one_argument(#[case] macos: bool, #[case] program: &str) {
+    let (got, args) = reveal_command_for(macos, Path::new("/Users/a b/Backups"));
 
-    assert_eq!(program, "open");
+    assert_eq!(got, program);
     assert_eq!(args, [OsString::from("/Users/a b/Backups")]);
 }
 
-#[cfg(not(target_os = "macos"))]
 #[test]
-fn the_command_is_xdg_open_with_the_folder_as_one_argument() {
-    let (program, args) = reveal_command(Path::new("/home/a b/Backups"));
+fn the_command_of_this_system_is_the_one_for_its_kind() {
+    let (program, _) = reveal_command(Path::new("/x"));
 
-    assert_eq!(program, "xdg-open");
-    assert_eq!(args, [OsString::from("/home/a b/Backups")]);
+    assert_eq!(program, if cfg!(target_os = "macos") { "open" } else { "xdg-open" });
 }
 
 #[test]

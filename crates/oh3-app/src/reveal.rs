@@ -19,15 +19,14 @@ pub(crate) const REVEAL_TIMEOUT: Duration = Duration::from_secs(10);
 const POLL: Duration = Duration::from_millis(5);
 
 /// The program and arguments that show `folder` in the file manager of this OS.
-#[cfg(target_os = "macos")]
 pub(crate) fn reveal_command(folder: &Path) -> (&'static str, Vec<OsString>) {
-    ("open", vec![folder.as_os_str().to_owned()])
+    reveal_command_for(cfg!(target_os = "macos"), folder)
 }
 
-/// The program and arguments that show `folder` in the file manager of this OS.
-#[cfg(not(target_os = "macos"))]
-pub(crate) fn reveal_command(folder: &Path) -> (&'static str, Vec<OsString>) {
-    ("xdg-open", vec![folder.as_os_str().to_owned()])
+/// The command for `macos` or for the other systems (Linux): the folder is one argument, never part of a shell string.
+fn reveal_command_for(macos: bool, folder: &Path) -> (&'static str, Vec<OsString>) {
+    let program = if macos { "open" } else { "xdg-open" };
+    (program, vec![folder.as_os_str().to_owned()])
 }
 
 /// How a command ended.

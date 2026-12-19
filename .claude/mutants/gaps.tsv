@@ -1,4 +1,1 @@
 # Known gaps, mutants no test reaches (the reviewer agreed): <file>\t<mutation text>\t<why no test reaches it>
-crates/oh3-app/src/reveal.rs	replace reveal_command -> (&'static str, Vec<OsString>) with ("xyzzy", vec![])	macOS-only `reveal_command`, compiled out on Linux; the test at `reveal/tests.rs:9` kills them on macOS
-crates/oh3-app/src/reveal.rs	replace reveal_command -> (&'static str, Vec<OsString>) with ("", vec![])	macOS-only `reveal_command`, compiled out on Linux; the test at `reveal/tests.rs:9` kills them on macOS
-crates/oh3-app/src/reveal.rs	replace reveal_command -> (&'static str, Vec<OsString>) with ("", vec![Default::default()])	macOS-only `reveal_command`, compiled out on Linux; the test at `reveal/tests.rs:9` kills them on macOS
