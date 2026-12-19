@@ -42,6 +42,7 @@ Grep this file for your task's words; open only matching docs. Row format:
 | [0021 APCA marks](adr/0021-apca-marks.md) | Block text, swatch check, tape stripes: black or white by APCA Lc, not WCAG 2; white on blue, red, purple, pink | apca, lc, contrast, mark, contrast_mark, wcag, text colour, readability, stripes | ADR 0012, ADR 0015, ADR 0018, calendar, studios, staffing-conflicts |
 | [0022 Crate split](adr/0022-crate-split.md) | oh3-ui → oh3-calendar → oh3-sheets → oh3-app; pub only across crates; test-support feature; i18n! + build.rs per crate | crate split, oh3-ui, oh3-calendar, oh3-sheets, layering, test-support, feature, pub, visibility, i18n, workspace, test inventory | ADR 0002, ADR 0005, architecture |
 | [0023 Planning role, nobody free](adr/0023-planning-role-and-nobody-free.md) | Entry type role Binds/NeedsFree/Marker (migration 3); a watched entry is warned where everybody working is bound | planning role, staffing role, marker, blockiert, needs free, niemand frei, nobody free, watched, migration 3, needs person | ADR 0018, ADR 0019, entry-types, staffing-conflicts, data-storage |
+| [0024 Backups](adr/0024-backups.md) | VACUUM INTO on an own thread, staged copy + rename to new names only, retention per kind, timer, restore in place | backup, datensicherung, vacuum into, retention, icloud, cloud, restore, wiederherstellen, rfd, interval, exit, pre-update | ADR 0003, ADR 0008, ADR 0010, safety, data-storage |
 
 ## Features
 
