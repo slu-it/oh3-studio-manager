@@ -8,7 +8,8 @@
 # ($FAKE/callN/args), the files that were in <--output>/mutants.out when it started ($FAKE/callN/in/) and the run's
 # phase, then writes $FAKE/mN.{caught,missed,unviable,timeout} into <--output>/mutants.out as cargo-mutants does (an
 # existing mutants.out moves to mutants.out.old; with --iterate previously_caught.txt = the earlier caught lists) and
-# exits with $FAKE/mN.status. A fake `date` makes `date +%s` the fake clock. Line forms are cargo-mutants' own.
+# exits with $FAKE/mN.status. A fake `date` makes `date +%s` the fake clock, a fake `pgrep` shows only the cargo-mutants
+# stand-ins listed in $FAKE/cargo-mutants.pids, never a real run. Line forms are cargo-mutants' own.
 # shellcheck disable=SC2016,SC2119,SC2317  # helpers are called indirectly
 set -u
 # shellcheck source=lib.sh
@@ -25,6 +26,15 @@ fake_bin date <<'F'
 #!/usr/bin/env bash
 if [ "${1:-}" = "+%s" ]; then cat "$FAKE/clock"; exit 0; fi
 exec /usr/bin/date "$@"
+F
+# The production script counts live runs by `pgrep -x cargo-mutants`, which also finds a real run of the machine (a
+# spiker, another agent): only the pids in $FAKE/cargo-mutants.pids (stand-ins the case starts) are visible here.
+# Any other pgrep call is refused: the script makes no other.
+fake_bin pgrep <<'F'
+#!/usr/bin/env bash
+if [ "$*" != "-x cargo-mutants" ]; then echo "fake pgrep: unexpected arguments: $*" >&2; exit 2; fi
+[ -s "$FAKE/cargo-mutants.pids" ] || exit 1
+cat "$FAKE/cargo-mutants.pids"
 F
 fake_bin cargo <<'F'
 #!/usr/bin/env bash
@@ -432,6 +442,19 @@ export OH3_MAX_MUTATION_RUNS=99
 echo 2999999 >"$runs/20000101-000000/runner.pid"
 export OH3_MAX_MUTATION_RUNS=1
 expect_exit "one run at a time: a dead run's pid does not count" 0 mc
+export OH3_MAX_MUTATION_RUNS=99
+# a cargo-mutants process (a stand-in with the --output argument of a real run) counts, whoever started it
+# Its output goes nowhere and its sleep child is killed with it: a child holding our stdout would keep run.sh waiting.
+(exec -a cargo-mutants bash -c 'sleep 60; :' _ --output /elsewhere/20000101-111111) </dev/null >/dev/null 2>&1 &
+foreign=$!
+on_exit "pkill -P $foreign 2>/dev/null; kill $foreign 2>/dev/null"
+timeout 10 bash -c 'until tr "\0" "\n" <"/proc/$1/cmdline" | grep -qx -- --output; do sleep 0.05; done' _ "$foreign"
+echo "$foreign" >"$FAKE/cargo-mutants.pids"
+echo 2999999 >"$runs/20000101-000000/runner.pid"
+export OH3_MAX_MUTATION_RUNS=1
+expect_exit "one run at a time: a cargo-mutants process counts" 4 mc
+expect_out_has "one run at a time: names the process's run" "20000101-111111"
+: >"$FAKE/cargo-mutants.pids"
 export OH3_MAX_MUTATION_RUNS=99
 echo 0 >"$runs/20000101-000000/exit"
 echo "$sleeper" >"$runs/20000101-000000/runner.pid"
