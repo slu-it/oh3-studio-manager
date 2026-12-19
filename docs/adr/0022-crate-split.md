@@ -45,9 +45,11 @@ A spike (2026-12-19, rust-i18n 4.2.4, egui 0.38, resolver 3) measured:
   - The split went one crate per package: oh3-ui, then oh3-calendar, then oh3-sheets.
 - **Visibility.** An item another crate uses is `pub`, and so is every module on its path (`pub mod` in `lib.rs`);
   everything else stays `pub(crate)` or private, fields too unless a caller or a test of another crate needs them.
-  No re-export shims: the crates above name the item's real path (`oh3_ui::widgets::table::Table`). The workspace
-  lints `unreachable_pub` and `missing_debug_implementations` stay on without allows. A production doc comment links
-  only to public items (`cargo doc` with `-D warnings` fails on a private link); a private one is named in plain code.
+  No re-export shims that keep an old path alive: the crates above name the item's real path
+  (`oh3_ui::widgets::table::Table`). A crate may offer its API at its root through `pub use` (`oh3_core`,
+  `oh3_storage`, `oh3_calendar::State`). The workspace lints `unreachable_pub` and `missing_debug_implementations`
+  stay on without allows. A production doc comment links only to public items (`cargo doc` with `-D warnings` fails on
+  a private link); a private one is named in plain code.
 - **The `test-support` feature.** Each lower crate has `[features] test-support = […]`. Under
   `#[cfg(any(test, feature = "test-support"))]` it makes the test hooks `pub` and builds its `test_support` module;
   the optional dependencies only those need are switched on by it (`oh3-ui`: `dep:egui_kittest`, `dep:uuid`). A
@@ -67,7 +69,7 @@ A spike (2026-12-19, rust-i18n 4.2.4, egui 0.38, resolver 3) measured:
 
   ```toml
   [features]
-  test-support = ["oh3-ui/test-support", "dep:egui_kittest"]
+  test-support = ["oh3-ui/test-support", "dep:egui_kittest", "dep:uuid"]
 
   [dependencies]
   oh3-ui.workspace = true
@@ -81,9 +83,12 @@ A spike (2026-12-19, rust-i18n 4.2.4, egui 0.38, resolver 3) measured:
   A crate whose hooks use only its own code, such as `oh3-sheets`, has `test-support = []` and chains nothing.
 
   Releases are never built with `--all-targets`, which would turn it on. Check:
-  `cargo tree -p oh3-app -e features,normal | grep test-support` finds nothing.
+  `cargo tree -p oh3-app -e features,normal | grep test-support` finds nothing. `full-build.sh` runs it as the step
+  "release features".
   - clippy counts only `#[cfg(test)]` as test code (`clippy.toml` allows `unwrap`/`expect` there), not
-    `cfg(any(test, …))`. So a `test_support` module starts with
+    `cfg(any(test, …))`. cargo-mutants does not skip `cfg(any(test, …))` either, so a new hook needs an entry in
+    `.cargo/mutants.toml` (`exclude_re`, or `exclude_globs` for a `test_support.rs`). So a `test_support` module starts
+    with
     `#![allow(clippy::unwrap_used, clippy::expect_used, clippy::missing_panics_doc)]` and its reason, and a hook that
     unwraps (`FakeWorker::emit`) carries the same allow on the item.
   - A helper that needs the app (`OH3App`) stays in `oh3-app`'s own `test_support`; it imports the kit's helpers from
@@ -117,8 +122,8 @@ A spike (2026-12-19, rust-i18n 4.2.4, egui 0.38, resolver 3) measured:
 - The kit's public surface is wide (about 120 paths used by the crates above, plus the test hooks), because the
   crates above use the widgets' fields directly.
 - `Directory`'s setters (`set_customers`, `set_bookings`, `set_booking`, `set_status`, `set_paid`) and the
-  `replace_*` hooks are `pub` now, so the compiler no longer ensures that only `app/store_events` writes the directory.
-  Kept for the move; narrowing it is a follow-up.
+  `replace_*` hooks are `pub` now, so the compiler no longer ensures that only `app/store_events` and
+  `app/booking_changes` write the directory. Kept for the move; narrowing it is a follow-up.
 - Some constants of `oh3_ui::style` serve one higher crate only. They live in that crate's own `style.rs`:
   oh3-calendar's (with `selection_fill` and `off_hours_fill`) and oh3-app's (`UNPAID_*`, `CARD_PADDING`,
   `SUB_ROW_HEIGHT`, `CONTENT_MARGIN`, `MIN_DAY_VIEW`). `SIDEBAR_WIDTH` stays in `oh3_ui::style`: the calendar's tests

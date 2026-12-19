@@ -9,7 +9,8 @@ paths:
 
 # UI (egui)
 
-- View tests follow the pattern in `crates/oh3-app/src/app.rs` (`Harness::new_ui_state` on `show(ui)`).
+- View tests follow the pattern in `crates/oh3-ui/src/widgets/search_field/tests.rs` (`build_ui_state` wrapping
+  `show(ui, …)`).
 - Every user-visible string comes from `locales/app.toml` via `t!("key")` with `de` and `en`.
 - No blocking I/O or heavy work in `ui()`: worker thread + channel + `ctx.request_repaint()`.
 - Prefer `ui.visuals()` colours; a hard-coded colour needs a dark and a light value. Colours and layout are verified

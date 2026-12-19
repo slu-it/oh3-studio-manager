@@ -12,9 +12,10 @@ overlay has 20 GB (19 GB free at the start); the host disk has far more.
 ## Decision
 
 - One Cargo workspace (`resolver = "3"`, edition 2024) with crates under `crates/`: `oh3-core` (toolkit-free model),
-  `oh3-storage` (data dir, SQLite), `oh3-app` (binary `oh3-studio-manager`, egui). Direction and reasons per
-  dependency in `docs/architecture.md`. More crates are added per capability as features arrive. (Amended by ADR 0022:
-  the UI kit moved out into `oh3-ui`; the calendar and the sheets follow as `oh3-calendar` and `oh3-sheets`.)
+  `oh3-storage` (data dir, SQLite), `oh3-ui` (the UI kit), `oh3-calendar`, `oh3-sheets` and `oh3-app` (binary
+  `oh3-studio-manager`, egui). Direction and reasons per dependency in `docs/architecture.md`. More crates are added
+  per capability as features arrive. (Amended by ADR 0022: the UI kit, the calendar and the sheets moved out of
+  `oh3-app` into `oh3-ui`, `oh3-calendar` and `oh3-sheets`.)
 - Versions only in `[workspace.dependencies]`; lints in `[workspace.lints]` (clippy pedantic as warnings,
   `unwrap_used`/`expect_used` warned, `unsafe_code` forbidden); CI and scripts deny warnings.
 - `rust-toolchain.toml` pins the toolchain (1.100.1) so the sandbox, the Mac and CI compile with the same compiler.

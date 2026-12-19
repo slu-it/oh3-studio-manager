@@ -176,6 +176,5 @@ Where the entries ask for more team members than are working, the calendar marks
   `day_blocks::{aim, conflicts, blocks, follow}`, `block::Block::staffing`, `month::MonthGrid::staffing`; `app/calendar_wiring.rs` (`with_breaks`). Strings `calendar.staffing_*`
   in `locales/app.toml`.
 - View tests in `crates/oh3-calendar/src/tests/{staffing,staffing_text,drag_staffing,month_staffing}.rs`, the app's
-  wiring in
-  `crates/oh3-app/src/calendar_tests/{app,booking_page,entry_sheet}.rs`.
+  wiring in `crates/oh3-app/src/calendar_tests/{app,booking_page,entry_sheet}.rs`.
 - Core: `oh3_core::{busy_entries, conflicts, draft_conflicts, Busy, Conflicts, EntryConflicts, PeopleWorking, BREAK}` (ADR 0018).

@@ -8,7 +8,7 @@ Grep this file for your task's words; open only matching docs. Row format:
 | Doc | Summary | Keywords | Related |
 |---|---|---|---|
 | [Architecture](architecture.md) | Crates, dependency direction, public surface, external dependencies with reasons | crates, workspace, dependencies, layering, pub | ADR 0002 |
-| [Testing](testing.md) | Test kinds, subsets, script tests, red first, mutation runs, choosing the level, fakes, portability, real app | tests, nextest, kittest, ui tests, red first, prove-red, check-red, mutation runs, seed, test-inventory, app-drive, merge-package | ADR 0006 |
+| [Testing](testing.md) | Test kinds, subsets, script tests, red first, mutation runs, choosing the level, fakes, portability, real app | tests, nextest, kittest, ui tests, red first, prove-red, check-red, mutation runs, mutants.toml, test-inventory, app-drive, merge-package | ADR 0006 |
 | [Safety](safety.md) | Rules protecting the studio's data: files, DB, destructive actions, commands, network, secrets | data loss, database, schema, network, secrets, delete | ADR 0003 |
 | [UI conventions](ui-conventions.md) | Strings, i18n keys, theme colours, touch sizes, icons, popups, tables, long-running work, stacked sheets, stored state | ui, i18n, strings, theme, dark, threads, touch, icons, table, sheet, focus, popup | ADR 0005, ADR 0009 |
 | [Process lessons](process-lessons.md) | Incidents behind the agent-workflow rules, for humans | process, incidents, lessons, hooks, rules | ADR 0001 |
@@ -20,7 +20,7 @@ Grep this file for your task's words; open only matching docs. Row format:
 |---|---|---|---|
 | [Template](adr/template.md) | Template for new ADRs | adr, template | |
 | [0001 Agent workflow](adr/0001-agent-workflow.md) | Orchestrator plus Sonnet/Opus roles, docs index as memory, red before green, scripts over prose | agents, roles, review, workflow, mutation, docs | process-lessons |
-| [0002 Workspace layout](adr/0002-workspace-layout.md) | Crate split core/storage/app, toolchain pin, nextest, sandbox CARGO_TARGET_DIR | workspace, crates, toolchain, nextest, target dir, lints | architecture |
+| [0002 Workspace layout](adr/0002-workspace-layout.md) | Crate layout core/storage/ui/calendar/sheets/app, toolchain pin, nextest, sandbox CARGO_TARGET_DIR | workspace, crates, toolchain, nextest, target dir, lints | architecture |
 | [0003 Storage](adr/0003-storage-sqlite.md) | SQLite file in OS data dir, bundle-id folder, own user_version migrations, refuse newer schema | sqlite, rusqlite, data dir, migrations, schema, user_version, bundle id, OH3_DATA_DIR, local-dev | data-storage, ADR 0019 |
 | [0004 egui with wgpu](adr/0004-egui-wgpu.md) | egui/eframe 0.38, wgpu renderer; measured under Xvfb with lavapipe; WAYLAND_DISPLAY workaround | egui, eframe, wgpu, renderer, xvfb, wayland, lavapipe, theme | main-window |
 | [0005 i18n](adr/0005-i18n-rust-i18n.md) | rust-i18n v2 TOML file with de+en per key, language from OS locale, completeness test | i18n, rust-i18n, german, english, locale, translation, strings, build.rs, rebuild | ui-conventions |

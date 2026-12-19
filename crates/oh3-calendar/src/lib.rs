@@ -1,6 +1,7 @@
-//! The calendar of the Overview (all studios) and of a studio's page: toolbar, day and week grid, entry blocks.
-//! Reports what the user asked for (`CalendarAction`: New entry, a click on an empty slot, a block or a chip, a range
-//! dragged, an entry moved or resized); the app opens the entry sheet, or stores the entry's new time.
+//! The calendar of the Overview (all studios) and of a studio's page: toolbar, the day, week and month views, entry
+//! blocks. Reports what the user asked for (`CalendarAction`: New entry, a click on an empty slot, a block or a chip,
+//! a range dragged, an entry moved or resized); the app opens the entry sheet, or stores the entry's new time
+//! (ADR 0022).
 
 pub mod block;
 mod booking_day;
@@ -15,6 +16,8 @@ mod state;
 mod style;
 mod toolbar;
 mod zoom;
+
+rust_i18n::i18n!("../../locales", fallback = "de");
 
 use std::collections::HashSet;
 use std::rc::Rc;
@@ -322,5 +325,3 @@ pub fn until_next_minute(now: Timestamp) -> Duration {
 pub mod test_support;
 #[cfg(test)]
 mod tests;
-
-rust_i18n::i18n!("../../locales", fallback = "de");

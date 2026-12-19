@@ -1,5 +1,5 @@
 //! The modal sheets that add or edit a studio, an entry type, an entry, a booking or a customer, and the dialog that
-//! confirms deleting one (ADR 0009, ADR 0013, ADR 0014).
+//! confirms deleting one (ADR 0009, ADR 0013, ADR 0014, ADR 0022).
 
 mod booking_sheet;
 mod buttons;

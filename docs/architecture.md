@@ -17,8 +17,9 @@ its tests. When storage needs model types, `oh3-storage` may depend on `oh3-core
 crates do not depend on each other; the app crate wires them. A piece two crates need goes into a small shared crate.
 
 Public surface: `pub` only for what another crate uses, with every module on its path `pub mod`; everything else
-`pub(crate)` or private; no re-export shims. Test hooks are `pub` only under `cfg(any(test, feature = "test-support"))`,
-and a crate above turns `test-support` on only in its `[dev-dependencies]` (ADR 0022).
+`pub(crate)` or private; no re-export shims that keep an old path alive (a crate may offer its API at its root through
+`pub use`). Test hooks are `pub` only under `cfg(any(test, feature = "test-support"))`, and a crate above turns
+`test-support` on only in its `[dev-dependencies]` (ADR 0022).
 
 Strings: one `locales/app.toml` at the workspace root; every crate that uses `t!` has `i18n!` at its root and a
 `build.rs` that watches `../../locales` (ADR 0005, ADR 0022).

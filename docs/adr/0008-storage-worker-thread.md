@@ -147,8 +147,8 @@ so sending every list after every command, as the first amendment did, would rea
   added or edited, so that a sheet opened from another can be answered with the new record. `Saved` can arrive a frame
   before the list with that record, and the list is missing if its read fails: whoever selects the id must cope with a
   lookup that finds nothing yet.
-- The waiting for a save is shared (`oh3-sheets/src/saving.rs`: `SaveState` with the lock, the delay, the failure, the
-  focus and the status lines; a sheet implements `WaitingSheet`). Sheets can be stacked, each with at most one pending
+- The waiting for a save is shared (`crates/oh3-sheets/src/saving.rs`: `SaveState` with the lock, the delay, the
+  failure, the focus and the status lines; a sheet implements `WaitingSheet`). Sheets can be stacked, each with at most one pending
   save; `Dialogs::saved` hands an answer to the sheet that waits for that id, `Dialogs::pending_saves` names all of
   them, and a gone worker fails every one in the same frame.
 - Any other change that cannot be queued because the worker has ended shows in the banner: `OH3App::send` is the one place,

@@ -117,7 +117,7 @@ new_case "verify: FAILED (tests)" 1 '        FAIL [   0.004s] (1/2) oh3-app::bin
         FAIL [   0.004s] (1/2) oh3-app::bin/oh3-studio-manager studio_colors::tests::name::case_4_teal_dark
   stderr ───
 
-    thread '"'"'studio_colors::tests::name::case_4_teal_dark'"'"' (7) panicked at crates/oh3-app/src/studio_colors.rs:9:5:
+    thread '"'"'studio_colors::tests::name::case_4_teal_dark'"'"' (7) panicked at crates/oh3-ui/src/studio_colors.rs:9:5:
     assertion failed: dark
 
         FAIL [   0.010s] (2/2) oh3-app::window_smoke opens
