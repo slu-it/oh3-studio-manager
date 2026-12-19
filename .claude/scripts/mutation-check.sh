@@ -120,6 +120,16 @@ summarize() {
     echo "mutation-check: INCOMPLETE (no results; log: $run/log)"
     exit 2
   fi
+  # Pass 1's lists, replaced by pass 2's for what pass 2 retested: caught = both passes', missed and timeout = pass 2's
+  # when it ran, unviable = pass 1's.
+  local o2="$run/pass2/mutants.out" fin="$run/final" passes=1 src="$out"
+  mkdir -p "$fin"
+  if [ -d "$o2" ]; then passes=2; src="$o2"; fi
+  cat "$out/caught.txt" "$o2/caught.txt" 2>/dev/null | sort -u >"$fin/caught.txt"
+  cat "$src/missed.txt" >"$fin/missed.txt" 2>/dev/null
+  cat "$src/timeout.txt" >"$fin/timeout.txt" 2>/dev/null
+  cat "$out/unviable.txt" >"$fin/unviable.txt" 2>/dev/null
+  out="$fin"
   local caught missed timeout unviable
   caught=$(grep -c . "$out/caught.txt" 2>/dev/null || true)
   timeout=$(grep -c . "$out/timeout.txt" 2>/dev/null || true)
@@ -142,11 +152,12 @@ summarize() {
   echo "run=$run"
   echo "caught=${caught:-0} missed=${missed:-0} timeout=${timeout:-0} unviable=${unviable:-0}" \
     "accepted=${#accepted_hits[@]} gaps=${#gap_hits[@]}"
+  echo "passes=$passes"
   [ -f "$run/seconds" ] && echo "minutes=$(( ($(cat "$run/seconds") + 30) / 60 ))"
   [ -f "$run/precheck" ] && cat "$run/precheck"
   [ -f "$run/linker" ] && echo "linker=$(cat "$run/linker")"
-  if grep -q 'failed in an unmutated tree' "$run/log"; then
-    grep -A5 'failed in an unmutated tree' "$run/log" | head -20
+  if grep -q 'failed in an unmutated tree' "$run/log" "$run/log2" 2>/dev/null; then
+    grep -h -A5 'failed in an unmutated tree' "$run/log" "$run/log2" 2>/dev/null | head -20
     echo "mutation-check: INCOMPLETE (the unmutated tree fails its tests)"
     exit 2
   fi
@@ -327,21 +338,56 @@ precheck() {
   fi
 }
 
+# Succeeds when a mutant pass 1 left uncaught sits in a crate other workspace crates depend on: only then do their
+# tests matter for it (pass 2).
+needs_pass2() {
+  local meta line file pkg
+  meta="$(cargo metadata --format-version 1 --no-deps --manifest-path "$ROOT/Cargo.toml")" || return 1
+  while IFS= read -r line; do
+    [ -n "$line" ] || continue
+    file="${line%%:*}"
+    pkg="$(printf '%s' "$meta" | jq -r --arg f "$ROOT/$file" '.packages[]
+      | (.manifest_path | sub("Cargo.toml$"; "")) as $dir | select($f | startswith($dir)) | .name' | head -1)"
+    [ -n "$pkg" ] || continue
+    [ "$(with_dependents "$pkg" | grep -c .)" -gt 1 ] && return 0
+  done < <(cat "$run/mutants.out/missed.txt" "$run/mutants.out/timeout.txt" 2>/dev/null)
+  return 1
+}
+
+# One cargo-mutants pass: <name> <output dir> <log> <--test-workspace value>; prints its exit status.
+mutants_pass() {
+  echo "$1" >"$run/phase"
+  env -u CARGO_TARGET_DIR "${ui_env[@]}" "${link_env[@]}" CARGO_PROFILE_DEV_DEBUG=0 TMPDIR="$copies" \
+    cargo mutants --test-workspace="$4" --baseline skip --timeout "$timeout" --output "$2" "${args[@]}" "${pass_extra[@]}" \
+    >"$3" 2>&1
+}
+
 runner() {
-  local start status timeout
+  local start status timeout pass_extra=()
   start=$(date +%s)
   mkdir -p "$copies"
+  echo precheck >"$run/phase"
   if precheck; then
     timeout=$(( precheck_seconds * 3 ))
     [ "$timeout" -ge 60 ] || timeout=60
     echo "precheck=${precheck_seconds}s timeout=${timeout}s" >"$run/precheck"
-    env -u CARGO_TARGET_DIR "${ui_env[@]}" "${link_env[@]}" CARGO_PROFILE_DEV_DEBUG=0 \
-      TMPDIR="$copies" cargo mutants --test-workspace=true --baseline skip --timeout "$timeout" --output "$run" \
-      "${args[@]}" >"$run/log" 2>&1
+    mutants_pass "pass 1" "$run" "$run/log" false
     status=$?
+    if { [ "$status" -eq 0 ] || [ "$status" -eq 2 ] || [ "$status" -eq 3 ]; } && needs_pass2; then
+      # Pass 2 starts from pass 1's results, so --iterate retests only the mutants no test killed.
+      mkdir -p "$run/pass2/mutants.out"
+      for k in caught previously_caught; do
+        [ -f "$run/mutants.out/$k.txt" ] && cp "$run/mutants.out/$k.txt" "$run/pass2/mutants.out/$k.txt"
+      done
+      [ -f "$run/mutants.out/unviable.txt" ] && cp "$run/mutants.out/unviable.txt" "$run/pass2/mutants.out/unviable.txt"
+      pass_extra=(--iterate)
+      mutants_pass "pass 2" "$run/pass2" "$run/log2" true
+      status=$?
+    fi
   else
     status=2
   fi
+  echo done >"$run/phase"
   echo $(( $(date +%s) - start )) > "$run/seconds"
   echo "$status" > "$run/exit.tmp" && mv "$run/exit.tmp" "$run/exit"
 }

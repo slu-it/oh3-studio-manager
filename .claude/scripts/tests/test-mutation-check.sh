@@ -73,6 +73,15 @@ FAIL_LOG='        FAIL [   0.053s] (1/2) oh3-core booking::tests::overlaps
      Summary [   0.100s] 2 tests run: 1 passed, 1 failed, 0 skipped'
 CORE=crates/oh3-core/src/a.rs
 APP=crates/oh3-app/src/b.rs
+# Mutant lines as cargo-mutants writes them (path:line:col: text).
+core_x="$CORE:5:9: replace f -> bool with true"
+core_y="$CORE:6:9: replace g -> bool with false"
+core_z="$CORE:7:9: replace h -> u8 with 0"
+app_x="$APP:5:9: replace w -> bool with true"
+caught_a="$CORE:1:9: replace a -> bool with true"
+caught_b="$CORE:2:9: replace b -> bool with true"
+unviable_u="$CORE:3:9: replace c -> Foo with Default::default()"
+
 # new_case: a fresh fixture repo ($repo) with two crates (one uncommitted change each) and fake state: a pre-check that
 # passes in 10 fake seconds, every cargo-mutants call catching nothing and exiting 0.
 new_case() {
@@ -175,5 +184,128 @@ printf 'ERROR cargo test failed in an unmutated tree, so no mutants were tested\
 echo 4 >"$FAKE/m1.status"
 expect_exit "tree changed during the run: exit 2" 2 mc
 expect_last "tree changed during the run: last line" "mutation-check: INCOMPLETE (the unmutated tree fails its tests)"
+
+# --- pass 1
+new_case
+expect_exit "pass 1: exit 0" 0 mc
+call_has "pass 1: tested by its own crate's tests" 1 "--test-workspace=false"
+call_has "pass 1: nextest" 1 "--test-tool nextest"
+run="$(run_of_out)"
+call_has "pass 1: output is the run folder" 1 "--output $run "
+expect_out_has "one pass: digest says so" "passes=1"
+
+# --- pass 2
+new_case
+canned 1 caught "$caught_a" "$caught_b"
+canned 1 missed "$core_x" "$core_y" "$app_x"
+canned 1 unviable "$unviable_u"
+echo 2 >"$FAKE/m1.status"
+canned 2 caught "$core_x"
+canned 2 missed "$core_y" "$app_x"
+echo 2 >"$FAKE/m2.status"
+expect_exit "pass 2: survivors exit 1" 1 mc
+expect_ncalls "pass 2: runs after a miss in oh3-core" 2
+call_has "pass 2: every test of the workspace" 2 "--test-workspace=true"
+call_has "pass 2: only what is left" 2 "--iterate"
+call_has "pass 2: baseline skipped" 2 "--baseline skip"
+call_has "pass 2: same timeout" 2 "--timeout 60 "
+run="$(run_of_out)"
+call_has "pass 2: own output folder" 2 "--output $run/pass2 "
+call_lacks "pass 1: not iterating" 1 "--iterate"
+in_has "pass 2 starts with pass 1's caught" 2 caught.txt "$caught_a"
+in_has "pass 2 starts with pass 1's caught, all of them" 2 caught.txt "$caught_b"
+in_has "pass 2 starts with pass 1's unviable" 2 unviable.txt "$unviable_u"
+in_lacks "pass 2 does not start with pass 1's missed as caught" 2 caught.txt "$core_x"
+expect_out_has "two passes: digest says so" "passes=2"
+expect_out_has "merged digest: caught of both passes, missed of pass 2, unviable of pass 1" \
+  "caught=3 missed=2 timeout=0 unviable=1 accepted=0 gaps=0"
+expect_out_has "merged digest: lists pass 2's survivor" "$core_y"
+expect_out_has "merged digest: lists pass 2's survivor in oh3-app" "$app_x"
+expect_out_lacks "merged digest: pass 1's miss that pass 2 caught is no survivor" "$core_x"
+expect_out_lacks "merged digest: pass 1's caught are no survivors" "$caught_a"
+
+new_case
+canned 1 timeout "$core_z"
+echo 3 >"$FAKE/m1.status"
+expect_exit "pass 2: a timeout in oh3-core, caught by pass 2, exits 0" 0 mc
+expect_ncalls "pass 2: runs after a timeout in oh3-core" 2
+
+new_case
+canned 1 missed "$core_x"
+echo 2 >"$FAKE/m1.status"
+echo 100 >"$FAKE/m2.status"
+expect_exit "pass 2 broken: exit 2" 2 mc
+expect_last "pass 2 broken: last line" "mutation-check: INCOMPLETE (cargo-mutants exited 100)"
+
+new_case
+canned 1 missed "$app_x"
+echo 2 >"$FAKE/m1.status"
+expect_exit "pass 2 skipped: a miss only in oh3-app exits 1" 1 mc
+expect_ncalls "pass 2 skipped: a miss only in oh3-app" 1
+expect_out_has "pass 2 skipped: its digest says one pass" "passes=1"
+expect_out_has "pass 2 skipped: the miss is a survivor" "$app_x"
+
+new_case
+canned 1 caught "$caught_a"
+expect_exit "pass 2 skipped: nothing missed exits 0" 0 mc
+expect_ncalls "pass 2 skipped: nothing missed" 1
+
+new_case
+canned 1 missed "$core_x"
+echo 1 >"$FAKE/m1.status"
+expect_exit "pass 1 broken: exit 2" 2 mc
+expect_ncalls "pass 1 broken: no pass 2" 1
+expect_last "pass 1 broken: last line" "mutation-check: INCOMPLETE (cargo-mutants exited 1)"
+
+# --- accepted and known gaps apply to the merged lists
+new_case
+canned 1 missed "$core_x" "$core_y" "$core_z"
+echo 2 >"$FAKE/m1.status"
+canned 2 caught "$core_x"
+canned 2 missed "$core_y" "$core_z"
+echo 2 >"$FAKE/m2.status"
+printf '%s\t%s\t%s\n' "$CORE" "replace g -> bool with false" "g is never false here" >"$repo/.claude/mutants/accepted.tsv"
+printf '%s\t%s\t%s\n' "$CORE" "replace h -> u8 with 0" "no test reaches h" >"$repo/.claude/mutants/gaps.tsv"
+expect_exit "accepted and gaps: nothing else survives" 0 mc
+expect_out_has "accepted and gaps: counted on pass 2's list" "caught=1 missed=2 timeout=0 unviable=0 accepted=1 gaps=1"
+expect_out_has "accepted and gaps: the gap is listed" "--- known gaps (gaps.tsv) ---"
+expect_last "accepted and gaps: OK line" "mutation-check: OK (1 caught, 0 unviable, 1 accepted, 1 known gaps)"
+
+new_case
+canned 1 missed "$core_x" "$core_y"
+echo 2 >"$FAKE/m1.status"
+canned 2 caught "$core_x"
+canned 2 missed "$core_y"
+echo 2 >"$FAKE/m2.status"
+printf '%s\t%s\t%s\n' "$CORE" "replace f -> bool with true" "old entry" >"$repo/.claude/mutants/accepted.tsv"
+expect_exit "stale entry: the other survivor still fails" 1 mc
+expect_out_has "stale entry: an entry pass 2 caught is reported" "--- caught now, so remove their accepted.tsv/gaps.tsv entries ---"
+expect_out_has "stale entry: names the mutant" "$core_x"
+
+# --- the window tests
+new_case
+expect_exit "ui: exit 0" 0 mc --ui --display 94
+nextest_has "ui: the pre-check also runs the ignored window tests" "--run-ignored all"
+nextest_has "ui: the pre-check runs on the run's display" "DISPLAY=:94"
+call_has "ui: pass 1 runs the window tests" 1 "--cargo-test-arg=--run-ignored=all"
+
+new_case
+canned 1 missed "$core_x"
+echo 2 >"$FAKE/m1.status"
+mc --ui --display 94 >"$WORK/out" 2>&1
+call_has "ui: pass 2 runs the window tests" 2 "--cargo-test-arg=--run-ignored=all"
+
+new_case
+expect_exit "no ui: exit 0" 0 mc
+if grep -qF -- "--run-ignored" "$FAKE/nextest.calls" "$FAKE"/call*/args; then fail "no ui: no window tests anywhere" "a call has --run-ignored"; else pass "no ui: no window tests anywhere"; fi
+
+# --- the runner's phases
+new_case
+canned 1 missed "$core_x"
+echo 2 >"$FAKE/m1.status"
+mc >"$WORK/out" 2>&1
+nextest_has "phase: the pre-check is the precheck phase" "phase=precheck"
+if [ "$(cat "$FAKE/call1/phase")" = "pass 1" ]; then pass "phase: pass 1"; else fail "phase: pass 1" "phase was '$(cat "$FAKE/call1/phase")'"; fi
+if [ "$(cat "$FAKE/call2/phase")" = "pass 2" ]; then pass "phase: pass 2"; else fail "phase: pass 2" "phase was '$(cat "$FAKE/call2/phase")'"; fi
 
 finish
