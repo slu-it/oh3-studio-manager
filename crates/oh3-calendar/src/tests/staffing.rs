@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::style::BEHIND_OPACITY;
-use oh3_core::{BookingId, EntryLink, PeopleWorking};
+use oh3_core::{BookingId, BreakLength, EntryLink, PeopleWorking, Planning};
 use oh3_ui::staffing_colors::{self, ConflictKind};
 use oh3_ui::test_support::shapes;
 use rstest::rstest;
@@ -15,12 +15,21 @@ pub(super) fn tuesday() -> Timestamp {
 
 pub(super) const TUESDAY: Date = date(2026, 12, 15);
 
-/// The Week of all studios with `entries`, one person working, and "Event" (type 1) needing one.
+/// The Week of all studios with `entries`, one person working with a break of 15 minutes, and "Event" (type 1) needing
+/// one.
 pub(super) fn staffed(entries: Vec<CalendarEntry>) -> Fixture {
     let mut fixture = Fixture::new().entries(entries);
     fixture.types[0].needs_person = true;
-    fixture.people = PeopleWorking::new(1);
+    fixture.planning = Some(planning(1, 15));
     fixture
+}
+
+/// `people` working and a break of `minutes`.
+pub(super) fn planning(people: u8, minutes: u8) -> Planning {
+    Planning {
+        people: PeopleWorking::new(people).unwrap(),
+        break_length: BreakLength::new(minutes).unwrap(),
+    }
 }
 
 /// Entry `n` of the type "Event" in `studio` on `day`.
@@ -89,7 +98,7 @@ fn the_name_says_staffing_conflict_in_english() {
 #[test]
 fn until_the_number_of_people_working_is_known_nothing_is_marked() {
     let mut fixture = staffed(overlapping(TODAY));
-    fixture.people = None;
+    fixture.planning = None;
 
     let harness = fixture.harness("de");
 
@@ -302,7 +311,7 @@ fn directory_with_booking(status: oh3_core::BookingStatus) -> Directory {
 #[case::the_partner_moves_away(|fixture: &mut Fixture| {
     fixture.entries[1] = event(2, 2, TODAY, "14:00", "15:00", "Portrait");
 })]
-#[case::a_second_person_works(|fixture: &mut Fixture| fixture.people = PeopleWorking::new(2))]
+#[case::a_second_person_works(|fixture: &mut Fixture| fixture.planning = Some(planning(2, 15)))]
 #[case::the_type_needs_nobody_any_more(|fixture: &mut Fixture| fixture.types[0].needs_person = false)]
 #[case::the_booking_of_an_entry_is_cancelled(|fixture: &mut Fixture| {
     fixture.directory = directory_with_booking(oh3_core::BookingStatus::Cancelled);
@@ -423,4 +432,49 @@ fn moving_an_entry_into_the_other_ones_booking_takes_the_kept_marks_away() {
     harness.run();
 
     assert_eq!(back_to_back_marked(&harness), [false, false]);
+}
+
+/// Shooting in A from 10:00 to 11:00 and Portrait in B from 11:15: a quarter of an hour apart (the grid's step).
+fn a_quarter_apart() -> Vec<CalendarEntry> {
+    vec![
+        event(1, 1, TODAY, "10:00", "11:00", "Shooting"),
+        event(2, 2, TODAY, "11:15", "12:30", "Portrait"),
+    ]
+}
+
+/// Whether Shooting and Portrait of [`a_quarter_apart`] say so at the end of their names, and their amber bars.
+fn a_quarter_apart_marks(harness: &Harness<'static, Fixture>) -> ([bool; 2], usize) {
+    (
+        [
+            marked(harness, "Shooting, 10:00–11:00, A, Event"),
+            marked(harness, "Portrait, 11:15–12:30, B, Event"),
+        ],
+        polygons(harness, amber(harness)).len(),
+    )
+}
+
+#[rstest]
+#[case::a_quarter_of_an_hour(15, ([false, false], 0))]
+#[case::half_an_hour(30, ([true, true], 2))]
+fn an_entry_starting_within_the_break_the_calendar_is_given_is_marked_back_to_back(
+    #[case] minutes: u8,
+    #[case] expected: ([bool; 2], usize),
+) {
+    let mut fixture = staffed(a_quarter_apart());
+    fixture.planning = Some(planning(1, minutes));
+
+    let harness = fixture.harness("de");
+
+    assert_eq!(a_quarter_apart_marks(&harness), expected);
+}
+
+#[test]
+fn a_longer_break_alone_marks_the_start_it_now_cuts() {
+    let mut harness = staffed(a_quarter_apart()).harness("de");
+    assert_eq!(a_quarter_apart_marks(&harness), ([false, false], 0), "setup");
+
+    harness.state_mut().planning = Some(planning(1, 30));
+    harness.run();
+
+    assert_eq!(a_quarter_apart_marks(&harness), ([true, true], 2));
 }

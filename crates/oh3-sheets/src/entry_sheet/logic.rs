@@ -104,8 +104,8 @@ fn part_span(entry: &CalendarEntry, day: Date) -> String {
 }
 
 /// The lines of the staffing warning (ADR 0018): the other entries the draft shares staffing trouble with, overlaps first,
-/// then those whose break it cuts or that cut its own; none when the draft's type needs nobody, the people working are not
-/// known, its time is not valid or its time ends at or before today's midnight. The draft takes the place of `editing` (a new entry has none)
+/// then those whose break it cuts or that cut its own; none when the draft's type needs nobody, the planning (people working, break) is
+/// not known, its time is not valid or its time ends at or before today's midnight. The draft takes the place of `editing` (a new entry has none)
 /// among every studio's entries that keep someone busy, at `kept`, the stored time, instead of its own where there is one,
 /// with its link's booking: right after an entry of its own booking it needs no break.
 pub(super) fn staffing_lines(
@@ -118,7 +118,7 @@ pub(super) fn staffing_lines(
         .kind
         .is_some_and(|kind| known.entry_types.iter().any(|t| t.id == kind && t.needs_person));
     let time = kept.map_or_else(|| draft.time(), Ok);
-    let (Some(people), Ok(time), true) = (known.people_working, time, flagged) else {
+    let (Some(planning), Ok(time), true) = (known.planning, time, flagged) else {
         return Vec::new();
     };
     // The calendar marks the part of an entry on today or later: so does the sheet, by the last day the time touches.
@@ -133,7 +133,7 @@ pub(super) fn staffing_lines(
         time,
         booking: draft.link.booking(),
     };
-    let conflicts = draft_conflicts(own, &busy, people);
+    let conflicts = draft_conflicts(own, &busy, planning);
     partners(&conflicts, known.entries)
         .into_iter()
         .map(|(entry, overlaps)| staffing_line(entry, overlaps, draft.date, known))

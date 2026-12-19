@@ -5,7 +5,7 @@ use egui::accesskit::Role;
 use egui::{Align2, Pos2, Rect, Sense, Stroke, TextStyle, TextWrapMode, Vec2, WidgetInfo, WidgetText, pos2, vec2};
 use jiff::civil::Date;
 use oh3_core::{
-    CORE_HOURS, CalendarEntry, CalendarMode, CalendarView, HourSpan, PeopleWorking, Quarter, StudioId, clip_to_range,
+    CORE_HOURS, CalendarEntry, CalendarMode, CalendarView, HourSpan, Planning, Quarter, StudioId, clip_to_range,
     day_range, floor_quarter,
 };
 
@@ -247,9 +247,9 @@ pub(crate) struct Grid<'a> {
     /// Today and the minute of now on the Berlin wall clock: the now line.
     pub(crate) today: Date,
     pub(crate) now_minutes: u16,
-    /// The number of people working, for the staffing marks: `None` while it is not known. The conflicts are worked out
-    /// in the frame, once the drag's target is (ADR 0018).
-    pub(crate) people: Option<PeopleWorking>,
+    /// The number of people working and the break, for the staffing marks: `None` while they are not known. The
+    /// conflicts are worked out in the frame, once the drag's target is (ADR 0018).
+    pub(crate) planning: Option<Planning>,
     /// Where the grid's viewport is on the screen: the rest of the page.
     pub(crate) screen: Rect,
     /// What the body says instead of columns' content: there is no studio, or none is selected.

@@ -3,9 +3,10 @@
 use super::logic::{partners, staffing_lines};
 use super::tests::{DAY, entry, new_draft, quarter};
 use crate::Known;
+use crate::tests::working;
 use jiff::civil::{Date, date};
 use oh3_core::{
-    BookingId, BookingStatus, CalendarEntry, EntryConflicts, EntryDraft, EntryId, EntryLink, PeopleWorking, Quarter,
+    BookingId, BookingStatus, CalendarEntry, EntryConflicts, EntryDraft, EntryId, EntryLink, Planning, Quarter,
     StudioColor, TimeRange, TypePattern,
 };
 use oh3_ui::directory::Directory;
@@ -13,11 +14,11 @@ use oh3_ui::test_support::{booked, coloured, kind, type_id};
 use rstest::rstest;
 
 /// The app's lists as the staffing warning reads them: studios A and B, type 1 needing a person, type 2 not; one
-/// person works.
+/// person works, with a break of 15 minutes.
 struct World {
     entries: Vec<CalendarEntry>,
     directory: Directory,
-    people: Option<PeopleWorking>,
+    planning: Option<Planning>,
     today: Date,
 }
 
@@ -26,7 +27,7 @@ impl World {
         Self {
             entries,
             directory: Directory::default(),
-            people: PeopleWorking::new(1),
+            planning: Some(working(1)),
             today: DAY,
         }
     }
@@ -48,7 +49,7 @@ impl World {
             directory: &self.directory,
             customer_upcoming: None,
             today: self.today,
-            people_working: self.people,
+            planning: self.planning,
             now: "2026-12-14T12:00:00Z".parse().unwrap(),
         };
         staffing_lines(editing, draft, kept, &known)
@@ -104,7 +105,7 @@ fn only_a_draft_of_a_type_that_needs_a_person_warns(#[case] kind: Option<u128>, 
 #[test]
 fn nothing_warns_while_the_people_working_are_unknown() {
     let mut world = World::new(vec![staffed(10, 1, ("12:30", "13:30"), "Eins")]);
-    world.people = None;
+    world.planning = None;
 
     assert_eq!(world.lines(None, &draft_of(Some(1)), None), Vec::<String>::new());
 }
@@ -365,7 +366,7 @@ fn the_number_of_people_working_decides_when_it_is_too_many(#[case] partners: u1
             .map(|n| staffed(n + 10, 1, ("12:30", "13:30"), "Eins"))
             .collect(),
     );
-    world.people = PeopleWorking::new(2);
+    world.planning = Some(working(2));
 
     assert_eq!(world.lines(None, &draft_of(Some(1)), None).len(), count);
 }
@@ -389,4 +390,18 @@ fn a_draft_right_after_an_entry_of_its_booking_does_not_warn(#[case] booking: u1
     };
 
     assert_eq!(world.lines(None, &draft, None).len(), count);
+}
+
+/// Eins (11:00 to 11:45) and the new draft from 12:00: a quarter of an hour apart, a conflict only with a longer break.
+#[rstest]
+#[case::a_quarter_of_an_hour(15, &[])]
+#[case::half_an_hour(30, &["Keine 15 Min. Pause: 11:00–11:45 Eins, B"])]
+fn a_draft_warns_within_the_break_the_app_knows(#[case] minutes: u8, #[case] expected: &[&str]) {
+    let mut world = World::new(vec![staffed(10, 2, ("11:00", "11:45"), "Eins")]);
+    world.planning = Some(Planning {
+        break_length: oh3_core::BreakLength::new(minutes).unwrap(),
+        ..working(1)
+    });
+
+    assert_eq!(world.lines(None, &draft_of(Some(1)), None), expected);
 }

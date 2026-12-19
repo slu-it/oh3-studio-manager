@@ -26,7 +26,7 @@ use std::time::Duration;
 use jiff::Timestamp;
 use jiff::civil::Date;
 use oh3_core::{
-    BookingId, CalendarEntry, CalendarMode, EntryId, EntryLink, EntryType, PeopleWorking, Quarter, Studio, StudioId,
+    BookingId, CalendarEntry, CalendarMode, EntryId, EntryLink, EntryType, Planning, Quarter, Studio, StudioId,
     TimeRange,
 };
 
@@ -76,8 +76,9 @@ pub struct CalendarData<'a> {
     /// The booking whose page shows this calendar, as [`Scope::Booking`] says too: its entries are drawn also while it is
     /// cancelled, and only they can be dragged. `None`: no such page.
     pub booking: Option<BookingId>,
-    /// The number of people working, for the staffing marks (ADR 0018); `None` until the worker has said: no marks.
-    pub people_working: Option<PeopleWorking>,
+    /// The number of people working and the break, for the staffing marks (ADR 0018); `None` until the worker has said:
+    /// no marks.
+    pub planning: Option<Planning>,
 }
 
 impl CalendarData<'_> {
@@ -219,7 +220,7 @@ pub fn show(
                     data,
                     today,
                     now_minutes,
-                    people: data.people_working,
+                    planning: data.planning,
                     screen,
                     hint: hint.as_deref(),
                 },
@@ -277,8 +278,8 @@ fn show_month(
     let to_top = state.scroll.take().is_some();
     // From every entry, whichever studio the filter hides: other studios and the entries behind count too (one team).
     let conflicts = data
-        .people_working
-        .map(|people| staffing_marks::conflicts(ui.ctx(), data, people));
+        .planning
+        .map(|planning| staffing_marks::conflicts(ui.ctx(), data, planning));
     let staffing = conflicts
         .as_deref()
         .map(|conflicts| staffing_marks::Staffing { conflicts, today });

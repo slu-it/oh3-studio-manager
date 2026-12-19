@@ -102,8 +102,9 @@ fn utc(start: &str, end: &str) -> TimeRange {
 fn the_watch_reaches_a_break_beyond_the_shown_days() {
     let (_harness, worker) = app();
 
-    // Monday to Sunday in Berlin (UTC+1), 15 minutes more on each side: an end and a start a break apart count.
-    let week = utc("2026-12-13T22:45:00Z", "2026-12-20T23:15:00Z");
+    // Monday to Sunday in Berlin (UTC+1), the longest break (an hour) more on each side: an end and a start a break
+    // apart count, whatever the break set.
+    let week = utc("2026-12-13T22:00:00Z", "2026-12-21T00:00:00Z");
     assert_eq!(watched(&worker), [Some(week)]);
 }
 

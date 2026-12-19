@@ -10,7 +10,7 @@ use egui::{Color32, Id, Pos2, Rect, Shape, Stroke, Vec2, pos2, vec2};
 use jiff::Timestamp;
 use jiff::civil::Date;
 use oh3_core::{
-    Busy, CalendarEntry, Conflicts, EntryConflicts, EntryId, EntryType, PeopleWorking, TimeRange, busy_entries,
+    Busy, CalendarEntry, Conflicts, EntryConflicts, EntryId, EntryType, Planning, TimeRange, busy_entries,
     clip_to_range, day_range, local,
 };
 use rust_i18n::t;
@@ -38,16 +38,16 @@ pub(crate) struct Staffing<'a> {
 #[derive(Debug)]
 struct Cached {
     busy: Vec<Busy>,
-    people: PeopleWorking,
+    planning: Planning,
     conflicts: Arc<Conflicts>,
 }
 
-/// The staffing conflicts of `data`'s entries with `people` working. A cancelled booking's entries keep nobody busy, also
+/// The staffing conflicts of `data`'s entries with the people working and the break of `planning`. A cancelled booking's entries keep nobody busy, also
 /// on its own page, where they are drawn ([`Directory::shows`](oh3_ui::directory::Directory::shows) with no page).
-/// Worked out again only when the entries that keep someone busy, their times or the number of people changed since the
-/// last frame: for 2 000 entries the sweep takes about 0.7 ms, the comparison 16 µs (release build).
-pub(crate) fn conflicts(ctx: &egui::Context, data: &CalendarData<'_>, people: PeopleWorking) -> Arc<Conflicts> {
-    conflicts_of(ctx, busy(data), people)
+/// Worked out again only when the entries that keep someone busy, their times, the number of people or the break changed
+/// since the last frame: for 2 000 entries the sweep takes about 0.7 ms, the comparison 16 µs (release build).
+pub(crate) fn conflicts(ctx: &egui::Context, data: &CalendarData<'_>, planning: Planning) -> Arc<Conflicts> {
+    conflicts_of(ctx, busy(data), planning)
 }
 
 /// [`conflicts`] with the entry `id` running `time` instead of its stored time: what they would be after a drop there.
@@ -55,14 +55,14 @@ pub(crate) fn conflicts(ctx: &egui::Context, data: &CalendarData<'_>, people: Pe
 pub(crate) fn conflicts_moved(
     ctx: &egui::Context,
     data: &CalendarData<'_>,
-    people: PeopleWorking,
+    planning: Planning,
     (id, time): (EntryId, TimeRange),
 ) -> Arc<Conflicts> {
     let mut busy = busy(data);
     if let Some(moved) = busy.iter_mut().find(|entry| entry.id == id) {
         moved.time = time;
     }
-    conflicts_of(ctx, busy, people)
+    conflicts_of(ctx, busy, planning)
 }
 
 /// The entries of `data` that keep someone busy; a cancelled booking's keep nobody, also on its own page.
@@ -84,17 +84,17 @@ pub fn busy_of(entries: &[CalendarEntry], types: &[EntryType], directory: &Direc
     busy
 }
 
-/// The conflicts of `busy` with `people` working, from the last frame's when they are the same.
-fn conflicts_of(ctx: &egui::Context, busy: Vec<Busy>, people: PeopleWorking) -> Arc<Conflicts> {
+/// The conflicts of `busy` with `planning`, from the last frame's when they are the same.
+fn conflicts_of(ctx: &egui::Context, busy: Vec<Busy>, planning: Planning) -> Arc<Conflicts> {
     let id = Id::unique("calendar staffing");
     let cached = ctx.data(|data| data.get_temp::<Arc<Cached>>(id));
-    if let Some(cached) = cached.filter(|cached| cached.people == people && cached.busy == busy) {
+    if let Some(cached) = cached.filter(|cached| cached.planning == planning && cached.busy == busy) {
         return Arc::clone(&cached.conflicts);
     }
-    let conflicts = Arc::new(oh3_core::conflicts(&busy, people));
+    let conflicts = Arc::new(oh3_core::conflicts(&busy, planning));
     let cached = Cached {
         busy,
-        people,
+        planning,
         conflicts: Arc::clone(&conflicts),
     };
     ctx.data_mut(|data| data.insert_temp(id, Arc::new(cached)));
@@ -102,7 +102,7 @@ fn conflicts_of(ctx: &egui::Context, busy: Vec<Busy>, people: PeopleWorking) -> 
 }
 
 /// The conflicts the part on `day` of the entry `id` shows: `None` before `staffing`'s today ([`shown_on`]), for an entry
-/// without conflicts, and without `staffing` (the number of people working is not known yet).
+/// without conflicts, and without `staffing` (the planning is not known yet).
 pub(crate) fn of_part(staffing: Option<Staffing<'_>>, id: EntryId, day: Date) -> Option<&EntryConflicts> {
     staffing
         .filter(|staffing| shown_on(day, staffing.today))

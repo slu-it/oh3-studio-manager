@@ -266,7 +266,7 @@ fn hover(locale: &str, conflicts: &EntryConflicts, entries: &[oh3_core::Calendar
         directory: &directory,
         hidden: None,
         booking: None,
-        people_working: None,
+        planning: None,
     };
     hover_text(conflicts, DAY, &data).lines().map(str::to_owned).collect()
 }

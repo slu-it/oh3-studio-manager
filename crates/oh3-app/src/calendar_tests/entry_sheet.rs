@@ -346,10 +346,10 @@ fn open_entry_over_midnight(harness: &mut Harness<'static, OH3App>, worker: &Fak
 }
 
 #[rstest::rstest]
-// Monday in Berlin (UTC+1), 15 minutes more on each side.
-#[case::a_new_entry(open_new_entry, "2026-12-14T23:15:00Z")]
-// The kept time ends at 02:00 on Tuesday: its break reaches 02:15.
-#[case::a_kept_time_over_midnight(open_entry_over_midnight, "2026-12-15T01:15:00Z")]
+// Monday in Berlin (UTC+1), the longest break (an hour) more on each side.
+#[case::a_new_entry(open_new_entry, "2026-12-15T00:00:00Z")]
+// The kept time ends at 02:00 on Tuesday: the longest break reaches 03:00.
+#[case::a_kept_time_over_midnight(open_entry_over_midnight, "2026-12-15T02:00:00Z")]
 fn the_sheets_day_is_watched_a_break_beyond_it(
     #[case] open: fn(&mut Harness<'static, OH3App>, &FakeWorker),
     #[case] until: &str,
@@ -367,7 +367,7 @@ fn the_sheets_day_is_watched_a_break_beyond_it(
             _ => None,
         })
         .collect();
-    let day = TimeRange::new("2026-12-13T22:45:00Z".parse().unwrap(), until.parse().unwrap()).unwrap();
+    let day = TimeRange::new("2026-12-13T22:00:00Z".parse().unwrap(), until.parse().unwrap()).unwrap();
     assert_eq!(sheet_days.last(), Some(&day), "{sheet_days:?}");
 }
 

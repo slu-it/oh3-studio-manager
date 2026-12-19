@@ -5,7 +5,7 @@ use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable};
 use oh3_core::TypePattern;
-use oh3_core::{EntryDraft, PeopleWorking, StudioColor};
+use oh3_core::{BreakLength, EntryDraft, PeopleWorking, Planning, StudioColor};
 use oh3_ui::style;
 use oh3_ui::test_support::studio;
 
@@ -29,8 +29,16 @@ pub(super) struct Fixture {
     pub(super) upcoming: Option<(CustomerId, Upcoming)>,
     /// The customers the dialogs asked the worker to check, with the day.
     pub(super) checked: Vec<(CustomerId, Date)>,
-    /// How many people work, as the app last heard.
-    pub(super) people: Option<PeopleWorking>,
+    /// How many people work and the break, as the app last heard.
+    pub(super) planning: Option<Planning>,
+}
+
+/// `people` working with the break of 15 minutes the staffing examples were written for.
+pub(super) fn working(people: u8) -> Planning {
+    Planning {
+        people: PeopleWorking::new(people).unwrap(),
+        break_length: BreakLength::new(15).unwrap(),
+    }
 }
 
 /// The fixture's clock: Monday 14 December 2026, 13:00 in Berlin.
@@ -70,7 +78,7 @@ pub(super) fn harness_with(
         directory: Directory::default(),
         upcoming: None,
         checked: Vec::new(),
-        people: None,
+        planning: None,
     };
     setup(&mut fixture);
     let mut harness = Harness::builder()
@@ -89,7 +97,7 @@ pub(super) fn harness_with(
                     directory,
                     upcoming,
                     checked,
-                    people,
+                    planning,
                 } = fixture;
                 let known = Known {
                     studios,
@@ -98,7 +106,7 @@ pub(super) fn harness_with(
                     directory,
                     customer_upcoming: *upcoming,
                     today: jiff::civil::date(2026, 12, 14),
-                    people_working: *people,
+                    planning: *planning,
                     now: NOW.parse().unwrap(),
                 };
                 dialogs.show(ui.ctx(), *count, &known, |command| match command {

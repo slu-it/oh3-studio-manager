@@ -4,8 +4,8 @@
 use jiff::Timestamp;
 use jiff::civil::Date;
 use oh3_core::{
-    BREAK, CORE_HOURS, CalendarEntry, CalendarMode, EntryDraft, EntryId, EntryLink, HourSpan, MonthWeeks, NewEntry,
-    Page, Quarter, StudioId, TimeRange, entry_upcoming_for,
+    BreakLength, CORE_HOURS, CalendarEntry, CalendarMode, EntryDraft, EntryId, EntryLink, HourSpan, MonthWeeks,
+    NewEntry, Page, Quarter, StudioId, TimeRange, entry_upcoming_for,
 };
 use oh3_storage::StorageError;
 
@@ -260,11 +260,13 @@ impl OH3App {
     }
 }
 
-/// `range` and a break ([`BREAK`]) before and after it: the staffing rule needs the entries that end or start that close to
-/// the days shown (ADR 0018). The ends saturate at the first and last instant.
+/// `range` and a break before and after it: the staffing rule needs the entries that end or start that close to the days
+/// shown (ADR 0018). The longest break ([`BreakLength::MAX`]), whatever the setting: a change of the break then needs no
+/// new watch. The ends saturate at the first and last instant.
 pub(crate) fn with_breaks(range: TimeRange) -> TimeRange {
-    let start = range.start().checked_sub(BREAK).unwrap_or(Timestamp::MIN);
-    let end = range.end().checked_add(BREAK).unwrap_or(Timestamp::MAX);
+    let longest = BreakLength::MAX.duration();
+    let start = range.start().checked_sub(longest).unwrap_or(Timestamp::MIN);
+    let end = range.end().checked_add(longest).unwrap_or(Timestamp::MAX);
     TimeRange::new(start, end).unwrap_or(range)
 }
 
@@ -325,17 +327,17 @@ mod tests {
     #[rstest::rstest]
     #[case::a_day(
         (at("2026-12-13T23:00:00Z"), at("2026-12-14T23:00:00Z")),
-        (at("2026-12-13T22:45:00Z"), at("2026-12-14T23:15:00Z"))
+        (at("2026-12-13T22:00:00Z"), at("2026-12-15T00:00:00Z"))
     )]
     #[case::at_the_first_instant(
         (Timestamp::MIN, at("2026-12-14T23:00:00Z")),
-        (Timestamp::MIN, at("2026-12-14T23:15:00Z"))
+        (Timestamp::MIN, at("2026-12-15T00:00:00Z"))
     )]
     #[case::at_the_last_instant(
         (at("2026-12-13T23:00:00Z"), Timestamp::MAX),
-        (at("2026-12-13T22:45:00Z"), Timestamp::MAX)
+        (at("2026-12-13T22:00:00Z"), Timestamp::MAX)
     )]
-    fn a_watched_range_reaches_a_break_further_on_each_side_up_to_the_ends_of_time(
+    fn a_watched_range_reaches_the_longest_break_further_on_each_side_up_to_the_ends_of_time(
         #[case] range: (Timestamp, Timestamp),
         #[case] watched: (Timestamp, Timestamp),
     ) {

@@ -102,7 +102,7 @@ impl<'a> PageContext<'a> {
             directory: self.directory,
             hidden: None,
             booking: None,
-            people_working: self.planning.map(|planning| planning.people),
+            planning: self.planning,
         }
     }
 }

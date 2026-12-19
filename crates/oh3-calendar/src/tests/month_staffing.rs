@@ -157,7 +157,7 @@ fn yesterdays_chips_have_no_stripe_and_todays_have() {
 #[test]
 fn until_the_number_of_people_working_is_known_no_chip_has_a_stripe() {
     let mut fixture = in_month(overlapping(TODAY));
-    fixture.people = None;
+    fixture.planning = None;
 
     let harness = fixture.harness("de");
 

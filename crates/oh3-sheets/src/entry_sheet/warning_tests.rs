@@ -5,11 +5,11 @@ use super::tests::*;
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable};
-use oh3_core::{BookingId, BookingStatus, CalendarEntry, EntryDraft, EntryLink, PeopleWorking};
+use oh3_core::{BookingId, BookingStatus, CalendarEntry, EntryDraft, EntryLink};
 use oh3_ui::test_support::type_id;
 
 use super::super::sheet::{PADDING, WINDOW_GAP};
-use super::super::tests::Fixture;
+use super::super::tests::{Fixture, working};
 
 const WINDOW: egui::Vec2 = egui::vec2(800.0, 500.0);
 
@@ -167,7 +167,7 @@ pub(super) fn staffing_sheet(size: egui::Vec2, entries: Vec<CalendarEntry>) -> H
     let mut harness = sheet_in("de", size, |d| d.open_new_entry(draft), entries);
     let state = harness.state_mut();
     state.types[0].needs_person = true;
-    state.people = PeopleWorking::new(1);
+    state.planning = Some(working(1));
     harness.run_steps(8);
     harness
 }
@@ -214,7 +214,7 @@ fn the_staffing_box_speaks_english() {
         vec![staffed(10, 2, "13:00", "14:00", "Wedding")],
     );
     harness.state_mut().types[0].needs_person = true;
-    harness.state_mut().people = PeopleWorking::new(1);
+    harness.state_mut().planning = Some(working(1));
     harness.run_steps(8);
 
     harness.get_by_label("Not enough people working (1):");
@@ -253,7 +253,7 @@ fn the_box_comes_with_a_type_that_needs_a_person_and_goes_with_one_that_does_not
         vec![staffed(10, 2, "12:30", "13:30", "Eins")],
     );
     harness.state_mut().types[0].needs_person = true;
-    harness.state_mut().people = PeopleWorking::new(1);
+    harness.state_mut().planning = Some(working(1));
     harness.run_steps(3);
     assert!(!has_text(&harness, STAFFING_TITLE), "untyped");
 
@@ -289,7 +289,7 @@ fn the_staffing_title_names_the_number_of_people_working() {
             staffed(11, 2, "12:30", "13:30", "Zwei"),
         ],
     );
-    harness.state_mut().people = PeopleWorking::new(2);
+    harness.state_mut().planning = Some(working(2));
     harness.run_steps(3);
 
     harness.get_by_label("Nicht genug Personen im Dienst (2):");

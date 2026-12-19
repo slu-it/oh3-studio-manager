@@ -84,7 +84,7 @@ fn the_toolbar_fits_one_row_in_the_default_window_with_the_longest_label(
                     directory: &oh3_ui::directory::Directory::default(),
                     hidden: None,
                     booking: None,
-                    people_working: None,
+                    planning: None,
                 };
                 show(ui, &mut fixture.state, fixture.scope, &data, fixture.now, true);
             },
@@ -128,7 +128,7 @@ fn the_toolbar_wraps_when_narrow_and_keeps_every_button() {
                     directory: &oh3_ui::directory::Directory::default(),
                     hidden: None,
                     booking: None,
-                    people_working: None,
+                    planning: None,
                 };
                 show(ui, &mut fixture.state, fixture.scope, &data, fixture.now, true);
             },

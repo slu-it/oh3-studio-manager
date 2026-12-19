@@ -293,15 +293,15 @@ fn shown_at<'a>(grid: &Grid<'a>, origin: Pos2, drag: &Drag, pos: Pos2) -> Option
 }
 
 /// The staffing conflicts of the frame: with the entry dragged at its target, if there is one (what the marks would be
-/// after the drop), else as stored. `None` while the number of people working is not known.
+/// after the drop), else as stored. `None` while the planning (people working, break) is not known.
 pub(super) fn conflicts(ctx: &egui::Context, grid: &Grid<'_>, aim: Option<&Aim<'_>>) -> Option<Arc<Conflicts>> {
-    let people = grid.people?;
+    let planning = grid.planning?;
     let moved = aim
         .and_then(|aim| aim.shown.as_ref())
         .and_then(|shown| Some((shown.entry?.entry.id, shown.time?)));
     Some(match moved {
-        Some(moved) => staffing_marks::conflicts_moved(ctx, grid.data, people, moved),
-        None => staffing_marks::conflicts(ctx, grid.data, people),
+        Some(moved) => staffing_marks::conflicts_moved(ctx, grid.data, planning, moved),
+        None => staffing_marks::conflicts(ctx, grid.data, planning),
     })
 }
 

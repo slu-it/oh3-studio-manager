@@ -260,9 +260,9 @@ impl Contents for Form {
                 lines: overlaps,
             });
         }
-        if let Some(people) = known.people_working.filter(|_| !staffing.is_empty()) {
+        if let Some(planning) = known.planning.filter(|_| !staffing.is_empty()) {
             warnings.push(Warning {
-                title: t!("entry.staffing_title", count = people.get()).into_owned(),
+                title: t!("entry.staffing_title", count = planning.people.get()).into_owned(),
                 lines: staffing,
             });
         }

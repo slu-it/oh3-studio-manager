@@ -43,8 +43,8 @@ pub struct Fixture {
     pub directory: Directory,
     /// The booking whose page the calendar is on.
     pub booking: Option<oh3_core::BookingId>,
-    /// The number of people working: `None` as long as the worker has not said.
-    pub people: Option<oh3_core::PeopleWorking>,
+    /// The number of people working and the break: `None` as long as the worker has not said.
+    pub planning: Option<oh3_core::Planning>,
     pub now: Timestamp,
     /// Whether the shortcuts are enabled: no dialog is open.
     pub shortcuts: bool,
@@ -77,7 +77,7 @@ impl Fixture {
             entries: Vec::new(),
             directory: Directory::default(),
             booking: None,
-            people: None,
+            planning: None,
             now: now(),
             shortcuts: true,
             field: None,
@@ -184,7 +184,7 @@ impl Fixture {
                         directory: &fixture.directory,
                         hidden: None,
                         booking: fixture.booking,
-                        people_working: fixture.people,
+                        planning: fixture.planning,
                     };
                     if let Some(text) = &mut fixture.field {
                         ui.add(egui::TextEdit::singleline(text).hint_text("Notiz"));
