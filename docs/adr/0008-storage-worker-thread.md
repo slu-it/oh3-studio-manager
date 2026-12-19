@@ -17,7 +17,7 @@ timeout (ADR 0003) one write that waits for another connection's lock would free
 ## Decision
 
 - One worker thread, named `oh3-storage`, owns the `Database` once startup has opened it
-  (`crates/oh3-app/src/store.rs`, its loop in `store/worker.rs`). The UI thread holds a `Store`: it sends
+  (`crates/oh3-ui/src/store.rs`, its loop in `store/worker.rs`). The UI thread holds a `Store`: it sends
   `StoreCommand`s (add, update (name and colour), delete, reorder studios) and drains `StoreEvent`s once per frame,
   never blocking (`std::sync::mpsc`).
 - The worker sends the full studio list (`StoreEvent::Studios`) when it starts and after every command that may have
@@ -154,9 +154,9 @@ so sending every list after every command, as the first amendment did, would rea
 - Any other change that cannot be queued because the worker has ended shows in the banner: `OH3App::send` is the one place,
   for every command that names lists in `changes` and carries no save. A dragged entry goes back to its place then, and
   a new order of studios or entry types to the old one, as no list will come to put them there.
-- The app keeps customers and bookings in a `Directory` (`app/directory.rs`), whose lookups by id are rebuilt only
-  when a list arrives (a booking added in a sheet is put in at once, see below). An edited entry is shown at once in the calendar's entries and in the booking's, and a refused
-  edit is put back in each list that still has it.
+- The app keeps customers and bookings in a `Directory` (`crates/oh3-ui/src/directory.rs`), whose lookups by id are
+  rebuilt only when a list arrives (a booking added in a sheet is put in at once, see below). An edited entry is shown
+  at once in the calendar's entries and in the booking's, and a refused edit is put back in each list that still has it.
 - An entry's `link` decides whose entry it is, never which list holds it. An edit that changes the link leaves the entry
   in the lists it was in until the worker answers: one unlinked from the watched booking is still among the booking's,
   one newly linked is not there yet. Whoever draws the watched booking's entries takes, from both lists, each entry

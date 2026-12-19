@@ -61,7 +61,7 @@ a CHECK of the column itself does not stop it.
 
 ## Drawing
 
-`crates/oh3-app/src/type_patterns.rs` is the one place that draws a pattern (`paint`), colours it (`color`) and names
+`crates/oh3-ui/src/type_patterns.rs` is the one place that draws a pattern (`paint`), colours it (`color`) and names
 it (`name`, from the `[pattern]` table of `locales/app.toml`); the calendar's blocks, month chips, drag preview and the
 "behind" looks of a booking's page go through `Look::paint`, which calls it. Nothing in it assumes a calendar block.
 

@@ -348,28 +348,30 @@ warning box), `dialogs/saving.rs` (`SaveState`: the wait for the worker's answer
 `entry_sheet/booking/tests.rs`, `entry_sheet/{tests,flow_tests,booking_tests,open_booking_tests,customer_tests,deleted_customer_tests,enter_tests,error_tests,stored_time_tests,layout_tests,warning_tests,focus_tests,dropdown_tests,saving_tests}.rs`,
 `dialogs/{layer_tests,stacked_tests,stacked_booking_tests,three_sheets_tests}.rs` (the delete confirm and the customer and
 booking sheets above it);
-`dialogs/confirm.rs` (`Target::Entry`), `dialogs/enter.rs` (`enter_saves`, `enter_pressed`), `widgets/{month_picker,customer_picker}.rs`;
-app tests in `calendar/tests/{entry_sheet,entry_booking,go_to,slots}.rs`. A click outside the open month picker only closes it: the frame's
-grid and month clicks are dropped (`calendar::show` reads `Popup::is_any_open` before the toolbar).
-`crates/oh3-app/src/calendar/`: `state.rs` (`State`: mode, date, zoom, scroll target), `booking_day.rs` (top hour and line of a
-booking's page), `mod.rs` (`show`, `Scope`, `CalendarData`, `CalendarOutput`, `CalendarAction`,
+`dialogs/confirm.rs` (`Target::Entry`), `dialogs/enter.rs` (`enter_saves`, `enter_pressed`),
+`crates/oh3-ui/src/widgets/{month_picker,customer_picker}.rs`; app tests in
+`calendar/tests/{entry_sheet,entry_booking,go_to,slots}.rs`. A click outside the open month picker only closes it: the
+frame's grid and month clicks are dropped (`calendar::show` reads `Popup::is_any_open` before the toolbar).
+`crates/oh3-app/src/calendar/`: `state.rs` (`State`: mode, date, zoom, scroll target), `booking_day.rs` (top hour and
+line of a booking's page), `mod.rs` (`show`, `Scope`, `CalendarData`, `CalendarOutput`, `CalendarAction`,
 `until_next_minute`), `toolbar.rs`, `month.rs` (the month view), `zoom.rs` (pinch factor to weeks, the hour under a
-point), `keys.rs` (shortcuts), `filter.rs` (the chips), `format.rs` (labels), `grid.rs` (geometry as pure functions: `Geometry`, `columns`,
-`column_entries`, offsets; painting with the sticky header row and axis; header cells out of view keep their
-screen-reader name and are not laid out; axis labels out of view are not painted), `block.rs` (text, name, look,
-status icon, painting), `crates/oh3-app/src/type_patterns.rs` (the patterns' geometry, colour and names; also for the entry
-types' sheet and list); tests in `calendar/tests.rs`, `calendar/tests/` (grid, blocks, patterns, booking_look, booking_day, booking_page, month, zoom, keys, filter, deleted_customer, app wiring) and
-`calendar/{format,grid,block,month}/tests.rs`; window test `crates/oh3-app/tests/window_calendar.rs`.
+point), `keys.rs` (shortcuts), `filter.rs` (the chips), `crates/oh3-ui/src/format.rs` (labels), `grid.rs` (geometry as
+pure functions: `Geometry`, `columns`, `column_entries`, offsets; painting with the sticky header row and axis; header
+cells out of view keep their screen-reader name and are not laid out; axis labels out of view are not painted),
+`block.rs` (text, name, look, status icon, painting), `crates/oh3-ui/src/type_patterns.rs` (the patterns' geometry,
+colour and names; also for the entry types' sheet and list); tests in `calendar/tests.rs`, `calendar/tests/` (grid,
+blocks, patterns, booking_look, booking_day, booking_page, month, zoom, keys, filter, deleted_customer, app wiring) and
+`calendar/{grid,block,month}/tests.rs`, `crates/oh3-ui/src/format/tests.rs`; window test
+`crates/oh3-app/tests/window_calendar.rs`.
 Staffing marks: `staffing_marks.rs` (where a block's bars go, painting them, hover text, the kept conflicts) and
-`crates/oh3-app/src/staffing_colors.rs` (their colours); tests in `calendar/staffing_marks/{tests,tape_tests}.rs` and
+`crates/oh3-ui/src/staffing_colors.rs` (their colours); tests in `calendar/staffing_marks/{tests,tape_tests}.rs` and
 `calendar/tests/{staffing,staffing_text}.rs` ([staffing conflicts](staffing-conflicts.md)).
 Dragging: `drag.rs` (pure: `Press`, `Pressed`, `Gesture`, `Drag`, `part_at`, `Drag::target`, `new_time`, `end`),
 `day_blocks.rs` (the blocks, what a press becomes, swipe, preview, drop), `OH3App::reschedule` and `OH3App::show_update`
 (a moved or edited entry shown at once); tests in `calendar/drag/tests.rs` and
 `calendar/tests/{drag,drag_entry,drag_booking,drag_cancel,drag_press,drag_touch}.rs`.
-Wiring: `app.rs`
-(`clock`, `calendars`) and `app/calendar_wiring.rs` (`Calendars { overview, studio, booking }` from settings and clock, the date
-copy and `hidden()` calls by `CalendarOutput::scope`, the watch, saving mode and zoom), `pages/{overview,mod}.rs`
-(`PageContext::{calendars, now, calendar_output}`; the pages pass `!dialogs.is_open()` as the shortcuts flag), sizes in `style.rs`, strings
-`calendar.*` in `crates/oh3-app/locales/app.toml`. Core: `oh3_core::{CalendarView, HourSpan, lanes, clip_to_day, local,
-iso_week}`.
+Wiring: `app.rs` (`clock`, `calendars`) and `app/calendar_wiring.rs` (`Calendars { overview, studio, booking }` from
+settings and clock, the date copy and `hidden()` calls by `CalendarOutput::scope`, the watch, saving mode and zoom),
+`pages/{overview,mod}.rs` (`PageContext::{calendars, now, calendar_output}`; the pages pass `!dialogs.is_open()` as the
+shortcuts flag), sizes in `crates/oh3-ui/src/style.rs`, strings `calendar.*` in `locales/app.toml`. Core:
+`oh3_core::{CalendarView, HourSpan, lanes, clip_to_day, local, iso_week}`.

@@ -1,18 +1,18 @@
 # UI conventions
 
 ## Strings
-- Every user-visible string comes from `crates/oh3-app/locales/app.toml` via `t!("key")`, with German and English.
+- Every user-visible string comes from `locales/app.toml` via `t!("key")`, with German and English.
 - Keys are dotted, grouped by view: `window.title`, `startup.db_error`.
 - The language follows the Display setting (System = the OS locale: `en*` → English, otherwise German; ADR 0010).
 
 ## Theme
 - The theme follows the Display setting (System = the OS theme; ADR 0010). Prefer `ui.visuals()` semantic colours.
-  Every hard-coded colour has a dark and a light value. Studio colours come from `crates/oh3-app/src/studio_colors.rs`
+  Every hard-coded colour has a dark and a light value. Studio colours come from `crates/oh3-ui/src/studio_colors.rs`
   (a light and a dark value each, ADR 0012), chosen by `visuals.dark_mode`. The staffing marks' amber and red come from
-  `crates/oh3-app/src/staffing_colors.rs` the same way. Colours are verified only in the real app, in both themes.
+  `crates/oh3-ui/src/staffing_colors.rs` the same way. Colours are verified only in the real app, in both themes.
 
 ## Touch-ready
-- The app is built for touch as well as mouse (ADR 0009): sizes come from `crates/oh3-app/src/style.rs` (text sizes,
+- The app is built for touch as well as mouse (ADR 0009): sizes come from `crates/oh3-ui/src/style.rs` (text sizes,
   `MIN_TOUCH` 44 pt, sidebar and row heights); never hard-code a size a constant there already names.
 - Every tap target is at least 44 × 44 pt; egui widgets get that from `spacing.interact_size`, custom widgets check
   it themselves. The calendar is the exception (ADR 0009): month chips are 20 pt tall, the resize handles of a block
@@ -86,7 +86,7 @@
 ## Long-running work
 - Blocking I/O and heavy work never run in `ui()`. Run them on a worker thread and send results back via a
   channel, then `ctx.request_repaint()`.
-- Database access goes through the store (`crates/oh3-app/src/store.rs`, ADR 0008): views send commands and read the
+- Database access goes through the store (`crates/oh3-ui/src/store.rs`, ADR 0008): views send commands and read the
   last confirmed list; only the storage worker thread touches SQLite. A new command names the lists it may change in
   `store/lists.rs`.
 - A sheet that waits for its save uses `SaveState` and `WaitingSheet` (`crates/oh3-app/src/dialogs/saving.rs`).

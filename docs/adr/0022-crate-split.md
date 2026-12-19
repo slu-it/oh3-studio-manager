@@ -1,0 +1,113 @@
+# 0022. Crate split of the app: oh3-ui → oh3-calendar → oh3-sheets → oh3-app
+
+- **Status:** Accepted
+- **Date:** 2026-12-19
+
+## Context
+
+`oh3-app` was one binary crate with 17.5k production and 45.7k test lines (about 1750 tests). Every edit and every
+mutant rebuilt and retested all of it: `verify.sh --changed` after a one-line edit in a widget, the calendar or a
+dialog took about 21 s each (build 5.4 s, tests 15 s, all 3278 oh3-app tests), and a mutant caught only by a late
+oh3-app test cost about 15 s. `mutation-check.sh` already runs pass 1 on the mutated crate only and pass 2 on its
+dependents; that pays off only once the app is several crates.
+
+An explorer map (2026-12-19) found that production code already fits a layering: the only upward edges went through
+two misplaced modules, `app/directory.rs` (`Directory`) and `calendar/format.rs`. The knots were in test code: hooks
+under `#[cfg(test)]` used across layers (`Store::fake`, `Directory::of`, `StatusSet::of`, `MemoryStorage`, …) and a
+`test_support.rs` that served both the widgets' tests and the whole-app tests.
+
+A spike (2026-12-19, rust-i18n 4.2.4, egui 0.38, resolver 3) measured:
+- `t!` expands to `crate::_rust_i18n_t!`, so a wrapper macro in a lower crate cannot serve the crates above: every
+  crate that uses `t!` needs its own `i18n!` at its root. Each costs about 44 KB of binary and 0.1 s of build.
+- rust-i18n's build script watches only its own crate directory. A crate whose `i18n!` reads a folder outside it was
+  "Fresh" after an edit of the locale file, unless its own `build.rs` prints `cargo:rerun-if-changed` for that folder.
+- `set_locale` is process-global, so one rust-i18n version serves the whole graph.
+- A cargo feature enabled only in `[dev-dependencies]` is absent from `cargo build --release -p oh3-app` and from
+  `cargo tree -p oh3-app -e features,normal` (plain `-e features` lists the dev edges too). It is present in unit
+  tests, in the binary built for the window tests (`CARGO_BIN_EXE_…`; harmless there) and in any build with
+  `--all-targets`.
+
+## Decision
+
+- **Four crates**, one-way: `oh3-ui` → `oh3-calendar` → `oh3-sheets` → `oh3-app`, each depending only on the ones
+  left of it (plus `oh3-core`, `oh3-storage`).
+  - `oh3-ui` (lib): style, theme, studio and staffing colours, entry type patterns, booking status and text, contact
+    lines, names, settings, the storage worker (`store`), `directory::Directory`, date and time formatting
+    (`format`), customer rows, the widgets, and the kit half of the test helpers (`oh3_ui::test_support`).
+  - `oh3-calendar` (lib): today's `calendar` module. `oh3-sheets` (lib): today's `dialogs` module.
+  - `oh3-app` (bin `oh3-studio-manager`): app, pages, sidebar, unpaid panel, startup, the app icon, and every test
+    that starts the whole app. The package and binary names stay, so CI, packaging and the window tests are unchanged.
+  - The split goes one crate per package: oh3-ui first; calendar and dialogs stay in oh3-app until they move.
+- **Visibility.** An item another crate uses is `pub`, and so is every module on its path (`pub mod` in `lib.rs`);
+  everything else stays `pub(crate)` or private, fields too unless a caller or a test of another crate needs them.
+  No re-export shims: the crates above name the item's real path (`oh3_ui::widgets::table::Table`). The workspace
+  lints `unreachable_pub` and `missing_debug_implementations` stay on without allows. A production doc comment links
+  only to public items (`cargo doc` with `-D warnings` fails on a private link); a private one is named in plain code.
+- **The `test-support` feature.** Each lower crate has `[features] test-support = […]`. Under
+  `#[cfg(any(test, feature = "test-support"))]` it makes the test hooks `pub` and builds its `test_support` module;
+  the optional dependencies only those need are switched on by it (`oh3-ui`: `dep:egui_kittest`, `dep:uuid`). A
+  crate above enables it only in its `[dev-dependencies]`, next to the plain entry in `[dependencies]`:
+
+  ```toml
+  [dependencies]
+  oh3-ui.workspace = true
+
+  [dev-dependencies]
+  oh3-ui = { workspace = true, features = ["test-support"] }
+  ```
+
+  A crate whose own `test-support` code uses a lower crate's hooks chains the feature, so that
+  `cargo check -p <crate> --features test-support` builds on its own, and still enables the lower crate's feature in
+  its `[dev-dependencies]` for its own tests (here `oh3-calendar` on `oh3-ui`; `oh3-sheets` likewise):
+
+  ```toml
+  [features]
+  test-support = ["oh3-ui/test-support", "dep:egui_kittest"]
+
+  [dependencies]
+  oh3-ui.workspace = true
+  egui_kittest = { workspace = true, optional = true }
+
+  [dev-dependencies]
+  oh3-ui = { workspace = true, features = ["test-support"] }
+  egui_kittest.workspace = true
+  ```
+
+  Releases are never built with `--all-targets`, which would turn it on. Check:
+  `cargo tree -p oh3-app -e features,normal | grep test-support` finds nothing.
+  - clippy counts only `#[cfg(test)]` as test code (`clippy.toml` allows `unwrap`/`expect` there), not
+    `cfg(any(test, …))`. So a `test_support` module starts with
+    `#![allow(clippy::unwrap_used, clippy::expect_used, clippy::missing_panics_doc)]` and its reason, and a hook that
+    unwraps (`FakeWorker::emit`) carries the same allow on the item.
+  - A helper that needs the app (`OH3App`) stays in `oh3-app`'s own `test_support`; it imports the kit's helpers from
+    `oh3_ui::test_support`.
+- **i18n.** One locale file for all crates, `locales/app.toml` at the workspace root (ADR 0005). Every crate that uses
+  `t!` has, at its crate root, `rust_i18n::i18n!("../../locales", fallback = "de");` and a `build.rs` with
+  `println!("cargo:rerun-if-changed=../../locales");`. The test
+  `locale_rebuild_tests::every_crate_with_i18n_at_its_root_has_a_build_rs_watching_the_locales` (oh3-app) fails for a
+  crate with `i18n!` in its `lib.rs`/`main.rs` and no such line. The completeness test of the locale file stays once,
+  in oh3-app.
+- **New crate's `Cargo.toml`:** `[package]` with every field `.workspace = true` (like `crates/oh3-ui/Cargo.toml`),
+  `[features] test-support`, `[dependencies]` with `.workspace = true`, `[dev-dependencies]` (`egui_kittest`,
+  `rstest`, …, and the lower crates with `test-support`), `[lints] workspace = true`. Its row goes into
+  `docs/architecture.md` and its path into the workspace's `[workspace.dependencies]`.
+- **Proof of a move.** A package that only moves code gets no mutation run. Instead
+  `test-inventory.sh --compare <before>` shows the same multiset of test leaves (names and rstest cases) and the same
+  count before and after, next to `verify.sh` for the whole workspace and `verify.sh --ui`. Moves use `git mv`, so
+  blame follows.
+
+## Consequences
+
+- An edit in a calendar, sheet or page file no longer rebuilds or retests the kit; a mutant in the kit runs the kit's
+  tests first. The timings of the Context are measured again after the round (P4) and added here.
+- The kit's public surface is wide (about 120 paths used by the crates above, plus the test hooks), because the
+  crates above use the widgets' fields directly.
+- `Directory`'s setters (`set_customers`, `set_bookings`, `set_booking`, `set_status`, `set_paid`) and the
+  `replace_*` hooks are `pub` now, so the compiler no longer ensures that only `app/store_events` writes the directory.
+  Kept for the move; narrowing it is a follow-up.
+- Some constants of `oh3_ui::style` serve one higher crate only (`CALENDAR_*`, `MONTH_*` the calendar,
+  `SIDEBAR_WIDTH`, `UNPAID_*` the app). They move into that crate when it is split out.
+- `oh3-ui`'s hooks under `test-support`: `Store::fake`, `FakeWorker`, `Directory::{of, of_customers,
+  replace_customers, replace_bookings}`, `StatusSet::of`, `RowCache::computed` (customers page tests), and
+  `MemoryStorage`, moved from `settings::tests` into `oh3_ui::test_support`.
+- A test of a lower crate never uses a higher one; a test that needs the whole app lives in `oh3-app`.

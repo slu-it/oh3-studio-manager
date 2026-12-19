@@ -165,7 +165,7 @@ Where the entries ask for more team members than are working, the calendar marks
 - Entry sheet: `dialogs/entry_sheet/logic.rs` (`staffing_lines`, `partners`, `staffing_line`), `calendar::busy_of`, `Form::warnings` in
   `dialogs/entry_sheet.rs`, `Known.people_working` (`dialogs/mod.rs`); strings `entry.staffing_*`; tests in
   `entry_sheet/{staffing_tests,warning_tests,layout_tests}.rs`.
-- `crates/oh3-app/src/staffing_colors.rs`: `ConflictKind`, `fill`, `stripe`.
+- `crates/oh3-ui/src/staffing_colors.rs`: `ConflictKind`, `fill`, `stripe`.
 - Wiring: `CalendarData::people_working` (from `PageContext::calendar_data`), `calendar::show`, `grid::Grid::people`,
   `day_blocks::{aim, conflicts, blocks, follow}`, `block::Block::staffing`, `month::MonthGrid::staffing`; `app/calendar_wiring.rs` (`with_breaks`). Strings `calendar.staffing_*`
   in `locales/app.toml`.

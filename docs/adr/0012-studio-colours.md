@@ -29,14 +29,14 @@ Read: SQLite cannot alter a CHECK constraint on an existing column; changing it 
   IN ('red', ..., 'pink'))` (migration 2). The key of a released colour never changes. The DEFAULT exists because
   `ADD COLUMN ... NOT NULL` needs one; it gives existing studios blue. `add_studio` still writes the key explicitly.
 - `oh3-core` has `StudioColor` with `key()` and `from_key()` (case-sensitive) and no RGB values. The RGB values live in
-  the app (`crates/oh3-app/src/studio_colors.rs`), one light and one dark value per colour, never in the database or
+  the app (`crates/oh3-ui/src/studio_colors.rs`), one light and one dark value per colour, never in the database or
   `oh3-core`.
 - Reading maps the key back; an unknown key is `StorageError::InvalidStudioColor { id, key }`, not a silent fallback.
 - Adding a colour later takes all of these:
   - `oh3-core`: the enum variant, its arm in `key()`, and its place in `StudioColor::ALL`. Nothing forces the last
     one, but `from_key` and the picker read `ALL`, so a colour missing there can neither be read back nor picked.
-  - `oh3-app`: its light and dark value in `studio_colors::fill` and its arm in `studio_colors::name`, and its names
-    (de and en) in the `[color]` table of `locales/app.toml`.
+  - `oh3-ui` (before ADR 0022 `oh3-app`): its light and dark value in `studio_colors::fill` and its arm in
+    `studio_colors::name`, and its names (de and en) in the `[color]` table of `locales/app.toml`.
   - The mark (the swatch's check, a calendar block's text): nothing to decide; `contrast_mark` picks black or white
     by APCA contrast (ADR 0021), and `the_mark_on_every_fill_reaches_the_contrast_for_small_text` checks the new fill
     reaches |Lc| 50. A fill on which neither does needs another value.
@@ -71,7 +71,7 @@ Read: SQLite cannot alter a CHECK constraint on an existing column; changing it 
 - The palette cannot be extended without a release that bumps the schema version; older apps then refuse the file.
 - The colours show as a swatch picker in the add/edit sheet and as dots before the studio's name in the sidebar, the
   Studios page and the detail page's header (`features/studios.md`). The RGB values live in
-  `crates/oh3-app/src/studio_colors.rs`, one light and one dark value each; red equals `style::destructive` (a test
+  `crates/oh3-ui/src/studio_colors.rs`, one light and one dark value each; red equals `style::destructive` (a test
   pins them equal):
 
   | key | de / en | light | dark |

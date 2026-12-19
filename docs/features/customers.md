@@ -161,9 +161,11 @@ nothing of entries and bookings.
   and not at all when reading it fails).
 
 ## Code
-`crates/oh3-app/src/pages/customers/mod.rs` (page), `pages/customer_detail/{mod,facts,tables,state}.rs` (a customer's page), `customer_rows.rs` (filter, order and the bookings count, for the page and the picker), `contact.rs` (email and phone
-with their icons and spoken names), `names.rs` (a customer's name as the app shows it, with the mark), `widgets/search_field.rs`,
-`widgets/customer_picker.rs` (button, popup, keys) and `customer_picker/list.rs` (rows, highlight, drawing),
-`dialogs/{customer_sheet,sheet_frame,confirm,fields}.rs`, `app/store_events.rs` (the failed check); the store commands
-`SaveCustomer`, `ArchiveCustomer`, `CheckCustomer` and their events are in `store.rs`. Strings `customer.*` in
-`crates/oh3-app/locales/app.toml`. Model: `crates/oh3-core/src/{customer,text,upcoming}.rs`.
+`crates/oh3-app/src/pages/customers/mod.rs` (page), `pages/customer_detail/{mod,facts,tables,state}.rs` (a customer's
+page), `dialogs/{customer_sheet,sheet_frame,confirm,fields}.rs`, `app/store_events.rs` (the failed check). In
+`crates/oh3-ui/src/`: `customer_rows.rs` (filter, order and the bookings count, for the page and the picker),
+`contact.rs` (email and phone with their icons and spoken names), `names.rs` (a customer's name as the app shows it,
+with the mark), `widgets/search_field.rs`, `widgets/customer_picker.rs` (button, popup, keys) and
+`customer_picker/list.rs` (rows, highlight, drawing); the store commands `SaveCustomer`, `ArchiveCustomer`,
+`CheckCustomer` and their events are in `store.rs`. Strings `customer.*` in `locales/app.toml`. Model:
+`crates/oh3-core/src/{customer,text,upcoming}.rs`.

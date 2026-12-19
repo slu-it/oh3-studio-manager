@@ -68,8 +68,9 @@ Escape cancels and Enter does nothing. Row buttons are Tab stops, the grip is no
 
 ## Code
 `crates/oh3-app/src/pages/entry_types.rs` (the tab; tests in `pages/entry_types/tests.rs`),
-`widgets/ordered_list.rs` (shared list; `Leading` is the dot or the swatch), `widgets/pattern_swatches.rs`
-(the picker), `type_patterns.rs` (`swatch`, the grey, names), `dialogs/type_sheet.rs` (sheet with the checkbox, `save_outcome`,
+`crates/oh3-ui/src/widgets/ordered_list.rs` (shared list; `Leading` is the dot or the swatch),
+`crates/oh3-ui/src/widgets/pattern_swatches.rs` (the picker), `crates/oh3-ui/src/type_patterns.rs` (`swatch`, the grey,
+names), `dialogs/type_sheet.rs` (sheet with the checkbox, `save_outcome`,
 `shared_with`; separate from `dialogs/sheet.rs` because its fields and checks differ; both use `dialogs/name_field.rs`
 for the name field, the Enter rules and the hint line),
 `dialogs/confirm.rs` (`Target::{Studio, Type, Entry, Booking, Customer}`),

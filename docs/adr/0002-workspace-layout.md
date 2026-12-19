@@ -1,6 +1,6 @@
 # 0002. Cargo workspace layout, toolchain pin and sandbox target dir
 
-- **Status:** Accepted
+- **Status:** Accepted, amended by [0022](0022-crate-split.md): the app is split into `oh3-ui` → `oh3-calendar` → `oh3-sheets` → `oh3-app`
 - **Date:** 2026-12-12
 
 ## Context
@@ -13,7 +13,8 @@ overlay has 20 GB (19 GB free at the start); the host disk has far more.
 
 - One Cargo workspace (`resolver = "3"`, edition 2024) with crates under `crates/`: `oh3-core` (toolkit-free model),
   `oh3-storage` (data dir, SQLite), `oh3-app` (binary `oh3-studio-manager`, egui). Direction and reasons per
-  dependency in `docs/architecture.md`. More crates are added per capability as features arrive.
+  dependency in `docs/architecture.md`. More crates are added per capability as features arrive. (Amended by ADR 0022:
+  the UI kit moved out into `oh3-ui`; the calendar and the sheets follow as `oh3-calendar` and `oh3-sheets`.)
 - Versions only in `[workspace.dependencies]`; lints in `[workspace.lints]` (clippy pedantic as warnings,
   `unwrap_used`/`expect_used` warned, `unsafe_code` forbidden); CI and scripts deny warnings.
 - `rust-toolchain.toml` pins the toolchain (1.100.1) so the sandbox, the Mac and CI compile with the same compiler.

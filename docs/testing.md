@@ -5,7 +5,7 @@
 | Kind | Where | Runs | Needs |
 |---|---|---|---|
 | Unit | `#[cfg(test)] mod tests` next to the code | `verify.sh` | nothing |
-| Headless UI | `crates/oh3-app` unit tests with `egui_kittest` | `verify.sh` | nothing (AccessKit tree, no rendering) |
+| Headless UI | `crates/oh3-ui` and `crates/oh3-app` unit tests with `egui_kittest` (shared helpers: `oh3_ui::test_support`, and `oh3-app`'s `test_support` for the whole app) | `verify.sh` | nothing (AccessKit tree, no rendering) |
 | Window | `crates/oh3-app/tests/window_*.rs`, `#[ignore]`d | `verify.sh --ui`, `full-build.sh` | Xvfb display (`setup-display.sh`) |
 
 ## Running a subset

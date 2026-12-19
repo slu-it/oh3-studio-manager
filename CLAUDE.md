@@ -8,8 +8,9 @@ UI strings are German and English (rust-i18n); code, docs and commits are Englis
 ## Orient yourself
 - Find docs with Grep on `docs/index.md` (case-insensitive, `word|other`); open only matching rows. Don't read the
   index whole or all of `docs/`.
-- Layout: `crates/oh3-core` (toolkit-free model), `crates/oh3-storage` (data dir, SQLite), `crates/oh3-app` (binary,
-  egui views, i18n strings in `locales/app.toml`), `packaging/`, `.github/workflows/`, `docs/`, `.claude/`.
+- Layout: `crates/oh3-core` (toolkit-free model), `crates/oh3-storage` (data dir, SQLite), `crates/oh3-ui` (UI kit:
+  style, widgets, settings, storage worker, formatting, shared test helpers), `crates/oh3-app` (binary: app, pages,
+  calendar, sheets), `locales/app.toml` (i18n strings), `packaging/`, `.github/workflows/`, `docs/`, `.claude/`.
   Crate rules and dependency direction: `docs/architecture.md`.
 - The main branch is `master`.
 

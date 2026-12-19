@@ -19,4 +19,5 @@ Enter and Escape in the studio sheet (Enter saves, Escape cancels), Escape in th
 there), Space/Enter on focused rows and buttons: see `navigation.md` and `studios.md`.
 
 ## Code
-`crates/oh3-app/src/{main,app,startup,theme,style,settings}.rs`; strings in `crates/oh3-app/locales/app.toml`.
+`crates/oh3-app/src/{main,app,startup}.rs`, `crates/oh3-ui/src/{theme,style,settings}.rs`; strings in
+`locales/app.toml`.

@@ -157,6 +157,6 @@ entries), `reorder_studios`) in `studios.rs`; entry type methods (`entry_types`,
 `customer_upcoming`, `archive_customer`) in `customers.rs`; booking methods (`bookings`, `add_booking`,
 `update_booking`, `archive_booking`) in `bookings.rs`; `people_working` and `set_people_working` in `planning.rs`; the
 write transaction and the delete/reorder of ordered tables
-shared in `database.rs`. All run on the storage worker thread (`crates/oh3-app/src/store/worker.rs`, ADR 0008); which lists
-a command sends again is in `store/lists.rs`. Model types and their rules:
+shared in `database.rs`. All run on the storage worker thread (`crates/oh3-ui/src/store/worker.rs`, ADR 0008); which
+lists a command sends again is in `store/lists.rs`. Model types and their rules:
 `crates/oh3-core/src/{studio,entry,customer,booking,staffing}.rs`, shared text checks in `text.rs`.

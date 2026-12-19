@@ -48,5 +48,6 @@
 - `OH3_THEME=dark|light` wins over the stored theme at startup; the tab still shows the stored choice.
 
 ## Code
-`crates/oh3-app/src/{settings.rs,pages/configuration.rs,pages/entry_types.rs,pages/planning.rs,widgets/segmented.rs}`; the choices in
-`crates/oh3-core/src/settings.rs`; strings under `display.` and `planning.` in `crates/oh3-app/locales/app.toml`.
+`crates/oh3-app/src/pages/{configuration,entry_types,planning}.rs`,
+`crates/oh3-ui/src/{settings.rs,widgets/segmented.rs}`; the choices in
+`crates/oh3-core/src/settings.rs`; strings under `display.` and `planning.` in `locales/app.toml`.

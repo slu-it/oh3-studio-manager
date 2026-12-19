@@ -110,13 +110,14 @@ order the user arranged them by dragging (Reorder, below).
 
 ## Code
 `crates/oh3-app/src/dialogs/` (sheet, confirmation, `Dialogs` state; `name_field.rs`: the name field, Enter rules and
-hint line the studio and entry type sheets share), `widgets/banner.rs`, `widgets/swatches.rs` (the colour picker),
-`studio_colors.rs` (the colours' values, names, check colour and the dot), `style.rs` (the rows' leading slot shared by
-the dot and the add row's plus, wider when the list leads with the entry types' swatches), `pages/studio_detail.rs`, `pages/studios.rs` (the page: builds the rows; its view
-tests are in `pages/studios/tests.rs`, `dot_tests.rs` and `scroll_tests.rs`), `widgets/ordered_list.rs` (the list: card,
-rows, add row, scroll), `widgets/list_row.rs` (shared with the table: pencil and trash, highlight, separator) and
-`widgets/ordered_list/drag.rs` (grip, insertion line, `drop_gap` and `new_index`: where a drop lands; view tests of the
-list's look and drag stay in `pages/studios/*tests.rs`, which run through the page), `oh3_core::moved` (the new order),
+hint line the studio and entry type sheets share), `pages/studio_detail.rs`, `pages/studios.rs` (the page: builds the
+rows; its view tests are in `pages/studios/tests.rs`, `dot_tests.rs` and `scroll_tests.rs`, and the list's look and drag
+are tested there too, through the page). In `crates/oh3-ui/src/`: `widgets/banner.rs`, `widgets/swatches.rs` (the colour
+picker), `studio_colors.rs` (the colours' values, names, check colour and the dot), `style.rs` (the rows' leading slot
+shared by the dot and the add row's plus, wider when the list leads with the entry types' swatches),
+`widgets/ordered_list.rs` (the list: card, rows, add row, scroll), `widgets/list_row.rs` (shared with the table: pencil
+and trash, highlight, separator) and `widgets/ordered_list/drag.rs` (grip, insertion line, `drop_gap` and `new_index`:
+where a drop lands). Also `oh3_core::moved` (the new order),
 `pages/mod.rs` (`PageContext::reordered` hands the order to the app), `sidebar.rs` (the add row), `app.rs` (draws banner
 and dialogs, applies a dropped order and sends the commands); strings `studio.*`, `color.*`, `action.*`, `banner.*` in
 `locales/app.toml`.

@@ -15,7 +15,7 @@ touch device.
 
 ## Decision
 
-- **Sizes** live in `crates/oh3-app/src/style.rs` and are applied once at startup to both themes by `style::apply`
+- **Sizes** live in `crates/oh3-ui/src/style.rs` and are applied once at startup to both themes by `style::apply`
   (main's creator closure; view tests use the same function through `app::test_harness`): body and button text
   17 pt, large title (`TextStyle::Heading`) 28 pt, small text 13 pt, monospace 15 pt; `spacing.interact_size`
   44 × 44, so every button, text field, combo box and checkbox row is at least 44 pt tall; button padding 14 × 8,

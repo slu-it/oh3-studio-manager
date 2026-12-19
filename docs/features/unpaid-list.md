@@ -74,6 +74,6 @@ and `crates/oh3-app/src/unpaid_panel/tests/{card,open,strip}.rs` (a card's layou
 ids; the toggle and the strip);
 `crates/oh3-app/src/app/unpaid_list.rs` (`UnpaidList`: the ids, worked out again only when
 `Directory::bookings_generation()` changed); the wiring in `OH3App::show` (`crates/oh3-app/src/app.rs`); sizes
-`UNPAID_MARGIN`, `UNPAID_STRIP_WIDTH`, `UNPAID_CARD_GAP`, `CARD_PADDING` in `crates/oh3-app/src/style.rs`; the flag in
-`crates/oh3-app/src/settings.rs`; `oh3_core::{unpaid, is_overdue}`; strings `unpaid.*` in
-`crates/oh3-app/locales/app.toml`.
+`UNPAID_MARGIN`, `UNPAID_STRIP_WIDTH`, `UNPAID_CARD_GAP`, `CARD_PADDING` in `crates/oh3-ui/src/style.rs`; the flag in
+`crates/oh3-ui/src/settings.rs`; `oh3_core::{unpaid, is_overdue}`; strings `unpaid.*` in
+`locales/app.toml`.
