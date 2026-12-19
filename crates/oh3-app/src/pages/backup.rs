@@ -102,6 +102,16 @@ pub(crate) struct BackupView<'a> {
 /// Draws the tab; returns what the user chose. A dialog's answer and the reveal thread's arrive between frames and are
 /// taken in first. The buttons have fixed ids, so that the focus stays on one while the lines around it change length.
 pub(crate) fn show(ui: &mut egui::Ui, view: BackupView<'_>) -> BackupChanges {
+    // In a small window the rows below the fold scroll into view; everything that takes the focus keeps it in view.
+    egui::ScrollArea::vertical()
+        .id_salt("backup-scroll")
+        .auto_shrink(false)
+        .show(ui, |ui| rows(ui, view))
+        .inner
+}
+
+/// The rows of the tab.
+fn rows(ui: &mut egui::Ui, view: BackupView<'_>) -> BackupChanges {
     let BackupView { status, settings, tab } = view;
     let mut new = settings.clone();
     take_answers(tab, &mut new);

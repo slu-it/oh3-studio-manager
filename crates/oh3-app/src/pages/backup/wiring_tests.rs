@@ -99,3 +99,51 @@ fn an_app_on_a_database_shows_the_backups_folder_of_its_data_folder() {
         tmp.path().join(oh3_storage::BACKUP_DIR_NAME).display()
     ));
 }
+
+#[test]
+fn tabbing_to_back_up_now_at_800_by_500_with_the_error_banner_open_scrolls_it_into_view() {
+    rust_i18n::set_locale("de");
+    let (store, _worker) = Store::fake();
+    let (backups, thread) = Backups::fake();
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(800.0, 500.0))
+        .with_context_setup(oh3_ui::style::apply)
+        .build_ui_state(
+            |ui, app: &mut OH3App| app.show(ui),
+            OH3App::with_backups(store, backups),
+        );
+    harness.run();
+    click(&mut harness, "Einstellungen aufklappen");
+    click(&mut harness, "Datensicherung");
+    thread.emit(BackupEvent::Failed {
+        kind: Some(BackupKind::Manual),
+        detail: "word ".repeat(120),
+    });
+    harness.run();
+    let window = harness.ctx.content_rect();
+    let now = |harness: &Harness<'static, OH3App>| harness.get_by_role_and_label(Role::Button, "Jetzt sichern").rect();
+    assert!(
+        now(&harness).bottom() > window.bottom(),
+        "setup: the button is below the window before it is reached"
+    );
+    harness.get_by_role_and_label(Role::Button, "Ordner wählen …").focus();
+    harness.run();
+
+    for _ in 0..12 {
+        if oh3_ui::test_support::focused_name(&harness).as_deref() == Some("Jetzt sichern") {
+            break;
+        }
+        oh3_ui::test_support::press(&mut harness, egui::Key::Tab);
+    }
+    harness.run();
+
+    assert_eq!(
+        oh3_ui::test_support::focused_name(&harness).as_deref(),
+        Some("Jetzt sichern")
+    );
+    assert!(
+        window.contains_rect(now(&harness)),
+        "{:?} outside {window:?}",
+        now(&harness)
+    );
+}

@@ -4,13 +4,13 @@
 use std::path::PathBuf;
 
 use super::pick_tests::scripted;
-use super::tests::{TabHarness, answering, has, is_disabled, recording, reveal_name, settle, tab, tab_with};
+use super::tests::{TabHarness, answering, has, recording, reveal_name, settle, tab, tab_with};
 use super::*;
-use crate::app::backup_status::LastBackup;
 use egui::accesskit::Role;
 use egui_kittest::kittest::Queryable;
 use oh3_storage::STAGING_DIR_NAME;
 use oh3_ui::test_support::{focused_name, press};
+use rstest::rstest;
 
 fn focus(harness: &mut TabHarness, name: &str) {
     harness.get_by_role_and_label(Role::Button, name).focus();
@@ -24,52 +24,45 @@ fn picked() -> BackupSettings {
     }
 }
 
-#[test]
-fn the_focus_on_back_up_now_stays_when_the_status_grows_from_one_line_to_three() {
-    let mut harness = tab();
-    focus(&mut harness, "Jetzt sichern");
-    let before = harness.get_by_role_and_label(Role::Button, "Jetzt sichern").rect();
-
-    harness.state_mut().status.last = Some(LastBackup::Failed {
-        kind: None,
-        detail: "word ".repeat(120),
-        at: jiff::Timestamp::UNIX_EPOCH,
-    });
-    harness.run();
-
-    let after = harness.get_by_role_and_label(Role::Button, "Jetzt sichern").rect();
-    assert_eq!(
-        after.top(),
-        before.top(),
-        "the button does not move (the status is below it)"
-    );
-    assert_eq!(focused_name(&harness).as_deref(), Some("Jetzt sichern"));
-    let status = harness.get_by_label_contains("Sicherung fehlgeschlagen").rect();
-    assert!(
-        status.height() > 2.5 * oh3_ui::style::BODY,
-        "the status is {status:?}: not three lines"
-    );
+/// How a line comes up above the interval and the button: a refused pick, or a picked folder "Show in Finder" cannot find.
+#[derive(Debug, Clone, Copy)]
+enum Notice {
+    Refusal,
+    NotFound,
 }
 
-#[test]
-fn the_focus_on_default_stays_when_a_refusal_line_appears() {
+#[rstest]
+#[case::now_and_refusal("Jetzt sichern", Notice::Refusal)]
+#[case::now_and_not_found("Jetzt sichern", Notice::NotFound)]
+#[case::segment_and_refusal("2 Std.", Notice::Refusal)]
+#[case::segment_and_not_found("2 Std.", Notice::NotFound)]
+fn the_focus_stays_on_a_control_below_when_a_line_appears_above_it(#[case] control: &str, #[case] notice: Notice) {
     let (picker, answer) = scripted();
-    let mut harness = tab_with("de", picked(), BackupStatus::default(), picker, recording().0);
+    let gone = tempfile::tempdir().unwrap().path().join("gone");
+    let settings = BackupSettings {
+        folder: Some(gone.clone()),
+        ..BackupSettings::default()
+    };
+    let mut harness = tab_with("de", settings, BackupStatus::default(), picker, recording().0);
     let data = harness.state().data.path().to_owned();
     *answer.lock().unwrap() = Some(data.join(STAGING_DIR_NAME));
-    focus(&mut harness, "Standard");
+    focus(&mut harness, control);
     let ctx = harness.ctx.clone();
-    harness.state_mut().tab.picker.start_folder_pick(&ctx, None, data);
+    let line = match notice {
+        Notice::Refusal => {
+            harness.state_mut().tab.picker.start_folder_pick(&ctx, None, data);
+            "Diesen Ordner nutzt die App selbst; bitte einen anderen wählen.".to_owned()
+        }
+        Notice::NotFound => {
+            let runner = recording().0;
+            harness.state_mut().tab.reveal = crate::reveal::reveal(gone.clone(), false, runner, &ctx);
+            format!("Ordner nicht gefunden: {}", gone.display())
+        }
+    };
 
-    settle(&mut harness, |harness| {
-        has(
-            harness,
-            "Diesen Ordner nutzt die App selbst; bitte einen anderen wählen.",
-        )
-    });
+    settle(&mut harness, |harness| has(harness, &line));
 
-    assert!(!is_disabled(&harness, "Standard"), "setup");
-    assert_eq!(focused_name(&harness).as_deref(), Some("Standard"));
+    assert_eq!(focused_name(&harness).as_deref(), Some(control));
 }
 
 #[test]
