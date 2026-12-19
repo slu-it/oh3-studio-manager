@@ -5,7 +5,8 @@
 #
 # Steps: refuse if another cargo process runs (a shared target dir makes files vanish under running tests) →
 # verify.sh --no-fmt (fmt check, clippy, all headless tests) → verify.sh --ui on display :92 (window tests) →
-# cargo doc with warnings denied → docs index check → packaging/test-packaging.sh → script tests
+# cargo doc with warnings denied → release features check (no test-support in oh3-app's normal feature graph, ADR
+# 0022) → docs index check → packaging/test-packaging.sh → script tests
 # (.claude/scripts/tests/run.sh) → shellcheck of .claude/scripts (with tests/ and lib/), packaging and root scripts
 # (if installed).
 #
@@ -50,6 +51,7 @@ doc() {
   fi
 }
 step "cargo doc" doc
+step "release features" check_release_features
 step "docs index" "$ROOT/.claude/scripts/check-docs-index.sh"
 step "packaging tests" bash "$ROOT/packaging/test-packaging.sh"
 step "script tests" bash "$ROOT/.claude/scripts/tests/run.sh"

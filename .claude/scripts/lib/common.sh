@@ -77,3 +77,18 @@ touch_targets() {
   done <<<"$paths"
   if [ "$n" -eq 0 ]; then echo "cargo metadata lists no target in $root"; return 1; fi
 }
+
+# check_release_features: the release check of ADR 0022: the `test-support` feature must not be in oh3-app's normal
+# feature graph (`cargo tree -p oh3-app -e features,normal`). Returns 0 clean, 1 when it leaks (the lines are
+# printed), 2 when cargo tree itself fails.
+check_release_features() {
+  local tree leaks
+  tree="$(cargo tree -p oh3-app -e features,normal --manifest-path "$ROOT/Cargo.toml" --locked 2>&1)" || { echo "release features: INCOMPLETE (cargo tree failed)"; printf '%s\n' "$tree" | head -10; return 2; }
+  leaks="$(printf '%s\n' "$tree" | grep 'test-support')"
+  if [ -n "$leaks" ]; then
+    printf '%s\n' "$leaks"
+    echo "release features: FAILED (test-support is in oh3-app's normal feature graph)"
+    return 1
+  fi
+  echo "release features: OK (no test-support in oh3-app's normal graph)"
+}
