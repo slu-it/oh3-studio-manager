@@ -4,7 +4,6 @@ mod app;
 mod app_icon;
 #[cfg(test)]
 mod calendar_tests;
-mod dialogs;
 mod pages;
 mod sidebar;
 mod startup;

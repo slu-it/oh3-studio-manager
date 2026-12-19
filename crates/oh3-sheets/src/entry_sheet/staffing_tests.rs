@@ -2,7 +2,7 @@
 
 use super::logic::{partners, staffing_lines};
 use super::tests::{DAY, entry, new_draft, quarter};
-use crate::dialogs::Known;
+use crate::Known;
 use jiff::civil::{Date, date};
 use oh3_core::{
     BookingId, BookingStatus, CalendarEntry, EntryConflicts, EntryDraft, EntryId, EntryLink, PeopleWorking, Quarter,

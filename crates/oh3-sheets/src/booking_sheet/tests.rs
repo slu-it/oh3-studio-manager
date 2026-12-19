@@ -1,5 +1,5 @@
 //! View tests of the booking sheet: what it shows, its fields and errors, the hint for the entries, the deleted
-//! customer and what Save does, on a bare [`Dialogs`] (the harness is in `dialogs/tests.rs`).
+//! customer and what Save does, on a bare [`Dialogs`] (the harness is in `tests.rs`).
 
 use super::super::Dialogs;
 use super::super::tests::{Fixture, harness_with};
@@ -22,32 +22,32 @@ mod title;
 /// The picker row of Anna in the fixture, as a screen reader names it.
 const ANNA_ROW: &str = "Anna Weber, E-Mail anna@example.com, Telefon 0170 111";
 
-pub(in crate::dialogs) const TALL: egui::Vec2 = egui::vec2(800.0, 1400.0);
+pub(crate) const TALL: egui::Vec2 = egui::vec2(800.0, 1400.0);
 /// The fixture's today.
-pub(in crate::dialogs) const TODAY: Date = date(2026, 12, 14);
+pub(crate) const TODAY: Date = date(2026, 12, 14);
 
-pub(in crate::dialogs) fn anna() -> Customer {
+pub(crate) fn anna() -> Customer {
     customer(1, "Anna Weber", "anna@example.com", "0170 111")
 }
 
 /// A customer who was deleted.
-pub(in crate::dialogs) fn dora() -> Customer {
+pub(crate) fn dora() -> Customer {
     let mut dora = customer(2, "Dora Gone", "", "");
     dora.archived = true;
     dora
 }
 
-pub(in crate::dialogs) fn bert() -> Customer {
+pub(crate) fn bert() -> Customer {
     customer(3, "Bert Braun", "", "")
 }
 
 /// The app's confirmed customers in these tests: Anna, the deleted Dora and Bert.
-pub(in crate::dialogs) fn people() -> Vec<Customer> {
+pub(crate) fn people() -> Vec<Customer> {
     vec![anna(), dora(), bert()]
 }
 
 /// Booking 7 of Anna on the 20th, confirmed, titled "Hochzeit", for 4 people, with a note.
-pub(in crate::dialogs) fn stored() -> BookingSummary {
+pub(crate) fn stored() -> BookingSummary {
     let mut summary = booked(7, 1, date(2026, 12, 20), Confirmed, "Hochzeit", "4");
     summary.booking.details = BookingInfo::parse(&RawBooking {
         title: "Hochzeit".to_owned(),
@@ -59,7 +59,7 @@ pub(in crate::dialogs) fn stored() -> BookingSummary {
 }
 
 /// The sheet opened by `open` in `locale`, the app having confirmed `people()` and `bookings`.
-pub(in crate::dialogs) fn sheet_of(
+pub(crate) fn sheet_of(
     locale: &str,
     bookings: Vec<BookingSummary>,
     open: impl FnOnce(&mut Dialogs),
@@ -69,22 +69,19 @@ pub(in crate::dialogs) fn sheet_of(
     })
 }
 
-pub(in crate::dialogs) fn new_sheet(locale: &str) -> Harness<'static, Fixture> {
+pub(crate) fn new_sheet(locale: &str) -> Harness<'static, Fixture> {
     sheet_of(locale, Vec::new(), |dialogs| dialogs.open_new_booking(TODAY))
 }
 
 /// The sheet editing `summary`.
-pub(in crate::dialogs) fn edit_sheet(summary: &BookingSummary) -> Harness<'static, Fixture> {
+pub(crate) fn edit_sheet(summary: &BookingSummary) -> Harness<'static, Fixture> {
     let shown = summary.clone();
     sheet_of("de", vec![summary.clone()], move |dialogs| {
         dialogs.open_edit_booking(&shown);
     })
 }
 
-pub(in crate::dialogs) fn text_input<'h>(
-    harness: &'h Harness<'static, Fixture>,
-    label: &'h str,
-) -> egui_kittest::Node<'h> {
+pub(crate) fn text_input<'h>(harness: &'h Harness<'static, Fixture>, label: &'h str) -> egui_kittest::Node<'h> {
     let role = if label == "Notiz" || label == "Note" {
         Role::MultilineTextInput
     } else {
@@ -93,29 +90,27 @@ pub(in crate::dialogs) fn text_input<'h>(
     harness.get_by_role_and_label(role, label)
 }
 
-pub(in crate::dialogs) fn type_into(harness: &mut Harness<'static, Fixture>, label: &str, text: &str) {
+pub(crate) fn type_into(harness: &mut Harness<'static, Fixture>, label: &str, text: &str) {
     let field = text_input(harness, label);
     field.focus();
     field.type_text(text);
     harness.run_steps(12);
 }
 
-pub(in crate::dialogs) fn has(harness: &Harness<'static, Fixture>, text: &str) -> bool {
+pub(crate) fn has(harness: &Harness<'static, Fixture>, text: &str) -> bool {
     harness.query_by_label(text).is_some()
 }
 
-pub(in crate::dialogs) fn is_open(harness: &Harness<'static, Fixture>) -> bool {
+pub(crate) fn is_open(harness: &Harness<'static, Fixture>) -> bool {
     has(harness, "Neue Buchung") || has(harness, "Buchung bearbeiten")
 }
 
-pub(in crate::dialogs) fn sent<'h>(harness: &'h Harness<'static, Fixture>) -> &'h [StoreCommand] {
+pub(crate) fn sent<'h>(harness: &'h Harness<'static, Fixture>) -> &'h [StoreCommand] {
     &harness.state().sent
 }
 
 /// The booking the last `SaveBooking` carried, with its attempt and what it replaces; it was sent with the fixture's today.
-pub(in crate::dialogs) fn saved(
-    harness: &Harness<'static, Fixture>,
-) -> Option<(SaveId, Option<BookingId>, NewBooking)> {
+pub(crate) fn saved(harness: &Harness<'static, Fixture>) -> Option<(SaveId, Option<BookingId>, NewBooking)> {
     match sent(harness).last() {
         Some(StoreCommand::SaveBooking {
             save,
@@ -131,25 +126,25 @@ pub(in crate::dialogs) fn saved(
 }
 
 /// Picks the customer `name` from the open picker list (opening it first).
-pub(in crate::dialogs) fn pick(harness: &mut Harness<'static, Fixture>, button: &str, name: &str) {
+pub(crate) fn pick(harness: &mut Harness<'static, Fixture>, button: &str, name: &str) {
     click_button(harness, button);
     click_button(harness, name);
 }
 
 /// Picks the day `label` ("Mittwoch, 16. Dezember 2026") in the month picker.
-pub(in crate::dialogs) fn pick_day(harness: &mut Harness<'static, Fixture>, button: &str, label: &str) {
+pub(crate) fn pick_day(harness: &mut Harness<'static, Fixture>, button: &str, label: &str) {
     click_button(harness, button);
     click_button(harness, label);
 }
 
 /// Opens the status list.
-pub(in crate::dialogs) fn open_status(harness: &mut Harness<'static, Fixture>) {
+pub(crate) fn open_status(harness: &mut Harness<'static, Fixture>) {
     harness.get_by_role_and_label(Role::ComboBox, "Status").click();
     harness.run();
 }
 
 /// The names of the sheet's controls from top to bottom, those of the fields only.
-pub(in crate::dialogs) fn controls(harness: &Harness<'static, Fixture>) -> Vec<String> {
+pub(crate) fn controls(harness: &Harness<'static, Fixture>) -> Vec<String> {
     let mut found: Vec<(f32, String)> = [
         Role::Button,
         Role::CheckBox,

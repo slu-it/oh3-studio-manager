@@ -4,7 +4,7 @@ use super::tests::{
     TALL, anna, answer, disabled, edit_sheet, field, has, is_open, new_sheet, refused, sent, sheet_of, type_into,
 };
 use super::*;
-use crate::dialogs::Dialogs;
+use crate::Dialogs;
 use egui::accesskit::Role;
 use egui_kittest::kittest::Queryable;
 use oh3_ui::store::{SaveId, StoreCommand};

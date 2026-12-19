@@ -12,8 +12,8 @@ use rust_i18n::t;
 
 use super::Form;
 use super::ids::Ids;
-use crate::dialogs::Known;
-use crate::dialogs::booking_sheet::Preset;
+use crate::Known;
+use crate::booking_sheet::Preset;
 use oh3_ui::booking_status;
 use oh3_ui::booking_text::people;
 use oh3_ui::directory::Directory;

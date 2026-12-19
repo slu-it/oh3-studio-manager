@@ -7,8 +7,8 @@ use egui_phosphor::regular::{CARET_DOWN, CARET_RIGHT};
 use oh3_core::{ConfigTab, Navigation, Page, Section, Studio, StudioId};
 use rust_i18n::t;
 
-use crate::dialogs::Dialogs;
 use crate::pages::configuration;
+use oh3_sheets::Dialogs;
 use oh3_ui::studio_colors;
 use oh3_ui::style::{
     BODY, HIGHLIGHT_CORNER, HIGHLIGHT_INSET, ICON_HIGHLIGHT_GAP, ROW_HEIGHT, SMALL, SUB_ROW_HEIGHT, keep_focus_in_view,

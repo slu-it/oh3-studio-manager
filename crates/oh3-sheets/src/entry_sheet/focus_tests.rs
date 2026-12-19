@@ -174,7 +174,7 @@ fn escape_with_the_info_popup_open_closes_the_popup_and_not_the_sheet() {
     harness.run_steps(10);
     assert!(egui::Popup::is_any_open(&harness.ctx), "setup");
 
-    crate::dialogs::layer_tests::hold_frame(&mut harness, egui::Key::Escape);
+    crate::layer_tests::hold_frame(&mut harness, egui::Key::Escape);
     harness.run_steps(5);
 
     assert!(!egui::Popup::is_any_open(&harness.ctx), "popup closed");

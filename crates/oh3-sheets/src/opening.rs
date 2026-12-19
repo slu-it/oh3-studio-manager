@@ -11,12 +11,12 @@ use oh3_ui::directory::Directory;
 
 impl Dialogs {
     /// Opens the sheet for a new studio.
-    pub(crate) fn open_new(&mut self) {
+    pub fn open_new(&mut self) {
         self.open(sheet::Mode::New);
     }
 
     /// Opens the sheet for renaming `studio`.
-    pub(crate) fn open_edit(&mut self, studio: &Studio) {
+    pub fn open_edit(&mut self, studio: &Studio) {
         self.open(sheet::Mode::Edit(studio.clone()));
     }
 
@@ -26,12 +26,12 @@ impl Dialogs {
     }
 
     /// Opens the sheet for a new entry type.
-    pub(crate) fn open_new_type(&mut self) {
+    pub fn open_new_type(&mut self) {
         self.open_type(type_sheet::Mode::New);
     }
 
     /// Opens the sheet for editing the entry type `kind`.
-    pub(crate) fn open_edit_type(&mut self, kind: &EntryType) {
+    pub fn open_edit_type(&mut self, kind: &EntryType) {
         self.open_type(type_sheet::Mode::Edit(kind.clone()));
     }
 
@@ -41,12 +41,12 @@ impl Dialogs {
     }
 
     /// Opens the sheet for a new entry, filled in as `draft`.
-    pub(crate) fn open_new_entry(&mut self, draft: EntryDraft) {
+    pub fn open_new_entry(&mut self, draft: EntryDraft) {
         self.open_entry(None, None, draft);
     }
 
     /// Opens the sheet to edit `entry`.
-    pub(crate) fn open_edit_entry(&mut self, entry: &CalendarEntry) {
+    pub fn open_edit_entry(&mut self, entry: &CalendarEntry) {
         self.open_entry(Some(entry.id), Some(entry.time), EntryDraft::from_entry(entry));
     }
 
@@ -56,12 +56,12 @@ impl Dialogs {
     }
 
     /// Opens the sheet for a new booking on `today`, for nobody yet.
-    pub(crate) fn open_new_booking(&mut self, today: Date) {
+    pub fn open_new_booking(&mut self, today: Date) {
         self.open_new_booking_as(BookingDraft::on(today));
     }
 
     /// Opens the sheet for a new booking on `today` for `customer`.
-    pub(crate) fn open_new_booking_for(&mut self, today: Date, customer: CustomerId) {
+    pub fn open_new_booking_for(&mut self, today: Date, customer: CustomerId) {
         self.open_new_booking_as(BookingDraft {
             customer: Some(customer),
             ..BookingDraft::on(today)
@@ -84,7 +84,7 @@ impl Dialogs {
     }
 
     /// Opens the sheet to edit the booking in `summary`.
-    pub(crate) fn open_edit_booking(&mut self, summary: &BookingSummary) {
+    pub fn open_edit_booking(&mut self, summary: &BookingSummary) {
         self.openings += 1;
         self.booking_for_entry = false;
         self.open_saved_booking = false;
@@ -94,7 +94,7 @@ impl Dialogs {
     /// Opens the sheet of the booking in `summary` with `status` picked, if that status is refused for its deleted customer
     /// ([`Directory::refuses`]): it shows why.
     /// Returns whether it would; else the status can be saved as it is.
-    pub(crate) fn open_refused_status(
+    pub fn open_refused_status(
         &mut self,
         summary: &BookingSummary,
         status: BookingStatus,
@@ -114,12 +114,12 @@ impl Dialogs {
     }
 
     /// Opens the sheet for a new customer.
-    pub(crate) fn open_new_customer(&mut self) {
+    pub fn open_new_customer(&mut self) {
         self.add_customer(String::new(), None);
     }
 
     /// Opens the sheet to edit `customer`.
-    pub(crate) fn open_edit_customer(&mut self, customer: &Customer) {
+    pub fn open_edit_customer(&mut self, customer: &Customer) {
         self.openings += 1;
         self.customer_for = None;
         self.customer_sheet = Some(customer_sheet::CustomerSheet::edit(customer.clone(), self.openings));
@@ -142,17 +142,17 @@ impl Dialogs {
     }
 
     /// Asks whether to delete `studio`; the dialog names it as it is now.
-    pub(crate) fn ask_delete(&mut self, studio: &Studio) {
+    pub fn ask_delete(&mut self, studio: &Studio) {
         self.confirm = Some(confirm::ConfirmDelete::new(confirm::Target::Studio(studio.clone())));
     }
 
     /// Asks whether to delete the entry type `kind`; the dialog names it as it is now.
-    pub(crate) fn ask_delete_type(&mut self, kind: &EntryType) {
+    pub fn ask_delete_type(&mut self, kind: &EntryType) {
         self.confirm = Some(confirm::ConfirmDelete::new(confirm::Target::Type(kind.clone())));
     }
 
     /// Asks whether to delete the booking in `summary`; the dialog names it, and counts its entries, as they are now.
-    pub(crate) fn ask_delete_booking(&mut self, summary: &BookingSummary, directory: &Directory) {
+    pub fn ask_delete_booking(&mut self, summary: &BookingSummary, directory: &Directory) {
         let booking = &summary.booking;
         let request = booking_sheet::DeleteRequest::new(
             directory,
@@ -174,7 +174,7 @@ impl Dialogs {
 
     /// Asks whether to delete `customer`; the dialog names them as they are now and asks the worker what they still have
     /// from today on.
-    pub(crate) fn ask_delete_customer(&mut self, customer: &Customer) {
+    pub fn ask_delete_customer(&mut self, customer: &Customer) {
         self.ask_delete_customer_named(customer.id, customer.details.name().to_owned());
     }
 

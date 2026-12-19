@@ -2649,6 +2649,7 @@ dependencies = [
  "jiff",
  "oh3-calendar",
  "oh3-core",
+ "oh3-sheets",
  "oh3-storage",
  "oh3-ui",
  "rstest",
@@ -2684,6 +2685,23 @@ version = "1.0.0"
 dependencies = [
  "jiff",
  "rstest",
+ "uuid",
+]
+
+[[package]]
+name = "oh3-sheets"
+version = "1.0.0"
+dependencies = [
+ "egui",
+ "egui-phosphor",
+ "egui_kittest",
+ "jiff",
+ "oh3-calendar",
+ "oh3-core",
+ "oh3-storage",
+ "oh3-ui",
+ "rstest",
+ "rust-i18n",
  "uuid",
 ]
 

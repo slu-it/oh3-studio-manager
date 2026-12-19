@@ -65,7 +65,7 @@ impl OH3App {
 
     /// The open sheet and dialog (view tests open one).
     #[cfg(test)]
-    pub(crate) fn dialogs_mut(&mut self) -> &mut crate::dialogs::Dialogs {
+    pub(crate) fn dialogs_mut(&mut self) -> &mut oh3_sheets::Dialogs {
         &mut self.dialogs
     }
 

@@ -6,7 +6,7 @@ use egui_phosphor::regular::USER;
 use oh3_core::{EntryType, EntryTypeId, TypePattern};
 use rust_i18n::t;
 
-use crate::dialogs::Dialogs;
+use oh3_sheets::Dialogs;
 use oh3_ui::type_patterns;
 use oh3_ui::widgets::list_row::RowAction;
 use oh3_ui::widgets::ordered_list::{self, Leading, Row};

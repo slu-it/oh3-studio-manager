@@ -7,13 +7,13 @@ use oh3_core::{
 use oh3_storage::{StorageError, Upcoming};
 
 use self::unpaid_list::UnpaidList;
-use crate::dialogs::{Dialogs, Known};
 use crate::pages::PageContext;
 use crate::pages::bookings::BookingsState;
 use crate::pages::customer_detail::CustomerPageState;
 use crate::pages::customers::CustomersState;
 use crate::startup::Startup;
 use crate::{pages, sidebar, unpaid_panel};
+use oh3_sheets::{Dialogs, Known};
 use oh3_ui::directory::Directory;
 use oh3_ui::settings::{self, Settings};
 use oh3_ui::store::{CountOf, Failure, SaveId, Store, StoreCommand, Watch};

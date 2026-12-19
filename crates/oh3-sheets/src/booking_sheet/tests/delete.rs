@@ -144,7 +144,7 @@ fn confirming_archives_the_booking_at_the_time_of_now_and_closes_the_sheet() {
         panic!("{:?}", sent(&harness));
     };
     assert_eq!(*id, stored().booking.id);
-    assert_eq!(*at, crate::dialogs::tests::NOW.parse().unwrap());
+    assert_eq!(*at, crate::tests::NOW.parse().unwrap());
     assert!(!is_open(&harness), "the sheet stays open");
     assert!(!has(&harness, "Buchung löschen?"), "the dialog stays open");
 }

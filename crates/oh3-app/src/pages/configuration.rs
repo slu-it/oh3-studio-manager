@@ -3,7 +3,7 @@
 use oh3_core::{ConfigTab, EntryType, EntryTypeId, LanguageChoice, Navigation, Page, PeopleWorking, ThemeChoice};
 use rust_i18n::t;
 
-use crate::dialogs::Dialogs;
+use oh3_sheets::Dialogs;
 use oh3_ui::settings::Settings;
 use oh3_ui::widgets::segmented;
 

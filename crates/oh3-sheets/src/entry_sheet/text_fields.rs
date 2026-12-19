@@ -8,8 +8,8 @@ use super::Form;
 use super::booking::booking_in;
 use super::ids::{Field, Ids};
 use super::logic::title_hint;
-use crate::dialogs::Known;
-use crate::dialogs::fields as common;
+use crate::Known;
+use crate::fields as common;
 use oh3_ui::directory::Directory;
 
 impl Form {

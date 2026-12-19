@@ -1,5 +1,5 @@
 //! View tests of the customer sheet: what it shows, its errors and warnings, and what Save, Delete, Enter and Escape do,
-//! on a bare [`Dialogs`] (the harness is in `dialogs/tests.rs`).
+//! on a bare [`Dialogs`] (the harness is in `tests.rs`).
 
 use rstest::rstest;
 

@@ -1,0 +1,34 @@
+[package]
+name = "oh3-sheets"
+description = "OH3 Studio Manager sheets: the side sheets and dialogs for studios, entries, bookings, customers and entry types"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[features]
+# The test hooks (`Dialogs::open_waiting_customer`, …). Higher crates turn it on in their `[dev-dependencies]` only, so
+# the release binary has none of it (ADR 0022).
+test-support = []
+
+[dependencies]
+oh3-core.workspace = true
+oh3-storage.workspace = true
+oh3-ui.workspace = true
+oh3-calendar.workspace = true
+egui.workspace = true
+egui-phosphor.workspace = true
+jiff.workspace = true
+rust-i18n.workspace = true
+
+[dev-dependencies]
+oh3-ui = { workspace = true, features = ["test-support"] }
+oh3-calendar = { workspace = true, features = ["test-support"] }
+egui_kittest.workspace = true
+rstest.workspace = true
+uuid.workspace = true
+
+[lints]
+workspace = true

@@ -182,7 +182,7 @@ pub(super) fn field_error(error: FieldError) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::dialogs::name_field::name_field;
+    use crate::name_field::name_field;
     use egui::accesskit::Role;
     use egui_kittest::Harness;
     use egui_kittest::kittest::Queryable;

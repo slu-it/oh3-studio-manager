@@ -2,10 +2,10 @@
 //! is for and what each of the two waits for. The delete dialog above the sheet is covered in `layer_tests`.
 
 use super::*;
-use crate::dialogs::layer_tests::{
+use crate::layer_tests::{
     hold_frame, keep_holding_escape, key_frame, open_layer_and_press, release_escape_and_press_enter,
 };
-use crate::dialogs::tests::focused;
+use crate::tests::focused;
 use rstest::rstest;
 
 const ADD: &str = "Neuer Kunde …";

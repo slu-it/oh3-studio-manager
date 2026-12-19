@@ -42,6 +42,8 @@ mod type_sheet_person_tests;
 #[cfg(test)]
 mod type_sheet_tests;
 
+rust_i18n::i18n!("../../locales", fallback = "de");
+
 use self::entry_sheet::SaveRequest;
 use self::saving::{WaitingSheet as _, answer, pending};
 use jiff::Timestamp;
@@ -65,19 +67,19 @@ enum Step {
 /// entries of the current watch (the entry sheet's overlap warning looks in them for the entries at the draft's time, and its
 /// staffing warning for those around the draft's or the kept time, with a break each side), and today.
 #[derive(Debug, Clone, Copy)]
-pub(crate) struct Known<'a> {
-    pub(crate) studios: &'a [Studio],
-    pub(crate) entry_types: &'a [EntryType],
-    pub(crate) entries: &'a [CalendarEntry],
+pub struct Known<'a> {
+    pub studios: &'a [Studio],
+    pub entry_types: &'a [EntryType],
+    pub entries: &'a [CalendarEntry],
     /// All customers and bookings, found by id.
-    pub(crate) directory: &'a Directory,
+    pub directory: &'a Directory,
     /// What the customer last checked still has from today on, for the delete dialog.
-    pub(crate) customer_upcoming: Option<(CustomerId, Upcoming)>,
-    pub(crate) today: Date,
+    pub customer_upcoming: Option<(CustomerId, Upcoming)>,
+    pub today: Date,
     /// How many people work, for the entry sheet's staffing warning; `None` until the worker has said.
-    pub(crate) people_working: Option<PeopleWorking>,
+    pub people_working: Option<PeopleWorking>,
     /// Now, for the commands that stamp the time (archiving).
-    pub(crate) now: Timestamp,
+    pub now: Timestamp,
 }
 
 /// A sheet that can ask for another one above it, to add a record it then uses.
@@ -90,7 +92,7 @@ enum Asking {
 /// Which modals are open. At most one of each; the window draws them above everything else, in the order of `show`: a
 /// sheet opened from another one is above it.
 #[derive(Debug, Default)]
-pub(crate) struct Dialogs {
+pub struct Dialogs {
     sheet: Option<sheet::Sheet>,
     type_sheet: Option<type_sheet::TypeSheet>,
     entry_sheet: Option<entry_sheet::EntrySheet>,
@@ -116,7 +118,7 @@ impl Dialogs {
     /// The sheet that waits for it closes on success and shows the failure otherwise; an answer to any other attempt
     /// (an earlier one, or of a sheet that is gone) changes nothing.
     /// Returns the booking that was saved, if it was one.
-    pub(crate) fn saved(&mut self, save: SaveId, result: Result<SavedId, Failure>) -> Option<Booking> {
+    pub fn saved(&mut self, save: SaveId, result: Result<SavedId, Failure>) -> Option<Booking> {
         let mut saved = None;
         if pending(self.customer_sheet.as_ref()) == Some(save) {
             let name = self.customer_sheet.as_ref().map(|sheet| sheet.saved_name().to_owned());
@@ -165,12 +167,12 @@ impl Dialogs {
     }
 
     /// The id of a save that no sheet makes: no sheet's attempt has it.
-    pub(crate) fn next_save(&mut self) -> SaveId {
+    pub fn next_save(&mut self) -> SaveId {
         next_save(&mut self.saves)
     }
 
     /// The saves that wait for their answers: at most one per open sheet.
-    pub(crate) fn pending_saves(&self) -> impl Iterator<Item = SaveId> {
+    pub fn pending_saves(&self) -> impl Iterator<Item = SaveId> {
         [
             pending(self.entry_sheet.as_ref()),
             pending(self.booking_sheet.as_ref()),
@@ -182,14 +184,14 @@ impl Dialogs {
 
     /// The booking to open since the last call: the one the user asked for in an entry's sheet (which is closed), or a new one
     /// that was saved from the Bookings page or a customer's page.
-    pub(crate) fn take_booking_to_open(&mut self) -> Option<BookingId> {
+    pub fn take_booking_to_open(&mut self) -> Option<BookingId> {
         self.booking_to_open.take()
     }
 
     /// Opens a customer sheet whose save, sent at `now`, waits for its answer, and returns the attempt: a second sheet
     /// that waits, for tests of several pending saves.
-    #[cfg(test)]
-    pub(crate) fn open_waiting_customer(&mut self, now: f64) -> SaveId {
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn open_waiting_customer(&mut self, now: f64) -> SaveId {
         self.open_new_customer();
         let save = next_save(&mut self.saves);
         if let Some(sheet) = &mut self.customer_sheet {
@@ -199,26 +201,26 @@ impl Dialogs {
     }
 
     /// Why the customer sheet's last save failed; `None` while it waits or once it is closed.
-    #[cfg(test)]
-    pub(crate) fn customer_sheet_failure(&self) -> Option<&Failure> {
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn customer_sheet_failure(&self) -> Option<&Failure> {
         self.customer_sheet.as_ref().and_then(|sheet| sheet.saving().failure())
     }
 
     /// The day the open entry sheet is on, joined with its kept time if it has one (that may run over midnight): the app
     /// watches its entries (and a break around them) for the overlap and the staffing warning.
-    pub(crate) fn sheet_day(&self) -> Option<TimeRange> {
+    pub fn sheet_day(&self) -> Option<TimeRange> {
         self.entry_sheet.as_ref().map(entry_sheet::EntrySheet::watched_range)
     }
 
     /// The worker could not say what a customer still has: the open delete dialog stops waiting for the answer.
-    pub(crate) fn check_failed(&mut self) {
+    pub fn check_failed(&mut self) {
         if let Some(confirm) = &mut self.confirm {
             confirm.check_failed();
         }
     }
 
     /// Whether any sheet or dialog is open: the keyboard belongs to it.
-    pub(crate) fn is_open(&self) -> bool {
+    pub fn is_open(&self) -> bool {
         self.sheet.is_some()
             || self.type_sheet.is_some()
             || self.entry_sheet.is_some()
@@ -229,18 +231,18 @@ impl Dialogs {
 
     /// Whether `show` will send a dialog's question to the worker (the target's entry count, a customer's upcoming
     /// items): the app's last answers are older ones, which the dialog must not show.
-    pub(crate) fn asking(&self) -> bool {
+    pub fn asking(&self) -> bool {
         self.confirm.as_ref().is_some_and(confirm::ConfirmDelete::asks)
     }
 
     /// Whether a dialog waits for the worker to check a customer; `upcoming` is the app's last answer.
-    pub(crate) fn waits_for_check(&self, upcoming: Option<(CustomerId, Upcoming)>) -> bool {
+    pub fn waits_for_check(&self, upcoming: Option<(CustomerId, Upcoming)>) -> bool {
         self.confirm.as_ref().is_some_and(|confirm| confirm.waits(upcoming))
     }
 
     /// Draws whatever is open and hands the commands the user confirmed to `send`. `entry_count` is the app's last
     /// entry count, `known` what it last confirmed.
-    pub(crate) fn show(
+    pub fn show(
         &mut self,
         ctx: &egui::Context,
         entry_count: Option<(CountOf, u64)>,

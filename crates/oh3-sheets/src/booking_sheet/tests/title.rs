@@ -2,7 +2,7 @@
 //! do with them.
 
 use super::*;
-use crate::dialogs::layer_tests::hold_frame;
+use crate::layer_tests::hold_frame;
 use oh3_ui::test_support::{painted_in_field, placeholder_of};
 
 const ICON: &str = "Hinweis zum Titel";

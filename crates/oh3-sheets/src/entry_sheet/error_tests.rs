@@ -37,13 +37,13 @@ fn a_note_over_2000_characters_shows_its_error() {
 /// Each error through the function that words it, in `locale`: swapped or missing texts fail.
 #[rstest]
 #[case::studio(|| fields::studio_error(StudioError::NoStudio), "Please choose a studio")]
-#[case::too_long(|| crate::dialogs::fields::field_error(FieldError::TooLong { max: 100 }), "At most 100 characters")]
-#[case::phone(|| crate::dialogs::fields::field_error(FieldError::InvalidPhone), "Only digits, spaces and + - / ( )")]
+#[case::too_long(|| crate::fields::field_error(FieldError::TooLong { max: 100 }), "At most 100 characters")]
+#[case::phone(|| crate::fields::field_error(FieldError::InvalidPhone), "Only digits, spaces and + - / ( )")]
 #[case::email(
-    || crate::dialogs::fields::field_error(FieldError::InvalidEmail),
+    || crate::fields::field_error(FieldError::InvalidEmail),
     "Please enter an email address like name@example.com"
 )]
-#[case::people(|| crate::dialogs::fields::field_error(FieldError::InvalidPeople), "A whole number from 1 to 999")]
+#[case::people(|| crate::fields::field_error(FieldError::InvalidPeople), "A whole number from 1 to 999")]
 #[case::end(|| fields::time_error(TimeError::EndNotAfterStart), "The end must be after the start")]
 #[case::start(
     || fields::time_error(TimeError::StartAtMidnightEnd),

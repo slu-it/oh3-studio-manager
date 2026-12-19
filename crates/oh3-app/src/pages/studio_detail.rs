@@ -4,7 +4,7 @@ use egui_phosphor::regular::{PENCIL_SIMPLE, TRASH};
 use oh3_core::Studio;
 use rust_i18n::t;
 
-use crate::dialogs::Dialogs;
+use oh3_sheets::Dialogs;
 
 pub(crate) fn show(ui: &mut egui::Ui, studio: &Studio, dialogs: &mut Dialogs) {
     let dot = oh3_ui::studio_colors::fill(studio.color, ui.visuals().dark_mode);

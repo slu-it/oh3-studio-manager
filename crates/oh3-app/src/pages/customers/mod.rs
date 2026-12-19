@@ -6,7 +6,7 @@ use rust_i18n::t;
 
 use super::bookings::title_width;
 use super::table_page;
-use crate::dialogs::Dialogs;
+use oh3_sheets::Dialogs;
 use oh3_ui::customer_rows::{BY_NAME, Column, RowCache, column_text};
 use oh3_ui::directory::Directory;
 use oh3_ui::widgets::list_row::{RowAction, hashed};

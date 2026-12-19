@@ -5,7 +5,7 @@
 use oh3_core::{Navigation, Page, Studio, StudioId};
 use rust_i18n::t;
 
-use crate::dialogs::Dialogs;
+use oh3_sheets::Dialogs;
 use oh3_ui::studio_colors;
 use oh3_ui::widgets::list_row::RowAction;
 use oh3_ui::widgets::ordered_list::{self, Leading, Row};

@@ -3,6 +3,7 @@ paths:
   - "crates/oh3-app/**"
   - "crates/oh3-ui/**"
   - "crates/oh3-calendar/**"
+  - "crates/oh3-sheets/**"
   - "locales/app.toml"
 ---
 

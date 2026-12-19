@@ -11,8 +11,8 @@ use oh3_core::{
 use rust_i18n::t;
 
 use super::Form;
-use crate::dialogs::Known;
-use crate::dialogs::sheet_frame::WarningLine;
+use crate::Known;
+use crate::sheet_frame::WarningLine;
 use oh3_calendar::{block, busy_of};
 use oh3_ui::directory::Directory;
 use oh3_ui::format;
@@ -202,11 +202,11 @@ pub(super) fn title_hint(
 
 /// What Delete asks the dialogs to confirm: the entry as it was when the sheet opened.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(in crate::dialogs) struct DeleteRequest {
-    pub(in crate::dialogs) id: EntryId,
+pub(crate) struct DeleteRequest {
+    pub(crate) id: EntryId,
     /// The title, else the customer's name, else the time range.
-    pub(in crate::dialogs) label: String,
-    pub(in crate::dialogs) date: Date,
+    pub(crate) label: String,
+    pub(crate) date: Date,
 }
 
 impl Form {
