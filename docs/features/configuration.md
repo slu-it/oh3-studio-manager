@@ -4,9 +4,9 @@
 - The Configuration page (sidebar entry "Einstellungen" / "Configuration") has the page header and below it a tab
   control: a row of equal segments in a rounded container, the selected one filled, each at least 44 pt tall. The
   shown tab is the one of the open page; a click on a segment navigates to that tab ([navigation](navigation.md)).
-  There are three tabs: "Darstellung" / "Display", "Eintragsarten" / "Entry types" ([entry
-  types](entry-types.md)) and "Planung" / "Planning" (`ConfigTab::{Display, EntryTypes, Planning}`, in this order in the
-  sidebar's sub rows and the segments).
+  There are four tabs: "Darstellung" / "Display", "Eintragsarten" / "Entry types" ([entry
+  types](entry-types.md)), "Planung" / "Planning" and "Datensicherung" / "Backup"
+  (`ConfigTab::{Display, EntryTypes, Planning, Backup}`, in this order in the sidebar's sub rows and the segments).
 - Display tab, two rows (label above a segmented control):
   - "Sprache" / "Language": System, Deutsch, English (names in their own language). System is the OS language, resolved
     once at startup (ADR 0005).
@@ -36,6 +36,8 @@
     so the other button of the same stepper takes it when the stepped one had it.
   The tab reports the step (`PlanningStep::{People, Break}`) through `PageContext::set_people_working` /
   `set_break_length`; `app.rs` (`set_people_working`, `set_break_length`, called by `set_planning`) applies and sends it.
+- Backup tab (`pages/backup.rs`): the backup folder, the interval, "Jetzt sichern" / "Back up now" and the status line;
+  see [backup](backup.md#the-backup-tab).
 - Each segment is a button for screen readers with its selected state, can be focused and is activated with Enter or
   Space.
 
@@ -54,8 +56,8 @@
   the split keeps its old, unread `calendar_*` keys, which eframe writes back.
 - The backup settings (ADR 0024) are saved the same way, apart from the display settings (`BackupSettings` in
   `oh3-ui`): `backup_folder`, the picked folder's path (missing or empty: the default folder `backups` in the data
-  folder), and `backup_interval` (`off|15|30|60|120|240` minutes; default and any other value `60`). The tab that
-  changes them comes later; until then the defaults hold.
+  folder), and `backup_interval` (`off|15|30|60|120|240` minutes; default and any other value `60`). The Backup tab
+  changes them ([backup](backup.md#the-backup-tab)).
 - The file is in the data folder, next to the database ([data storage](data-storage.md)): macOS
   `~/Library/Application Support/de.oh3-studios.manager/settings.ron`, Linux
   `~/.local/share/oh3-studio-manager/settings.ron`; `OH3_DATA_DIR` replaces the folder.

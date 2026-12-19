@@ -2,13 +2,13 @@
 
 The studio's database is copied to a backup folder while the app runs, when it closes and before an update. Decision
 and reasons: ADR 0024; the thread beside the storage worker: ADR 0008. The Backup tab (folder, interval, "Back up now",
-the list) and the restore are not built yet.
+status) is described below; the restore is not built yet.
 
 ## Behaviour
 - **When.**
   - Interval: every 15, 30, 60 (default), 120 or 240 minutes, or never, counted on the wall clock; nothing is written
     when nothing changed since the last backup of the session.
-  - Manual: "Back up now" (no page has the button yet; `OH3App::backup_now()` sends it).
+  - Manual: "Back up now" on the Backup tab (`OH3App::backup_now()` sends it).
   - Exit: when the window closes, after the last write; the app waits up to 30 s for it.
   - Pre-update: before an older database is migrated, in the creator, before the first frame.
 - **Where.** The folder the user picked (settings key `backup_folder`), or `backups/` in the data folder. A picked
@@ -33,6 +33,44 @@ the list) and the restore are not built yet.
 - **Pre-update failing.** No folder works: nothing is migrated and the startup error window says so
   ([data storage](data-storage.md)).
 
+## The Backup tab
+`pages/backup.rs`, the fourth tab of the Configuration page ([configuration](configuration.md)), in the style of the
+Planning tab: label above control, 44 pt targets. Top to bottom (German / English):
+1. **Folder**, "Sicherungsordner" / "Backup folder": the path below it, wrapping and selectable ("Standard: <path>" /
+   "Default: <path>" for the default folder). Then a row of buttons: "Ordner wählen …" / "Choose folder …" (disabled
+   while a dialog is open), "Standard" / "Default" (disabled on the default folder; sets the folder to none) and "Im
+   Finder zeigen" / "Show in Finder" (macOS) or "Ordner öffnen" / "Open folder" (elsewhere). Under them, in the error
+   colour, the refusal of the last pick or "Ordner nicht gefunden: <path>" / "Folder not found: <path>".
+2. **Interval**, "Automatisch sichern" / "Back up automatically": a segmented control "Aus"/"Off", "15 Min."/"15 min",
+   "30 Min.", "1 Std."/"1 h", "2 Std.", "4 Std.".
+3. **"Jetzt sichern" / "Back up now"**; while any backup runs it is disabled and reads "Wird gesichert …" / "Backing up
+   …", at the width of the wider text. A held Space or Enter clicks once.
+4. **Status line**, weak, wrapping, the deciding word first: "Letzte Sicherung: <when> (<kind>)" / "Last backup: …" (a
+   written backup, or the newest one found in the folder), "Keine Änderung seit der letzten Sicherung (geprüft <time>)" /
+   "No change since the last backup (checked <time>)", "Sicherung fehlgeschlagen (<when>): <detail>" / "Backup failed
+   (<when>): <detail>" in the error colour, "Noch keine Sicherung in diesem Ordner." / "No backup in this folder yet.".
+   `<when>` is the Berlin time as `format::table_day` + ", " + `format::clock` ("Fr., 18.12.2026, 18:05"); `<kind>` is
+   "automatisch", "manuell", "beim Beenden", "vor Update", "vor Wiederherstellung" / "automatic", "manual", "on exit",
+   "before update", "before restore".
+5. **Explanation**, weak, wrapping: what is backed up when, and what is kept (the last 12 automatic ones, the last one from
+   exit, all manual ones).
+
+- **Picking.** `pickers.rs`: the dialog (rfd 0.18: `NSOpenPanel` on macOS, the XDG portal or zenity on Linux) runs on
+  a thread `oh3-picker` behind the `Picker` seam (tests pass a fake), starts in the current folder (the default one, made
+  when missing, if that is gone) and answers through a channel with a repaint. The answer is checked on that thread
+  (`check_pick`): a path that is not UTF-8, the staging folder and any folder inside it are refused with a text; the
+  default folder (compared canonicalized) is stored as none; a folder that is not writable is not checked (the next
+  backup says). No answer (a cancel, or no dialog available) changes and says nothing. The next good pick clears a
+  refusal. The thread is never joined; at exit the OS closes a dialog left open.
+- **Show in Finder.** `reveal.rs`: `open <folder>` / `xdg-open <folder>` as an argument list on a thread `oh3-reveal`,
+  killed after 10 s; a non-zero exit or a spawn error is only logged. The default folder is made first when missing, a
+  missing picked folder is not made: the tab says "Ordner nicht gefunden".
+- **Ids.** The buttons have fixed ids (`backup-choose`, `backup-default`, `backup-reveal`, `backup-now`), so the focus
+  stays on one while the lines around it change length.
+- **Wiring.** The tab reports `BackupChanges { settings, now }` through `PageContext::set_backup_settings` and
+  `backup_now`; `BackupTabState` (the dialog, the reveal answer, the last refusal, the data folder) is one field of
+  `OH3App`.
+
 ## Code
 - `crates/oh3-ui/src/backup.rs` (+ `backup/`): the thread, `Backups`, `BackupCommand`, `BackupEvent`, `ExitOutcome`;
   `settings/backup.rs`: `BackupSettings`.
@@ -40,4 +78,5 @@ the list) and the restore are not built yet.
   `app/backup_wiring.rs`: draining events, the setters, `finish_backups()`, called from `Drop`;
   `startup.rs`: the open with the pre-update backup; `main.rs`: the creator.
 - `FailureKind::Backup` in `crates/oh3-ui/src/store.rs`, its title in `widgets/banner.rs`.
+- The tab: `crates/oh3-app/src/pages/backup.rs` (+ `backup/`), `pickers.rs`, `reveal.rs`.
 - Tests: `app/backup_tests.rs`, `startup.rs`, `tests/window_backup.rs` (the creator and the exit, in a real window).

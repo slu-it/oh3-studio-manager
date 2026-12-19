@@ -22,6 +22,8 @@ The studio's data lives only on the user's Mac. Losing it costs bookings and mon
 
 ## Commands
 - Values never become shell code: argument lists, a timeout or cancel, never on the UI thread.
+- "Show in Finder" runs `open <folder>` (macOS) or `xdg-open <folder>` (Linux) as an argument list, on a thread of its
+  own, and kills the child after 10 s (`crates/oh3-app/src/reveal.rs`; ADR 0024).
 
 ## Network
 - No network access in the background or on startup unless an ADR decided it. Currently: none.
