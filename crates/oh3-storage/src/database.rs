@@ -1,11 +1,13 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use jiff::ZonedDateTime;
 use rusqlite::types::FromSql;
 use rusqlite::{Connection, OptionalExtension, ToSql, Transaction, TransactionBehavior};
 
-use crate::StorageError;
+use crate::backup::write_backup;
 use crate::migrations::{MIGRATIONS, current_version, ensure_known, known_version, migrate};
+use crate::{BackupKind, BackupTarget, StorageError};
 
 /// How long a write waits for another connection's lock before failing.
 pub(crate) const BUSY_TIMEOUT: Duration = Duration::from_secs(5);
@@ -72,6 +74,39 @@ pub(crate) fn reorder<Id: ToSql + FromSql + Ord + Clone>(
     Ok(true)
 }
 
+/// Creates `dir` and its parents.
+fn create_dir(dir: &Path) -> Result<(), StorageError> {
+    std::fs::create_dir_all(dir).map_err(|source| StorageError::CreateDir {
+        path: dir.to_path_buf(),
+        source,
+    })
+}
+
+/// Writes a `pre-update` backup of the file at schema version `found` into the first of `targets` that works, if the
+/// file is older than this app's schema and not new (versions 1 to known - 1). `conn` has written nothing yet.
+///
+/// # Errors
+/// [`StorageError::PreUpdateBackup`] with every target tried and its error, when none worked (or none was given).
+fn back_up_before_update(
+    conn: &Connection,
+    dir: &Path,
+    found: u32,
+    targets: &[BackupTarget],
+    now: &ZonedDateTime,
+) -> Result<(), StorageError> {
+    if !(1..known_version(MIGRATIONS)).contains(&found) {
+        return Ok(());
+    }
+    let mut attempts = Vec::new();
+    for target in targets {
+        match write_backup(conn, dir, target, BackupKind::PreUpdate, now) {
+            Ok(_) => return Ok(()),
+            Err(error) => attempts.push((target.path().to_path_buf(), error.to_string())),
+        }
+    }
+    Err(StorageError::PreUpdateBackup { attempts })
+}
+
 /// The app's open SQLite database, migrated to the schema this app knows.
 #[derive(Debug)]
 pub struct Database {
@@ -86,11 +121,24 @@ impl Database {
     /// # Errors
     /// As [`Database::open`], plus [`StorageError::CreateDir`].
     pub fn open_in(dir: &Path) -> Result<Self, StorageError> {
-        std::fs::create_dir_all(dir).map_err(|source| StorageError::CreateDir {
-            path: dir.to_path_buf(),
-            source,
-        })?;
+        create_dir(dir)?;
         Self::open(&dir.join(DATABASE_FILE_NAME))
+    }
+
+    /// Opens (creating if needed) [`DATABASE_FILE_NAME`] in `dir` like [`Database::open_in`], and writes a
+    /// `pre-update` backup into the first of `targets` that works before an older file is migrated (ADR 0024).
+    ///
+    /// # Errors
+    /// As [`Database::open_in`], plus [`StorageError::PreUpdateBackup`].
+    pub fn open_in_with_backup(
+        dir: &Path,
+        targets: &[BackupTarget],
+        now: &ZonedDateTime,
+    ) -> Result<Self, StorageError> {
+        create_dir(dir)?;
+        Self::open_with(&dir.join(DATABASE_FILE_NAME), |conn, found| {
+            back_up_before_update(conn, dir, found, targets, now)
+        })
     }
 
     /// Opens (creating if needed) the database file at `path` and migrates it.
@@ -102,6 +150,15 @@ impl Database {
     /// # Errors
     /// [`StorageError::Open`], [`StorageError::SchemaTooNew`], [`StorageError::Migrate`].
     pub fn open(path: &Path) -> Result<Self, StorageError> {
+        Self::open_with(path, |_, _| Ok(()))
+    }
+
+    /// [`Database::open`], with `before_write` run on the connection and the file's schema version after the
+    /// read-only checks and before anything is written.
+    fn open_with(
+        path: &Path,
+        before_write: impl FnOnce(&Connection, u32) -> Result<(), StorageError>,
+    ) -> Result<Self, StorageError> {
         let open_err = |source| StorageError::Open {
             path: path.to_path_buf(),
             source,
@@ -112,6 +169,7 @@ impl Database {
         // Read-only checks next: nothing may be written to a file this app must not touch.
         let found = current_version(&conn, path)?;
         ensure_known(path, found, known_version(MIGRATIONS))?;
+        before_write(&conn, found)?;
         conn.pragma_update(None, "journal_mode", "WAL").map_err(open_err)?;
         conn.pragma_update(None, "foreign_keys", true).map_err(open_err)?;
         migrate(&mut conn, path, MIGRATIONS)?;
@@ -147,6 +205,9 @@ impl Database {
         &self.conn
     }
 }
+
+#[cfg(test)]
+mod backup_tests;
 
 #[cfg(test)]
 mod tests {
