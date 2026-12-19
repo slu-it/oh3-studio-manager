@@ -1,6 +1,7 @@
 //! The add/edit sheet of an entry type: its name and its pattern, and what Save does with them.
 
-use egui::{Checkbox, Context, Id, Modal, RichText, UiBuilder};
+use egui::accesskit::Role;
+use egui::{Context, Id, Modal, RadioButton, RichText, UiBuilder};
 use oh3_core::{
     EntryType, EntryTypeId, MAX_TYPE_NAME_CHARS, NameError, StaffingRole, TypeFields, TypeName, TypePattern,
 };
@@ -12,8 +13,12 @@ use super::info_icon;
 use super::name_field::{hint_line, name_field, reserved_line};
 use super::sheet::{PADDING, WIDTH, WINDOW_GAP};
 use oh3_ui::store::StoreCommand;
+use oh3_ui::style::MIN_TOUCH;
 use oh3_ui::style::keep_focus_in_view;
 use oh3_ui::widgets::pattern_swatches::pattern_swatches;
+
+/// Least height the fields' scroll area keeps in a short window.
+const MIN_FIELDS_HEIGHT: f32 = 3.0 * MIN_TOUCH;
 
 /// What the sheet edits.
 #[derive(Debug, Clone, PartialEq)]
@@ -31,11 +36,14 @@ pub(super) struct TypeSheet {
     text: String,
     /// The pattern the type's entries are drawn with: plain for a new type, the type's when editing; stored only on Save.
     pattern: TypePattern,
-    /// The type's planning role: needing somebody free for a new type, the type's when editing; stored only on Save. The
-    /// checkbox shows and sets only whether it binds (ADR 0023): a role it was not touched for is kept.
+    /// The type's planning role: needing somebody free for a new type, the type's when editing; stored only on Save.
     staffing: StaffingRole,
     /// Set until the first frame asked for the keyboard focus.
     focus_pending: bool,
+    /// The height of the fields in the last frame; `None` before the first.
+    fields_height: Option<f32>,
+    /// The height of the buttons below the fields in the last frame; `None` before the first.
+    footer_height: Option<f32>,
     /// Tells this opening's text field from every other's, so undo history does not carry over between sheets.
     opening: u64,
 }
@@ -52,6 +60,8 @@ impl TypeSheet {
             pattern,
             staffing,
             focus_pending: true,
+            fields_height: None,
+            footer_height: None,
             opening,
         }
     }
@@ -78,9 +88,72 @@ impl TypeSheet {
             Mode::Edit(_) => t!("type.edit_title"),
         };
         let mut step = Step::Open;
+        let heading = ui.label(RichText::new(title).heading().strong());
 
+        // The fields scroll when the window is short; the buttons stay in view (the area is sized as the other sheets'
+        // are, `sheet_frame.rs`: the window less the title and the buttons as the last frame measured them).
+        let room = ui.ctx().content_rect().height()
+            - 2.0 * (WINDOW_GAP + PADDING)
+            - heading.rect.height()
+            - ui.spacing().item_spacing.y
+            - self.footer_height.unwrap_or(0.0);
+        // Both limits are set: the modal's free height grows a few points per frame while it centres itself, and
+        // `auto_shrink` would follow it.
+        let height = room
+            .max(MIN_FIELDS_HEIGHT)
+            .min(self.fields_height.unwrap_or(f32::INFINITY));
+        let shown = egui::ScrollArea::vertical()
+            .id_salt(("type_fields", self.opening))
+            .max_height(height)
+            .min_scrolled_height(height)
+            .auto_shrink([false, false])
+            .show(ui, |ui| {
+                // The area's limit is for its viewport: the content is as tall as it is.
+                ui.set_max_height(f32::INFINITY);
+                self.fields(ui, types)
+            });
+        let (enter, outcome) = shown.inner;
+        if self
+            .fields_height
+            .is_none_or(|last| (last - shown.content_size.y).abs() > 0.5)
+        {
+            self.fields_height = Some(shown.content_size.y);
+            ui.ctx().request_repaint();
+        }
+
+        ui.add_space(ui.spacing().item_spacing.y);
+        let cancel = Choice::new(t!("action.cancel"), Look::Plain);
+        let valid = !matches!(outcome, SaveOutcome::Invalid(_));
+        let save = Choice::new(t!("action.save"), Look::Emphasised).enabled(valid);
+        let (cancel, save) = button_row(ui, &cancel, &save);
+        // The next frame leaves this much room below the fields.
+        let footer = save.rect.bottom() - shown.inner_rect.bottom();
+        if self.footer_height.is_none_or(|last| (last - footer).abs() > 0.5) {
+            self.footer_height = Some(footer);
+            ui.ctx().request_repaint();
+        }
+        if cancel.clicked() {
+            step = Step::Close(None);
+        }
+        let save_clicked = save.clicked();
+
+        if (save_clicked || enter) && step == Step::Open {
+            // Save is disabled while the name is invalid, so only Enter can get here with `Invalid`: it does nothing.
+            step = match outcome {
+                SaveOutcome::Invalid(_) => Step::Open,
+                SaveOutcome::Unchanged => Step::Close(None),
+                SaveOutcome::Send(command) => Step::Close(Some(command)),
+            };
+        }
+        step
+    }
+}
+
+impl TypeSheet {
+    /// The name field and hint, the pattern swatches and note, and the planning role rows; Enter in the name field is
+    /// returned with what Save would do.
+    fn fields(&mut self, ui: &mut egui::Ui, types: &[EntryType]) -> (bool, SaveOutcome) {
         let field_id = Id::unique(("type_name", self.opening));
-        ui.label(RichText::new(title).heading().strong());
         let enter = name_field(
             ui,
             field_id,
@@ -117,61 +190,59 @@ impl TypeSheet {
         let reserves: Vec<&str> = reserves.iter().map(String::as_str).collect();
         reserved_line(ui, note.as_deref(), &reserves);
 
-        self.needs_person_row(ui);
+        self.staffing_rows(ui);
+        (enter, outcome)
+    }
 
-        ui.add_space(ui.spacing().item_spacing.y);
-        let cancel = Choice::new(t!("action.cancel"), Look::Plain);
-        let valid = !matches!(outcome, SaveOutcome::Invalid(_));
-        let save = Choice::new(t!("action.save"), Look::Emphasised).enabled(valid);
-        let (cancel, save) = button_row(ui, &cancel, &save);
-        if cancel.clicked() {
-            step = Step::Close(None);
-        }
-        let save_clicked = save.clicked();
+    /// The label "Personalplanung" with the three radio rows under it, one for each planning role, and the info icon
+    /// right of the label (ADR 0023). The radios are one radio group named like the label. Each radio is the first
+    /// widget of a scope whose id comes from the opening and the role, as the other fields' do, so the focus stays on
+    /// the radio that was activated. The icon is made after the radios, so Tab reaches it after them. Enter on a radio
+    /// only selects it (`enter_saves`).
+    fn staffing_rows(&mut self, ui: &mut egui::Ui) {
+        // The label's row is as tall as a touch target, so the icon right of it is one.
+        let row = egui::Layout::left_to_right(egui::Align::Center);
+        let label = ui
+            .allocate_ui_with_layout(egui::vec2(ui.available_width(), MIN_TOUCH), row, |ui| {
+                ui.label(t!("type.staffing"))
+            })
+            .response
+            .rect;
+        let group = UiBuilder::new()
+            .accessibility_role(Role::RadioGroup)
+            .accessibility_label(t!("type.staffing"));
+        ui.scope_builder(group, |ui| self.radios(ui));
+        Self::staffing_info(ui, self.opening, label);
+    }
 
-        if (save_clicked || enter) && step == Step::Open {
-            // Save is disabled while the name is invalid, so only Enter can get here with `Invalid`: it does nothing.
-            step = match outcome {
-                SaveOutcome::Invalid(_) => Step::Open,
-                SaveOutcome::Unchanged => Step::Close(None),
-                SaveOutcome::Send(command) => Step::Close(Some(command)),
-            };
+    /// The three radios, in the order of the roles' list.
+    fn radios(&mut self, ui: &mut egui::Ui) {
+        for (role, text) in staffing_choices() {
+            let scope = UiBuilder::new().scope_id(Id::unique(("type_staffing", role.key(), self.opening)));
+            let radio = ui
+                .scope_builder(scope, |ui| ui.add(RadioButton::new(self.staffing == role, text)))
+                .inner;
+            if radio.clicked() {
+                self.staffing = role;
+            }
+            keep_focus_in_view(&radio);
         }
-        step
+    }
+
+    /// The info icon right of the staffing `label`, with the text about the three roles.
+    fn staffing_info(ui: &mut egui::Ui, opening: u64, label: egui::Rect) {
+        let (name, info) = (t!("type.staffing_info_name"), t!("type.staffing_info"));
+        info_icon::show(ui, Id::unique(("type_staffing_info", opening)), label, (&name, &info));
     }
 }
 
-impl TypeSheet {
-    /// The checkbox "needs a team member" with the info icon right of its text, ticked while the role binds; ticking or
-    /// unticking it sets the role ([`role_of_the_box`]). The checkbox is the first widget of its scope, whose id comes
-    /// from the opening as the other fields' do. Enter on it only toggles it (`enter_saves`).
-    fn needs_person_row(&mut self, ui: &mut egui::Ui) {
-        let scope = UiBuilder::new().scope_id(Id::unique(("type_needs_person", self.opening)));
-        let mut binds = self.staffing == StaffingRole::Binds;
-        let checkbox = ui
-            .scope_builder(scope, |ui| ui.add(Checkbox::new(&mut binds, t!("type.needs_person"))))
-            .inner;
-        if checkbox.changed() {
-            self.staffing = role_of_the_box(binds);
-        }
-        keep_focus_in_view(&checkbox);
-        let (name, info) = (t!("type.needs_person_info_name"), t!("type.needs_person_info"));
-        info_icon::show(
-            ui,
-            Id::unique(("type_needs_person_info", self.opening)),
-            checkbox.rect,
-            (&name, &info),
-        );
-    }
-}
-
-/// The role the checkbox "needs a team member" sets when it becomes `ticked`: binding, else needing somebody free.
-fn role_of_the_box(ticked: bool) -> StaffingRole {
-    if ticked {
-        StaffingRole::Binds
-    } else {
-        StaffingRole::NeedsFree
-    }
+/// The planning roles with their radios' texts, top to bottom.
+fn staffing_choices() -> [(StaffingRole, std::borrow::Cow<'static, str>); 3] {
+    [
+        (StaffingRole::Binds, t!("type.staffing_binds")),
+        (StaffingRole::NeedsFree, t!("type.staffing_free")),
+        (StaffingRole::Marker, t!("type.staffing_marker")),
+    ]
 }
 
 /// Why a name cannot be saved.

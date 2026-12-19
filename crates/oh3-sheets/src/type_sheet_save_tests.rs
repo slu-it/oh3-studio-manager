@@ -87,9 +87,10 @@ fn a_changed_name_updates_the_type_and_keeps_its_planning_role(#[case] staffing:
 }
 
 #[rstest]
-#[case::ticked(StaffingRole::NeedsFree, StaffingRole::Binds)]
-#[case::unticked(StaffingRole::Binds, StaffingRole::NeedsFree)]
-#[case::a_marker_ticked(StaffingRole::Marker, StaffingRole::Binds)]
+#[case::free_to_binds(StaffingRole::NeedsFree, StaffingRole::Binds)]
+#[case::binds_to_free(StaffingRole::Binds, StaffingRole::NeedsFree)]
+#[case::marker_to_binds(StaffingRole::Marker, StaffingRole::Binds)]
+#[case::binds_to_marker(StaffingRole::Binds, StaffingRole::Marker)]
 fn a_changed_role_alone_updates_the_type(#[case] before: StaffingRole, #[case] after: StaffingRole) {
     assert_eq!(
         save_outcome(
@@ -104,18 +105,16 @@ fn a_changed_role_alone_updates_the_type(#[case] before: StaffingRole, #[case] a
 }
 
 #[rstest]
-#[case::binding(true)]
-#[case::needing_somebody_free(false)]
-fn a_new_type_is_added_with_the_role_of_the_sheets_checkbox(#[case] binds: bool) {
-    let staffing = if binds {
-        StaffingRole::Binds
-    } else {
-        StaffingRole::NeedsFree
-    };
-
+#[case::binding(StaffingRole::Binds)]
+#[case::needing_somebody_free(StaffingRole::NeedsFree)]
+#[case::marking(StaffingRole::Marker)]
+fn a_new_type_is_added_with_the_role_it_is_given(#[case] staffing: StaffingRole) {
     assert_eq!(
         save_outcome(&Mode::New, "Umbau", TypePattern::Plain, staffing, &types()),
-        SaveOutcome::Send(StoreCommand::AddType(type_fields("Umbau", TypePattern::Plain, binds)))
+        SaveOutcome::Send(StoreCommand::AddType(TypeFields {
+            staffing,
+            ..type_fields("Umbau", TypePattern::Plain, false)
+        }))
     );
 }
 

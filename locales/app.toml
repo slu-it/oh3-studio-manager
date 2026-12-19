@@ -109,11 +109,14 @@ move_label = { de = "%{name} verschieben", en = "Move %{name}" }
 # The sheet's label over the pattern picker, and the line under it naming the other types with the chosen pattern.
 pattern = { de = "Muster", en = "Pattern" }
 also_used_by = { de = "Auch bei: %{names}", en = "Also used by: %{names}" }
-# The sheet's checkbox, the info icon by it (and what a screen reader calls the icon), and what a screen reader hears
-# after the name of a row of a type that needs a team member.
-needs_person = { de = "Bindet eine Person aus dem Team", en = "Needs a team member" }
-needs_person_info = { de = "Kalendereinträge dieser Art brauchen die ganze Zeit eine Person aus dem Team und danach eine Pause. Kalender und Eintragsdialog warnen, wenn dafür nicht genug Personen im Dienst sind (Einstellungen › Planung).", en = "Calendar entries of this type need a team member the whole time, then a break. The calendar and the entry sheet warn when there are not enough people working for that (Configuration › Planning)." }
-needs_person_info_name = { de = "Hinweis zur Person aus dem Team", en = "About the team member" }
+# The sheet's label over the three planning role radios, the radios, the info icon by the label (and what a screen reader
+# calls the icon), and what a screen reader hears after the name of a row of a type that binds a team member or only marks.
+staffing = { de = "Personalplanung", en = "Staffing" }
+staffing_binds = { de = "Bindet eine Person aus dem Team", en = "Needs a team member" }
+staffing_free = { de = "Braucht jemanden frei", en = "Needs someone free" }
+staffing_marker = { de = "Nur Markierung", en = "Marker only" }
+staffing_info = { de = "Bindet eine Person: Kalendereinträge dieser Art brauchen die ganze Zeit eine Person aus dem Team und danach eine Pause. Braucht jemanden frei: Kalender und Eintragsdialog warnen, wenn währenddessen alle im Dienst gebunden sind. Nur Markierung: blockiert nur Zeit und zählt nicht zur Planung. Personen und Pause: Einstellungen › Planung.", en = "Needs a team member: calendar entries of this type need a team member the whole time, then a break. Needs someone free: the calendar and the entry sheet warn when everybody working is bound meanwhile. Marker only: only blocks time and is left out of the planning. People and break: Configuration › Planning." }
+staffing_info_name = { de = "Hinweis zur Personalplanung", en = "About staffing" }
 needs_person_suffix = { de = "bindet eine Person", en = "needs a team member" }
 marker_suffix = { de = "nur Markierung", en = "marker only" }
 # The sheet's hints while Save is disabled.

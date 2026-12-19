@@ -33,12 +33,21 @@ pub(super) fn editing(n: u128, text: &str, pattern: TypePattern) -> Harness<'sta
     open_with(|d| d.open_edit_type(&kind(n, text, pattern)))
 }
 
-/// The names of the pattern swatches that report themselves selected.
+/// The names of the pattern swatches that report themselves selected (not the role radios).
 pub(super) fn selected(harness: &Harness<'static, Fixture>) -> Vec<String> {
     harness
         .query_all_by_role(Role::RadioButton)
         .filter(|node| node.accesskit_node().toggled() == Some(Toggled::True))
         .map(|node| node.accesskit_node().label().unwrap_or_default())
+        // The role radios (type_sheet_staffing_tests.rs) are radio buttons too.
+        .filter(|name| {
+            ![
+                "Bindet eine Person aus dem Team",
+                "Braucht jemanden frei",
+                "Nur Markierung",
+            ]
+            .contains(&name.as_str())
+        })
         .collect()
 }
 
