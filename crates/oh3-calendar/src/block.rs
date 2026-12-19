@@ -13,11 +13,12 @@ use oh3_core::{BookingStatus, EntryLink, StudioColor, TypePattern};
 use rust_i18n::t;
 
 use super::staffing_marks::{self, Marked};
+use crate::style::{BEHIND_OPACITY, FADED_OPACITY};
 use oh3_ui::booking_status;
 use oh3_ui::directory::Directory;
 use oh3_ui::names::shown_name;
 use oh3_ui::studio_colors::{self, contrast_mark};
-use oh3_ui::style::{BEHIND_OPACITY, BLOCK_CORNER, FADED_OPACITY, SMALL};
+use oh3_ui::style::{BLOCK_CORNER, SMALL};
 use oh3_ui::type_patterns;
 
 /// Space between a block's edges and its text.

@@ -127,7 +127,7 @@ fn the_selection_is_shown_with_its_time_at_the_columns_full_width_while_dragging
         column.x_range(),
         point(&harness, "Mi 16.12.", "10:00").y..=point(&harness, "Mi 16.12.", "12:00").y,
     )
-    .shrink(oh3_ui::style::BLOCK_INSET);
+    .shrink(crate::style::BLOCK_INSET);
     let found = oh3_ui::test_support::filled_rects(&harness, tint);
     assert_eq!(found.len(), 1, "{found:?}");
     assert!(

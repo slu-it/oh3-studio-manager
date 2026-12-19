@@ -2,11 +2,10 @@
 
 use super::*;
 use crate::grid::TEXT_GAP;
+use crate::style::{CALENDAR_HEADER_HEIGHT, MIN_STUDIO_COLUMN, NOW_DOT, NOW_LINE_WIDTH};
 use egui::{Stroke, pos2};
 use oh3_ui::format;
-use oh3_ui::style::{
-    CALENDAR_DOT, CALENDAR_HEADER_HEIGHT, DAY_EDGE, MIN_STUDIO_COLUMN, NOW_DOT, NOW_LINE_WIDTH, off_hours_fill,
-};
+use oh3_ui::style::{CALENDAR_DOT, DAY_EDGE, off_hours_fill};
 use oh3_ui::test_support::{filled_circles, shapes};
 
 /// The straight lines painted in the last frame with `stroke`: horizontal ones as (y, left, right), vertical ones as
@@ -57,7 +56,7 @@ fn the_week_has_a_header_per_day_side_by_side_of_equal_width() {
         assert!((pair[0].right() - pair[1].left()).abs() < 0.5, "{cells:?}");
         assert!((pair[0].width() - pair[1].width()).abs() < 0.5, "{cells:?}");
     }
-    assert!(cells[0].left() > oh3_ui::style::TIME_AXIS_WIDTH, "{cells:?}");
+    assert!(cells[0].left() > crate::style::TIME_AXIS_WIDTH, "{cells:?}");
     // The header row is clipped right of the time axis: a cell scrolled sideways never paints over it.
     let (_, _, clip) = painted_one(&harness, WEEK[0]);
     assert!((clip.left() - cells[0].left()).abs() < 0.5, "{clip:?}, cells {cells:?}");

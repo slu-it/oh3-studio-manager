@@ -65,14 +65,14 @@ fn while_moving_the_entry_is_shown_at_its_new_place_over_the_others_and_faded_at
     press_and_move(&mut harness, grab, grab + vec2(0.0, 4.0 * hour));
 
     assert_eq!(rect_of(&harness, Role::Button, "Moved, 10:00–12:00, A"), before);
-    let faded: Vec<Rect> = filled_rects(&harness, blue.gamma_multiply(oh3_ui::style::FADED_OPACITY));
+    let faded: Vec<Rect> = filled_rects(&harness, blue.gamma_multiply(crate::style::FADED_OPACITY));
     assert_eq!(faded, [before], "the old place");
     let column = rect_of(&harness, Role::Label, "Mo 14.12.");
     let there = Rect::from_x_y_ranges(
         column.x_range(),
         point(&harness, "Mo 14.12.", "14:00").y..=point(&harness, "Mo 14.12.", "16:00").y,
     )
-    .shrink(oh3_ui::style::BLOCK_INSET);
+    .shrink(crate::style::BLOCK_INSET);
     let near = |a: Rect, b: Rect| a.min.distance(b.min) < 0.5 && a.max.distance(b.max) < 0.5;
     assert!(
         filled_rects(&harness, blue).iter().any(|&rect| near(rect, there)),

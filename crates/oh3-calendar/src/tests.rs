@@ -96,7 +96,7 @@ fn without_studios_the_body_says_to_add_one_and_new_entry_is_disabled() {
     let monday = rect_of(&harness, Role::Label, "Mo 14.12.");
     assert!(hint.top() >= monday.bottom(), "{hint:?} not in the body");
     assert!(
-        (hint.center().x - f32::midpoint(oh3_ui::style::TIME_AXIS_WIDTH, SIZE.x)).abs() < 10.0,
+        (hint.center().x - f32::midpoint(crate::style::TIME_AXIS_WIDTH, SIZE.x)).abs() < 10.0,
         "{hint:?}"
     );
 }

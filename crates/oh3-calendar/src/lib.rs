@@ -12,6 +12,7 @@ mod keys;
 mod month;
 mod staffing_marks;
 mod state;
+mod style;
 mod toolbar;
 mod zoom;
 
@@ -31,8 +32,8 @@ use rust_i18n::t;
 pub use staffing_marks::busy_of;
 pub use state::State;
 
+use crate::style::{CALENDAR_HEADER_HEIGHT, MIN_STUDIO_COLUMN};
 use oh3_ui::directory::Directory;
-use oh3_ui::style::{CALENDAR_HEADER_HEIGHT, MIN_STUDIO_COLUMN};
 
 /// Whose entries the calendar shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

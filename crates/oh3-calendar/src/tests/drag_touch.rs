@@ -1,11 +1,69 @@
 //! A finger on the day and week grid: a swipe scrolls, a press held for 0.4 s drags, a tap clicks.
 
 use super::*;
-use crate::test_support::touch::{button, frame, lift, put_down, slide, touch};
-use egui::{Event, TouchPhase};
-use oh3_ui::style::MIN_STUDIO_COLUMN;
+use crate::style::MIN_STUDIO_COLUMN;
+use egui::{Event, PointerButton, TouchPhase};
 use oh3_ui::test_support::drag;
 use oh3_ui::test_support::quarter;
+
+/// Length of a frame, in seconds.
+const FRAME: f64 = 1.0 / 60.0;
+
+/// Runs one frame of 1/60 s with `events` (`Harness::step` gives each event a frame of its own, of 1/4 s).
+fn frame(harness: &mut Harness<'static, Fixture>, events: Vec<Event>) {
+    let time = harness.ctx.input(|input| input.time) + FRAME;
+    let input = harness.input_mut();
+    input.time = Some(time);
+    input.events.extend(events);
+    harness.step();
+}
+
+fn touch(finger: u64, phase: TouchPhase, pos: Pos2) -> Event {
+    Event::Touch {
+        device_id: egui::TouchDeviceId(1),
+        id: egui::TouchId::from(finger),
+        phase,
+        pos,
+        force: None,
+    }
+}
+
+fn button(pos: Pos2, pressed: bool) -> Event {
+    Event::PointerButton {
+        pos,
+        button: PointerButton::Primary,
+        pressed,
+        modifiers: egui::Modifiers::NONE,
+    }
+}
+
+// The events of a finger here and below are the ones egui-winit 0.38 emits for it (`State::on_touch`): the touch and,
+// for the first finger, the pointer events of a mouse, with `PointerGone` right after the release.
+/// Puts a finger down at `pos` and keeps it there for `held` seconds.
+pub(super) fn put_down(harness: &mut Harness<'static, Fixture>, pos: Pos2, held: f64) {
+    let start = touch(1, TouchPhase::Start, pos);
+    frame(harness, vec![start, Event::PointerMoved(pos), button(pos, true)]);
+    let pressed = harness.ctx.input(|input| input.time);
+    while harness.ctx.input(|input| input.time) < pressed + held {
+        frame(harness, Vec::new());
+    }
+}
+
+/// Moves the finger from `from` to `to` in ten frames.
+pub(super) fn slide(harness: &mut Harness<'static, Fixture>, from: Pos2, to: Pos2) {
+    for step in 1..=10u8 {
+        let pos = from.lerp(to, f32::from(step) / 10.0);
+        frame(harness, vec![touch(1, TouchPhase::Move, pos), Event::PointerMoved(pos)]);
+    }
+}
+
+pub(super) fn lift(harness: &mut Harness<'static, Fixture>, pos: Pos2) {
+    let end = touch(1, TouchPhase::End, pos);
+    frame(harness, vec![end, button(pos, false), Event::PointerGone]);
+    for _ in 0..3 {
+        frame(harness, Vec::new());
+    }
+}
 
 fn shooting() -> CalendarEntry {
     entry(7, 1, TODAY, "12:00", "14:00", "Shooting", None)

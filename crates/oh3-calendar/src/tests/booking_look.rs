@@ -290,7 +290,7 @@ fn a_block_too_low_for_the_icon_shows_it_smaller_or_leaves_it_out(
         IconSize::Large => icon_height(&tall, status, 1.5 * oh3_ui::style::SMALL),
         IconSize::Small => icon_height(&tall, status, 0.75 * oh3_ui::style::SMALL),
     };
-    let hour_height = 2.0 * (height(of) + TEXT_PADDING.y + room + 2.0 * oh3_ui::style::BLOCK_INSET);
+    let hour_height = 2.0 * (height(of) + TEXT_PADDING.y + room + 2.0 * crate::style::BLOCK_INSET);
 
     let harness = week(body / hour_height);
 

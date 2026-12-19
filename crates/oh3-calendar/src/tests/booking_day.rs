@@ -2,12 +2,12 @@
 //! the toolbar.
 
 use super::drag::new_range;
+use super::drag_touch::{lift, put_down, slide};
 use super::*;
 use crate::block::Look;
-use crate::test_support::touch::{lift, put_down, slide};
+use crate::style::{BEHIND_OPACITY, FADED_OPACITY};
 use egui::{Key, Modifiers};
 use oh3_core::{BookingStatus, EntryLink};
-use oh3_ui::style::{BEHIND_OPACITY, FADED_OPACITY};
 use oh3_ui::test_support::{booked, booking_id, cursor, customer, drag, entry_id, press_and_move, quarter, with_entry};
 use oh3_ui::{booking_status, studio_colors};
 use rstest::rstest;

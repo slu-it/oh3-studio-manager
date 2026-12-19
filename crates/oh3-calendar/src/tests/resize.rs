@@ -1,7 +1,7 @@
 //! The day and week grid when its height changes under it: a resized window, rows coming or going above it.
 
 use super::*;
-use oh3_ui::style::MIN_HOUR_HEIGHT;
+use crate::style::MIN_HOUR_HEIGHT;
 use rstest::rstest;
 
 /// The hour at the grid's top edge, from its scroll offset.

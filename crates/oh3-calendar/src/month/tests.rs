@@ -1,10 +1,10 @@
 //! Tests of the month view's geometry and ordering.
 
 use super::*;
+use crate::style::{MONTH_CELL_PADDING, MONTH_CHIP_GAP, MONTH_CHIP_HEIGHT, MONTH_NUMBER_ROW};
 use crate::test_support::{TODAY, entry};
 use egui::{pos2, vec2};
 use jiff::civil::date;
-use oh3_ui::style::{MONTH_CELL_PADDING, MONTH_CHIP_GAP, MONTH_CHIP_HEIGHT, MONTH_NUMBER_ROW};
 use oh3_ui::test_support::studio;
 use rstest::rstest;
 

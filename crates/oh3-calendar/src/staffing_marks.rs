@@ -16,11 +16,12 @@ use oh3_core::{
 use rust_i18n::t;
 
 use super::{CalendarData, block};
+use crate::style::BEHIND_OPACITY;
 use oh3_ui::directory::Directory;
 use oh3_ui::format;
 use oh3_ui::names::studio_name;
 use oh3_ui::staffing_colors::{self, ConflictKind};
-use oh3_ui::style::{BEHIND_OPACITY, BLOCK_CORNER};
+use oh3_ui::style::BLOCK_CORNER;
 
 /// How thick a bar is, inside the block.
 const BAR: f32 = 6.0;

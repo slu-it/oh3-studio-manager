@@ -2,9 +2,9 @@
 //! and their names.
 
 use super::*;
+use crate::style::BEHIND_OPACITY;
 use oh3_core::{BookingId, EntryLink, PeopleWorking};
 use oh3_ui::staffing_colors::{self, ConflictKind};
-use oh3_ui::style::BEHIND_OPACITY;
 use oh3_ui::test_support::shapes;
 use rstest::rstest;
 

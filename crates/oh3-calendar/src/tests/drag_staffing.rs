@@ -4,7 +4,7 @@
 use super::staffing::{TUESDAY, amber, event, overlapping, polygons, red, staffed, tuesday};
 use super::*;
 use crate::block::TEXT_PADDING;
-use oh3_ui::style::{BLOCK_INSET, FADED_OPACITY};
+use crate::style::{BLOCK_INSET, FADED_OPACITY};
 use oh3_ui::test_support::{drag, pointer_button, press_and_move};
 
 const MONDAY: &str = "Mo 14.12.";

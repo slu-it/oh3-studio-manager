@@ -1,9 +1,10 @@
 //! The studio filter chips on the Overview.
 
 use super::*;
+use crate::style::{FILTER_CHIP_HEIGHT, FILTER_CHIP_MAX_TEXT};
 use egui::accesskit::Toggled;
 use oh3_ui::studio_colors::fill;
-use oh3_ui::style::{CALENDAR_DOT, FILTER_CHIP_GAP, FILTER_CHIP_HEIGHT, FILTER_CHIP_MAX_TEXT, FILTER_CHIP_PADDING};
+use oh3_ui::style::{CALENDAR_DOT, FILTER_CHIP_GAP, FILTER_CHIP_PADDING};
 use oh3_ui::test_support::{filled, filled_circles, shapes};
 
 fn dark(harness: &Harness<'static, Fixture>) -> bool {

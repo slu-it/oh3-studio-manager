@@ -10,8 +10,9 @@ use super::drag::Press;
 use super::grid::{self, Geometry};
 use super::toolbar::ToolbarAction;
 use super::{CalendarAction, Scope, zoom};
+use crate::style::MIN_HOUR_HEIGHT;
 use oh3_ui::settings::CalendarSettings;
-use oh3_ui::style::{DAY_EDGE, MIN_HOUR_HEIGHT};
+use oh3_ui::style::DAY_EDGE;
 
 /// Where the next frame scrolls the grid to.
 #[derive(Debug, Clone, Copy, PartialEq)]

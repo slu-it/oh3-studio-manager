@@ -176,7 +176,7 @@ fn the_time_shows_only_when_it_fits_above_the_bottom_padding(#[case] room: f32, 
     let body = tall.state().state.hour_height() * 6.0;
     let need = block::TEXT_PADDING.y + title + time + block::TEXT_PADDING.y;
     // The block is the hour less its inset at the top and the bottom.
-    let hour_height = need + room + 2.0 * oh3_ui::style::BLOCK_INSET;
+    let hour_height = need + room + 2.0 * crate::style::BLOCK_INSET;
 
     let harness = Fixture::new()
         .span(body / hour_height)
@@ -210,7 +210,7 @@ fn an_entry_across_midnight_is_a_block_in_each_days_column_up_to_and_from_midnig
     let evening = block(&harness, "X, 22:00–24:00, A");
     let night = block(&harness, "X, 00:00–02:00, A");
 
-    let inset = oh3_ui::style::BLOCK_INSET;
+    let inset = crate::style::BLOCK_INSET;
     assert!(monday.x_range().contains(evening.center().x), "{evening:?}");
     assert!(
         (evening.top() - inset - y_of(monday, state, 22.0 * 60.0)).abs() < 0.5,

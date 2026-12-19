@@ -3,12 +3,10 @@
 
 use super::*;
 use crate::month::{self, Fit};
+use crate::style::{MONTH_CELL_PADDING, MONTH_CHIP_GAP, MONTH_CHIP_HEIGHT, MONTH_NUMBER_CIRCLE, MONTH_NUMBER_ROW};
 use oh3_ui::format;
 use oh3_ui::studio_colors::{contrast_mark, fill};
-use oh3_ui::style::{
-    BLOCK_CORNER, DOT_RADIUS, MONTH_CELL_PADDING, MONTH_CHIP_GAP, MONTH_CHIP_HEIGHT, MONTH_NUMBER_CIRCLE,
-    MONTH_NUMBER_ROW,
-};
+use oh3_ui::style::{BLOCK_CORNER, DOT_RADIUS};
 use oh3_ui::test_support::{filled, filled_circles, shapes};
 use rstest::rstest;
 

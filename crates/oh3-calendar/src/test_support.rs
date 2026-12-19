@@ -400,7 +400,7 @@ pub fn dragging<S>(harness: &Harness<'static, S>) -> bool {
     let visuals = harness.ctx.global_style().visuals.clone();
     let blue = oh3_ui::studio_colors::fill(StudioColor::Blue, visuals.dark_mode);
     [
-        blue.gamma_multiply(oh3_ui::style::FADED_OPACITY),
+        blue.gamma_multiply(crate::style::FADED_OPACITY),
         oh3_ui::style::selection_fill(&visuals),
     ]
     .iter()
@@ -447,71 +447,6 @@ pub fn update_of(stored: CalendarEntry, time: TimeRange) -> StoreCommand {
         }),
         TODAY,
     )
-}
-
-/// A finger on the grid: the touch events egui-winit emits, one frame of 1/60 s at a time.
-pub mod touch {
-    use super::{Fixture, Harness, Pos2};
-    use egui::{Event, PointerButton, TouchPhase};
-
-    /// Length of a frame, in seconds.
-    pub const FRAME: f64 = 1.0 / 60.0;
-
-    /// Runs one frame of 1/60 s with `events` (`Harness::step` gives each event a frame of its own, of 1/4 s).
-    pub fn frame(harness: &mut Harness<'static, Fixture>, events: Vec<Event>) {
-        let time = harness.ctx.input(|input| input.time) + FRAME;
-        let input = harness.input_mut();
-        input.time = Some(time);
-        input.events.extend(events);
-        harness.step();
-    }
-
-    pub fn touch(finger: u64, phase: TouchPhase, pos: Pos2) -> Event {
-        Event::Touch {
-            device_id: egui::TouchDeviceId(1),
-            id: egui::TouchId::from(finger),
-            phase,
-            pos,
-            force: None,
-        }
-    }
-
-    pub fn button(pos: Pos2, pressed: bool) -> Event {
-        Event::PointerButton {
-            pos,
-            button: PointerButton::Primary,
-            pressed,
-            modifiers: egui::Modifiers::NONE,
-        }
-    }
-
-    // The events of a finger here and below are the ones egui-winit 0.38 emits for it (`State::on_touch`): the touch and,
-    // for the first finger, the pointer events of a mouse, with `PointerGone` right after the release.
-    /// Puts a finger down at `pos` and keeps it there for `held` seconds.
-    pub fn put_down(harness: &mut Harness<'static, Fixture>, pos: Pos2, held: f64) {
-        let start = touch(1, TouchPhase::Start, pos);
-        frame(harness, vec![start, Event::PointerMoved(pos), button(pos, true)]);
-        let pressed = harness.ctx.input(|input| input.time);
-        while harness.ctx.input(|input| input.time) < pressed + held {
-            frame(harness, Vec::new());
-        }
-    }
-
-    /// Moves the finger from `from` to `to` in ten frames.
-    pub fn slide(harness: &mut Harness<'static, Fixture>, from: Pos2, to: Pos2) {
-        for step in 1..=10u8 {
-            let pos = from.lerp(to, f32::from(step) / 10.0);
-            frame(harness, vec![touch(1, TouchPhase::Move, pos), Event::PointerMoved(pos)]);
-        }
-    }
-
-    pub fn lift(harness: &mut Harness<'static, Fixture>, pos: Pos2) {
-        let end = touch(1, TouchPhase::End, pos);
-        frame(harness, vec![end, button(pos, false), Event::PointerGone]);
-        for _ in 0..3 {
-            frame(harness, Vec::new());
-        }
-    }
 }
 
 /// The toolbar's buttons in German, in their order.

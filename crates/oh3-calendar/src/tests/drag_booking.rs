@@ -1,8 +1,8 @@
 //! Dragging an entry that is part of a booking: it stays on the booking's day. (On the booking's page:
 //! `booking_page.rs`.)
 
+use super::drag_touch::{lift, put_down, slide};
 use super::*;
-use crate::test_support::touch::{lift, put_down, slide};
 use oh3_core::{BookingId, EntryLink};
 use oh3_ui::test_support::{filled_rects, pointer_button, press_and_move, quarter};
 
