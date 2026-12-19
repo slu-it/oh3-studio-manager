@@ -12,7 +12,12 @@ use std::process::ExitCode;
 use jiff::Timestamp;
 use jiff::civil::Date;
 use jiff::tz::TimeZone;
-use oh3_storage::{Database, StorageError};
+use oh3_storage::Database;
+
+mod everyday;
+mod kit;
+
+use kit::{Kit, storage};
 
 const USAGE: &str = "usage: seed --data <dir> --scenario everyday|colours|staffing|long [--today YYYY-MM-DD]";
 
@@ -96,10 +101,6 @@ fn berlin_date(now: Timestamp) -> Result<Date, Failure> {
     Ok(berlin.to_datetime(now).date())
 }
 
-fn storage(err: StorageError) -> Failure {
-    Failure::Storage(err.to_string())
-}
-
 /// Opens (creating and migrating) the database in `args.data`, refuses one that has a studio, plants the scenario.
 fn execute(args: &Args, today: Date) -> Result<(), Failure> {
     let db = Database::open_in(&args.data).map_err(storage)?;
@@ -110,8 +111,11 @@ fn execute(args: &Args, today: Date) -> Result<(), Failure> {
 }
 
 fn plant(db: &Database, scenario: Scenario, today: Date) -> Result<(), Failure> {
-    let _ = (db, scenario, today);
-    Ok(())
+    let kit = Kit { db, today };
+    match scenario {
+        Scenario::Everyday => everyday::everyday(&kit),
+        Scenario::Colours | Scenario::Staffing | Scenario::Long => Ok(()),
+    }
 }
 
 fn main() -> ExitCode {
