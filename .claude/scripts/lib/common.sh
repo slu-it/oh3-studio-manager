@@ -58,3 +58,22 @@ changed_packages() {
         if printf '%s\n' "$files" | grep -q "^$dir"; then echo "$name"; fi
       done
 }
+
+# touch_targets <checkout root>: touches the source file of every cargo target of the workspace there (the src_path of
+# each target in `cargo metadata --no-deps`: src/main.rs, src/lib.rs, src/bin, tests, examples, custom `path =`), so
+# a target dir shared between checkouts never serves a binary built from another checkout's code. The root may be
+# relative or end in a slash: it is made absolute first, the form cargo's src_path has (built on the manifest path
+# given, symlinks unresolved). Only files under the root are touched. Returns 1 when the root is no directory, when
+# cargo metadata fails (cargo's own stderr goes to the caller's stderr), when its output is no metadata, or when no
+# existing target file is under the root: callers stop then, never going on without the touch.
+touch_targets() {
+  local root meta paths p n=0
+  root="$(CDPATH='' cd -- "$1" && pwd)" || return 1
+  meta="$(cargo metadata --format-version 1 --no-deps --manifest-path "$root/Cargo.toml")" || return 1
+  paths="$(printf '%s' "$meta" | jq -r '.packages[].targets[].src_path')" || return 1
+  while IFS= read -r p; do
+    case "$p" in "$root"/*) ;; *) continue ;; esac
+    if [ -e "$p" ]; then touch "$p"; n=$((n + 1)); fi
+  done <<<"$paths"
+  if [ "$n" -eq 0 ]; then echo "cargo metadata lists no target in $root"; return 1; fi
+}
