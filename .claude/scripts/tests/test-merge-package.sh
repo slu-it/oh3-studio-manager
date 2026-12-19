@@ -13,9 +13,24 @@ fake_bin cargo <<'F'
 #!/usr/bin/env bash
 subject="$(git log -1 --format=%s 2>/dev/null)"
 echo "$* @$subject" >>"$FAKE/cargo.log"
+if [ "$1" = metadata ]; then
+  # canned `cargo metadata --no-deps`: one package whose targets are every .rs file of the checkout's crates
+  # (a real one lists each target's src_path the same way: absolute, also for a relative or slash-ended manifest path)
+  manifest=""
+  while [ $# -gt 0 ]; do [ "$1" = --manifest-path ] && manifest="$2"; shift; done
+  dir="$(cd "$(dirname "$manifest")" 2>/dev/null && pwd)" || { echo "error: manifest path \`$manifest\` does not exist" >&2; exit 101; }
+  if [ -f "$FAKE/metadata-fails" ]; then echo 'error: failed to parse manifest' >&2; exit 101; fi
+  if [ -f "$FAKE/metadata-empty" ]; then echo '{"packages":[{"targets":[]}]}'; exit 0; fi
+  # cargo succeeds and still warns on stderr (e.g. a member's [profile.release]): stdout stays pure JSON
+  if [ -f "$FAKE/metadata-warns" ]; then echo 'warning: profiles for the non root package will be ignored' >&2; fi
+  # plus the path in $FAKE/outside when it exists: a target outside the checkout, which must never be touched
+  # ($FAKE/metadata-outside-only: that one alone)
+  { [ -f "$FAKE/metadata-outside-only" ] || find "$dir/crates" -name '*.rs'; if [ -f "$FAKE/outside" ]; then cat "$FAKE/outside"; fi; } | jq -R -s '{packages: [{targets: (split("\n") | map(select(length > 0)) | map({src_path: .}))}]}'
+  exit 0
+fi
 if [ "$1" = check ]; then
-  # Stale mtime on main.rs: only merge-package's own `touch` makes it newer again.
-  [ -e crates/oh3-app/src/main.rs ] && touch -d 2000-01-01 crates/oh3-app/src/main.rs
+  # Stale mtime on every target source: only merge-package's own `touch` makes it newer again.
+  find crates -name '*.rs' -print0 | while IFS= read -r -d '' f; do touch -d 2000-01-01 "$f"; done
   if [ -f "$FAKE/check-fails-on" ] && [ "$subject" = "$(cat "$FAKE/check-fails-on")" ]; then
     echo 'error[E0425]: cannot find value `nothing` in this scope'
     exit 101
@@ -41,8 +56,10 @@ echo "verify $PWD $*" >>"$FAKE/verify.log"
 if [ -f "$FAKE/move-master" ]; then # master moves while the merge runs: the fast-forward fails
   git -C "$(cat "$FAKE/move-master")" commit -q --allow-empty -m "master moved"
 fi
-if [ "$kind" = changed ] && [ -n "$(find crates/oh3-app/src/main.rs -newermt 2001-01-01 2>/dev/null)" ]; then
-  echo touched >>"$FAKE/touched.log"
+if [ "$kind" = changed ]; then
+  find crates -name "*.rs" -print0 | while IFS= read -r -d "" f; do
+    [ -n "$(find "$f" -newermt 2001-01-01 2>/dev/null)" ] && echo "touched $f" >>"$FAKE/touched.log"
+  done
 fi
 cat "$FAKE/verify-$kind.out"
 exit "$(cat "$FAKE/verify-$kind.status")"
@@ -63,6 +80,15 @@ new_case() {
   repo="$(make_fixture_repo)"
   mkdir -p "$repo/crates/oh3-app/src" "$repo/crates/oh3-core/src"
   echo 'fn main() {}' >"$repo/crates/oh3-app/src/main.rs"
+  echo 'pub fn lib() {}' >"$repo/crates/oh3-core/src/lib.rs"
+  mkdir -p "$repo/crates/oh3-core/tests" "$repo/crates/oh3-app/examples/demo"
+  echo '// test' >"$repo/crates/oh3-core/tests/t.rs"
+  echo 'fn main() {}' >"$repo/crates/oh3-app/examples/demo/main.rs"
+  mkdir -p "$repo/crates/oh3-app/src/bin"
+  echo 'fn main() {}' >"$repo/crates/oh3-app/src/bin/tool.rs"
+  # a target at a non-standard path with a space (a custom `path =`): only cargo metadata names it, and as one path
+  mkdir -p "$repo/crates/oh3-core/odd dir"
+  echo '// test' >"$repo/crates/oh3-core/odd dir/entry.rs"
   printf '%s' "$FAKE_VERIFY" >"$repo/.claude/scripts/verify.sh"
   printf '%s' "$FAKE_RUN" >"$repo/.claude/scripts/tests/run.sh"
   printf 'one\ntwo\nthree\n' >"$repo/f.txt"
@@ -71,6 +97,12 @@ new_case() {
   wt="$WORK/wt-$CASE"
   git -C "$repo" worktree add -q -b pkg "$wt" master
   wt="$(cd "$wt" && pwd -P)"
+  # outside the worktree, in a sibling whose name starts with the worktree's: a prefix match without the slash takes it
+  outside="${wt}x/crates/x.rs"
+  mkdir -p "$(dirname "$outside")"
+  echo '// outside the worktree' >"$outside"
+  touch -d 2000-01-01 "$outside"
+  echo "$outside" >"$FAKE/outside"
   repo="$(cd "$repo" && pwd -P)"
   commit_wt crates/oh3-core/src/a.rs 'fn a() {}' "First change"
   commit_wt crates/oh3-core/src/b.rs 'fn b() {}' "Second change"
@@ -241,7 +273,41 @@ new_case
 expect_exit "every commit is checked: success exit 0" 0 mp "$wt"
 expect_log_has "every commit is checked: first commit" "$FAKE/cargo.log" "check -q --all-targets @First change"
 expect_log_has "every commit is checked: second commit" "$FAKE/cargo.log" "check -q --all-targets @Second change"
-expect_log_has "main.rs is touched before the worktree's verify" "$FAKE/touched.log" touched
+expect_log_has "the bin crate's main.rs is touched before the worktree's verify" "$FAKE/touched.log" "touched crates/oh3-app/src/main.rs"
+expect_log_has "the lib crate's lib.rs is touched before the worktree's verify" "$FAKE/touched.log" "touched crates/oh3-core/src/lib.rs"
+expect_log_has "an integration test file is touched before the worktree's verify" "$FAKE/touched.log" "touched crates/oh3-core/tests/t.rs"
+expect_log_has "an example's main.rs is touched before the worktree's verify" "$FAKE/touched.log" "touched crates/oh3-app/examples/demo/main.rs"
+expect_log_has "a src/bin target is touched before the worktree's verify" "$FAKE/touched.log" "touched crates/oh3-app/src/bin/tool.rs"
+expect_log_has "a target at a non-standard path with a space is touched before the worktree's verify" "$FAKE/touched.log" "touched crates/oh3-core/odd dir/entry.rs"
+if [ -z "$(find "$outside" -newermt 2001-01-01)" ]; then pass "a target outside the worktree keeps its mtime"; else fail "a target outside the worktree keeps its mtime" "touched"; fi
+
+# cargo metadata succeeds with a warning on stderr: the warning is no part of the JSON, the targets are touched
+new_case
+touch "$FAKE/metadata-warns"
+expect_exit "cargo metadata with a warning: exit 0" 0 mp "$wt"
+expect_log_has "cargo metadata with a warning: the targets are touched" "$FAKE/touched.log" "touched crates/oh3-core/src/lib.rs"
+
+# cargo metadata fails: no verify without the touch
+new_case
+touch "$FAKE/metadata-fails"
+expect_exit "failing cargo metadata: exit 1" 1 mp "$wt"
+expect_out "failing cargo metadata: names the step" "merge-package: FAILED (touch)"
+expect_out_has "failing cargo metadata: cargo's own error is shown" "error: failed to parse manifest"
+expect_no_file "failing cargo metadata: verify did not run" "$FAKE/verify.log"
+
+# cargo metadata lists no target: no verify without the touch
+new_case
+touch "$FAKE/metadata-empty"
+expect_exit "cargo metadata without targets: exit 1" 1 mp "$wt"
+expect_out "cargo metadata without targets: names the step" "merge-package: FAILED (touch)"
+expect_no_file "cargo metadata without targets: verify did not run" "$FAKE/verify.log"
+
+# cargo metadata lists targets, but none under the worktree: no verify without the touch
+new_case
+touch "$FAKE/metadata-outside-only"
+expect_exit "no target under the worktree: exit 1" 1 mp "$wt"
+expect_out "no target under the worktree: names the step" "merge-package: FAILED (touch)"
+expect_no_file "no target under the worktree: verify did not run" "$FAKE/verify.log"
 
 # --- verify checks the formatting of the branch (--no-fmt) instead of applying it
 new_case

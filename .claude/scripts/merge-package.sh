@@ -17,7 +17,10 @@
 #                   hand, then run again; delegate skill "Merge")
 #   2. compile      git rebase -x 'cargo check -q --all-targets' master: every commit compiles (a failure aborts the
 #                   rebase and names the commit)
-#   3.              touch crates/oh3-app/src/main.rs in the worktree (shared target dir: else a stale binary runs)
+#   3.              touch the source file of every cargo target in the worktree (src_path of each target in cargo
+#                   metadata --no-deps: lib, bins, tests, examples, custom paths; shared target dir: else a stale
+#                   binary or test binary runs; files outside the worktree are left alone); a failing cargo
+#                   metadata, or one that lists no target, is "FAILED (touch)"
 #   4. verify       the worktree's own verify.sh --changed --no-fmt (formatting is checked, not applied: an
 #                   unformatted branch fails here with a hint to run cargo fmt and commit a fixup!, and the worktree
 #                   stays clean) ends "verify: OK"; "INCOMPLETE (nothing selected)" counts as skipped. Prints
@@ -32,8 +35,8 @@
 #   7. merge        in the main checkout: git merge --ff-only <branch>
 # Last line: "merge-package: OK <branch> <short head>" or "merge-package: FAILED (<step>)".
 # The log named on the first line ("log=…") keeps every step's output under "=== <step>", on success and on failure:
-# autosquash, compile, verify, script tests, shellcheck, script modes (the bad files, or a line saying they are fine),
-# ui and merge.
+# autosquash, compile, touch, verify, script tests, shellcheck, script modes (the bad files, or a line saying they
+# are fine), ui and merge.
 # Exit codes: 0 OK, 1 FAILED, 3 usage error or refused, 4 another merge holds the lock.
 
 set -u
@@ -134,8 +137,9 @@ fi
 keep compile
 echo "compile: OK (every commit)"
 
-# --- 3. a stale binary otherwise runs
-if [ -e "$wt/crates/oh3-app/src/main.rs" ]; then touch "$wt/crates/oh3-app/src/main.rs"; fi
+# --- 3. a stale binary (or a lib's test binary) otherwise runs
+if ! touch_targets "$wt" >"$out" 2>&1; then keep touch; failed touch "$out"; fi
+keep touch
 
 # --- 4. verify --changed
 "$wt/.claude/scripts/verify.sh" --changed --no-fmt >"$out" 2>&1

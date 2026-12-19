@@ -97,7 +97,8 @@ From the main checkout: `.claude/scripts/merge-package.sh <worktree> [--expect-t
 use: the main session runs merges, so the brief's display is not passed). It refuses a dirty worktree, a main checkout
 off master or with modified tracked files, a git that fails on those checks, and a second merge at the same time (one
 lock in the git dir, exit 4; it says when the holder is gone and the folder can be removed). Then: autosquash onto
-master, `cargo check` on every commit, `touch crates/oh3-app/src/main.rs`, the worktree's own
+master, `cargo check` on every commit, touch of the source file of every cargo target (`src_path` in
+`cargo metadata --no-deps`; a failing metadata stops the merge), the worktree's own
 `verify.sh --changed --no-fmt` (formatting is checked, never applied: an unformatted branch fails there with a hint:
 run `cargo fmt` in the worktree, commit it as a `fixup!`, run `merge-package.sh` again; test count compared), for a
 branch touching `.claude/scripts/` the script tests, `shellcheck` and the index modes (the top-level scripts,
