@@ -79,6 +79,19 @@ mod tests {
     }
 
     #[test]
+    fn the_time_a_backup_is_named_for_is_now_on_the_berlin_clock() {
+        let before = Timestamp::now();
+        let now = berlin_now();
+        let after = Timestamp::now();
+
+        assert_eq!(now.time_zone().iana_name(), Some("Europe/Berlin"));
+        assert!(
+            (before..=after).contains(&now.timestamp()),
+            "{now} not between {before} and {after}"
+        );
+    }
+
+    #[test]
     fn an_older_database_is_backed_up_in_the_default_folder_when_the_picked_one_is_missing() {
         let tmp = tempfile::tempdir().unwrap();
         let data = tmp.path().join("data");
