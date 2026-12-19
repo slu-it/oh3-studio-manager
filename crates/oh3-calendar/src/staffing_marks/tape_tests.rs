@@ -3,6 +3,7 @@
 use super::tests::{DAY, bar, block, conflicts, span, y_at};
 use super::*;
 use egui::vec2;
+use oh3_core::day_range;
 use oh3_ui::staffing_colors::ConflictKind::Overlap;
 use rstest::rstest;
 
