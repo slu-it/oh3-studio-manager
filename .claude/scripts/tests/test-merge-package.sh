@@ -258,6 +258,10 @@ new_case
 expect_exit "verify OK: success" 0 mp "$wt"
 expect_out "verify OK: prints the test count" "tests: 12"
 expect_log_has "verify OK: ran the worktree's own copy" "$FAKE/verify.log" "verify $wt --changed"
+expect_out "verify OK: prints the window test count" "ui: OK (display :90, 3 tests)"
+runlog="$(sed -n 's/^log=//p' "$WORK/out")"
+expect_log_has "verify OK: the log keeps the verify output" "$runlog" "12 tests run: 12 passed"
+expect_log_has "verify OK: the log keeps the window tests' output" "$runlog" "3 tests run: 3 passed"
 
 new_case
 expect_exit "test count as expected: exit 0" 0 mp "$wt" --expect-tests 12
@@ -282,6 +286,7 @@ new_case
 commit_wt .claude/scripts/foo.sh $'#!/usr/bin/env bash\nexit 0' "Add foo" 755
 expect_exit "scripts branch: exit 0" 0 mp "$wt"
 expect_log_has "scripts branch: run.sh of the worktree ran" "$FAKE/run.log" "run.sh $wt"
+expect_log_has "scripts branch: the log keeps the script tests' output" "$(sed -n 's/^log=//p' "$WORK/out")" "PASS a"
 expect_log_has "scripts branch: shellcheck with source path" "$FAKE/shellcheck.log" "-x -P SCRIPTDIR"
 expect_log_has "scripts branch: shellcheck covers the new script" "$FAKE/shellcheck.log" "foo.sh"
 expect_log_has "scripts branch: shellcheck covers tests/*.sh" "$FAKE/shellcheck.log" "tests/run.sh"

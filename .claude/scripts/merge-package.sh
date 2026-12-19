@@ -25,9 +25,11 @@
 #                   "script-tests: OK" (run after the rebases, never inside one); shellcheck -x -P SCRIPTDIR over
 #                   *.sh, tests/*.sh and lib/*.sh is clean ("shellcheck"); every top-level *.sh is 100755 in the
 #                   worktree's index ("script modes")
-#   6. ui           unless --no-ui: the worktree's verify.sh --ui --display N (default 90) ends "verify: OK"
+#   6. ui           unless --no-ui: the worktree's verify.sh --ui --display N (default 90) ends "verify: OK";
+#                   prints "ui: OK (display :N, <n> tests)"
 #   7. merge        in the main checkout: git merge --ff-only <branch>
 # Last line: "merge-package: OK <branch> <short head>" or "merge-package: FAILED (<step>)".
+# The log named on the first line ("log=…") keeps every step's output under "=== <step>".
 # Exit codes: 0 OK, 1 FAILED, 3 usage error or refused, 4 another merge holds the lock.
 
 set -u
@@ -97,6 +99,8 @@ log="$LOG_DIR/merge-package-$(date +%Y%m%d-%H%M%S).log"
 : >"$log"
 echo "log=$log"
 
+# keep <step>: append the step's output to the run's log, so a run that went well can be checked afterwards.
+keep() { { echo "=== $1"; cat "$out"; } >>"$log" 2>/dev/null; }
 failed() { # <step> [<output file>]
   if [ -n "${2:-}" ]; then tail -n 30 "$2"; fi
   echo "merge-package: FAILED ($1)"
@@ -107,18 +111,22 @@ failed() { # <step> [<output file>]
 out="$log.step"
 if ! (cd "$wt" && GIT_SEQUENCE_EDITOR=: GIT_EDITOR=true git rebase -i --autosquash master) >"$out" 2>&1; then
   (cd "$wt" && git rebase --abort) >>"$out" 2>&1
+  keep autosquash
   echo "rebase onto master stopped (conflict): soft-reset to \`git merge-base master HEAD\`, regroup into logical commits, check \`git diff <old head> HEAD\` is empty, then run merge-package.sh again (delegate skill, Merge)"
   failed autosquash "$out"
 fi
+keep autosquash
 echo "autosquash: OK"
 
 # --- 2. every commit compiles
 if ! (cd "$wt" && git rebase -x 'cargo check -q --all-targets' master) >"$out" 2>&1; then
   bad="$(cd "$wt" && git log -1 --format='%h %s')"
   (cd "$wt" && git rebase --abort) >>"$out" 2>&1
+  keep compile
   echo "did not compile: $bad"
   failed compile "$out"
 fi
+keep compile
 echo "compile: OK (every commit)"
 
 # --- 3. a stale binary otherwise runs
@@ -126,6 +134,7 @@ if [ -e "$wt/crates/oh3-app/src/main.rs" ]; then touch "$wt/crates/oh3-app/src/m
 
 # --- 4. verify --changed
 "$wt/.claude/scripts/verify.sh" --changed >"$out" 2>&1
+keep verify
 last="$(tail -n 1 "$out")"
 count=""
 case "$last" in
@@ -142,9 +151,10 @@ fi
 # --- 5. workflow scripts
 if [ -n "$(git -C "$wt" diff --name-only master HEAD -- .claude/scripts/)" ]; then
   (cd "$wt" && bash .claude/scripts/tests/run.sh) >"$out" 2>&1
+  keep "script tests"
   [ "$(tail -n 1 "$out")" = "script-tests: OK" ] || failed "script tests" "$out"
   echo "script-tests: OK"
-  (cd "$wt/.claude/scripts" && shellcheck -x -P SCRIPTDIR ./*.sh tests/*.sh lib/*.sh) >"$out" 2>&1 || failed shellcheck "$out"
+  (cd "$wt/.claude/scripts" && shellcheck -x -P SCRIPTDIR ./*.sh tests/*.sh lib/*.sh) >"$out" 2>&1 || { keep shellcheck; failed shellcheck "$out"; }
   echo "shellcheck: OK"
   bad="$(git -C "$wt" ls-files -s -- ':(glob).claude/scripts/*.sh' | grep -v '^100755 ' | cut -f2)"
   if [ -n "$bad" ]; then
@@ -158,11 +168,13 @@ fi
 # --- 6. window tests
 if [ "$ui" -eq 1 ]; then
   "$wt/.claude/scripts/verify.sh" --ui --display "$display" >"$out" 2>&1
+  keep ui
   [ "$(tail -n 1 "$out")" = "verify: OK" ] || failed ui "$out"
-  echo "ui: OK (display :$display)"
+  uicount="$(sed -nE 's/^ *Summary \[[^]]*\] ([0-9]+) tests? run.*/\1/p' "$out" | tail -n 1)"
+  echo "ui: OK (display :$display, ${uicount:-no} tests)"
 fi
 
 # --- 7. merge
-git -C "$ROOT" merge --ff-only "$branch" >"$out" 2>&1 || failed merge "$out"
+git -C "$ROOT" merge --ff-only "$branch" >"$out" 2>&1 || { keep merge; failed merge "$out"; }
 rm -f "$out"
 echo "merge-package: OK $branch $(git -C "$ROOT" rev-parse --short HEAD)"
