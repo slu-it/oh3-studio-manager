@@ -1,9 +1,9 @@
 //! What happens before the first frame: locating and opening the database, with the backup before an update.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use jiff::{Timestamp, ZonedDateTime};
-use oh3_storage::{BACKUP_DIR_NAME, BackupTarget, Database, StorageError};
+use oh3_storage::{Database, StorageError};
 use oh3_ui::settings::BackupSettings;
 
 /// App id for the window system (Wayland app id, X11 class) and eframe's storage name.
@@ -23,17 +23,6 @@ pub(crate) fn berlin_now() -> ZonedDateTime {
     Timestamp::now().to_zoned_datetime(oh3_core::berlin().clone())
 }
 
-/// The folders a pre-update backup is tried in, in this order: the settings' folder, then the default one in
-/// `data_dir`, which is left out when it is the first (ADR 0024).
-pub(crate) fn backup_targets(backup: &BackupSettings, data_dir: &Path) -> Vec<BackupTarget> {
-    let mut targets = vec![backup.target(data_dir)];
-    let default = BackupTarget::Default(data_dir.join(BACKUP_DIR_NAME));
-    if targets[0] != default {
-        targets.push(default);
-    }
-    targets
-}
-
 /// Opens the database in `data_dir`, writing a pre-update backup first when it must be migrated. Runs on the main
 /// thread before the first frame; it blocks on purpose.
 pub(crate) fn open_database(
@@ -41,7 +30,7 @@ pub(crate) fn open_database(
     backup: &BackupSettings,
     now: &ZonedDateTime,
 ) -> Startup {
-    let opened = data_dir.and_then(|dir| Database::open_in_with_backup(&dir, &backup_targets(backup, &dir), now));
+    let opened = data_dir.and_then(|dir| Database::open_in_with_backup(&dir, &backup.pre_update_targets(&dir), now));
     match opened {
         Ok(db) => {
             tracing::info!(path = %db.path().display(), "database open");
@@ -60,6 +49,7 @@ mod tests {
     use crate::test_support::old_database::{make_version_one, studios_in, version_of};
     use jiff::civil::date;
     use oh3_storage::{BACKUP_DIR_NAME, BackupKind, BackupName, DATABASE_FILE_NAME};
+    use std::path::Path;
 
     fn at() -> ZonedDateTime {
         date(2026, 12, 19).at(14, 0, 5, 0).in_tz("Europe/Berlin").unwrap()
@@ -163,33 +153,6 @@ mod tests {
         assert!(
             matches!(startup, Startup::Failed(StorageError::NoDataDir)),
             "{startup:?}"
-        );
-    }
-
-    #[test]
-    fn the_targets_are_the_picked_folder_then_the_default_one() {
-        let data = Path::new("/data");
-        let picked = BackupSettings {
-            folder: Some(PathBuf::from("/cloud")),
-            ..BackupSettings::default()
-        };
-
-        assert_eq!(
-            backup_targets(&picked, data),
-            [
-                BackupTarget::Picked(PathBuf::from("/cloud")),
-                BackupTarget::Default(data.join(BACKUP_DIR_NAME))
-            ]
-        );
-    }
-
-    #[test]
-    fn the_default_folder_is_tried_once() {
-        let data = Path::new("/data");
-
-        assert_eq!(
-            backup_targets(&BackupSettings::default(), data),
-            [BackupTarget::Default(data.join(BACKUP_DIR_NAME))]
         );
     }
 }

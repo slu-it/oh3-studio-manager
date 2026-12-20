@@ -5,10 +5,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use oh3_storage::{
-    BACKUP_DIR_NAME, BackupKind, BackupTarget, DATABASE_FILE_NAME, Database, StagedRestore, StorageError,
-    stage_restore, swap_in,
-};
+use oh3_storage::{BackupKind, DATABASE_FILE_NAME, Database, StagedRestore, StorageError, stage_restore, swap_in};
 
 use super::RestoreOutcome;
 use super::worker::Worker;
@@ -87,7 +84,7 @@ impl Worker<'_> {
     fn start_store(&self) -> Result<Store, StorageError> {
         let data_dir = &self.setup.data_dir;
         let now = (self.setup.clock)();
-        let db = Database::open_in_with_backup(data_dir, &pre_update_targets(self), &now)?;
+        let db = Database::open_in_with_backup(data_dir, &self.setup.settings.pre_update_targets(data_dir), &now)?;
         let notify = Arc::clone(self.out.notify);
         Ok(Store::start(db, move || notify()))
     }
@@ -128,18 +125,6 @@ fn discard(staged: &Path) {
     if let Err(error) = std::fs::remove_file(staged) {
         tracing::warn!(path = %staged.display(), %error, "cannot remove the staged restore");
     }
-}
-
-/// Where a pre-update backup of the restored file goes: the configured folder, else the default one, as at start.
-fn pre_update_targets(worker: &Worker<'_>) -> Vec<BackupTarget> {
-    let data_dir = &worker.setup.data_dir;
-    let mut targets = vec![
-        worker.setup.settings.target(data_dir),
-        BackupTarget::Default(data_dir.join(BACKUP_DIR_NAME)),
-    ];
-    // The default folder is tried once when it is the configured one.
-    targets.dedup();
-    targets
 }
 
 /// The picked file's name, as the answer names it.

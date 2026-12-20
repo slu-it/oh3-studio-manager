@@ -173,7 +173,8 @@ Where the studio's data lives and how the app opens it. Decision and reasons: AD
 
 ## Code
 `crates/oh3-app/src/startup.rs`: `open_database()` (data folder, backup settings and the Berlin time as parameters),
-`backup_targets()`; the creator in `main.rs` calls it.
+with the folders from `BackupSettings::pre_update_targets()` (`oh3-ui`, shared with the restore); the creator in
+`main.rs` calls it.
 `crates/oh3-storage`: `default_data_dir()`, `Database::open_in()`, `Database::open_in_with_backup()` (the pre-update
 backup), `StorageError`; migrations in `migrations.rs`; backups in `backup/` (ADR 0024): names (`BackupName`,
 `BackupKind`) in `name.rs`; `backups_in`, `prune`, `newest`, `remove_stale_temps` in `retention.rs`; `BackupSource`

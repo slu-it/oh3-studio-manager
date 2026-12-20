@@ -47,6 +47,17 @@ impl BackupSettings {
             Some(folder) => BackupTarget::Picked(folder.clone()),
         }
     }
+
+    /// The folders a pre-update backup is tried in, in this order: the [`BackupSettings::target`], then the default one
+    /// in `data_dir`, left out when it is the first (ADR 0024).
+    pub fn pre_update_targets(&self, data_dir: &Path) -> Vec<BackupTarget> {
+        let mut targets = vec![self.target(data_dir)];
+        let default = BackupTarget::Default(data_dir.join(BACKUP_DIR_NAME));
+        if targets[0] != default {
+            targets.push(default);
+        }
+        targets
+    }
 }
 
 #[cfg(test)]
@@ -134,6 +145,30 @@ mod tests {
         assert_eq!(
             settings.target(Path::new("/data/oh3")),
             BackupTarget::Default(PathBuf::from("/data/oh3/backups"))
+        );
+    }
+
+    #[test]
+    fn the_pre_update_targets_are_the_picked_folder_then_the_default_one() {
+        let picked = BackupSettings {
+            folder: Some(PathBuf::from("/cloud")),
+            ..BackupSettings::default()
+        };
+
+        assert_eq!(
+            picked.pre_update_targets(Path::new("/data")),
+            [
+                BackupTarget::Picked(PathBuf::from("/cloud")),
+                BackupTarget::Default(PathBuf::from("/data/backups"))
+            ]
+        );
+    }
+
+    #[test]
+    fn the_default_folder_is_a_pre_update_target_once() {
+        assert_eq!(
+            BackupSettings::default().pre_update_targets(Path::new("/data")),
+            [BackupTarget::Default(PathBuf::from("/data/backups"))]
         );
     }
 
