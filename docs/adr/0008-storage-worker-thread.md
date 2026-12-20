@@ -255,16 +255,20 @@ drops an app on a fake does not wait for the timeout.
   `BackupEvent::Restored(RestoreOutcome)`, after the pre-restore backup's own `Running` and `Done` (or `Failed`), which
   the status shows as any backup's. Commands and an exit queued after the restore run after it, so an exit backup holds
   the restored data.
-  - Order on the thread: stage the picked file; write the pre-restore backup; drop the `BackupSource`, then the `Store`
-    (its worker finishes the commands already queued and its read-write connection closes); swap the file in; open it
-    with `Database::open_in_with_backup` and `Store::start` a new store with the app's notify. Both connections are
-    read-write, so either closing last removes `-wal` and `-shm`; which goes first cannot be observed, and `swap_in`
-    refuses the file while any side file is left.
+  - Order on the thread: stage the picked file; drop the `Store` (its worker finishes the commands already queued and
+    its connection closes); write the pre-restore backup through the `BackupSource`; drop the `BackupSource`; swap the
+    file in; open it with `Database::open_in_with_backup` and `Store::start` a new store with the app's notify. The
+    store goes before the backup, so a write still queued at the handover is in the pre-restore backup; the other way
+    round it landed in the old file after the backup and was then replaced by the swap (a test with 300 queued writes
+    shows it). The source, read-write as well, closes last, so `-wal` and `-shm` go; `swap_in` refuses the file while
+    any side file is left.
   - `RestoreOutcome`: `Done { store, restored, pre_restore }` (the new store on the restored file); `Refused { store,
-    detail }` (the file was refused or the pre-restore backup failed; the same store, untouched); `Failed { store,
+    detail }` (the file was refused, and the store is the same, untouched; or the pre-restore backup failed, and the
+    store is a new one on the unchanged data); `Failed { store,
     detail, put_back }` (a new store on the old data: the swap was refused, `put_back` false, or the restored file did not
     open and the pre-restore backup was put back, `put_back` true); `Lost { detail, pre_restore }` (no store; the old
-    data is in that backup).
+    data is in that backup, or in the database file itself when the pre-restore backup failed and the database did not
+    open again).
   - The notify is shared by the backup thread and the new store's worker (`Arc<dyn Fn() + Send + Sync>`, the app's
     closure behind a mutex). `BackupEvent` is neither `Clone` nor `PartialEq`, as the `Store` it may carry.
   - The backup connection is opened again at the next backup, on the file that is the database then; that backup is

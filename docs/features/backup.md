@@ -79,15 +79,18 @@ small window; everything that takes the focus keeps it in view. Top to bottom (G
 `Backups::restore(picked, store)` hands the app's `Store` to the backup thread; nothing in the app calls it yet. The
 thread runs the steps of ADR 0024 in `backup/restore.rs` and answers with one `BackupEvent::Restored(RestoreOutcome)`
 (ADR 0008, the amendment on backups):
-- **Refused** (the same store, nothing changed): the picked file is no database of this app, is damaged or in use
-  (`stage_restore`), or the pre-restore backup failed (its `Running` and `Failed` come first, as for any backup).
+- **Refused** (nothing changed): the picked file is no database of this app, is damaged or in use (`stage_restore`;
+  the same store comes back), or the pre-restore backup failed (its `Running` and `Failed` come first, as for any
+  backup; a new store on the unchanged data comes back, as the one handed over was closed first).
+- The store handed over is closed before the pre-restore backup, so the backup holds every write still queued.
 - **Done** (a new store on the restored file): the pre-restore backup (`…_pre-restore.sqlite3` in the backup folder,
   with its `Running` and `Done`) holds the data replaced; an older file was migrated after its pre-update backup.
 - **Failed, not put back** (a new store on the old data): the swap was refused, because another connection still has
   the database open (`-wal` or `-shm` beside it), or the rename failed.
 - **Failed, put back** (a new store on the old data): the restored file did not open or migrate; the pre-restore backup
   was swapped back in. A pre-update backup of the restored file may be in the folder.
-- **Lost** (no store): the old data did not open again either; the answer names the pre-restore backup's path.
+- **Lost** (no store): the old data did not open again either; the answer names where it is: the pre-restore backup,
+  or the database file when the pre-restore backup had failed.
 - `backup-staging/` is empty after each of them. If the thread has ended, `restore` gives the store back at once.
 - Commands and the exit sent after `restore` run after it: the exit backup holds the restored data. The next interval
   backup after a restore is always written.

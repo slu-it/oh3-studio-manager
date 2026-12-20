@@ -121,9 +121,11 @@ Measured on 2026-12-19 with rusqlite 0.44 (bundled SQLite) on Linux, in a scratc
 2. The app hands its `Store` to the backup thread and shows a blocking layer.
 3. The file is checked and staged (step 7): SQLite, `quick_check`, `user_version` from 1 to the known version. A refused
    file gives the same `Store` back, and nothing has changed.
-4. A `pre-restore` backup is written. If it fails, the restore stops here and nothing has changed.
-5. The backup connection is closed, then the `Store` is dropped (its read-write connection closes last and removes the
-   side files).
+4. The `Store` is dropped: its worker finishes the writes still queued, so the next step backs up every one of them.
+   Backed up first, a write queued at the handover would land in the old file after the backup and be lost with the
+   swap. A `pre-restore` backup is then written through the backup connection. If it fails, the restore stops here:
+   nothing has changed, the old database is reopened and a new `Store` is started on it.
+5. The backup connection is closed, the last one, so it removes the side files.
 6. If `-wal` or `-shm` still exists, another program has the file open; a `-journal` would be rolled back into the
    restored file. With any of them the restore stops, the old database is reopened and a `Store` is started on it.
 7. At step 3 the picked file was copied into `backup-staging/` in the data folder, checked there, and copied with
@@ -142,6 +144,9 @@ the old data was put back.
 If the old database does not open again (the put-back is refused, say because a `-wal` lies beside the pre-restore
 backup, or its rename or open fails), the restore ends without a `Store`. The app shows the startup error screen with
 the path of the pre-restore backup, which holds the old data.
+
+A panic of the backup thread during a restore takes the `Store` it holds with it; the app has no store then. This is
+accepted: the app shows a screen that the restore was cut off.
 
 The thread's side (`Backups::restore`, the drop order, the answers): ADR 0008, the amendment on backups.
 
