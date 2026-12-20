@@ -229,7 +229,8 @@ week view uses the studios' colours with a legend, and the page works out the bl
   the shading of the past and of days without data lies above it.
 - **Legend** at the bottom: a swatch and the name of each studio (one in a studio's own calendar).
 - **Tooltip and tap:** every block's tooltip and accessible name is "{Studio} belegt 09:30–12:30". A tap or click on a
-  block shows that text in a line under the toolbar until the next tap or a navigation.
+  block shows that text in a line under the toolbar until the next tap on a block, a tap elsewhere in the grid or a
+  navigation.
 
 Alternatives (decided with Stefan):
 - Merged busy time per studio in the JSON: less revealing, but Stefan wants the entries, and the page to do the layout.
