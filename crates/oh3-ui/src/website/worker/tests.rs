@@ -78,10 +78,10 @@ fn the_calendars_are_the_rules_busy_spans_per_studio_split_into_days() {
     let expected: Vec<StudioCalendar> = rule
         .into_iter()
         .zip(["Studio 1", "Studio 2"])
-        .map(|((studio, spans), name)| StudioCalendar {
+        .map(|((studio, items), name)| StudioCalendar {
             studio,
             name: name.to_string(),
-            days: oh3_core::busy_days(&spans, FIRST, LAST),
+            days: oh3_core::item_days(&items, FIRST, LAST),
         })
         .collect();
     assert_eq!(calendars, expected);

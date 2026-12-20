@@ -369,7 +369,7 @@ fn days_of_studio_one(entries: &[CalendarEntry]) -> BTreeMap<Date, Vec<DayBusy>>
         DAY,
         NEXT_DAY,
     );
-    busy_days(&found[0].1, DAY, NEXT_DAY)
+    item_days(&found[0].1, DAY, NEXT_DAY)
 }
 
 fn busy(from: u16, until: u16) -> DayBusy {

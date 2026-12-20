@@ -1,4 +1,4 @@
-//! The busy spans split into Berlin days, as wall-clock minutes (ADR 0026, "Range and days").
+//! The items split into Berlin days, as wall-clock minutes (ADR 0026, "Range and days").
 
 use std::collections::BTreeMap;
 
@@ -10,30 +10,31 @@ use crate::{TimeRange, berlin, day_range, local};
 /// Minutes from midnight to midnight on the wall clock, the minute of 24:00.
 const DAY_MINUTES: u16 = 1440;
 
-/// One busy part of a Berlin day: wall-clock minutes since midnight, `from < until <= 1440` (1440 is 24:00).
+/// One part of an item on a Berlin day: wall-clock minutes since midnight, `from < until <= 1440` (1440 is 24:00).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct DayBusy {
     pub from: u16,
     pub until: u16,
 }
 
-/// `spans` (sorted, apart) split into Berlin days `first..=last`: per day with anything busy its parts, sorted, merged
-/// (touching joined). Days with nothing busy are absent.
+/// `items` split into Berlin days `first..=last`, not merged: every item gives one part per day it touches; the parts of
+/// a day are sorted by start, then until (equal, overlapping and touching parts stay apart). Days with no part are
+/// absent.
 ///
 /// A part is written in wall-clock minutes, a minute it covers only in part as a whole one; a part to the day's end
 /// ends at 1440. Over the spring-forward gap a part keeps its wall times (01:30–03:30). A part over the fall-back change
 /// covers both readings of the repeated hour and is written from the smallest wall minute it covers to the largest
 /// (02:30 +02:00 → 02:15 +01:00 is 02:00–03:00).
-pub fn busy_days(spans: &[TimeRange], first: Date, last: Date) -> BTreeMap<Date, Vec<DayBusy>> {
+pub fn item_days(items: &[TimeRange], first: Date, last: Date) -> BTreeMap<Date, Vec<DayBusy>> {
     let mut days: BTreeMap<Date, Vec<DayBusy>> = BTreeMap::new();
-    for span in spans {
-        let mut day = local(span.start()).0.max(first);
+    for item in items {
+        let mut day = local(item.start()).0.max(first);
         while day <= last {
             let whole = day_range(day);
-            if whole.start() >= span.end() {
+            if whole.start() >= item.end() {
                 break;
             }
-            if let Some(part) = TimeRange::new(span.start().max(whole.start()), span.end().min(whole.end())) {
+            if let Some(part) = TimeRange::new(item.start().max(whole.start()), item.end().min(whole.end())) {
                 days.entry(day).or_default().push(wall_minutes(part, whole.end()));
             }
             let Ok(next) = day.tomorrow() else {
@@ -44,13 +45,6 @@ pub fn busy_days(spans: &[TimeRange], first: Date, last: Date) -> BTreeMap<Date,
     }
     for parts in days.values_mut() {
         parts.sort_unstable();
-        parts.dedup_by(|later, earlier| {
-            let joins = later.from <= earlier.until;
-            if joins {
-                earlier.until = earlier.until.max(later.until);
-            }
-            joins
-        });
     }
     days
 }
