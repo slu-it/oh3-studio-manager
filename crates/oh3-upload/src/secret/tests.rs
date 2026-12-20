@@ -59,30 +59,6 @@ fn a_saved_password_loads_from_the_keychain() {
 }
 
 #[test]
-fn a_forgotten_password_is_gone() {
-    let dir = TempDir::new().unwrap();
-    let store = keychain(&dir);
-    store.save(&password(SECRET)).unwrap();
-    store.forget().unwrap();
-    assert!(store.load().unwrap().is_none());
-}
-
-#[test]
-fn forgetting_nothing_is_fine() {
-    let dir = TempDir::new().unwrap();
-    assert_eq!(keychain(&dir).forget(), Ok(()));
-    assert_eq!(no_keychain(&dir).forget(), Ok(()));
-}
-
-#[test]
-fn forgetting_removes_the_old_fallback_file_too() {
-    let dir = TempDir::new().unwrap();
-    std::fs::write(file(&dir), "old").unwrap();
-    keychain(&dir).forget().unwrap();
-    assert!(!file(&dir).exists());
-}
-
-#[test]
 fn saving_to_the_keychain_removes_an_old_fallback_file() {
     let dir = TempDir::new().unwrap();
     std::fs::write(file(&dir), "old").unwrap();
@@ -153,16 +129,6 @@ fn a_failing_keychain_on_load_does_not_fall_back_to_the_file() {
 }
 
 #[test]
-fn a_failing_keychain_on_forget_is_an_error_and_keeps_the_file() {
-    let dir = TempDir::new().unwrap();
-    std::fs::write(file(&dir), "from-file").unwrap();
-    let store = keychain(&dir);
-    inject(Error::NoStorageAccess(platform_error()));
-    assert!(matches!(store.forget(), Err(SecretError::Keychain { .. })));
-    assert!(file(&dir).exists());
-}
-
-#[test]
 fn without_a_keychain_the_place_is_the_file() {
     let dir = TempDir::new().unwrap();
     assert_eq!(no_keychain(&dir).place(), Where::File);
@@ -208,16 +174,6 @@ fn a_stale_temp_file_with_wide_permissions_is_not_reused() {
     let mode = std::fs::metadata(file(&dir)).unwrap().permissions().mode();
     assert_eq!(mode & 0o777, 0o600);
     assert_eq!(names(&dir), vec![FILE_NAME.to_string()]);
-}
-
-#[test]
-fn forgetting_removes_the_file() {
-    let dir = TempDir::new().unwrap();
-    let store = no_keychain(&dir);
-    store.save(&password(SECRET)).unwrap();
-    store.forget().unwrap();
-    assert_eq!(names(&dir), Vec::<String>::new());
-    assert!(store.load().unwrap().is_none());
 }
 
 #[test]
@@ -355,8 +311,9 @@ fn a_read_error_other_than_not_found_is_an_error() {
 #[test]
 fn a_remove_error_other_than_not_found_is_an_error() {
     let dir = TempDir::new().unwrap();
-    assert!(matches!(
-        data_dir_that_is_a_file(&dir).forget(),
-        Err(SecretError::File { .. })
-    ));
+    let path = dir.path().join("a-file");
+    std::fs::write(&path, "x").unwrap();
+    // The keychain takes the password; removing the old fallback file under a file fails.
+    let store = SecretStore::with_store(path, Some(mock::Store::new().unwrap()));
+    assert!(matches!(store.save(&password(SECRET)), Err(SecretError::File { .. })));
 }

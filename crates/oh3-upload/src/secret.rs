@@ -75,7 +75,7 @@ impl SecretStore {
     }
 
     /// Where a save goes.
-    pub fn place(&self) -> Where {
+    fn place(&self) -> Where {
         if self.store.is_some() {
             Where::Keychain
         } else {
@@ -117,20 +117,6 @@ impl SecretStore {
             }
         }
         Ok(self.load_file()?.map(|password| (password, Where::File)))
-    }
-
-    /// Removes the password from the keychain and the file; what is not there is fine.
-    ///
-    /// # Errors
-    /// The keychain refuses or fails, or the file cannot be removed. Blocking: call off the UI thread.
-    pub fn forget(&self) -> Result<(), SecretError> {
-        if self.store.is_some() {
-            match Self::entry()?.delete_credential() {
-                Ok(()) | Err(keyring_core::Error::NoEntry) => {}
-                Err(error) => return Err(keychain_error(&error)),
-            }
-        }
-        remove_file(&self.file_path())
     }
 
     /// Temp file with mode `0600`, synced, renamed over the file; our own temp file is removed on error.
