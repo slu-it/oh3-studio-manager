@@ -10,6 +10,10 @@ use std::path::PathBuf;
 
 #[cfg(any(test, feature = "test-support"))]
 pub mod fake;
+mod mirror;
+mod plan;
+
+pub use mirror::{run, test_folder};
 
 /// Where the files go: the server, the login and the folder. The password is not part of it, so no `Debug` output
 /// of a target can show it.
@@ -200,10 +204,14 @@ pub enum UploadError {
     /// The user or the password is wrong.
     #[error("login refused")]
     LoginRefused,
+    /// No key is trusted yet; boxed, as are the keys below, to keep the error small.
     #[error("unknown host key {} ({})", .0.fingerprint, .0.algorithm)]
-    KeyUnknown(HostKey),
+    KeyUnknown(Box<HostKey>),
     #[error("host key changed from {} to {}", trusted.fingerprint, offered.fingerprint)]
-    KeyChanged { trusted: HostKey, offered: HostKey },
+    KeyChanged {
+        trusted: Box<HostKey>,
+        offered: Box<HostKey>,
+    },
     /// The folder cannot be made, listed or written (`path` is the remote path that failed).
     #[error("folder {path}: {source}")]
     Folder { path: String, source: RemoteError },
@@ -242,6 +250,16 @@ impl UploadMap {
 
     pub fn is_empty(&self) -> bool {
         self.0.is_empty()
+    }
+
+    /// Whether `bytes` are what went up last as `name`.
+    pub(crate) fn holds(&self, name: &str, bytes: &[u8]) -> bool {
+        self.0.get(name).is_some_and(|held| held == bytes)
+    }
+
+    /// Notes that `bytes` went up as `name`.
+    pub(crate) fn record(&mut self, name: &str, bytes: &[u8]) {
+        self.0.insert(name.to_string(), bytes.to_vec());
     }
 }
 

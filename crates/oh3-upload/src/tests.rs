@@ -72,10 +72,10 @@ fn every_error() -> Vec<UploadError> {
         },
         UploadError::Timeout,
         UploadError::LoginRefused,
-        UploadError::KeyUnknown(key("ssh-ed25519", "AAAAC3Nza")),
+        UploadError::KeyUnknown(Box::new(key("ssh-ed25519", "AAAAC3Nza"))),
         UploadError::KeyChanged {
-            trusted: key("ssh-ed25519", "AAAAC3Nza"),
-            offered: key("ssh-ed25519", "AAAAC3Nzb"),
+            trusted: Box::new(key("ssh-ed25519", "AAAAC3Nza")),
+            offered: Box::new(key("ssh-ed25519", "AAAAC3Nzb")),
         },
         UploadError::Folder {
             path: "kalender".to_string(),
