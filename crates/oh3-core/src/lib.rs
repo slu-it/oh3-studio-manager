@@ -4,6 +4,7 @@
 //! Rust. The only clock and randomness reads are the ids' `new()` (`StudioId`, `EntryId`, `EntryTypeId`, `CustomerId`,
 //! `BookingId`); "now" and "today" are always parameters.
 
+mod availability;
 mod booking;
 mod calendar;
 mod customer;
@@ -17,6 +18,7 @@ mod text;
 mod unpaid;
 mod upcoming;
 
+pub use availability::{availability, availability_read_range, public_days};
 pub use booking::{
     BookedEntry, Booking, BookingDraft, BookingErrors, BookingId, BookingInfo, BookingStatus, BookingSummary,
     NewBooking, RawBooking, moved_to_day,
