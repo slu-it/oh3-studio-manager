@@ -138,7 +138,9 @@ The test changes no saved setting, except trusting a key on a click.
   a new date, on "Jetzt erzeugen", and at exit (below).
 - **What.** The website thread keeps, for the session, the bytes it last uploaded per file name (the upload map;
   spike: the bytes themselves, about 300 KB, not a hash: exact and small enough). It uploads every local file of ours
-  whose bytes differ from the map. The map is empty at start and after a save, so all files go up then. A failed run
+  whose bytes differ from the map, and (Stefan, after the spike) every one the remote listing lacks as a regular file,
+  even when the map holds its bytes: a file someone removed or replaced on the server goes up again at the next run.
+  The map is empty at start and after a save, so all files go up then. A failed run
   keeps it: the files that went up before the error are up, and the thread does not clear it.
   "Our files" are `studio-<uuid>.html|json|ics` and `studios.html|json|ics`, matched exactly by
   `oh3_website::is_generated`. A local file larger than 8 MiB, a symlink or a folder is not uploaded (the first is an

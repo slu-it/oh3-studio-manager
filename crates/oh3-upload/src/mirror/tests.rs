@@ -131,7 +131,9 @@ fn a_run_uploads_json_then_ics_then_html_by_temp_file_and_rename_then_removes_th
 #[test]
 fn a_leftover_temp_file_of_a_file_not_going_up_is_removed() {
     let dir = local_dir(&[s("studios.json")]);
-    let mut fake = FakeRemote::new().file(".studios.ics.tmp", b"half");
+    let mut fake = FakeRemote::new()
+        .file("studios.json", b"<studios.json>")
+        .file(".studios.ics.tmp", b"half");
     let mut map = UploadMap::new();
     map.record("studios.json", b"<studios.json>");
     let report = mirror(&mut fake, "", dir.path(), &mut map).unwrap();
@@ -235,6 +237,26 @@ fn a_changed_file_goes_up_alone_in_the_next_run() {
     let report = mirror(&mut fake, "kalender", dir.path(), &mut map).unwrap();
     assert_eq!(fake.calls()[2..], upload_calls("kalender", "studios.ics"));
     assert_eq!(fake.bytes("kalender/studios.ics"), Some(&b"changed"[..]));
+    assert_eq!(
+        report,
+        Report {
+            uploaded: 1,
+            removed: 0
+        }
+    );
+}
+
+#[test]
+fn a_file_removed_on_the_server_goes_up_again_in_the_next_run() {
+    let dir = local_dir(&local_names());
+    let mut fake = FakeRemote::new().dir("kalender");
+    let mut map = UploadMap::new();
+    mirror(&mut fake, "kalender", dir.path(), &mut map).unwrap();
+    fake.remove("kalender/studios.html").unwrap();
+    fake.clear_calls();
+    let report = mirror(&mut fake, "kalender", dir.path(), &mut map).unwrap();
+    assert_eq!(fake.calls()[2..], upload_calls("kalender", "studios.html"));
+    assert_eq!(fake.bytes("kalender/studios.html"), Some(&b"<studios.html>"[..]));
     assert_eq!(
         report,
         Report {

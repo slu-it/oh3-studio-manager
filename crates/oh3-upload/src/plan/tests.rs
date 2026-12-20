@@ -33,6 +33,11 @@ fn files(names: &[&str]) -> Vec<RemoteEntry> {
     names.iter().map(|name| entry(name, EntryKind::File)).collect()
 }
 
+/// The listing of a remote folder that holds every local file.
+fn listed(local: &BTreeMap<String, Vec<u8>>) -> Vec<RemoteEntry> {
+    local.keys().map(|name| entry(name, EntryKind::File)).collect()
+}
+
 fn uploads<'a>(plan: &Plan<'a>) -> Vec<&'a str> {
     plan.uploads.iter().map(|(name, _)| *name).collect()
 }
@@ -61,7 +66,8 @@ fn an_upload_carries_the_files_bytes() {
 #[test]
 fn a_map_equal_to_the_local_files_uploads_nothing() {
     let local = local(&[A, B]);
-    let plan = plan(&local, &[], &map_of(&local));
+    let listing = listed(&local);
+    let plan = plan(&local, &listing, &map_of(&local));
     assert_eq!(uploads(&plan), Vec::<&str>::new());
 }
 
@@ -70,7 +76,8 @@ fn only_the_changed_file_goes_up() {
     let local = local(&[A, B]);
     let mut map = map_of(&local);
     map.0.insert(format!("{B}.ics"), b"older".to_vec());
-    let plan = plan(&local, &[], &map);
+    let listing = listed(&local);
+    let plan = plan(&local, &listing, &map);
     assert_eq!(uploads(&plan), [format!("{B}.ics")]);
 }
 
@@ -79,8 +86,28 @@ fn a_file_missing_from_the_map_goes_up() {
     let local = local(&[A]);
     let mut map = map_of(&local);
     map.0.remove("studios.html");
-    let plan = plan(&local, &[], &map);
+    let listing = listed(&local);
+    let plan = plan(&local, &listing, &map);
     assert_eq!(uploads(&plan), ["studios.html"]);
+}
+
+#[rstest]
+#[case::missing_from_the_listing(None, true)]
+#[case::listed_as_a_symlink(Some(EntryKind::Symlink), true)]
+#[case::listed_as_a_file(Some(EntryKind::File), false)]
+fn a_file_the_map_holds_goes_up_again_when_the_listing_lacks_it(
+    #[case] kind: Option<EntryKind>,
+    #[case] goes_up: bool,
+) {
+    let local = local(&[A]);
+    let mut listing: Vec<RemoteEntry> = listed(&local)
+        .into_iter()
+        .filter(|entry| entry.name != "studios.json")
+        .collect();
+    listing.extend(kind.map(|kind| entry("studios.json", kind)));
+    let plan = plan(&local, &listing, &map_of(&local));
+    let expected: &[&str] = if goes_up { &["studios.json"] } else { &[] };
+    assert_eq!(uploads(&plan), expected);
 }
 
 #[test]
@@ -111,11 +138,12 @@ fn the_combined_files_are_never_removed_also_when_missing_locally() {
 #[test]
 fn our_leftover_temp_files_are_removed() {
     let local = local(&[A]);
-    let listing = files(&[
+    let mut listing = listed(&local);
+    listing.extend(files(&[
         &format!(".{GONE}.ics.tmp"),
         ".studios.json.tmp",
         &format!(".{A}.html.tmp"),
-    ]);
+    ]));
     let plan = plan(&local, &listing, &map_of(&local));
     assert_eq!(
         plan.removals,
@@ -132,7 +160,8 @@ fn the_temp_file_of_a_file_going_up_is_not_removed_as_the_upload_replaces_it() {
     let local = local(&[A]);
     let mut map = map_of(&local);
     map.0.remove("studios.json");
-    let listing = files(&[".studios.json.tmp", ".studios.ics.tmp"]);
+    let mut listing = listed(&local);
+    listing.extend(files(&[".studios.json.tmp", ".studios.ics.tmp"]));
     let plan = plan(&local, &listing, &map);
     assert_eq!(plan.removals, [".studios.ics.tmp"]);
 }
