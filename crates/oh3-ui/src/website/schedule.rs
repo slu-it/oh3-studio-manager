@@ -89,6 +89,12 @@ impl Schedule {
         })
     }
 
+    /// Whether the files lag behind a change at exit: a change waits for its quiet time, or a `Due` is out whose
+    /// answer has not come (ADR 0027, "At exit").
+    pub(super) fn pending(&self) -> bool {
+        self.soon.is_some() || self.waiting.is_some()
+    }
+
     /// Whether a `Due` is due at `now`, leaving aside one that is out.
     fn is_due(&self, now: &ZonedDateTime) -> bool {
         self.manual || self.soon.is_some_and(|soon| soon <= now.timestamp()) || self.last_date != Some(now.date())
@@ -116,12 +122,12 @@ impl Schedule {
 }
 
 /// `duration` as a signed one, at most the longest there is.
-fn signed(duration: Duration) -> SignedDuration {
+pub(super) fn signed(duration: Duration) -> SignedDuration {
     SignedDuration::try_from(duration).unwrap_or(SignedDuration::MAX)
 }
 
 /// `at` plus `duration`, at most the latest time there is.
-fn plus(at: Timestamp, duration: SignedDuration) -> Timestamp {
+pub(super) fn plus(at: Timestamp, duration: SignedDuration) -> Timestamp {
     at.saturating_add(duration).unwrap_or(Timestamp::MAX)
 }
 

@@ -8,6 +8,7 @@ use jiff::civil::date;
 use oh3_core::{EntryDetails, EntryLink, RawDetails, TypePattern};
 use rstest::rstest;
 use std::collections::HashMap;
+use std::time::Duration;
 
 /// An entry from `start` to `end` (UTC, RFC 3339), titled `title`, linked as `link`.
 fn entry(studio: StudioId, title: &str, start: &str, end: &str, link: EntryLink) -> NewEntry {
@@ -268,4 +269,39 @@ fn an_entry_that_cannot_be_read_is_answered_with_a_load_failure_and_nothing_else
     .unwrap();
 
     assert_load_failure(the_answer(&store, &signals));
+}
+
+#[test]
+fn the_exit_read_waits_for_the_answer_past_the_events_before_it() {
+    let fixture = Fixture::new();
+    let (store, _signals) = start(Database::open_in(fixture.tmp.path()).unwrap());
+    // The lists the worker sends at start are not taken in: they come before the answer.
+    store.send(StoreCommand::PublicCalendar { today: TODAY });
+
+    let answer = store.wait_public_calendar(Instant::now() + Duration::from_secs(10));
+
+    let Some(Ok(data)) = answer else {
+        panic!("expected the data, got {answer:?}");
+    };
+    assert_eq!(data.studios, fixture.studios);
+}
+
+#[test]
+fn the_exit_read_gives_up_at_its_deadline() {
+    let (store, _worker) = Store::fake();
+    let deadline = Instant::now() + Duration::from_millis(50);
+
+    assert_eq!(store.wait_public_calendar(deadline), None);
+    assert!(Instant::now() >= deadline);
+}
+
+#[test]
+fn the_exit_read_of_a_gone_worker_ends_at_once() {
+    let (store, worker) = Store::fake();
+    worker.emit(StoreEvent::Studios(Vec::new()));
+    drop(worker);
+    let started = Instant::now();
+
+    assert_eq!(store.wait_public_calendar(started + Duration::from_secs(10)), None);
+    assert!(started.elapsed() < Duration::from_secs(5), "{:?}", started.elapsed());
 }

@@ -10,6 +10,7 @@ use std::collections::HashMap;
 use std::io;
 use std::sync::mpsc;
 use std::thread::JoinHandle;
+use std::time::Instant;
 
 use jiff::Timestamp;
 use jiff::civil::Date;
@@ -320,6 +321,22 @@ impl Store {
             }
         }
         events
+    }
+
+    /// Waits until `deadline` for the answer to a [`StoreCommand::PublicCalendar`], dropping the events that come
+    /// before it: for the website's exit only, when no frame takes in the events any more (ADR 0027, "At exit").
+    /// `None` when none came in time or the worker is gone. Blocks.
+    pub fn wait_public_calendar(&self, deadline: Instant) -> Option<Result<PublicCalendarData, Failure>> {
+        loop {
+            match self
+                .events
+                .recv_timeout(deadline.saturating_duration_since(Instant::now()))
+            {
+                Ok(StoreEvent::PublicCalendar(answer)) => return Some(answer),
+                Ok(_) => {}
+                Err(_) => return None,
+            }
+        }
     }
 }
 

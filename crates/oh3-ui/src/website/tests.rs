@@ -6,38 +6,38 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 /// How long a test waits for the thread before it counts as failed.
-const DEADLINE: Duration = Duration::from_secs(10);
+pub(super) const DEADLINE: Duration = Duration::from_secs(10);
 
 /// The tick of the tests: the thread looks at the clock every 10 ms.
 const TEST_TICK: Duration = Duration::from_millis(10);
 
-const DAY: Date = date(2026, 12, 19);
+pub(super) const DAY: Date = date(2026, 12, 19);
 
 /// An instant with its offset ("2026-12-20T00:00:00+01:00"), in Berlin.
-fn instant(text: &str) -> ZonedDateTime {
+pub(super) fn instant(text: &str) -> ZonedDateTime {
     text.parse::<Timestamp>()
         .unwrap()
         .to_zoned_datetime(oh3_core::berlin().clone())
 }
 
 /// `hh:mm` on [`DAY`] in Berlin (winter time, +01:00).
-fn at(time: &str) -> ZonedDateTime {
+pub(super) fn at(time: &str) -> ZonedDateTime {
     instant(&format!("2026-12-19T{time}:00+01:00"))
 }
 
-fn failure() -> Failure {
+pub(super) fn failure() -> Failure {
     Failure::new(FailureKind::Load, "database is locked")
 }
 
 /// The clock a test moves on; the thread reports every read.
-struct TestClock {
+pub(super) struct TestClock {
     now: Arc<Mutex<ZonedDateTime>>,
     reads: mpsc::Receiver<ZonedDateTime>,
 }
 
 impl TestClock {
     /// The clock at 08:00 on [`DAY`] and the thread's side of it.
-    fn new() -> (TestClock, Clock) {
+    pub(super) fn new() -> (TestClock, Clock) {
         let now = Arc::new(Mutex::new(at("08:00")));
         let (read, reads) = mpsc::channel();
         let shared = Arc::clone(&now);
@@ -50,13 +50,13 @@ impl TestClock {
         (TestClock { now, reads }, clock)
     }
 
-    fn set(&self, now: ZonedDateTime) {
+    pub(super) fn set(&self, now: ZonedDateTime) {
         *self.now.lock().unwrap() = now;
     }
 
     /// Waits until the thread has read the current time twice from now on: the command sent before was taken by then
     /// (its turn of the loop has ended or reads the clock itself).
-    fn settle(&self) {
+    pub(super) fn settle(&self) {
         self.reads.try_iter().for_each(drop);
         let current = self.now.lock().unwrap().clone();
         let mut seen = 0;
@@ -69,27 +69,44 @@ impl TestClock {
     }
 }
 
+/// An uploader for the tests that set no upload: it is never called.
+pub(super) fn no_uploads() -> Uploader {
+    Arc::new(|_, _, _, _| panic!("no upload is configured"))
+}
+
+/// The setup of a test thread writing into `folder`: the test tick, the real quiet, answer timeout and retry.
+pub(super) fn setup(folder: PathBuf, clock: Clock, uploader: Uploader) -> worker::Setup {
+    worker::Setup {
+        folder,
+        clock,
+        tick: TEST_TICK,
+        quiet: QUIET,
+        answer_timeout: ANSWER_TIMEOUT,
+        uploader,
+        retry: RETRY,
+    }
+}
+
 /// A website thread on a test clock, writing into a temp folder, and the notify signals.
-struct Thread {
-    website: Website,
+pub(super) struct Thread {
+    pub(super) website: Website,
     signals: mpsc::Receiver<()>,
-    clock: TestClock,
-    _tmp: tempfile::TempDir,
+    pub(super) clock: TestClock,
+    pub(super) tmp: tempfile::TempDir,
 }
 
 impl Thread {
     /// Starts the thread at 08:00 with the test tick and the real quiet and answer timeout, moved on by the clock.
     fn start() -> Thread {
+        Thread::uploading_with(no_uploads())
+    }
+
+    /// [`Thread::start`] with `uploader`.
+    pub(super) fn uploading_with(uploader: Uploader) -> Thread {
         let tmp = tempfile::tempdir().unwrap();
         let (clock, thread_clock) = TestClock::new();
         let (signal, signals) = mpsc::channel();
-        let setup = worker::Setup {
-            folder: tmp.path().join("website"),
-            clock: thread_clock,
-            tick: TEST_TICK,
-            quiet: QUIET,
-            answer_timeout: ANSWER_TIMEOUT,
-        };
+        let setup = setup(tmp.path().join("website"), thread_clock, uploader);
         let website = Website::launch(
             setup,
             move || {
@@ -101,14 +118,28 @@ impl Thread {
             website,
             signals,
             clock,
-            _tmp: tmp,
+            tmp,
         }
     }
 
     /// Waits for the next event: one notify call, one event.
-    fn next(&self) -> Vec<WebsiteEvent> {
+    pub(super) fn next(&self) -> Vec<WebsiteEvent> {
         assert_eq!(self.signals.recv_timeout(DEADLINE), Ok(()), "notify");
         self.website.try_events()
+    }
+
+    /// Waits for the next `count` events, one notify call each.
+    pub(super) fn take(&self, count: usize) -> Vec<WebsiteEvent> {
+        let mut events = Vec::new();
+        while events.len() < count {
+            events.extend(self.next());
+        }
+        events
+    }
+
+    /// The folder the thread writes into.
+    pub(super) fn folder(&self) -> PathBuf {
+        self.tmp.path().join("website")
     }
 
     /// A thread whose `Due` at start was answered with a failure.
@@ -188,13 +219,7 @@ fn dropping_the_handle_waits_for_the_thread_to_end() {
     let ended = Arc::new(AtomicBool::new(false));
     let guard = Ended(Arc::clone(&ended));
     let (signal, signals) = mpsc::channel();
-    let setup = worker::Setup {
-        folder: tmp.path().join("website"),
-        clock: thread_clock,
-        tick: TEST_TICK,
-        quiet: QUIET,
-        answer_timeout: ANSWER_TIMEOUT,
-    };
+    let setup = setup(tmp.path().join("website"), thread_clock, no_uploads());
     // The notify closure, and with it the guard, is dropped when the thread ends.
     let website = Website::launch(
         setup,
@@ -226,13 +251,7 @@ fn the_thread_is_named_oh3_website() {
 /// A handle whose thread could not be spawned.
 fn never_started() -> Website {
     let (_, clock) = TestClock::new();
-    let setup = worker::Setup {
-        folder: PathBuf::from("website"),
-        clock,
-        tick: TEST_TICK,
-        quiet: QUIET,
-        answer_timeout: ANSWER_TIMEOUT,
-    };
+    let setup = setup(PathBuf::from("website"), clock, no_uploads());
     Website::launch(setup, || {}, |_| Err(io::Error::other("no threads left")))
 }
 
@@ -272,15 +291,15 @@ fn a_running_thread_is_not_gone() {
 #[test]
 fn fake_events_arrive_via_try_events() {
     let (website, thread) = Website::fake();
-    let failed = WebsiteEvent::Failed {
+    let failed = || WebsiteEvent::Failed {
         detail: "x".to_owned(),
         manual: true,
     };
 
     thread.emit(WebsiteEvent::Due(DAY));
-    thread.emit(failed.clone());
+    thread.emit(failed());
 
-    assert_eq!(website.try_events(), vec![WebsiteEvent::Due(DAY), failed]);
+    assert_eq!(website.try_events(), vec![WebsiteEvent::Due(DAY), failed()]);
     assert_eq!(website.try_events(), vec![]);
 }
 

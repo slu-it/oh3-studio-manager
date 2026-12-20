@@ -284,3 +284,28 @@ fn while_a_due_is_out_the_thread_waits_until_it_is_given_up_and_at_most_a_tick(
 
     assert_eq!(schedule.wait(&now, TICK), wait);
 }
+
+#[test]
+fn nothing_is_pending_once_the_due_at_start_is_answered() {
+    assert!(!answered().pending());
+}
+
+#[test]
+fn a_change_waiting_for_its_quiet_is_pending() {
+    let mut schedule = answered();
+
+    schedule.changed(&at("09:00"));
+
+    assert!(schedule.pending());
+}
+
+#[test]
+fn a_due_whose_answer_has_not_come_is_pending_until_it_comes() {
+    let mut schedule = answered();
+    schedule.changed(&at("09:00"));
+    assert_eq!(schedule.take_due(&at("09:03")), Some(DAY));
+
+    assert!(schedule.pending(), "the answer is out");
+    schedule.answered();
+    assert!(!schedule.pending());
+}

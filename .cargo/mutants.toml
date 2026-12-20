@@ -7,6 +7,7 @@ exclude_globs = [
   "crates/oh3-ui/src/test_support.rs",
   "crates/oh3-calendar/src/test_support.rs",
   "crates/oh3-upload/src/fake.rs",
+  "crates/oh3-ui/src/website/fake.rs",
 ]
 
 # The hooks inside production files, by the names `cargo mutants --list` shows.

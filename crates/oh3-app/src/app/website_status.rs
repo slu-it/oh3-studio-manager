@@ -32,7 +32,8 @@ impl WebsiteStatus {
     /// Takes in `event` and returns the failure the banner shows for it, if any. A `Due` is no result: the app answers it.
     pub(crate) fn apply(&mut self, event: WebsiteEvent) -> Option<Failure> {
         match event {
-            WebsiteEvent::Due(_) => None,
+            // The upload's status comes with the app's upload wiring.
+            WebsiteEvent::Due(_) | WebsiteEvent::Uploaded { .. } | WebsiteEvent::UploadFailed { .. } => None,
             WebsiteEvent::Done { at, .. } => {
                 self.last = Some(LastWebsite::Done(at));
                 self.failing = false;
