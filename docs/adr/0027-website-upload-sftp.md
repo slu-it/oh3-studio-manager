@@ -106,7 +106,7 @@ Decided with Stefan on 2026-12-20, with the changes the spike brought (marked "s
 - **The store** (`oh3-upload::secret`, `SecretStore`). It is set up once: `new` makes the platform store and sets it
   as keyring-core's default; where none can be made at all (no session bus, no Secret Service, an unsupported OS) it
   remembers `Where::File`. **A store that exists but refuses** (a dismissed prompt, a locked keyring:
-  `NoStorageAccess`) is an error on save, load and forget, never a reason to use the file: the user refused the
+  `NoStorageAccess`) is an error on save and load, never a reason to use the file: the user refused the
   keychain, so the password is not quietly written to a file. `save` returns where the password went, so the tab can
   show the warning for `File`.
 - **The file** is read only when it is a regular file (`symlink_metadata`: a symlink or a folder is an error, and a
@@ -128,7 +128,8 @@ of its own, one test at a time, while the button shows that it is working. Steps
 2. Log in.
 3. Open the folder. A missing folder gives "Ordner fehlt, wird beim Hochladen angelegt" and stops there, as a
    success; nothing is created.
-4. Write `.oh3-test.tmp` into the folder, then delete it. One left behind by a failed delete is not a name of ours
+4. List the folder; if `.oh3-test.tmp` is there as anything but a regular file (a symlink, a folder), stop with an
+   error. Write `.oh3-test.tmp` into the folder, then delete it. One left behind by a failed delete is not a name of ours
    (not `is_generated`): the upload never removes it.
 5. Report the result in a line under the buttons: "Verbindung in Ordnung" or the error.
 
@@ -138,7 +139,7 @@ The test changes no saved setting, except trusting a key on a click.
 
 - On every connection (test or upload), the server's key is compared with the trusted key **before** the password is
   sent. The comparison uses the algorithm and the whole key, not only the fingerprint.
-- **Unknown key:** no login. The tab shows "Neuer Server-Schlüssel: SHA256:… (ssh-ed25519). Vergleichen Sie ihn mit
+- **Unknown key:** no login. The tab shows "Neuer Server-Schlüssel (ssh-ed25519): SHA256:…. Vergleichen Sie ihn mit
   den Angaben Ihres Anbieters.", a button "Schlüssel vertrauen" / "Trust key" and the fingerprint as selectable text.
   A click stores the key; the next run (or a new test) continues.
 - **Changed key:** uploads stop. The tab shows, in the error colour, "Der Schlüssel des Servers hat sich geändert"
@@ -156,7 +157,8 @@ The test changes no saved setting, except trusting a key on a click.
   spike: the bytes themselves, about 300 KB, not a hash: exact and small enough). It uploads every local file of ours
   whose bytes differ from the map, and (Stefan, after the spike) every one the remote listing lacks as a regular file,
   even when the map holds its bytes: a file someone removed or replaced on the server goes up again at the next run.
-  The map is empty at start and after a save, so all files go up then. A failed run
+  The map is emptied by every `SetUpload` (start, save, trust, the answer of a password load), so all files go up
+  then. A failed run
   keeps it: the files that went up before the error are up, and the thread does not clear it.
   "Our files" are `studio-<uuid>.html|json|ics` and `studios.html|json|ics`, matched exactly by
   `oh3_website::is_generated`. A local file larger than 8 MiB, a symlink or a folder is not uploaded (the first is an
@@ -238,8 +240,8 @@ Built in package P3 (2026-12-20).
 ### What the tab asks of the app, as built
 
 The tab returns an `UploadRequest` (`pages/website/upload.rs`, passed up like `BackupChanges`) and reads an `UploadView`
-the app builds per frame: the saved settings, where the password is stored, the save state (`Idle`, `Saving`,
-`Saved(Where)`, `Failed`), the test state (`Idle`, `Running`, `Done(TestResult)`), the website thread's `LastUpload` and
+the app builds per frame: the saved settings, what is known of the password (`PasswordState`), the save state (`Idle`, `Saving`,
+`Saved`, `Failed`), the test state (`Idle`, `Running`, `Done(TestResult)`), the website thread's `LastUpload` and
 the pending trust. The app does the work (`app/upload_actions.rs`); no `Debug` of any of it shows a password.
 
 - **Save.** The settings go into the app's `UploadParts.settings` at once (`OH3App::save` writes them; eframe flushes
@@ -257,7 +259,7 @@ the pending trust. The app does the work (`app/upload_actions.rs`); no `Debug` o
   target, the typed password or else the one in memory, and the key trusted for that `host:port`: the saved settings'
   or a pending trust. Without any password the result `NoPassword` is there at once, with no thread. One test at a
   time. The result (`Reached(TestOutcome)`, `Failed(UploadError)`, which keeps the keys for the prompt, or `NoPassword`)
-  comes with a repaint and names the tested `host:port` (`TestedServer`, also while it runs), which a `Trust` for its key
+  comes with a repaint and names the tested `host:port` (`TestedServer`; while it runs the app's `Testing` holds it), which a `Trust` for its key
   uses, whatever the fields say by then. It stays until the next test, a save or `UploadRequest::ClearTest`, which the
   tab sends when the tab or the page is left (a running test stays running).
 - **Trust.** For the saved `host:port` the app trusts the key in the settings (saved with them) and sends `SetUpload`,
@@ -270,6 +272,30 @@ the pending trust. The app does the work (`app/upload_actions.rs`); no `Debug` o
   and sends `ClearTest`. "Speichern" sends the saved settings' clone edited with the fields, so the trusted key
   survives; the typed password is cleared once the request is returned.
 - A save or test thread still running at exit is not waited for: it is detached, and the process ends.
+
+### Decided after the cross-package review (2026-12-21)
+
+- **The password state has three values** (`PasswordState`): `Unknown` (not loaded, no load runs), `Loading` and
+  `Known(Option<Where>)` (`None`: none stored). With the box ticked and `Unknown`, the tab returns
+  `UploadRequest::LoadPassword` once per form; the app starts the load on its thread (`oh3-secret`) whatever the saved
+  upload says, so a macOS Keychain prompt follows a user action. Its answer sets the state; only with the saved upload
+  on and complete does it also send `SetUpload`. While `Unknown` or `Loading` the password field's hint is "wird
+  geladen …" and a missing typed password is no problem (the other checks stay); "Speichern" without one uses
+  the app's `load_missing_password`; "Verbindung testen" without one and nothing in memory is `NoPassword`. `Known(None)`
+  gives "Bitte ein Passwort angeben." as before. A load that fails or ends without an answer is `Known(None)` too, so
+  the tab does not ask again; its status line says why. At start with the upload on and complete and no password
+  stored, the status line reads "Kein Passwort gespeichert, es wird nichts hochgeladen." (`LastUpload::NoPassword`).
+- **A key prompt goes once its key is trusted.** The tab shows no prompt, from the upload status or a test result,
+  whose offered key equals the saved settings' trusted key, but the weak line "Schlüssel vertraut, wird beim nächsten
+  Hochladen verwendet."
+- **A changed host or port forgets the trusted key for good.** The app's save calls
+  `UploadSettings::forget_foreign_key`, so saving host B and then A again does not bring A's old key back.
+- **The connection test lists the folder first** and stops with a `File` error ("`.oh3-test.tmp` is not a regular
+  file") when that name is a symlink or a folder, as the mirror does; it never writes through a remote symlink.
+- **Switching off keeps the stored password.** `SecretStore::forget` is removed (nothing used it); a button to remove
+  the password is an idea.
+- **Error text.** The folder `.` reads "Anmeldeordner" / "login folder"; a detail of the form `X: X` (OpenSSH repeats its
+  status) is shown once.
 
 ### Where the code lives
 

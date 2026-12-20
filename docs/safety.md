@@ -38,7 +38,8 @@ The studio's data lives only on the user's Mac. Losing it costs bookings and mon
 ## Network
 - No network access in the background or on startup unless an ADR decided it. Currently: the SFTP upload of the
   website files to the host configured on the Website tab, only that host and only while the upload is switched on
-  (ADR 0027). Its server key is checked before the password is sent.
+  (ADR 0027), and the connection test, the second access, which the user starts with a click (to the host in the
+  fields, also before saving). Both check the server key before the password is sent.
 
 ## Untrusted input
 - Imported files are parsed with limits on what is read and tested with hostile input.
@@ -49,7 +50,8 @@ The studio's data lives only on the user's Mac. Losing it costs bookings and mon
   is none, in `<data folder>/website-upload.secret` with permissions `0600`. It never goes into `settings.ron`, a log,
   an error text or a `Debug` output, and its field is masked. A keychain that exists but refuses (locked, a dismissed
   prompt) is an error: the password is never written to the file instead. The file is read only as a regular file (no
-  symlink, no folder) of at most 1 KB in UTF-8.
+  symlink, no folder) of at most 1 KB in UTF-8. Switching the upload off keeps the stored password (there is no
+  forget; a button to remove it is an idea).
 
 ## Known deviations
 - `settings.ron` is written in place by eframe (no temp file plus rename), and a damaged one is replaced by the

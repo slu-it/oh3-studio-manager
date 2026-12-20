@@ -77,7 +77,7 @@ With the upload on, the website thread copies the files to a folder on the studi
   a short-lived thread `oh3-secret` (it can wait for D-Bus or a macOS prompt), keeps it in memory (its `Debug` is
   `***`) with where it was found, and then sends the website thread `WebsiteCommand::SetUpload` with the server, the
   password and the trusted key (`app/upload_wiring.rs`). No stored password sends `SetUpload(None)` and the upload
-  status `Off`; a password that cannot be read, or a load that ended without an answer, sends `None` too, and the
+  status `NoPassword`; a password that cannot be read, or a load that ended without an answer, sends `None` too, and the
   upload status says why. With the upload off or its settings incomplete, nothing is loaded and nothing is sent: the
   thread starts without an upload, and the upload status stays empty. A configuration sent (at start, or by the tab
   after a save or a trusted key) starts a new run of upload failures for the banner.
@@ -93,7 +93,7 @@ With the upload on, the website thread copies the files to a folder on the studi
 - **Events and status.** `WebsiteEvent::Uploaded { at, uploaded, removed, manual }` and `UploadFailed { at, error,
   manual }` (`manual`: "Jetzt erzeugen" asked for the run; never for a retry) make the upload slot of the
   `WebsiteStatus`: `LastUpload::Done`, `Failed` (an unknown or changed key keeps its keys for the prompt to trust one),
-  `Off`, `PasswordUnreadable` or `PasswordLoadEnded`. A failure reaches the banner (`FailureKind::WebsiteUpload`, "Die Website-Dateien
+  `Off`, `NoPassword`, `PasswordUnreadable` or `PasswordLoadEnded`. A failure reaches the banner (`FailureKind::WebsiteUpload`, "Die Website-Dateien
   konnten nicht hochgeladen werden.") when it is the first of a run of upload failures or from "Jetzt erzeugen", as for
   the files; the two runs of failures are counted apart.
 - **Saving, testing and trusting** (the tab returns `UploadRequest`s; `app/upload_actions.rs`; ADR 0027, "What the tab
@@ -159,13 +159,14 @@ starts no thread and stores nothing. Top to bottom:
 - The heading "Hochladen (SFTP)" and the checkbox "Auf einen Server hochladen (SFTP)" / "Upload to a server (SFTP)".
 - While it is ticked, the fields, each a label above a single-line field (the look of the sheets' fields, 44 pt high):
   "Server" (hint "z. B. ssh.example.de"), "Port" (digits only: other characters are dropped as typed), "Benutzer",
-  "Passwort" (dots; the hint "gespeichert" while a password is stored, and an empty field keeps it) and "Ordner" (the
+  "Passwort" (dots; the hint "gespeichert" while a password is stored, and an empty field keeps it; "wird geladen …"
+  while the app does not know yet, see "The password's three states" below) and "Ordner" (the
   placeholder "Anmeldeordner", and a weak line: empty is the folder after login, "kalender" lies inside it,
   "/html/kalender" is absolute). Every field has its label as its accessible name; the password's value is not in the
   accessibility tree (egui gives a password field's value as bullets, one per character).
 - **Problems** under a field, in the error colour, once the field was edited or the focus left it: "Bitte einen Server
   angeben." (host empty), "Bitte einen Benutzer angeben.", "Port von 1 bis 65535." and "Bitte ein Passwort angeben."
-  (none stored and none typed). While any holds with the box ticked, both buttons are disabled; a fresh form shows
+  (the load found none stored and none is typed). While any holds with the box ticked, both buttons are disabled; a fresh form shows
   no message before the user touches a field, though its buttons are disabled already.
 - The buttons in one row, each under an id of its own, so that the focus stays on it while the lines around it change:
   "Speichern" (also with the box unticked, so that "off" can be saved) and, while ticked, "Verbindung testen". Both
@@ -181,15 +182,24 @@ starts no thread and stores nothing. Top to bottom:
   or the error); the note "Schlüssel vertraut, wird mit „Speichern“ übernommen." while a pending trust is for the
   form's server; the last upload ("Hochgeladen: So., 20.12.2026, 14:03", "Hochladen fehlgeschlagen: <error>" in the
   error colour, "Passwort nicht lesbar: <detail>", "Das Passwort konnte nicht geladen werden."; none for "off").
-- **Error texts** (`upload_text::error_text`): a sentence, then ": <detail>" where there is one: "Server nicht
-  erreichbar", "Zeitüberschreitung", "Anmeldung abgelehnt: Benutzer oder Passwort falsch", "Keine Schreibrechte im
-  Ordner <path>" (a folder the server refuses), "Ordner <path> nicht nutzbar", "Datei <name> nicht hochgeladen" (a file
+- **The password's three states** (`PasswordState` in the `UploadView`): `Unknown` (not loaded, no load runs),
+  `Loading`, `Known(Option<Where>)`. With the box ticked and `Unknown` the tab returns `UploadRequest::LoadPassword`
+  once per form (not in every frame, and not before the box is ticked), and the app loads the password on its own
+  thread though the saved upload is off. While `Unknown` or `Loading` the field's hint is "wird geladen …" and an empty
+  field is no problem, so "Speichern" and "Verbindung testen" stay enabled when the rest is valid. `Known(None)` shows
+  "Bitte ein Passwort angeben."; `Known(Some)` the hint "gespeichert". With the upload on and complete at start and no
+  password stored, the last-upload line reads "Kein Passwort gespeichert, es wird nichts hochgeladen." (warning colour).
+- **Error texts** (`upload_text::error_text`): a sentence, then ": <detail>" where there is one (a detail `X: X` shows
+  once): "Server nicht erreichbar", "Zeitüberschreitung", "Anmeldung abgelehnt: Benutzer oder Passwort falsch", "Keine
+  Schreibrechte im Ordner <path>" (a folder the server refuses), "Ordner <path> nicht nutzbar" (the path `.` reads
+  "Anmeldeordner": "Keine Schreibrechte im Anmeldeordner", "Anmeldeordner nicht nutzbar"), "Datei <name> nicht hochgeladen" (a file
   has no path, so a refused file is this too), "Lokale Datei nicht lesbar", "Fehler".
 - **The key prompt** takes the place of the error text for a test or an upload that failed on the host key. An unknown
   key: "Neuer Server-Schlüssel (ssh-ed25519): SHA256:…" (selectable), "Vergleichen Sie ihn mit den Angaben Ihres
   Anbieters." and "Schlüssel vertrauen". A changed key: in the error colour "Der Schlüssel des Servers hat sich
   geändert. Bisher: … Jetzt: …", "Prüfen Sie das mit Ihrem Anbieter, bevor Sie ihm vertrauen." and "Neuen Schlüssel
-  vertrauen". The button returns `Trust` with the key shown and, for a test, the server the test ran against
+  vertrauen". Once the offered key is the saved settings' trusted key, the prompt (of the test or of the upload status)
+  gives way to the weak line "Schlüssel vertraut, wird beim nächsten Hochladen verwendet.". The button returns `Trust` with the key shown and, for a test, the server the test ran against
   (`TestState` carries it), for the upload status the saved settings' server. Tab order: the checkbox, the fields, the
   buttons, then the trust buttons.
 - **The form's life.** `WebsiteTabState` makes the fields from the saved settings when the section is first drawn and
