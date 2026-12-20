@@ -52,3 +52,17 @@ The backups of ADR 0024 keep their two settings in the same file, through the sa
 - `backup_interval`: `off|15|30|60|120|240` (`oh3_core::BackupInterval`); missing or unknown means `60`.
 - They live in `oh3_ui::settings::BackupSettings`, apart from the `Copy` `Settings` (a path is not `Copy`), with their
   own `load` and `save`, read and written where `Settings` are.
+
+## Amendment: upload settings (2026-12-20)
+
+The website upload of ADR 0027 keeps its settings in the same file, through the same `eframe::Storage` strings, in
+`oh3_ui::settings::UploadSettings` (read and written where `BackupSettings` are; the app reads them in its
+constructor):
+
+- `website_upload`: `on|off`; missing or anything else means off.
+- `website_upload_host`, `website_upload_user`, `website_upload_folder`: text, saved trimmed; missing means empty.
+- `website_upload_port`: 1 to 65535; missing or anything else means 22.
+- `website_upload_host_key`: the trusted host key as `<algorithm> <base64>`, empty for none, and
+  `website_upload_host_key_for`: the `host:port` it was trusted for. A key that does not parse, or whose `host:port`
+  differs from the loaded host and port, is none; saving with another host or port drops it.
+- The password is never in this file (ADR 0027, "The password").

@@ -199,6 +199,42 @@ The test changes no saved setting, except trusting a key on a click.
   too (a small change to ADR 0026's "not at exit").
 - Nothing happens at exit when nothing is pending.
 
+### The website thread and the exit, as built
+
+Built in package P3 (2026-12-20).
+
+- **Commands and events.** `WebsiteCommand::SetUpload(Option<UploadConfig>)` (target, password, trusted key; its
+  `Debug` shows `***`) replaces the configuration, empties the upload map and ends a pending retry and a stop; it uploads
+  nothing by itself. After each `Done` with a configuration set and no stop, the thread calls its uploader (in
+  `Setup`, `oh3_upload::upload` in the app, a fake in the tests) with a deadline of 60 s as an `Instant`; the events'
+  `at` is the wall clock. `Uploaded { at, uploaded, removed, manual }` and `UploadFailed { at, error, manual }` report
+  it.
+- **Retry and stop** (`website/retry.rs`, pure, on the wall clock): a failure that `retries()` is due again 5 minutes
+  after it (`RETRY`), the upload alone; any other stops the uploads until the next `SetUpload`. The thread's wait wakes
+  for it (the shorter of the schedule's and the retry's), and a clock set back brings it to at most 5 minutes from now.
+- **The app** loads the password once at start on a thread of its own (`oh3-secret`) when the upload is on and its
+  settings complete, then sends `SetUpload`; the load is a parameter of the app's constructor, so no test reaches the
+  keychain. A restore keeps the settings, the password and a load that runs. A configuration sent starts a new run of
+  upload failures for the banner.
+- **The exit protocol.** `Website::finish(budget, read)`, called first in `Drop for OH3App` with `EXIT_BUDGET` (15 s),
+  while the storage worker still runs:
+  1. The app sends `Exit { deadline }` (now plus the budget); the thread answers on a channel of its own what is left:
+     `Nothing`, `Data(date)` (a change waits for its quiet time, or a `Due` for its answer) or `UploadOnly` (a retry
+     waits).
+  2. For `Data`, the app asks the store for the data and waits for its answer until the deadline
+     (`Store::wait_public_calendar`, other events dropped) and hands it over; then it closes the command channel. No
+     store (a restore runs) or no answer in time: the channel closes without data.
+  3. The thread writes the files from the data (also with the upload off) and uploads them with the deadline; without
+     data it only uploads a failed upload again; then it ends.
+  4. The app waits for the thread's end (its event channel closing) until the deadline, logging its events; then the
+     backups end as before.
+  Every wait of the app is a `recv_timeout` on the deadline. When the budget runs out, the thread is detached (its
+  handle dropped without a join), logged, and the app goes on: the process ends anyway.
+- **The open point on time limits** (see "The transport") is closed this way: while the app runs, an upload holds the
+  website thread for as long as the transport's own limits allow (15 s per step, the 60 s deadline for the mirror), and
+  the commands queue up meanwhile; at exit, nothing waits for the thread longer than the budget, whatever a name lookup
+  or a dead host takes.
+
 ### Where the code lives
 
 - `oh3-upload` (a new crate, `oh3-ui` → `oh3-upload` → `oh3-website`): the types, the errors, a synchronous `Remote`
@@ -227,7 +263,7 @@ Built in package P1b (2026-12-20) as decided above; these are its details.
   (`Transport::with_timeout`, 15 s by default) lets the tests stall a server for seconds, not minutes. Open point for
   the caller: the deadline does not shorten the steps before the first SFTP call. The name lookup has no limit of its
   own (the system resolver's), and a dead host can hold the caller up to 15 s per address plus 15 s per SSH step;
-  the website thread bounds these from outside (P3).
+  the app bounds these from outside at exit (closed in "The website thread and the exit, as built").
 - **Errors**, decided by what the library reports, never by its text; every detail is the library's text (russh never
   repeats the password; the tests check every error's `Display` and `Debug` against it):
   - name lookup or TCP connect: the connect timeout is `Timeout`; anything else (unknown name, refused, unreachable,

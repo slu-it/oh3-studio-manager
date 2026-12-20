@@ -293,6 +293,14 @@ Alternatives (decided with Stefan):
 - Opaque events: the studio's bookings would block the subscriber's own time.
 - Apple's colour in the combined file: no single colour stands for all studios.
 
+## Amendment: made at exit when a change is pending (2026-12-20)
+
+With the upload (ADR 0027, "At exit"), the files are made at exit too when a change still waits for its 3 minutes or a
+`Due` for its answer, also with the upload off: a change made right before closing reaches the local files, and the
+server when the upload is on. The data is read from the storage worker, which still runs then: the website's exit
+comes first in `Drop for OH3App`, the backups' after it. Making and uploading together take at most 15 s; nothing
+pending, nothing happens. This replaces "Not at exit" in "When it generates".
+
 ## Consequences
 
 - The upload (a later step) has the files ready and can compare them; it needs its own ADR (network, `safety.md`).

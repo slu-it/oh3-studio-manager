@@ -46,7 +46,8 @@ files' contents in `oh3-website`; this page is the app's side and what the user 
   until the next block replaces it, a click elsewhere in the grid, or a navigation (‹ › Heute, Tag | Woche) clears it;
   this is how a touch screen reads a block without a tooltip.
 - **When.** At start, 3 minutes after the last change, at a new Berlin date, after a restore and on "Jetzt erzeugen";
-  not at exit (ADR 0026, "When it generates"). After a restore the files come 3 minutes after the restored lists
+  at exit only when a change still waits for its 3 minutes or for its data (ADR 0026, amendment "made at exit";
+  [Upload](#upload), "At exit"). After a restore the files come 3 minutes after the restored lists
   arrive; a `Due` that went out during the swap is answered or given up after the 5-minute answer timeout. Only when
   the database opened: without one there is no thread.
 - **Wiring** (`app/website_wiring.rs`, `WebsiteParts` in `OH3App::website`):
@@ -59,8 +60,58 @@ files' contents in `oh3-website`; this page is the app's side and what the user 
     failures is on. A failure reaches the banner (`FailureKind::Website`, "Die Kalender für die Website konnten nicht
     erzeugt werden.") when it is the first of a run (no `Done` since the last failure) or from "Jetzt erzeugen". A thread
     found gone is a failure once; if it said why in the same frame, that failure stays.
-  - A restore keeps the thread, the status and the tab.
-- **Not yet there:** the upload to the website (ADR 0026, Consequences).
+  - A restore keeps the thread, the status and the tab, and the upload's settings, the password in memory and a
+    password load that runs (`OH3App::start_again`).
+- **The upload** to the web host: [Upload](#upload).
+
+## Upload
+With the upload on, the website thread copies the files to a folder on the studio's web host by SFTP after it wrote them
+(ADR 0027; the crate `oh3-upload` does the transfer, the thread in `oh3-ui` the timing). The Website tab's section for it
+comes with a later package; this is the background side.
+- **Settings** (`oh3_ui::settings::UploadSettings`, in `settings.ron` beside the backup settings; keys in
+  [configuration](configuration.md)): on or off, server, port (default 22), user, folder, and the trusted host key with
+  the `host:port` it was trusted for. A key is only valid for its server: loading a key stored for another `host:port`,
+  or saving with another host or port, drops it. The password is not among them: it is in the keychain, or in the
+  `0600` file where there is none (ADR 0027, "The password").
+- **The password at start.** With the upload on and its settings complete, the app loads the password once at start on
+  a short-lived thread `oh3-secret` (it can wait for D-Bus or a macOS prompt), keeps it in memory (its `Debug` is
+  `***`) with where it was found, and then sends the website thread `WebsiteCommand::SetUpload` with the server, the
+  password and the trusted key (`app/upload_wiring.rs`). No stored password sends `SetUpload(None)` and the upload
+  status `Off`; a password that cannot be read, or a load that ended without an answer, sends `None` too, and the
+  upload status says why. With the upload off or its settings incomplete, nothing is loaded and nothing is sent: the
+  thread starts without an upload, and the upload status stays empty. A configuration sent (at start, or by the tab
+  after a save or a trusted key) starts a new run of upload failures for the banner.
+- **When it runs.** After every write that worked (`Done`) while an upload is set and not stopped, with a deadline of
+  60 s; `SetUpload` itself uploads nothing: the first upload comes with the next run, and sends all files.
+- **The map.** The thread keeps, for the session, the bytes it last uploaded per file; a file goes up when its bytes
+  differ or the server lacks it. `SetUpload` empties the map; a failed upload keeps it (ADR 0027, "What is uploaded").
+- **Retries and stops.** A failed upload that trying again can help (`UploadError::retries()`: unreachable, timeout,
+  folder, file, local, other) is tried again alone, without making the files again, 5 minutes later on the wall clock
+  (`website::RETRY`; `website/retry.rs`), until one works; a run that comes earlier uploads too and ends the retry. A
+  refused login, an unknown or a changed key stop the uploads until the next `SetUpload` (after a save, or after
+  trusting a key). A clock set back brings the retry to at most 5 minutes from now.
+- **Events and status.** `WebsiteEvent::Uploaded { at, uploaded, removed, manual }` and `UploadFailed { at, error,
+  manual }` (`manual`: "Jetzt erzeugen" asked for the run; never for a retry) make the upload slot of the
+  `WebsiteStatus`: `LastUpload::Done`, `Failed` (an unknown or changed key keeps its keys for the prompt to trust one),
+  `Off`, `PasswordUnreadable` or `PasswordLoadEnded`. A failure reaches the banner (`FailureKind::WebsiteUpload`, "Die Website-Dateien
+  konnten nicht hochgeladen werden.") when it is the first of a run of upload failures or from "Jetzt erzeugen", as for
+  the files; the two runs of failures are counted apart.
+- **At exit** (`Website::finish`, called first in `Drop for OH3App`, while the storage worker still runs; the backups
+  end after it). The app sends `WebsiteCommand::Exit { deadline }` with the end of a 15 s budget (`EXIT_BUDGET`), and
+  the thread answers what is left (`ExitWork`):
+  - `Nothing` (no change waits, no failed upload waits): it ends at once, and the app closes as before.
+  - `Data(date)`: a change waits for its 3 minutes, or a `Due` for its answer. The app asks the store for the data and
+    waits for the answer (`Store::wait_public_calendar`, the other events dropped) until the deadline, and hands it
+    over; the thread writes the files (also with the upload off) and uploads them with the deadline. Without data (a
+    restore runs, so there is no store, or none came in time) it only uploads a failed upload again.
+  - `UploadOnly`: only a failed upload waits: it goes up again with the deadline.
+
+  A change whose store events no frame took in before the window closed is unknown to the website thread, so it is
+  not made at exit; the next start makes it.
+
+  The app waits for the answer and for the thread's end with the deadline, never longer: the transport cannot bound a
+  name lookup or a dead host by itself, so a thread still busy when the budget is over is left running on its own
+  (its handle dropped, logged), and the process ends anyway. Closing takes at most 15 s longer.
 
 ## The subscription (iCalendar)
 Beside the JSON, every studio has `studio-<uuid>.ics` and there is `studios.ics` for all studios (ADR 0026, amendment

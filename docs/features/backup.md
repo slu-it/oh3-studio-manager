@@ -9,7 +9,9 @@ status) is described below, and so is the restore: its button, the confirmation,
   - Interval: every 15, 30, 60 (default), 120 or 240 minutes, or never, counted on the wall clock; nothing is written
     when nothing changed since the last backup of the session.
   - Manual: "Back up now" on the Backup tab (`OH3App::backup_now()` sends it).
-  - Exit: when the window closes, after the last write; the app waits up to 30 s for it.
+  - Exit: when the window closes, after the last write; the app waits up to 30 s for it, after the website's exit,
+    which comes first and takes up to 15 s ([website calendar](website-calendar.md#upload)): closing takes up to 45 s
+    at worst.
   - Pre-update: before an older database is migrated, in the creator, before the first frame.
 - **Where.** The folder the user picked (settings key `backup_folder`), or `backups/` in the data folder. A picked
   folder must exist; the default one is created. The pre-update backup tries the picked folder, then the default one.
@@ -28,8 +30,11 @@ status) is described below, and so is the restore: its button, the confirmation,
   failure it replaces what the banner showed (`last_error` is one slot).
 - **A thread that ended.** The status becomes `Failed` ("the backup thread is not running"), and the banner shows it
   once.
-- **Exit.** `Drop` for `OH3App` drops the `Store` first and then waits for the exit backup, so the backup holds the
-  last write and its connection is the last to close (`-wal` and `-shm` go). With no database there is no backup thread.
+- **Exit.** `Drop` for `OH3App` first ends the website thread (`finish_website`: what is left of the website files is
+  made and uploaded, with the data read from the store, which still runs then; up to 15 s, nothing when nothing is
+  left), then drops the `Store` and waits for the exit backup, so the backup holds the last write and its connection
+  is the last to close (`-wal` and `-shm` go). At worst closing waits 15 s for the website and 30 s for the backup. With
+  no database there is neither thread.
 - **Pre-update failing.** No folder works: nothing is migrated and the startup error window says so
   ([data storage](data-storage.md)).
 

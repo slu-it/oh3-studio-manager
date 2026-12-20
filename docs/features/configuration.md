@@ -63,6 +63,13 @@
   `oh3-ui`): `backup_folder`, the picked folder's path (missing or empty: the default folder `backups` in the data
   folder), and `backup_interval` (`off|15|30|60|120|240` minutes; default and any other value `60`). The Backup tab
   changes them ([backup](backup.md#the-backup-tab)).
+- The upload settings (ADR 0027) are saved the same way (`UploadSettings` in `oh3-ui`): `website_upload` (`on|off`,
+  default and any other value off), `website_upload_host`, `website_upload_port` (1 to 65535; default and any other
+  value 22), `website_upload_user`, `website_upload_folder` (empty: the login folder), and the trusted host key
+  `website_upload_host_key` (`<algorithm> <base64>`; empty for none) with `website_upload_host_key_for`, the
+  `host:port` it was trusted for. A key that does not parse, or that belongs to another `host:port`, is none; saving
+  with another host or port drops it. Host, user and folder are saved trimmed. The password is never in the file
+  ([website calendar](website-calendar.md#upload)).
 - The file is in the data folder, next to the database ([data storage](data-storage.md)): macOS
   `~/Library/Application Support/de.oh3-studios.manager/settings.ron`, Linux
   `~/.local/share/oh3-studio-manager/settings.ron`; `OH3_DATA_DIR` replaces the folder.
