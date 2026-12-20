@@ -120,6 +120,9 @@ checked against the real thing.
 Tests pass in the Linux aarch64 sandbox but run in CI on Linux x86_64 and macOS arm64. Known differences:
 - macOS temp dirs are symlinks (`/var` → `/private/var`): canonicalize before comparing paths.
 - macOS file systems are case-insensitive by default.
+- macOS file systems (APFS, HFS+) refuse file names that are not UTF-8 (`EILSEQ`): a test that writes one is
+  `#[cfg(all(unix, not(target_os = "macos")))]` and imports what only it uses inside its body (else macOS clippy
+  fails on unused imports); building such a path without touching the disk works everywhere.
 - CI runners are slower and have fewer cores: no wall-clock limits in tests.
 - Window tests are Linux-only (`#![cfg(target_os = "linux")]`): they need Xvfb and xdotool.
 

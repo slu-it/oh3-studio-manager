@@ -2,12 +2,11 @@
 
 use std::fs;
 use std::path::Path;
-use std::time::{Duration, SystemTime};
 
 use jiff::civil::date;
 use rstest::rstest;
 
-use super::{backups_in, newest, prune, remove_stale_temps};
+use super::{backups_in, newest, prune};
 use crate::backup::name::{BackupKind, BackupName};
 
 mod temps;
@@ -387,10 +386,15 @@ fn newest_of_a_folder_without_backups_is_none() {
     assert!(newest(tmp.path()).unwrap().is_none());
 }
 
-#[cfg(unix)]
+// Not on macOS: APFS and HFS+ refuse a name that is not UTF-8 (EILSEQ, "Illegal byte sequence"), so the file cannot
+// be made there. Other file systems a Mac mounts (SMB, NFS, ext4 by a driver) may hold one; the skip is the same code.
+#[cfg(all(unix, not(target_os = "macos")))]
 #[test]
 fn a_file_with_a_name_that_is_not_utf8_is_skipped_by_every_function() {
     use std::os::unix::ffi::OsStrExt;
+    use std::time::{Duration, SystemTime};
+
+    use super::remove_stale_temps;
 
     let tmp = tempfile::tempdir().unwrap();
     let odd = std::ffi::OsStr::from_bytes(b"oh3-backup_\xff.sqlite3");
