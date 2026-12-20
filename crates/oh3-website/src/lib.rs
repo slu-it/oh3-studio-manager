@@ -18,7 +18,7 @@ pub use write::write_calendars;
 pub const FOLDER_NAME: &str = "website";
 
 /// The window of hours the views show (start, end), a constant of the generator.
-pub(crate) const HOURS: (u8, u8) = (7, 23);
+pub(crate) const HOURS: (u8, u8) = (10, 22);
 
 /// What one studio's calendar shows.
 #[derive(Debug, Clone, PartialEq, Eq)]

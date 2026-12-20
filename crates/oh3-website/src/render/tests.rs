@@ -41,7 +41,7 @@ fn the_json_of_no_busy_day_has_an_empty_busy_object() {
     let json = own_json(&BTreeMap::new());
     assert_eq!(
         json,
-        r##"{"version":3,"from":"2026-12-20","until":"2027-12-20","hours":[7,23],"studios":[{"name":"Studio 1","color":"#ff9500","text":"#000000"}],"busy":{}}"##
+        r##"{"version":3,"from":"2026-12-20","until":"2027-12-20","hours":[10,22],"studios":[{"name":"Studio 1","color":"#ff9500","text":"#000000"}],"busy":{}}"##
     );
 }
 
@@ -51,7 +51,7 @@ fn the_json_of_one_studio_lists_its_items_as_hours_and_minutes_and_index_0() {
     let json = own_json(&map);
     assert_eq!(
         json,
-        r##"{"version":3,"from":"2026-12-20","until":"2027-12-20","hours":[7,23],"studios":[{"name":"Studio 1","color":"#ff9500","text":"#000000"}],"busy":{"2026-12-21":[["09:30","12:30",0],["09:30","12:30",0],["14:00","24:00",0]]}}"##
+        r##"{"version":3,"from":"2026-12-20","until":"2027-12-20","hours":[10,22],"studios":[{"name":"Studio 1","color":"#ff9500","text":"#000000"}],"busy":{"2026-12-21":[["09:30","12:30",0],["09:30","12:30",0],["14:00","24:00",0]]}}"##
     );
 }
 
@@ -176,7 +176,7 @@ fn the_combined_json_lists_the_studios_in_order_and_each_days_items_by_start_the
     let json = json_of(&[first, second]);
     assert_eq!(
         json,
-        r##"{"version":3,"from":"2026-12-20","until":"2027-12-20","hours":[7,23],"studios":[{"name":"Studio 1","color":"#ff9500","text":"#000000"},{"name":"Studio 2","color":"#007aff","text":"#ffffff"}],"busy":{"2026-12-21":[["09:00","10:00",1],["09:30","12:30",0],["09:30","10:00",1],["10:00","11:00",0]]}}"##
+        r##"{"version":3,"from":"2026-12-20","until":"2027-12-20","hours":[10,22],"studios":[{"name":"Studio 1","color":"#ff9500","text":"#000000"},{"name":"Studio 2","color":"#007aff","text":"#ffffff"}],"busy":{"2026-12-21":[["09:00","10:00",1],["09:30","12:30",0],["09:30","10:00",1],["10:00","11:00",0]]}}"##
     );
 }
 

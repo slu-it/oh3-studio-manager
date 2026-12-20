@@ -24,6 +24,8 @@ files' contents in `oh3-website`; this page is the app's side and what the user 
   object with a name and two `#rrggbb` colours, a day that is not a list, or any other shape of the file is refused with
   "Der Kalender konnte nicht geladen werden." A single item that is malformed (not a list, an unparsable time, an index
   that names no studio) is skipped, not refused: the app writes the files, and the page shows the rest.
+- **The window:** the views show 10:00 to 22:00 (`HOURS`, written into the JSON as `hours`); a block that starts
+  earlier or ends later is cut at the edge.
 - **The page** (`assets/layout.js`, `labels.js`, `calendar.js`): every day is split into one lane per studio, in the
   file's order, in both views; the lane's background is a faint tint of its studio's colour, and the shading of the
   past and of days without data lies above it. More than one studio is the combined calendar: its day view has a small

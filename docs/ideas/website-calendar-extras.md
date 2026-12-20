@@ -10,7 +10,7 @@ Ideas around the public availability calendars (ADR 0026) that step 1 left out. 
 - **Studio heading or colour in the page:** a heading or an accent from the app (the names on the busy blocks are
   decided: ADR 0026, amendment).
 - **Dark mode:** a variant by `prefers-color-scheme`, if the website switches to dark.
-- **Configurable hours:** the 07:00–23:00 window as a setting, or per studio (opening hours).
+- **Configurable hours:** the 10:00–22:00 window as a setting, or per studio (opening hours).
 - **Refetch while open:** the page fetches its JSON again every few minutes or when it becomes visible again.
 - **Rounding:** busy times rounded outward to the quarter hour (decided against for step 1: exact minutes).
 - **A "now" line** in today's column.

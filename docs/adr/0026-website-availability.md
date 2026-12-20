@@ -96,7 +96,9 @@ Written by hand (no serde). Since the amendment "combined calendar and studio na
 ```
 
 Days with nothing busy are left out. No generation time: it would change the file on every run, and only a changed
-file is written (and later uploaded); `from` changes once a day. `hours` is the window the views show, 07:00 to 23:00, a constant of the generator.
+file is written (and later uploaded); `from` changes once a day. `hours` is the window the views show, a constant of
+the generator: 10:00 to 22:00 since 2026-12-20 (Stefan; first 07:00 to 23:00). An item that starts earlier or ends
+later is cut at the window's edge.
 
 ### The page
 
@@ -214,7 +216,7 @@ week view uses the studios' colours with a legend, and the page works out the bl
   chain of overlaps, too); items that only touch stay two blocks, with a hairline gap. Studios never merge.
 - **JSON version 3**, both kinds; a studio's own file has its one studio and index 0 everywhere:
   ```json
-  {"version":3,"from":"2026-12-20","until":"2027-12-20","hours":[7,23],
+  {"version":3,"from":"2026-12-20","until":"2027-12-20","hours":[10,22],
    "studios":[{"name":"Studio 1","color":"#ff9500","text":"#000000"},{"name":"Studio 2","color":"#007aff","text":"#ffffff"}],
    "busy":{"2026-12-21":[["09:30","12:30",0],["09:30","12:30",1],["12:30","14:00",0]]}}
   ```
