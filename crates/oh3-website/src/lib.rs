@@ -10,14 +10,14 @@ use oh3_core::{DayBusy, StudioId};
 mod render;
 mod write;
 
-pub use render::{render_html, render_json};
+pub(crate) use render::{render_html, render_json};
 pub use write::write_calendars;
 
 /// The folder's name inside the data folder (the caller joins it).
 pub const FOLDER_NAME: &str = "website";
 
 /// The window of hours the views show (start, end), a constant of the generator.
-pub const HOURS: (u8, u8) = (7, 23);
+pub(crate) const HOURS: (u8, u8) = (7, 23);
 
 /// What one studio's calendar shows.
 #[derive(Debug, Clone, PartialEq, Eq)]

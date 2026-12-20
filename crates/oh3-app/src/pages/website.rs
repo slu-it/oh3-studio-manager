@@ -114,7 +114,8 @@ fn rows(ui: &mut egui::Ui, view: WebsiteView<'_>) {
         tab.generate_now = true;
     }
     ui.add_space(ui.spacing().item_spacing.y);
-    ui.add(Label::new(RichText::new(t!("website.hint")).weak()).wrap());
+    let minutes = oh3_ui::website::QUIET.as_secs() / 60;
+    ui.add(Label::new(RichText::new(t!("website.hint", minutes = minutes)).weak()).wrap());
 }
 
 /// Takes in what the reveal thread answered since the last frame.

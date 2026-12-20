@@ -164,7 +164,7 @@ a round adds its items to the topics they belong to.
       banner, never with half the data.
 
 ## Website calendars (ADR 0026)
-- [ ] "Ordner öffnen" on the Website tab opens `~/Library/Application Support/de.oh3-studios.manager/website` in Finder,
+- [ ] "Im Finder zeigen" on the Website tab opens `~/Library/Application Support/de.oh3-studios.manager/website` in Finder,
       with one `studio-….html` and `.json` per studio.
 - [ ] Serve that folder (`cd …/website && python3 -m http.server`) and open a studio's page in Safari on the Mac and on an
       iPhone in the same network (`http://<Mac's IP>:8000/studio-….html`): day and week view, the shading of the past,

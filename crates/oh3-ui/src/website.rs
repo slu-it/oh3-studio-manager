@@ -23,7 +23,7 @@ use crate::store::{Failure, PublicCalendarData};
 pub const QUIET: Duration = Duration::from_secs(180);
 
 /// How long the thread waits for the answer to a [`WebsiteEvent::Due`] before it gives it up and asks again.
-pub const ANSWER_TIMEOUT: Duration = Duration::from_secs(300);
+pub(crate) const ANSWER_TIMEOUT: Duration = Duration::from_secs(300);
 
 /// How often the thread looks at the clock at least: the wall clock goes on while the Mac sleeps, `Instant` does not
 /// (ADR 0024, as the backups).
@@ -51,7 +51,7 @@ pub enum WebsiteCommand {
 pub enum WebsiteEvent {
     /// The calendars are due for this Berlin date: the app reads their data from the store
     /// (`StoreCommand::PublicCalendar`) and hands the answer back with [`Website::answer`]. No other `Due` comes until
-    /// then, or until the thread gave the answer up ([`ANSWER_TIMEOUT`]).
+    /// then, or until the thread gave the answer up (5 minutes).
     Due(Date),
     /// The calendars were written at `at`.
     Done {
@@ -76,7 +76,7 @@ pub struct Website {
 
 impl Website {
     /// Spawns the thread `oh3-website` writing into `folder` (the app passes `<data dir>/website`), with the real clock
-    /// (Berlin), tick (60 s), quiet ([`QUIET`]) and answer timeout ([`ANSWER_TIMEOUT`]). After every event it calls
+    /// (Berlin), tick (60 s), quiet ([`QUIET`]) and answer timeout (5 minutes). After every event it calls
     /// `notify` (the app passes `request_repaint`).
     pub fn start(folder: PathBuf, notify: impl Fn() + Send + 'static) -> Website {
         let setup = worker::Setup {

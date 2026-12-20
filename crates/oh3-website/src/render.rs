@@ -10,7 +10,7 @@ const STYLE: &str = include_str!("../assets/calendar.css");
 const SCRIPT: &str = include_str!("../assets/calendar.js");
 
 /// The studio's JSON, compact, in the order of ADR 0026: `busy` holds only days with a part, in date order.
-pub fn render_json(first: Date, last: Date, days: &BTreeMap<Date, Vec<DayBusy>>) -> String {
+pub(crate) fn render_json(first: Date, last: Date, days: &BTreeMap<Date, Vec<DayBusy>>) -> String {
     let (hours_from, hours_until) = crate::HOURS;
     let busy: Vec<String> = days
         .iter()
@@ -36,7 +36,7 @@ fn clock(minutes: u16) -> String {
 
 /// The page: the template with the style and the script inlined and the JSON's file name filled in. The same
 /// for every run of one build.
-pub fn render_html(json_file: &str) -> String {
+pub(crate) fn render_html(json_file: &str) -> String {
     // The name goes in first and the sources last, so that nothing inlined is searched for placeholders again.
     TEMPLATE
         .replace("@@JSON@@", &escape_attribute(json_file))

@@ -134,7 +134,8 @@ last = { de = "Zuletzt erzeugt: %{when}", en = "Last generated: %{when}" }
 failed = { de = "Fehlgeschlagen: %{detail}", en = "Failed: %{detail}" }
 none = { de = "Noch nicht erzeugt", en = "Not generated yet" }
 now = { de = "Jetzt erzeugen", en = "Generate now" }
-hint = { de = "Änderungen erscheinen 3 Minuten nach der letzten Änderung in den Dateien.", en = "Changes reach the files 3 minutes after the last edit." }
+# %{minutes} is the quiet time of the website thread (oh3_ui::website::QUIET), 3.
+hint = { de = "Änderungen erscheinen %{minutes} Minuten nach der letzten Änderung in den Dateien.", en = "Changes reach the files %{minutes} minutes after the last edit." }
 
 # Buttons shared by the sheet, the dialog and the detail page.
 [action]
