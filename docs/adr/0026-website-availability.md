@@ -178,11 +178,11 @@ and the per-studio blocks named too.
   control characters as `\u00XX`, everything else as UTF-8). A renamed studio changes the files, so they are
   rewritten. The page accepts only version 2; HTML and JSON are written in the same run.
 - **Label.** "{names} belegt" / "{names} booked", the names joined by the browser's list format (`Intl.ListFormat`,
-  conjunction): "Studio 1, Studio 2 und Studio 3". In `studios.html` a piece naming every studio, when there is more
-  than one, says "Alle Studios belegt" / "All studios booked". Text too long for its block is cut with "…"; the whole
-  text is the block's tooltip and, with the times, its accessible name. A block shorter than 30 minutes shows no text
-  (half a line would be cut at its bottom); its tooltip and accessible name stay. The page writes names as text nodes,
-  never as HTML.
+  conjunction): "Studio 1, Studio 2 und Studio 3"; where the browser has none (Safari before 14.1), joined by hand the
+  same way. In `studios.html` a piece naming every studio, when there is more than one, says "Alle Studios belegt" /
+  "All studios booked". Text too long for its block is cut with "…"; the whole text is the block's tooltip and, with
+  the times, its accessible name. A block shorter than 30 minutes shows no text (half a line would be cut at its
+  bottom); its tooltip and accessible name stay. The page writes names as text nodes, never as HTML.
 - **Look** as before: grey blocks, no studio colours, no heading.
 
 Alternatives (decided with Stefan):
