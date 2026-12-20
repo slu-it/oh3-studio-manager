@@ -118,6 +118,13 @@ fn a_failed_test_is_in_the_error_colour_and_a_good_one_is_not() {
     "Upload failed: Timed out",
     true
 )]
+#[case::no_password_de(
+    "de",
+    Some(LastUpload::NoPassword),
+    "Kein Passwort gespeichert, es wird nichts hochgeladen.",
+    false
+)]
+#[case::no_password_en("en", Some(LastUpload::NoPassword), "No password saved, nothing is uploaded.", false)]
 #[case::unreadable_de(
     "de",
     Some(LastUpload::PasswordUnreadable(secret_failure())),
