@@ -238,8 +238,8 @@ impl OH3App {
         queued
     }
 
-    /// Draws the main window: the sidebar, the open page and on the Overview the panel of unpaid bookings, or only the
-    /// startup error.
+    /// Draws the main window: the sidebar, the open page and on the Overview the to-do panel, or only the startup
+    /// error.
     pub(crate) fn show(&mut self, ui: &mut egui::Ui) {
         self.apply_store_events();
         self.apply_backup_events();

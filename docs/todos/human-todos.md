@@ -74,9 +74,10 @@ a round adds its items to the topics they belong to.
       selected segment; the focus ring and the focused swatch's highlight (faint in the dark theme?).
 - [ ] The (i) icon beside "Titel" in the booking and entry sheets: big enough to notice, faint enough not to distract?
       Its focus ring and hover highlight, and the grey placeholder in the empty title (told apart from a typed title?).
-- [ ] The Overview's to-do panel (ADR 0017, ADR 0025): its shade beside the calendar, the cards (lighter on it, the
-      hover and focus highlight, the focus ring), the overdue day in the warning colour (orange: read as "late"?), the
-      collapsed strip with its small total and the headline turned to read upwards under it (its place and sharpness, in
+- [ ] The Overview's to-do panel (ADR 0017, ADR 0025): its shade beside the calendar, the two halves with their
+      13-pt subheadings and counts under the headline, the cards (lighter on it, the hover and focus highlight, the
+      focus ring), the overdue day in the warning colour (orange: read as "late"?), the
+      collapsed strip with its small total and the headline turned to read upwards under it (its place and sharpness on Retina, in
       both themes).
 - [ ] Staffing conflicts (ADR 0018): the warning tape (6 pt, amber or red with black or white stripes) on all eight
       studio colours, in 15- and 30-minute blocks and behind a booking's own entries (mixed with the panel: still
@@ -133,8 +134,9 @@ a round adds its items to the topics they belong to.
       Gegenstreifen").
 - [ ] The (i) icon beside "Titel" ("Hinweis zum Titel"): does VoiceOver read its description (the fallback rule)? Does it
       read the empty title field's placeholder (the customer's name or the booking's title)?
-- [ ] The unpaid panel: a card ("Bestätigt, Do., 17.12.2026, Anna Weber, Shooting, Überfällig"), the buttons "Offene
-      Zahlungen zuklappen" and "Offene Zahlungen aufklappen, 3 offen"; the sidebar row "Übersicht, 3 offen"; the way back
+- [ ] The to-do panel: a card ("Bestätigt, Do., 17.12.2026, Anna Weber, Shooting, Überfällig"; one in editing without
+      "Überfällig"), the subheadings "Offene Zahlungen (3)" and "Nachbearbeitung (2)", the buttons "Zu erledigen
+      zuklappen" and "Zu erledigen aufklappen, 5 offen"; the way back
       "Zurück zur Übersicht" on a booking opened from the Overview.
 - [ ] A booking opened from a customer's page: the way back "Zurück zu Anna Weber" (full name, also where the button
       shows it cut with "…"); after saving a new booking, does VoiceOver tell that the booking's page opened?
@@ -166,7 +168,7 @@ a round adds its items to the topics they belong to.
       typing in the customer picker without lag on the Mac.
 - [ ] Staffing marks with a full month of entries that bind a person or need somebody free (the sweep took 0.7 ms for 2 000 entries in the sandbox,
       cached between frames): the month view and dragging an entry in a busy week without lag on the Mac.
-- [ ] The unpaid panel with some hundred unpaid bookings (old Done ones from before the paid flag show too): scrolling
+- [ ] The to-do panel with some hundred unpaid bookings (old Done ones from before the paid flag show too): scrolling
       and Tab through the cards without lag on the Mac.
 
 ## Decide
@@ -189,7 +191,9 @@ a round adds its items to the topics they belong to.
 - [ ] On the studio Mac's macOS version: does macOS 26 frame it in a grey squircle? If so, an asset catalog
       (ADR 0020) is next.
 - [ ] When to set up signing and notarization (Apple Developer account), before the first productive use.
-- [ ] With the unpaid panel open the Overview's calendar is 280 pt narrower: at 1200 × 800 its toolbar takes three rows,
+- [ ] The to-do panel's fixed halves (ADR 0025): does a short list's free half feel wasted next to a long one after
+      some days of use (the idea: give it to the other list)?
+- [ ] With the to-do panel open the Overview's calendar is 280 pt narrower: at 1200 × 800 its toolbar takes three rows,
       at 800 × 500 it is cut at the left until the panel is collapsed (kept so on purpose, ADR 0017). Still right after
       some days of use?
 - [ ] Staffing conflicts: one number of people working for every day (per weekday or per date are ideas in

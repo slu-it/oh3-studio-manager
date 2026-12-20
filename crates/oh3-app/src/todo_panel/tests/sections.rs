@@ -87,8 +87,9 @@ fn the_halves_are_equal_whatever_the_first_list_holds(#[case] unpaid: u8) {
         },
     );
     let second = heading_top(&harness, "Nachbearbeitung (1)");
-    // The window's bottom less the panel's margin ends the second half (the panel grows past the window when its
-    // content is taller); the first ends a gap above the second's subheading.
+    // The window's bottom less the panel's margin ends the second half, not the panel's own bottom: with halves too
+    // tall the panel would grow past the window and still end where its content does. The first half ends a gap above
+    // the second's subheading.
     let found = shaded(&harness);
     assert_eq!(
         found[1].bottom(),

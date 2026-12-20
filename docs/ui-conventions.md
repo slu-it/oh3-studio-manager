@@ -134,5 +134,5 @@
 
 ## Storing state
 - Domain data goes into the SQLite database (`oh3-storage`). Preferences (language, theme, the mode, hours and weeks of the
-  Overview's calendar and of the studio pages, whether the Overview's panel of unpaid bookings is open) and window
+  Overview's calendar and of the studio pages, whether the Overview's to-do panel is open) and window
   geometry go through eframe persistence into `settings.ron` in the data folder (ADR 0010).

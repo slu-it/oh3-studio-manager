@@ -18,7 +18,7 @@ Not decided. Left out of the customers-and-bookings round (2026-12-16) on purpos
 - **To-do panel extras** (ADR 0025): the day of a booking in editing in the warning colour once its shoot is more than
   some days ago; folding one section away on its own; a short list giving its free half to the other; more lists (e.g.
   requested bookings to confirm).
-- **Unpaid panel extras** (ADR 0017, `docs/features/todo-panel.md`): a "Bezahlt" checkbox on each card, saved at once
+- **Unpaid list extras** (ADR 0017, `docs/features/todo-panel.md`): a "Bezahlt" checkbox on each card, saved at once
   as on the booking's page, so a payment is ticked off without leaving the Overview; the panel collapsing by itself (or
   floating over the calendar) in narrow windows, where it clips the Overview's toolbar at 800 × 500 (decided for now:
   the user collapses it by hand); a start date before which bookings never show, for old Done bookings from before the

@@ -45,7 +45,7 @@ collapse = { de = "Zu erledigen zuklappen", en = "Collapse to do" }
 expand = { de = "Zu erledigen aufklappen", en = "Expand to do" }
 # The total of the strip in the expand button's name, as the strip shows a bare number ("Zu erledigen aufklappen, 3 offen").
 count = { de = "%{count} offen", en = "%{count} open" }
-# Under the title when no booking is unpaid.
+# Under the unpaid subheading when no booking is unpaid.
 unpaid_empty = { de = "Alle Buchungen sind bezahlt", en = "All bookings are paid" }
 # The subheading of the panel's upper half, over the unpaid bookings.
 unpaid = { de = "Offene Zahlungen", en = "Unpaid bookings" }
@@ -55,7 +55,7 @@ editing = { de = "Nachbearbeitung", en = "Editing" }
 editing_empty = { de = "Nichts in Nachbearbeitung", en = "Nothing in editing" }
 # A subheading with its list's count: "Offene Zahlungen (3)".
 heading_count = { de = "%{title} (%{count})", en = "%{title} (%{count})" }
-# The end of a card's accessible name when its day is over: "Bestätigt, Di., 1.6.2027, Anna Weber, Überfällig".
+# The end of an unpaid card's accessible name when its day is over (never on a card in editing): "Bestätigt, Di., 1.6.2027, Anna Weber, Überfällig".
 overdue = { de = "Überfällig", en = "Overdue" }
 
 # The Display tab of the Configuration page. The language names themselves are not translated (each in its own language).

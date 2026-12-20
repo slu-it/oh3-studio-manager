@@ -15,7 +15,7 @@ booking and the status Editing: [ADR 0016](../adr/0016-payment-flag-and-editing-
   by hand (ADR 0017). At 1200 × 800 the toolbar wraps with the panel open ([calendar](calendar.md)).
 - **Title row:** a 44 × 44 caret-right button that collapses the panel ("Zu erledigen zuklappen" / "Collapse to do" for
   screen readers), then the headline "Zu erledigen" / "To do" (body size, strong, cut with "…").
-- **Two halves:** the height below the title row is split into two halves of the same height, always. A short or empty
+- **Two halves:** the height below the title row is split into two halves of the same height, always, 12 pt apart. A short or empty
   list leaves its half free, so the second section's subheading stays in place however long the first list is. Each
   half holds its subheading, then its own scroll area over the rest of the half:
   1. "Offene Zahlungen" / "Unpaid bookings";

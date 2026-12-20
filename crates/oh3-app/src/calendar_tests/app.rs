@@ -59,7 +59,7 @@ pub(super) fn day_of(day: Date) -> TimeRange {
 #[test]
 fn the_overview_shows_its_title_then_the_toolbar_then_this_week_with_today_marked() {
     let (mut harness, _worker) = app();
-    // The calendar as wide as at the acceptance size without the unpaid panel, which takes the sidebar's width.
+    // The calendar as wide as at the acceptance size without the to-do panel, which takes the sidebar's width.
     harness.set_size(vec2(1200.0 + oh3_ui::style::SIDEBAR_WIDTH, 800.0));
     harness.run();
 

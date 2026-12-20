@@ -31,7 +31,7 @@ use card::{Section, card, row_height};
 const TITLE_GAP: f32 = 8.0;
 
 /// The id of the button that collapses the panel and opens it again: one for both, so that the keyboard focus stays on
-/// it.
+/// it. It and the panel's id keep the names of the unpaid panel (ADR 0017): only their staying fixed matters.
 fn toggle_id() -> Id {
     Id::unique("unpaid_toggle")
 }
