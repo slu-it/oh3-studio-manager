@@ -56,6 +56,8 @@ impl OH3App {
                     }
                 }
                 StoreEvent::CustomerUpcoming(id, upcoming) => self.customer_upcoming = Some((id, upcoming)),
+                // The website thread gets this (ADR 0026); wired in a later package.
+                StoreEvent::PublicCalendar(_) => {}
                 StoreEvent::Failed(failure) => {
                     tracing::warn!(?failure, "storage failed");
                     // A failed check of a customer arrives like any failed read, without naming the customer: a

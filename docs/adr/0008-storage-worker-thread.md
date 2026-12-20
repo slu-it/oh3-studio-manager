@@ -119,6 +119,10 @@ so sending every list after every command, as the first amendment did, would rea
   `LinkEntry(entry, booking, today)`; `CheckCustomer(id, today)`, a read answered with `CustomerUpcoming(id, Upcoming)` for
   the delete dialog. The dialog takes only an answer that came after it asked; a gone worker fails the check as it
   fails a save, and the app asks for a repaint about once a second while one waits.
+- `PublicCalendar { today }` (ADR 0026), a read answered with the one event `PublicCalendar(Result<PublicCalendarData,
+  Failure>)` and no list: the days (`public_days`), the studios' ids, the types, the entries meeting the widened read
+  range, the status of the bookings those entries are part of, and the planning. A failed read is in the answer as a
+  `Load` failure, never also a `Failed`.
 - Lists: `Customers` (archived ones included and flagged) and `Bookings` (those not archived, each with a summary of
   its entries). At start the worker sends `Studios`, `EntryTypes`, `Customers`, `Bookings`. After a command,
   successful or not, it sends only what `changes(&StoreCommand)` (`store/lists.rs`) names, in this order:

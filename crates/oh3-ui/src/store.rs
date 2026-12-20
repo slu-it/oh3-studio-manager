@@ -6,6 +6,7 @@ mod lists;
 mod worker;
 
 use std::cell::Cell;
+use std::collections::HashMap;
 use std::io;
 use std::sync::mpsc;
 use std::thread::JoinHandle;
@@ -13,9 +14,9 @@ use std::thread::JoinHandle;
 use jiff::Timestamp;
 use jiff::civil::Date;
 use oh3_core::{
-    BookingId, BookingSummary, BreakLength, CalendarEntry, Customer, CustomerDetails, CustomerId, EntryId, EntryType,
-    EntryTypeId, NewBooking, NewEntry, PeopleWorking, Planning, Studio, StudioColor, StudioId, StudioName, TimeRange,
-    TypeFields,
+    BookingId, BookingStatus, BookingSummary, BreakLength, CalendarEntry, Customer, CustomerDetails, CustomerId,
+    EntryId, EntryType, EntryTypeId, NewBooking, NewEntry, PeopleWorking, Planning, Studio, StudioColor, StudioId,
+    StudioName, TimeRange, TypeFields,
 };
 use oh3_storage::{Database, StorageError, Upcoming};
 
@@ -82,6 +83,11 @@ pub enum StoreCommand {
     CountEntries(CountOf),
     /// Asks what a customer still has from today (the Berlin date) on (for the delete dialog).
     CheckCustomer(CustomerId, Date),
+    /// Asks for what the public calendars' rule needs (ADR 0026), answered with [`StoreEvent::PublicCalendar`] and no
+    /// list. `today` is the Berlin date, from the caller's clock; the worker reads none.
+    PublicCalendar {
+        today: Date,
+    },
 }
 
 impl StoreCommand {
@@ -152,10 +158,32 @@ pub enum StoreEvent {
     EntryCount(CountOf, u64),
     /// The answer to [`StoreCommand::CheckCustomer`].
     CustomerUpcoming(CustomerId, Upcoming),
+    /// The answer to [`StoreCommand::PublicCalendar`]: the data, or a [`FailureKind::Load`] failure when any of its reads
+    /// failed (never also a [`StoreEvent::Failed`]).
+    PublicCalendar(Result<PublicCalendarData, Failure>),
     /// The answer to a sheet's save, sent before the lists: the record saved, or why that attempt failed.
     Saved(SaveId, Result<SavedId, Failure>),
     /// A command other than a sheet's save failed, or reading a list, a count or a customer's upcoming items failed.
     Failed(Failure),
+}
+
+/// What the public calendars' rule needs (ADR 0026), read at one time by the storage worker.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PublicCalendarData {
+    /// The first day shown, and the last (`oh3_core::public_days`), both inclusive.
+    pub first: Date,
+    pub last: Date,
+    /// The studios' ids in the user's order.
+    pub studios: Vec<StudioId>,
+    /// All entry types.
+    pub types: Vec<EntryType>,
+    /// The entries meeting `oh3_core::availability_read_range(first, last)`; those of archived and cancelled bookings
+    /// are not among them (as `Database::entries_in` gives).
+    pub entries: Vec<CalendarEntry>,
+    /// The status of every booking those entries are part of.
+    pub statuses: HashMap<BookingId, BookingStatus>,
+    /// The planning settings, as stored.
+    pub planning: Planning,
 }
 
 /// The record a sheet's save added or changed, so that a sheet opened from another can be answered with it.
@@ -374,5 +402,7 @@ mod customer_tests;
 mod entry_tests;
 #[cfg(test)]
 mod planning_tests;
+#[cfg(test)]
+mod public_calendar_tests;
 #[cfg(test)]
 mod tests;

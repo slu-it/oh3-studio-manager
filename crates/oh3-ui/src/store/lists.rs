@@ -46,7 +46,10 @@ pub(super) fn changes(command: &StoreCommand) -> Lists {
         | StoreCommand::DeleteEntry(_)
         | StoreCommand::LinkEntry(..) => &[Bookings, Entries],
         StoreCommand::SetPeopleWorking(_) | StoreCommand::SetBreakLength(_) => &[Planning],
-        StoreCommand::Watch(_) | StoreCommand::CountEntries(_) | StoreCommand::CheckCustomer(..) => &[],
+        StoreCommand::Watch(_)
+        | StoreCommand::CountEntries(_)
+        | StoreCommand::CheckCustomer(..)
+        | StoreCommand::PublicCalendar { .. } => &[],
     }
 }
 

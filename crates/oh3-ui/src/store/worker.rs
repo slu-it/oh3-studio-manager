@@ -1,14 +1,15 @@
 //! The worker's side: the loop that owns the [`Database`], executes the commands and sends the lists they changed, the
 //! watched entries and the answers to questions (ADR 0008).
 
+use std::collections::HashSet;
 use std::sync::mpsc;
 
 use jiff::civil::Date;
-use oh3_core::{CalendarEntry, CustomerId};
+use oh3_core::{BookingId, CalendarEntry, CustomerId};
 use oh3_storage::{Database, StorageError};
 
 use super::lists::{AT_START, List, Lists, changes};
-use super::{CountOf, Failure, FailureKind, SaveId, SavedId, StoreCommand, StoreEvent, Watch};
+use super::{CountOf, Failure, FailureKind, PublicCalendarData, SaveId, SavedId, StoreCommand, StoreEvent, Watch};
 
 /// The worker's loop: sends the lists the app starts with, then executes commands until the [`super::Store`] closes the
 /// channel. After a command, successful or not, it sends again what that may have changed ([`changes`]).
@@ -76,6 +77,11 @@ impl Worker<'_> {
                 self.emit_read(self.db.customer_upcoming(id, today), |upcoming| {
                     StoreEvent::CustomerUpcoming(id, upcoming)
                 });
+            }
+            Read::PublicCalendar(today) => {
+                // The failure goes into the answer: no `Failed` besides it.
+                let data = public_calendar(self.db, today).map_err(|err| Failure::new(FailureKind::Load, err));
+                self.emit(StoreEvent::PublicCalendar(data));
             }
         }
     }
@@ -152,6 +158,33 @@ fn watched_entries(db: &Database, watch: Watch) -> Result<Vec<CalendarEntry>, St
     Ok(entries)
 }
 
+/// What the public calendars' rule needs for `today` (ADR 0026): the days, the studios' ids in order, the types, the
+/// entries meeting the widened range and the status of the bookings they are part of, and the planning.
+fn public_calendar(db: &Database, today: Date) -> Result<PublicCalendarData, StorageError> {
+    let (first, last) = oh3_core::public_days(today);
+    let studios = db.studios()?.into_iter().map(|studio| studio.id).collect();
+    let types = db.entry_types()?;
+    let entries = db.entries_in(&oh3_core::availability_read_range(first, last))?;
+    // Only the bookings the entries are part of are kept. `bookings` reads every live booking just for the statuses:
+    // that costs what the Bookings list after each change costs, which is fine at one run in three minutes.
+    let linked: HashSet<BookingId> = entries.iter().filter_map(|entry| entry.link.booking()).collect();
+    let statuses = db
+        .bookings()?
+        .into_iter()
+        .filter(|summary| linked.contains(&summary.booking.id))
+        .map(|summary| (summary.booking.id, summary.booking.status))
+        .collect();
+    Ok(PublicCalendarData {
+        first,
+        last,
+        studios,
+        types,
+        entries,
+        statuses,
+        planning: db.planning()?,
+    })
+}
+
 /// How many entries `of` has.
 fn count(db: &Database, of: CountOf) -> Result<u64, StorageError> {
     match of {
@@ -174,6 +207,7 @@ enum Read {
     Watch(Watch),
     Count(CountOf),
     Upcoming(CustomerId, Date),
+    PublicCalendar(Date),
 }
 
 /// Runs a changing command on the database; hands a read back untouched.
@@ -217,6 +251,7 @@ fn execute(db: &Database, command: StoreCommand) -> Executed {
         StoreCommand::Watch(watch) => return Executed::Read(Read::Watch(watch)),
         StoreCommand::CountEntries(of) => return Executed::Read(Read::Count(of)),
         StoreCommand::CheckCustomer(id, today) => return Executed::Read(Read::Upcoming(id, today)),
+        StoreCommand::PublicCalendar { today } => return Executed::Read(Read::PublicCalendar(today)),
         StoreCommand::Add(name, color) => db.add_studio(&name, color).map(drop),
         StoreCommand::Update(id, name, color) => db.update_studio(id, &name, color),
         StoreCommand::Delete(id) => db.delete_studio(id),

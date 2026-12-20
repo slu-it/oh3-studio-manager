@@ -37,11 +37,12 @@ fn kind(command: &StoreCommand) -> usize {
         StoreCommand::CheckCustomer(..) => 18,
         StoreCommand::SetPeopleWorking(_) => 19,
         StoreCommand::SetBreakLength(_) => 20,
+        StoreCommand::PublicCalendar { .. } => 21,
     }
 }
 
 /// How many numbers [`kind`] gives.
-const KINDS: usize = 21;
+const KINDS: usize = 22;
 
 #[test]
 fn every_command_names_the_lists_it_may_have_changed() {
@@ -115,6 +116,7 @@ fn every_command_names_the_lists_it_may_have_changed() {
         (StoreCommand::CheckCustomer(customer, today), &[]),
         (StoreCommand::SetPeopleWorking(PeopleWorking::MAX), &[Planning]),
         (StoreCommand::SetBreakLength(BreakLength::MAX), &[Planning]),
+        (StoreCommand::PublicCalendar { today }, &[]),
     ];
 
     for (number, (command, lists)) in table.iter().enumerate() {
