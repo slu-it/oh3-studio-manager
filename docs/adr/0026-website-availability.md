@@ -51,8 +51,9 @@ Examples (break 30 minutes; N people working):
 - N = 2: A 10–12 in S1, B 12:45–14:00 in S2: the spans overlap 12:15–12:30 → every studio busy 12:15–12:30 (a new
   shooting there would leave nobody a break).
 - Two ending together, N = 2: A and B bound 10–12 in S1 and S2 → every studio busy 09:30–12:30. The mirror, one into
-  two: A 10–12 in S1, B and C bound 12:00–13:00 in S2 and S3 (another booking than A), N = 2: three spans over
-  11:30–12:30 → every studio busy 11:30–12:30; S2 and S3 busy 11:30–13:30.
+  two: A 10–12 in S1, B and C bound 12:00–13:00 in S2 and S3 (another booking than A), N = 3: three spans over
+  11:30–12:30 → every studio busy 11:30–12:30; S2 and S3 busy 11:30–13:30. With N = 2, B and C alone already fill
+  11:30–13:30: every studio busy 11:30–13:30.
 - Hand-over, N = 1: E 10–12 in S1 and F 12:10–13:00 in S2, same booking: E's span 09:30–12:10, F's 12:10–13:30 (no
   break before F) → S1 09:30–12:10, S2 12:10–13:30, every studio 09:30–13:30. The same with N = 2: no all-studio block.
 - A NeedsFree or Marker entry 10–12 in S1: S1 busy 10–12 only; no break, never counted.
