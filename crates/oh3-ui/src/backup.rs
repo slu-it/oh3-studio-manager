@@ -200,7 +200,8 @@ impl Backups {
     }
 
     /// Hands `store` to the thread, which restores the backup `picked` in place of the database (ADR 0024, Restore) and
-    /// answers with one [`BackupEvent::Restored`], after the pre-restore backup's `Running` and `Done` (or `Failed`).
+    /// answers with one [`BackupEvent::Restored`], after the pre-restore backup's events (`Running`, then `Done` or
+    /// `Failed`), if one was written.
     /// Never blocks. Until the answer the app has no store. If the thread is gone, the store comes back at once.
     ///
     /// # Errors
@@ -305,8 +306,8 @@ impl Backups {
 // `mpsc::channel` calls, same `Backups` fields): events reach `try_events`, commands sent with `send` arrive in order,
 // and dropping it makes the handle gone. The exit is answered at once as written (`answer_exit`), and as `Gone` once
 // it was dropped, as a thread that wrote it or had ended. A restore request holds the store as the thread would, until
-// a test takes it; a test answers it with `emit`. Checked by the fake tests in `backup/exit_tests.rs` and
-// `backup/restore_tests.rs`, which use the same `Backups` calls as the thread tests.
+// a test takes it; a test answers it with `emit`. Checked by the fake tests in `backup/exit_tests.rs`, which use the
+// same `Backups` calls as the thread tests.
 #[cfg(any(test, feature = "test-support"))]
 #[derive(Debug)]
 pub struct FakeBackupThread {
