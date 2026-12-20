@@ -60,12 +60,14 @@ Read the finished brief against the plan's Decisions: a brief that says somethin
    summarised red log is sent back before the review. A package with only bash script tests skips `check-red.sh`: its
    red log is hand-written, one line per new or changed case, `<test file>: <case name>\t<before-code|broken
    <path>:<line>>\t<failure>`, and the main session checks it with `comm` (Review loop).
-9. `new-brief.sh <package> --display N --scratch <dir>` writes the brief's skeleton (base commit = `git rev-parse master`,
+9. `new-brief.sh <package> --display N --scratch <dir>` (one scratch folder per round; it holds seven briefs, one per
+   display 93-99, then take a second folder) writes the brief's skeleton (base commit = `git rev-parse master`,
    display, scratch folder, one heading per item 1-10 above with the skill's wording shortened, items 8 and 9 saying
    that the prompt header and the lines above hold them, and an unnumbered "Report" heading last) and prints the
    agent's prompt header: role file, brief path, base with "only before your first commit: if `git log -1` is not
    <base>, `git reset --hard <base>`", scratch folder, display (ADR 0006; it refuses everything but 93-99 and a display
-   another brief in `<dir>` uses) and the red-log rule. Paste that header, never type a hash. What stays by hand:
+   another brief in `<dir>` uses) and the red-log rule. Paste that header, never type a hash. Write the brief's text with the Write tool, not a heredoc: the loop hook refuses a
+   shell command whose text says "while". What stays by hand:
    worktrees share the target dir (`/etc/sandbox-persistent.sh` sets one `CARGO_TARGET_DIR` for every shell), so while
    an implementer builds, the main session runs its own `verify.sh`/`run-app.sh` with `BASH_ENV=
    CARGO_TARGET_DIR=$ROOT/target/sandbox-main`; else the other checkout swaps the test binary mid-run ("Permission
@@ -93,7 +95,7 @@ Read the finished brief against the plan's Decisions: a brief that says somethin
 
 ## Merge
 From the main checkout: `.claude/scripts/merge-package.sh <worktree> [--expect-tests N] [--no-ui] [--display N]`
-(`--expect-tests` = the implementer's count; `--display` defaults to 90, the display the main session's window tests
+(`--expect-tests` = the test count of the implementer's `verify.sh --changed`, not the number of new tests; `--display` defaults to 90, the display the main session's window tests
 use: the main session runs merges, so the brief's display is not passed). It refuses a dirty worktree, a main checkout
 off master or with modified tracked files, a git that fails on those checks, and a second merge at the same time (one
 lock in the git dir, exit 4; it says when the holder is gone and the folder can be removed). Then: autosquash onto

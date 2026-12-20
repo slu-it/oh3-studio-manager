@@ -33,6 +33,8 @@ Implementers: read this before planning tests, not only when a test file opens.
   window test that fails without it.
 - cargo-mutants does not delete single statements: a call made only for its side effect (`state.hidden();`) needs a test
   shown red with that line removed.
+- A window test polls with a deadline for what the eframe creator makes (the database, a backup file): the window
+  exists before the creator runs.
 - Window tests read pixels through Composite (`tests/common` `WindowCapture`), never from the screen: parallel tests
   and mutation jobs share one display.
 - Tests use temp dirs (`tempfile`), never the user's home or data dir; compare paths canonicalized (macOS `/private`).
