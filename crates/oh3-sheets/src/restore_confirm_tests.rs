@@ -165,3 +165,11 @@ fn a_held_escape_closes_the_dialog_once() {
     assert!(!harness.state().dialogs.is_open(), "not closed by a new press");
     assert_eq!(confirmed(&mut harness), None);
 }
+
+#[test]
+fn the_dialog_is_400_wide() {
+    let harness = asking();
+
+    let restore = harness.get_by_role_and_label(Role::Button, "Wiederherstellen").rect();
+    assert!((restore.right() - 580.0).abs() < 1.0, "{restore:?}");
+}
