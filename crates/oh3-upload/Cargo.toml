@@ -16,9 +16,12 @@ test-support = []
 [dependencies]
 oh3-website.workspace = true
 russh.workspace = true
+russh-sftp.workspace = true
 thiserror.workspace = true
+tokio.workspace = true
 
 [dev-dependencies]
+bytes.workspace = true
 rstest.workspace = true
 tempfile.workspace = true
 

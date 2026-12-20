@@ -35,6 +35,8 @@ rusqlite = { version = "0.44.0", features = ["bundled", "uuid"] }
 thiserror = "2.0.21"
 uuid = { version = "1.29.3", features = ["v7"] }
 russh = { version = "0.66.2", default-features = false, features = ["ring", "key-rsa", "key-ecdsa", "kex-ecdh", "cipher-aes-ctr", "cipher-aes-gcm"] }
+russh-sftp = { version = "4.0.0", default-features = false }
+tokio = { version = "1.54.2", default-features = false, features = ["rt", "net", "time"] }
 
 # Test-only
 rstest = "0.29.1"
@@ -42,6 +44,7 @@ tempfile = "3.27.0"
 egui_kittest = "0.38.0"
 toml = "1.2.3"
 x11rb = { version = "0.13.2", features = ["composite"] }
+bytes = "1.12.2"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

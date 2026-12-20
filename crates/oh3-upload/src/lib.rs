@@ -14,8 +14,10 @@ use russh::keys::{HashAlg, PublicKey};
 pub mod fake;
 mod mirror;
 mod plan;
+mod sftp;
 
 pub use mirror::{run, test_folder};
+pub use sftp::{Transport, test_connection, upload};
 
 /// Where the files go: the server, the login and the folder. The password is not part of it, so no `Debug` output
 /// of a target can show it.
