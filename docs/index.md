@@ -79,6 +79,7 @@ Grep this file for your task's words; open only matching docs. Row format:
 | [Studio details](ideas/studio-details.md) | More fields per studio: size in m², hourly price, description, photo (not decided) | studio, fields, size, price, description, photo | studios |
 | [Studio list extras](ideas/studio-list-extras.md) | Reorder studios by keyboard, autoscroll while dragging, reorder in the sidebar (not decided) | studio, reorder, drag, keyboard, autoscroll, sidebar, grip | studios |
 | [Sync readiness](ideas/sync-readiness.md) | What UUIDs leave open for syncing/merging: deletes, shared order, change tracking, conflict rules (not decided) | sync, merge, multi-client, tombstone, delete, order, position, conflict, timestamps, change log | ADR 0011 |
+| [Website calendar extras](ideas/website-calendar-extras.md) | Upload, per-studio opt-in, studio name, dark mode, hours setting, refetch, rounding, now line (not decided) | website, availability, upload, sftp, opt-in, dark mode, hours, refetch, iframe, public calendar | ADR 0026 |
 
 ## Todos
 

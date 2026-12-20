@@ -1,0 +1,16 @@
+# Website calendar extras (not decided)
+
+Ideas around the public availability calendars (ADR 0026) that step 1 left out. None of them is decided.
+
+- **Upload** (the next step): copy the changed files of `<data folder>/website/` to the website after each run (SFTP,
+  WebDAV or an HTTP endpoint of the website). Needs an ADR (network, credentials stored in the Keychain, `safety.md`),
+  a setting for the target and a status on the Website tab. Possibly an upload at exit, since step 1 makes nothing then.
+- **Per-studio opt-in:** a checkbox "Auf der Website zeigen" in the studio sheet (a migration with a column, default off
+  or on), for a studio that is not rented out.
+- **Studio name or colour in the page:** a heading or an accent from the app, at the cost of user text in the files.
+- **Dark mode:** a variant by `prefers-color-scheme`, if the website switches to dark.
+- **Configurable hours:** the 07:00–23:00 window as a setting, or per studio (opening hours).
+- **Refetch while open:** the page fetches its JSON again every few minutes or when it becomes visible again.
+- **Rounding:** busy times rounded outward to the quarter hour (decided against for step 1: exact minutes).
+- **A "now" line** in today's column.
+- **A bookable hint:** free slots linking to the website's booking form with the date and time filled in.
