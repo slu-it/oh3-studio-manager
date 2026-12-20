@@ -10,12 +10,20 @@ use std::sync::mpsc::{self, Receiver, TryRecvError};
 
 use oh3_storage::{BACKUP_DIR_NAME, STAGING_DIR_NAME};
 
-/// What the dialog is asked for. P6 adds a file pick with a filter.
+/// What the dialog is asked for.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum PickRequest {
     /// A folder; the dialog opens in `start`.
     Folder { start: PathBuf },
+    /// A file; the dialog opens in `start` and shows the files of `filter` (a name and the extensions).
+    File {
+        start: PathBuf,
+        filter: (&'static str, &'static [&'static str]),
+    },
 }
+
+/// The files a restore offers: SQLite databases, which is what a backup is.
+pub(crate) const BACKUP_FILTER: (&str, &[&str]) = ("SQLite", &["sqlite3"]);
 
 /// Shows a dialog for the request and returns what the user picked: `None` is a cancel, or no dialog available (the two
 /// look the same). Called on the picker thread; tests pass a fake.
@@ -25,6 +33,13 @@ pub(crate) type Picker = Arc<dyn Fn(PickRequest) -> Option<PathBuf> + Send + Syn
 pub(crate) fn real_picker() -> Picker {
     Arc::new(|request| match request {
         PickRequest::Folder { start } => rfd::FileDialog::new().set_directory(start).pick_folder(),
+        PickRequest::File {
+            start,
+            filter: (name, extensions),
+        } => rfd::FileDialog::new()
+            .set_directory(start)
+            .add_filter(name, extensions)
+            .pick_file(),
     })
 }
 
@@ -86,30 +101,36 @@ pub(crate) fn start_folder(current: Option<&Path>, default: &Path) -> PathBuf {
 pub(crate) struct PickerState {
     picker: Picker,
     pending: Option<Receiver<Picked>>,
+    /// The open file dialog's answer: a file is not checked as a folder is, so it has a channel of its own.
+    pending_file: Option<Receiver<Option<PathBuf>>>,
 }
 
 impl fmt::Debug for PickerState {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("PickerState")
-            .field("pending", &self.pending.is_some())
+            .field("pending", &self.is_pending())
             .finish_non_exhaustive()
     }
 }
 
 impl PickerState {
     pub(crate) fn new(picker: Picker) -> Self {
-        Self { picker, pending: None }
+        Self {
+            picker,
+            pending: None,
+            pending_file: None,
+        }
     }
 
     /// Whether a dialog is open.
     pub(crate) fn is_pending(&self) -> bool {
-        self.pending.is_some()
+        self.pending.is_some() || self.pending_file.is_some()
     }
 
     /// Opens a dialog for a folder on its own thread, unless one is open: it starts in `current` (or the default folder
     /// under `data_dir`), checks the answer and repaints.
     pub(crate) fn start_folder_pick(&mut self, ctx: &egui::Context, current: Option<PathBuf>, data_dir: PathBuf) {
-        if self.pending.is_some() {
+        if self.is_pending() {
             return;
         }
         let (sender, receiver) = mpsc::channel();
@@ -128,6 +149,50 @@ impl PickerState {
         match spawned {
             Ok(_) => self.pending = Some(receiver),
             Err(err) => tracing::warn!(%err, "the picker thread could not be started"),
+        }
+    }
+
+    /// Opens a dialog for a backup file on its own thread, unless one is open: it starts in `current` (or the default
+    /// folder under `data_dir`) and repaints with the answer. The file is not checked here: the restore does that.
+    pub(crate) fn start_file_pick(&mut self, ctx: &egui::Context, current: Option<PathBuf>, data_dir: PathBuf) {
+        if self.is_pending() {
+            return;
+        }
+        let (sender, receiver) = mpsc::channel();
+        let picker = Arc::clone(&self.picker);
+        let ctx = ctx.clone();
+        let spawned = std::thread::Builder::new()
+            .name("oh3-picker".to_owned())
+            .spawn(move || {
+                let default = data_dir.join(BACKUP_DIR_NAME);
+                let start = start_folder(current.as_deref(), &default);
+                let answer = picker(PickRequest::File {
+                    start,
+                    filter: BACKUP_FILTER,
+                });
+                // The page may be gone by now; nobody is left to tell.
+                drop(sender.send(answer));
+                ctx.request_repaint();
+            });
+        match spawned {
+            Ok(_) => self.pending_file = Some(receiver),
+            Err(err) => tracing::warn!(%err, "the picker thread could not be started"),
+        }
+    }
+
+    /// The finished file pick, once, if there is one; a cancel ends it and returns nothing.
+    pub(crate) fn poll_file(&mut self) -> Option<PathBuf> {
+        let received = self.pending_file.as_ref()?.try_recv();
+        match received {
+            Ok(picked) => {
+                self.pending_file = None;
+                picked
+            }
+            Err(TryRecvError::Empty) => None,
+            Err(TryRecvError::Disconnected) => {
+                self.pending_file = None;
+                None
+            }
         }
     }
 

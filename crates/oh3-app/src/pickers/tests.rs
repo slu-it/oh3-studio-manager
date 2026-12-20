@@ -180,3 +180,120 @@ fn a_folder_not_made_yet_in_staging_is_refused_also_through_a_symlinked_path() {
 
     assert_eq!(result, Err(Refusal::Staging));
 }
+
+/// Polls `state` until it has a file.
+fn answer_file(state: &mut PickerState) -> Option<PathBuf> {
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while state.is_pending() && Instant::now() < deadline {
+        if let Some(done) = state.poll_file() {
+            return Some(done);
+        }
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    None
+}
+
+#[test]
+fn a_file_pick_asks_in_the_start_folder_with_the_filter_and_comes_back_unchecked() {
+    let data = data_dir();
+    let current = tempfile::tempdir().unwrap();
+    let seen = Arc::new(Mutex::new(None));
+    let record = Arc::clone(&seen);
+    // Inside the staging folder: a folder pick would refuse it, a file is taken as it is.
+    let file = data.path().join(STAGING_DIR_NAME).join("x.sqlite3");
+    let picked = file.clone();
+    let mut state = PickerState::new(Arc::new(move |request| {
+        *record.lock().unwrap() = Some((request, std::thread::current().name().map(str::to_owned)));
+        Some(picked.clone())
+    }));
+
+    state.start_file_pick(
+        &egui::Context::default(),
+        Some(current.path().to_owned()),
+        data.path().to_owned(),
+    );
+    assert!(state.is_pending(), "no pick open");
+    let done = answer_file(&mut state);
+
+    assert_eq!(done, Some(file));
+    assert!(!state.is_pending(), "answered");
+    let (request, thread) = seen.lock().unwrap().take().unwrap();
+    assert_eq!(
+        request,
+        PickRequest::File {
+            start: current.path().to_owned(),
+            filter: BACKUP_FILTER
+        }
+    );
+    assert_eq!(thread.as_deref(), Some("oh3-picker"));
+}
+
+#[test]
+fn a_file_pick_starts_in_the_default_folder_when_the_current_one_is_gone() {
+    let data = data_dir();
+    let seen = Arc::new(Mutex::new(None));
+    let record = Arc::clone(&seen);
+    let mut state = PickerState::new(Arc::new(move |request| {
+        *record.lock().unwrap() = Some(request);
+        None
+    }));
+
+    state.start_file_pick(
+        &egui::Context::default(),
+        Some(data.path().join("gone")),
+        data.path().to_owned(),
+    );
+    assert_eq!(answer_file(&mut state), None, "a cancel");
+
+    let request = seen.lock().unwrap().take();
+    assert_eq!(
+        request,
+        Some(PickRequest::File {
+            start: data.path().join(BACKUP_DIR_NAME),
+            filter: BACKUP_FILTER
+        })
+    );
+    assert!(!state.is_pending(), "a cancel ends the pick");
+}
+
+#[test]
+fn a_folder_pick_is_not_started_while_a_file_pick_is_open() {
+    let data = data_dir();
+    let (release, wait) = mpsc::channel::<()>();
+    let wait = Mutex::new(wait);
+    let starts = Arc::new(Mutex::new(0));
+    let counted = Arc::clone(&starts);
+    let mut state = PickerState::new(Arc::new(move |_| {
+        *counted.lock().unwrap() += 1;
+        let _ = wait.lock().unwrap().recv_timeout(Duration::from_secs(5));
+        None
+    }));
+
+    state.start_file_pick(&egui::Context::default(), None, data.path().to_owned());
+    state.start_folder_pick(&egui::Context::default(), None, data.path().to_owned());
+    release.send(()).unwrap();
+    let _ = answer_file(&mut state);
+
+    assert_eq!(*starts.lock().unwrap(), 1);
+}
+
+#[test]
+fn a_file_pick_is_not_started_while_a_folder_pick_is_open() {
+    let data = data_dir();
+    let (release, wait) = mpsc::channel::<()>();
+    let wait = Mutex::new(wait);
+    let starts = Arc::new(Mutex::new(0));
+    let counted = Arc::clone(&starts);
+    let mut state = PickerState::new(Arc::new(move |_| {
+        *counted.lock().unwrap() += 1;
+        let _ = wait.lock().unwrap().recv_timeout(Duration::from_secs(5));
+        None
+    }));
+
+    state.start_folder_pick(&egui::Context::default(), None, data.path().to_owned());
+    state.start_file_pick(&egui::Context::default(), None, data.path().to_owned());
+    release.send(()).unwrap();
+    let _ = answer(&mut state);
+
+    assert_eq!(*starts.lock().unwrap(), 1);
+}
