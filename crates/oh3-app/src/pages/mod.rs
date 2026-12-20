@@ -19,8 +19,8 @@ use egui::accesskit::Role;
 use egui_phosphor::regular::CARET_LEFT;
 use jiff::Timestamp;
 use oh3_core::{
-    BookingId, BookingStatus, BreakLength, CalendarEntry, CustomerId, EntryId, EntryType, EntryTypeId, Navigation,
-    Page, PeopleWorking, Planning, Studio, StudioId,
+    BookingId, BookingStatus, BreakLength, CalendarEntry, ConfigTab, CustomerId, EntryId, EntryType, EntryTypeId,
+    Navigation, Page, PeopleWorking, Planning, Studio, StudioId,
 };
 use rust_i18n::t;
 
@@ -138,6 +138,8 @@ pub(crate) fn show(ui: &mut egui::Ui, cx: &mut PageContext<'_>) {
     if !matches!(page, Page::Customer(_)) {
         cx.customer_page.leave();
     }
+    // Leaving the Website tab drops what was typed into its upload section; the app forgets a finished test with it.
+    let left_upload = !matches!(page, Page::Configuration(ConfigTab::Website)) && cx.website_tab.leave();
     match page {
         Page::Overview => overview::show(ui, cx),
         Page::Bookings => bookings::show(ui, cx),
@@ -189,6 +191,9 @@ pub(crate) fn show(ui: &mut egui::Ui, cx: &mut PageContext<'_>) {
             cx.backup_now = changes.backup.now;
             cx.upload_request = changes.upload;
         }
+    }
+    if left_upload {
+        cx.upload_request = Some(website::UploadRequest::ClearTest);
     }
 }
 

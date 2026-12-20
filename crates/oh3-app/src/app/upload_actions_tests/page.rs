@@ -4,6 +4,7 @@ use super::super::*;
 use super::common::*;
 use crate::pages::website::UploadRequest;
 use crate::test_support::test_harness;
+use oh3_core::{ConfigTab, Page};
 use oh3_upload::secret::Where;
 // What the page and the states show
 
@@ -79,4 +80,54 @@ fn a_frame_takes_in_the_answer_of_a_test() {
     harness.run();
 
     assert_eq!(outcome(harness.state().upload_view().test), "Done(Reached(Writable))");
+}
+
+// Leaving the Website tab
+
+/// The app with a finished test (against `writable`) and the Website tab open and drawn.
+fn app_with_a_finished_test_on(page: Page) -> egui_kittest::Harness<'static, OH3App> {
+    let gate = Gate::new(true);
+    let (test_connection, _calls) = tester(writable, &gate);
+    let (mut app, _thread) = app(trusted_settings(), Some(OLD));
+    app.upload.test_connection = test_connection;
+    let signals = ask(&mut app, test(trusted_settings(), None));
+    answered(&mut app, &signals);
+    app.navigation.go(page);
+    let mut harness = test_harness(app);
+    harness.run();
+    harness
+}
+
+#[rstest::rstest]
+#[case::another_tab(Page::Configuration(ConfigTab::Display))]
+#[case::another_page(Page::Overview)]
+fn leaving_the_website_tab_forgets_a_finished_test(#[case] elsewhere: Page) {
+    let mut harness = app_with_a_finished_test_on(Page::Configuration(ConfigTab::Website));
+    assert_eq!(outcome(harness.state().upload_view().test), "Done(Reached(Writable))");
+
+    harness.state_mut().navigation.go(elsewhere);
+    harness.run();
+
+    assert_eq!(outcome(harness.state().upload_view().test), "Idle");
+}
+
+#[test]
+fn a_test_result_stays_while_the_website_tab_is_shown_and_while_no_form_was_there_to_drop() {
+    let mut harness = app_with_a_finished_test_on(Page::Configuration(ConfigTab::Website));
+    harness.run();
+    assert_eq!(
+        outcome(harness.state().upload_view().test),
+        "Done(Reached(Writable))",
+        "tab shown"
+    );
+
+    // A test result of a visit that never drew the tab is not this tab's to forget.
+    let mut never_drawn = app_with_a_finished_test_on(Page::Configuration(ConfigTab::Display));
+    never_drawn.state_mut().navigation.go(Page::Overview);
+    never_drawn.run();
+
+    assert_eq!(
+        outcome(never_drawn.state().upload_view().test),
+        "Done(Reached(Writable))"
+    );
 }
