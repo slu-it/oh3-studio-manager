@@ -31,7 +31,7 @@ pub enum BackupKind {
 
 impl BackupKind {
     /// Every kind.
-    pub const ALL: [BackupKind; 5] = [
+    pub(crate) const ALL: [BackupKind; 5] = [
         BackupKind::Interval,
         BackupKind::Manual,
         BackupKind::Exit,
@@ -41,7 +41,7 @@ impl BackupKind {
 
     /// The kind's part of the file name.
     #[must_use]
-    pub fn code(self) -> &'static str {
+    pub(crate) fn code(self) -> &'static str {
         match self {
             BackupKind::Interval => "interval",
             BackupKind::Manual => "manual",
@@ -53,7 +53,7 @@ impl BackupKind {
 
     /// The kind of a file name part; exact match only.
     #[must_use]
-    pub fn from_code(code: &str) -> Option<Self> {
+    pub(crate) fn from_code(code: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|kind| kind.code() == code)
     }
 
@@ -102,7 +102,7 @@ impl BackupName {
 
     /// The same name with suffix N (N >= 2; 1 means none). Used when the plain name is taken.
     #[must_use]
-    pub fn with_n(self, n: u32) -> Self {
+    pub(crate) fn with_n(self, n: u32) -> Self {
         Self { n: n.max(1), ..self }
     }
 
@@ -112,9 +112,10 @@ impl BackupName {
         self.kind
     }
 
-    /// The suffix N; 1 when the name has none.
+    /// The suffix N; 1 when the name has none. Only the tests read it.
+    #[cfg(test)]
     #[must_use]
-    pub fn n(&self) -> u32 {
+    pub(crate) fn n(&self) -> u32 {
         self.n
     }
 
@@ -193,13 +194,13 @@ impl BackupName {
 
     /// The name of the backup in the making: `.<file name>.tmp.nosync`.
     #[must_use]
-    pub fn temp_name(&self) -> String {
+    pub(crate) fn temp_name(&self) -> String {
         format!(".{}{TEMP_SUFFIX}", self.file_name())
     }
 
     /// The name a temp file belongs to, by the same strict rule as [`BackupName::parse`].
     #[must_use]
-    pub fn parse_temp(file_name: &str) -> Option<Self> {
+    pub(crate) fn parse_temp(file_name: &str) -> Option<Self> {
         let inner = file_name.strip_prefix('.')?.strip_suffix(TEMP_SUFFIX)?;
         Self::parse(inner)
     }

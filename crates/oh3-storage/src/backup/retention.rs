@@ -11,7 +11,7 @@ use super::name::{BackupKind, BackupName};
 ///
 /// # Errors
 /// The folder cannot be read.
-pub fn backups_in(folder: &Path, kind: BackupKind) -> io::Result<Vec<(BackupName, PathBuf)>> {
+pub(crate) fn backups_in(folder: &Path, kind: BackupKind) -> io::Result<Vec<(BackupName, PathBuf)>> {
     Ok(list(folder)?
         .into_iter()
         .filter(|(name, _)| name.kind() == kind)
@@ -61,7 +61,7 @@ pub struct Pruned {
 ///
 /// # Errors
 /// The folder cannot be read (only for a kind with a limit).
-pub fn prune(folder: &Path, just_written: &BackupName) -> io::Result<Pruned> {
+pub(crate) fn prune(folder: &Path, just_written: &BackupName) -> io::Result<Pruned> {
     let mut pruned = Pruned::default();
     let Some(keep) = just_written.kind().keep() else {
         return Ok(pruned);
@@ -94,7 +94,7 @@ pub fn newest(folder: &Path) -> io::Result<Option<(BackupName, PathBuf)>> {
 ///
 /// # Errors
 /// The folder cannot be read.
-pub fn remove_stale_temps(folder: &Path, now: SystemTime, older_than: Duration) -> io::Result<Vec<PathBuf>> {
+pub(crate) fn remove_stale_temps(folder: &Path, now: SystemTime, older_than: Duration) -> io::Result<Vec<PathBuf>> {
     let mut removed = Vec::new();
     for (file_name, path) in regular_files(folder)? {
         if BackupName::parse_temp(&file_name).is_none() {

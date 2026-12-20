@@ -25,7 +25,7 @@ use crate::settings::BackupSettings;
 use crate::store::Store;
 
 /// The wall clock the thread reads: now in Europe/Berlin. Injected, so tests move time on.
-pub type Clock = Arc<dyn Fn() -> ZonedDateTime + Send + Sync>;
+type Clock = Arc<dyn Fn() -> ZonedDateTime + Send + Sync>;
 
 /// How often the thread looks at the clock at least: the wall clock goes on while the Mac sleeps, `Instant` does not
 /// (ADR 0024).
@@ -144,7 +144,7 @@ impl Backups {
     }
 
     /// [`Backups::start`] with the clock and the tick as parameters (tests pass milliseconds).
-    pub fn start_with(
+    fn start_with(
         data_dir: PathBuf,
         settings: BackupSettings,
         notify: impl Fn() + Send + 'static,

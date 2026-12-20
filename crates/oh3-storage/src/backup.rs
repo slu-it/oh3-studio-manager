@@ -12,6 +12,6 @@ mod write;
 
 pub use name::{BackupKind, BackupName};
 pub use restore::{NotRestorable, StagedRestore, stage_restore, swap_in};
-pub use retention::{Pruned, backups_in, newest, prune, remove_stale_temps};
+pub use retention::{Pruned, newest};
 pub(crate) use write::write_backup;
 pub use write::{BACKUP_DIR_NAME, BackupSource, BackupTarget, STAGING_DIR_NAME, Written};
