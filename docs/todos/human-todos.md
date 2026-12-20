@@ -18,10 +18,10 @@ a round adds its items to the topics they belong to.
 - [ ] Push `master`. The `ci` run is green on Linux and macOS and lists three package artifacts
       (`…-linux-x86_64.tar.gz`, `…-macos-arm64.tar.gz`, `…-macos-arm64.dmg`) kept for 7 days, plus `test-reports-*`.
       If anything is red: download `test-reports-*` into `tmp/` and say "CI failed" (skill `ci-failure`).
-- [ ] Push a tag `v1.1.0` (`git tag v1.1.0 && git push origin v1.1.0`) on the commit that sets the version to 1.1.0,
-      after its master run passed: the `release` run attaches the three files to the GitHub Release
-      "OH3 Studio Manager 1.1.0". Optional: a wrong tag (e.g. `v9.9.9`) on a throwaway commit stops at
-      "Validate tag"; delete it afterwards.
+- [ ] Push a tag `v1.1.0` (`git tag v1.1.0 && git push origin v1.1.0`) on the newest `master` commit with version
+      1.1.0 whose master run passed (the release run tests again, so not on an older one that failed): the
+      `release` run attaches the three files to the GitHub Release "OH3 Studio Manager 1.1.0". Optional: a wrong tag
+      (e.g. `v9.9.9`) on a throwaway commit stops at "Validate tag"; delete it afterwards.
 - [ ] Open the dmg, drag the app to Applications, start it. Expect a Gatekeeper warning (unsigned); open it via System
       Settings › Privacy & Security › "Open Anyway" (steps in `docs/releasing.md`). The database then exists in
       `~/Library/Application Support/de.oh3-studios.manager/`. The window and the Dock show "OH3 Studio Manager".
