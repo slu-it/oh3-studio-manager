@@ -16,6 +16,9 @@ use super::placed_action;
 use crate::app::website_status::{LastWebsite, WebsiteStatus};
 use crate::reveal::{Revealed, Runner, reveal};
 
+mod upload;
+pub(crate) use upload::{PendingTrust, SaveState, TestResult, TestState, TestedServer, UploadRequest, UploadView};
+
 /// What the tab keeps between frames: the folder and the reveal thread's answer.
 pub(crate) struct WebsiteTabState {
     /// The folder the calendars are written into; empty when the app has no database.
@@ -63,21 +66,31 @@ pub(crate) struct WebsiteView<'a> {
     /// All studios in the user's order: the tab lists the files of each.
     pub(crate) studios: &'a [Studio],
     pub(crate) tab: &'a mut WebsiteTabState,
+    /// What the upload section reads.
+    #[expect(dead_code, reason = "the Website tab's upload section (P4b) reads it")]
+    pub(crate) upload: UploadView<'a>,
 }
 
 /// Draws the tab. A click on "Jetzt erzeugen" is left in the tab's state for the app to take. The buttons have fixed
-/// ids, so that the focus stays on one while the line above it changes length.
-pub(crate) fn show(ui: &mut egui::Ui, view: WebsiteView<'_>) {
+/// ids, so that the focus stays on one while the line above it changes length. What the upload section asks of the app
+/// is returned.
+pub(crate) fn show(ui: &mut egui::Ui, view: WebsiteView<'_>) -> Option<UploadRequest> {
     // In a small window the rows below the fold scroll into view; everything that takes the focus keeps it in view.
     egui::ScrollArea::vertical()
         .id_salt("website-scroll")
         .auto_shrink(false)
-        .show(ui, |ui| rows(ui, view));
+        .show(ui, |ui| rows(ui, view))
+        .inner
 }
 
 /// The rows of the tab.
-fn rows(ui: &mut egui::Ui, view: WebsiteView<'_>) {
-    let WebsiteView { status, studios, tab } = view;
+fn rows(ui: &mut egui::Ui, view: WebsiteView<'_>) -> Option<UploadRequest> {
+    let WebsiteView {
+        status,
+        studios,
+        tab,
+        upload: _,
+    } = view;
     take_answer(tab);
     super::configuration::row(ui, &t!("website.folder"), |ui| {
         ui.add(Label::new(tab.folder.display().to_string()).wrap())
@@ -122,6 +135,7 @@ fn rows(ui: &mut egui::Ui, view: WebsiteView<'_>) {
 
     // Last, so that the status and "Jetzt erzeugen" stay in view above a long list.
     files_per_studio(ui, studios);
+    None
 }
 
 /// The names of the files of each studio, then of the combined calendar: the files are named by studio ID, so this

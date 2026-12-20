@@ -8,7 +8,7 @@ use self::backup_status::BackupStatus;
 use self::backup_wiring::BackupParts;
 use self::startup_error::StartupError;
 use self::todo_lists::TodoLists;
-use self::upload_wiring::{LoadPassword, UploadParts, load_from_keychain};
+use self::upload_wiring::{LoadPassword, SavePassword, UploadParts, load_from_keychain, save_to_keychain};
 use self::website_wiring::WebsiteParts;
 use crate::pages;
 use crate::pages::PageContext;
@@ -134,17 +134,17 @@ impl OH3App {
             (settings, backup_settings, storage),
             os_language,
             notify,
-            load_from_keychain,
+            (load_from_keychain, save_to_keychain),
         )
     }
 
-    /// [`OH3App::new`] with the password load as a parameter: tests never reach the keychain.
+    /// [`OH3App::new`] with the password load and save as parameters: tests never reach the keychain.
     fn new_with(
         startup: Startup,
         (settings, backup_settings, storage): (Settings, BackupSettings, Option<&dyn eframe::Storage>),
         os_language: Language,
         notify: impl Fn() + Clone + Send + 'static,
-        load: LoadPassword,
+        (load, save): (LoadPassword, fn(std::path::PathBuf) -> SavePassword),
     ) -> Self {
         let (state, parts, data_dir) = match startup {
             Startup::Ready(db) => {
@@ -169,7 +169,7 @@ impl OH3App {
         let mut app = Self::with_state(state, parts, settings, backup_settings, os_language, Timestamp::now);
         app.upload.settings = UploadSettings::load(storage);
         if let Some(data_dir) = data_dir {
-            app.load_password(move || load(data_dir), notify);
+            app.start_password_store(data_dir, (load, save), notify);
         }
         app
     }
@@ -282,6 +282,7 @@ impl OH3App {
         self.apply_store_events();
         self.apply_backup_events();
         self.apply_password_load();
+        self.apply_upload_answers();
         self.apply_website_events();
         self.todo.update(&self.directory);
         let now = (self.clock)();
@@ -297,6 +298,7 @@ impl OH3App {
                     booking_change,
                     shown,
                     backup_request,
+                    upload_request,
                 ) = egui::CentralPanel::default()
                     .frame(egui::Frame::central_panel(ui.style()).inner_margin(crate::style::CONTENT_MARGIN))
                     .show(ui, |ui| {
@@ -335,6 +337,8 @@ impl OH3App {
                             backup_now: false,
                             website_status: &self.website.status,
                             website_tab: &mut self.website.tab,
+                            upload: upload_actions::upload_view(&self.upload, &self.website.status),
+                            upload_request: None,
                             booking_change: None,
                             bookings: &mut self.bookings_state,
                             customers: &mut self.customers_state,
@@ -356,21 +360,18 @@ impl OH3App {
                             cx.booking_change,
                             cx.calendar_output,
                             (cx.set_backup_settings, cx.backup_now),
+                            cx.upload_request,
                         )
                     })
                     .inner;
-                if let Some(order) = reordered {
-                    self.reorder(order);
-                }
-                if let Some(order) = reordered_types {
-                    self.reorder_types(order);
-                }
+                self.apply_orders(reordered, reordered_types);
                 self.set_planning(set_people_working, set_break_length);
                 if let Some(change) = booking_change {
                     self.change_booking(change);
                 }
                 self.calendar_shown(shown);
                 self.apply_backup_request(backup_request);
+                self.apply_page_upload_request(upload_request, ui.ctx());
                 self.apply_settings_change(ui.ctx(), before);
                 self.show_dialogs(ui.ctx());
                 self.apply_restore_requests(ui.ctx());
@@ -467,6 +468,7 @@ mod restore_wiring;
 mod startup_error;
 mod store_events;
 pub(crate) mod todo_lists;
+mod upload_actions;
 mod upload_wiring;
 pub(crate) mod website_status;
 mod website_wiring;
@@ -495,6 +497,8 @@ mod restore_tests;
 mod studio_tests;
 #[cfg(test)]
 mod test_access;
+#[cfg(test)]
+mod upload_actions_tests;
 #[cfg(test)]
 mod upload_tests;
 

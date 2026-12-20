@@ -2,7 +2,7 @@
 //! thread, the configuration it sends the website thread, and the website's exit before the backups'. No test reaches
 //! the keychain: the password load is a parameter.
 
-use super::upload_wiring::PasswordLoad;
+use super::upload_wiring::{PasswordLoad, SavePassword};
 use super::website_status::LastUpload;
 use super::*;
 use crate::test_support::test_harness;
@@ -252,6 +252,31 @@ fn the_folder_noted(data_dir: std::path::PathBuf) -> PasswordLoad {
     Ok(None)
 }
 
+/// The data folder the fake save [`the_folder_noted_for_save()`] was made for.
+static SAVED_TO: std::sync::Mutex<Option<std::path::PathBuf>> = std::sync::Mutex::new(None);
+
+/// A fake [`SavePassword`] for a data folder, which it notes; the password goes nowhere.
+fn the_folder_noted_for_save(data_dir: std::path::PathBuf) -> SavePassword {
+    *SAVED_TO.lock().unwrap() = Some(data_dir);
+    std::sync::Arc::new(|_| Ok(Where::File))
+}
+
+#[test]
+fn a_ready_app_saves_the_password_in_its_data_folder() {
+    let tmp = tempfile::tempdir().unwrap();
+    let db = oh3_storage::Database::open_in(tmp.path()).unwrap();
+    let app = OH3App::new_with(
+        Startup::Ready(db),
+        (Settings::default(), BackupSettings::default(), None),
+        Language::German,
+        || {},
+        (the_folder_noted, the_folder_noted_for_save),
+    );
+
+    assert_eq!(SAVED_TO.lock().unwrap().as_deref(), Some(tmp.path()));
+    drop(app);
+}
+
 #[test]
 fn a_ready_app_with_the_upload_on_loads_the_password_of_its_data_folder_at_start() {
     let tmp = tempfile::tempdir().unwrap();
@@ -263,7 +288,7 @@ fn a_ready_app_with_the_upload_on_loads_the_password_of_its_data_folder_at_start
         (Settings::default(), BackupSettings::default(), Some(&storage)),
         Language::German,
         || {},
-        the_folder_noted,
+        (the_folder_noted, the_folder_noted_for_save),
     );
     let mut harness = test_harness(app);
 

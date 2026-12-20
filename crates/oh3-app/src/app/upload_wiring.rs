@@ -1,15 +1,17 @@
 //! The app's side of the website upload (ADR 0027): the saved settings, the password loaded once at start on a thread
 //! of its own, and the configuration the website thread uploads with.
 
+use std::fmt;
 use std::path::PathBuf;
-use std::sync::mpsc;
+use std::sync::{Arc, mpsc};
 
 use oh3_ui::settings::UploadSettings;
 use oh3_ui::website::UploadConfig;
-use oh3_upload::Password;
 use oh3_upload::secret::{SecretError, SecretStore, Where};
+use oh3_upload::{HostKey, Password, Target, TestOutcome, UploadError};
 
 use super::OH3App;
+use crate::pages::website::{PendingTrust, SaveState, TestState};
 
 /// What a password load gives: the password and where it was found, none stored, or why it could not be read.
 pub(super) type PasswordLoad = Result<Option<(Password, Where)>, SecretError>;
@@ -17,8 +19,19 @@ pub(super) type PasswordLoad = Result<Option<(Password, Where)>, SecretError>;
 /// Loads the password of a data folder; the real one is [`load_from_keychain()`], tests pass their own.
 pub(super) type LoadPassword = fn(PathBuf) -> PasswordLoad;
 
-/// What the app keeps of the upload: the settings, the password in memory and the load that runs.
-#[derive(Debug, Default)]
+/// Stores a password; the real one is [`save_to_keychain()`], tests pass their own. Blocks (D-Bus, a macOS prompt).
+pub(super) type SavePassword = Arc<dyn Fn(Password) -> Result<Where, SecretError> + Send + Sync>;
+
+/// Tests a connection with a target, a password and the trusted key; the real one is
+/// [`oh3_upload::test_connection()`], tests pass their own. Blocks (network).
+pub(super) type TestConnection =
+    Arc<dyn Fn(Target, Password, Option<HostKey>) -> Result<TestOutcome, UploadError> + Send + Sync>;
+
+/// The password load of a data folder as the app repeats it after a save (the folder is in it).
+pub(super) type LoadFn = Arc<dyn Fn() -> PasswordLoad + Send + Sync>;
+
+/// What the app keeps of the upload: the settings, the password in memory, the load that runs and what the tab's
+/// requests set going (ADR 0027).
 pub(super) struct UploadParts {
     pub(super) settings: UploadSettings,
     /// The stored password, once loaded; its `Debug` is `***`.
@@ -27,6 +40,64 @@ pub(super) struct UploadParts {
     pub(super) place: Option<Where>,
     /// The password load that runs, until its answer came.
     pub(super) loading: Option<mpsc::Receiver<PasswordLoad>>,
+    /// The password load as the start does it, for a save that finds none in memory.
+    pub(super) load: LoadFn,
+    pub(super) save_password: SavePassword,
+    pub(super) test_connection: TestConnection,
+    /// The password save that runs, until its answer came.
+    pub(super) saving: Option<super::upload_actions::Saving>,
+    pub(super) save: SaveState,
+    /// The connection test that runs, until its answer came.
+    pub(super) testing: Option<super::upload_actions::Testing>,
+    pub(super) test: TestState,
+    /// A key trusted for a server that is not the saved one yet.
+    pub(super) pending_trust: Option<PendingTrust>,
+}
+
+impl Default for UploadParts {
+    /// No data folder to store a password in, and the real connection test.
+    fn default() -> Self {
+        Self {
+            settings: UploadSettings::default(),
+            password: None,
+            place: None,
+            loading: None,
+            load: Arc::new(|| Ok(None)),
+            save_password: Arc::new(|_| {
+                Err(SecretError::File {
+                    path: PathBuf::new(),
+                    detail: "no data folder".to_owned(),
+                })
+            }),
+            test_connection: Arc::new(|target, password, trusted| {
+                oh3_upload::test_connection(&target, &password, trusted.as_ref())
+            }),
+            saving: None,
+            save: SaveState::default(),
+            testing: None,
+            test: TestState::default(),
+            pending_trust: None,
+        }
+    }
+}
+
+// By hand: the injected functions have no `Debug`.
+impl fmt::Debug for UploadParts {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("UploadParts")
+            .field("settings", &self.settings)
+            .field("password", &self.password)
+            .field("place", &self.place)
+            .field("save", &self.save)
+            .field("test", &self.test)
+            .field("pending_trust", &self.pending_trust)
+            .finish_non_exhaustive()
+    }
+}
+
+/// The real [`SavePassword`]: the keychain, else the file in `data_dir`.
+pub(super) fn save_to_keychain(data_dir: PathBuf) -> SavePassword {
+    Arc::new(move |password| SecretStore::new(data_dir.clone()).save(&password))
 }
 
 /// The real [`LoadPassword`]: the keychain, else the file in `data_dir`. Blocks (D-Bus, a macOS prompt).
@@ -35,6 +106,20 @@ pub(super) fn load_from_keychain(data_dir: PathBuf) -> PasswordLoad {
 }
 
 impl OH3App {
+    /// Sets the password's store to the data folder `data_dir`, with `load` and `save` for it, and loads the password
+    /// as the start does ([`OH3App::load_password()`]).
+    pub(super) fn start_password_store(
+        &mut self,
+        data_dir: PathBuf,
+        (load, save): (LoadPassword, fn(PathBuf) -> SavePassword),
+        notify: impl Fn() + Send + 'static,
+    ) {
+        self.upload.save_password = save(data_dir.clone());
+        self.upload.load = Arc::new(move || load(data_dir.clone()));
+        let load = Arc::clone(&self.upload.load);
+        self.load_password(move || load(), notify);
+    }
+
     /// Loads the password on a thread of its own if the upload is on and its settings complete (no keychain prompt for
     /// settings that could not upload anyway), as `load` may block; its answer reaches the app with a frame, which
     /// `notify` asks for.

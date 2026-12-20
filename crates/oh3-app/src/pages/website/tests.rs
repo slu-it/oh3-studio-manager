@@ -7,6 +7,7 @@ use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable};
 use jiff::civil::date;
+use oh3_ui::settings::UploadSettings;
 use oh3_ui::test_support::studio;
 use rstest::rstest;
 
@@ -19,6 +20,7 @@ struct Fixture {
     status: WebsiteStatus,
     studios: Vec<Studio>,
     tab: WebsiteTabState,
+    settings: UploadSettings,
     /// How often the tab left a click on "Jetzt erzeugen".
     clicks: usize,
 }
@@ -39,6 +41,7 @@ fn tab_with(locale: &str, status: WebsiteStatus, studios: Vec<Studio>, folder: &
         status,
         studios,
         tab: WebsiteTabState::new(folder.to_owned(), runner),
+        settings: UploadSettings::default(),
         clicks: 0,
     };
     let mut harness = Harness::builder()
@@ -50,6 +53,14 @@ fn tab_with(locale: &str, status: WebsiteStatus, studios: Vec<Studio>, folder: &
                     status: &fixture.status,
                     studios: &fixture.studios,
                     tab: &mut fixture.tab,
+                    upload: UploadView {
+                        settings: &fixture.settings,
+                        password_place: None,
+                        save: &SaveState::Idle,
+                        test: &TestState::Idle,
+                        last_upload: None,
+                        pending_trust: None,
+                    },
                 };
                 show(ui, view);
                 if fixture.tab.take_generate_now() {

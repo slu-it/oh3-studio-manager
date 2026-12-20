@@ -8,7 +8,7 @@ use rust_i18n::t;
 
 use super::backup::{BackupChanges, BackupView};
 use super::planning::PlanningStep;
-use super::website::WebsiteView;
+use super::website::{UploadRequest, WebsiteView};
 
 use oh3_sheets::Dialogs;
 use oh3_ui::settings::Settings;
@@ -36,7 +36,7 @@ pub(crate) fn tab_label(tab: ConfigTab) -> String {
 }
 
 /// What the user changed on the page this frame.
-#[derive(Debug, Default, PartialEq)]
+#[derive(Debug, Default)]
 pub(crate) struct Changes {
     /// The new order of all entry type ids when the user dropped a type in a new place.
     pub(crate) reordered_types: Option<Vec<EntryTypeId>>,
@@ -46,6 +46,8 @@ pub(crate) struct Changes {
     pub(crate) break_length: Option<BreakLength>,
     /// What the user chose on the Backup tab.
     pub(crate) backup: BackupChanges,
+    /// What the user asked of the Website tab's upload section.
+    pub(crate) upload: Option<UploadRequest>,
 }
 
 /// What the tabs draw besides the settings, types and dialogs: the planning the worker last said, the Backup tab's
@@ -99,10 +101,10 @@ pub(crate) fn show(
             backup: super::backup::show(ui, data.backup),
             ..Changes::default()
         },
-        ConfigTab::Website => {
-            super::website::show(ui, data.website);
-            Changes::default()
-        }
+        ConfigTab::Website => Changes {
+            upload: super::website::show(ui, data.website),
+            ..Changes::default()
+        },
     }
 }
 

@@ -96,6 +96,10 @@ pub(crate) struct PageContext<'a> {
     pub(crate) website_status: &'a WebsiteStatus,
     /// What the Website tab keeps: the folder and the file manager's answer.
     pub(crate) website_tab: &'a mut website::WebsiteTabState,
+    /// What the Website tab's upload section reads.
+    pub(crate) upload: website::UploadView<'a>,
+    /// Set by the Website tab when the user asked something of the upload: save, test or trust.
+    pub(crate) upload_request: Option<website::UploadRequest>,
     /// Set by a booking's page when the user changed something without a sheet.
     pub(crate) booking_change: Option<BookingChange>,
     /// What the Bookings page keeps while another page is shown.
@@ -174,6 +178,7 @@ pub(crate) fn show(ui: &mut egui::Ui, cx: &mut PageContext<'_>) {
                         status: cx.website_status,
                         studios: cx.studios,
                         tab: &mut *cx.website_tab,
+                        upload: cx.upload,
                     },
                 },
             );
@@ -182,6 +187,7 @@ pub(crate) fn show(ui: &mut egui::Ui, cx: &mut PageContext<'_>) {
             cx.set_break_length = changes.break_length;
             cx.set_backup_settings = changes.backup.settings;
             cx.backup_now = changes.backup.now;
+            cx.upload_request = changes.upload;
         }
     }
 }

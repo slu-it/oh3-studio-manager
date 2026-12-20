@@ -36,6 +36,16 @@ impl OH3App {
         }
     }
 
+    /// Applies the new order of the studios and of the entry types a page asked for.
+    pub(super) fn apply_orders(&mut self, studios: Option<Vec<StudioId>>, types: Option<Vec<EntryTypeId>>) {
+        if let Some(order) = studios {
+            self.reorder(order);
+        }
+        if let Some(order) = types {
+            self.reorder_types(order);
+        }
+    }
+
     /// Shows the studios in `order` at once and asks the worker to store it; `order` is a permutation of the current
     /// studio ids (the Studios page builds it from this list). The worker's next list replaces this optimistic one (the
     /// old order, after a failure); without a worker the old order comes back at once. The sidebar, drawn before the page, follows in the next frame: the release event of
