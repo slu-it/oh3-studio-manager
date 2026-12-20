@@ -1,11 +1,11 @@
 //! The `everyday` scenario: a studio's normal week around today.
 
-use oh3_core::{BookingStatus, EntryLink, StudioColor};
+use oh3_core::{BookingStatus, CustomerId, EntryLink, EntryTypeId, StudioColor, StudioId};
 
 use crate::Failure;
 use crate::kit::{Kit, Person, Reservation, Slot};
 
-/// Four studios, five customers, five bookings and an entry or two on each day from two days before today to four
+/// Four studios, five customers, seven bookings and an entry or two on each day from two days before today to four
 /// after it.
 pub(crate) fn everyday(kit: &Kit<'_>) -> Result<(), Failure> {
     let types = kit.types()?;
@@ -110,6 +110,8 @@ pub(crate) fn everyday(kit: &Kit<'_>) -> Result<(), Failure> {
     slot.link = EntryLink::Booking(paid);
     kit.entry(&slot)?;
 
+    in_editing(kit, &customers, studios[3], &kind)?;
+
     // Sofia's request is not confirmed yet.
     let requested = Reservation {
         status: BookingStatus::Requested,
@@ -119,12 +121,39 @@ pub(crate) fn everyday(kit: &Kit<'_>) -> Result<(), Failure> {
     Ok(())
 }
 
+/// Two bookings in editing since a day or two, each with an entry in `studio`: Anna's retouching is still unpaid,
+/// Tobias's catalogue is paid.
+fn in_editing(
+    kit: &Kit<'_>,
+    customers: &[CustomerId],
+    studio: StudioId,
+    kind: &dyn Fn(usize) -> Option<EntryTypeId>,
+) -> Result<(), Failure> {
+    let editing = |title, paid| Reservation {
+        status: BookingStatus::Editing,
+        paid,
+        title,
+        ..Reservation::plain()
+    };
+    let retouching = kit.booking(customers[0], kit.day(-1)?, &editing("Retusche Portraits", false))?;
+    let mut slot = Slot::new(studio, kit.day(-1)?, (13, 0), (14, 30));
+    slot.kind = kind(1);
+    slot.link = EntryLink::Booking(retouching);
+    kit.entry(&slot)?;
+    let catalogue = kit.booking(customers[3], kit.day(-2)?, &editing("Katalogbilder", true))?;
+    let mut slot = Slot::new(studio, kit.day(-2)?, (12, 0), (13, 30));
+    slot.kind = kind(0);
+    slot.link = EntryLink::Booking(catalogue);
+    kit.entry(&slot)?;
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use std::collections::HashSet;
 
     use jiff::civil::date;
-    use oh3_core::{EntryLink, day_range, unpaid};
+    use oh3_core::{BookingStatus, EntryLink, day_range, editing, unpaid};
 
     use crate::Scenario;
     use crate::kit::planted;
@@ -197,10 +226,35 @@ mod tests {
     }
 
     #[test]
-    fn two_unpaid_bookings_are_past_and_listed_as_unpaid() {
+    fn two_unpaid_bookings_not_in_editing_are_past_and_listed_as_unpaid() {
         let (_dir, db) = planted(Scenario::Everyday, TODAY);
         let bookings = db.bookings().unwrap();
-        let past = unpaid(&bookings).into_iter().filter(|b| b.booking.day < TODAY).count();
+        let past = unpaid(&bookings)
+            .into_iter()
+            .filter(|b| b.booking.day < TODAY && b.booking.status != BookingStatus::Editing)
+            .count();
         assert!(past >= 2, "{past} past unpaid bookings");
+    }
+
+    #[test]
+    fn two_past_bookings_are_in_editing_one_unpaid_and_one_paid() {
+        let (_dir, db) = planted(Scenario::Everyday, TODAY);
+        let bookings = db.bookings().unwrap();
+        let listed = editing(&bookings);
+        assert_eq!(listed.len(), 2, "{listed:?}");
+        assert!(
+            listed.iter().all(|b| b.booking.day < TODAY),
+            "an editing booking is not past"
+        );
+        assert_eq!(listed.iter().filter(|b| b.booking.paid).count(), 1, "one is paid");
+        assert!(
+            listed.iter().all(|b| !b.entries.is_empty()),
+            "an editing booking without an entry"
+        );
+        let both = unpaid(&bookings)
+            .into_iter()
+            .filter(|b| listed.iter().any(|e| e.booking.id == b.booking.id))
+            .count();
+        assert_eq!(both, 1, "one is in both lists");
     }
 }

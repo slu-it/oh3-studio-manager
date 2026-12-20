@@ -11,10 +11,24 @@ fn sent(worker: &FakeWorker) -> Vec<StoreCommand> {
         .collect()
 }
 
-#[test]
-fn a_click_on_a_card_opens_its_booking_whose_way_back_is_the_overview() {
-    let (mut harness, _worker) = app(three_unpaid());
-    let centre = cards(&harness)[1].1.center();
+/// [`three_unpaid`] and [`in_editing`].
+fn with_editing() -> Vec<BookingSummary> {
+    let mut bookings = three_unpaid();
+    bookings.push(in_editing());
+    bookings
+}
+
+#[rstest]
+#[case::unpaid(EARLIER, EARLIER_ID)]
+#[case::in_editing(IN_EDITING, EDITING_ID)]
+fn a_click_on_a_card_opens_its_booking_whose_way_back_is_the_overview(#[case] card: &str, #[case] id: u128) {
+    let (mut harness, _worker) = app(with_editing());
+    let centre = cards(&harness)
+        .into_iter()
+        .find(|(name, _)| name == card)
+        .unwrap()
+        .1
+        .center();
 
     harness.hover_at(centre);
     harness.run();
@@ -22,7 +36,7 @@ fn a_click_on_a_card_opens_its_booking_whose_way_back_is_the_overview() {
     pointer_button(&mut harness, centre, false);
 
     let navigation = harness.state().navigation();
-    assert_eq!(navigation.page(), Page::Booking(booking_id(EARLIER_ID)));
+    assert_eq!(navigation.page(), Page::Booking(booking_id(id)));
     assert_eq!(navigation.back(), Page::Overview);
 }
 
@@ -50,24 +64,23 @@ fn the_booking_a_card_opened_leads_back_to_the_overview_by_its_button() {
     assert!(has(&harness, "Zu erledigen"), "the panel is back");
 }
 
-#[test]
-fn enter_on_a_focused_card_opens_its_booking_and_held_presses_nothing_there() {
-    let (mut harness, worker) = app(three_unpaid());
-    harness.get_by_role_and_label(Role::Button, EARLIER).focus();
+#[rstest]
+#[case::unpaid(EARLIER, EARLIER_ID)]
+#[case::in_editing(IN_EDITING, EDITING_ID)]
+fn enter_on_a_focused_card_opens_its_booking_and_held_presses_nothing_there(#[case] card: &str, #[case] id: u128) {
+    let (mut harness, worker) = app(with_editing());
+    harness.get_by_role_and_label(Role::Button, card).focus();
     harness.run();
 
     key_down(&mut harness, Key::Enter, false);
 
     let navigation = harness.state().navigation();
-    assert_eq!(navigation.page(), Page::Booking(booking_id(EARLIER_ID)));
+    assert_eq!(navigation.page(), Page::Booking(booking_id(id)));
     assert_eq!(navigation.back(), Page::Overview);
     for _ in 0..3 {
         key_down(&mut harness, Key::Enter, true);
     }
-    assert_eq!(
-        harness.state().navigation().page(),
-        Page::Booking(booking_id(EARLIER_ID))
-    );
+    assert_eq!(harness.state().navigation().page(), Page::Booking(booking_id(id)));
     assert!(!harness.state_mut().dialogs_mut().is_open(), "a sheet opened");
     assert_eq!(sent(&worker), []);
 }

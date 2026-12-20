@@ -1,7 +1,8 @@
 //! The `long` scenario: texts at the length limits and enough rows to scroll every list.
 
 use oh3_core::{
-    EntryLink, MAX_NAME_CHARS, MAX_TYPE_NAME_CHARS, StaffingRole, StudioColor, TypeFields, TypeName, TypePattern,
+    BookingStatus, EntryLink, MAX_NAME_CHARS, MAX_TYPE_NAME_CHARS, StaffingRole, StudioColor, TypeFields, TypeName,
+    TypePattern,
 };
 
 use crate::Failure;
@@ -75,7 +76,7 @@ fn phone(count: usize) -> String {
 
 /// Three studios (one with a name of 100 characters), an entry type with a name of 50, one customer with every text at
 /// its limit, one with a name of 100 characters without a space, one booking with an entry at every limit, and 200
-/// customers and 200 bookings (each with an entry) spread over 60 days back and forward.
+/// customers and 200 bookings (each with an entry, every fifth in editing) spread over 60 days back and forward.
 pub(crate) fn long(kit: &Kit<'_>) -> Result<(), Failure> {
     let long_type = TypeName::parse(&words(MAX_TYPE_NAME_CHARS)).map_err(|err| Failure::Storage(format!("{err}")))?;
     let long_type = kit
@@ -142,6 +143,12 @@ pub(crate) fn long(kit: &Kit<'_>) -> Result<(), Failure> {
             &Reservation {
                 title: &title,
                 paid: n % 3 == 0,
+                // Every fifth, paid or not, is in editing: both lists of the to-do panel scroll.
+                status: if n % 5 == 1 {
+                    BookingStatus::Editing
+                } else {
+                    BookingStatus::Confirmed
+                },
                 ..Reservation::plain()
             },
         )?;
@@ -286,5 +293,19 @@ mod tests {
         assert!(days.iter().all(|d| *d >= offset(-60) && *d <= offset(60)));
         assert!(days.iter().any(|d| *d <= offset(-55)));
         assert!(days.iter().any(|d| *d >= offset(55)));
+    }
+
+    #[test]
+    fn every_fifth_booking_is_in_editing_paid_and_unpaid_ones_among_them() {
+        let (_dir, db) = planted(Scenario::Long, TODAY);
+        let bookings = db.bookings().unwrap();
+        let listed = oh3_core::editing(&bookings);
+        assert_eq!(listed.len(), 40);
+        assert!(listed.iter().any(|b| b.booking.paid), "no paid one");
+        assert!(listed.iter().any(|b| !b.booking.paid), "no unpaid one");
+        assert!(
+            oh3_core::unpaid(&bookings).len() > 100,
+            "the unpaid list does not scroll"
+        );
     }
 }

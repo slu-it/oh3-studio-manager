@@ -81,11 +81,12 @@ Space or Enter on the collapse or expand button flips the panel once; the repeat
 Space or Enter on a focused card opens its booking.
 
 ## Code
-`crates/oh3-app/src/todo_panel.rs` (panel, cards, strip with `turned_title()` and `TITLE_GAP`), tests under
-`crates/oh3-app/src/todo_panel/tests*`;
-`crates/oh3-app/src/app/todo_lists.rs` (`TodoLists`: the ids of the unpaid list, and the total of both lists, each
-booking counted once; worked out again only when `Directory::bookings_generation()` changed); the wiring in
-`show_sides` (`crates/oh3-app/src/app/page_requests.rs`); sizes `TODO_*` and `CARD_PADDING` in
-`crates/oh3-app/src/style.rs`; the flag `todo_open` (stored key `overview_unpaid_open`, `TODO_OPEN_KEY`) in
-`crates/oh3-ui/src/settings.rs`; `oh3_core::{unpaid, editing, is_overdue}`; strings `todo.*` in `locales/app.toml`.
-The open panel's two halves and the cards in editing are not built yet: it lists the unpaid cards under the headline.
+`crates/oh3-app/src/todo_panel.rs` (panel, the two halves in `list()` with their gap `TODO_SECTION_GAP`, strip with
+`turned_title()` and `TITLE_GAP`), `crates/oh3-app/src/todo_panel/card.rs` (a card, `card_name()`, and `Section`: which
+list a card is in, its id prefix and whether overdue applies), tests under `crates/oh3-app/src/todo_panel/tests*`;
+`crates/oh3-app/src/app/todo_lists.rs` (`TodoLists`: the ids of the unpaid list (`unpaid()`) and of the list in
+editing (`editing()`), and the total of both lists, each booking counted once; worked out again only when
+`Directory::bookings_generation()` changed); the wiring in `show_sides` (`crates/oh3-app/src/app/page_requests.rs`);
+sizes `TODO_*` (with `TODO_SECTION_GAP`) and `CARD_PADDING` in `crates/oh3-app/src/style.rs`; the flag `todo_open`
+(stored key `overview_unpaid_open`, `TODO_OPEN_KEY`) in `crates/oh3-ui/src/settings.rs`;
+`oh3_core::{unpaid, editing, is_overdue}`; strings `todo.*` in `locales/app.toml`.

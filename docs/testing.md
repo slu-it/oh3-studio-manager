@@ -133,14 +133,16 @@ See `.claude/scripts/run-app.sh` (header): throwaway `HOME`/XDG dirs, own Xvfb d
 values built through the core's checks. Every entry is placed relative to today's Berlin date, or `--today YYYY-MM-DD`
 when run by hand, and a data folder that already has a studio is refused. The scenarios:
 
-- `everyday`: 4 studios, 5 customers, 5 bookings (two studios in one, two of one customer, two unpaid and past, one
-  paid, one requested) and entries on every day from 2 days before to 4 after today.
+- `everyday`: 4 studios, 5 customers, 7 bookings (two studios in one, Anna, Jonas and Tobias with two each, two
+  unpaid and past, one paid, one requested, two past ones in editing: one unpaid, so in both lists of the to-do panel,
+  one paid) and entries on every day from 2 days before to 4 after today.
 - `colours`: 8 studios, one per colour, with today one entry per entry type in each (every pattern on every colour).
 - `staffing`: 2 people working; yesterday, today and tomorrow each have an overlap of three, a back-to-back start that
   cuts two breaks, an overlapping entry of a type needing somebody free (red side bars: nobody is free while the three
   run, ADR 0023) and a "Blockiert" entry (a marker type) in a busy time that stays unmarked.
 - `long`: texts at the length limits (with wrapping words and one name without a space), 200 customers and 200 bookings
-  over the 60 days before and after today.
+  over the 60 days before and after today, every fifth (paid or not) in editing, so both lists of the to-do panel
+  scroll.
 
 The seed is test tooling: cargo-mutants does not mutate example targets, so its tests (counts, conflicts, limits) pin its output instead.
 
