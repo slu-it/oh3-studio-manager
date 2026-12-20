@@ -80,6 +80,8 @@ Examples (break 30 minutes; N people working):
   generated, in a folder of our own, and can be made again at any time.
 - Files of the pattern `studio-<uuid>.html|json` of studios that no longer exist, and temp files of ours, are removed.
   Nothing else in the folder is touched (no directories, no symlinks, no foreign names).
+- A symlink or a directory under a current studio's file name is never replaced: the run stops with an error
+  (`WebsiteError::NotAFile`) naming it, and the studios after it are not written in that run.
 
 ### The JSON
 
