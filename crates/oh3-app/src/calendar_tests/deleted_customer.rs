@@ -73,6 +73,7 @@ fn app_on(db: Database) -> (Harness<'static, OH3App>, Receiver<()>) {
         Startup::Ready(db),
         week_settings(),
         BackupSettings::default(),
+        None,
         Language::German,
         move || {
             // The test may have ended.

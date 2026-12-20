@@ -3339,6 +3339,7 @@ dependencies = [
  "oh3-sheets",
  "oh3-storage",
  "oh3-ui",
+ "oh3-upload",
  "oh3-website",
  "rfd",
  "rstest",

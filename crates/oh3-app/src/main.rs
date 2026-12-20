@@ -64,6 +64,7 @@ fn main() -> eframe::Result {
                 startup,
                 settings,
                 backup_settings,
+                cc.storage,
                 os_language,
                 move || ctx.request_repaint(),
             )))

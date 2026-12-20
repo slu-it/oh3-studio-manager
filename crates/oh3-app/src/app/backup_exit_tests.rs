@@ -25,6 +25,7 @@ fn dropping_the_app_writes_the_exit_backup_after_the_last_write_and_leaves_no_si
         Startup::Ready(db),
         Settings::default(),
         BackupSettings::default(),
+        None,
         Language::German,
         || {},
     );
@@ -67,6 +68,7 @@ fn an_app_without_a_database_starts_no_backups() {
         Startup::Failed(oh3_storage::StorageError::NoDataDir),
         Settings::default(),
         BackupSettings::default(),
+        None,
         Language::German,
         || {},
     );
@@ -88,6 +90,7 @@ fn the_backup_thread_starts_with_the_stored_folder() {
             folder: Some(picked.clone()),
             interval: BackupInterval::Off,
         },
+        None,
         Language::German,
         || {},
     );
@@ -111,6 +114,7 @@ fn the_backup_thread_wakes_the_window_through_the_notify_it_was_given() {
         Startup::Ready(db),
         Settings::default(),
         BackupSettings::default(),
+        None,
         Language::German,
         move || {
             // The test may have ended.

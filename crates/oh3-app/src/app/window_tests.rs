@@ -17,6 +17,7 @@ fn harness(startup: Startup, locale: &str) -> Harness<'static, OH3App> {
         startup,
         Settings::default(),
         BackupSettings::default(),
+        None,
         Language::German,
         || {},
     ));
@@ -39,6 +40,7 @@ fn error_heading_sits_a_quarter_down_the_window() {
         Startup::Failed(too_new()),
         Settings::default(),
         BackupSettings::default(),
+        None,
         Language::German,
         || {},
     ));
@@ -173,6 +175,7 @@ fn a_ready_app_shows_the_studios_the_worker_loaded() {
         Startup::Ready(db),
         Settings::default(),
         BackupSettings::default(),
+        None,
         Language::German,
         move || {
             repaint.send(()).unwrap();

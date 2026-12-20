@@ -1,6 +1,6 @@
 //! The app and the website thread: the status the events make, the banner rule and what the app sends on (ADR 0026).
 
-use super::website_status::{GONE_DETAIL, LastWebsite, WebsiteStatus, banner_for};
+use super::website_status::{GONE_DETAIL, LastUpload, LastWebsite, WebsiteStatus, banner_for};
 use super::*;
 use crate::test_support::test_harness;
 use egui::accesskit::Role;
@@ -9,6 +9,7 @@ use jiff::civil::{Date, date};
 use oh3_core::{ConfigTab, Page};
 use oh3_ui::store::{Failure, FailureKind, StoreCommand, StoreEvent};
 use oh3_ui::website::{FakeWebsiteThread, Website, WebsiteCommand, WebsiteEvent};
+use oh3_upload::UploadError;
 use rstest::rstest;
 
 fn berlin(minute: i8) -> jiff::ZonedDateTime {
@@ -47,7 +48,7 @@ fn the_banner_shows_the_first_failure_of_a_run_and_every_manual_one(
     #[case] manual: bool,
     #[case] expected: Option<Failure>,
 ) {
-    assert_eq!(banner_for(failing, manual, "disk full"), expected);
+    assert_eq!(banner_for(FailureKind::Website, failing, manual, "disk full"), expected);
 }
 
 #[test]
@@ -89,11 +90,11 @@ fn only_the_first_failure_of_a_run_reaches_the_banner_and_a_done_between_resets(
 fn a_due_changes_nothing() {
     let mut status = WebsiteStatus::default();
     status.apply(done(1));
-    let before = status.clone();
+    let before = format!("{status:?}");
 
     let banner = status.apply(WebsiteEvent::Due(date(2026, 12, 20)));
 
-    assert_eq!((banner, status), (None, before));
+    assert_eq!((banner, format!("{status:?}")), (None, before));
 }
 
 #[test]
@@ -118,6 +119,148 @@ fn a_status_told_of_a_gone_thread_after_a_failure_keeps_that_failure() {
 
     assert_eq!(gone, None);
     assert_eq!(status.last, Some(LastWebsite::Failed("disk full".to_owned())));
+}
+
+fn uploaded(minute: i8) -> WebsiteEvent {
+    WebsiteEvent::Uploaded {
+        at: berlin(minute),
+        uploaded: 6,
+        removed: 1,
+        manual: false,
+    }
+}
+
+fn upload_failed(manual: bool) -> WebsiteEvent {
+    WebsiteEvent::UploadFailed {
+        at: berlin(1),
+        error: UploadError::Timeout,
+        manual,
+    }
+}
+
+fn timed_out() -> Failure {
+    Failure::new(FailureKind::WebsiteUpload, UploadError::Timeout)
+}
+
+#[test]
+fn the_banner_of_an_upload_is_its_own_kind() {
+    assert_eq!(
+        banner_for(FailureKind::WebsiteUpload, false, false, "timed out"),
+        Some(timed_out())
+    );
+}
+
+#[test]
+fn an_upload_is_the_upload_status_ends_its_failures_and_leaves_the_files_status() {
+    let mut status = WebsiteStatus::default();
+    status.apply(failed(false));
+    status.apply(upload_failed(false));
+
+    let banner = status.apply(uploaded(3));
+
+    assert_eq!(banner, None);
+    assert_eq!(
+        status.upload,
+        Some(LastUpload::Done {
+            at: berlin(3),
+            uploaded: 6,
+            removed: 1
+        })
+    );
+    assert!(!status.upload_failing);
+    assert_eq!(status.last, Some(LastWebsite::Failed("disk full".to_owned())));
+    assert!(status.failing);
+}
+
+#[test]
+fn a_failed_upload_is_kept_with_its_error_starts_a_run_and_leaves_the_files_status() {
+    let mut status = WebsiteStatus::default();
+    status.apply(done(1));
+
+    let banner = status.apply(upload_failed(false));
+
+    assert_eq!(banner, Some(timed_out()));
+    assert_eq!(status.upload, Some(LastUpload::Failed(UploadError::Timeout)));
+    assert!(status.upload_failing);
+    assert_eq!(status.last, Some(LastWebsite::Done(berlin(1))));
+    assert!(!status.failing);
+}
+
+#[test]
+fn only_the_first_upload_failure_of_a_run_and_every_manual_one_reach_the_banner() {
+    let mut status = WebsiteStatus::default();
+    status.apply(failed(false));
+
+    assert_eq!(
+        status.apply(upload_failed(false)),
+        Some(timed_out()),
+        "first, in a run of the files' failures"
+    );
+    assert_eq!(status.apply(upload_failed(false)), None, "second");
+    assert_eq!(
+        status.apply(upload_failed(true)),
+        Some(timed_out()),
+        "manual in the run"
+    );
+    status.apply(uploaded(2));
+    assert_eq!(
+        status.apply(upload_failed(false)),
+        Some(timed_out()),
+        "first after the upload"
+    );
+}
+
+#[test]
+fn a_changed_key_keeps_both_keys_for_the_prompt() {
+    let key = |line: &str| Box::new(oh3_upload::HostKey::parse(line).unwrap());
+    let trusted = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFHGkJ9JKmdcfsOk+DGhlSTOIXsG21IEuWsLaYixWrnA";
+    let offered = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDF2ZaPcU0lsTd3PLp875lgvA+wb6n2Geid0BPwEp0Vp";
+    let mut status = WebsiteStatus::default();
+
+    status.apply(WebsiteEvent::UploadFailed {
+        at: berlin(1),
+        error: UploadError::KeyChanged {
+            trusted: key(trusted),
+            offered: key(offered),
+        },
+        manual: false,
+    });
+
+    let Some(LastUpload::Failed(UploadError::KeyChanged {
+        trusted: kept,
+        offered: new,
+    })) = &status.upload
+    else {
+        panic!("{:?}", status.upload);
+    };
+    assert_eq!(
+        (kept.to_line(), new.to_line()),
+        (trusted.to_owned(), offered.to_owned())
+    );
+}
+
+#[test]
+fn uploads_off_end_a_run_of_upload_failures() {
+    let mut status = WebsiteStatus::default();
+    status.apply(upload_failed(false));
+
+    status.upload_off();
+
+    assert_eq!(status.upload, Some(LastUpload::Off));
+    assert!(!status.upload_failing);
+    assert_eq!(status.apply(upload_failed(false)), Some(timed_out()));
+}
+
+#[test]
+fn an_unreadable_password_is_the_upload_status() {
+    let mut status = WebsiteStatus::default();
+    let error = || oh3_upload::secret::SecretError::Keychain {
+        detail: "prompt dismissed".to_owned(),
+    };
+
+    status.password_unreadable(error());
+
+    assert_eq!(status.upload, Some(LastUpload::PasswordUnreadable(error())));
 }
 
 fn app() -> (OH3App, FakeWebsiteThread, oh3_ui::store::FakeWorker) {

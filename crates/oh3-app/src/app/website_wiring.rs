@@ -3,7 +3,7 @@
 
 use jiff::civil::Date;
 use oh3_ui::store::{Failure, PublicCalendarData, StoreCommand};
-use oh3_ui::website::{Website, WebsiteEvent};
+use oh3_ui::website::{EXIT_BUDGET, Website, WebsiteEvent};
 
 use super::website_status::WebsiteStatus;
 use super::{OH3App, State};
@@ -101,6 +101,28 @@ impl OH3App {
         if let Some(website) = &self.website.thread {
             website.changed();
         }
+    }
+
+    /// The end of the website thread (ADR 0027, "At exit"): what is left is made and uploaded within
+    /// [`EXIT_BUDGET`], with the data read from the store, which still runs; nothing left ends it at once. Called from
+    /// `Drop` only, before the backups end the store: `notify` runs on the thread meanwhile.
+    pub(super) fn finish_website(&mut self) {
+        let Some(website) = self.website.thread.take() else {
+            return;
+        };
+        let store = match &self.state {
+            State::Ready(store) => Some(store),
+            // A restore runs (the backup thread holds the store) or there is none: no data, only a failed upload goes.
+            State::Restoring | State::Failed(_) => None,
+        };
+        let exit = website.finish(EXIT_BUDGET, |today, deadline| {
+            let store = store?;
+            if !store.send(StoreCommand::PublicCalendar { today }) {
+                return None;
+            }
+            store.wait_public_calendar(deadline)
+        });
+        tracing::info!(?exit, "website thread at exit");
     }
 
     /// The store's answer to the read a `Due` asked for goes to the website thread.

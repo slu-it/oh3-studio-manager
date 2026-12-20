@@ -108,7 +108,8 @@ impl OH3App {
 
     /// The app as if just started on `store`: the lists, the open page and sheets, the watch and the calendars begin
     /// again, as `with_state` has them. What outlives the data stays: the settings, the backup thread and the tab, the
-    /// status, the website thread with its status and tab, the clock and the OS language.
+    /// status, the website thread with its status and tab, the upload's settings with the password in memory and a
+    /// password load that runs, the clock and the OS language.
     pub(super) fn start_again(&mut self, store: Store) {
         let mut ended = Self::with_state(
             State::Ready(store),
@@ -125,6 +126,7 @@ impl OH3App {
         std::mem::swap(&mut self.backup_status, &mut ended.backup_status);
         std::mem::swap(&mut self.backup_tab, &mut ended.backup_tab);
         std::mem::swap(&mut self.website, &mut ended.website);
+        std::mem::swap(&mut self.upload, &mut ended.upload);
         #[cfg(test)]
         std::mem::swap(&mut self.page_hook, &mut ended.page_hook);
     }

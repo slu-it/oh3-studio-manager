@@ -379,6 +379,7 @@ fn the_startup_error_screen_has_no_banner() {
         Startup::Failed(StorageError::NoDataDir),
         Settings::default(),
         BackupSettings::default(),
+        None,
         Language::German,
         || {},
     );

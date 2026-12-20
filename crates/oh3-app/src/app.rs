@@ -8,6 +8,7 @@ use self::backup_status::BackupStatus;
 use self::backup_wiring::BackupParts;
 use self::startup_error::StartupError;
 use self::todo_lists::TodoLists;
+use self::upload_wiring::{LoadPassword, UploadParts, load_from_keychain};
 use self::website_wiring::WebsiteParts;
 use crate::pages;
 use crate::pages::PageContext;
@@ -19,7 +20,7 @@ use crate::startup::Startup;
 use oh3_sheets::{Dialogs, Known};
 use oh3_ui::backup::Backups;
 use oh3_ui::directory::Directory;
-use oh3_ui::settings::{self, BackupSettings, Settings};
+use oh3_ui::settings::{self, BackupSettings, Settings, UploadSettings};
 use oh3_ui::store::{CountOf, Failure, SaveId, Store, StoreCommand, Watch};
 use oh3_ui::widgets::banner;
 
@@ -96,6 +97,8 @@ pub(crate) struct OH3App {
     backup_tab: BackupTabState,
     /// The website thread, what it last reported and the Website tab's state (ADR 0026).
     website: WebsiteParts,
+    /// The upload's settings and the password in memory (ADR 0027).
+    upload: UploadParts,
     /// What a view test makes a page do: called with the page's context after the page is drawn.
     #[cfg(test)]
     page_hook: Option<fn(&mut PageContext<'_>)>,
@@ -113,18 +116,37 @@ enum State {
 }
 
 impl OH3App {
-    /// With an open database, starts the storage worker and the backup thread for the same database file; both call
-    /// `notify` after every event (the app passes `request_repaint`). `settings` are the stored display settings,
-    /// already applied; `backup_settings` the stored backup folder and interval; `os_language` is what the language
-    /// choice "System" means.
+    /// With an open database, starts the storage worker, the backup thread and the website thread for the same data
+    /// folder; all call `notify` after every event (the app passes `request_repaint`). `settings` are the stored display
+    /// settings, already applied; `backup_settings` the stored backup folder and interval; the upload settings are read
+    /// from `storage` here, and with the upload on, the password is loaded on a thread of its own (ADR 0027).
+    /// `os_language` is what the language choice "System" means.
     pub(crate) fn new(
         startup: Startup,
         settings: Settings,
         backup_settings: BackupSettings,
+        storage: Option<&dyn eframe::Storage>,
         os_language: Language,
         notify: impl Fn() + Clone + Send + 'static,
     ) -> Self {
-        let (state, parts) = match startup {
+        Self::new_with(
+            startup,
+            (settings, backup_settings, storage),
+            os_language,
+            notify,
+            load_from_keychain,
+        )
+    }
+
+    /// [`OH3App::new`] with the password load as a parameter: tests never reach the keychain.
+    fn new_with(
+        startup: Startup,
+        (settings, backup_settings, storage): (Settings, BackupSettings, Option<&dyn eframe::Storage>),
+        os_language: Language,
+        notify: impl Fn() + Clone + Send + 'static,
+        load: LoadPassword,
+    ) -> Self {
+        let (state, parts, data_dir) = match startup {
             Startup::Ready(db) => {
                 let data_dir = db
                     .path()
@@ -132,14 +154,24 @@ impl OH3App {
                     .map_or_else(Default::default, std::path::Path::to_path_buf);
                 let parts = BackupParts::started(data_dir.clone(), &backup_settings, notify.clone());
                 let website = WebsiteParts::started(data_dir.join(oh3_website::FOLDER_NAME), notify.clone());
-                (State::Ready(Store::start(db, notify)), (parts, website))
+                (
+                    State::Ready(Store::start(db, notify.clone())),
+                    (parts, website),
+                    Some(data_dir),
+                )
             }
             Startup::Failed(err) => (
                 State::Failed(StartupError::Storage(err)),
                 (BackupParts::without_database(), WebsiteParts::without_database()),
+                None,
             ),
         };
-        Self::with_state(state, parts, settings, backup_settings, os_language, Timestamp::now)
+        let mut app = Self::with_state(state, parts, settings, backup_settings, os_language, Timestamp::now);
+        app.upload.settings = UploadSettings::load(storage);
+        if let Some(data_dir) = data_dir {
+            app.load_password(move || load(data_dir), notify);
+        }
+        app
     }
 
     fn with_state(
@@ -181,6 +213,7 @@ impl OH3App {
             backup_settings,
             backup_tab: tab,
             website,
+            upload: UploadParts::default(),
             #[cfg(test)]
             page_hook: None,
         }
@@ -248,6 +281,7 @@ impl OH3App {
     pub(crate) fn show(&mut self, ui: &mut egui::Ui) {
         self.apply_store_events();
         self.apply_backup_events();
+        self.apply_password_load();
         self.apply_website_events();
         self.todo.update(&self.directory);
         let now = (self.clock)();
@@ -396,9 +430,11 @@ impl OH3App {
     }
 }
 
-/// Ends the backups after the writes: the store goes first (see `OH3App::finish_backups`).
+/// Ends the website thread while the store still answers (its data may be due at exit), then the backups after the
+/// writes: the store goes first there (see `OH3App::finish_website` and `OH3App::finish_backups`).
 impl Drop for OH3App {
     fn drop(&mut self) {
+        self.finish_website();
         self.finish_backups();
     }
 }
@@ -412,6 +448,7 @@ impl eframe::App for OH3App {
     fn save(&mut self, storage: &mut dyn eframe::Storage) {
         self.settings_to_save().save(storage);
         self.backup_settings.save(storage);
+        self.upload.settings.save(storage);
     }
 
     /// egui's memory (theme preference, scroll offsets, areas) would be a second store for the theme (ADR 0010).
@@ -430,6 +467,7 @@ mod restore_wiring;
 mod startup_error;
 mod store_events;
 pub(crate) mod todo_lists;
+mod upload_wiring;
 pub(crate) mod website_status;
 mod website_wiring;
 
@@ -457,6 +495,8 @@ mod restore_tests;
 mod studio_tests;
 #[cfg(test)]
 mod test_access;
+#[cfg(test)]
+mod upload_tests;
 
 #[cfg(test)]
 mod website_tests;

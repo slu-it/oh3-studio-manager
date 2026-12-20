@@ -85,6 +85,7 @@ fn an_app_on_a_database_shows_the_backups_folder_of_its_data_folder() {
         crate::startup::Startup::Ready(db),
         oh3_ui::settings::Settings::default(),
         BackupSettings::default(),
+        None,
         oh3_core::Language::German,
         || {},
     );
