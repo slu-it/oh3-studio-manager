@@ -15,6 +15,7 @@ test-support = []
 
 [dependencies]
 oh3-website.workspace = true
+russh.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]

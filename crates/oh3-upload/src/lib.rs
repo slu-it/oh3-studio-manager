@@ -8,6 +8,8 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::path::PathBuf;
 
+use russh::keys::{HashAlg, PublicKey};
+
 #[cfg(any(test, feature = "test-support"))]
 pub mod fake;
 mod mirror;
@@ -60,6 +62,50 @@ pub struct HostKey {
     pub algorithm: String,
     pub base64: String,
     pub fingerprint: String,
+}
+
+impl HostKey {
+    /// Reads a key as OpenSSH writes it, `<algorithm> <base64>` (a comment after it is ignored), as the settings keep
+    /// the trusted one; the fingerprint follows from the key.
+    ///
+    /// # Errors
+    /// The text is not a public key of a known algorithm, or its algorithm name differs from the key's.
+    pub fn parse(line: &str) -> Result<Self, HostKeyError> {
+        let key = PublicKey::from_openssh(line).map_err(HostKeyError::from)?;
+        Self::of(&key)
+    }
+
+    /// The key a server offered, without its comment.
+    pub(crate) fn of(key: &PublicKey) -> Result<Self, HostKeyError> {
+        let bare = PublicKey::new(key.key_data().clone(), "");
+        let line = bare.to_openssh().map_err(HostKeyError::from)?;
+        let (algorithm, base64) = line.split_once(' ').unwrap_or((&line, ""));
+        Ok(Self {
+            algorithm: algorithm.to_string(),
+            base64: base64.to_string(),
+            fingerprint: key.fingerprint(HashAlg::Sha256).to_string(),
+        })
+    }
+
+    /// The key as `<algorithm> <base64>`, the form [`HostKey::parse()`] reads.
+    pub fn to_line(&self) -> String {
+        format!("{} {}", self.algorithm, self.base64)
+    }
+}
+
+/// A host key text that [`HostKey::parse()`] refuses, with the key library's reason.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("invalid host key: {detail}")]
+pub struct HostKeyError {
+    pub detail: String,
+}
+
+impl From<russh::keys::ssh_key::Error> for HostKeyError {
+    fn from(error: russh::keys::ssh_key::Error) -> Self {
+        Self {
+            detail: error.to_string(),
+        }
+    }
 }
 
 /// How an offered host key compares with the trusted one.

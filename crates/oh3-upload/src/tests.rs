@@ -47,6 +47,55 @@ fn a_different_key_is_changed(#[case] algorithm: &str, #[case] base64: &str) {
     );
 }
 
+// Made with `ssh-keygen -t <type>`; the fingerprints are what `ssh-keygen -lf` printed for them.
+const ED25519: &str = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFHGkJ9JKmdcfsOk+DGhlSTOIXsG21IEuWsLaYixWrnA";
+const ECDSA: &str = "ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBKI98DJ1npqC4XW4GonrqV/5lqyaRzyXbe7ebrYhpOWUbJNfqlvKK+CQlMMMmkvomv5v0yZc0J7xihKkAQQrACU=";
+const RSA: &str = "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAAAgQDDRyOr+Rgyd5lya3obJMy88+jzS+Cv7GdAIdLvRF1NHJz5GyqLL689GfimIi8EMNBJmNQQKrjW81QBHdCOAP73Y1mwnafJHEjwX3s+smmALbjE8UUa3q0kXwgc3hUcnQrc55fAoGSMyhdsiqT71xvvqvR/diwY2UpjtizhDvo4Rw==";
+
+#[rstest]
+#[case::ed25519(ED25519, "ssh-ed25519", "SHA256:HZ8x/oMzMTggmNl3feBfzERUi+4XJAbD0bM3yofDgu8")]
+#[case::ecdsa(ECDSA, "ecdsa-sha2-nistp256", "SHA256:lLJlQVbQecUckvkHnQ7O6ITxeMu5L3WxPAqmJCkJCt8")]
+#[case::rsa(RSA, "ssh-rsa", "SHA256:5FWFTYkVu89oDQQEFw0HhaUWbkKghUJkkbGGCggf9D0")]
+fn a_key_line_parses_to_its_algorithm_and_fingerprint_and_back(
+    #[case] line: &str,
+    #[case] algorithm: &str,
+    #[case] fingerprint: &str,
+) {
+    let base64 = line.split_once(' ').unwrap().1;
+    let parsed = HostKey::parse(line);
+    assert_eq!(
+        parsed,
+        Ok(HostKey {
+            algorithm: algorithm.to_string(),
+            base64: base64.to_string(),
+            fingerprint: fingerprint.to_string(),
+        })
+    );
+    assert_eq!(parsed.unwrap().to_line(), line);
+}
+
+#[test]
+fn a_comment_after_the_key_is_not_part_of_it() {
+    let parsed = HostKey::parse(&format!("{ED25519} studio@host\n")).unwrap();
+    assert_eq!(parsed.to_line(), ED25519);
+}
+
+#[rstest]
+#[case::empty("")]
+#[case::algorithm_only("ssh-ed25519")]
+#[case::not_base64("ssh-ed25519 !!!not-base64!!!")]
+#[case::truncated_key(&ED25519[..ED25519.len() - 8])]
+#[case::unknown_algorithm("ssh-foo AAAAC3NzaC1lZDI1NTE5AAAAIFHGkJ9JKmdcfsOk+DGhlSTOIXsG21IEuWsLaYixWrnA")]
+#[case::algorithm_of_another_key(&format!("ssh-rsa {}", ED25519.split_once(' ').unwrap().1))]
+#[case::binary("\u{0}\u{ff}\u{1b}[31m")]
+fn garbage_is_no_host_key(#[case] line: &str) {
+    let parsed = HostKey::parse(line);
+    assert!(
+        parsed.as_ref().is_err_and(|error| !error.detail.is_empty()),
+        "{parsed:?}"
+    );
+}
+
 #[test]
 fn a_password_shows_as_stars_in_debug_and_display() {
     let password = Password::new("s3cr3t-pw".to_string());

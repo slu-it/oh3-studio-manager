@@ -34,6 +34,7 @@ tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 rusqlite = { version = "0.44.0", features = ["bundled", "uuid"] }
 thiserror = "2.0.21"
 uuid = { version = "1.29.3", features = ["v7"] }
+russh = { version = "0.66.2", default-features = false, features = ["ring", "key-rsa", "key-ecdsa", "kex-ecdh", "cipher-aes-ctr", "cipher-aes-gcm"] }
 
 # Test-only
 rstest = "0.29.1"
