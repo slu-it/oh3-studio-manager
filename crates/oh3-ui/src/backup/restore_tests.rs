@@ -130,6 +130,35 @@ fn a_restore_puts_the_backup_in_place_and_answers_with_a_store_on_it() {
     assert_eq!(files(&staging(&tmp)), set(&[]));
 }
 
+/// How many studios a test adds right before it hands the store over.
+const WRITES: usize = 300;
+
+#[test]
+fn writes_still_queued_at_the_handover_are_in_the_pre_restore_backup() {
+    let (tmp, db) = data_folder();
+    let saved = tempfile::tempdir().unwrap();
+    let picked = backup_holding(&saved, &file("07:00", "manual"), "Alt");
+    let (store, _store_signals) = live_store(db, "Neu");
+    let thread = started(&tmp);
+    thread.clock.set("08:10");
+    // Many writes, so that the worker is still at them when the store is handed over: a pre-restore backup taken before
+    // the store is closed would miss the last ones.
+    for n in 0..WRITES {
+        assert!(store.send(StoreCommand::Add(name(&format!("Late {n:03}")), StudioColor::Blue)));
+    }
+
+    thread.backups.restore(picked, store).unwrap();
+
+    let (_, outcome) = until_restored(&thread);
+    let RestoreOutcome::Done { store, .. } = outcome else {
+        panic!("{outcome:?}");
+    };
+    assert_eq!(studio_lists(&store, &thread.signals, 1), [["Alt"]]);
+    let kept = studios_in(&default_folder(&tmp).join(file("08:10", "pre-restore")));
+    assert_eq!(kept.len(), WRITES + 1, "every write is in it");
+    assert_eq!(kept.last().map(String::as_str), Some("Late 299"));
+}
+
 /// The store's lists after `Add("Mehr")`: the one it had, then one with the new studio, so it still works.
 fn still_working(store: &Store, signals: &mpsc::Receiver<()>) -> Vec<Vec<String>> {
     store.send(StoreCommand::Add(name("Mehr"), StudioColor::Blue));
@@ -166,11 +195,11 @@ fn a_file_that_is_no_database_is_refused_with_the_same_store_and_no_backup() {
 }
 
 #[test]
-fn a_failed_pre_restore_backup_refuses_with_the_same_store_and_unchanged_data() {
+fn a_failed_pre_restore_backup_refuses_with_a_new_store_on_the_unchanged_data() {
     let (tmp, db) = data_folder();
     let saved = tempfile::tempdir().unwrap();
     let picked = backup_holding(&saved, &file("07:00", "manual"), "Alt");
-    let (store, store_signals) = live_store(db, "Neu");
+    let (store, _store_signals) = live_store(db, "Neu");
     let missing = tmp.path().join("iCloud Drive");
     let settings = BackupSettings {
         folder: Some(missing.clone()),
@@ -197,8 +226,9 @@ fn a_failed_pre_restore_backup_refuses_with_the_same_store_and_unchanged_data() 
         panic!("{outcome:?}");
     };
     assert_eq!(detail, failure);
+    // A new store: its notify is the thread's.
     assert_eq!(
-        still_working(&store, &store_signals),
+        still_working(&store, &thread.signals),
         [vec!["Neu"], vec!["Neu", "Mehr"]]
     );
     assert_eq!(files(&missing), set(&[]));

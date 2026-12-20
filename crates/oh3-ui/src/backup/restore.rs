@@ -1,12 +1,13 @@
 //! The restore on the backup thread (ADR 0024, Restore): the app hands over its [`Store`], the thread stages the picked
-//! file, writes the pre-restore backup, closes both connections, swaps the file in and starts a new store on it, or on
-//! the old data when a step fails.
+//! file, closes the store, writes the pre-restore backup, closes its own connection, swaps the file in and starts a new
+//! store on it, or on the old data when a step fails.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use oh3_storage::{
-    BACKUP_DIR_NAME, BackupKind, BackupTarget, Database, StagedRestore, StorageError, stage_restore, swap_in,
+    BACKUP_DIR_NAME, BackupKind, BackupTarget, DATABASE_FILE_NAME, Database, StagedRestore, StorageError,
+    stage_restore, swap_in,
 };
 
 use super::RestoreOutcome;
@@ -27,21 +28,33 @@ impl Worker<'_> {
                 };
             }
         };
+        // The store first: dropping it joins the storage worker, which finishes the writes still queued, so the
+        // pre-restore backup holds every one of them. The backup connection stays open for that backup.
+        drop(store);
         let now = (self.setup.clock)();
         let (pre_restore, pre_restore_path) = match self.backup(BackupKind::PreRestore, &now) {
             Ok(written) => written,
             Err(detail) => {
                 discard(staged.path());
-                return RestoreOutcome::Refused { store, detail };
+                let reopened = self.start_store();
+                let database = data_dir.join(DATABASE_FILE_NAME);
+                return answer(detail, reopened, database, |store, detail| RestoreOutcome::Refused {
+                    store,
+                    detail,
+                });
             }
         };
-        // The backup connection first, then the store: dropping it joins the storage worker, which finishes its queued
-        // writes, and its read-write connection closes last, so `-wal` and `-shm` go.
+        // Then the backup connection, the last one, so `-wal` and `-shm` go and the swap is not refused for them.
         self.close_source();
-        drop(store);
         if let Err(error) = swap(&data_dir, staged) {
             let reopened = self.start_store();
-            return failed(&error, false, reopened, pre_restore_path);
+            return answer(error.to_string(), reopened, pre_restore_path, |store, detail| {
+                RestoreOutcome::Failed {
+                    store,
+                    detail,
+                    put_back: false,
+                }
+            });
         }
         match self.start_store() {
             Ok(store) => RestoreOutcome::Done {
@@ -51,7 +64,13 @@ impl Worker<'_> {
             },
             Err(error) => {
                 let put_back = self.put_back(&pre_restore_path);
-                failed(&error, true, put_back, pre_restore_path)
+                answer(error.to_string(), put_back, pre_restore_path, |store, detail| {
+                    RestoreOutcome::Failed {
+                        store,
+                        detail,
+                        put_back: true,
+                    }
+                })
             }
         }
     }
@@ -81,23 +100,19 @@ impl Worker<'_> {
     }
 }
 
-/// The answer to a restore that failed with `error` after the store was closed: `Failed` with the store `reopened` on
-/// the old data, or `Lost` when that did not open either.
-fn failed(
-    error: &StorageError,
-    put_back: bool,
+/// The answer to a restore that failed with `detail` after the store was closed: `reopened`, the store started again
+/// on the old data, answered by `with`, or `Lost` naming `old_data`, where the old data is, when that did not open.
+fn answer(
+    detail: String,
     reopened: Result<Store, StorageError>,
-    pre_restore: PathBuf,
+    old_data: PathBuf,
+    with: fn(Store, String) -> RestoreOutcome,
 ) -> RestoreOutcome {
     match reopened {
-        Ok(store) => RestoreOutcome::Failed {
-            store,
-            detail: error.to_string(),
-            put_back,
-        },
+        Ok(store) => with(store, detail),
         Err(second) => RestoreOutcome::Lost {
-            detail: format!("{error}; the old data did not open again: {second}"),
-            pre_restore,
+            detail: format!("{detail}; the old data did not open again: {second}"),
+            pre_restore: old_data,
         },
     }
 }

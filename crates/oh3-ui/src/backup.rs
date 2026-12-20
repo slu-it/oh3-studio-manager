@@ -69,8 +69,9 @@ pub enum RestoreOutcome {
         restored: String,
         pre_restore: BackupName,
     },
-    /// The picked file was refused, or the pre-restore backup failed: nothing changed, and `store` is the one handed
-    /// over, untouched.
+    /// The picked file was refused, or the pre-restore backup failed: nothing changed, and `store` is a store on the
+    /// unchanged data. It is the one handed over, untouched, only when the file was refused; after a failed pre-restore
+    /// backup it is a new one, since the one handed over was closed for that backup.
     Refused { store: Store, detail: String },
     /// The restore failed after the store was closed; `store` is a new one on the old data. `put_back` says whether the
     /// picked file was already the database and the pre-restore backup was put back in its place; `detail` is the
@@ -81,7 +82,8 @@ pub enum RestoreOutcome {
         put_back: bool,
     },
     /// The restored file did not open and the old data could not be put back, or the old database did not open again:
-    /// there is no store. The old data is in the pre-restore backup `pre_restore`.
+    /// there is no store. `pre_restore` is where the old data is: the pre-restore backup, or the database file itself
+    /// when the pre-restore backup failed (the restore changed nothing then).
     Lost { detail: String, pre_restore: PathBuf },
 }
 
