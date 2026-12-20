@@ -1,0 +1,139 @@
+//! The Website tab of the Configuration page: the folder of the public calendars, what the last run came to and
+//! "Jetzt erzeugen" (ADR 0026). The page only reports the click: the app tells the website thread.
+
+use std::fmt;
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::sync::mpsc::{Receiver, TryRecvError};
+
+use egui::{Id, Label, RichText};
+use egui_phosphor::regular::{ARROWS_CLOCKWISE, FOLDER};
+use rust_i18n::t;
+
+use super::backup::{clicked, when};
+use super::placed_action;
+use crate::app::website_status::{LastWebsite, WebsiteStatus};
+use crate::reveal::{Revealed, Runner, reveal};
+
+/// What the tab keeps between frames: the folder and the reveal thread's answer.
+pub(crate) struct WebsiteTabState {
+    /// The folder the calendars are written into; empty when the app has no database.
+    folder: PathBuf,
+    runner: Runner,
+    reveal: Option<Receiver<Revealed>>,
+    /// "Jetzt erzeugen" was clicked since the app last took it.
+    generate_now: bool,
+}
+
+impl fmt::Debug for WebsiteTabState {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("WebsiteTabState")
+            .field("folder", &self.folder)
+            .finish_non_exhaustive()
+    }
+}
+
+impl WebsiteTabState {
+    /// The tab for `folder`, with the file manager command the OS has.
+    pub(crate) fn real(folder: PathBuf) -> Self {
+        Self::new(folder, crate::reveal::real_runner())
+    }
+
+    /// The tab for `folder` with `runner` for the file manager: tests pass fakes.
+    pub(crate) fn new(folder: PathBuf, runner: Runner) -> Self {
+        Self {
+            folder,
+            runner,
+            reveal: None,
+            generate_now: false,
+        }
+    }
+
+    /// Whether "Jetzt erzeugen" was clicked since the last call, which the app hands to the website thread.
+    pub(crate) fn take_generate_now(&mut self) -> bool {
+        std::mem::take(&mut self.generate_now)
+    }
+}
+
+/// What the tab reads: the website thread's status, and what it keeps.
+#[derive(Debug)]
+pub(crate) struct WebsiteView<'a> {
+    pub(crate) status: &'a WebsiteStatus,
+    pub(crate) tab: &'a mut WebsiteTabState,
+}
+
+/// Draws the tab. A click on "Jetzt erzeugen" is left in the tab's state for the app to take. The buttons have fixed
+/// ids, so that the focus stays on one while the line above it changes length.
+pub(crate) fn show(ui: &mut egui::Ui, view: WebsiteView<'_>) {
+    // In a small window the rows below the fold scroll into view; everything that takes the focus keeps it in view.
+    egui::ScrollArea::vertical()
+        .id_salt("website-scroll")
+        .auto_shrink(false)
+        .show(ui, |ui| rows(ui, view));
+}
+
+/// The rows of the tab.
+fn rows(ui: &mut egui::Ui, view: WebsiteView<'_>) {
+    let WebsiteView { status, tab } = view;
+    take_answer(tab);
+    super::configuration::row(ui, &t!("website.folder"), |ui| {
+        ui.add(Label::new(tab.folder.display().to_string()).wrap())
+    });
+    let name = if cfg!(target_os = "macos") {
+        t!("backup.reveal_finder")
+    } else {
+        t!("backup.reveal_folder")
+    };
+    let show_in = placed_action(ui, Id::unique("website-reveal"), true, FOLDER, &name);
+    if clicked(ui, &show_in) {
+        // The folder is not there before the first run: it is made, as the default backup folder is.
+        tab.reveal = reveal(tab.folder.clone(), true, Arc::clone(&tab.runner), ui.ctx());
+    }
+
+    let (line, failed) = status_line(status.last.as_ref());
+    ui.add_space(ui.spacing().item_spacing.y);
+    let line = RichText::new(line);
+    ui.add(
+        Label::new(if failed {
+            line.color(ui.visuals().error_fg_color)
+        } else {
+            line.weak()
+        })
+        .wrap(),
+    );
+
+    ui.add_space(ui.spacing().item_spacing.y);
+    let now = placed_action(
+        ui,
+        Id::unique("website-now"),
+        true,
+        ARROWS_CLOCKWISE,
+        &t!("website.now"),
+    );
+    if clicked(ui, &now) {
+        tab.generate_now = true;
+    }
+    ui.add_space(ui.spacing().item_spacing.y);
+    ui.add(Label::new(RichText::new(t!("website.hint")).weak()).wrap());
+}
+
+/// Takes in what the reveal thread answered since the last frame.
+fn take_answer(tab: &mut WebsiteTabState) {
+    let answer = tab.reveal.as_ref().map(Receiver::try_recv);
+    match answer {
+        Some(Ok(_) | Err(TryRecvError::Disconnected)) => tab.reveal = None,
+        Some(Err(TryRecvError::Empty)) | None => {}
+    }
+}
+
+/// The status line's text and whether it is an error.
+fn status_line(last: Option<&LastWebsite>) -> (String, bool) {
+    match last {
+        Some(LastWebsite::Done(at)) => (t!("website.last", when = when(at.timestamp())).into_owned(), false),
+        Some(LastWebsite::Failed(detail)) => (t!("website.failed", detail = detail.as_str()).into_owned(), true),
+        None => (t!("website.none").into_owned(), false),
+    }
+}
+
+#[cfg(test)]
+mod tests;

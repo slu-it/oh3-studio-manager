@@ -8,6 +8,7 @@ use self::backup_status::BackupStatus;
 use self::backup_wiring::BackupParts;
 use self::startup_error::StartupError;
 use self::todo_lists::TodoLists;
+use self::website_wiring::WebsiteParts;
 use crate::pages;
 use crate::pages::PageContext;
 use crate::pages::backup::BackupTabState;
@@ -93,6 +94,8 @@ pub(crate) struct OH3App {
     backup_settings: BackupSettings,
     /// What the Backup tab keeps (dialog, file manager, last notice).
     backup_tab: BackupTabState,
+    /// The website thread, what it last reported and the Website tab's state (ADR 0026).
+    website: WebsiteParts,
     /// What a view test makes a page do: called with the page's context after the page is drawn.
     #[cfg(test)]
     page_hook: Option<fn(&mut PageContext<'_>)>,
@@ -127,12 +130,13 @@ impl OH3App {
                     .path()
                     .parent()
                     .map_or_else(Default::default, std::path::Path::to_path_buf);
-                let parts = BackupParts::started(data_dir, &backup_settings, notify.clone());
-                (State::Ready(Store::start(db, notify)), parts)
+                let parts = BackupParts::started(data_dir.clone(), &backup_settings, notify.clone());
+                let website = WebsiteParts::started(data_dir.join(oh3_website::FOLDER_NAME), notify.clone());
+                (State::Ready(Store::start(db, notify)), (parts, website))
             }
             Startup::Failed(err) => (
                 State::Failed(StartupError::Storage(err)),
-                BackupParts::without_database(),
+                (BackupParts::without_database(), WebsiteParts::without_database()),
             ),
         };
         Self::with_state(state, parts, settings, backup_settings, os_language, Timestamp::now)
@@ -140,7 +144,7 @@ impl OH3App {
 
     fn with_state(
         state: State,
-        BackupParts { backups, tab }: BackupParts,
+        (BackupParts { backups, tab }, website): (BackupParts, WebsiteParts),
         settings: Settings,
         backup_settings: BackupSettings,
         os_language: Language,
@@ -176,6 +180,7 @@ impl OH3App {
             backup_status: BackupStatus::default(),
             backup_settings,
             backup_tab: tab,
+            website,
             #[cfg(test)]
             page_hook: None,
         }
@@ -243,6 +248,7 @@ impl OH3App {
     pub(crate) fn show(&mut self, ui: &mut egui::Ui) {
         self.apply_store_events();
         self.apply_backup_events();
+        self.apply_website_events();
         self.todo.update(&self.directory);
         let now = (self.clock)();
         match &self.state {
@@ -293,6 +299,8 @@ impl OH3App {
                             backup_tab: &mut self.backup_tab,
                             set_backup_settings: None,
                             backup_now: false,
+                            website_status: &self.website.status,
+                            website_tab: &mut self.website.tab,
                             booking_change: None,
                             bookings: &mut self.bookings_state,
                             customers: &mut self.customers_state,
@@ -422,6 +430,8 @@ mod restore_wiring;
 mod startup_error;
 mod store_events;
 pub(crate) mod todo_lists;
+pub(crate) mod website_status;
+mod website_wiring;
 
 #[cfg(test)]
 mod backup_exit_tests;
@@ -448,5 +458,7 @@ mod studio_tests;
 #[cfg(test)]
 mod test_access;
 
+#[cfg(test)]
+mod website_tests;
 #[cfg(test)]
 mod window_tests;

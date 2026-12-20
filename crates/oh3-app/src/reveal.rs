@@ -138,7 +138,7 @@ pub(crate) fn reveal(folder: PathBuf, make: bool, runner: Runner, ctx: &egui::Co
 fn reveal_now(folder: &Path, make: bool, runner: &Runner) -> Revealed {
     if make {
         if let Err(err) = std::fs::create_dir_all(folder) {
-            tracing::warn!(%err, folder = %folder.display(), "the default backup folder could not be made");
+            tracing::warn!(%err, folder = %folder.display(), "the folder could not be made");
         }
     } else if !folder.is_dir() {
         return Revealed::NotFound(folder.to_owned());

@@ -15,9 +15,16 @@ impl OH3App {
                 StoreEvent::Studios(studios) => {
                     self.navigation.studios_changed(&studios);
                     self.studios = studios;
+                    self.website_changed();
                 }
-                StoreEvent::EntryTypes(types) => self.entry_types = types,
-                StoreEvent::Planning(planning) => self.planning = Some(planning),
+                StoreEvent::EntryTypes(types) => {
+                    self.entry_types = types;
+                    self.website_changed();
+                }
+                StoreEvent::Planning(planning) => {
+                    self.planning = Some(planning);
+                    self.website_changed();
+                }
                 // An answer for earlier ranges (the user navigated on) is stale. One for these ranges counts even if the
                 // booking changed since: the worker sends no second one for that.
                 StoreEvent::Entries(watch, entries) => {
@@ -42,6 +49,7 @@ impl OH3App {
                     self.navigation.bookings_changed(&bookings);
                     self.directory.set_bookings(bookings);
                     self.show_picked();
+                    self.website_changed();
                 }
                 // Another booking's page was open when these were read.
                 StoreEvent::BookingEntries(booking, entries) => {
@@ -56,8 +64,7 @@ impl OH3App {
                     }
                 }
                 StoreEvent::CustomerUpcoming(id, upcoming) => self.customer_upcoming = Some((id, upcoming)),
-                // The website thread gets this (ADR 0026); wired in a later package.
-                StoreEvent::PublicCalendar(_) => {}
+                StoreEvent::PublicCalendar(result) => self.website_answered(result),
                 StoreEvent::Failed(failure) => {
                     tracing::warn!(?failure, "storage failed");
                     // A failed check of a customer arrives like any failed read, without naming the customer: a

@@ -8,17 +8,19 @@ use rust_i18n::t;
 
 use super::backup::{BackupChanges, BackupView};
 use super::planning::PlanningStep;
+use super::website::WebsiteView;
 
 use oh3_sheets::Dialogs;
 use oh3_ui::settings::Settings;
 use oh3_ui::widgets::segmented;
 
 /// The tabs in the order the sidebar's submenu and the tab control list them.
-pub(crate) const TABS: [ConfigTab; 4] = [
+pub(crate) const TABS: [ConfigTab; 5] = [
     ConfigTab::Display,
     ConfigTab::EntryTypes,
     ConfigTab::Planning,
     ConfigTab::Backup,
+    ConfigTab::Website,
 ];
 
 /// The label of `tab`: its sidebar row and its segment.
@@ -28,6 +30,7 @@ pub(crate) fn tab_label(tab: ConfigTab) -> String {
         ConfigTab::EntryTypes => t!("nav.entry_types"),
         ConfigTab::Planning => t!("nav.planning"),
         ConfigTab::Backup => t!("nav.backup"),
+        ConfigTab::Website => t!("nav.website"),
     }
     .into_owned()
 }
@@ -45,12 +48,13 @@ pub(crate) struct Changes {
     pub(crate) backup: BackupChanges,
 }
 
-/// What the tabs draw besides the settings, types and dialogs: the planning the worker last said, and the Backup tab's
-/// status and settings.
+/// What the tabs draw besides the settings, types and dialogs: the planning the worker last said, the Backup tab's
+/// status and settings, and the Website tab's status.
 #[derive(Debug)]
 pub(crate) struct TabData<'a> {
     pub(crate) planning: Option<Planning>,
     pub(crate) backup: BackupView<'a>,
+    pub(crate) website: WebsiteView<'a>,
 }
 
 /// Draws the page, with the `data` its tabs show.
@@ -95,6 +99,10 @@ pub(crate) fn show(
             backup: super::backup::show(ui, data.backup),
             ..Changes::default()
         },
+        ConfigTab::Website => {
+            super::website::show(ui, data.website);
+            Changes::default()
+        }
     }
 }
 
@@ -175,6 +183,7 @@ mod tests {
     #[case::entry_types("Eintragsarten", "Planung", "Eintragsart hinzufügen")]
     #[case::planning("Planung", "Eintragsarten", "Personen im Dienst")]
     #[case::backup("Datensicherung", "Planung", "Sicherungsordner")]
+    #[case::website("Website", "Datensicherung", "Ordner der Website-Dateien")]
     fn clicking_a_segment_opens_that_tab(#[case] label: &str, #[case] other: &str, #[case] content: &str) {
         let mut harness = on_configuration(Settings::default(), Language::German);
 
@@ -218,6 +227,23 @@ mod tests {
         assert!(x("Planung") < x("Datensicherung"), "segments");
         let y = |label: &str| crate::test_support::sidebar_buttons(&harness, label)[0].rect().top();
         assert!(y("Planung") < y("Datensicherung"), "sidebar rows");
+    }
+
+    #[test]
+    fn the_website_tab_comes_after_the_backup_tab_in_the_segments_and_the_sidebar() {
+        let harness = on_configuration(Settings::default(), Language::German);
+
+        let x = |label: &str| nth_content_button(&harness, label, 0).rect().left();
+        assert!(x("Datensicherung") < x("Website"), "segments");
+        let y = |label: &str| crate::test_support::sidebar_buttons(&harness, label)[0].rect().top();
+        assert!(y("Datensicherung") < y("Website"), "sidebar rows");
+    }
+
+    #[test]
+    fn the_tabs_are_five_and_end_with_the_website() {
+        assert_eq!(TABS.last(), Some(&ConfigTab::Website));
+        assert_eq!(TABS.len(), 5);
+        assert_eq!(tab_label(ConfigTab::Website), "Website");
     }
 
     #[test]

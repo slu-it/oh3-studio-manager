@@ -9,6 +9,8 @@ Where the studio's data lives and how the app opens it. Decision and reasons: AD
   - `OH3_DATA_DIR` replaces the folder (development; `./local-dev.sh` uses `tmp/dev-data`).
 - The same folder holds `settings.ron`, the language and theme choices and the window geometry
   ([configuration](configuration.md)).
+- It holds `website/`, where the website thread writes the studios' public calendars (`studio-<uuid>.html` and
+  `.json`; [website calendar](website-calendar.md)).
 - It also holds `backup-staging/`, where a backup is first written with `VACUUM INTO` and checked before it is copied
   into the backup folder, and where a file picked for a restore is checked and staged. It is empty after every backup
   and every restore, whatever the outcome, except after a removal that failed (logged) or a crash, which may leave a

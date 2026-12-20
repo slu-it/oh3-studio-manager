@@ -8,6 +8,7 @@ use rust_i18n::t;
 use super::backup_status::GONE_DETAIL;
 use super::backup_wiring::BackupParts;
 use super::startup_error::StartupError;
+use super::website_wiring::WebsiteParts;
 use super::{ANSWER_POLL, OH3App, State};
 
 impl OH3App {
@@ -107,11 +108,11 @@ impl OH3App {
 
     /// The app as if just started on `store`: the lists, the open page and sheets, the watch and the calendars begin
     /// again, as `with_state` has them. What outlives the data stays: the settings, the backup thread and the tab, the
-    /// status, the clock and the OS language.
-    fn start_again(&mut self, store: Store) {
+    /// status, the website thread with its status and tab, the clock and the OS language.
+    pub(super) fn start_again(&mut self, store: Store) {
         let mut ended = Self::with_state(
             State::Ready(store),
-            BackupParts::without_database(),
+            (BackupParts::without_database(), WebsiteParts::without_database()),
             // The calendars' mode and zoom of this session are in it: the next save writes them.
             self.settings_to_save(),
             self.backup_settings.clone(),
@@ -123,6 +124,7 @@ impl OH3App {
         std::mem::swap(&mut self.backups, &mut ended.backups);
         std::mem::swap(&mut self.backup_status, &mut ended.backup_status);
         std::mem::swap(&mut self.backup_tab, &mut ended.backup_tab);
+        std::mem::swap(&mut self.website, &mut ended.website);
         #[cfg(test)]
         std::mem::swap(&mut self.page_hook, &mut ended.page_hook);
     }

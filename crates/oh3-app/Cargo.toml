@@ -18,6 +18,7 @@ oh3-storage.workspace = true
 oh3-calendar.workspace = true
 oh3-sheets.workspace = true
 oh3-ui.workspace = true
+oh3-website.workspace = true
 eframe = { workspace = true, features = ["persistence"] }
 egui.workspace = true
 egui-phosphor.workspace = true

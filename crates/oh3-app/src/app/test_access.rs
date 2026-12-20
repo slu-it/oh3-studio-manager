@@ -7,7 +7,7 @@ impl OH3App {
     pub(crate) fn with_store(store: Store) -> Self {
         Self::with_state(
             State::Ready(store),
-            BackupParts::inert(),
+            (BackupParts::inert(), WebsiteParts::inert()),
             Settings::default(),
             BackupSettings::default(),
             Language::German,

@@ -21,9 +21,9 @@
   last studio (also with none) comes "Studio hinzufügen"/"Add studio": 44 pt, a plus icon (centred in the same slot) and
   the text (starting where the studio names do), both in the accent colour (`visuals.hyperlink_color`). It opens the
   new-studio sheet (`studios.md`); the page does not change and the row is never selected.
-- **Configuration submenu:** three rows, one per tab, in this order: "Darstellung"/"Display", "Eintragsarten"/"Entry
-  types", "Planung"/"Planning"; each opens the Configuration page on that tab (`ConfigTab::{Display, EntryTypes,
-  Planning}`, all in the Configuration section, so the submenu stays expanded).
+- **Configuration submenu:** five rows, one per tab, in this order: "Darstellung"/"Display", "Eintragsarten"/"Entry
+  types", "Planung"/"Planning", "Datensicherung"/"Backup", "Website"; each opens the Configuration page on that tab
+  (`ConfigTab::{Display, EntryTypes, Planning, Backup, Website}`, all in the Configuration section, so the submenu stays expanded).
 - **Selection:** the open page's row is highlighted (`visuals.selection`; a studio's row on its detail page, the tab's
   row on Configuration; a booking's page: the row of its way back, Overview when it was opened from the Overview,
   Customers when it was opened from a customer's page, else Bookings). A section row is highlighted instead only while

@@ -13,6 +13,7 @@ mod planning;
 pub(crate) mod studio_detail;
 pub(crate) mod studios;
 mod table_page;
+pub(crate) mod website;
 
 use egui::accesskit::Role;
 use egui_phosphor::regular::CARET_LEFT;
@@ -25,6 +26,7 @@ use rust_i18n::t;
 
 use crate::app::backup_status::BackupStatus;
 use crate::app::calendar_wiring::Calendars;
+use crate::app::website_status::WebsiteStatus;
 use oh3_calendar::{self, CalendarData, CalendarOutput};
 use oh3_sheets::Dialogs;
 use oh3_ui::directory::Directory;
@@ -90,6 +92,10 @@ pub(crate) struct PageContext<'a> {
     pub(crate) set_backup_settings: Option<BackupSettings>,
     /// Set by the Backup tab when the user asked for a backup now.
     pub(crate) backup_now: bool,
+    /// What the website thread last reported, for the Website tab.
+    pub(crate) website_status: &'a WebsiteStatus,
+    /// What the Website tab keeps: the folder and the file manager's answer.
+    pub(crate) website_tab: &'a mut website::WebsiteTabState,
     /// Set by a booking's page when the user changed something without a sheet.
     pub(crate) booking_change: Option<BookingChange>,
     /// What the Bookings page keeps while another page is shown.
@@ -163,6 +169,10 @@ pub(crate) fn show(ui: &mut egui::Ui, cx: &mut PageContext<'_>) {
                         status: cx.backup_status,
                         settings: cx.backup_settings,
                         tab: &mut *cx.backup_tab,
+                    },
+                    website: website::WebsiteView {
+                        status: cx.website_status,
+                        tab: &mut *cx.website_tab,
                     },
                 },
             );

@@ -27,6 +27,7 @@ display = { de = "Darstellung", en = "Display" }
 entry_types = { de = "Eintragsarten", en = "Entry types" }
 planning = { de = "Planung", en = "Planning" }
 backup = { de = "Datensicherung", en = "Backup" }
+website = { de = "Website", en = "Website" }
 # Accessible names of the chevron buttons; %{name} is the section's label.
 expand = { de = "%{name} aufklappen", en = "Expand %{name}" }
 collapse = { de = "%{name} zuklappen", en = "Collapse %{name}" }
@@ -124,6 +125,16 @@ restoring = { de = "Daten werden wiederhergestellt …", en = "Restoring data �
 restore_put_back = { de = "Die bisherigen Daten wurden wiederhergestellt.", en = "The previous data was put back." }
 restored = { de = "Wiederhergestellt: %{name}", en = "Restored: %{name}" }
 explanation = { de = "Die App sichert die Daten in diesen Ordner: im gewählten Abstand, wenn sich etwas geändert hat, beim Beenden und vor jedem Update der Daten. Sie behält die letzten %{interval} Sicherungen im gewählten Abstand und die letzte vom Beenden; manuelle Sicherungen bleiben alle.", en = "The app backs up the data into this folder: at the chosen interval when something changed, on exit, and before every update of the data. It keeps the last %{interval} interval backups and the last one from exit; manual backups are all kept." }
+
+# The Website tab of the Configuration page (ADR 0026). The reveal button's text is the Backup tab's.
+[website]
+folder = { de = "Ordner der Website-Dateien", en = "Folder of the website files" }
+# %{when} is "So., 20.12.2026, 14:03".
+last = { de = "Zuletzt erzeugt: %{when}", en = "Last generated: %{when}" }
+failed = { de = "Fehlgeschlagen: %{detail}", en = "Failed: %{detail}" }
+none = { de = "Noch nicht erzeugt", en = "Not generated yet" }
+now = { de = "Jetzt erzeugen", en = "Generate now" }
+hint = { de = "Änderungen erscheinen 3 Minuten nach der letzten Änderung in den Dateien.", en = "Changes reach the files 3 minutes after the last edit." }
 
 # Buttons shared by the sheet, the dialog and the detail page.
 [action]

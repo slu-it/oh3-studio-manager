@@ -281,7 +281,7 @@ fn folder_buttons(
 
 /// Whether `response` was clicked, not by the repeat of a held Space or Enter: a held key would otherwise click once per
 /// repeat.
-fn clicked(ui: &egui::Ui, response: &Response) -> bool {
+pub(super) fn clicked(ui: &egui::Ui, response: &Response) -> bool {
     let held = response.has_focus()
         && ui.input(|input| keys::repeated(input, Key::Space) || keys::repeated(input, Key::Enter));
     response.clicked() && !held
@@ -355,7 +355,7 @@ pub(crate) fn restore_label(file: &Path) -> String {
 }
 
 /// The Berlin time of `at` as "Fr., 18.12.2026, 18:05".
-fn when(at: Timestamp) -> String {
+pub(super) fn when(at: Timestamp) -> String {
     let (date, minutes) = local(at);
     format!("{}, {}", format::table_day(date), format::clock(minutes))
 }

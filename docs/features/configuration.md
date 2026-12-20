@@ -5,9 +5,10 @@
   control: a row of segments in a rounded container (equal ones, or as wide as their labels where equal ones would cut a
   label: [ui conventions](../ui-conventions.md)), the selected one filled, each at least 44 pt tall. The
   shown tab is the one of the open page; a click on a segment navigates to that tab ([navigation](navigation.md)).
-  There are four tabs: "Darstellung" / "Display", "Eintragsarten" / "Entry types" ([entry
-  types](entry-types.md)), "Planung" / "Planning" and "Datensicherung" / "Backup"
-  (`ConfigTab::{Display, EntryTypes, Planning, Backup}`, in this order in the sidebar's sub rows and the segments).
+  There are five tabs: "Darstellung" / "Display", "Eintragsarten" / "Entry types" ([entry
+  types](entry-types.md)), "Planung" / "Planning", "Datensicherung" / "Backup" and "Website"
+  (`ConfigTab::{Display, EntryTypes, Planning, Backup, Website}`, in this order in the sidebar's sub rows and the
+  segments; the open tab is not stored).
 - Display tab, two rows (label above a segmented control):
   - "Sprache" / "Language": System, Deutsch, English (names in their own language). System is the OS language, resolved
     once at startup (ADR 0005).
@@ -39,6 +40,9 @@
   `set_break_length`; `app.rs` (`set_people_working`, `set_break_length`, called by `set_planning`) applies and sends it.
 - Backup tab (`pages/backup.rs`): the backup folder, the interval, "Jetzt sichern" / "Back up now" and the status line;
   see [backup](backup.md#the-backup-tab).
+- Website tab (`pages/website.rs`): the folder of the public calendars with "Im Finder zeigen" / "Show in Finder", the
+  last result, "Jetzt erzeugen" / "Generate now" and a hint about the 3 minutes; see
+  [website calendar](website-calendar.md#the-website-tab).
 - Each segment is a button for screen readers with its selected state, can be focused and is activated with Enter or
   Space.
 

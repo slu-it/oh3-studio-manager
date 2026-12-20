@@ -13,6 +13,8 @@ pub enum ConfigTab {
     Planning,
     /// The backups: folder, interval and "Back up now".
     Backup,
+    /// The website calendars: their folder, the last result and "Jetzt erzeugen".
+    Website,
 }
 
 /// A page of the content area.
