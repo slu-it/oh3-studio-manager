@@ -1,0 +1,25 @@
+[package]
+name = "oh3-upload"
+description = "OH3 Studio Manager website upload: the mirror of the generated files to the web host by SFTP"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[features]
+# The in-memory `Remote` (`fake::FakeRemote`) for the tests of the crates above. They turn it on in their
+# `[dev-dependencies]` only, so the release binary has none of it (ADR 0022).
+test-support = []
+
+[dependencies]
+oh3-website.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+rstest.workspace = true
+tempfile.workspace = true
+
+[lints]
+workspace = true

@@ -19,6 +19,7 @@ oh3-ui = { path = "crates/oh3-ui" }
 oh3-calendar = { path = "crates/oh3-calendar" }
 oh3-sheets = { path = "crates/oh3-sheets" }
 oh3-website = { path = "crates/oh3-website" }
+oh3-upload = { path = "crates/oh3-upload" }
 
 dirs = "7.0.0"
 eframe = "0.38.0"
