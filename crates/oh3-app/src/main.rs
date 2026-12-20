@@ -56,7 +56,7 @@ fn main() -> eframe::Result {
             let backup_settings = oh3_ui::settings::BackupSettings::load(cc.storage);
             // Opened here, not before the window: the backup folder is in the settings, which only the creator can read.
             let data_dir = oh3_storage::default_data_dir();
-            let startup = startup::open_database(data_dir, &backup_settings, &startup::berlin_now());
+            let startup = startup::open_database(data_dir, &backup_settings, &oh3_ui::backup::berlin_now());
             oh3_ui::settings::apply_startup(&cc.egui_ctx, settings, os_language, env_theme);
             oh3_ui::style::apply(&cc.egui_ctx);
             let ctx = cc.egui_ctx.clone();

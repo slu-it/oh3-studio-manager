@@ -394,8 +394,9 @@ fn shared(notify: impl Fn() + Send + 'static) -> Notify {
     Arc::new(move || (notify.lock().unwrap_or_else(PoisonError::into_inner))())
 }
 
-/// The real clock: now in Europe/Berlin.
-fn berlin_now() -> ZonedDateTime {
+/// The real clock: now in Europe/Berlin. The one place the backups read it; `oh3-app` names the pre-update backup
+/// with it too.
+pub fn berlin_now() -> ZonedDateTime {
     Timestamp::now().to_zoned_datetime(oh3_core::berlin().clone())
 }
 

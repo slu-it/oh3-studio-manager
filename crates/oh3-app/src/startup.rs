@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 
-use jiff::{Timestamp, ZonedDateTime};
+use jiff::ZonedDateTime;
 use oh3_storage::{Database, StorageError};
 use oh3_ui::settings::BackupSettings;
 
@@ -16,11 +16,6 @@ pub(crate) enum Startup {
     Ready(Database),
     /// The database could not be opened; the window shows why.
     Failed(StorageError),
-}
-
-/// Now on the Berlin wall clock, the time a pre-update backup is named for.
-pub(crate) fn berlin_now() -> ZonedDateTime {
-    Timestamp::now().to_zoned_datetime(oh3_core::berlin().clone())
 }
 
 /// Opens the database in `data_dir`, writing a pre-update backup first when it must be migrated. Runs on the main
@@ -66,19 +61,6 @@ mod tests {
 
     fn pre_update_name() -> String {
         BackupName::new(&at(), BackupKind::PreUpdate).file_name()
-    }
-
-    #[test]
-    fn the_time_a_backup_is_named_for_is_now_on_the_berlin_clock() {
-        let before = Timestamp::now();
-        let now = berlin_now();
-        let after = Timestamp::now();
-
-        assert_eq!(now.time_zone().iana_name(), Some("Europe/Berlin"));
-        assert!(
-            (before..=after).contains(&now.timestamp()),
-            "{now} not between {before} and {after}"
-        );
     }
 
     #[test]
