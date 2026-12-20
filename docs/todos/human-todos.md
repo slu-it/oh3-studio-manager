@@ -146,6 +146,17 @@ a round adds its items to the topics they belong to.
 - [ ] A picked backup folder on an SMB share or an exFAT stick: does a backup work? `File::sync_all` on macOS is
       `F_FULLFSYNC` with no fallback to `fsync`, and a backup fails when the copy cannot be synced, so such a folder may
       fail every backup (ADR 0024). A failed sync of the folder after the rename is only logged.
+- [ ] "Ordner wählen …" on the Backup tab opens the macOS folder panel (NSOpenPanel) in the current backup folder; a
+      folder in iCloud Drive (`~/Library/Mobile Documents/com~apple~CloudDocs/…`) can be picked, and the first backup
+      into it works without or after a macOS permission prompt (note which). Cancel changes nothing.
+- [ ] With such an iCloud folder: Finder and iCloud on another Mac never show a `.…tmp.nosync` file or a
+      `-journal`, only finished `oh3-backup_…sqlite3` files; at most 12 `…_interval` and one `…_exit` stay.
+- [ ] "Im Finder zeigen" opens the backup folder in Finder (also the default one before the first backup).
+- [ ] Cmd-Q and the close button write one `…_exit.sqlite3` into the backup folder (look in Finder), and the app quits
+      without a noticeable delay.
+- [ ] "Wiederherstellen …" opens the file panel in the backup folder, filtered to `.sqlite3`; restoring a backup from
+      iCloud that is not downloaded yet (cloud icon in Finder) works (macOS downloads it first) or fails with a clear
+      banner, never with half the data.
 
 ## Real data size
 - [ ] With a copy of real data or some hundred customers and bookings: searching, sorting and scrolling the tables and
