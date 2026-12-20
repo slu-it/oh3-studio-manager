@@ -1,6 +1,6 @@
 # 0017. Unpaid list on the Overview and the way back from a booking
 
-- **Status:** Accepted
+- **Status:** Accepted; amended by [0025](0025-todo-panel.md) (panel title, two lists, strip total, no sidebar pill)
 - **Date:** 2026-12-18
 
 ## Context
@@ -63,4 +63,4 @@ page, not a stack.
   it so: no automatic collapse, the user collapses the panel by hand in a narrow window.
 - The owed money is one look away; the old way (payment filter) stays.
 - The "no history" rule of `docs/features/navigation.md` gets one exception (described there and in
-  `docs/features/unpaid-list.md`).
+  `docs/features/todo-panel.md`).

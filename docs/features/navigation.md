@@ -8,7 +8,6 @@
   (`main-window.md`).
 - Sidebar entries, top to bottom: "Übersicht"/"Overview", "Buchungen"/"Bookings", "Kunden"/"Customers", "Studios",
   "Einstellungen"/"Configuration". Top-level rows are 48 pt tall.
-- **Unpaid count:** while bookings are unpaid, the Overview's row ends in a pill with their number (`unpaid-list.md`).
 - **Accordion:** at most one submenu is open.
   - Clicking a top-level label opens its page and expands its submenu, collapsing the other. Overview, Bookings and Customers
     have no submenu and no chevron; clicking any collapses any open one (`Page::Bookings` and `Page::Customers` belong to no
@@ -32,7 +31,7 @@
   selected state.
 - **Pages:** each starts with a header: the title (28 pt, wraps) on the left, page actions right-aligned (a studio's
   page: Edit and Delete). Overview: "Übersicht"/"Overview", then the calendar of all studios (`calendar.md`) and at
-  the right the panel of unpaid bookings (`unpaid-list.md`). Studios:
+  the right the to-do panel (`todo-panel.md`). Studios:
   "Studios" (the list of all studios with open, edit, delete and add, `studios.md`). Bookings:
   "Buchungen"/"Bookings" with "Neue Buchung"/"New booking" (the controls, the search field and the table, `bookings.md`).
   A booking (`Page::Booking`, "The booking's page" in `bookings.md`): the way back ("‹ Buchungen"/"‹ Bookings",
@@ -53,7 +52,7 @@
 - **A booking's page** belongs to the row of its way back, which stays highlighted: "Buchungen"/"Bookings",
   "Übersicht"/"Overview" when the page was opened while the Overview was open, or "Kunden"/"Customers" when it was
   opened from a customer's page. Ways to it: a row of the Bookings table, a row of a customer's bookings, a card of the
-  unpaid panel, "Zur Buchung"/"Open booking" in an entry's sheet, and saving a new booking from the Bookings page or a
+  to-do panel, "Zur Buchung"/"Open booking" in an entry's sheet, and saving a new booking from the Bookings page or a
   customer's page. Ways from it: the button above the title
   (`Navigation::back()`: "‹ Buchungen", named "Zurück zu Buchungen"/"Back to Bookings" for screen readers, which opens
   the table as it was left; or "‹ Übersicht", named "Zurück zur Übersicht"/"Back to Overview", which opens the Overview;

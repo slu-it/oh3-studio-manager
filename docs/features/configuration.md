@@ -51,9 +51,9 @@
   (`system|light|dark`) in `settings.ron`, together with the calendars' mode and zoom, once for the Overview and
   once for the studio pages: `overview_mode`/`studio_mode` (`day|week|month`), `*_hours` (the zoom's hours as a
   decimal number, "14") and `*_weeks` (the month view's weeks, whole number 2 to 6, "6"; defaults Overview Day,
-  studios Week; [calendar](calendar.md); the old `calendar_*` keys are not read), whether the Overview's panel of
-  unpaid bookings is open (`overview_unpaid_open`, `true|false`, default and any other value `true`;
-  [unpaid bookings](unpaid-list.md)) and the window size and position (key `window`, eframe's). Nothing else is written: egui's memory is not persisted (ADR 0010); a file from before
+  studios Week; [calendar](calendar.md); the old `calendar_*` keys are not read), whether the Overview's to-do
+  panel is open (`overview_unpaid_open`, `true|false`, default and any other value `true`;
+  [to-do panel](todo-panel.md)) and the window size and position (key `window`, eframe's). Nothing else is written: egui's memory is not persisted (ADR 0010); a file from before
   the split keeps its old, unread `calendar_*` keys, which eframe writes back.
 - The backup settings (ADR 0024) are saved the same way, apart from the display settings (`BackupSettings` in
   `oh3-ui`): `backup_folder`, the picked folder's path (missing or empty: the default folder `backups` in the data

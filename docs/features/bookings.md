@@ -84,11 +84,11 @@ customer was deleted.
 - **Keys**, while no sheet, dialog or popup is open: Cmd/Ctrl+N opens the new-booking sheet, Cmd/Ctrl+F focuses the search.
 
 ## The booking's page (`pages/booking_detail/`)
-Opened by a click on a row of the table, on a card of the unpaid panel (`unpaid-list.md`), by "Zur Buchung"/"Open
+Opened by a click on a row of the table, on a card of the to-do panel (`todo-panel.md`), by "Zur Buchung"/"Open
 booking" in an entry's sheet and by saving a new booking from the Bookings page or a customer's page (`Page::Booking`,
 `navigation.md`). Top to bottom:
 - **The way back**, "‹ Buchungen"/"‹ Bookings", to the table as it was left; "‹ Übersicht"/"‹ Overview" to the Overview
-  when the page was opened from it (a card of the unpaid panel, "Zur Buchung" in a sheet opened there); "‹ Anna Weber"
+  when the page was opened from it (a card of the to-do panel, "Zur Buchung" in a sheet opened there); "‹ Anna Weber"
   to the customer's page when it was opened from that customer's page (a row of their bookings, or a new booking saved
   there; the customer's current name, cut with "…" where the row is short, named "Zurück zu Anna Weber"); "‹ Kunden" to
   the Customers while that customer is not in the lists yet or after they were deleted.

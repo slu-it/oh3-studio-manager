@@ -11,8 +11,8 @@ the sheet, the blocks and chips, and the dragging below.
 
 ## Behaviour
 - **Pages:** the Overview: its header "Übersicht"/"Overview", below it the toolbar, below that the grid filling the
-  rest of the content area, which shares the window's width with the panel of unpaid bookings at its right (280 pt,
-  69 pt collapsed; [unpaid bookings](unpaid-list.md)). A studio's page: its header (name, Edit, Delete) unchanged, then toolbar and grid with
+  rest of the content area, which shares the window's width with the to-do panel at its right (280 pt,
+  69 pt collapsed; [to-do panel](todo-panel.md)). A studio's page: its header (name, Edit, Delete) unchanged, then toolbar and grid with
   only that studio's entries. The Overview and the studio pages each keep their own mode and zoom (all studio pages
   share one set; first start: Overview Day, studios Week); the date is shared: switching pages keeps the day (the app
   copies the shown calendar's date to the other one after each frame). Opening a page scrolls to 9:00 and ends a
@@ -30,7 +30,7 @@ the sheet, the blocks and chips, and the dragging below.
   sides, the label gets a row of its own below the buttons, centred in the width; the buttons wrap as needed and New
   entry stays at the right. The choice depends on the window and the language only, never on the label, the mode or
   the date. At 1200 × 800 a studio's page has 872 pt of content, the left group is 357 pt, the right 240 pt (German):
-  274 pt free. The Overview shares the width with the [panel of unpaid bookings](unpaid-list.md) (measured in the real
+  274 pt free. The Overview shares the width with the [to-do panel](todo-panel.md) (measured in the real
   app, 1200 × 800, German): with the panel open, row 1 holds Heute ‹ › at the left and −, +, Neuer Eintrag at the
   right, row 2 Tag/Woche/Monat, the range label a row of its own below; with the panel collapsed to its strip, the
   buttons are one row and the label a row of its own. At 800 × 500 with the panel open the page keeps about 240 pt and
@@ -321,7 +321,7 @@ the month picker never becomes one, however far it moves).
 month view's weeks, 2 to 6, "6"); each missing or unknown value gives that page's default on its own: Day for the
 Overview, Week for the studios, 14 and 6 (`configuration.md`). The old `calendar_*` keys are not read. The date and the studio
 filter are not stored, nor is the zoom on the bookings' pages. Beside them, `overview_unpaid_open` keeps whether the
-Overview's panel of unpaid bookings is open ([unpaid bookings](unpaid-list.md)). The toolbar's −/+ buttons act on the current mode's zoom (hours, or weeks in the Month).
+Overview's to-do panel is open ([to-do panel](todo-panel.md)). The toolbar's −/+ buttons act on the current mode's zoom (hours, or weeks in the Month).
 
 ## Key bindings
 Active while a calendar page is shown, no sheet or dialog is open (`Dialogs::is_open`, which includes the entry sheet and its delete confirm; a new modal must add itself to it and to the

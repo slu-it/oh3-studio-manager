@@ -11,13 +11,14 @@ Not decided. Left out of the customers-and-bookings round (2026-12-16) on purpos
 - **Services and prices on a booking:** what was booked (studio times, a photo shoot, extras) with a price each and a sum. This
   borders on offers and invoices, so first: which program writes those today, and what would this one have to hand over?
 
-- **Editing todo shortcut:** a way to see everything still to edit whatever its day: an "Offen" period on the Bookings page
-  that lists all bookings in Nachbearbeitung/Editing, or a sidebar entry "Nachbearbeitung" with a count. For now filters
-  only: the period Vergangen or Alle with only Nachbearbeitung ticked in the status filter (and, to see what is not paid,
-  the payment filter "Offen").
+- **Editing todo shortcut:** done by the Overview's to-do panel (ADR 0025), which lists every booking in
+  Nachbearbeitung/Editing. Still an idea: an "Offen" period on the Bookings page that lists them in the table.
 - **Paid in the calendar:** a euro mark on the calendar blocks (and month chips) of paid bookings. Not wanted for now; the
   Paid column and the payment filter on the Bookings page are all that shows it.
-- **Unpaid panel extras** (ADR 0017, `docs/features/unpaid-list.md`): a "Bezahlt" checkbox on each card, saved at once
+- **To-do panel extras** (ADR 0025): the day of a booking in editing in the warning colour once its shoot is more than
+  some days ago; folding one section away on its own; a short list giving its free half to the other; more lists (e.g.
+  requested bookings to confirm).
+- **Unpaid panel extras** (ADR 0017, `docs/features/todo-panel.md`): a "Bezahlt" checkbox on each card, saved at once
   as on the booking's page, so a payment is ticked off without leaving the Overview; the panel collapsing by itself (or
   floating over the calendar) in narrow windows, where it clips the Overview's toolbar at 800 × 500 (decided for now:
   the user collapses it by hand); a start date before which bookings never show, for old Done bookings from before the

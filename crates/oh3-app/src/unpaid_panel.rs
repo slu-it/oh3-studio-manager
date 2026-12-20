@@ -1,5 +1,5 @@
 //! The panel of unpaid bookings at the right of the Overview: one card per booking, earliest first, that opens it; it
-//! collapses to a strip with the count (ADR 0017, `docs/features/unpaid-list.md`).
+//! collapses to a strip with the count (ADR 0017, `docs/features/todo-panel.md`).
 
 use std::sync::Arc;
 
