@@ -6,10 +6,11 @@ files' contents in `oh3-website`; this page is the app's side and what the user 
 
 ## Behaviour
 - **What.** In `website/` of the data folder ([data storage](data-storage.md)): `studio-<uuid>.html` (the page) and
-  `studio-<uuid>.json` (the studio's items) for each studio, and always `studios.html` and `studios.json`, the calendar
-  of all studios together (also with one studio, or none: then without items). Only changed files are written; those
-  of removed studios go, `studios.*` stay. A rename or a new colour of a studio rewrites its own JSON and
-  `studios.json`.
+  `studio-<uuid>.json` (the studio's items) and `studio-<uuid>.ics` (the iCalendar file to subscribe to) for each
+  studio, and always `studios.html`, `studios.json` and `studios.ics`, the calendar of all studios together (also with
+  one studio, or none: then without items). Only changed files are written; those of removed studios go, `studios.*`
+  stay. A rename or a new colour of a studio rewrites its own JSON and `.ics` and `studios.json`, and `studios.ics`
+  when the studio has events.
 - **Items** (`oh3_core::availability`, ADR 0026, amendment "entries, lanes and colours"): per studio one item per
   entry (a bound entry from its break before, none on a hand-over start, until its person is free; any other entry
   over its own time), and each "nobody free" span as one item in every studio. Not merged: items that overlap or touch
@@ -60,6 +61,22 @@ files' contents in `oh3-website`; this page is the app's side and what the user 
     found gone is a failure once; if it said why in the same frame, that failure stays.
   - A restore keeps the thread, the status and the tab.
 - **Not yet there:** the upload to the website (ADR 0026, Consequences).
+
+## The subscription (iCalendar)
+Beside the JSON, every studio has `studio-<uuid>.ics` and there is `studios.ics` for all studios (ADR 0026, amendment
+"subscribable calendars"). Calendar apps subscribe to the URL once and keep fetching it.
+- **Content.** The same anonymised items as the JSON, as events "<studio> belegt" in UTC, transparent (they do not
+  block the subscriber's own time). A studio's items that share an instant are merged into one event; items that only
+  touch stay two. Nothing is cut to the page's 10-22 window or to now. `studios.ics` is named "Alle Studios", has no
+  colour and holds every studio's events; a studio's file carries its colour for Apple. The files hold no clock and
+  no random value, so a run on the same data rewrites nothing.
+- **Linking it on the website** (host and path are the website's own):
+  - `webcal://<host>/<path>/studio-<uuid>.ics` for Apple and desktop Outlook
+  - `https://calendar.google.com/calendar/r?cid=webcal://<host>/<path>/studio-<uuid>.ics` for Google
+  - the plain `https://<host>/<path>/studio-<uuid>.ics` URL, to copy into Outlook.com ("Subscribe from web")
+- **Server.** The web server should send `Content-Type: text/calendar; charset=utf-8` for `.ics` files.
+- **Refresh.** The file asks for every 5 minutes, but clients choose their own interval: Apple lets the user pick it,
+  Google takes hours.
 
 ## The Website tab
 Fifth tab of the Configuration page ([configuration](configuration.md)), top to bottom: the folder's path and "Im Finder

@@ -1,7 +1,7 @@
 # 0026. Public availability calendars: an anonymised rule, static files per studio, generated on a thread of its own
 
 - **Status:** Accepted; amended 2026-12-20 (combined calendar and studio names; entries, lanes and colours, which
-  replaces parts of the first amendment)
+  replaces parts of the first amendment; subscribable calendars (iCalendar))
 - **Date:** 2026-12-20
 
 ## Context
@@ -242,6 +242,56 @@ Alternatives (decided with Stefan):
 - "Nobody free" as a grey block of its own across all lanes: kept in each studio's colour instead.
 - Week view blocks at full width, overlaps stacked: positions would change from day to day.
 - No lane headers or no tint: a free studio could not be told apart.
+
+## Amendment: subscribable calendars (iCalendar) (2026-12-20)
+
+**Why.** The staff want the free times on their iPhones: when someone calls while they are out, and as part of their
+own schedule. Regular customers can use it too, as a bonus. The data is the public, anonymised one; a detailed private
+feed would need a server, which this app does not have.
+
+**Decisions** (with Stefan):
+- **Files.** Every run writes, beside the JSON and HTML, `studio-<uuid>.ics` per studio and always `studios.ics` for
+  all studios (also with one studio or none). They follow the existing rules: written only when their bytes changed
+  (temp file, rename), counted in `Written.changed`; a stale `studio-<uuid>.ics` of a removed studio and the temp files
+  `.studio-<uuid>.ics.tmp` and `.studios.ics.tmp` are removed; `studios.ics` is never stale; a symlink or folder with a
+  file's name stops the run with `NotAFile`. Nothing else in the folder is touched.
+- **Format.** iCalendar (RFC 5545), every line ending in CRLF. A content line over 75 octets is folded (CRLF and a
+  space, which counts in the 75; never inside a UTF-8 character). TEXT values (`SUMMARY`, `NAME`, `X-WR-CALNAME`)
+  escape `\`, `;`, `,` and a newline (`\r\n` counts as one) and drop every other control character.
+- **Content.** Header: `VERSION:2.0`, `PRODID:-//OH3 Studios//OH3 Studio Manager//DE`, `CALSCALE:GREGORIAN`,
+  `METHOD:PUBLISH`, `NAME` and `X-WR-CALNAME` (the studio's name), `X-WR-TIMEZONE:Europe/Berlin`,
+  `REFRESH-INTERVAL;VALUE=DURATION:PT5M`, `X-PUBLISHED-TTL:PT5M`, and per studio `X-APPLE-CALENDAR-COLOR` (the studio's
+  colour as given). The 5-minute refresh is only a hint: Apple lets the user choose, Google ignores it. Each event has
+  `UID`, `DTSTAMP`, `DTSTART`, `DTEND`, `SUMMARY` "<name> belegt" (German only), `TRANSP:TRANSPARENT` and
+  `CLASS:PUBLIC`. There is no VTIMEZONE: all times are UTC (`YYYYMMDDTHHMMSSZ`). An empty calendar is the header and
+  `END:VCALENDAR`.
+- **Events are the merged items.** A studio's items that share an instant (`next.start < current.end`) become one
+  event from the earliest start to the latest end, chains too; identical items become one; items that only touch stay
+  two events. Studios never merge. Examples (Berlin times): 09:30-12:30 twice (a bound entry's own item and the
+  "nobody free" item) give one event; 10-12 and 11-12, or 10-12 and 10-11, give 10-12; the chain 10-11, 10:30-12 and
+  11:30-13 gives 10-13; 10-12 and 12-14 stay two. Nothing is cut further: not at midnight, not to the page's 10-22
+  window, not to now. The items arrive already cut to the range by the rule, from `StudioCalendar.items` (the rule's
+  items, not merged). An item from 22:30 to 00:15 is one event; on the spring-forward day, 01:30 to 03:30 is one real
+  hour, `20270328T003000Z`-`20270328T013000Z`.
+- **Order.** By start, then end; in `studios.ics` by start, then the studio's position, then end.
+- **Deterministic.** No clock, no randomness: `DTSTAMP` is Berlin midnight of the first day of the range, in UTC, the
+  same in every event; `UID` is `<file stem>-<DTSTART>-<DTEND>@oh3-studio-manager`, so two runs on the same data give
+  the same bytes and nothing is rewritten.
+- **`studios.ics`** is named "Alle Studios" (`NAME` and `X-WR-CALNAME`), has no colour line (one colour for all
+  studios would be wrong), holds every studio's events each with its own studio's `SUMMARY`, and its UIDs read
+  `studios-<studio uuid>-<start>-<end>@oh3-studio-manager`, which keeps them apart from the per-studio ones.
+- **Transparent.** Events are `TRANSPARENT`: a subscriber's own free/busy is not blocked by the studio's bookings; the
+  events are information.
+- The upload stays a later step.
+
+Alternatives (decided with Stefan):
+- The `icalendar` crate: active and widely used, but it needs chrono and uuid v4, and it silently adds `DTSTAMP=now`
+  and a random UID, which would rewrite the files on every run.
+- Merging touching items too: a booking followed by another would read as one long block.
+- No merging (overlapping events side by side): the "nobody free" items would double every bound entry.
+- English or bilingual titles: the studio's customers and staff read German.
+- Opaque events: the studio's bookings would block the subscriber's own time.
+- Apple's colour in the combined file: no single colour stands for all studios.
 
 ## Consequences
 

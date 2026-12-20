@@ -12,9 +12,10 @@ The studio's data lives only on the user's Mac. Losing it costs bookings and mon
 - Restoring a backup is the one rename that replaces a file (`swap_in`): the UI asks first, the picked file is checked
   and staged as a temp file, and it is renamed over the database only while no `-wal`, `-shm` or `-journal` file lies
   beside the database (ADR 0024).
-- The generated `website/` folder is the second place where a rename replaces a file: each calendar file is written to
-  a temp file `.<name>.tmp` and renamed over the old one, only when its bytes changed. The files are generated and can
-  be made again at any time; nothing else in that folder is touched (ADR 0026).
+- The generated `website/` folder (the HTML, JSON and iCalendar files) is the second place where a
+  rename replaces a file: each calendar file is written to a temp file `.<name>.tmp` and renamed over the old one, only
+  when its bytes changed. The files are generated and can be made again at any time; nothing else in that folder is
+  touched (ADR 0026).
 
 ## Destructive actions
 - Ask first, name what is lost, Cancel is the default button. Reversible actions don't ask.
