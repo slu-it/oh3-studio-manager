@@ -40,5 +40,5 @@ pub use staffing::{
 };
 pub use studio::{MAX_NAME_CHARS, NameError, Studio, StudioColor, StudioId, StudioName, moved};
 pub use text::{FieldError, matches, sort_key};
-pub use unpaid::unpaid;
+pub use unpaid::{editing, unpaid};
 pub use upcoming::{booking_upcoming_for, entry_upcoming_for, is_overdue, is_upcoming, refused_for_deleted};
