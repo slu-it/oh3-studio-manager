@@ -2,6 +2,7 @@
 //! to the window (ADR 0010). The backup settings (`backup`) are stored the same way.
 
 mod backup;
+mod upload;
 
 use egui::ThemePreference;
 use oh3_core::{CalendarMode, HourSpan, Language, LanguageChoice, MonthWeeks, ThemeChoice};
@@ -10,6 +11,7 @@ use rust_i18n::t;
 use crate::theme;
 
 pub use backup::BackupSettings;
+pub use upload::{DEFAULT_PORT, UploadSettings};
 
 /// File name of the settings file in the data folder.
 pub const FILE_NAME: &str = "settings.ron";

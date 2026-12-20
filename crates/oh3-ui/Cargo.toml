@@ -16,6 +16,7 @@ test-support = ["dep:egui_kittest", "dep:uuid"]
 [dependencies]
 oh3-core.workspace = true
 oh3-storage.workspace = true
+oh3-upload.workspace = true
 oh3-website.workspace = true
 eframe.workspace = true
 egui.workspace = true
@@ -27,6 +28,7 @@ egui_kittest = { workspace = true, optional = true }
 uuid = { workspace = true, optional = true }
 
 [dev-dependencies]
+oh3-upload = { workspace = true, features = ["test-support"] }
 egui_kittest.workspace = true
 rstest.workspace = true
 rusqlite.workspace = true

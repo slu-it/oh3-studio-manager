@@ -3419,6 +3419,7 @@ dependencies = [
  "jiff",
  "oh3-core",
  "oh3-storage",
+ "oh3-upload",
  "oh3-website",
  "rstest",
  "rusqlite",
