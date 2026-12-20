@@ -150,7 +150,7 @@ fn the_key_errors_read_as_the_first_line_of_their_prompt() {
 fn filled(f: impl FnOnce(&mut UploadForm)) -> Problems {
     let mut form = UploadForm::from_settings(&saved());
     f(&mut form);
-    form.problems(true)
+    form.problems(PasswordState::Known(Some(Where::Keychain)))
 }
 
 #[rstest]
@@ -170,10 +170,18 @@ fn the_fields_name_what_is_wrong(#[case] edit: fn(&mut UploadForm), #[case] expe
 fn a_password_is_missing_only_when_none_is_stored_and_none_typed() {
     let mut form = UploadForm::from_settings(&saved());
 
-    assert!(form.problems(false).password, "none stored, none typed");
-    assert!(!form.problems(true).password, "stored");
+    assert!(
+        form.problems(PasswordState::Known(None)).password,
+        "none stored, none typed"
+    );
+    assert!(
+        !form.problems(PasswordState::Known(Some(Where::File))).password,
+        "stored"
+    );
+    assert!(!form.problems(PasswordState::Unknown).password, "not loaded");
+    assert!(!form.problems(PasswordState::Loading).password, "loading");
     form.password = "typed".into();
-    assert!(!form.problems(false).password, "typed");
+    assert!(!form.problems(PasswordState::Known(None)).password, "typed");
 }
 
 #[test]

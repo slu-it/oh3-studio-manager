@@ -102,7 +102,7 @@ fn the_password_field_has_no_hint_while_none_is_stored_and_the_host_field_shows_
     let mut settings = on();
     settings.host.clear();
     let mut harness = tab("de", settings);
-    change(&mut harness, |fixture| fixture.place = None);
+    change(&mut harness, |fixture| fixture.password = PasswordState::Known(None));
 
     assert_eq!(placeholder(&harness, "Passwort"), None);
     assert_eq!(placeholder(&harness, "Server").as_deref(), Some("z. B. ssh.example.de"));
@@ -165,7 +165,7 @@ fn an_edited_field_that_is_emptied_shows_its_problem_in_the_error_colour(
 #[case::en("en", "Please enter a password.")]
 fn a_missing_password_is_named_once_the_field_was_left(#[case] locale: &str, #[case] message: &str) {
     let mut harness = tab(locale, on());
-    change(&mut harness, |fixture| fixture.place = None);
+    change(&mut harness, |fixture| fixture.password = PasswordState::Known(None));
     assert!(!label_exists(&harness, message), "not before the field was visited");
     let name = if locale == "de" { "Passwort" } else { "Password" };
 

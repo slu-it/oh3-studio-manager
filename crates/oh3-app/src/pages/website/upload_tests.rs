@@ -20,6 +20,7 @@ mod fields;
 mod keys;
 mod lines;
 mod logic;
+mod password;
 mod requests;
 
 const KEY_A: &str = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICNlD9Gg2s46waOmv2Eoni4q4mHkLtdoXZzWTmEAMQzi";
@@ -48,7 +49,7 @@ struct Fixture {
     tab: WebsiteTabState,
     studios: Vec<Studio>,
     settings: UploadSettings,
-    place: Option<Where>,
+    password: PasswordState,
     save: SaveState,
     test: TestState,
     last: Option<LastUpload>,
@@ -73,7 +74,7 @@ fn tab(locale: &str, settings: UploadSettings) -> TabHarness {
         ),
         studios: vec![oh3_ui::test_support::studio(1, "Studio Nord")],
         settings,
-        place: Some(Where::Keychain),
+        password: PasswordState::Known(Some(Where::Keychain)),
         save: SaveState::Idle,
         test: TestState::Idle,
         last: None,
@@ -92,7 +93,7 @@ fn tab(locale: &str, settings: UploadSettings) -> TabHarness {
                     tab: &mut fixture.tab,
                     upload: UploadView {
                         settings: &fixture.settings,
-                        password_place: fixture.place,
+                        password: fixture.password,
                         save: &fixture.save,
                         test: &fixture.test,
                         last_upload: fixture.last.as_ref(),

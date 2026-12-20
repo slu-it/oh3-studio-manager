@@ -20,7 +20,9 @@ mod upload;
 mod upload_form;
 mod upload_text;
 mod upload_view;
-pub(crate) use upload::{PendingTrust, SaveState, TestResult, TestState, TestedServer, UploadRequest, UploadView};
+pub(crate) use upload::{
+    PasswordState, PendingTrust, SaveState, TestResult, TestState, TestedServer, UploadRequest, UploadView,
+};
 
 /// What the tab keeps between frames: the folder, the reveal thread's answer and the upload section's form.
 pub(crate) struct WebsiteTabState {

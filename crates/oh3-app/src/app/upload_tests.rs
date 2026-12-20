@@ -5,6 +5,7 @@
 use super::upload_wiring::{PasswordLoad, SavePassword};
 use super::website_status::LastUpload;
 use super::*;
+use crate::pages::website::PasswordState;
 use crate::test_support::test_harness;
 use eframe::Storage as _;
 use jiff::civil::date;
@@ -109,12 +110,12 @@ fn a_loaded_password_sends_the_upload_to_the_website_thread_with_the_next_frame(
     assert_eq!(set_uploads(&thread), vec![Some(config())]);
     let upload = &harness.state().upload;
     assert_eq!(upload.password.as_ref().map(Password::expose), Some(PASSWORD));
-    assert_eq!(upload.place, Some(Where::Keychain));
+    assert_eq!(upload.password_state, PasswordState::Known(Some(Where::Keychain)));
     assert!(upload.loading.is_none());
 }
 
 #[test]
-fn no_stored_password_sends_no_upload_and_shows_it_off() {
+fn no_stored_password_sends_no_upload_and_says_none_is_saved() {
     let (mut app, thread) = app(complete());
     loaded(&mut app, || Ok(None));
     let mut harness = test_harness(app);
@@ -122,7 +123,8 @@ fn no_stored_password_sends_no_upload_and_shows_it_off() {
     harness.run();
 
     assert_eq!(set_uploads(&thread), vec![None]);
-    assert_eq!(harness.state().website.status.upload, Some(LastUpload::Off));
+    assert_eq!(harness.state().website.status.upload, Some(LastUpload::NoPassword));
+    assert_eq!(harness.state().upload.password_state, PasswordState::Known(None));
 }
 
 #[test]
@@ -299,7 +301,7 @@ fn a_ready_app_with_the_upload_on_loads_the_password_of_its_data_folder_at_start
     }
 
     assert_eq!(LOADED_FROM.lock().unwrap().as_deref(), Some(tmp.path()));
-    assert_eq!(harness.state().website.status.upload, Some(LastUpload::Off));
+    assert_eq!(harness.state().website.status.upload, Some(LastUpload::NoPassword));
 }
 
 #[test]
@@ -390,7 +392,7 @@ fn a_restore_keeps_the_upload_settings_the_trusted_key_the_password_and_a_runnin
     assert_eq!(upload.password.as_ref().map(Password::expose), Some(PASSWORD));
     release.send(()).unwrap();
     let deadline = Instant::now() + DEADLINE;
-    while harness.state().upload.place.is_none() {
+    while harness.state().upload.password_state == PasswordState::Loading {
         assert!(Instant::now() < deadline, "the running load's answer never arrived");
         harness.run();
     }

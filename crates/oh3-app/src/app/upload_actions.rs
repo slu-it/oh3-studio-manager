@@ -11,7 +11,9 @@ use oh3_upload::{HostKey, Password, TestOutcome, UploadError};
 use super::OH3App;
 use super::upload_wiring::UploadParts;
 use super::website_status::WebsiteStatus;
-use crate::pages::website::{PendingTrust, SaveState, TestResult, TestState, TestedServer, UploadRequest, UploadView};
+use crate::pages::website::{
+    PasswordState, PendingTrust, SaveState, TestResult, TestState, TestedServer, UploadRequest, UploadView,
+};
 
 /// A password save that runs: its answer and the password it stores.
 pub(super) struct Saving {
@@ -29,7 +31,7 @@ pub(super) struct Testing {
 pub(super) fn upload_view<'a>(upload: &'a UploadParts, status: &'a WebsiteStatus) -> UploadView<'a> {
     UploadView {
         settings: &upload.settings,
-        password_place: upload.place,
+        password: upload.password_state,
         save: &upload.save,
         test: &upload.test,
         last_upload: status.upload.as_ref(),
@@ -59,6 +61,7 @@ impl OH3App {
             UploadRequest::Test { settings, password } => self.test_upload(&settings, password, notify),
             UploadRequest::Trust { key, host, port } => self.trust_upload(key, &host, port),
             UploadRequest::ClearTest => self.clear_test_result(),
+            UploadRequest::LoadPassword => self.load_password_for_form(notify),
         }
     }
 
@@ -157,7 +160,7 @@ impl OH3App {
                 // The password just saved is newer than one a start-up load may still bring.
                 self.upload.loading = None;
                 self.upload.password = Some(password);
-                self.upload.place = Some(place);
+                self.upload.password_state = PasswordState::Known(Some(place));
                 self.upload.save = SaveState::Saved;
             }
             Some(Err(error)) => {

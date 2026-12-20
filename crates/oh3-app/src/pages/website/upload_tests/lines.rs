@@ -34,7 +34,7 @@ fn a_save_into_a_file_says_saved_and_warns() {
     let mut harness = tab("de", on());
     change(&mut harness, |fixture| {
         fixture.save = SaveState::Saved;
-        fixture.place = Some(Where::File);
+        fixture.password = PasswordState::Known(Some(Where::File));
     });
 
     harness.get_by_role_and_label(Role::Label, "Gespeichert.");
@@ -53,7 +53,9 @@ fn the_file_warning_shows_whenever_the_password_is_in_a_file(#[case] locale: &st
     let mut harness = tab(locale, on());
     assert!(!label_exists(&harness, text), "keychain");
 
-    change(&mut harness, |fixture| fixture.place = Some(Where::File));
+    change(&mut harness, |fixture| {
+        fixture.password = PasswordState::Known(Some(Where::File));
+    });
 
     harness.get_by_role_and_label(Role::Label, text);
 }

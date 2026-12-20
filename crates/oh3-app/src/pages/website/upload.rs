@@ -24,6 +24,20 @@ pub(crate) enum UploadRequest {
     Trust { key: HostKey, host: String, port: u16 },
     /// Forget a finished test's result: the tab or the page was left. A running test goes on.
     ClearTest,
+    /// Load the stored password: the form is ticked and nothing is known of it yet. Sent once per visit.
+    LoadPassword,
+}
+
+/// What the tab knows of the stored password (ADR 0027).
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum PasswordState {
+    /// Not loaded yet, and no load runs.
+    #[default]
+    Unknown,
+    /// A load runs.
+    Loading,
+    /// Loaded: where it is stored, `None` when none is.
+    Known(Option<Where>),
 }
 
 /// What a save came to.
@@ -87,8 +101,8 @@ pub(crate) struct PendingTrust {
 pub(crate) struct UploadView<'a> {
     /// The saved settings, with the trusted key of the saved server.
     pub(crate) settings: &'a UploadSettings,
-    /// Where the stored password is kept; `None` when none is stored.
-    pub(crate) password_place: Option<Where>,
+    /// What is known of the stored password.
+    pub(crate) password: PasswordState,
     pub(crate) save: &'a SaveState,
     pub(crate) test: &'a TestState,
     /// The website thread's newest upload result.

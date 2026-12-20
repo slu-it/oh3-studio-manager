@@ -11,7 +11,7 @@ use oh3_upload::secret::{SecretError, SecretStore, Where};
 use oh3_upload::{HostKey, Password, Target, TestOutcome, UploadError};
 
 use super::OH3App;
-use crate::pages::website::{PendingTrust, SaveState, TestState};
+use crate::pages::website::{PasswordState, PendingTrust, SaveState, TestState};
 
 /// What a password load gives: the password and where it was found, none stored, or why it could not be read.
 pub(super) type PasswordLoad = Result<Option<(Password, Where)>, SecretError>;
@@ -36,8 +36,8 @@ pub(super) struct UploadParts {
     pub(super) settings: UploadSettings,
     /// The stored password, once loaded; its `Debug` is `***`.
     pub(super) password: Option<Password>,
-    /// Where the stored password was found, for the tab's note on the file.
-    pub(super) place: Option<Where>,
+    /// What is known of the stored password, for the tab.
+    pub(super) password_state: PasswordState,
     /// The password load that runs, until its answer came.
     pub(super) loading: Option<mpsc::Receiver<PasswordLoad>>,
     /// The password load as the start does it, for a save that finds none in memory.
@@ -60,7 +60,7 @@ impl Default for UploadParts {
         Self {
             settings: UploadSettings::default(),
             password: None,
-            place: None,
+            password_state: PasswordState::Unknown,
             loading: None,
             load: Arc::new(|| Ok(None)),
             save_password: Arc::new(|_| {
@@ -87,7 +87,7 @@ impl fmt::Debug for UploadParts {
         f.debug_struct("UploadParts")
             .field("settings", &self.settings)
             .field("password", &self.password)
-            .field("place", &self.place)
+            .field("password_state", &self.password_state)
             .field("save", &self.save)
             .field("test", &self.test)
             .field("pending_trust", &self.pending_trust)
@@ -131,6 +131,11 @@ impl OH3App {
         if !(self.upload.settings.enabled && self.upload.settings.is_complete()) {
             return;
         }
+        self.start_load(load, notify);
+    }
+
+    /// Starts the password load on a thread of its own, whatever the saved settings say.
+    fn start_load(&mut self, load: impl FnOnce() -> PasswordLoad + Send + 'static, notify: impl Fn() + Send + 'static) {
         let (answer, loading) = mpsc::channel();
         let spawned = std::thread::Builder::new()
             .name("oh3-secret".to_owned())
@@ -140,14 +145,29 @@ impl OH3App {
                 notify();
             });
         match spawned {
-            Ok(_) => self.upload.loading = Some(loading),
+            Ok(_) => {
+                self.upload.loading = Some(loading);
+                self.upload.password_state = PasswordState::Loading;
+            }
             Err(err) => tracing::error!(%err, "cannot start the password load; no uploads"),
         }
     }
 
-    /// Takes in the password load's answer once it came and sends the website thread its upload configuration; an
-    /// unreadable password, or a load that ended without an answer (its thread panicked), is the upload status, and
-    /// nothing goes up.
+    /// The tab shows the form with the upload ticked and does not know the password: loads it, though the saved upload
+    /// may be off (the user is looking at the form, so a keychain prompt is theirs). Ignored when the password is
+    /// known or a load runs (the state says both).
+    pub(super) fn load_password_for_form(&mut self, notify: impl Fn() + Send + 'static) {
+        if self.upload.password_state != PasswordState::Unknown {
+            return;
+        }
+        let load = Arc::clone(&self.upload.load);
+        self.start_load(move || load(), notify);
+    }
+
+    /// Takes in the password load's answer once it came. With the saved upload on and complete it sends the website
+    /// thread its upload configuration; with it off, the answer only sets what the tab knows. An unreadable password,
+    /// or a load that ended without an answer (its thread panicked), is the upload status, and nothing goes up; the
+    /// tab then knows "none stored", which lets the user type one, and does not ask again.
     pub(super) fn apply_password_load(&mut self) {
         let Some(loading) = &self.upload.loading else {
             return;
@@ -162,16 +182,20 @@ impl OH3App {
             Some(Ok(found)) => {
                 let (password, place) = found.unzip();
                 self.upload.password = password;
-                self.upload.place = place;
-                self.send_upload_config();
+                self.upload.password_state = PasswordState::Known(place);
+                if self.upload.settings.enabled && self.upload.settings.is_complete() {
+                    self.send_upload_config();
+                }
             }
             Some(Err(error)) => {
                 tracing::warn!(%error, "the upload password cannot be read; no uploads");
+                self.upload.password_state = PasswordState::Known(None);
                 self.website.status.password_unreadable(error);
                 self.set_upload(None);
             }
             None => {
                 tracing::error!("the password load ended without an answer; no uploads");
+                self.upload.password_state = PasswordState::Known(None);
                 self.website.status.password_load_ended();
                 self.set_upload(None);
             }
@@ -179,17 +203,25 @@ impl OH3App {
     }
 
     /// Sends the website thread the configuration it uploads with from the saved settings and the password in memory;
-    /// none, and the upload status off, when the upload is off, incomplete or has no password. A configuration starts a
+    /// none, and the upload status off (or "no password saved"), when the upload is off, incomplete or has no password. A configuration starts a
     /// new run of upload failures, as the thread forgets its stop: its first failure reaches the banner again. Also
     /// after a save or after trusting a key (the tab, P4a).
     pub(crate) fn send_upload_config(&mut self) {
         let config = self.upload_config();
-        if config.is_none() {
-            self.website.status.upload_off();
+        if config.is_some() {
+            self.website.status.config_sent();
+        } else if self.no_password_is_stored() {
+            self.website.status.no_password();
         } else {
-            self.website.status.upload_failing = false;
+            self.website.status.upload_off();
         }
         self.set_upload(config);
+    }
+
+    /// Whether the saved upload is on and complete and the load found no password: nothing can go up, and the tab says so.
+    fn no_password_is_stored(&self) -> bool {
+        let settings = &self.upload.settings;
+        settings.enabled && settings.is_complete() && self.upload.password_state == PasswordState::Known(None)
     }
 
     /// The configuration of the saved settings and the password, if the upload can run.

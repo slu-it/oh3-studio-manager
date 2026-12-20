@@ -4,6 +4,8 @@ use std::fmt;
 
 use oh3_ui::settings::UploadSettings;
 
+use super::PasswordState;
+
 /// The settings' fields the form shows, to tell whether the saved ones changed under it.
 type Shown = (bool, String, u16, String, String);
 
@@ -18,6 +20,8 @@ pub(super) struct UploadForm {
     pub(super) folder: String,
     /// The fields the user edited or left: only these show their problem.
     pub(super) touched: Problems,
+    /// The tab asked the app to load the stored password: once per form.
+    pub(super) load_asked: bool,
     /// The saved settings the fields started from.
     from: Shown,
 }
@@ -73,6 +77,7 @@ impl UploadForm {
             password: String::new(),
             folder: settings.folder.clone(),
             touched: Problems::default(),
+            load_asked: false,
             from: shown(settings),
         }
     }
@@ -82,13 +87,14 @@ impl UploadForm {
         self.from == shown(settings)
     }
 
-    /// What is wrong with the fields; `password_stored` is whether the app has a password.
-    pub(super) fn problems(&self, password_stored: bool) -> Problems {
+    /// What is wrong with the fields. A missing password counts only once the app knows that none is stored: while it
+    /// is unknown or loads, the empty field is no problem.
+    pub(super) fn problems(&self, password: PasswordState) -> Problems {
         Problems {
             host: self.host.trim().is_empty(),
             port: self.port().is_none(),
             user: self.user.trim().is_empty(),
-            password: !password_stored && self.password.is_empty(),
+            password: password == PasswordState::Known(None) && self.password.is_empty(),
         }
     }
 

@@ -66,7 +66,7 @@ fn tab_sized(
                     tab: &mut fixture.tab,
                     upload: UploadView {
                         settings: &fixture.settings,
-                        password_place: None,
+                        password: PasswordState::Unknown,
                         save: &SaveState::Idle,
                         test: &TestState::Idle,
                         last_upload: None,

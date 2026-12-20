@@ -3,7 +3,7 @@
 
 use super::super::upload_wiring::{SavePassword, TestConnection};
 use super::super::*;
-use crate::pages::website::{TestState, TestedServer, UploadRequest};
+use crate::pages::website::{PasswordState, TestState, TestedServer, UploadRequest};
 use oh3_ui::website::{FakeWebsiteThread, UploadConfig, Website, WebsiteCommand};
 use oh3_upload::secret::{SecretError, Where};
 use oh3_upload::{HostKey, Password, Target, TestOutcome, UploadError};
@@ -149,7 +149,9 @@ pub(super) fn app(settings: UploadSettings, stored: Option<&str>) -> (OH3App, Fa
     let mut app = OH3App::with_website(store, website);
     app.upload.settings = settings;
     app.upload.password = stored.map(|text| Password::new(text.to_owned()));
-    app.upload.place = stored.map(|_| Where::Keychain);
+    if stored.is_some() {
+        app.upload.password_state = PasswordState::Known(Some(Where::Keychain));
+    }
     (app, thread)
 }
 

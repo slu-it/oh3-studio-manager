@@ -11,7 +11,8 @@ use rust_i18n::t;
 use super::upload_form::UploadForm;
 use super::upload_text::error_text;
 use super::{
-    SaveState, TestResult, TestState, UploadRequest, UploadView, WebsiteTabState, clicked, placed_action, when,
+    PasswordState, SaveState, TestResult, TestState, UploadRequest, UploadView, WebsiteTabState, clicked,
+    placed_action, when,
 };
 use crate::app::website_status::LastUpload;
 use crate::pages::placed_action_reserving;
@@ -24,7 +25,6 @@ pub(super) fn show(ui: &mut Ui, tab: &mut WebsiteTabState, view: UploadView<'_>)
         Some(form) if form.follows(view.settings) => form,
         slot => slot.insert(UploadForm::from_settings(view.settings)),
     };
-    let stored = view.password_place.is_some();
 
     ui.add_space(ui.spacing().item_spacing.y);
     ui.add(Label::new(RichText::new(t!("upload.heading")).strong()).wrap());
@@ -36,7 +36,7 @@ pub(super) fn show(ui: &mut Ui, tab: &mut WebsiteTabState, view: UploadView<'_>)
         .inner;
     keep_focus_in_view(&enabled);
     if form.enabled {
-        fields(ui, form, stored);
+        fields(ui, form, view.password);
     }
 
     let mut request = buttons(ui, form, view);
@@ -44,11 +44,16 @@ pub(super) fn show(ui: &mut Ui, tab: &mut WebsiteTabState, view: UploadView<'_>)
     if let Some(trust) = lines(ui, form, view) {
         request = Some(trust);
     }
+    // The user is looking at the form with the box ticked: only now may a keychain prompt come.
+    if request.is_none() && form.enabled && view.password == PasswordState::Unknown && !form.load_asked {
+        form.load_asked = true;
+        request = Some(UploadRequest::LoadPassword);
+    }
     request
 }
 
 /// The fields with their labels and, once edited, their problems.
-fn fields(ui: &mut Ui, form: &mut UploadForm, stored: bool) {
+fn fields(ui: &mut Ui, form: &mut UploadForm, state: PasswordState) {
     let hint = t!("upload.host_hint");
     let host = field(
         ui,
@@ -58,7 +63,7 @@ fn fields(ui: &mut Ui, form: &mut UploadForm, stored: bool) {
         Some(&hint),
     );
     touch(&host, &mut form.touched.host);
-    problem(ui, form.problems(stored).host && form.touched.host, "upload.error_host");
+    problem(ui, form.problems(state).host && form.touched.host, "upload.error_host");
 
     let port = field(
         ui,
@@ -71,7 +76,7 @@ fn fields(ui: &mut Ui, form: &mut UploadForm, stored: bool) {
         form.port.retain(|c| c.is_ascii_digit());
     }
     touch(&port, &mut form.touched.port);
-    problem(ui, form.problems(stored).port && form.touched.port, "upload.error_port");
+    problem(ui, form.problems(state).port && form.touched.port, "upload.error_port");
 
     let user = field(
         ui,
@@ -81,10 +86,15 @@ fn fields(ui: &mut Ui, form: &mut UploadForm, stored: bool) {
         None,
     );
     touch(&user, &mut form.touched.user);
-    problem(ui, form.problems(stored).user && form.touched.user, "upload.error_user");
+    problem(ui, form.problems(state).user && form.touched.user, "upload.error_user");
 
     let saved = t!("upload.password_saved");
-    let hint = stored.then_some(&*saved);
+    let loading = t!("upload.password_loading");
+    let hint = match state {
+        PasswordState::Known(Some(_)) => Some(&*saved),
+        PasswordState::Unknown | PasswordState::Loading => Some(&*loading),
+        PasswordState::Known(None) => None,
+    };
     let password = password_field(
         ui,
         Id::unique("website-upload-password"),
@@ -95,7 +105,7 @@ fn fields(ui: &mut Ui, form: &mut UploadForm, stored: bool) {
     touch(&password, &mut form.touched.password);
     problem(
         ui,
-        form.problems(stored).password && form.touched.password,
+        form.problems(state).password && form.touched.password,
         "upload.error_password",
     );
 
@@ -152,7 +162,7 @@ fn edit(ui: &mut Ui, id: Id, label: &str, edit: TextEdit<'_>, hint: Option<&str>
 
 /// "Speichern" and, while ticked, "Verbindung testen"; each returns its request when clicked.
 fn buttons(ui: &mut Ui, form: &mut UploadForm, view: UploadView<'_>) -> Option<UploadRequest> {
-    let invalid = form.problems(view.password_place.is_some()).any();
+    let invalid = form.problems(view.password).any();
     let saving = matches!(view.save, SaveState::Saving);
     let running = matches!(view.test, TestState::Running);
     let mut request = None;
@@ -230,7 +240,7 @@ fn lines(ui: &mut Ui, form: &UploadForm, view: UploadView<'_>) -> Option<UploadR
             t!("upload.not_done", detail = detail.as_str()).into_owned(),
         ),
     }
-    if view.password_place == Some(Where::File) {
+    if view.password == PasswordState::Known(Some(Where::File)) {
         line(ui, Some(warn), t!("upload.file_warning").into_owned());
     }
     if let TestState::Done(server, result) = view.test {
@@ -279,6 +289,7 @@ fn lines(ui: &mut Ui, form: &UploadForm, view: UploadView<'_>) -> Option<UploadR
             });
             request = request.or(trust);
         }
+        Some(LastUpload::NoPassword) => line(ui, Some(warn), t!("upload.no_password_saved").into_owned()),
         Some(LastUpload::PasswordUnreadable(failure)) => line(
             ui,
             Some(error),

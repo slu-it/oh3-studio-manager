@@ -4,6 +4,7 @@
 
 mod common;
 mod page;
+mod password;
 mod save;
 mod testing;
 mod trust;

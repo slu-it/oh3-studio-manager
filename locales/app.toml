@@ -150,6 +150,8 @@ host_hint = { de = "z. B. ssh.example.de", en = "e.g. ssh.example.com" }
 port = { de = "Port", en = "Port" }
 user = { de = "Benutzer", en = "User" }
 password = { de = "Passwort", en = "Password" }
+# The hint of the empty password field while the app does not know yet whether a password is stored.
+password_loading = { de = "wird geladen …", en = "loading …" }
 # The hint of the empty password field while a password is stored.
 password_saved = { de = "gespeichert", en = "saved" }
 folder = { de = "Ordner", en = "Folder" }
@@ -174,6 +176,7 @@ test_no_password = { de = "Kein Passwort.", en = "No password." }
 # %{when} is "So., 20.12.2026, 14:03".
 uploaded = { de = "Hochgeladen: %{when}", en = "Uploaded: %{when}" }
 upload_failed = { de = "Hochladen fehlgeschlagen: %{error}", en = "Upload failed: %{error}" }
+no_password_saved = { de = "Kein Passwort gespeichert, es wird nichts hochgeladen.", en = "No password saved, nothing is uploaded." }
 password_unreadable = { de = "Passwort nicht lesbar: %{detail}", en = "Password not readable: %{detail}" }
 password_load_ended = { de = "Das Passwort konnte nicht geladen werden.", en = "The password could not be loaded." }
 # The error texts: a sentence, then ": detail" where there is one (the code adds it).

@@ -3,7 +3,7 @@
 use super::super::website_status::LastUpload;
 use super::super::*;
 use super::common::*;
-use crate::pages::website::{TestResult, TestState};
+use crate::pages::website::{PasswordState, TestResult, TestState};
 use oh3_upload::Password;
 use oh3_upload::secret::Where;
 use rstest::rstest;
@@ -35,7 +35,7 @@ fn a_typed_password_is_stored_off_the_ui_thread_and_the_website_thread_gets_it_a
     assert_eq!(*calls.lock().unwrap(), [NEW]);
     assert_eq!(set_uploads(&thread), vec![Some(config(NEW, true))]);
     assert_eq!(shown(app.upload_view().save), "Saved");
-    assert_eq!(app.upload_view().password_place, Some(place));
+    assert_eq!(app.upload_view().password, PasswordState::Known(Some(place)));
     assert_eq!(memory(&app), Some(NEW));
     assert_eq!(app.upload_view().settings, &trusted_settings());
 }
@@ -83,7 +83,7 @@ fn a_failed_save_says_so_keeps_the_settings_and_the_old_password() {
     assert_eq!(shown(app.upload_view().save), format!("Failed({:?})", dismissed()));
     assert_eq!(app.upload.settings, trusted_settings());
     assert_eq!(memory(&app), Some(OLD));
-    assert_eq!(app.upload.place, Some(Where::Keychain));
+    assert_eq!(app.upload.password_state, PasswordState::Known(Some(Where::Keychain)));
     // The saved settings reach the thread, with the password that is stored.
     assert_eq!(set_uploads(&thread), vec![Some(config(OLD, true))]);
 }
@@ -238,7 +238,7 @@ fn a_save_without_a_password_in_memory_loads_it_and_sends_the_upload_with_the_an
     app.apply_password_load();
     assert_eq!(set_uploads(&thread), vec![Some(config(OLD, true))]);
     assert_eq!(memory(&app), Some(OLD));
-    assert_eq!(app.upload_view().password_place, Some(Where::Keychain));
+    assert_eq!(app.upload_view().password, PasswordState::Known(Some(Where::Keychain)));
     assert_eq!(calls.load(std::sync::atomic::Ordering::SeqCst), 1);
 }
 

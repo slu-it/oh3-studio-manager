@@ -2,7 +2,7 @@
 
 use super::super::*;
 use super::common::*;
-use crate::pages::website::UploadRequest;
+use crate::pages::website::{PasswordState, UploadRequest};
 use crate::test_support::test_harness;
 use oh3_core::{ConfigTab, Page};
 use oh3_upload::secret::Where;
@@ -42,7 +42,7 @@ fn no_debug_of_a_request_a_view_or_a_state_shows_the_password() {
 
 thread_local! {
     /// What the hook below saw in the page's context.
-    static SEEN: std::cell::RefCell<Vec<Option<Where>>> = const { std::cell::RefCell::new(Vec::new()) };
+    static SEEN: std::cell::RefCell<Vec<PasswordState>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
 #[test]
@@ -53,16 +53,16 @@ fn a_page_reads_the_upload_view_and_asks_through_its_context() {
         if !SEEN.with_borrow(Vec::is_empty) {
             return;
         }
-        SEEN.with_borrow_mut(|seen| seen.push(cx.upload.password_place));
+        SEEN.with_borrow_mut(|seen| seen.push(cx.upload.password));
         cx.upload_request = Some(test(UploadSettings::default(), None));
     });
     app.upload.password = None;
-    app.upload.place = Some(Where::File);
+    app.upload.password_state = PasswordState::Known(Some(Where::File));
 
     // The harness draws the first frame as it is built.
     let harness = test_harness(app);
 
-    assert_eq!(SEEN.take(), [Some(Where::File)]);
+    assert_eq!(SEEN.take(), [PasswordState::Known(Some(Where::File))]);
     // Nothing to test with: the answer is at once.
     assert_eq!(outcome(harness.state().upload_view().test), "Done(NoPassword)");
 }

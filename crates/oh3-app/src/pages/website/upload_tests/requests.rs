@@ -154,7 +154,7 @@ fn while_testing_the_test_is_disabled_and_says_so(#[case] locale: &str, #[case] 
 #[test]
 fn no_password_is_asked_for_while_a_save_with_the_typed_one_runs() {
     let mut harness = tab("de", on());
-    change(&mut harness, |fixture| fixture.place = None);
+    change(&mut harness, |fixture| fixture.password = PasswordState::Known(None));
     type_into(&mut harness, "Passwort", "hunter2-secret");
 
     // A mouse press moves the focus to the button first: the password field was left, so it counts as touched.

@@ -26,8 +26,10 @@ pub(crate) enum LastUpload {
     Done { at: ZonedDateTime },
     /// The last upload failed; an unknown or changed key keeps the keys for the prompt to trust one.
     Failed(UploadError),
-    /// No uploads: switched off, or no password stored.
+    /// No uploads: switched off, incomplete or no password to load yet.
     Off,
+    /// The upload is on and complete, but no password is stored: nothing goes up.
+    NoPassword,
     /// The stored password could not be read at start, so nothing goes up.
     PasswordUnreadable(SecretError),
     /// The password load ended without an answer (its thread panicked), so nothing goes up.
@@ -96,9 +98,32 @@ impl WebsiteStatus {
         }
     }
 
+    /// A configuration was sent: a status of "nothing goes up" (off, no password, password unreadable) no longer holds.
+    /// The last upload's result stays.
+    pub(crate) fn config_sent(&mut self) {
+        if matches!(
+            self.upload,
+            Some(
+                LastUpload::Off
+                    | LastUpload::NoPassword
+                    | LastUpload::PasswordUnreadable(_)
+                    | LastUpload::PasswordLoadEnded
+            )
+        ) {
+            self.upload = None;
+        }
+        self.upload_failing = false;
+    }
+
     /// The uploads are off (switched off, or no password stored): no upload status, and no run of failures.
     pub(crate) fn upload_off(&mut self) {
         self.upload = Some(LastUpload::Off);
+        self.upload_failing = false;
+    }
+
+    /// The upload is on and complete, and no password is stored: that is the upload status, and nothing goes up.
+    pub(crate) fn no_password(&mut self) {
+        self.upload = Some(LastUpload::NoPassword);
         self.upload_failing = false;
     }
 
