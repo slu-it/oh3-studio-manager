@@ -8,10 +8,10 @@ use std::sync::Arc;
 use std::sync::mpsc::{Receiver, TryRecvError};
 
 use egui::{Id, Key, Label, Response, RichText};
-use egui_phosphor::regular::{ARROW_COUNTER_CLOCKWISE, FLOPPY_DISK, FOLDER, FOLDER_OPEN};
+use egui_phosphor::regular::{ARROW_COUNTER_CLOCKWISE, CLOCK_COUNTER_CLOCKWISE, FLOPPY_DISK, FOLDER, FOLDER_OPEN};
 use jiff::Timestamp;
 use oh3_core::{BackupInterval, local};
-use oh3_storage::{BACKUP_DIR_NAME, BackupKind};
+use oh3_storage::{BACKUP_DIR_NAME, BackupKind, BackupName};
 use oh3_ui::format;
 use oh3_ui::settings::BackupSettings;
 use oh3_ui::widgets::{keys, segmented};
@@ -49,6 +49,8 @@ pub(crate) struct BackupTabState {
     runner: Runner,
     reveal: Option<Receiver<Revealed>>,
     notice: Option<Notice>,
+    /// The backup file the dialog returned, for the app to take and confirm.
+    restore_pick: Option<PathBuf>,
 }
 
 impl fmt::Debug for BackupTabState {
@@ -82,7 +84,20 @@ impl BackupTabState {
             runner,
             reveal: None,
             notice: None,
+            restore_pick: None,
         }
+    }
+
+    /// A tab on which the user has just picked `file` (app tests that look at what the app does with it).
+    #[cfg(test)]
+    pub(crate) fn with_restore_pick(mut self, file: PathBuf) -> Self {
+        self.restore_pick = Some(file);
+        self
+    }
+
+    /// The backup file the user picked since the last call, which the app asks to confirm.
+    pub(crate) fn take_restore_pick(&mut self) -> Option<PathBuf> {
+        self.restore_pick.take()
     }
 
     /// The folder backups go to when none is picked.
@@ -142,13 +157,26 @@ fn rows(ui: &mut egui::Ui, view: BackupView<'_>) -> BackupChanges {
     });
     new.interval = interval;
 
-    // P6 adds "Wiederherstellen …" below this button.
     ui.add_space(ui.spacing().item_spacing.y);
     let running = status.running.is_some();
     let (idle, busy) = (t!("backup.now").into_owned(), t!("backup.running").into_owned());
     let (text, other) = if running { (&busy, &idle) } else { (&idle, &busy) };
     let now = placed_action_reserving(ui, Id::unique("backup-now"), !running, FLOPPY_DISK, text, other);
     let now = clicked(ui, &now);
+
+    // A pick is one dialog at a time, and a backup or a restore under way holds the database.
+    let restore_free = !running && !tab.picker.is_pending() && !status.restoring;
+    let restore = placed_action(
+        ui,
+        Id::unique("backup-restore"),
+        restore_free,
+        CLOCK_COUNTER_CLOCKWISE,
+        &t!("backup.restore"),
+    );
+    if clicked(ui, &restore) {
+        tab.picker
+            .start_file_pick(ui.ctx(), settings.folder.clone(), tab.data_dir.clone());
+    }
 
     let (line, failed) = status_line(status.last.as_ref());
     ui.add_space(ui.spacing().item_spacing.y);
@@ -172,6 +200,9 @@ fn rows(ui: &mut egui::Ui, view: BackupView<'_>) -> BackupChanges {
 
 /// Takes in what the dialog and the reveal thread answered since the last frame.
 fn take_answers(tab: &mut BackupTabState, new: &mut BackupSettings) {
+    if let Some(file) = tab.picker.poll_file() {
+        tab.restore_pick = Some(file);
+    }
     match tab.picker.poll() {
         Some(Ok(folder)) => {
             tab.notice = None;
@@ -294,11 +325,29 @@ fn status_line(last: Option<&LastBackup>) -> (String, bool) {
                 false,
             )
         }
+        Some(LastBackup::Restored(name)) => (t!("backup.restored", name = name.as_str()).into_owned(), false),
         Some(LastBackup::Failed { detail, at, .. }) => (
             t!("backup.failed", when = when(*at), detail = detail.as_str()).into_owned(),
             true,
         ),
         None => (t!("backup.none").into_owned(), false),
+    }
+}
+
+/// The first line of the restore confirmation for `file`: "Sicherung vom `when` (`kind`)" when the name is one of the
+/// app's backups, else "Datei: `name`".
+pub(crate) fn restore_label(file: &Path) -> String {
+    let name = file
+        .file_name()
+        .map_or_else(String::new, |name| name.to_string_lossy().into_owned());
+    match BackupName::parse(&name) {
+        Some(parsed) => t!(
+            "backup.restore_what",
+            when = when(parsed.instant()),
+            kind = kind_word(parsed.kind())
+        )
+        .into_owned(),
+        None => t!("backup.restore_file", name = name).into_owned(),
     }
 }
 
@@ -323,6 +372,8 @@ fn kind_word(kind: BackupKind) -> String {
 mod focus_tests;
 #[cfg(test)]
 mod pick_tests;
+#[cfg(test)]
+mod restore_tests;
 #[cfg(test)]
 mod status_tests;
 #[cfg(test)]

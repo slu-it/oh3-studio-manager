@@ -151,7 +151,9 @@ old data is (`old_data`):
 The app shows the startup error screen with that path.
 
 A panic of the backup thread during a restore takes the `Store` it holds with it; the app has no store then. This is
-accepted: the app shows a screen that the restore was cut off.
+accepted: the app shows a screen that the restore was cut off. So can `finish_with_exit`'s 30 s timeout during a long
+restore: it can cut the thread off after the swap and before a put-back. Also accepted: a restore takes milliseconds at
+the studio's size, and the pre-restore backup holds the old data.
 
 The thread's side (`Backups::restore`, the drop order, the answers): ADR 0008, the amendment on backups.
 

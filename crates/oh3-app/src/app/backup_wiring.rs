@@ -60,10 +60,19 @@ impl OH3App {
             .iter()
             .any(|event| matches!(event, BackupEvent::Failed { kind: None, .. }));
         for event in events {
-            if let Some(failure) = self.backup_status.apply(event, at) {
-                tracing::warn!(?failure, "backup failed");
-                self.last_error = Some(failure);
+            match event {
+                BackupEvent::Restored(outcome) => self.restore_answered(outcome),
+                event => {
+                    if let Some(failure) = self.backup_status.apply(event, at) {
+                        tracing::warn!(?failure, "backup failed");
+                        self.last_error = Some(failure);
+                    }
+                }
             }
+        }
+        if gone {
+            // A thread that ended without answering still holds the store.
+            self.restore_cut_off();
         }
         if gone && let Some(failure) = self.backup_status.thread_gone(at, explained) {
             tracing::warn!(?failure, "backup thread gone");
@@ -110,7 +119,9 @@ impl OH3App {
         // The placeholder is never shown; the app is being dropped.
         drop(std::mem::replace(
             &mut self.state,
-            State::Failed(oh3_storage::StorageError::NoDataDir),
+            State::Failed(super::startup_error::StartupError::Storage(
+                oh3_storage::StorageError::NoDataDir,
+            )),
         ));
         let Some(backups) = self.backups.take() else {
             return;

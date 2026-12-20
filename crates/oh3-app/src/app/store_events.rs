@@ -136,7 +136,8 @@ impl OH3App {
     fn worker_gone(&self) -> bool {
         match &self.state {
             State::Ready(store) => store.worker_gone(),
-            State::Failed(_) => true,
+            // No store of the app's own answers: the backup thread holds it, or there is none.
+            State::Restoring | State::Failed(_) => true,
         }
     }
 

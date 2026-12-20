@@ -42,6 +42,10 @@ use crate::app::backup_status::LastBackup;
     Some(LastBackup::Failed { kind: Some(BackupKind::Manual), detail: "disk full".to_owned(), at: berlin(2026, 12, 18, 18, 5).timestamp() }),
     "Sicherung fehlgeschlagen (Fr., 18.12.2026, 18:05): disk full"
 )]
+#[case::restored(
+    Some(LastBackup::Restored("oh3-backup_x.sqlite3".to_owned())),
+    "Wiederhergestellt: oh3-backup_x.sqlite3"
+)]
 #[case::nothing(None, "Noch keine Sicherung in diesem Ordner.")]
 fn the_status_line_reads_the_last_thing_that_happened(#[case] last: Option<LastBackup>, #[case] text: &str) {
     let harness = tab_in("de", status_of(last));
@@ -62,6 +66,7 @@ fn the_status_line_reads_the_last_thing_that_happened(#[case] last: Option<LastB
     Some(LastBackup::Failed { kind: None, detail: "no folder".to_owned(), at: berlin(2026, 12, 18, 18, 5).timestamp() }),
     "Backup failed (Fri 18 Dec 2026, 18:05): no folder"
 )]
+#[case::restored(Some(LastBackup::Restored("x.sqlite3".to_owned())), "Restored: x.sqlite3")]
 #[case::nothing(None, "No backup in this folder yet.")]
 fn the_status_line_reads_in_english(#[case] last: Option<LastBackup>, #[case] text: &str) {
     let harness = tab_in("en", status_of(last));

@@ -7,6 +7,7 @@ use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable};
 use oh3_core::{Page, StudioColor};
+use oh3_storage::StorageError;
 use oh3_ui::store::{FailureKind, FakeWorker, StoreEvent};
 use oh3_ui::style::{MIN_TOUCH, SIDEBAR_WIDTH};
 use oh3_ui::test_support::{filled_circles, has, heading, id, name, press, studio, type_text};

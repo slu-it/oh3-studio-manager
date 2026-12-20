@@ -18,6 +18,9 @@ The studio's data lives only on the user's Mac. Losing it costs bookings and mon
 - Customers and bookings are never deleted, only archived (`archived_at`, ADR 0014): the app stops showing them, the rows
   stay in the database. For the user that is a delete, because the app cannot bring them back, so it asks first too.
   Single entries, entry types and studios with their entries are deleted for good.
+- A restore replaces all data, so it asks first too: the dialog names the backup and says that the current data is
+  backed up before ("vor Wiederherstellung"); Cancel is the default and has the focus, and the Enter that opened the
+  dialog does not act.
 - A customer with a booking from today on that is not cancelled, or an entry of their own, cannot be archived.
 
 ## Commands

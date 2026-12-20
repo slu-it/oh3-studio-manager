@@ -2,10 +2,11 @@
 
 use jiff::Timestamp;
 use oh3_core::{CalendarEntry, CustomerId, EntryType, Language, Navigation, Planning, Studio};
-use oh3_storage::{StorageError, Upcoming};
+use oh3_storage::Upcoming;
 
 use self::backup_status::BackupStatus;
 use self::backup_wiring::BackupParts;
+use self::startup_error::StartupError;
 use self::unpaid_list::UnpaidList;
 use crate::pages;
 use crate::pages::PageContext;
@@ -102,8 +103,10 @@ pub(crate) struct OH3App {
 enum State {
     /// The storage worker owns the open database.
     Ready(Store),
-    /// The database could not be opened; the window shows why.
-    Failed(StorageError),
+    /// The backup thread holds the store for a restore; the window shows a layer and nothing else.
+    Restoring,
+    /// There is no database to show: it could not be opened, or a restore ended without one.
+    Failed(StartupError),
 }
 
 impl OH3App {
@@ -127,9 +130,12 @@ impl OH3App {
                 let parts = BackupParts::started(data_dir, &backup_settings, notify.clone());
                 (State::Ready(Store::start(db, notify)), parts)
             }
-            Startup::Failed(err) => (State::Failed(err), BackupParts::without_database()),
+            Startup::Failed(err) => (
+                State::Failed(StartupError::Storage(err)),
+                BackupParts::without_database(),
+            ),
         };
-        Self::with_state(state, parts, settings, backup_settings, os_language)
+        Self::with_state(state, parts, settings, backup_settings, os_language, Timestamp::now)
     }
 
     /// A ready app on `store`, without opening a database: view tests pass [`Store::fake`].
@@ -141,6 +147,7 @@ impl OH3App {
             Settings::default(),
             BackupSettings::default(),
             Language::German,
+            Timestamp::now,
         )
     }
 
@@ -171,8 +178,8 @@ impl OH3App {
         settings: Settings,
         backup_settings: BackupSettings,
         os_language: Language,
+        clock: fn() -> Timestamp,
     ) -> Self {
-        let clock: fn() -> Timestamp = Timestamp::now;
         Self {
             state,
             studios: Vec::new(),
@@ -289,6 +296,11 @@ impl OH3App {
                 tracing::warn!(?command, "no database; command dropped");
                 false
             }
+            // The store is with the backup thread: nothing can be queued, and no banner would be seen for it.
+            State::Restoring => {
+                tracing::warn!(?command, "restoring; command dropped");
+                return false;
+            }
         };
         if !queued && tell {
             self.last_error = Some(store_events::gone());
@@ -389,7 +401,9 @@ impl OH3App {
                 self.apply_backup_request(backup_request);
                 self.apply_settings_change(ui.ctx(), before);
                 self.show_dialogs(ui.ctx());
+                self.apply_restore_requests(ui.ctx());
             }
+            State::Restoring => Self::show_restoring(ui),
             State::Failed(err) => {
                 egui::CentralPanel::default().show(ui, |ui| startup_error::show(ui, err));
             }
@@ -474,6 +488,7 @@ mod booking_changes;
 pub(crate) mod booking_entries;
 pub(crate) mod calendar_wiring;
 mod page_requests;
+mod restore_wiring;
 mod startup_error;
 mod store_events;
 pub(crate) mod unpaid_list;
@@ -490,6 +505,8 @@ mod customer_tests;
 mod entry_tests;
 #[cfg(test)]
 mod gone_worker_tests;
+#[cfg(test)]
+mod restore_tests;
 #[cfg(test)]
 mod studio_tests;
 

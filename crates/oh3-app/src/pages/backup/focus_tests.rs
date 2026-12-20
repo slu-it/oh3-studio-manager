@@ -28,12 +28,17 @@ fn picked() -> BackupSettings {
 #[derive(Debug, Clone, Copy)]
 enum Notice {
     Refusal,
+    /// The refusal as the tab shows it, without the pick that made it.
+    RefusalSet,
     NotFound,
 }
 
 #[rstest]
 #[case::now_and_refusal("Jetzt sichern", Notice::Refusal)]
 #[case::now_and_not_found("Jetzt sichern", Notice::NotFound)]
+// While a pick is open "Wiederherstellen …" is disabled (and a disabled button has no focus), so its refusal is set at once.
+#[case::restore_and_refusal("Wiederherstellen …", Notice::RefusalSet)]
+#[case::restore_and_not_found("Wiederherstellen …", Notice::NotFound)]
 #[case::segment_and_refusal("2 Std.", Notice::Refusal)]
 #[case::segment_and_not_found("2 Std.", Notice::NotFound)]
 fn the_focus_stays_on_a_control_below_when_a_line_appears_above_it(#[case] control: &str, #[case] notice: Notice) {
@@ -51,6 +56,10 @@ fn the_focus_stays_on_a_control_below_when_a_line_appears_above_it(#[case] contr
     let line = match notice {
         Notice::Refusal => {
             harness.state_mut().tab.picker.start_folder_pick(&ctx, None, data);
+            "Diesen Ordner nutzt die App selbst; bitte einen anderen wählen.".to_owned()
+        }
+        Notice::RefusalSet => {
+            harness.state_mut().tab.notice = Some(super::Notice::Refused(crate::pickers::Refusal::Staging));
             "Diesen Ordner nutzt die App selbst; bitte einen anderen wählen.".to_owned()
         }
         Notice::NotFound => {

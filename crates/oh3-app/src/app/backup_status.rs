@@ -19,6 +19,8 @@ pub(crate) enum LastBackup {
     Written(BackupName),
     /// An interval backup was due at this time, but nothing had changed.
     Unchanged(Timestamp),
+    /// The data was replaced by the backup file of this name.
+    Restored(String),
     /// A backup failed at `at`; `kind` is `None` when the database could not be opened at start.
     Failed {
         kind: Option<BackupKind>,
@@ -36,6 +38,8 @@ pub(crate) struct BackupStatus {
     pub(crate) last: Option<LastBackup>,
     /// Whether the backups are in a run of failures: the last one failed.
     pub(crate) failing: bool,
+    /// Whether the backup thread holds the store for a restore: no backup or second restore can be started meanwhile.
+    pub(crate) restoring: bool,
     /// Whether the gone thread was reported already.
     pub(super) gone: bool,
 }
@@ -68,10 +72,15 @@ impl BackupStatus {
                 self.last = Some(LastBackup::Failed { kind, detail, at });
                 return banner;
             }
-            // P6b: the app sends no restore yet, so no answer comes; P6b takes the store from it.
+            // The answer carries the store: the app takes it (`OH3App::restore_answered`) before the status sees it.
             BackupEvent::Restored(_) => {}
         }
         None
+    }
+
+    /// A restore of the backup file `restored` is done.
+    pub(crate) fn restored(&mut self, restored: String) {
+        self.last = Some(LastBackup::Restored(restored));
     }
 
     /// Records that the backup thread has ended, once; returns the failure for the banner the first time. `explained`

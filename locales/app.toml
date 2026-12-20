@@ -11,6 +11,12 @@ too_new = { de = "Die Datenbank %{path} stammt von einer neueren Version von OH3
 generic = { de = "Beim Öffnen der Datenbank ist ein Fehler aufgetreten. Die Daten wurden nicht verändert. Technische Details:", en = "An error occurred while opening the database. No data was changed. Technical details:" }
 pre_update = { de = "Vor dem Aktualisieren der Daten konnte keine Sicherung geschrieben werden. Die Daten wurden nicht verändert.", en = "No backup could be written before updating the data. The data was not changed." }
 
+# What replaces the window when a restore ended without a database to show.
+[startup.restore]
+title = { de = "Wiederherstellen fehlgeschlagen", en = "Restore failed" }
+lost = { de = "Die Wiederherstellung ist fehlgeschlagen, und die bisherigen Daten konnten nicht wieder geöffnet werden. Sie liegen hier: %{path}. Bitte die App neu starten.", en = "The restore failed, and the previous data could not be opened again. It is here: %{path}. Please restart the app." }
+cut_off = { de = "Die Wiederherstellung wurde abgebrochen; bitte die App neu starten.", en = "The restore was cut off; please restart the app." }
+
 [nav]
 overview = { de = "Übersicht", en = "Overview" }
 bookings = { de = "Buchungen", en = "Bookings" }
@@ -107,6 +113,8 @@ restore_file = { de = "Datei: %{name}", en = "File: %{name}" }
 restore_text = { de = "Alle jetzigen Daten werden durch diese Sicherung ersetzt. Vorher sichert die App die jetzigen Daten (vor Wiederherstellung).", en = "All current data is replaced by this backup. Before that, the app backs up the current data (before restore)." }
 restore_confirm = { de = "Wiederherstellen", en = "Restore" }
 restoring = { de = "Daten werden wiederhergestellt …", en = "Restoring data …" }
+# Follows the failure's technical text in the banner when the previous data was put back.
+restore_put_back = { de = "Die bisherigen Daten wurden wiederhergestellt.", en = "The previous data was put back." }
 restored = { de = "Wiederhergestellt: %{name}", en = "Restored: %{name}" }
 explanation = { de = "Die App sichert die Daten in diesen Ordner: im gewählten Abstand, wenn sich etwas geändert hat, beim Beenden und vor jedem Update der Daten. Sie behält die letzten 12 automatischen Sicherungen und die letzte vom Beenden; manuelle Sicherungen bleiben alle.", en = "The app backs up the data into this folder: at the chosen interval when something changed, on exit, and before every update of the data. It keeps the last 12 automatic backups and the last one from exit; manual backups are all kept." }
 

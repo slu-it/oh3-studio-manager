@@ -2,8 +2,7 @@
 
 The studio's database is copied to a backup folder while the app runs, when it closes and before an update. Decision
 and reasons: ADR 0024; the thread beside the storage worker: ADR 0008. The Backup tab (folder, interval, "Back up now",
-status) is described below; of the restore, the backup thread's side is built (below), its button and dialogs are not
-yet.
+status) is described below, and so is the restore: its button, the confirmation, the layer and each way it ends.
 
 ## Behaviour
 - **When.**
@@ -69,14 +68,52 @@ small window; everything that takes the focus keeps it in view. Top to bottom (G
 - **Show in Finder.** `reveal.rs`: `open <folder>` / `xdg-open <folder>` as an argument list on a thread `oh3-reveal`,
   killed after 10 s; a non-zero exit or a spawn error is only logged. The default folder is made first when missing, a
   missing picked folder is not made: the tab says "Ordner nicht gefunden".
-- **Ids.** The buttons have fixed ids (`backup-choose`, `backup-default`, `backup-reveal`, `backup-now`), so the focus
-  stays on one while the lines around it change length.
+- **Ids.** The buttons have fixed ids (`backup-choose`, `backup-default`, `backup-reveal`, `backup-now`,
+  `backup-restore`), so the focus stays on one while the lines around it change length.
 - **Wiring.** The tab reports `BackupChanges { settings, now }` through `PageContext::set_backup_settings` and
   `backup_now`; `BackupTabState` (the dialog, the reveal answer, the last refusal, the data folder) is one field of
   `OH3App`.
 
+## Restore (the app's side)
+- **Button.** "Wiederherstellen …" / "Restore …" (`CLOCK_COUNTER_CLOCKWISE`, id `backup-restore`) below "Jetzt
+  sichern". Disabled while a backup runs, a dialog is open or a restore runs (`BackupStatus::restoring`). It opens the
+  native dialog through `PickerState::start_file_pick` (`PickRequest::File`: the current backup folder, else the
+  default one; filter "SQLite", `sqlite3`; rfd's `pick_file`). A file pick has its own channel and `poll_file()`; it is
+  not checked as a folder is: storage checks the file during the restore. A cancel changes nothing. The picked file
+  waits in `BackupTabState` (`take_restore_pick()`) while a sheet or dialog is open, and the app opens the
+  confirmation with it once they are closed.
+- **Confirmation** (`oh3-sheets/src/restore_confirm.rs`, opened with `Dialogs::open_restore(path, label)`, answered by
+  `Dialogs::take_restore_confirmed()`): title "Daten wiederherstellen?" / "Restore data?"; first line "Sicherung vom
+  <when> (<kind>)" for a file whose name parses (`BackupName::parse`, as on the status line), else "Datei: <name>" /
+  "File: <name>"; then "Alle jetzigen Daten werden durch diese Sicherung ersetzt. Vorher sichert die App die jetzigen
+  Daten (vor Wiederherstellung)." / "All current data is replaced by this backup. Before that, the app backs up the
+  current data (before restore)."; buttons "Abbrechen"/"Cancel" (emphasised, has the focus) and
+  "Wiederherstellen"/"Restore" (destructive colour). Escape, Cancel and Enter on Cancel close it. The first frame
+  drops the Enter that may have opened it and later frames the repeats of a held one; Escape counts once.
+- **Restoring.** On "Wiederherstellen" the app drains the store's last events, takes the `Store` out of `State::Ready`,
+  and hands it over with `Backups::restore`. `State::Restoring`: the window shows only the layer "Daten werden
+  wiederhergestellt …" / "Restoring data …" (no buttons, nothing below drawn), `send` drops commands, backup events are
+  drained as usual, and the window looks again every second to notice a thread that ended. Without a thread, or when
+  `restore` gives the store back (the thread is gone), the app stays `Ready` and the banner says "Wiederherstellen
+  fehlgeschlagen"; the status line then shows the backup thread as ended.
+- **Done.** `State::Ready(new store)` and the app starts again as if fresh (`start_again()`: `with_state`'s defaults
+  for the lists, `Directory`, entries, watch, dialogs, page states and calendars; `last_error` is empty; the Overview
+  opens). Kept: the display and backup settings (the calendars' mode and zoom as they are at that moment), the backup thread's handle, status and tab, the clock and the OS
+  language. The status line reads "Wiederhergestellt: <file name>" / "Restored: <file name>"
+  (`LastBackup::Restored`).
+- **Refused, Failed.** `Ready(store)`, the page stays; the banner (`FailureKind::Restore`, title "Wiederherstellen
+  fehlgeschlagen" / "Restore failed") shows the detail, followed by "Die bisherigen Daten wurden wiederhergestellt." /
+  "The previous data was put back." when `put_back`. The lists are not cleared: the new store sends them at start; the
+  watch is sent again so the calendars get their entries.
+- **Lost.** `State::Failed(StartupError::RestoreLost)`: "Die Wiederherstellung ist fehlgeschlagen, und die bisherigen
+  Daten konnten nicht wieder geöffnet werden. Sie liegen hier: <path>. Bitte die App neu starten." with the technical
+  detail below in monospace. **Cut off.** The thread ended without an answer: `StartupError::RestoreCutOff`, "Die
+  Wiederherstellung wurde abgebrochen; bitte die App neu starten."
+- **Exit while restoring.** `Drop` has no store to drop and calls `finish_with_exit` as usual; the thread runs the exit
+  after the restore.
+
 ## Restore (the thread's side)
-`Backups::restore(picked, store)` hands the app's `Store` to the backup thread; nothing in the app calls it yet. The
+`Backups::restore(picked, store)` hands the app's `Store` to the backup thread. The
 thread runs the steps of ADR 0024 in `backup/restore.rs` and answers with one `BackupEvent::Restored(RestoreOutcome)`
 (ADR 0008, the amendment on backups):
 - **Refused** (nothing changed): the picked file is no database of this app, is damaged or in use (`stage_restore`;
@@ -102,6 +139,10 @@ thread runs the steps of ADR 0024 in `backup/restore.rs` and answers with one `B
 - `crates/oh3-app/src/app/backup_status.rs`: `BackupStatus`, `LastBackup`, `banner_for()`;
   `app/backup_wiring.rs`: draining events, the setters, `finish_backups()`, called from `Drop`;
   `startup.rs`: the open with the pre-update backup; `main.rs`: the creator.
-- `FailureKind::Backup` in `crates/oh3-ui/src/store.rs`, its title in `widgets/banner.rs`.
+- `FailureKind::Backup` and `FailureKind::Restore` in `crates/oh3-ui/src/store.rs`, their titles in
+  `widgets/banner.rs`.
 - The tab: `crates/oh3-app/src/pages/backup.rs` (+ `backup/`), `pickers.rs`, `reveal.rs`.
+- The restore: `app/restore_wiring.rs` (the handover, the answers, `start_again()`, the layer), its tests in
+  `app/restore_tests.rs`; `app/startup_error.rs` (`StartupError`); the confirmation in
+  `crates/oh3-sheets/src/restore_confirm.rs`.
 - Tests: `app/backup_tests.rs`, `startup.rs`, `tests/window_backup.rs` (the creator and the exit, in a real window).
