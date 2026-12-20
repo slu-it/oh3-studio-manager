@@ -85,11 +85,12 @@ Examples (break 30 minutes; N people working):
 Written by hand (no serde): it holds only generated values, no user text.
 
 ```json
-{"version":1,"generated":"2026-12-20T14:03:00+01:00","from":"2026-12-20","until":"2027-12-20",
- "hours":[7,23],"busy":{"2026-12-21":[["09:30","12:30"],["14:00","24:00"]]}}
+{"version":1,"from":"2026-12-20","until":"2027-12-20","hours":[7,23],
+ "busy":{"2026-12-21":[["09:30","12:30"],["14:00","24:00"]]}}
 ```
 
-Days with nothing busy are left out. `hours` is the window the views show, 07:00 to 23:00, a constant of the generator.
+Days with nothing busy are left out. No generation time: it would change the file on every run, and only a changed
+file is written (and later uploaded); `from` changes once a day. `hours` is the window the views show, 07:00 to 23:00, a constant of the generator.
 
 ### The page
 
