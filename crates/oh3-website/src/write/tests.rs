@@ -9,16 +9,16 @@ use tempfile::TempDir;
 use uuid::Uuid;
 
 use super::*;
-use crate::{FOLDER_NAME, file_stem, render_html, render_json};
+use crate::{FOLDER_NAME, file_stem, own_pieces, render_html, render_json};
 
-const FIRST: Date = date(2026, 12, 20);
-const LAST: Date = date(2027, 12, 20);
+pub(super) const FIRST: Date = date(2026, 12, 20);
+pub(super) const LAST: Date = date(2027, 12, 20);
 
-fn studio(n: u128) -> StudioId {
+pub(super) fn studio(n: u128) -> StudioId {
     StudioId(Uuid::from_u128(n))
 }
 
-fn calendar(n: u128, busy: &[(u16, u16)]) -> StudioCalendar {
+pub(super) fn calendar(n: u128, busy: &[(u16, u16)]) -> StudioCalendar {
     let parts = busy.iter().map(|&(from, until)| DayBusy { from, until }).collect();
     let days = if busy.is_empty() {
         BTreeMap::new()
@@ -27,19 +27,20 @@ fn calendar(n: u128, busy: &[(u16, u16)]) -> StudioCalendar {
     };
     StudioCalendar {
         studio: studio(n),
+        name: format!("Studio {n}"),
         days,
     }
 }
 
-fn path(folder: &Path, n: u128, extension: &str) -> PathBuf {
+pub(super) fn path(folder: &Path, n: u128, extension: &str) -> PathBuf {
     folder.join(format!("{}.{extension}", file_stem(studio(n))))
 }
 
-fn mtime(path: &Path) -> SystemTime {
+pub(super) fn mtime(path: &Path) -> SystemTime {
     fs::metadata(path).unwrap().modified().unwrap()
 }
 
-fn names(folder: &Path) -> Vec<String> {
+pub(super) fn names(folder: &Path) -> Vec<String> {
     let mut names: Vec<String> = fs::read_dir(folder)
         .unwrap()
         .map(|entry| entry.unwrap().file_name().into_string().unwrap())
@@ -49,27 +50,35 @@ fn names(folder: &Path) -> Vec<String> {
 }
 
 /// A folder `website` in a temp dir, whose parent exists.
-fn folder() -> (TempDir, PathBuf) {
+pub(super) fn folder() -> (TempDir, PathBuf) {
     let dir = tempfile::tempdir().unwrap();
     let folder = dir.path().join(FOLDER_NAME);
     (dir, folder)
 }
 
 #[test]
-fn the_first_run_writes_two_files_per_studio_and_creates_the_folder() {
+fn the_first_run_writes_two_files_per_studio_and_the_combined_two_and_creates_the_folder() {
     let (_dir, folder) = folder();
     let written = write_calendars(&folder, FIRST, LAST, &[calendar(1, &[(60, 120)]), calendar(2, &[])]).unwrap();
     assert_eq!(
         written,
         Written {
             studios: 2,
-            changed: 4,
+            changed: 6,
             removed: 0
         }
     );
-    assert_eq!(names(&folder).len(), 4);
+    assert_eq!(names(&folder).len(), 6);
     let json = fs::read_to_string(path(&folder, 1, "json")).unwrap();
-    assert_eq!(json, render_json(FIRST, LAST, &calendar(1, &[(60, 120)]).days));
+    assert_eq!(
+        json,
+        render_json(
+            FIRST,
+            LAST,
+            &["Studio 1".to_string()],
+            &own_pieces(&calendar(1, &[(60, 120)]).days)
+        )
+    );
     let html = fs::read_to_string(path(&folder, 2, "html")).unwrap();
     assert_eq!(html, render_html(&format!("{}.json", file_stem(studio(2)))));
 }
@@ -103,7 +112,7 @@ fn a_second_run_with_the_same_input_changes_nothing() {
 }
 
 #[test]
-fn a_changed_day_rewrites_only_that_studios_json() {
+fn a_changed_day_rewrites_only_that_studios_json_and_the_combined_json() {
     let (_dir, folder) = folder();
     write_calendars(
         &folder,
@@ -123,13 +132,13 @@ fn a_changed_day_rewrites_only_that_studios_json() {
         written,
         Written {
             studios: 2,
-            changed: 1,
+            changed: 2,
             removed: 0
         }
     );
     let json = fs::read_to_string(path(&folder, 1, "json")).unwrap();
-    assert!(json.contains(r#"["01:00","03:00"]"#), "{json}");
-    assert_eq!(names(&folder).len(), 4, "no temp file is left");
+    assert!(json.contains(r#"["01:00","03:00",[0]]"#), "{json}");
+    assert_eq!(names(&folder).len(), 6, "no temp file is left");
 }
 
 #[test]
@@ -138,7 +147,7 @@ fn a_new_range_rewrites_the_json() {
     let calendars = [calendar(1, &[])];
     write_calendars(&folder, FIRST, LAST, &calendars).unwrap();
     let written = write_calendars(&folder, date(2026, 12, 21), date(2027, 12, 21), &calendars).unwrap();
-    assert_eq!(written.changed, 1);
+    assert_eq!(written.changed, 2, "the studio's JSON and the combined one");
     assert!(
         fs::read_to_string(path(&folder, 1, "json"))
             .unwrap()
@@ -155,7 +164,7 @@ fn a_dropped_studios_two_files_are_removed() {
         written,
         Written {
             studios: 1,
-            changed: 0,
+            changed: 1,
             removed: 2
         }
     );
@@ -163,7 +172,9 @@ fn a_dropped_studios_two_files_are_removed() {
         names(&folder),
         [
             format!("{}.html", file_stem(studio(1))),
-            format!("{}.json", file_stem(studio(1)))
+            format!("{}.json", file_stem(studio(1))),
+            "studios.html".to_string(),
+            "studios.json".to_string(),
         ]
     );
 }
@@ -231,11 +242,11 @@ fn a_temp_file_of_ours_left_over_is_removed() {
         written,
         Written {
             studios: 1,
-            changed: 2,
+            changed: 4,
             removed: 2
         }
     );
-    assert_eq!(names(&folder).len(), 2);
+    assert_eq!(names(&folder).len(), 4);
 }
 
 #[test]

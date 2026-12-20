@@ -3,14 +3,15 @@ import assert from "node:assert/strict";
 import { C, plain } from "./load.mjs";
 
 const data = {
-  version: 1,
+  version: 2,
+  studios: ["Studio 1", "Studio 2"],
   from: "2026-12-20",
   until: "2027-12-20",
   hours: [7, 23],
   busy: {
-    "2026-12-21": [["06:00", "08:00"], ["09:30", "12:30"], ["22:00", "24:00"]],
-    "2026-12-22": [["05:00", "06:30"], ["23:00", "24:00"]],
-    "2026-12-24": [["06:00", "08:00"], ["22:00", "24:00"]],
+    "2026-12-21": [["06:00", "08:00", [0]], ["09:30", "12:30", [0]], ["22:00", "24:00", [0]]],
+    "2026-12-22": [["05:00", "06:30", [0]], ["23:00", "24:00", [0]]],
+    "2026-12-24": [["06:00", "08:00", [0]], ["22:00", "24:00", [0]]],
   },
 };
 const noon = { date: "2026-12-21", minutes: 12 * 60 };
@@ -26,7 +27,7 @@ test("dayModel: today is shaded up to now and shows only the busy time after now
   assert.equal(model.state, "open");
   assert.equal(model.pastUntil, 12 * 60);
   // 06:00-08:00 is before the hours and before now, 09:30-12:30 is clipped to now, 22:00-24:00 to the hours.
-  assert.deepEqual(model.blocks, [{ from: 12 * 60, until: 12 * 60 + 30 }, { from: 22 * 60, until: 23 * 60 }]);
+  assert.deepEqual(model.blocks, [{ from: 12 * 60, until: 12 * 60 + 30, studios: [0] }, { from: 22 * 60, until: 23 * 60, studios: [0] }]);
 });
 
 test("dayModel: today before the hours has no shading, after them it is all shaded", () => {
@@ -40,7 +41,7 @@ test("dayModel: a later day clips its blocks to the hours and has no shading", (
   const model = plain(C.dayModel("2026-12-24", data, noon));
   assert.equal(model.state, "open");
   assert.equal(model.pastUntil, 7 * 60);
-  assert.deepEqual(model.blocks, [{ from: 7 * 60, until: 8 * 60 }, { from: 22 * 60, until: 23 * 60 }]);
+  assert.deepEqual(model.blocks, [{ from: 7 * 60, until: 8 * 60, studios: [0] }, { from: 22 * 60, until: 23 * 60, studios: [0] }]);
   // Before the hours or after them, a block is gone.
   assert.deepEqual(plain(C.dayModel("2026-12-22", data, noon).blocks), []);
 });
@@ -52,8 +53,8 @@ test("dayModel: a free day is open without blocks", () => {
 });
 
 test("dayModel: a block a minute in the window stays, one touching its edge goes", () => {
-  const edge = { ...data, busy: { "2026-12-22": [["06:00", "07:00"], ["22:59", "24:00"], ["23:00", "24:00"]] } };
-  assert.deepEqual(plain(C.dayModel("2026-12-22", edge, noon).blocks), [{ from: 22 * 60 + 59, until: 23 * 60 }]);
+  const edge = { ...data, busy: { "2026-12-22": [["06:00", "07:00", [0]], ["22:59", "24:00", [0]], ["23:00", "24:00", [0]]] } };
+  assert.deepEqual(plain(C.dayModel("2026-12-22", edge, noon).blocks), [{ from: 22 * 60 + 59, until: 23 * 60, studios: [0] }]);
 });
 
 test("dayModel: days outside from..until are without data", () => {
@@ -63,20 +64,42 @@ test("dayModel: days outside from..until are without data", () => {
 });
 
 test("dayModel: an unparsable part is skipped", () => {
-  const odd = { ...data, busy: { "2026-12-22": [["x", "y"], ["10:00", "11:00"]] } };
-  assert.deepEqual(plain(C.dayModel("2026-12-22", odd, noon).blocks), [{ from: 600, until: 660 }]);
+  const odd = { ...data, busy: { "2026-12-22": [["x", "y", [0]], ["10:00", "11:00", [0]]] } };
+  assert.deepEqual(plain(C.dayModel("2026-12-22", odd, noon).blocks), [{ from: 600, until: 660, studios: [0] }]);
+});
+
+test("dayModel: a part carries the indices of its studios in the file's order", () => {
+  const both = { ...data, busy: { "2026-12-22": [["10:00", "11:00", [0]], ["11:00", "12:00", [0, 1]], ["12:00", "13:00", [1]]] } };
+  const blocks = plain(C.dayModel("2026-12-22", both, noon).blocks);
+  assert.deepEqual(blocks.map((block) => block.studios), [[0], [0, 1], [1]]);
+});
+
+test("dayModel: indices outside the studios list, repeated or not whole numbers are dropped, and a part left without any is skipped", () => {
+  const odd = {
+    ...data,
+    busy: {
+      "2026-12-22": [
+        ["10:00", "11:00", [1, 2, -1]],
+        ["11:00", "12:00", [0, 0, 1]],
+        ["12:00", "13:00", [2]],
+        ["13:00", "14:00", [0.5, "0"]],
+        ["14:00", "15:00"],
+        ["15:00", "16:00", "0"],
+        ["16:00", "17:00", []],
+      ],
+    },
+  };
+  const blocks = plain(C.dayModel("2026-12-22", odd, noon).blocks);
+  assert.deepEqual(blocks, [
+    { from: 600, until: 660, studios: [1] },
+    { from: 660, until: 720, studios: [0, 1] },
+  ]);
 });
 
 test("blockGeometry: top and height in percent of the hours window", () => {
   const geometry = plain(C.blockGeometry({ from: 7 * 60, until: 15 * 60 }, [7, 23]));
   assert.deepEqual(geometry, { top: 0, height: 50 });
   assert.deepEqual(plain(C.blockGeometry({ from: 19 * 60, until: 23 * 60 }, [7, 23])), { top: 75, height: 25 });
-});
-
-test("blockLabel: the accessible name in both languages", () => {
-  assert.equal(C.blockLabel("de", { from: 570, until: 750 }), "Belegt 09:30–12:30");
-  assert.equal(C.blockLabel("en", { from: 570, until: 750 }), "Booked 09:30–12:30");
-  assert.equal(C.blockLabel("en", { from: 1320, until: 1380 }), "Booked 22:00–23:00");
 });
 
 test("labels: day and week in both languages", () => {

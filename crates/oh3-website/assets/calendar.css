@@ -133,11 +133,19 @@ button[aria-pressed="true"] {
   left: 2px;
   right: 2px;
   overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   padding: 0.15rem 0.4rem;
   background: var(--busy);
   color: var(--busy-text);
   border-radius: var(--radius);
   font-size: 0.85em;
+}
+
+/* A block too short for one line shows no text; its title and accessible name stay. */
+.block.short {
+  padding: 0;
+  font-size: 0;
 }
 
 .axis .body {

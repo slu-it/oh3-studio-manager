@@ -158,11 +158,11 @@ fn watched_entries(db: &Database, watch: Watch) -> Result<Vec<CalendarEntry>, St
     Ok(entries)
 }
 
-/// What the public calendars' rule needs for `today` (ADR 0026): the days, the studios' ids in order, the types, the
+/// What the public calendars' rule needs for `today` (ADR 0026): the days, the studios in order, the types, the
 /// entries meeting the widened range and the status of the bookings they are part of, and the planning.
 fn public_calendar(db: &Database, today: Date) -> Result<PublicCalendarData, StorageError> {
     let (first, last) = oh3_core::public_days(today);
-    let studios = db.studios()?.into_iter().map(|studio| studio.id).collect();
+    let studios = db.studios()?;
     let types = db.entry_types()?;
     let entries = db.entries_in(&oh3_core::availability_read_range(first, last))?;
     // Only the bookings the entries are part of are kept. `bookings` reads every live booking just for the statuses:

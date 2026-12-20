@@ -1,5 +1,5 @@
-//! The public availability calendars (ADR 0026): per studio a JSON file with the busy days and an HTML page that
-//! shows it, written into a folder of our own. No thread, no clock, no network: the caller runs it.
+//! The public availability calendars (ADR 0026): per studio and combined a JSON file with the busy days and an HTML
+//! page that shows it, written into a folder of our own. No thread, no clock, no network: the caller runs it.
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -7,9 +7,11 @@ use std::path::PathBuf;
 use jiff::civil::Date;
 use oh3_core::{DayBusy, StudioId};
 
+mod combined;
 mod render;
 mod write;
 
+pub(crate) use combined::{Piece, combined, own_pieces};
 pub(crate) use render::{render_html, render_json};
 pub use write::write_calendars;
 
@@ -23,6 +25,8 @@ pub(crate) const HOURS: (u8, u8) = (7, 23);
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StudioCalendar {
     pub studio: StudioId,
+    /// The studio's name as the user wrote it: user text, written escaped into the JSON.
+    pub name: String,
     pub days: BTreeMap<Date, Vec<DayBusy>>,
 }
 
@@ -44,6 +48,9 @@ pub enum WebsiteError {
     #[error("{} is not a regular file", .0.display())]
     NotAFile(PathBuf),
 }
+
+/// The file stem of the combined calendar of all studios: `studios.html` and `studios.json`.
+pub(crate) const COMBINED_STEM: &str = "studios";
 
 /// `studio-<uuid>` (lowercase, hyphenated): the file stem of a studio's two files.
 pub fn file_stem(studio: StudioId) -> String {

@@ -173,8 +173,8 @@ pub struct PublicCalendarData {
     /// The first day shown, and the last (`oh3_core::public_days`), both inclusive.
     pub first: Date,
     pub last: Date,
-    /// The studios' ids in the user's order.
-    pub studios: Vec<StudioId>,
+    /// The studios in the user's order, with their names (the public calendars show them).
+    pub studios: Vec<Studio>,
     /// All entry types.
     pub types: Vec<EntryType>,
     /// The entries meeting `oh3_core::availability_read_range(first, last)`; those of archived and cancelled bookings

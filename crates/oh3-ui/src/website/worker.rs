@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 use std::time::Duration;
 
+use oh3_core::StudioId;
 use oh3_website::StudioCalendar;
 
 use super::schedule::Schedule;
@@ -56,18 +57,22 @@ pub(super) fn run(
 /// Every studio's calendar from the store's data, in the studios' order: the rule ([`oh3_core::availability()`]) split
 /// into Berlin days ([`oh3_core::busy_days()`]).
 pub(super) fn calendars(data: &PublicCalendarData) -> Vec<StudioCalendar> {
+    let ids: Vec<StudioId> = data.studios.iter().map(|studio| studio.id).collect();
     oh3_core::availability(
         &data.entries,
         &data.statuses,
         &data.types,
-        &data.studios,
+        &ids,
         data.planning,
         data.first,
         data.last,
     )
     .into_iter()
-    .map(|(studio, spans)| StudioCalendar {
+    // The rule answers one row per studio in the order it was given: the names follow the same order.
+    .zip(&data.studios)
+    .map(|((studio, spans), named)| StudioCalendar {
         studio,
+        name: named.name.as_str().to_owned(),
         days: oh3_core::busy_days(&spans, data.first, data.last),
     })
     .collect()

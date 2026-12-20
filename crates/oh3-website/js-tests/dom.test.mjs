@@ -55,12 +55,13 @@ function page(json, { language = "en-US", width = 1000, fetch, autostart = false
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 const { C } = await import("./load.mjs");
 const tomorrow = () => C.addDays(C.berlinNow(new Date()).date, 1);
-const data = () => ({
-  version: 1,
+const data = (studios = ["Studio 1", "Studio 2"], parts = [["09:30", "12:30", [0]]]) => ({
+  version: 2,
   from: "2020-01-01",
   until: "2099-01-01",
   hours: [7, 23],
-  busy: { [tomorrow()]: [["09:30", "12:30"]] },
+  studios,
+  busy: { [tomorrow()]: parts },
 });
 const buttons = (root) => root.all().filter((node) => node.tag === "button");
 const pressed = (root) => buttons(root).filter((b) => b.getAttribute("aria-pressed") === "true").map((b) => b.textContent());
@@ -87,13 +88,57 @@ test("a narrow German frame starts in the day view; the toggle switches to the w
   assert.equal(root.all().filter((n) => (n.getAttribute("class") ?? "").startsWith("col")).length, 8);
 });
 
+const blocks = (root) => root.all().filter((n) => n.getAttribute("role") === "img");
+const nextDay = (root, label = "Next") => buttons(root).find((b) => b.getAttribute("aria-label") === label).click();
+
 test("a block carries its accessible name; next day shows tomorrow's block", async () => {
   const { root, start } = page(data(), { width: 599 });
   start();
   await settle();
-  const names = () => root.all().filter((n) => n.getAttribute("role") === "img").map((n) => n.getAttribute("aria-label"));
-  buttons(root).find((b) => b.getAttribute("aria-label") === "Next").click();
-  assert.deepEqual(names(), ["Booked 09:30–12:30"]);
+  nextDay(root);
+  assert.deepEqual(blocks(root).map((n) => n.getAttribute("aria-label")), ["Studio 1 booked 09:30–12:30"]);
+});
+
+test("a block's text and its title are the whole label, the aria-label adds the times", async () => {
+  const { root, start } = page(data(["Studio 1", "Studio 2", "Studio 3"], [["10:00", "12:00", [0, 2]]]), {
+    language: "de-DE",
+    width: 599,
+  });
+  start();
+  await settle();
+  nextDay(root, "Weiter");
+  const [block] = blocks(root);
+  assert.equal(block.getAttribute("title"), "Studio 1 und Studio 3 belegt");
+  assert.equal(block.getAttribute("aria-label"), "Studio 1 und Studio 3 belegt 10:00–12:00");
+  assert.equal(block.textContent(), "Studio 1 und Studio 3 belegt");
+});
+
+test("a block shorter than 30 minutes has the class that hides its text; title and aria-label stay", async () => {
+  const parts = [["08:00", "08:15", [0]], ["09:00", "09:29", [0]], ["10:00", "10:30", [0]], ["12:00", "14:00", [0]]];
+  const { root, start } = page(data(["Studio 1"], parts), { width: 599 });
+  start();
+  await settle();
+  nextDay(root);
+  const found = blocks(root);
+  assert.deepEqual(found.map((n) => n.getAttribute("class")), ["block short", "block short", "block", "block"]);
+  assert.equal(found[0].getAttribute("title"), "Studio 1 booked");
+  assert.equal(found[0].getAttribute("aria-label"), "Studio 1 booked 08:00–08:15");
+  assert.equal(found[0].textContent(), "Studio 1 booked");
+});
+
+test("a name with markup is a text node, never an element, and the attributes hold it as it is", async () => {
+  const name = '<b>Studio</b> "1" & <script>';
+  const { root, start } = page(data([name, "B"], [["10:00", "12:00", [0]]]), { width: 599 });
+  start();
+  await settle();
+  nextDay(root);
+  const [block] = blocks(root);
+  assert.equal(block.children.length, 1);
+  assert.equal(block.children[0].tag, "#text");
+  assert.equal(block.children[0].text, `${name} booked`);
+  assert.equal(block.getAttribute("title"), `${name} booked`);
+  assert.equal(block.getAttribute("aria-label"), `${name} booked 10:00–12:00`);
+  assert.deepEqual(root.all().filter((n) => ["b", "script"].includes(n.tag)), []);
 });
 
 test("a failed fetch shows a short message instead of the calendar", async () => {

@@ -1,5 +1,6 @@
-// The availability calendar of one studio (ADR 0026). One classic script, inlined into the page: it defines
-// the global OH3Calendar with pure functions (tested with node, js-tests/) and starts itself only in a browser.
+// The availability calendar of one studio or of all studios together (ADR 0026). One classic script, inlined into
+// the page: it defines the global OH3Calendar with pure functions (tested with node, js-tests/) and starts itself
+// only in a browser.
 var OH3Calendar = (function () {
   "use strict";
 
@@ -11,7 +12,6 @@ var OH3Calendar = (function () {
       previous: "Zurück",
       next: "Weiter",
       view: "Ansicht",
-      booked: "Belegt",
       loading: "Kalender wird geladen …",
       failed: "Der Kalender konnte nicht geladen werden.",
       weekdays: ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"],
@@ -25,7 +25,6 @@ var OH3Calendar = (function () {
       previous: "Previous",
       next: "Next",
       view: "View",
-      booked: "Booked",
       loading: "Loading the calendar …",
       failed: "The calendar could not be loaded.",
       weekdays: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
@@ -35,6 +34,8 @@ var OH3Calendar = (function () {
   };
 
   var WEEK_FROM_WIDTH = 600;
+  // A block shorter than this (minutes) shows no text: not even one line fits.
+  var SHORT_BLOCK = 30;
   var DAY_MS = 86400000;
 
   function strings(lang) {
@@ -150,6 +151,16 @@ var OH3Calendar = (function () {
     return pad(Math.floor(minutes / 60)) + ":" + pad(minutes % 60);
   }
 
+  // The indices of a part that name one of the file's `count` studios, each once, in the part's order.
+  function studioIndices(list, count) {
+    if (!Array.isArray(list)) {
+      return [];
+    }
+    return list.filter(function (index, position) {
+      return Number.isInteger(index) && index >= 0 && index < count && list.indexOf(index) === position;
+    });
+  }
+
   // What one day shows. "past": before today, shaded, no blocks. "nodata": outside from..until, shaded.
   // "open": busy blocks clipped to the hours (and, today, to now); the time before `pastUntil` is shaded.
   function dayModel(date, data, now) {
@@ -166,8 +177,9 @@ var OH3Calendar = (function () {
     (data.busy[date] || []).forEach(function (part) {
       var from = Math.max(parseClock(part[0]), start, today ? now.minutes : 0);
       var until = Math.min(parseClock(part[1]), end);
-      if (from < until) {
-        model.blocks.push({ from: from, until: until });
+      var studios = studioIndices(part[2], data.studios.length);
+      if (from < until && studios.length > 0) {
+        model.blocks.push({ from: from, until: until, studios: studios });
       }
     });
     return model;
@@ -180,8 +192,9 @@ var OH3Calendar = (function () {
     return { top: ((block.from - start) / span) * 100, height: ((block.until - block.from) / span) * 100 };
   }
 
-  function blockLabel(lang, block) {
-    return strings(lang).booked + " " + timeLabel(block.from) + "–" + timeLabel(block.until);
+  // The block's accessible name: its text and the times.
+  function blockLabel(text, block) {
+    return text + " " + timeLabel(block.from) + "–" + timeLabel(block.until);
   }
 
   function parts(date) {
@@ -222,7 +235,7 @@ var OH3Calendar = (function () {
     return (
       typeof data === "object" &&
       data !== null &&
-      data.version === 1 &&
+      data.version === 2 &&
       typeof data.from === "string" &&
       /^\d{4}-\d\d-\d\d$/.test(data.from) &&
       typeof data.until === "string" &&
@@ -234,6 +247,10 @@ var OH3Calendar = (function () {
       data.hours[0] >= 0 &&
       data.hours[0] < data.hours[1] &&
       data.hours[1] <= 24 &&
+      Array.isArray(data.studios) &&
+      data.studios.every(function (name) {
+        return typeof name === "string";
+      }) &&
       typeof data.busy === "object" &&
       data.busy !== null &&
       !Array.isArray(data.busy)
@@ -288,17 +305,19 @@ var OH3Calendar = (function () {
     }
     model.blocks.forEach(function (block) {
       var geometry = blockGeometry(block, data.hours);
+      var text = OH3Labels.bookedText(lang, data.studios, block.studios);
       body.appendChild(
         element(
           doc,
           "div",
           {
-            class: "block",
+            class: block.until - block.from < SHORT_BLOCK ? "block short" : "block",
             role: "img",
-            "aria-label": blockLabel(lang, block),
+            "aria-label": blockLabel(text, block),
+            title: text,
             style: "top:" + percent(geometry.top) + ";height:" + percent(geometry.height),
           },
-          [strings(lang).booked]
+          [text]
         )
       );
     });

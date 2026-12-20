@@ -1,11 +1,11 @@
 use super::*;
 use crate::store::FailureKind;
-use crate::test_support::{id, kind, type_id};
+use crate::test_support::{id, kind, studio, type_id};
 use jiff::Timestamp;
 use jiff::civil::{Date, date};
 use oh3_core::{
-    BreakLength, CalendarEntry, EntryDetails, EntryId, EntryLink, PeopleWorking, Planning, StaffingRole, TimeRange,
-    TypePattern,
+    BreakLength, CalendarEntry, EntryDetails, EntryId, EntryLink, PeopleWorking, Planning, StaffingRole, StudioId,
+    TimeRange, TypePattern,
 };
 use oh3_website::{Written, file_stem, write_calendars};
 use rstest::rstest;
@@ -33,7 +33,7 @@ fn data() -> PublicCalendarData {
     PublicCalendarData {
         first: FIRST,
         last: LAST,
-        studios: vec![id(1), id(2)],
+        studios: vec![studio(1, "Studio 1"), studio(2, "Studio 2")],
         types: vec![binds],
         entries: vec![CalendarEntry {
             id: EntryId(uuid::Uuid::from_u128(1)),
@@ -65,19 +65,22 @@ fn the_calendars_are_the_rules_busy_spans_per_studio_split_into_days() {
 
     let calendars = calendars(&data);
 
+    let ids: Vec<StudioId> = data.studios.iter().map(|studio| studio.id).collect();
     let rule = oh3_core::availability(
         &data.entries,
         &data.statuses,
         &data.types,
-        &data.studios,
+        &ids,
         data.planning,
         FIRST,
         LAST,
     );
     let expected: Vec<StudioCalendar> = rule
         .into_iter()
-        .map(|(studio, spans)| StudioCalendar {
+        .zip(["Studio 1", "Studio 2"])
+        .map(|((studio, spans), name)| StudioCalendar {
             studio,
+            name: name.to_string(),
             days: oh3_core::busy_days(&spans, FIRST, LAST),
         })
         .collect();
@@ -86,6 +89,13 @@ fn the_calendars_are_the_rules_busy_spans_per_studio_split_into_days() {
         calendars.iter().map(|calendar| calendar.studio).collect::<Vec<_>>(),
         vec![id(1), id(2)]
     );
+    assert_eq!(
+        calendars
+            .iter()
+            .map(|calendar| calendar.name.as_str())
+            .collect::<Vec<_>>(),
+        ["Studio 1", "Studio 2"]
+    );
     assert!(
         calendars.iter().all(|calendar| calendar.days.contains_key(&FIRST)),
         "the bound person blocks both studios: {calendars:?}"
@@ -93,7 +103,7 @@ fn the_calendars_are_the_rules_busy_spans_per_studio_split_into_days() {
 }
 
 #[test]
-fn an_answer_with_data_writes_the_files_and_is_done_at_the_clocks_time() {
+fn an_answer_with_data_writes_the_studios_files_and_the_combined_ones_and_is_done_at_the_clocks_time() {
     let tmp = tempfile::tempdir().unwrap();
     let folder = tmp.path().join("website");
 
@@ -105,7 +115,7 @@ fn an_answer_with_data_writes_the_files_and_is_done_at_the_clocks_time() {
             at: clock()(),
             written: Written {
                 studios: 2,
-                changed: 4,
+                changed: 6,
                 removed: 0
             }
         }
@@ -118,8 +128,14 @@ fn an_answer_with_data_writes_the_files_and_is_done_at_the_clocks_time() {
                 format!("{}.html", file_stem(studio)),
             ]
         })
+        .chain(["studios.json".to_string(), "studios.html".to_string()])
         .collect();
     assert_eq!(files(&folder), expected);
+    // The names reach the files: a studio's own and the combined one.
+    let own = std::fs::read_to_string(folder.join(format!("{}.json", file_stem(id(2))))).unwrap();
+    assert!(own.contains(r#""studios":["Studio 2"]"#), "{own}");
+    let all = std::fs::read_to_string(folder.join("studios.json")).unwrap();
+    assert!(all.contains(r#""studios":["Studio 1","Studio 2"]"#), "{all}");
 }
 
 #[rstest]

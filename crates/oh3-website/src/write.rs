@@ -7,7 +7,9 @@ use std::path::{Path, PathBuf};
 use jiff::civil::Date;
 use uuid::Uuid;
 
-use crate::{StudioCalendar, WebsiteError, Written, file_stem, render_html, render_json};
+use crate::{
+    COMBINED_STEM, StudioCalendar, WebsiteError, Written, combined, file_stem, own_pieces, render_html, render_json,
+};
 
 fn io_error(path: &Path, source: std::io::Error) -> WebsiteError {
     WebsiteError::Io {
@@ -16,10 +18,11 @@ fn io_error(path: &Path, source: std::io::Error) -> WebsiteError {
     }
 }
 
-/// Writes every studio's two files into `folder` and removes the files of studios not in `calendars` and our temp
-/// files. `folder` is created when missing, its parent must exist. A file is written only when its bytes differ:
-/// into a temp file `.<name>.tmp` beside it, then renamed over the old one. Nothing else in the folder is touched
-/// (other names, directories, symlinks).
+/// Writes every studio's two files and the combined calendar's two (`studios.html|json`, also without studios) into
+/// `folder` and removes the files of studios not in `calendars` and our temp files. `folder` is created when
+/// missing, its parent must exist. A file is written only when its bytes differ: into a temp file `.<name>.tmp`
+/// beside it, then renamed over the old one. Nothing else in the folder is touched (other names, directories,
+/// symlinks).
 ///
 /// # Errors
 /// The folder cannot be made, is not a folder, a symlink or folder has the name of a file to write (it stays), or a
@@ -36,11 +39,26 @@ pub fn write_calendars(
     let mut changed = 0;
     for (calendar, stem) in calendars.iter().zip(&stems) {
         let json_name = format!("{stem}.json");
-        let json = render_json(first, last, &calendar.days);
+        let json = render_json(
+            first,
+            last,
+            std::slice::from_ref(&calendar.name),
+            &own_pieces(&calendar.days),
+        );
         let html = render_html(&json_name);
         changed += usize::from(write_if_changed(folder, &json_name, json.as_bytes())?);
         changed += usize::from(write_if_changed(folder, &format!("{stem}.html"), html.as_bytes())?);
     }
+    let names: Vec<String> = calendars.iter().map(|calendar| calendar.name.clone()).collect();
+    let json_name = format!("{COMBINED_STEM}.json");
+    let json = render_json(first, last, &names, &combined(calendars));
+    changed += usize::from(write_if_changed(folder, &json_name, json.as_bytes())?);
+    let html = render_html(&json_name);
+    changed += usize::from(write_if_changed(
+        folder,
+        &format!("{COMBINED_STEM}.html"),
+        html.as_bytes(),
+    )?);
     Ok(Written {
         studios: calendars.len(),
         changed,
@@ -63,7 +81,8 @@ fn make_folder(folder: &Path) -> Result<(), WebsiteError> {
 }
 
 /// Removes regular files `studio-<uuid>.html|json` of studios not in `stems` and our temp files `.<that name>.tmp`
-/// (of every studio, also the ones listed); returns how many.
+/// (of every studio, also the ones listed, and of the combined `.studios.html|json.tmp`); returns how many. The
+/// combined files themselves are never stale.
 fn remove_stale(folder: &Path, stems: &[String]) -> Result<usize, WebsiteError> {
     let mut removed = 0;
     for entry in fs::read_dir(folder).map_err(|error| io_error(folder, error))? {
@@ -72,7 +91,7 @@ fn remove_stale(folder: &Path, stems: &[String]) -> Result<usize, WebsiteError> 
         let name = entry.file_name();
         let Some(name) = name.to_str() else { continue };
         let stale = match name.strip_prefix('.').and_then(|rest| rest.strip_suffix(".tmp")) {
-            Some(generated) => stem_of(generated).is_some(),
+            Some(generated) => stem_of(generated).is_some() || is_combined(generated),
             None => stem_of(name).is_some_and(|stem| !stems.iter().any(|known| known == stem)),
         };
         if is_file && stale {
@@ -81,6 +100,13 @@ fn remove_stale(folder: &Path, stems: &[String]) -> Result<usize, WebsiteError> 
         }
     }
     Ok(removed)
+}
+
+/// Whether `name` is `studios.html` or `studios.json`, the combined calendar's files.
+fn is_combined(name: &str) -> bool {
+    [".html", ".json"]
+        .iter()
+        .any(|extension| name.strip_suffix(extension) == Some(COMBINED_STEM))
 }
 
 /// The stem of a generated name `studio-<uuid>.html|json`, exactly in the form [`file_stem()`] writes it.
@@ -117,5 +143,7 @@ fn write_if_changed(folder: &Path, name: &str, bytes: &[u8]) -> Result<bool, Web
     Ok(true)
 }
 
+#[cfg(test)]
+mod studios_tests;
 #[cfg(test)]
 mod tests;

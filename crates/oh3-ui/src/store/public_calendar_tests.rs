@@ -143,8 +143,10 @@ fn the_answer_holds_the_days_the_studios_the_types_the_planning_and_the_statuses
     let data = the_answer(&store, &signals).unwrap();
 
     assert_eq!((data.first, data.last), (TODAY, date(2027, 3, 30)));
-    let studios: Vec<StudioId> = fixture.studios.iter().map(|studio| studio.id).collect();
-    assert_eq!(data.studios, studios);
+    // The user's order, with the names ("B" before "A": the order they were added in, not alphabetical).
+    assert_eq!(data.studios, fixture.studios);
+    let names: Vec<&str> = data.studios.iter().map(|studio| studio.name.as_str()).collect();
+    assert_eq!(names, ["B", "A"]);
     let stored = Database::open_in(fixture.tmp.path()).unwrap();
     assert_eq!(data.types, stored.entry_types().unwrap());
     assert!(data.types.len() > 1);

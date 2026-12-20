@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { load, C } from "./load.mjs";
 
-const good = { version: 1, from: "2026-12-20", until: "2027-12-20", hours: [7, 23], busy: {} };
+const good = { version: 2, from: "2026-12-20", until: "2027-12-20", hours: [7, 23], studios: ["Studio 1"], busy: {} };
 
 test("loadCalendar: fetches the name with ?t=<now> and cache no-store", async () => {
   const calls = [];
@@ -27,12 +27,12 @@ test("loadCalendar: the query is the clock in milliseconds", async () => {
   assert.ok(stamp >= before && stamp <= Date.now(), url);
 });
 
-test("loadCalendar: a failed request, a bad status and a broken JSON all reject", async () => {
+test("loadCalendar: a failed request, a bad status, a broken JSON and a version 1 file all reject", async () => {
   const failures = [
     async () => { throw new Error("offline"); },
     async () => new Response("", { status: 404 }),
     async () => ({ ok: true, json: async () => { throw new SyntaxError("bad"); } }),
-    async () => ({ ok: true, json: async () => ({ version: 2, from: "2026-12-20", until: "2027-12-20", hours: [7, 23], busy: {} }) }),
+    async () => ({ ok: true, json: async () => ({ version: 1, from: "2026-12-20", until: "2027-12-20", hours: [7, 23], busy: {} }) }),
   ];
   for (const fakeFetch of failures) {
     await assert.rejects(load({ fetch: fakeFetch }).loadCalendar("a.json"));
@@ -42,7 +42,14 @@ test("loadCalendar: a failed request, a bad status and a broken JSON all reject"
 test("isValid: the shape of the JSON", () => {
   assert.equal(C.isValid(good), true);
   assert.equal(C.isValid(null), false);
-  assert.equal(C.isValid({ ...good, version: 2 }), false);
+  assert.equal(C.isValid({ ...good, version: 1 }), false);
+  assert.equal(C.isValid({ ...good, version: 3 }), false);
+  assert.equal(C.isValid({ ...good, studios: [] }), true, "no studios is a valid file");
+  assert.equal(C.isValid({ ...good, studios: ["A", "B"] }), true);
+  assert.equal(C.isValid({ ...good, studios: undefined }), false);
+  assert.equal(C.isValid({ ...good, studios: "Studio 1" }), false);
+  assert.equal(C.isValid({ ...good, studios: { 0: "Studio 1", length: 1 } }), false);
+  assert.equal(C.isValid({ ...good, studios: ["A", 5] }), false);
   assert.equal(C.isValid({ ...good, from: "20.12.2026" }), false);
   assert.equal(C.isValid({ ...good, until: 5 }), false);
   assert.equal(C.isValid({ ...good, hours: [7] }), false);
