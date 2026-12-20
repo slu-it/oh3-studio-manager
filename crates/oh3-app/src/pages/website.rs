@@ -125,8 +125,8 @@ fn rows(ui: &mut egui::Ui, view: WebsiteView<'_>) {
 }
 
 /// The names of the files of each studio, then of the combined calendar: the files are named by studio ID, so this
-/// says which is which. The names can be marked and copied. The list is in its own id scope, so that a studio coming
-/// or going moves no id after it.
+/// says which is which. The names can be marked and copied. The list is in its own id scope, so that anything added
+/// below it one day keeps its ids while studios come and go.
 fn files_per_studio(ui: &mut egui::Ui, studios: &[Studio]) {
     ui.push_id("website-files", |ui| {
         ui.add_space(ui.spacing().item_spacing.y);

@@ -90,6 +90,7 @@ The list exists because the files are named by studio ID, so it says which is wh
 studio list's order (the name, below it `studio-<uuid>.html` and `studio-<uuid>.ics`, built with
 `oh3_website::file_stem`), then "Alle Studios" with `studios.html` and `studios.ics` (`oh3_website::COMBINED_STEM`);
 the `.json` names are not shown. The file names are weak, selectable text (mark and copy; they take no keyboard
-focus), long text wraps. The list has its own id scope, so a studio list that changes length moves no id after it.
+focus), long text wraps. The list comes last, so the status and "Jetzt erzeugen" never move with the number of
+studios.
 
 The click is left in `WebsiteTabState`; the app takes it each frame and calls `Website::generate_now()`.

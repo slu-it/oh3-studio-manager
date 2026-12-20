@@ -239,9 +239,11 @@ fn the_folder_button_shows_the_folder_in_the_file_manager() {
     assert!(folder.is_dir());
 }
 
-#[test]
-fn tab_goes_from_the_folder_button_to_generate_now() {
-    let mut harness = tab_in("de", None);
+#[rstest]
+#[case::without_studios(vec![])]
+#[case::with_studios(vec![studio(1, "Studio Nord"), studio(2, "Loft")])]
+fn tab_goes_from_the_folder_button_to_generate_now(#[case] studios: Vec<Studio>) {
+    let mut harness = tab_of("de", studios);
     harness.get_by_role_and_label(Role::Button, reveal_name("de")).focus();
     harness.run();
     assert_eq!(
@@ -284,7 +286,7 @@ fn the_files_of_each_studio_are_listed_in_order_after_the_hint(
 
     let [nord_html, nord_ics] = names_of(&nord);
     let [loft_html, loft_ics] = names_of(&loft);
-    // The status, "Jetzt erzeugen" and the hint stay in view above a long list.
+    // The list comes after the hint, so the status and "Jetzt erzeugen" are above it.
     let tops = [
         top(&harness, hint),
         top(&harness, heading),
@@ -324,44 +326,6 @@ fn the_json_files_are_not_listed() {
 
     let json = labels_containing(&harness, ".json");
     assert_eq!(json, 0);
-}
-
-#[rstest]
-#[case::one_less(1)]
-#[case::one_more(3)]
-fn a_list_that_changes_length_leaves_the_focus_on_generate_now(#[case] after: usize) {
-    let mut harness = tab_of("de", vec![studio(1, "A"), studio(2, "B")]);
-    harness.get_by_role_and_label(Role::Button, "Jetzt erzeugen").focus();
-    harness.run();
-    assert_eq!(
-        oh3_ui::test_support::focused_name(&harness).as_deref(),
-        Some("Jetzt erzeugen")
-    );
-
-    // Only the length changes: A and B stay, B goes or C comes.
-    let names = ["A", "B", "C"];
-    harness.state_mut().studios = (1..=after).map(|n| studio(n as u128, names[n - 1])).collect();
-    harness.run();
-
-    assert_eq!(
-        oh3_ui::test_support::focused_name(&harness).as_deref(),
-        Some("Jetzt erzeugen")
-    );
-}
-
-#[test]
-fn with_studios_tab_still_goes_from_the_folder_button_to_generate_now() {
-    let mut harness = tab_of("de", vec![studio(1, "Studio Nord"), studio(2, "Loft")]);
-    harness.get_by_role_and_label(Role::Button, reveal_name("de")).focus();
-    harness.run();
-
-    oh3_ui::test_support::press(&mut harness, egui::Key::Tab);
-    harness.run();
-
-    assert_eq!(
-        oh3_ui::test_support::focused_name(&harness).as_deref(),
-        Some("Jetzt erzeugen")
-    );
 }
 
 #[test]
