@@ -232,7 +232,9 @@ week view uses the studios' colours with a legend, and the page works out the bl
 - **Legend** at the bottom: a swatch and the name of each studio (one in a studio's own calendar).
 - **Tooltip and tap:** every block's tooltip and accessible name is "{Studio} belegt 09:30–12:30". A tap or click on a
   block shows that text in a line under the toolbar until the next tap on a block, a tap elsewhere in the grid or a
-  navigation.
+  navigation. The times are the block's **real** times (Stefan, 2026-12-20): the page merges a studio's items before it
+  cuts them to the window and, today, to now; a block drawn from 10:00 says "09:30–12:30" when it starts at 09:30. A
+  block left with nothing to draw after the cut is not drawn. The short-block rule counts the drawn length.
 
 Alternatives (decided with Stefan):
 - Merged busy time per studio in the JSON: less revealing, but Stefan wants the entries, and the page to do the layout.
