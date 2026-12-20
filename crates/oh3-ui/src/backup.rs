@@ -81,10 +81,10 @@ pub enum RestoreOutcome {
         detail: String,
         put_back: bool,
     },
-    /// The restored file did not open and the old data could not be put back, or the old database did not open again:
-    /// there is no store. `pre_restore` is where the old data is: the pre-restore backup, or the database file itself
-    /// when the pre-restore backup failed (the restore changed nothing then).
-    Lost { detail: String, pre_restore: PathBuf },
+    /// The old database did not open again after a failed step: there is no store. `old_data` is where the old data
+    /// is: the database file itself when the pre-restore backup failed (the restore changed nothing then), else the
+    /// pre-restore backup (the swap failed, or the restored file did not open and putting the backup back failed).
+    Lost { detail: String, old_data: PathBuf },
 }
 
 /// How the exit backup of [`Backups::finish_with_exit`] ended.

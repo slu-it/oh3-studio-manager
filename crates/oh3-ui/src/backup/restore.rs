@@ -109,7 +109,7 @@ fn answer(
         Ok(store) => with(store, detail),
         Err(second) => RestoreOutcome::Lost {
             detail: format!("{detail}; the old data did not open again: {second}"),
-            pre_restore: old_data,
+            old_data,
         },
     }
 }

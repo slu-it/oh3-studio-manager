@@ -380,14 +380,10 @@ fn a_pre_restore_backup_that_cannot_be_put_back_loses_the_store_and_names_the_ba
             pre_restore_done(&folder, "08:10")
         ]
     );
-    let RestoreOutcome::Lost {
-        detail,
-        pre_restore: named,
-    } = outcome
-    else {
+    let RestoreOutcome::Lost { detail, old_data } = outcome else {
         panic!("{outcome:?}");
     };
-    assert_eq!(named, pre_restore);
+    assert_eq!(old_data, pre_restore);
     let in_use = StorageError::NotRestorable {
         path: pre_restore.clone(),
         reason: oh3_storage::NotRestorable::InUse,

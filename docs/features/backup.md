@@ -89,8 +89,8 @@ thread runs the steps of ADR 0024 in `backup/restore.rs` and answers with one `B
   the database open (`-wal` or `-shm` beside it), or the rename failed.
 - **Failed, put back** (a new store on the old data): the restored file did not open or migrate; the pre-restore backup
   was swapped back in. A pre-update backup of the restored file may be in the folder.
-- **Lost** (no store): the old data did not open again either; the answer names where it is: the pre-restore backup,
-  or the database file when the pre-restore backup had failed.
+- **Lost** (no store): the old data did not open again either; `old_data` names where it is: the database file when
+  the pre-restore backup had failed, else the pre-restore backup.
 - `backup-staging/` is empty after each of them. If the thread has ended, `restore` gives the store back at once.
 - Commands and the exit sent after `restore` run after it: the exit backup holds the restored data. The next interval
   backup after a restore is always written.

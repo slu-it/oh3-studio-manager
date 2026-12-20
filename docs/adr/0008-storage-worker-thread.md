@@ -266,9 +266,9 @@ drops an app on a fake does not wait for the timeout.
     detail }` (the file was refused, and the store is the same, untouched; or the pre-restore backup failed, and the
     store is a new one on the unchanged data); `Failed { store,
     detail, put_back }` (a new store on the old data: the swap was refused, `put_back` false, or the restored file did not
-    open and the pre-restore backup was put back, `put_back` true); `Lost { detail, pre_restore }` (no store; the old
-    data is in that backup, or in the database file itself when the pre-restore backup failed and the database did not
-    open again).
+    open and the pre-restore backup was put back, `put_back` true); `Lost { detail, old_data }` (no store; `old_data`
+    names where the old data is: the database file itself when the pre-restore backup failed and the database did not
+    open again, else the pre-restore backup).
   - The notify is shared by the backup thread and the new store's worker (`Arc<dyn Fn() + Send + Sync>`, the app's
     closure behind a mutex). `BackupEvent` is neither `Clone` nor `PartialEq`, as the `Store` it may carry.
   - The backup connection is opened again at the next backup, on the file that is the database then; that backup is

@@ -141,9 +141,14 @@ have written its pre-update backup first) the old data is only in the pre-restor
 staged and renamed over the database as in steps 3 and 7, and opened. The answer names the first error and says that
 the old data was put back.
 
-If the old database does not open again (the put-back is refused, say because a `-wal` lies beside the pre-restore
-backup, or its rename or open fails), the restore ends without a `Store`. The app shows the startup error screen with
-the path of the pre-restore backup, which holds the old data.
+If the old database does not open again, the restore ends without a `Store` (`Lost`), and the answer names where the
+old data is (`old_data`):
+- the database file itself, when the pre-restore backup had failed (step 4): nothing was changed, but it does not open;
+- the pre-restore backup, when the swap was refused or failed (steps 6 and 7) and the database did not open again;
+- the pre-restore backup, when the restored file did not open and putting the backup back failed (say a `-wal` lies
+  beside it, or its rename or open fails).
+
+The app shows the startup error screen with that path.
 
 A panic of the backup thread during a restore takes the `Store` it holds with it; the app has no store then. This is
 accepted: the app shows a screen that the restore was cut off.
