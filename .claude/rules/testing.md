@@ -45,3 +45,5 @@ Implementers: read this before planning tests, not only when a test file opens.
 - Code that reads a time zone (JS dates, the visitor's clock) is tested in zones far from the sandbox's
   (`TZ=Europe/Berlin`) and CI's (UTC), one behind and one ahead of UTC: both give the same answers for local and UTC
   getters.
+- `test_support::focused_name` reads the accesskit label; a `Label`'s text is its value. "The focus is not on that
+  label" is asserted by the focused node's role (`Role::Label`), or it cannot fail.

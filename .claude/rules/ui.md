@@ -26,3 +26,5 @@ paths:
 - A mark painted on a studio-coloured block or chip is shown on all eight studio colours, in both themes, in a mockup
   before it is built: a solid colour vanishes on the studio colour nearest it.
 - In a line that may be cut at its end, the word that decides what it means comes first ("Überschneidung: 12:30 …").
+- A list that grows with the data (studios, files) goes after a page's status and actions, never between them: with a
+  few rows it pushes the button below the fold (Website tab, 2026-12-20).
