@@ -206,6 +206,8 @@ pub enum FailureKind {
     Backup,
     /// A restore failed or was refused (ADR 0024); the detail is the backup thread's technical text.
     Restore,
+    /// The public calendars could not be read or written (ADR 0026); the detail is the website thread's technical text.
+    Website,
 }
 
 /// A failure the worker reports: its kind and the technical text (the `StorageError`'s or the OS error's).

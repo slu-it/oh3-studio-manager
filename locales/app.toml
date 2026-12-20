@@ -419,6 +419,7 @@ save_failed = { de = "Die Änderung konnte nicht gespeichert werden.", en = "The
 deleted_customer = { de = "%{name} ist gelöscht. Neue oder künftige Kalendereinträge sind für diesen Kunden nicht möglich.", en = "%{name} has been deleted. New or upcoming calendar entries are not possible for this customer." }
 backup_failed = { de = "Datensicherung fehlgeschlagen", en = "Backup failed" }
 restore_failed = { de = "Wiederherstellen fehlgeschlagen", en = "Restore failed" }
+website_failed = { de = "Die Kalender für die Website konnten nicht erzeugt werden.", en = "The website calendars could not be made." }
 load_failed = { de = "Die Daten konnten nicht geladen werden.", en = "The data could not be loaded." }
 dismiss = { de = "Meldung schließen", en = "Dismiss message" }
 
