@@ -9,7 +9,7 @@ use tempfile::TempDir;
 use uuid::Uuid;
 
 use super::*;
-use crate::{FOLDER_NAME, file_stem, own_pieces, render_html, render_json};
+use crate::{FOLDER_NAME, file_stem, render_html, render_json};
 
 pub(super) const FIRST: Date = date(2026, 12, 20);
 pub(super) const LAST: Date = date(2027, 12, 20);
@@ -72,14 +72,10 @@ fn the_first_run_writes_two_files_per_studio_and_the_combined_two_and_creates_th
     );
     assert_eq!(names(&folder).len(), 6);
     let json = fs::read_to_string(path(&folder, 1, "json")).unwrap();
-    assert_eq!(
-        json,
-        render_json(
-            FIRST,
-            LAST,
-            &["Studio 1".to_string()],
-            &own_pieces(&calendar(1, &[(60, 120)]).days)
-        )
+    assert_eq!(json, render_json(FIRST, LAST, &[calendar(1, &[(60, 120)])]));
+    assert!(
+        json.contains(r#""busy":{"2026-12-21":[["01:00","02:00",0]]}"#),
+        "{json}"
     );
     let html = fs::read_to_string(path(&folder, 2, "html")).unwrap();
     assert_eq!(html, render_html(&format!("{}.json", file_stem(studio(2)))));
@@ -139,7 +135,7 @@ fn a_changed_day_rewrites_only_that_studios_json_and_the_combined_json() {
         }
     );
     let json = fs::read_to_string(path(&folder, 1, "json")).unwrap();
-    assert!(json.contains(r#"["01:00","03:00",[0]]"#), "{json}");
+    assert!(json.contains(r#"["01:00","03:00",0]"#), "{json}");
     assert_eq!(names(&folder).len(), 6, "no temp file is left");
 }
 

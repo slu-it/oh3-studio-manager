@@ -1,46 +1,67 @@
-//! The JSON and the HTML of one studio (ADR 0026, "The JSON" and "The page").
+//! The JSON and the HTML of a calendar (ADR 0026, "The JSON", "The page" and the amendments).
 
 use std::collections::BTreeMap;
 use std::fmt::Write;
 
 use jiff::civil::Date;
+use oh3_core::DayBusy;
 
-use crate::Piece;
+use crate::StudioCalendar;
 
 const TEMPLATE: &str = include_str!("../assets/page.html");
 const STYLE: &str = include_str!("../assets/calendar.css");
 const LABELS: &str = include_str!("../assets/labels.js");
 const SCRIPT: &str = include_str!("../assets/calendar.js");
 
-/// A calendar's JSON, compact, in the order of ADR 0026: `busy` holds only days with a piece, in date order; each
-/// piece names its studios by their index into `names`.
-pub(crate) fn render_json(first: Date, last: Date, names: &[String], days: &BTreeMap<Date, Vec<Piece>>) -> String {
-    let names: Vec<String> = names.iter().map(|name| json_string(name)).collect();
-    let (hours_from, hours_until) = crate::HOURS;
-    let busy: Vec<String> = days
+/// A calendar's JSON (ADR 0026, amendment "entries, lanes and colours"), compact, version 3: `studios` holds each
+/// calendar's name, colour and text colour in the order given; `busy` holds only days with an item, in date order, each
+/// item `["HH:MM","HH:MM",index]` with the index of its calendar, sorted by start, then index (a calendar's parts of a
+/// day keep their order). A studio's own file is the calendar alone: its one studio, index 0 everywhere.
+pub(crate) fn render_json(first: Date, last: Date, calendars: &[StudioCalendar]) -> String {
+    let studios: Vec<String> = calendars
         .iter()
-        .filter(|(_, pieces)| !pieces.is_empty())
-        .map(|(day, pieces)| {
-            let pieces: Vec<String> = pieces
+        .map(|calendar| {
+            format!(
+                r#"{{"name":{},"color":{},"text":{}}}"#,
+                json_string(&calendar.name),
+                json_string(&calendar.color),
+                json_string(&calendar.text)
+            )
+        })
+        .collect();
+    let (hours_from, hours_until) = crate::HOURS;
+    let busy: Vec<String> = items_by_day(calendars)
+        .iter()
+        .map(|(day, items)| {
+            let items: Vec<String> = items
                 .iter()
-                .map(|piece| {
-                    let studios: Vec<String> = piece.studios.iter().map(usize::to_string).collect();
-                    format!(
-                        r#"["{}","{}",[{}]]"#,
-                        clock(piece.from),
-                        clock(piece.until),
-                        studios.join(",")
-                    )
-                })
+                .map(|&(index, part)| format!(r#"["{}","{}",{index}]"#, clock(part.from), clock(part.until)))
                 .collect();
-            format!(r#""{day}":[{}]"#, pieces.join(","))
+            format!(r#""{day}":[{}]"#, items.join(","))
         })
         .collect();
     format!(
-        r#"{{"version":2,"from":"{first}","until":"{last}","hours":[{hours_from},{hours_until}],"studios":[{}],"busy":{{{}}}}}"#,
-        names.join(","),
+        r#"{{"version":3,"from":"{first}","until":"{last}","hours":[{hours_from},{hours_until}],"studios":[{}],"busy":{{{}}}}}"#,
+        studios.join(","),
         busy.join(",")
     )
+}
+
+/// The items of all `calendars` per day as (calendar index, part), each day's sorted by start, then index (stable: a
+/// calendar's parts keep their order); days without an item are left out.
+fn items_by_day(calendars: &[StudioCalendar]) -> BTreeMap<Date, Vec<(usize, DayBusy)>> {
+    let mut days: BTreeMap<Date, Vec<(usize, DayBusy)>> = BTreeMap::new();
+    for (index, calendar) in calendars.iter().enumerate() {
+        for (day, parts) in calendar.days.iter().filter(|(_, parts)| !parts.is_empty()) {
+            days.entry(*day)
+                .or_default()
+                .extend(parts.iter().map(|&part| (index, part)));
+        }
+    }
+    for items in days.values_mut() {
+        items.sort_by_key(|&(index, part)| (part.from, index));
+    }
+    days
 }
 
 /// `text` as a JSON string: `"` and `\` escaped, the control characters (below U+0020) as `\u00XX`, everything else as

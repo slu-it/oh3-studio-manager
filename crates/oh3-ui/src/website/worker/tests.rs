@@ -140,11 +140,19 @@ fn an_answer_with_data_writes_the_studios_files_and_the_combined_ones_and_is_don
         .chain(["studios.json".to_string(), "studios.html".to_string()])
         .collect();
     assert_eq!(files(&folder), expected);
-    // The names reach the files: a studio's own and the combined one.
+    // The names and colours reach the files: a studio's own and the combined one.
     let own = std::fs::read_to_string(folder.join(format!("{}.json", file_stem(id(2))))).unwrap();
-    assert!(own.contains(r#""studios":["Studio 2"]"#), "{own}");
+    assert!(
+        own.contains(r##""studios":[{"name":"Studio 2","color":"#007aff","text":"#ffffff"}]"##),
+        "{own}"
+    );
     let all = std::fs::read_to_string(folder.join("studios.json")).unwrap();
-    assert!(all.contains(r#""studios":["Studio 1","Studio 2"]"#), "{all}");
+    assert!(
+        all.contains(
+            r##""studios":[{"name":"Studio 1","color":"#ff9500","text":"#000000"},{"name":"Studio 2","color":"#007aff","text":"#ffffff"}]"##
+        ),
+        "{all}"
+    );
 }
 
 #[rstest]

@@ -7,9 +7,7 @@ use std::path::{Path, PathBuf};
 use jiff::civil::Date;
 use uuid::Uuid;
 
-use crate::{
-    COMBINED_STEM, StudioCalendar, WebsiteError, Written, combined, file_stem, own_pieces, render_html, render_json,
-};
+use crate::{COMBINED_STEM, StudioCalendar, WebsiteError, Written, file_stem, render_html, render_json};
 
 fn io_error(path: &Path, source: std::io::Error) -> WebsiteError {
     WebsiteError::Io {
@@ -39,19 +37,13 @@ pub fn write_calendars(
     let mut changed = 0;
     for (calendar, stem) in calendars.iter().zip(&stems) {
         let json_name = format!("{stem}.json");
-        let json = render_json(
-            first,
-            last,
-            std::slice::from_ref(&calendar.name),
-            &own_pieces(&calendar.days),
-        );
+        let json = render_json(first, last, std::slice::from_ref(calendar));
         let html = render_html(&json_name);
         changed += usize::from(write_if_changed(folder, &json_name, json.as_bytes())?);
         changed += usize::from(write_if_changed(folder, &format!("{stem}.html"), html.as_bytes())?);
     }
-    let names: Vec<String> = calendars.iter().map(|calendar| calendar.name.clone()).collect();
     let json_name = format!("{COMBINED_STEM}.json");
-    let json = render_json(first, last, &names, &combined(calendars));
+    let json = render_json(first, last, calendars);
     changed += usize::from(write_if_changed(folder, &json_name, json.as_bytes())?);
     let html = render_html(&json_name);
     changed += usize::from(write_if_changed(

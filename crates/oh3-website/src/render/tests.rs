@@ -6,7 +6,7 @@ use rstest::rstest;
 use uuid::Uuid;
 
 use super::*;
-use crate::{file_stem, own_pieces};
+use crate::file_stem;
 
 fn busy(from: u16, until: u16) -> DayBusy {
     DayBusy { from, until }
@@ -16,10 +16,24 @@ fn days(rows: &[(Date, &[DayBusy])]) -> BTreeMap<Date, Vec<DayBusy>> {
     rows.iter().map(|&(day, parts)| (day, parts.to_vec())).collect()
 }
 
-/// A studio's own file: its name, every part naming studio 0.
+/// Studio `n`, orange with black text, named `name`, with `days`.
+fn calendar(n: u128, name: &str, days: BTreeMap<Date, Vec<DayBusy>>) -> StudioCalendar {
+    StudioCalendar {
+        studio: StudioId(Uuid::from_u128(n)),
+        name: name.to_string(),
+        color: "#ff9500".to_string(),
+        text: "#000000".to_string(),
+        days,
+    }
+}
+
+fn json_of(calendars: &[StudioCalendar]) -> String {
+    render_json(date(2026, 12, 20), date(2027, 12, 20), calendars)
+}
+
+/// A studio's own file: its one studio, every item naming index 0.
 fn own_json(days: &BTreeMap<Date, Vec<DayBusy>>) -> String {
-    let names = ["Studio 1".to_string()];
-    render_json(date(2026, 12, 20), date(2027, 12, 20), &names, &own_pieces(days))
+    json_of(&[calendar(1, "Studio 1", days.clone())])
 }
 
 #[test]
@@ -27,17 +41,17 @@ fn the_json_of_no_busy_day_has_an_empty_busy_object() {
     let json = own_json(&BTreeMap::new());
     assert_eq!(
         json,
-        r#"{"version":2,"from":"2026-12-20","until":"2027-12-20","hours":[7,23],"studios":["Studio 1"],"busy":{}}"#
+        r##"{"version":3,"from":"2026-12-20","until":"2027-12-20","hours":[7,23],"studios":[{"name":"Studio 1","color":"#ff9500","text":"#000000"}],"busy":{}}"##
     );
 }
 
 #[test]
-fn the_json_of_one_day_lists_its_parts_as_hours_and_minutes() {
-    let map = days(&[(date(2026, 12, 21), &[busy(570, 750), busy(840, 1440)])]);
+fn the_json_of_one_studio_lists_its_items_as_hours_and_minutes_and_index_0() {
+    let map = days(&[(date(2026, 12, 21), &[busy(570, 750), busy(570, 750), busy(840, 1440)])]);
     let json = own_json(&map);
     assert_eq!(
         json,
-        r#"{"version":2,"from":"2026-12-20","until":"2027-12-20","hours":[7,23],"studios":["Studio 1"],"busy":{"2026-12-21":[["09:30","12:30",[0]],["14:00","24:00",[0]]]}}"#
+        r##"{"version":3,"from":"2026-12-20","until":"2027-12-20","hours":[7,23],"studios":[{"name":"Studio 1","color":"#ff9500","text":"#000000"}],"busy":{"2026-12-21":[["09:30","12:30",0],["09:30","12:30",0],["14:00","24:00",0]]}}"##
     );
 }
 
@@ -51,7 +65,7 @@ fn the_json_lists_several_days_in_date_order() {
     let json = own_json(&map);
     assert!(
         json.ends_with(
-            r#""busy":{"2026-12-31":[["22:30","24:00",[0]]],"2027-01-01":[["00:00","24:00",[0]]],"2027-01-02":[["00:00","00:45",[0]]]}}"#
+            r#""busy":{"2026-12-31":[["22:30","24:00",0]],"2027-01-01":[["00:00","24:00",0]],"2027-01-02":[["00:00","00:45",0]]}}"#
         ),
         "{json}"
     );
@@ -62,7 +76,7 @@ fn a_day_without_parts_is_left_out() {
     let map = days(&[(date(2026, 12, 21), &[]), (date(2026, 12, 22), &[busy(60, 120)])]);
     let json = own_json(&map);
     assert!(
-        json.ends_with(r#""busy":{"2026-12-22":[["01:00","02:00",[0]]]}}"#),
+        json.ends_with(r#""busy":{"2026-12-22":[["01:00","02:00",0]]}}"#),
         "{json}"
     );
 }
@@ -78,14 +92,11 @@ fn minutes_are_written_as_hh_mm(#[case] minutes: u16, #[case] text: &str) {
     let from_json = own_json(&map);
     let until_json = own_json(&single);
     if minutes < 1440 {
-        assert!(
-            from_json.contains(&format!(r#"[["{text}","24:00",[0]]]"#)),
-            "{from_json}"
-        );
+        assert!(from_json.contains(&format!(r#"[["{text}","24:00",0]]"#)), "{from_json}");
     }
     if minutes > 0 {
         assert!(
-            until_json.contains(&format!(r#"[["00:00","{text}",[0]]]"#)),
+            until_json.contains(&format!(r#"[["00:00","{text}",0]]"#)),
             "{until_json}"
         );
     }
@@ -150,31 +161,45 @@ fn the_json_name_is_escaped_for_the_attribute() {
     assert!(html.contains("a&quot;b&lt;c&amp;d.json"));
 }
 
-fn piece(from: u16, until: u16, studios: &[usize]) -> Piece {
-    Piece {
-        from,
-        until,
-        studios: studios.to_vec(),
-    }
-}
-
-fn names_json(names: &[&str]) -> String {
-    let names: Vec<String> = names.iter().map(|name| (*name).to_string()).collect();
-    render_json(date(2026, 12, 20), date(2027, 12, 20), &names, &BTreeMap::new())
+#[test]
+fn the_combined_json_lists_the_studios_in_order_and_each_days_items_by_start_then_studio_index() {
+    let day = date(2026, 12, 21);
+    let first = calendar(1, "Studio 1", days(&[(day, &[busy(570, 750), busy(600, 660)])]));
+    let second = StudioCalendar {
+        color: "#007aff".to_string(),
+        text: "#ffffff".to_string(),
+        ..calendar(2, "Studio 2", days(&[(day, &[busy(540, 600), busy(570, 600)])]))
+    };
+    let json = json_of(&[first, second]);
+    assert_eq!(
+        json,
+        r##"{"version":3,"from":"2026-12-20","until":"2027-12-20","hours":[7,23],"studios":[{"name":"Studio 1","color":"#ff9500","text":"#000000"},{"name":"Studio 2","color":"#007aff","text":"#ffffff"}],"busy":{"2026-12-21":[["09:00","10:00",1],["09:30","12:30",0],["09:30","10:00",1],["10:00","11:00",0]]}}"##
+    );
 }
 
 #[test]
-fn the_combined_json_lists_the_names_in_order_and_each_piece_its_studio_indices() {
-    let pieces = BTreeMap::from([(
-        date(2026, 12, 21),
-        vec![piece(600, 660, &[0]), piece(660, 720, &[0, 1]), piece(720, 780, &[1])],
-    )]);
-    let names = ["Studio 1".to_string(), "Studio 2".to_string()];
-    let json = render_json(date(2026, 12, 20), date(2027, 12, 20), &names, &pieces);
-    assert_eq!(
-        json,
-        r#"{"version":2,"from":"2026-12-20","until":"2027-12-20","hours":[7,23],"studios":["Studio 1","Studio 2"],"busy":{"2026-12-21":[["10:00","11:00",[0]],["11:00","12:00",[0,1]],["12:00","13:00",[1]]]}}"#
+fn the_combined_json_has_a_day_any_studio_has_items_on() {
+    let first = calendar(1, "Studio 1", days(&[(date(2026, 12, 21), &[busy(60, 120)])]));
+    let second = calendar(2, "Studio 2", days(&[(date(2026, 12, 22), &[busy(60, 120)])]));
+    let json = json_of(&[first, second]);
+    assert!(
+        json.ends_with(r#""busy":{"2026-12-21":[["01:00","02:00",0]],"2026-12-22":[["01:00","02:00",1]]}}"#),
+        "{json}"
     );
+}
+
+/// The JSON of studios named `names`, all orange, without items.
+fn names_json(names: &[&str]) -> String {
+    let calendars: Vec<StudioCalendar> = (1..)
+        .zip(names)
+        .map(|(n, name)| calendar(n, name, BTreeMap::new()))
+        .collect();
+    json_of(&calendars)
+}
+
+/// The `studios` entry of a studio whose name is written as `written`.
+fn studio_json(written: &str) -> String {
+    format!(r##"{{"name":{written},"color":"#ff9500","text":"#000000"}}"##)
 }
 
 #[test]
@@ -201,20 +226,24 @@ fn no_studios_give_an_empty_studios_list() {
 #[case::delete_is_no_json_control("a\u{7f}b", "\"a\u{7f}b\"")]
 fn a_name_is_written_as_an_escaped_json_string(#[case] name: &str, #[case] written: &str) {
     let json = names_json(&[name]);
-    assert!(json.contains(&format!(r#""studios":[{written}],"busy""#)), "{json}");
+    let expected = format!(r#""studios":[{}],"busy""#, studio_json(written));
+    assert!(json.contains(&expected), "{json}");
 }
 
 #[test]
 fn a_name_of_a_hundred_characters_is_written_whole() {
     let name = "x".repeat(100);
-    assert!(names_json(&[&name]).contains(&format!(r#""studios":["{name}"],"busy""#)));
+    let expected = format!(r#""studios":[{}],"busy""#, studio_json(&format!(r#""{name}""#)));
+    assert!(names_json(&[&name]).contains(&expected));
 }
 
 #[test]
 fn a_hostile_name_leaves_no_raw_quote_inside_the_string() {
     let json = names_json(&[r#"Studio "A""#, r#"x" ,"y"#]);
-    assert!(
-        json.contains(r#""studios":["Studio \"A\"","x\" ,\"y"],"busy""#),
-        "{json}"
+    let expected = format!(
+        r#""studios":[{},{}],"busy""#,
+        studio_json(r#""Studio \"A\"""#),
+        studio_json(r#""x\" ,\"y""#)
     );
+    assert!(json.contains(&expected), "{json}");
 }

@@ -1,5 +1,6 @@
-//! The public availability calendars (ADR 0026): per studio and combined a JSON file with the busy days and an HTML
-//! page that shows it, written into a folder of our own. No thread, no clock, no network: the caller runs it.
+//! The public availability calendars (ADR 0026): per studio and combined a JSON file with the studios' items per day,
+//! names and colours, and an HTML page that shows it, written into a folder of our own. No thread, no clock, no
+//! network: the caller runs it.
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -7,11 +8,9 @@ use std::path::PathBuf;
 use jiff::civil::Date;
 use oh3_core::{DayBusy, StudioId};
 
-mod combined;
 mod render;
 mod write;
 
-pub(crate) use combined::{Piece, combined, own_pieces};
 pub(crate) use render::{render_html, render_json};
 pub use write::write_calendars;
 
