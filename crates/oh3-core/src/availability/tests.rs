@@ -1,5 +1,7 @@
 //! Tests of the public availability rule (ADR 0026): the examples of "The rule", the range and the merging.
 
+use std::collections::BTreeMap;
+
 use jiff::civil::{Date, date};
 use jiff::{SignedDuration, Timestamp};
 use rstest::rstest;
@@ -10,6 +12,8 @@ use crate::{
     BreakLength, EntryDetails, EntryId, EntryLink, EntryTypeId, PeopleWorking, Quarter, StaffingRole, TypeName,
     TypePattern, at,
 };
+
+mod days;
 
 const DAY: Date = date(2026, 6, 1);
 const NEXT_DAY: Date = date(2026, 6, 2);
@@ -280,6 +284,37 @@ fn spans_are_cut_to_the_days(#[case] entry: CalendarEntry, #[case] expected: Vec
     let found = busy_on_day(&[entry], &HashMap::new(), &[studio(1)], 2);
 
     assert_eq!(found, vec![(studio(1), expected)]);
+}
+
+/// The busy days of studio 1 from [`DAY`] through [`NEXT_DAY`] with `entries` and one person working.
+fn days_of_studio_one(entries: &[CalendarEntry]) -> BTreeMap<Date, Vec<DayBusy>> {
+    let found = availability(
+        entries,
+        &HashMap::new(),
+        &types(),
+        &[studio(1)],
+        people(1),
+        DAY,
+        NEXT_DAY,
+    );
+    busy_days(&found[0].1, DAY, NEXT_DAY)
+}
+
+fn busy(from: u16, until: u16) -> DayBusy {
+    DayBusy { from, until }
+}
+
+#[rstest]
+#[case::a_late_entry_runs_its_break_into_the_next_day(
+    bound(1, 1, "23:00", "23:45"),
+    vec![(DAY, vec![busy(1350, 1440)]), (NEXT_DAY, vec![busy(0, 15)])],
+)]
+#[case::an_early_entry_takes_its_break_before_from_the_day_before(
+    entry(1, 1, Some(BINDS), on(NEXT_DAY, "00:10", "01:00")),
+    vec![(DAY, vec![busy(1420, 1440)]), (NEXT_DAY, vec![busy(0, 90)])],
+)]
+fn busy_spans_are_split_at_midnight(#[case] entry: CalendarEntry, #[case] expected: Vec<(Date, Vec<DayBusy>)>) {
+    assert_eq!(days_of_studio_one(&[entry]), expected.into_iter().collect());
 }
 
 /// Entry `n` of the long pattern: bound, in studio 1 to 3 by turns, from `n` × 2 hours after midnight of [`DAY`] for an
