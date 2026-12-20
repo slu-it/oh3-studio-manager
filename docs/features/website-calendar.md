@@ -1,19 +1,27 @@
 # Website calendar
 
-The app writes, per studio and combined for all studios, the busy days of its calendar as files the studio's website can
-show. Decision, rule and reasons: ADR 0026. The thread that times and writes them lives in `oh3-ui` (`website`), the
+The app writes, per studio and combined for all studios, the busy items of its calendar as files the studio's website
+can show. Decision, rule and reasons: ADR 0026. The thread that times and writes them lives in `oh3-ui` (`website`), the
 files' contents in `oh3-website`; this page is the app's side and what the user sees.
 
 ## Behaviour
 - **What.** In `website/` of the data folder ([data storage](data-storage.md)): `studio-<uuid>.html` (the page) and
-  `studio-<uuid>.json` (the busy days) for each studio, and always `studios.html` and `studios.json`, the calendar of
-  all studios together (also with one studio, or none: then without busy days). Only changed files are written; those
-  of removed studios go, `studios.*` stay. A rename of a studio rewrites its own JSON and `studios.json`.
-- **The files' format.** One JSON format, version 2, for both kinds: `studios` holds the names in the user's order
-  (user text, written as escaped JSON strings), each busy part is `["10:00","11:00",[0,1]]`: from, until, the indices
-  of its busy studios. A studio's own file has its one name and `[0]` in every part. In `studios.json` each day is
-  cut wherever the set of busy studios changes (ADR 0026, amendment: "split by the busy set"), touching pieces with the
-  same set are one. The page accepts only version 2; the HTML and the JSON are written in the same run.
+  `studio-<uuid>.json` (the studio's items) for each studio, and always `studios.html` and `studios.json`, the calendar
+  of all studios together (also with one studio, or none: then without items). Only changed files are written; those
+  of removed studios go, `studios.*` stay. A rename or a new colour of a studio rewrites its own JSON and
+  `studios.json`.
+- **Items** (`oh3_core::availability`, ADR 0026, amendment "entries, lanes and colours"): per studio one item per
+  entry (a bound entry from its break before, none on a hand-over start, until its person is free; any other entry
+  over its own time), and each "nobody free" span as one item in every studio. Not merged: items that overlap or touch
+  stay apart (the page merges within a lane). Cut to the range and split at Berlin midnights
+  (`oh3_core::item_days`, with the DST hull), one part per item and day.
+- **The files' format.** One JSON format, version 3, for both kinds: `studios` holds per studio in the user's order
+  `{"name","color","text"}`: the name (user text, written as an escaped JSON string), the app's light studio fill and
+  the text colour on it, black or white by the APCA mark (`oh3_ui::studio_colors::{fill, contrast_mark}`), both as
+  lowercase `#rrggbb`. Each item is `["09:30","12:30",0]`: from, until, the index of its studio; a day's items are
+  sorted by start, then index. A studio's own file has its one studio and index 0 in every item. The HTML and the JSON
+  are written in the same run. (The page's reading of version 3 is the next step; until then it accepts only
+  version 2.)
 - **The blocks' text.** A busy block says "Studio 1 und Studio 2 belegt" / "Studio 1 and Studio 2 booked" (the names
   joined by the browser's `Intl.ListFormat`), and "Alle Studios belegt" / "All studios booked" in a piece that names
   every one of several studios. A block shorter than 30 minutes shows no text; a longer one too small for its text cuts
