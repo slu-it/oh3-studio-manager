@@ -335,3 +335,28 @@ fn a_file_error_names_the_path() {
     let error = no_keychain(&dir).load().unwrap_err();
     assert!(error.to_string().contains(FILE_NAME), "{error}");
 }
+
+/// A data dir that is a file: every path below it fails with "not a directory", not "not found".
+fn data_dir_that_is_a_file(dir: &TempDir) -> SecretStore {
+    let path = dir.path().join("a-file");
+    std::fs::write(&path, "x").unwrap();
+    SecretStore::with_store(path, None)
+}
+
+#[test]
+fn a_read_error_other_than_not_found_is_an_error() {
+    let dir = TempDir::new().unwrap();
+    assert!(matches!(
+        data_dir_that_is_a_file(&dir).load(),
+        Err(SecretError::File { .. })
+    ));
+}
+
+#[test]
+fn a_remove_error_other_than_not_found_is_an_error() {
+    let dir = TempDir::new().unwrap();
+    assert!(matches!(
+        data_dir_that_is_a_file(&dir).forget(),
+        Err(SecretError::File { .. })
+    ));
+}
