@@ -12,7 +12,7 @@ mod startup;
 mod style;
 #[cfg(test)]
 mod test_support;
-mod unpaid_panel;
+mod todo_panel;
 
 use rust_i18n::t;
 

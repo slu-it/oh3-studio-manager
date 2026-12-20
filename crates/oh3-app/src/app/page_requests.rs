@@ -7,7 +7,7 @@ use oh3_ui::store::StoreCommand;
 use oh3_ui::style;
 
 use super::OH3App;
-use crate::{sidebar, unpaid_panel};
+use crate::{sidebar, todo_panel};
 
 impl OH3App {
     /// Draws the sidebar and, on the Overview, the panel of unpaid bookings.
@@ -31,7 +31,7 @@ impl OH3App {
             });
         if self.navigation.page() == Page::Overview {
             let open = &mut self.settings.unpaid_open;
-            if let Some(id) = unpaid_panel::show(ui, self.unpaid.ids(), &self.directory, now, open) {
+            if let Some(id) = todo_panel::show(ui, self.unpaid.ids(), &self.directory, now, open) {
                 self.navigation.go(Page::Booking(id));
                 // The page would be drawn in the panel's width this once: show the frame drawn again without it.
                 ui.ctx().request_discard("a card opened a booking");
