@@ -406,4 +406,6 @@ mod exit_tests;
 #[cfg(test)]
 mod restore_tests;
 #[cfg(test)]
+mod settings_tests;
+#[cfg(test)]
 mod tests;
