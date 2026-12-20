@@ -14,6 +14,7 @@ use russh::keys::{HashAlg, PublicKey};
 pub mod fake;
 mod mirror;
 mod plan;
+pub mod secret;
 mod sftp;
 
 pub use mirror::{run, test_folder};

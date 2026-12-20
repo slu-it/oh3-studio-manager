@@ -1,1 +1,3 @@
 # Known gaps, mutants no test reaches (the reviewer agreed): <file>\t<mutation text>\t<why no test reaches it>
+crates/oh3-upload/src/secret.rs	replace platform_store -> Option<Arc<CredentialStore>> with None	Linux needs a running, unlocked Secret Service, which CI and the sandbox lack; the macOS copy has the same text and is not compiled on Linux
+crates/oh3-upload/src/secret.rs	replace platform_store -> Option<Arc<CredentialStore>> with Some(Arc::new(Default::default()))	The macOS and non-Unix functions are not compiled on Linux, and on Linux the same mutant is unviable

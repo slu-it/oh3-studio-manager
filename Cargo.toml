@@ -36,6 +36,9 @@ thiserror = "2.0.21"
 uuid = { version = "1.29.3", features = ["v7"] }
 russh = { version = "0.66.2", default-features = false, features = ["ring", "key-rsa", "key-ecdsa", "kex-ecdh", "cipher-aes-ctr", "cipher-aes-gcm"] }
 russh-sftp = { version = "4.0.0", default-features = false }
+keyring-core = "1"
+apple-native-keyring-store = { version = "1", features = ["keychain"] }
+zbus-secret-service-keyring-store = { version = "1", features = ["crypto-rust"] }
 tokio = { version = "1.54.2", default-features = false, features = ["rt", "net", "time"] }
 
 # Test-only

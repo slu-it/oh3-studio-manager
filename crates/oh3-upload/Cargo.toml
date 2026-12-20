@@ -14,11 +14,18 @@ repository.workspace = true
 test-support = []
 
 [dependencies]
+keyring-core.workspace = true
 oh3-website.workspace = true
 russh.workspace = true
 russh-sftp.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+apple-native-keyring-store.workspace = true
+
+[target.'cfg(all(unix, not(target_os = "macos")))'.dependencies]
+zbus-secret-service-keyring-store.workspace = true
 
 [dev-dependencies]
 bytes.workspace = true
