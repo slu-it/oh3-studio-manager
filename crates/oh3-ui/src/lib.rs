@@ -20,6 +20,7 @@ pub mod style;
 pub mod test_support;
 pub mod theme;
 pub mod type_patterns;
+pub mod website;
 pub mod widgets;
 
 rust_i18n::i18n!("../../locales", fallback = "de");
