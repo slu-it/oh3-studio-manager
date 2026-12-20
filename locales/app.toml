@@ -194,6 +194,7 @@ key_trust = { de = "Schlüssel vertrauen", en = "Trust key" }
 key_changed = { de = "Der Schlüssel des Servers hat sich geändert. Bisher: %{before} Jetzt: %{now}", en = "The server's key has changed. Before: %{before} Now: %{now}" }
 key_check = { de = "Prüfen Sie das mit Ihrem Anbieter, bevor Sie ihm vertrauen.", en = "Check this with your host before you trust it." }
 key_trust_new = { de = "Neuen Schlüssel vertrauen", en = "Trust new key" }
+key_trusted = { de = "Schlüssel vertraut, wird beim nächsten Hochladen verwendet.", en = "Key trusted, used at the next upload." }
 key_pending = { de = "Schlüssel vertraut, wird mit „Speichern“ übernommen.", en = "Key trusted, saved with \"Save\"." }
 
 # Buttons shared by the sheet, the dialog and the detail page.

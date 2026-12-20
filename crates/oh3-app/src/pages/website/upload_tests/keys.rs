@@ -175,3 +175,107 @@ fn a_pending_trust_for_another_server_is_not_mentioned(#[case] host: &str, #[cas
         "Schlüssel vertraut, wird mit „Speichern“ übernommen."
     ));
 }
+
+/// The saved settings with the key `which` trusted for their server.
+fn trusting(which: char) -> UploadSettings {
+    let mut settings = on();
+    settings.trust(key(which));
+    settings
+}
+
+/// A key prompt's source: a failed test of the saved server, or the last upload.
+fn key_failure(fixture: &mut Fixture, from_test: bool, error: UploadError) {
+    if from_test {
+        let saved = TestedServer {
+            host: "ssh.example.de".into(),
+            port: 2222,
+        };
+        fixture.test = TestState::Done(saved, TestResult::Failed(error));
+    } else {
+        fixture.last = Some(LastUpload::Failed(error));
+    }
+}
+
+#[rstest]
+#[case::unknown_in_the_test("de", true, false, "Schlüssel vertraut, wird beim nächsten Hochladen verwendet.")]
+#[case::unknown_in_the_upload("de", false, false, "Schlüssel vertraut, wird beim nächsten Hochladen verwendet.")]
+#[case::changed_in_the_test("en", true, true, "Key trusted, used at the next upload.")]
+#[case::changed_in_the_upload("en", false, true, "Key trusted, used at the next upload.")]
+fn a_key_prompt_for_the_key_that_is_trusted_by_now_gives_way_to_a_note(
+    #[case] locale: &str,
+    #[case] from_test: bool,
+    #[case] changed: bool,
+    #[case] note: &str,
+) {
+    let mut harness = tab(locale, trusting('b'));
+    let (a, b) = (key('a'), key('b'));
+    change(&mut harness, |fixture| {
+        let error = if changed {
+            UploadError::KeyChanged {
+                trusted: Box::new(a.clone()),
+                offered: Box::new(b.clone()),
+            }
+        } else {
+            UploadError::KeyUnknown(Box::new(b.clone()))
+        };
+        key_failure(fixture, from_test, error);
+    });
+
+    harness.get_by_role_and_label(Role::Label, note);
+    let save = if locale == "de" { "Speichern" } else { "Save" };
+    assert!(has(&harness, Role::Button, save), "the other buttons stay");
+    for button in [
+        "Schlüssel vertrauen",
+        "Neuen Schlüssel vertrauen",
+        "Trust key",
+        "Trust new key",
+    ] {
+        assert!(!has(&harness, Role::Button, button), "{button}");
+    }
+    assert!(
+        !harness.query_all_by_role(Role::Label).any(|label| label
+            .accesskit_node()
+            .value()
+            .is_some_and(|text| text.contains("SHA256:"))),
+        "no fingerprint is offered"
+    );
+}
+
+#[rstest]
+#[case::in_the_test(true)]
+#[case::in_the_upload(false)]
+fn a_key_prompt_for_another_key_than_the_trusted_one_stays(#[case] from_test: bool) {
+    let mut harness = tab("de", trusting('a'));
+    change(&mut harness, |fixture| {
+        key_failure(fixture, from_test, UploadError::KeyUnknown(Box::new(key('b'))));
+    });
+
+    click(&mut harness, "Schlüssel vertrauen");
+
+    assert!(matches!(
+        asked(&mut harness).as_slice(),
+        [UploadRequest::Trust { key: offered, .. }] if *offered == key('b')
+    ));
+    assert!(!label_exists(
+        &harness,
+        "Schlüssel vertraut, wird beim nächsten Hochladen verwendet."
+    ));
+}
+
+#[test]
+fn a_test_of_another_server_offers_its_key_though_it_is_the_one_trusted_for_the_saved_server() {
+    let mut harness = tab("de", trusting('b'));
+    change(&mut harness, |fixture| {
+        fixture.test = TestState::Done(
+            server(),
+            TestResult::Failed(UploadError::KeyUnknown(Box::new(key('b')))),
+        );
+    });
+
+    click(&mut harness, "Schlüssel vertrauen");
+
+    assert!(matches!(
+        asked(&mut harness).as_slice(),
+        [UploadRequest::Trust { key: offered, host, .. }] if *offered == key('b') && host == "tested.example.de"
+    ));
+}

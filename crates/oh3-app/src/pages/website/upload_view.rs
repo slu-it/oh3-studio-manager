@@ -242,7 +242,18 @@ fn lines(ui: &mut Ui, form: &UploadForm, view: UploadView<'_>) -> Option<UploadR
             TestResult::NoPassword => line(ui, None, t!("upload.test_no_password").into_owned()),
             TestResult::Failed(failure) => {
                 let id = Id::unique("website-upload-trust-test");
-                request = failed(ui, failure, id, (&server.host, server.port), |text| text);
+                request = failed(
+                    ui,
+                    failure,
+                    id,
+                    (&server.host, server.port),
+                    // Another server's key is not the saved server's, whatever it equals.
+                    view.settings.trusted().filter(|_| {
+                        let saved = view.settings.target();
+                        (server.host.as_str(), server.port) == (saved.host.as_str(), saved.port)
+                    }),
+                    |text| text,
+                );
             }
         }
     }
@@ -262,7 +273,8 @@ fn lines(ui: &mut Ui, form: &UploadForm, view: UploadView<'_>) -> Option<UploadR
         Some(LastUpload::Failed(failure)) => {
             let id = Id::unique("website-upload-trust-last");
             let target = view.settings.target();
-            let trust = failed(ui, failure, id, (&target.host, target.port), |text| {
+            let trusted = view.settings.trusted();
+            let trust = failed(ui, failure, id, (&target.host, target.port), trusted, |text| {
                 t!("upload.upload_failed", error = text).into_owned()
             });
             request = request.or(trust);
@@ -286,12 +298,14 @@ fn line(ui: &mut Ui, color: Option<egui::Color32>, text: String) {
 }
 
 /// A failure: the key prompt for a key error, else its text through `phrase`, in the error colour. A prompt's button
-/// returns the request to trust the key for `server`.
+/// returns the request to trust the key for `server`. A prompt for the key that `trusted` already is gives way to a
+/// note that it is used at the next upload.
 fn failed(
     ui: &mut Ui,
     failure: &UploadError,
     trust: Id,
     server: (&str, u16),
+    trusted: Option<&HostKey>,
     phrase: impl FnOnce(String) -> String,
 ) -> Option<UploadRequest> {
     let error = ui.visuals().error_fg_color;
@@ -303,6 +317,10 @@ fn failed(
             return None;
         }
     };
+    if trusted == Some(key) {
+        ui.add(Label::new(RichText::new(t!("upload.key_trusted")).weak()).wrap());
+        return None;
+    }
     let text = RichText::new(error_text(failure));
     let (text, note, button) = if changed {
         (text.color(error), t!("upload.key_check"), t!("upload.key_trust_new"))
