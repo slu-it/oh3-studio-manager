@@ -112,10 +112,15 @@ file is written (and later uploaded); `from` changes once a day. `hours` is the 
 
 ### When it generates (thread `oh3-website`)
 
-- At start, once the store is up; 3 minutes after the last change to calendar data (any successful save touching
-  studios, entry types, bookings, entries or the planning; every change starts the 3 minutes again); when the Berlin
+- At start, once the store is up; 3 minutes after the last change to calendar data (every change starts the 3 minutes
+  again); when the Berlin
   date changes (wall clock, checked at least every 60 s, as the backups do, ADR 0024); after a restore; and on "Jetzt
   erzeugen". Not at exit: the next start makes them.
+- A change is what the storage worker reports anyway: it sends the studios, the entry types, the bookings or the
+  planning again after every command that may have changed them (an entry's change sends the bookings, whose summaries
+  name their entries; ADR 0008), and all of them at start, also after a restore. The app counts each such list as a
+  change; the customers' list does not count. A failed command sends its lists too: one extra run, which writes
+  nothing, as the files did not change.
 - The storage worker stays the only owner of the database (ADR 0008): the thread asks for its data through the app,
   which sends `StoreCommand::PublicCalendar` and hands the answer on. No connection of its own: a third connection
   would keep `-wal`/`-shm` beside the database and make a restore's swap refuse (ADR 0024).
