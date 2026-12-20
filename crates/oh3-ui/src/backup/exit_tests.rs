@@ -1,10 +1,11 @@
-//! The exit, the drop, a thread that is gone, the fake and the real clock.
+//! The exit, the drop, a thread that is gone, the fake (each also with a restore) and the real clock.
 
 use super::tests::{
     DEADLINE, TEST_TICK, TestClock, Thread, backed_up_at_nine, data_folder, default_folder, file, files, set, started,
 };
 use super::*;
-use crate::test_support::name;
+use crate::store::StoreCommand;
+use crate::test_support::{id, name};
 use oh3_core::{BackupInterval, StudioColor};
 use oh3_storage::DATABASE_FILE_NAME;
 use std::time::Instant;
@@ -146,7 +147,7 @@ fn an_exit_backup_that_panics_is_gone() {
 }
 
 /// A thread whose spawn failed.
-pub(super) fn never_started(tmp: &TempDir) -> Backups {
+fn never_started(tmp: &TempDir) -> Backups {
     let (_, clock) = TestClock::at("08:00");
     let setup = worker::Setup {
         data_dir: tmp.path().to_path_buf(),
@@ -277,4 +278,61 @@ fn a_fake_is_gone_when_its_thread_is_dropped() {
 
     backups.try_events();
     assert!(backups.gone());
+}
+
+#[test]
+fn a_restore_for_a_thread_that_is_gone_gives_the_store_back() {
+    let (tmp, _db) = data_folder();
+    let backups = never_started(&tmp);
+    let (store, worker) = Store::fake();
+
+    let Err(store) = backups.restore(PathBuf::from("picked.sqlite3"), store) else {
+        panic!("a thread that never started took the store");
+    };
+
+    assert!(backups.gone());
+    store.send(StoreCommand::Delete(id(1)));
+    assert_eq!(worker.commands(), [StoreCommand::Delete(id(1))]);
+}
+
+#[test]
+fn a_fake_hands_out_the_restore_request_and_keeps_the_commands_around_it() {
+    let (backups, thread) = Backups::fake();
+    let (store, worker) = Store::fake();
+    let off = BackupSettings {
+        interval: oh3_core::BackupInterval::Off,
+        ..BackupSettings::default()
+    };
+
+    backups.send(BackupCommand::Now);
+    backups.restore(PathBuf::from("picked.sqlite3"), store).unwrap();
+    backups.send(BackupCommand::SetSettings(off.clone()));
+
+    let Some((picked, handed)) = thread.take_restore() else {
+        panic!("no restore request");
+    };
+    assert_eq!(picked, PathBuf::from("picked.sqlite3"));
+    handed.send(StoreCommand::Delete(id(1)));
+    assert_eq!(worker.commands(), [StoreCommand::Delete(id(1))]);
+    assert!(thread.take_restore().is_none());
+    assert_eq!(thread.commands(), [BackupCommand::Now, BackupCommand::SetSettings(off)]);
+}
+
+#[test]
+fn a_fake_answers_a_restore_through_emit() {
+    let (backups, thread) = Backups::fake();
+    let (store, worker) = Store::fake();
+
+    thread.emit(BackupEvent::Restored(RestoreOutcome::Refused {
+        store,
+        detail: "refused".to_owned(),
+    }));
+
+    let events = backups.try_events();
+    let [BackupEvent::Restored(RestoreOutcome::Refused { store, detail })] = events.as_slice() else {
+        panic!("{events:?}");
+    };
+    assert_eq!(detail, "refused");
+    store.send(StoreCommand::Delete(id(1)));
+    assert_eq!(worker.commands(), [StoreCommand::Delete(id(1))]);
 }
