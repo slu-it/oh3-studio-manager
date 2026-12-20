@@ -116,7 +116,7 @@ restoring = { de = "Daten werden wiederhergestellt …", en = "Restoring data �
 # Follows the failure's technical text in the banner when the previous data was put back.
 restore_put_back = { de = "Die bisherigen Daten wurden wiederhergestellt.", en = "The previous data was put back." }
 restored = { de = "Wiederhergestellt: %{name}", en = "Restored: %{name}" }
-explanation = { de = "Die App sichert die Daten in diesen Ordner: im gewählten Abstand, wenn sich etwas geändert hat, beim Beenden und vor jedem Update der Daten. Sie behält die letzten 12 automatischen Sicherungen und die letzte vom Beenden; manuelle Sicherungen bleiben alle.", en = "The app backs up the data into this folder: at the chosen interval when something changed, on exit, and before every update of the data. It keeps the last 12 automatic backups and the last one from exit; manual backups are all kept." }
+explanation = { de = "Die App sichert die Daten in diesen Ordner: im gewählten Abstand, wenn sich etwas geändert hat, beim Beenden und vor jedem Update der Daten. Sie behält die letzten %{interval} Sicherungen im gewählten Abstand und die letzte vom Beenden; manuelle Sicherungen bleiben alle.", en = "The app backs up the data into this folder: at the chosen interval when something changed, on exit, and before every update of the data. It keeps the last %{interval} interval backups and the last one from exit; manual backups are all kept." }
 
 # Buttons shared by the sheet, the dialog and the detail page.
 [action]

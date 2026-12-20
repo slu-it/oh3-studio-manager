@@ -190,7 +190,10 @@ fn rows(ui: &mut egui::Ui, view: BackupView<'_>) -> BackupChanges {
         .wrap(),
     );
     ui.add_space(ui.spacing().item_spacing.y);
-    ui.add(Label::new(RichText::new(t!("backup.explanation")).weak()).wrap());
+    // The text says "the last one" for the exit backups; `the_explanation_is_the_whole_text…` pins that to `keep()`.
+    let interval = BackupKind::Interval.keep().unwrap_or_default();
+    let explanation = t!("backup.explanation", interval = interval);
+    ui.add(Label::new(RichText::new(explanation).weak()).wrap());
 
     BackupChanges {
         settings: (new != *settings).then_some(new),

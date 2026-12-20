@@ -207,11 +207,21 @@ fn the_tab_shows_all_its_rows(
     });
 }
 
-#[test]
-fn the_explanation_is_the_whole_text() {
-    let harness = tab();
+#[rstest]
+#[case::german(
+    "de",
+    "Die App sichert die Daten in diesen Ordner: im gewählten Abstand, wenn sich etwas geändert hat, beim Beenden und vor jedem Update der Daten. Sie behält die letzten {interval} Sicherungen im gewählten Abstand und die letzte vom Beenden; manuelle Sicherungen bleiben alle."
+)]
+#[case::english(
+    "en",
+    "The app backs up the data into this folder: at the chosen interval when something changed, on exit, and before every update of the data. It keeps the last {interval} interval backups and the last one from exit; manual backups are all kept."
+)]
+fn the_explanation_is_the_whole_text_with_the_numbers_the_retention_keeps(#[case] locale: &str, #[case] text: &str) {
+    assert_eq!(BackupKind::Exit.keep(), Some(1), "the explanation says 'the last one'");
+    let harness = tab_in(locale, BackupStatus::default());
 
-    harness.get_by_label("Die App sichert die Daten in diesen Ordner: im gewählten Abstand, wenn sich etwas geändert hat, beim Beenden und vor jedem Update der Daten. Sie behält die letzten 12 automatischen Sicherungen und die letzte vom Beenden; manuelle Sicherungen bleiben alle.");
+    let interval = BackupKind::Interval.keep().unwrap().to_string();
+    harness.get_by_label(&text.replace("{interval}", &interval));
 }
 
 #[test]
