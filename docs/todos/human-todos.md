@@ -7,20 +7,20 @@ Tick a box when done, or write a note under the item; notes become bug reports f
 a round adds its items to the topics they belong to.
 
 ## Before the first start of a new build
-- [ ] Once, before the studio starts with 1.0.0 (the last time data may be thrown away): the schema restarted at
-      version 1 (ADR 0019, one baseline migration); older databases are not migrated. With the app closed,
-      delete `oh3-studio-manager.sqlite3`, `-wal` and `-shm` in `tmp/dev-data` and, if you used the installed app,
-      in `~/Library/Application Support/de.oh3-studios.manager/`. Otherwise the app says the database "stammt von
-      einer neueren Version von OH3 Studio Manager" ("was written by a newer version"), or, for a file at the old
-      version 1 (2026-12-13 or earlier), fails to load the studios.
+- [ ] Updating the studio from 1.0.0 to 1.1.0 (migrations 2 and 3; `docs/releasing.md`): with 1.0.0 closed, copy
+      `~/Library/Application Support/de.oh3-studios.manager/` somewhere safe, and install 1.1.0 on every Mac that
+      opens the same data before any of them starts it (1.0.0 refuses the file once 1.1.0 has opened it). At the
+      first start, `backups/` in that folder holds one `oh3-backup_…_pre-update.sqlite3`; every studio, booking and
+      entry is still there, the Planning tab shows a break of 30 minutes and Einstellungen › Eintragsarten the roles
+      named under "Decide". Never delete the database to get past an error: send the startup error text instead.
 
 ## CI, release, install (never ran: the sandbox cannot run GitHub Actions or build a dmg)
 - [ ] Push `master`. The `ci` run is green on Linux and macOS and lists three package artifacts
       (`…-linux-x86_64.tar.gz`, `…-macos-arm64.tar.gz`, `…-macos-arm64.dmg`) kept for 7 days, plus `test-reports-*`.
       If anything is red: download `test-reports-*` into `tmp/` and say "CI failed" (skill `ci-failure`).
-- [ ] Push a tag `v1.0.0` (`git tag v1.0.0 && git push origin v1.0.0`) on the commit that sets the version to 1.0.0,
+- [ ] Push a tag `v1.1.0` (`git tag v1.1.0 && git push origin v1.1.0`) on the commit that sets the version to 1.1.0,
       after its master run passed: the `release` run attaches the three files to the GitHub Release
-      "OH3 Studio Manager 1.0.0". Optional: a wrong tag (e.g. `v9.9.9`) on a throwaway commit stops at
+      "OH3 Studio Manager 1.1.0". Optional: a wrong tag (e.g. `v9.9.9`) on a throwaway commit stops at
       "Validate tag"; delete it afterwards.
 - [ ] Open the dmg, drag the app to Applications, start it. Expect a Gatekeeper warning (unsigned); open it via System
       Settings › Privacy & Security › "Open Anyway" (steps in `docs/releasing.md`). The database then exists in

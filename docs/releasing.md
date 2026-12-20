@@ -40,9 +40,11 @@ never edited or reordered, because the studio's database already ran it (ADR 000
 must open the data of every earlier one; deleting the database is no longer a way out.
 
 The way back is closed by each release that migrates: once it has opened the database, an older release refuses the
-file as too new (ADR 0003). The first such release is the one with migration 2 (2026-12-19, the configurable staffing
-break, ADR 0018). Before installing it, every machine that opens the same data gets the new build, and a backup copy
-of the data folder is kept until it has run for a while.
+file as too new (ADR 0003). The first such release is 1.1.0: it brings migration 2 (the configurable staffing break,
+ADR 0018) and migration 3 (the planning role of the entry types, ADR 0023). Before installing it, every machine that
+opens the same data gets the new build. From 1.1.0 on, the app writes a `pre-update` backup into the backup folder
+before it migrates an older database (ADR 0024); a copy of the data folder made with the app closed is still kept until
+the new release has run for a while.
 
 ## First start of an unsigned build on macOS
 
