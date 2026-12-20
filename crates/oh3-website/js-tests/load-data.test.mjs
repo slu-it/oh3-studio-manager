@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { load, C } from "./load.mjs";
 
-const good = { version: 2, from: "2026-12-20", until: "2027-12-20", hours: [7, 23], studios: ["Studio 1"], busy: {} };
+const studio = (name, color = "#ff9500", text = "#000000") => ({ name, color, text });
+const good = { version: 3, from: "2026-12-20", until: "2027-12-20", hours: [7, 23], studios: [studio("Studio 1")], busy: {} };
 
 test("loadCalendar: fetches the name with ?t=<now> and cache no-store", async () => {
   const calls = [];
@@ -27,29 +28,32 @@ test("loadCalendar: the query is the clock in milliseconds", async () => {
   assert.ok(stamp >= before && stamp <= Date.now(), url);
 });
 
-test("loadCalendar: a failed request, a bad status, a broken JSON and a version 1 file all reject", async () => {
+test("loadCalendar: a failed request, a bad status, a broken JSON and a version 2 file all reject", async () => {
   const failures = [
     async () => { throw new Error("offline"); },
     async () => new Response("", { status: 404 }),
     async () => ({ ok: true, json: async () => { throw new SyntaxError("bad"); } }),
-    async () => ({ ok: true, json: async () => ({ version: 1, from: "2026-12-20", until: "2027-12-20", hours: [7, 23], busy: {} }) }),
+    async () => ({ ok: true, json: async () => ({ ...good, version: 2, studios: ["Studio 1"] }) }),
   ];
   for (const fakeFetch of failures) {
     await assert.rejects(load({ fetch: fakeFetch }).loadCalendar("a.json"));
   }
 });
 
-test("isValid: the shape of the JSON", () => {
+test("isValid: only version 3", () => {
   assert.equal(C.isValid(good), true);
+  for (const version of [1, 2, 4, "3", undefined]) {
+    assert.equal(C.isValid({ ...good, version }), false, String(version));
+  }
+});
+
+test("isValid: the shape of the JSON", () => {
   assert.equal(C.isValid(null), false);
-  assert.equal(C.isValid({ ...good, version: 1 }), false);
-  assert.equal(C.isValid({ ...good, version: 3 }), false);
   assert.equal(C.isValid({ ...good, studios: [] }), true, "no studios is a valid file");
-  assert.equal(C.isValid({ ...good, studios: ["A", "B"] }), true);
+  assert.equal(C.isValid({ ...good, studios: [studio("A"), studio("B", "#007aff", "#ffffff")] }), true);
   assert.equal(C.isValid({ ...good, studios: undefined }), false);
   assert.equal(C.isValid({ ...good, studios: "Studio 1" }), false);
-  assert.equal(C.isValid({ ...good, studios: { 0: "Studio 1", length: 1 } }), false);
-  assert.equal(C.isValid({ ...good, studios: ["A", 5] }), false);
+  assert.equal(C.isValid({ ...good, studios: { 0: studio("A"), length: 1 } }), false);
   assert.equal(C.isValid({ ...good, from: "20.12.2026" }), false);
   assert.equal(C.isValid({ ...good, until: 5 }), false);
   assert.equal(C.isValid({ ...good, hours: [7] }), false);
@@ -58,4 +62,32 @@ test("isValid: the shape of the JSON", () => {
   assert.equal(C.isValid({ ...good, hours: [7.5, 23] }), false);
   assert.equal(C.isValid({ ...good, busy: null }), false);
   assert.equal(C.isValid({ ...good, busy: [] }), false);
+});
+
+test("isValid: busy holds a list per day", () => {
+  assert.equal(C.isValid({ ...good, busy: { "2026-12-21": [] } }), true);
+  for (const day of [null, 5, "x", {}, { length: 0 }]) {
+    assert.equal(C.isValid({ ...good, busy: { "2026-12-21": [], "2026-12-22": day } }), false, JSON.stringify(day));
+  }
+});
+
+test("isValid: a studio is an object with a name and two #rrggbb colours", () => {
+  const bad = [
+    "Studio 1", // a version 2 name
+    null,
+    [],
+    { color: "#ff9500", text: "#000000" },
+    { name: 5, color: "#ff9500", text: "#000000" },
+    { name: "A", text: "#000000" },
+    { name: "A", color: "#ff9500" },
+    { name: "A", color: "red", text: "#000000" },
+    { name: "A", color: "#fff", text: "#000000" },
+    { name: "A", color: "url(x)", text: "#000000" },
+    { name: "A", color: "#ff9500", text: "black" },
+    { name: "A", color: "#ff9500", text: "#000" },
+    { name: "A", color: "#ff9500;x:y", text: "#000000" },
+  ];
+  for (const one of bad) {
+    assert.equal(C.isValid({ ...good, studios: [studio("B"), one] }), false, JSON.stringify(one));
+  }
 });

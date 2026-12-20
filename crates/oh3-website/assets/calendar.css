@@ -116,6 +116,106 @@ button[aria-pressed="true"] {
   background-size: 100% calc(100% / var(--rows));
 }
 
+/* The lanes: one per studio side by side, each tinted with its studio's colour (--lane, set by the script). The tint
+   is a layer of its own below the blocks, so that the hour lines show through; the shade is drawn after the lanes
+   and lies above it. */
+.lanes {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+}
+
+.lane {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.lane::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  background: var(--lane);
+  opacity: 0.12;
+}
+
+.lane + .lane {
+  border-left: 1px solid var(--line);
+}
+
+/* The small header of each lane under the day's header (the combined calendar's day view). */
+.laneheads {
+  display: flex;
+  height: 1.7rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.lanehead {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0 0.25rem;
+  font-size: 0.8em;
+}
+
+/* The name is an element of its own: a bare text node of a flex row is an anonymous item that cannot be cut. */
+.lanehead .name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lanehead + .lanehead {
+  border-left: 1px solid var(--line);
+}
+
+.dot,
+.swatch {
+  display: inline-block;
+  flex: none;
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 50%;
+}
+
+.swatch {
+  border-radius: 3px;
+}
+
+.axis .laneheads {
+  border-bottom-color: transparent;
+}
+
+.tap {
+  min-height: 1.4em;
+  margin-bottom: 0.4rem;
+  font-weight: 600;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1rem;
+  margin-top: 0.6rem;
+  color: var(--muted);
+}
+
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
 .state-nodata .shade {
   background: var(--shade-nodata);
 }
@@ -136,7 +236,9 @@ button[aria-pressed="true"] {
   white-space: nowrap;
   text-overflow: ellipsis;
   padding: 0.15rem 0.4rem;
-  background: var(--busy);
+  background-color: var(--busy);
+  /* Blocks that only touch stay two: the page's colour as a hairline at the bottom of each. */
+  border-bottom: 1px solid var(--bg);
   color: var(--busy-text);
   border-radius: var(--radius);
   font-size: 0.85em;

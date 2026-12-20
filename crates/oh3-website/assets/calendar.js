@@ -34,8 +34,6 @@ var OH3Calendar = (function () {
   };
 
   var WEEK_FROM_WIDTH = 600;
-  // A block shorter than this (minutes) shows no text: not even one line fits.
-  var SHORT_BLOCK = 30;
   var DAY_MS = 86400000;
 
   function strings(lang) {
@@ -151,45 +149,39 @@ var OH3Calendar = (function () {
     return pad(Math.floor(minutes / 60)) + ":" + pad(minutes % 60);
   }
 
-  // The indices of a part that name one of the file's `count` studios, each once, in the part's order.
-  function studioIndices(list, count) {
-    if (!Array.isArray(list)) {
-      return [];
-    }
-    return list.filter(function (index, position) {
-      return Number.isInteger(index) && index >= 0 && index < count && list.indexOf(index) === position;
-    });
-  }
-
   // What one day shows. "past": before today, shaded, no blocks. "nodata": outside from..until, shaded.
   // "open": busy blocks clipped to the hours (and, today, to now); the time before `pastUntil` is shaded.
+  // `lanes` holds one list of blocks { from, until } per studio, in the file's order, items of a studio that share
+  // an instant merged.
   function dayModel(date, data, now) {
     var start = data.hours[0] * 60;
     var end = data.hours[1] * 60;
+    var count = data.studios.length;
     if (date < now.date) {
-      return { state: "past", date: date, pastUntil: end, blocks: [] };
+      return { state: "past", date: date, pastUntil: end, lanes: OH3Layout.lanesOf([], count) };
     }
     if (date < data.from || date > data.until) {
-      return { state: "nodata", date: date, pastUntil: start, blocks: [] };
+      return { state: "nodata", date: date, pastUntil: start, lanes: OH3Layout.lanesOf([], count) };
     }
     var today = date === now.date;
-    var model = { state: "open", date: date, pastUntil: today ? clamp(now.minutes, start, end) : start, blocks: [] };
+    var items = [];
     (data.busy[date] || []).forEach(function (part) {
+      if (!Array.isArray(part)) {
+        return;
+      }
       var from = Math.max(parseClock(part[0]), start, today ? now.minutes : 0);
       var until = Math.min(parseClock(part[1]), end);
-      var studios = studioIndices(part[2], data.studios.length);
-      if (from < until && studios.length > 0) {
-        model.blocks.push({ from: from, until: until, studios: studios });
+      if (from < until) {
+        // An index that names no studio of the file lands in no lane.
+        items.push({ from: from, until: until, studio: part[2] });
       }
     });
-    return model;
-  }
-
-  // Top and height in percent of the hours window.
-  function blockGeometry(block, hours) {
-    var start = hours[0] * 60;
-    var span = (hours[1] - hours[0]) * 60;
-    return { top: ((block.from - start) / span) * 100, height: ((block.until - block.from) / span) * 100 };
+    return {
+      state: "open",
+      date: date,
+      pastUntil: today ? clamp(now.minutes, start, end) : start,
+      lanes: OH3Layout.lanesOf(items, count),
+    };
   }
 
   // The block's accessible name: its text and the times.
@@ -235,7 +227,7 @@ var OH3Calendar = (function () {
     return (
       typeof data === "object" &&
       data !== null &&
-      data.version === 2 &&
+      data.version === 3 &&
       typeof data.from === "string" &&
       /^\d{4}-\d\d-\d\d$/.test(data.from) &&
       typeof data.until === "string" &&
@@ -248,12 +240,13 @@ var OH3Calendar = (function () {
       data.hours[0] < data.hours[1] &&
       data.hours[1] <= 24 &&
       Array.isArray(data.studios) &&
-      data.studios.every(function (name) {
-        return typeof name === "string";
-      }) &&
+      data.studios.every(OH3Layout.isStudio) &&
       typeof data.busy === "object" &&
       data.busy !== null &&
-      !Array.isArray(data.busy)
+      !Array.isArray(data.busy) &&
+      Object.keys(data.busy).every(function (date) {
+        return Array.isArray(data.busy[date]);
+      })
     );
   }
 
@@ -278,60 +271,35 @@ var OH3Calendar = (function () {
   }
 
   // The thin DOM part.
-  function element(doc, tag, attributes, children) {
-    var node = doc.createElement(tag);
-    Object.keys(attributes || {}).forEach(function (key) {
-      node.setAttribute(key, attributes[key]);
-    });
-    (children || []).forEach(function (child) {
-      node.appendChild(typeof child === "string" ? doc.createTextNode(child) : child);
-    });
-    return node;
-  }
+  var element = OH3Layout.element;
 
-  function percent(value) {
-    return value + "%";
-  }
-
-  function column(doc, lang, date, data, now) {
+  function column(doc, lang, date, data, now, view, onTap) {
     var model = dayModel(date, data, now);
     var rows = data.hours[1] - data.hours[0];
-    var body = element(doc, "div", { class: "body state-" + model.state, style: "--rows:" + rows });
+    var body = element(doc, "div", { class: "body state-" + model.state, style: "--rows:" + rows }, [
+      OH3Layout.lanesNode(doc, { lang: lang, data: data, view: view, onTap: onTap, labelOf: blockLabel }, model),
+    ]);
     var shaded = (model.pastUntil - data.hours[0] * 60) / (rows * 60);
     if (model.state !== "open") {
       body.appendChild(element(doc, "div", { class: "shade", style: "top:0;height:100%" }));
     } else if (shaded > 0) {
-      body.appendChild(element(doc, "div", { class: "shade", style: "top:0;height:" + percent(shaded * 100) }));
+      body.appendChild(element(doc, "div", { class: "shade", style: "top:0;height:" + OH3Layout.percent(shaded * 100) }));
     }
-    model.blocks.forEach(function (block) {
-      var geometry = blockGeometry(block, data.hours);
-      var text = OH3Labels.bookedText(lang, data.studios, block.studios);
-      body.appendChild(
-        element(
-          doc,
-          "div",
-          {
-            class: block.until - block.from < SHORT_BLOCK ? "block short" : "block",
-            role: "img",
-            "aria-label": blockLabel(text, block),
-            title: text,
-            style: "top:" + percent(geometry.top) + ";height:" + percent(geometry.height),
-          },
-          [text]
-        )
-      );
-    });
     var head = element(doc, "div", { class: "head" + (date === now.date ? " today" : "") }, [dayLabel(lang, date)]);
-    return element(doc, "div", { class: "col" }, [head, body]);
+    var parts = OH3Layout.hasLaneHeads(data, view) ? [head, OH3Layout.laneHeads(doc, data.studios), body] : [head, body];
+    return element(doc, "div", { class: "col" }, parts);
   }
 
-  function axis(doc, hours) {
+  function axis(doc, data, view) {
+    var hours = data.hours;
     var body = element(doc, "div", { class: "body", style: "--rows:" + (hours[1] - hours[0]) });
     for (var hour = hours[0]; hour <= hours[1]; hour++) {
       var top = ((hour - hours[0]) / (hours[1] - hours[0])) * 100;
-      body.appendChild(element(doc, "span", { class: "hour", style: "top:" + percent(top) }, [timeLabel(hour * 60)]));
+      body.appendChild(element(doc, "span", { class: "hour", style: "top:" + OH3Layout.percent(top) }, [timeLabel(hour * 60)]));
     }
-    return element(doc, "div", { class: "col axis" }, [element(doc, "div", { class: "head" }, ["\u00a0"]), body]);
+    var head = element(doc, "div", { class: "head" }, ["\u00a0"]);
+    var parts = OH3Layout.hasLaneHeads(data, view) ? [head, OH3Layout.laneHeads(doc), body] : [head, body];
+    return element(doc, "div", { class: "col axis" }, parts);
   }
 
   function start(doc, win) {
@@ -359,10 +327,14 @@ var OH3Calendar = (function () {
     // recreate the live region (which would never be announced).
     var bar = {};
     var gridHost = element(doc, "div", { class: "grid-host" });
+    var tap = OH3Layout.tapLine(doc);
+    // A click on a block shows its text (and stops here); a click anywhere else in the grid clears the line.
+    gridHost.addEventListener("click", tap.clear);
 
     function go(direction) {
       return function () {
         state.anchor = step(state.view, state.anchor, direction, state.today, state.data.until);
+        tap.clear();
         update();
       };
     }
@@ -370,6 +342,7 @@ var OH3Calendar = (function () {
     function setView(view) {
       return function () {
         state.view = view;
+        tap.clear();
         update();
       };
     }
@@ -379,6 +352,7 @@ var OH3Calendar = (function () {
       bar.forward = button("›", go(1), { "aria-label": t.next });
       bar.today = button(t.today, function () {
         state.anchor = state.today;
+        tap.clear();
         update();
       });
       bar.day = button(t.day, setView("day"), { "aria-pressed": "false" });
@@ -417,9 +391,9 @@ var OH3Calendar = (function () {
         bar.range.appendChild(doc.createTextNode(text));
       }
       var days = visibleDays(state.view, state.anchor);
-      var columns = [axis(doc, data.hours)].concat(
+      var columns = [axis(doc, data, state.view)].concat(
         days.map(function (date) {
-          return column(doc, lang, date, data, now);
+          return column(doc, lang, date, data, now, state.view, tap.show);
         })
       );
       while (gridHost.firstChild) {
@@ -432,7 +406,7 @@ var OH3Calendar = (function () {
     loadCalendar(jsonName).then(
       function (data) {
         state.data = data;
-        show(element(doc, "div", { class: "cal" }, [buildBar(), gridHost]));
+        show(element(doc, "div", { class: "cal" }, [buildBar(), tap.node, gridHost, OH3Layout.legend(doc, data)]));
         update();
         // "Now" moves on while the page stays open: the grid is drawn again.
         win.setInterval(update, 30000);
@@ -462,7 +436,6 @@ var OH3Calendar = (function () {
     step: step,
     timeLabel: timeLabel,
     dayModel: dayModel,
-    blockGeometry: blockGeometry,
     blockLabel: blockLabel,
     dayLabel: dayLabel,
     rangeLabel: rangeLabel,

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { load } from "./load.mjs";
 
 // A minimal document: just what the page's thin DOM part calls. Checked against the DOM standard (and MDN) for
-// what the tests rely on: setAttribute stores the value as a string; getAttribute returns null for an attribute that
+// what the tests rely on: events bubble from a node to its parents until stopPropagation; setAttribute stores the value as a string; getAttribute returns null for an attribute that
 // is absent and "" for a boolean attribute set to ""; removeAttribute removes it; appendChild/removeChild move
 // children; createElement/createTextNode return nodes. Responses are real `Response` objects (node's, the fetch
 // standard's), so `ok`, `status` and `json()` are the real ones. The look in a browser is checked by hand.
@@ -14,15 +14,24 @@ class Node {
     this.attributes = {};
     this.children = [];
     this.listeners = {};
+    this.parent = null;
+    // style.setProperty as the DOM has it: a custom property or a property name with its value as a string.
+    this.style = { props: {}, setProperty(name, value) { this.props[name] = String(value); } };
   }
   setAttribute(key, value) { this.attributes[key] = String(value); }
   getAttribute(key) { return this.attributes[key] ?? null; }
   removeAttribute(key) { delete this.attributes[key]; }
-  appendChild(child) { this.children.push(child); return child; }
-  removeChild(child) { this.children.splice(this.children.indexOf(child), 1); }
+  appendChild(child) { child.parent = this; this.children.push(child); return child; }
+  removeChild(child) { child.parent = null; this.children.splice(this.children.indexOf(child), 1); }
   get firstChild() { return this.children[0] ?? null; }
   addEventListener(type, listener) { this.listeners[type] = listener; }
-  click() { this.listeners.click(); }
+  // A click bubbles to the parents until a listener stops it, as in the DOM.
+  click() {
+    const event = { stopped: false, stopPropagation() { this.stopped = true; } };
+    for (let node = this; node && !event.stopped; node = node.parent) {
+      node.listeners.click?.(event);
+    }
+  }
   all() { return [this, ...this.children.flatMap((child) => (child.all ? child.all() : []))]; }
   textContent() { return this.text ?? this.children.map((child) => child.textContent()).join(""); }
 }
@@ -54,14 +63,16 @@ function page(json, { language = "en-US", width = 1000, fetch, autostart = false
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 const { C } = await import("./load.mjs");
-const tomorrow = () => C.addDays(C.berlinNow(new Date()).date, 1);
-const data = (studios = ["Studio 1", "Studio 2"], parts = [["09:30", "12:30", [0]]]) => ({
-  version: 2,
+const palette = [["#ff9500", "#000000"], ["#007aff", "#ffffff"], ["#34c759", "#000000"]];
+const studioOf = (name, i) => ({ name, color: palette[i % 3][0], text: palette[i % 3][1] });
+// Items on each of the next 14 days, so that tomorrow and the whole next week have them whenever the test runs.
+const data = (names = ["Studio 1", "Studio 2"], parts = [["09:30", "12:30", 0]]) => ({
+  version: 3,
   from: "2020-01-01",
   until: "2099-01-01",
   hours: [7, 23],
-  studios,
-  busy: { [tomorrow()]: parts },
+  studios: names.map(studioOf),
+  busy: Object.fromEntries(Array.from({ length: 14 }, (_, k) => [C.addDays(C.berlinNow(new Date()).date, k + 1), parts])),
 });
 const buttons = (root) => root.all().filter((node) => node.tag === "button");
 const pressed = (root) => buttons(root).filter((b) => b.getAttribute("aria-pressed") === "true").map((b) => b.textContent());
@@ -99,8 +110,8 @@ test("a block carries its accessible name; next day shows tomorrow's block", asy
   assert.deepEqual(blocks(root).map((n) => n.getAttribute("aria-label")), ["Studio 1 booked 09:30–12:30"]);
 });
 
-test("a block's text and its title are the whole label, the aria-label adds the times", async () => {
-  const { root, start } = page(data(["Studio 1", "Studio 2", "Studio 3"], [["10:00", "12:00", [0, 2]]]), {
+test("a block's text is '{Studio} belegt'; its title and aria-label add the times", async () => {
+  const { root, start } = page(data(["Studio 1", "Studio 2", "Studio 3"], [["10:00", "12:00", 2]]), {
     language: "de-DE",
     width: 599,
   });
@@ -108,27 +119,36 @@ test("a block's text and its title are the whole label, the aria-label adds the 
   await settle();
   nextDay(root, "Weiter");
   const [block] = blocks(root);
-  assert.equal(block.getAttribute("title"), "Studio 1 und Studio 3 belegt");
-  assert.equal(block.getAttribute("aria-label"), "Studio 1 und Studio 3 belegt 10:00–12:00");
-  assert.equal(block.textContent(), "Studio 1 und Studio 3 belegt");
+  assert.equal(block.getAttribute("title"), "Studio 3 belegt 10:00–12:00");
+  assert.equal(block.getAttribute("aria-label"), "Studio 3 belegt 10:00–12:00");
+  assert.equal(block.textContent(), "Studio 3 belegt");
 });
 
 test("a block shorter than 30 minutes has the class that hides its text; title and aria-label stay", async () => {
-  const parts = [["08:00", "08:15", [0]], ["09:00", "09:29", [0]], ["10:00", "10:30", [0]], ["12:00", "14:00", [0]]];
+  const parts = [["08:00", "08:15", 0], ["09:00", "09:29", 0], ["10:00", "10:30", 0], ["12:00", "14:00", 0]];
   const { root, start } = page(data(["Studio 1"], parts), { width: 599 });
   start();
   await settle();
   nextDay(root);
   const found = blocks(root);
   assert.deepEqual(found.map((n) => n.getAttribute("class")), ["block short", "block short", "block", "block"]);
-  assert.equal(found[0].getAttribute("title"), "Studio 1 booked");
+  assert.equal(found[0].getAttribute("title"), "Studio 1 booked 08:00–08:15");
   assert.equal(found[0].getAttribute("aria-label"), "Studio 1 booked 08:00–08:15");
   assert.equal(found[0].textContent(), "Studio 1 booked");
 });
 
+test("a block's title and label are the merged block's times", async () => {
+  const parts = [["09:30", "12:30", 0], ["09:30", "12:30", 0], ["12:00", "14:00", 0], ["14:00", "15:00", 0]];
+  const { root, start } = page(data(["Studio 1"], parts), { width: 599 });
+  start();
+  await settle();
+  nextDay(root);
+  assert.deepEqual(blocks(root).map((n) => n.getAttribute("title")), ["Studio 1 booked 09:30–14:00", "Studio 1 booked 14:00–15:00"]);
+});
+
 test("a name with markup is a text node, never an element, and the attributes hold it as it is", async () => {
   const name = '<b>Studio</b> "1" & <script>';
-  const { root, start } = page(data([name, "B"], [["10:00", "12:00", [0]]]), { width: 599 });
+  const { root, start } = page(data([name, "B"], [["10:00", "12:00", 0]]), { width: 599 });
   start();
   await settle();
   nextDay(root);
@@ -136,8 +156,12 @@ test("a name with markup is a text node, never an element, and the attributes ho
   assert.equal(block.children.length, 1);
   assert.equal(block.children[0].tag, "#text");
   assert.equal(block.children[0].text, `${name} booked`);
-  assert.equal(block.getAttribute("title"), `${name} booked`);
+  assert.equal(block.getAttribute("title"), `${name} booked 10:00–12:00`);
   assert.equal(block.getAttribute("aria-label"), `${name} booked 10:00–12:00`);
+  const heads = root.all().filter((n) => n.getAttribute("class") === "lanehead");
+  assert.equal(byClass(heads[0], "name")[0].children[0].text, name);
+  const entry = root.all().find((n) => n.getAttribute("class") === "legend-item");
+  assert.equal(entry.textContent(), name);
   assert.deepEqual(root.all().filter((n) => ["b", "script"].includes(n.tag)), []);
 });
 
@@ -223,4 +247,192 @@ test("the axis header holds a no-break space and each hour label's top is its li
   assert.equal(hours[8].getAttribute("style"), "top:50%");
   assert.equal(hours[16].textContent(), "23:00");
   assert.equal(hours[16].getAttribute("style"), "top:100%");
+});
+
+const cls = (node) => node.getAttribute("class") ?? "";
+const byClass = (root, name) => root.all().filter((n) => cls(n) === name);
+const columns = (root) => root.all().filter((n) => cls(n).startsWith("col"));
+const lanesIn = (root) => byClass(root, "lane");
+const bodies = (root) => root.all().filter((n) => cls(n).startsWith("body"));
+const colours = ([color, text]) => ({ "background-color": color, color: text });
+
+async function shown(json, options) {
+  const result = page(json, options);
+  result.start();
+  await settle();
+  return result;
+}
+
+test("the combined day view has a header per studio under the day's header: a dot and the name, in the file's order", async () => {
+  const { root } = await shown(data(["Studio 1", "Studio 2"]), { width: 599 });
+  nextDay(root);
+  const [axis, day] = columns(root);
+  assert.deepEqual(day.children.map(cls), ["head", "laneheads", "body state-open"]);
+  const heads = byClass(day, "lanehead");
+  assert.deepEqual(heads.map((n) => n.textContent()), ["Studio 1", "Studio 2"]);
+  assert.deepEqual(heads.map((n) => byClass(n, "dot")[0].style.props), [
+    { "background-color": "#ff9500" },
+    { "background-color": "#007aff" },
+  ]);
+  // The name is an element of its own: a bare text node of a flex row cannot be cut with "…".
+  assert.deepEqual(heads.map((n) => n.children.map(cls)), [["dot", "name"], ["dot", "name"]]);
+  assert.deepEqual(heads.map((n) => byClass(n, "name")[0].children.map((c) => [c.tag, c.text])), [[["#text", "Studio 1"]], [["#text", "Studio 2"]]]);
+  // The axis keeps the grid lines level with the day's: a spacer as high as the lane headers.
+  assert.deepEqual(axis.children.map(cls), ["head", "laneheads spacer", "body"]);
+});
+
+test("the combined week view has thin lanes and no lane headers, in every day", async () => {
+  const { root } = await shown(data(["Studio 1", "Studio 2"]));
+  nextDay(root);
+  assert.equal(byClass(root, "laneheads").length, 0);
+  assert.equal(byClass(root, "laneheads spacer").length, 0);
+  assert.equal(lanesIn(root).length, 14);
+});
+
+test("a day has one lane per studio, in the file's order, and the block is in its studio's lane", async () => {
+  const { root } = await shown(data(["Studio 1", "Studio 2", "Studio 3"], [["10:00", "11:00", 2], ["12:00", "13:00", 0]]), { width: 599 });
+  nextDay(root);
+  const lanes = lanesIn(root);
+  assert.equal(lanes.length, 3);
+  assert.deepEqual(lanes.map((lane) => blocks(lane).map((n) => n.getAttribute("title"))), [
+    ["Studio 1 booked 12:00–13:00"],
+    [],
+    ["Studio 3 booked 10:00–11:00"],
+  ]);
+});
+
+test("the combined week view's blocks have no visible text, but a title and an accessible name", async () => {
+  const { root } = await shown(data(["Studio 1", "Studio 2"], [["10:00", "12:00", 1]]));
+  nextDay(root);
+  const found = blocks(root);
+  assert.equal(found.length, 7);
+  for (const block of found) {
+    assert.deepEqual(block.children, []);
+    assert.equal(block.getAttribute("title"), "Studio 2 booked 10:00–12:00");
+    assert.equal(block.getAttribute("aria-label"), "Studio 2 booked 10:00–12:00");
+  }
+});
+
+test("a studio's own calendar has one lane, no lane header and text in the week and the day view", async () => {
+  const { root } = await shown(data(["Studio 1"], [["10:00", "12:00", 0]]));
+  nextDay(root);
+  assert.equal(lanesIn(root).length, 7);
+  assert.equal(blocks(root).length, 7);
+  assert.ok(blocks(root).every((n) => n.textContent() === "Studio 1 booked"));
+  buttons(root).find((b) => b.textContent() === "Day").click();
+  assert.equal(byClass(root, "laneheads").length, 0);
+  assert.equal(byClass(root, "laneheads spacer").length, 0);
+  assert.equal(lanesIn(root).length, 1);
+  assert.equal(blocks(root)[0].textContent(), "Studio 1 booked");
+});
+
+test("the combined day view's blocks have text", async () => {
+  const { root } = await shown(data(["Studio 1", "Studio 2"], [["10:00", "12:00", 1]]), { width: 599 });
+  nextDay(root);
+  assert.deepEqual(blocks(root).map((n) => n.textContent()), ["Studio 2 booked"]);
+});
+
+test("a block has its studio's colour and text colour, a lane its studio's colour as the tint", async () => {
+  const { root } = await shown(data(["Studio 1", "Studio 2", "Studio 3"], [["10:00", "12:00", 1], ["13:00", "14:00", 2]]), { width: 599 });
+  nextDay(root);
+  assert.deepEqual(blocks(root).map((n) => n.style.props), [colours(palette[1]), colours(palette[2])]);
+  assert.deepEqual(lanesIn(root).map((n) => n.style.props), [{ "--lane": "#ff9500" }, { "--lane": "#007aff" }, { "--lane": "#34c759" }]);
+});
+
+test("the shading lies above the lanes' tint", async () => {
+  const later = { ...data(), from: "2098-01-01" }; // every shown day is without data
+  const { root } = await shown(later, { width: 599 });
+  const [body] = bodies(root).slice(1);
+  assert.deepEqual(body.children.map(cls), ["lanes", "shade"]);
+  assert.deepEqual(lanesIn(body).map((n) => blocks(n).length), [0, 0]);
+});
+
+test("the legend lists every studio with its swatch, in order, and the names are text", async () => {
+  const { root } = await shown(data(["Studio 1", "B <i>2</i>", "Studio 3"]));
+  const items = byClass(root, "legend-item");
+  assert.deepEqual(items.map((n) => n.textContent()), ["Studio 1", "B <i>2</i>", "Studio 3"]);
+  assert.deepEqual(items.map((n) => byClass(n, "swatch")[0].style.props), [
+    { "background-color": "#ff9500" },
+    { "background-color": "#007aff" },
+    { "background-color": "#34c759" },
+  ]);
+  const legend = byClass(root, "legend")[0];
+  assert.equal(legend.children.length, 3);
+  const cal = root.all().find((n) => cls(n) === "cal");
+  assert.equal(cal.children.at(-1), legend);
+  assert.deepEqual(root.all().filter((n) => n.tag === "i"), []);
+});
+
+test("a studio's own calendar has a legend with its one studio", async () => {
+  const { root } = await shown(data(["Studio 1"]));
+  assert.deepEqual(byClass(root, "legend-item").map((n) => n.textContent()), ["Studio 1"]);
+});
+
+const tapLine = (root) => byClass(root, "tap")[0];
+
+test("the tap line is a polite live region under the toolbar, empty at first", async () => {
+  const { root } = await shown(data());
+  const cal = root.all().find((n) => cls(n) === "cal");
+  assert.deepEqual(cal.children.map(cls), ["bar", "tap", "grid-host", "legend"]);
+  assert.equal(tapLine(root).getAttribute("aria-live"), "polite");
+  assert.equal(tapLine(root).textContent(), "");
+});
+
+test("a click on a block shows its title in the tap line, the next block replaces it", async () => {
+  const { root } = await shown(data(["Studio 1", "Studio 2"], [["10:00", "12:00", 0], ["13:00", "14:00", 1]]), { width: 599 });
+  nextDay(root);
+  const line = tapLine(root);
+  const [first, second] = blocks(root);
+  first.click();
+  assert.equal(line.textContent(), "Studio 1 booked 10:00–12:00");
+  second.click();
+  assert.equal(line.textContent(), "Studio 2 booked 13:00–14:00");
+  assert.equal(line.children.length, 1);
+  assert.equal(tapLine(root), line);
+});
+
+test("a click elsewhere in the grid clears the tap line", async () => {
+  const { root } = await shown(data(), { width: 599 });
+  nextDay(root);
+  blocks(root)[0].click();
+  assert.notEqual(tapLine(root).textContent(), "");
+  lanesIn(root)[1].click();
+  assert.equal(tapLine(root).textContent(), "");
+});
+
+test("a navigation clears the tap line: previous, next, today, day, week", async () => {
+  const { root } = await shown(data(), { width: 599 });
+  nextDay(root);
+  const actions = [
+    () => nextDay(root, "Previous"),
+    () => nextDay(root),
+    () => buttons(root).find((b) => b.textContent() === "Today").click(),
+    () => buttons(root).find((b) => b.textContent() === "Week").click(),
+    () => buttons(root).find((b) => b.textContent() === "Day").click(),
+  ];
+  for (const action of actions) {
+    nextDay(root);
+    blocks(root)[0].click();
+    assert.notEqual(tapLine(root).textContent(), "");
+    action();
+    assert.equal(tapLine(root).textContent(), "");
+  }
+});
+
+test("the timer's redraw leaves the tap line as it is", async () => {
+  const { root, ticks } = await shown(data(), { width: 599 });
+  nextDay(root);
+  blocks(root)[0].click();
+  const text = tapLine(root).textContent();
+  ticks[0]();
+  assert.equal(tapLine(root).textContent(), text);
+});
+
+test("a file with a colour that is not #rrggbb is refused", async () => {
+  for (const color of ["red", "#fff", "url(x)"]) {
+    const json = data();
+    json.studios[1].color = color;
+    const { root } = await shown(json);
+    assert.equal(root.all().find((n) => n.getAttribute("role") === "alert").textContent(), "The calendar could not be loaded.", color);
+  }
 });

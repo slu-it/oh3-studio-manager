@@ -84,3 +84,31 @@ test("isColour: only #rrggbb in any case", () => {
     assert.equal(Y.isColour(bad), false, String(bad));
   }
 });
+
+test("paint: a valid colour is set as a style property, anything else never reaches a style", () => {
+  const set = [];
+  const node = { style: { setProperty: (name, value) => set.push([name, value]) } };
+  Y.paint(node, "background-color", "#ff9500");
+  for (const bad of ["red", "#fff", "url(x)", "#ff9500;color:red", undefined]) {
+    Y.paint(node, "background-color", bad);
+  }
+  assert.deepEqual(set, [["background-color", "#ff9500"]]);
+});
+
+test("lanesOf: an item whose studio is not one of the file's, or no whole number, is in no lane", () => {
+  const odd = [item(600, 660, 2), item(600, 660, -1), item(600, 660, 0.5), item(600, 660, "0"), { from: 600, until: 660 }, item(700, 760, 1)];
+  assert.deepEqual(plain(Y.lanesOf(odd, 2)), [[], [span(700, 760)]]);
+});
+
+test("showsText: the combined calendar's week view has no text in its blocks, every other view has", () => {
+  assert.equal(Y.showsText({ studios }, "week"), false);
+  assert.equal(Y.showsText({ studios }, "day"), true);
+  assert.equal(Y.showsText({ studios: studios.slice(0, 1) }, "week"), true);
+  assert.equal(Y.showsText({ studios: studios.slice(0, 1) }, "day"), true);
+});
+
+test("hasLaneHeads: only the combined calendar's day view", () => {
+  assert.equal(Y.hasLaneHeads({ studios }, "day"), true);
+  assert.equal(Y.hasLaneHeads({ studios }, "week"), false);
+  assert.equal(Y.hasLaneHeads({ studios: studios.slice(0, 1) }, "day"), false);
+});

@@ -49,9 +49,43 @@ var OH3Layout = (function () {
     return lanes;
   }
 
+  // A studio of the file: its name and its two colours, "#rrggbb" each.
+  function isStudio(studio) {
+    return (
+      studio !== null &&
+      typeof studio.name === "string" &&
+      isColour(studio.color) &&
+      isColour(studio.text)
+    );
+  }
+
+  // A block shorter than this (minutes) shows no text: not even one line fits.
+  var SHORT_BLOCK = 30;
+
+  function percent(value) {
+    return value + "%";
+  }
+
+  // Top and height in percent of the hours window.
+  function blockGeometry(block, hours) {
+    var start = hours[0] * 60;
+    var span = (hours[1] - hours[0]) * 60;
+    return { top: ((block.from - start) / span) * 100, height: ((block.until - block.from) / span) * 100 };
+  }
+
   // "combined" for the calendar of several studios, "own" for a studio's own.
   function kindOf(data) {
     return data.studios.length > 1 ? "combined" : "own";
+  }
+
+  // The combined calendar's week view has no text in its blocks: its lanes are too thin.
+  function showsText(data, view) {
+    return !(kindOf(data) === "combined" && view === "week");
+  }
+
+  // Lane headers are for the combined calendar's day view only.
+  function hasLaneHeads(data, view) {
+    return kindOf(data) === "combined" && view === "day";
   }
 
   // The legend's entries: each studio's name and colour, in the file's order.
@@ -61,11 +95,145 @@ var OH3Layout = (function () {
     });
   }
 
+  // The thin DOM part. Text only as text nodes, attributes only through setAttribute.
+  function element(doc, tag, attributes, children) {
+    var node = doc.createElement(tag);
+    Object.keys(attributes || {}).forEach(function (key) {
+      node.setAttribute(key, attributes[key]);
+    });
+    (children || []).forEach(function (child) {
+      node.appendChild(typeof child === "string" ? doc.createTextNode(child) : child);
+    });
+    return node;
+  }
+
+  // A colour reaches a style only here, and only as "#rrggbb" (the file's colours are checked when it is loaded, too).
+  function paint(node, property, colour) {
+    if (isColour(colour)) {
+      node.style.setProperty(property, colour);
+    }
+  }
+
+  function swatch(doc, className, colour) {
+    var node = element(doc, "span", { class: className });
+    paint(node, "background-color", colour);
+    return node;
+  }
+
+  // The small header of each lane under a day's header: a dot in the studio's colour and its name (cut with "…" by
+  // the style). Without `studios` an empty row of the same height, so that the hour axis stays level with the days.
+  function laneHeads(doc, studios) {
+    if (!studios) {
+      return element(doc, "div", { class: "laneheads spacer" });
+    }
+    return element(
+      doc,
+      "div",
+      { class: "laneheads" },
+      studios.map(function (studio) {
+        return element(doc, "div", { class: "lanehead", title: studio.name }, [
+          swatch(doc, "dot", studio.color),
+          element(doc, "span", { class: "name" }, [studio.name]),
+        ]);
+      })
+    );
+  }
+
+  // One block of a studio's lane.
+  // `ctx`: lang, data (the file), view, onTap (called with the block's label), labelOf(text, block).
+  function blockNode(doc, ctx, studio, block) {
+    var geometry = blockGeometry(block, ctx.data.hours);
+    var text = OH3Labels.blockText(ctx.lang, studio.name);
+    var label = ctx.labelOf(text, block);
+    var node = element(
+      doc,
+      "div",
+      {
+        class: block.until - block.from < SHORT_BLOCK ? "block short" : "block",
+        role: "img",
+        "aria-label": label,
+        title: label,
+        style: "top:" + percent(geometry.top) + ";height:" + percent(geometry.height),
+      },
+      showsText(ctx.data, ctx.view) ? [text] : []
+    );
+    paint(node, "background-color", studio.color);
+    paint(node, "color", studio.text);
+    node.addEventListener("click", function (event) {
+      event.stopPropagation();
+      ctx.onTap(label);
+    });
+    return node;
+  }
+
+  // The lanes of a day (`model.lanes`): one per studio in the file's order, tinted with its colour.
+  function lanesNode(doc, ctx, model) {
+    return element(
+      doc,
+      "div",
+      { class: "lanes" },
+      model.lanes.map(function (blocks, index) {
+        var studio = ctx.data.studios[index];
+        var lane = element(
+          doc,
+          "div",
+          { class: "lane" },
+          blocks.map(function (block) {
+            return blockNode(doc, ctx, studio, block);
+          })
+        );
+        paint(lane, "--lane", studio.color);
+        return lane;
+      })
+    );
+  }
+
+  // The legend: a swatch and the name of each studio, in the file's order.
+  function legend(doc, data) {
+    return element(
+      doc,
+      "div",
+      { class: "legend" },
+      legendItems(data).map(function (entry) {
+        return element(doc, "div", { class: "legend-item" }, [swatch(doc, "swatch", entry.color), entry.name]);
+      })
+    );
+  }
+
+  // The line under the toolbar that shows the text of the block last tapped: a polite live region, built once.
+  function tapLine(doc) {
+    var node = element(doc, "div", { class: "tap", "aria-live": "polite" });
+    function clear() {
+      while (node.firstChild) {
+        node.removeChild(node.firstChild);
+      }
+    }
+    return {
+      node: node,
+      clear: clear,
+      show: function (text) {
+        clear();
+        node.appendChild(doc.createTextNode(text));
+      },
+    };
+  }
+
   return {
+    element: element,
+    percent: percent,
+    blockGeometry: blockGeometry,
+    lanesNode: lanesNode,
+    paint: paint,
+    laneHeads: laneHeads,
+    legend: legend,
+    tapLine: tapLine,
     isColour: isColour,
+    isStudio: isStudio,
     mergeLane: mergeLane,
     lanesOf: lanesOf,
     kindOf: kindOf,
+    showsText: showsText,
+    hasLaneHeads: hasLaneHeads,
     legendItems: legendItems,
   };
 })();
