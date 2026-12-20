@@ -15,19 +15,19 @@ use oh3_ui::store::{FailureKind, FakeWorker, StoreEvent};
 use rstest::rstest;
 use std::path::PathBuf;
 
-const FILE: &str = "/backups/old.sqlite3";
+pub(super) const FILE: &str = "/backups/old.sqlite3";
 
-fn backup_name(kind: BackupKind) -> BackupName {
+pub(super) fn backup_name(kind: BackupKind) -> BackupName {
     let time = date(2026, 12, 18).at(18, 5, 0, 0).in_tz("Europe/Berlin").unwrap();
     BackupName::new(&time, kind)
 }
 
-fn fixed_clock() -> Timestamp {
+pub(super) fn fixed_clock() -> Timestamp {
     Timestamp::from_second(1_800_000_000).unwrap()
 }
 
 /// A German app on a fake store and a fake backup thread, on the Overview.
-fn app() -> (Harness<'static, OH3App>, FakeWorker, FakeBackupThread) {
+pub(super) fn app() -> (Harness<'static, OH3App>, FakeWorker, FakeBackupThread) {
     rust_i18n::set_locale("de");
     let (store, worker) = Store::fake();
     let (backups, thread) = oh3_ui::backup::Backups::fake();
@@ -42,7 +42,7 @@ fn app() -> (Harness<'static, OH3App>, FakeWorker, FakeBackupThread) {
 }
 
 /// Asks to restore `file` and answers the dialog with its "Wiederherstellen" button.
-fn confirm(harness: &mut Harness<'static, OH3App>, file: &str) {
+pub(super) fn confirm(harness: &mut Harness<'static, OH3App>, file: &str) {
     harness
         .state_mut()
         .dialogs
@@ -52,11 +52,11 @@ fn confirm(harness: &mut Harness<'static, OH3App>, file: &str) {
     harness.run();
 }
 
-fn is_restoring(harness: &Harness<'static, OH3App>) -> bool {
+pub(super) fn is_restoring(harness: &Harness<'static, OH3App>) -> bool {
     matches!(harness.state().state, State::Restoring)
 }
 
-fn done(store: Store) -> BackupEvent {
+pub(super) fn done(store: Store) -> BackupEvent {
     BackupEvent::Restored(RestoreOutcome::Done {
         store,
         restored: "old.sqlite3".to_owned(),
@@ -194,7 +194,7 @@ fn lost_leaves_the_screen_that_names_where_the_old_data_is() {
 }
 
 /// The Customers page open, so that a page kept is told from the Overview a fresh start opens.
-fn on_customers() -> (Harness<'static, OH3App>, FakeWorker, FakeBackupThread) {
+pub(super) fn on_customers() -> (Harness<'static, OH3App>, FakeWorker, FakeBackupThread) {
     let (mut harness, worker, thread) = app();
     click(&mut harness, "Kunden");
     assert_eq!(harness.state().navigation().page(), Page::Customers, "setup");
@@ -246,72 +246,6 @@ fn the_english_put_back_sentence_follows_the_detail() {
 }
 
 #[test]
-fn a_save_still_waiting_when_the_restore_is_refused_fails_instead_of_waiting_for_good() {
-    let (mut harness, _worker, thread) = app();
-    let waiting = harness.state_mut().dialogs_mut().open_waiting_customer(0.0);
-    harness.run();
-    harness.state_mut().start_restore(PathBuf::from(FILE));
-    let _taken = thread.take_restore();
-    assert_eq!(
-        harness.state_mut().dialogs_mut().pending_saves().collect::<Vec<_>>(),
-        [waiting],
-        "setup: the sheet waits for the old store"
-    );
-
-    // The new store's worker lives on: only the answer to the old store's save is missing.
-    let (new_store, _new_worker) = Store::fake();
-    thread.emit(BackupEvent::Restored(RestoreOutcome::Refused {
-        store: new_store,
-        detail: "x".to_owned(),
-    }));
-    harness.run();
-
-    assert_eq!(harness.state_mut().dialogs_mut().pending_saves().next(), None);
-    let failure = harness.state_mut().dialogs_mut().customer_sheet_failure().cloned();
-    assert_eq!(failure, Some(store_events::gone()));
-}
-
-#[test]
-fn a_quick_save_still_waiting_when_the_restore_is_refused_gives_its_value_back() {
-    use oh3_core::{Booking, BookingId, BookingInfo, BookingStatus, BookingSummary, CustomerId};
-    let id = BookingId(uuid::Uuid::from_u128(1));
-    let (mut harness, worker, thread) = app();
-    worker.emit(StoreEvent::Bookings(vec![BookingSummary {
-        booking: Booking {
-            id,
-            customer: CustomerId(uuid::Uuid::from_u128(1)),
-            day: date(2026, 3, 30),
-            status: BookingStatus::Confirmed,
-            paid: false,
-            details: BookingInfo::default(),
-        },
-        entries: Vec::new(),
-    }]));
-    harness.run();
-    let status = |harness: &Harness<'static, OH3App>| harness.state().directory.booking(id).unwrap().booking.status;
-    harness
-        .state_mut()
-        .change_booking(crate::pages::BookingChange::Status(id, BookingStatus::Cancelled));
-    assert_eq!(
-        status(&harness),
-        BookingStatus::Cancelled,
-        "setup: the pick shows at once"
-    );
-    harness.state_mut().start_restore(PathBuf::from(FILE));
-    let _taken = thread.take_restore();
-
-    let (new_store, _new_worker) = Store::fake();
-    thread.emit(BackupEvent::Restored(RestoreOutcome::Refused {
-        store: new_store,
-        detail: "x".to_owned(),
-    }));
-    harness.run();
-
-    assert_eq!(status(&harness), BookingStatus::Confirmed);
-    assert!(harness.state().quick_saves.is_empty());
-}
-
-#[test]
 fn after_a_refusal_the_new_store_hears_the_watch_and_is_the_one_the_app_uses() {
     let (mut harness, _worker, thread) = app();
     confirm(&mut harness, FILE);
@@ -330,99 +264,6 @@ fn after_a_refusal_the_new_store_hears_the_watch_and_is_the_one_the_app_uses() {
     new_worker.emit(StoreEvent::Studios(vec![oh3_ui::test_support::studio(1, "Alt")]));
     harness.run();
     assert_eq!(harness.state().studios().len(), 1);
-}
-
-/// An app with data of every list, a sheet, a banner and the Customers page open, and a restore that is done; also the
-/// fake thread (the harness has the store it was handed) and the old and the new store's workers.
-fn answered_with_done() -> (Harness<'static, OH3App>, FakeWorker, FakeWorker, FakeBackupThread) {
-    let (mut harness, worker, thread) = on_customers();
-    worker.emit(StoreEvent::Studios(vec![oh3_ui::test_support::studio(1, "Neu")]));
-    worker.emit(StoreEvent::Customers(vec![oh3_ui::test_support::customer(
-        1, "Anna", "", "",
-    )]));
-    harness.run();
-    assert_eq!(harness.state().studios().len(), 1, "setup");
-    harness.state_mut().last_error = Some(Failure::new(FailureKind::Save, "old"));
-    confirm(&mut harness, FILE);
-    let _taken = thread.take_restore();
-    harness.state_mut().dialogs.open_new_customer();
-    let (new_store, new_worker) = Store::fake();
-
-    thread.emit(done(new_store));
-    harness.run();
-    (harness, worker, new_worker, thread)
-}
-
-#[test]
-fn a_finished_restore_starts_the_app_again_on_the_new_store_at_the_overview() {
-    let (harness, _old, new_worker, _thread) = answered_with_done();
-
-    let app = harness.state();
-    assert!(matches!(app.state, State::Ready(_)));
-    assert_eq!(app.navigation().page(), Page::Overview);
-    assert!(app.studios().is_empty(), "the old lists");
-    assert_eq!(app.directory.customers().len(), 0, "the old customers");
-    assert!(!app.dialogs.is_open(), "a dialog stays");
-    assert_eq!(app.last_error, None);
-    assert!(
-        new_worker
-            .commands()
-            .iter()
-            .any(|command| matches!(command, StoreCommand::Watch(watch) if watch.calendar.is_some())),
-        "the new store was not asked for the calendar's entries"
-    );
-}
-
-#[test]
-fn a_finished_restore_shows_what_was_restored_and_keeps_the_settings_and_the_backup_state() {
-    let (mut harness, _worker, thread) = app();
-    let settings = harness.state().settings();
-    harness.state_mut().backup_settings.interval = oh3_core::BackupInterval::Hours4;
-    harness.state_mut().backup_status.failing = true;
-    harness.state_mut().backup_tab = crate::pages::backup::BackupTabState::new(
-        PathBuf::from("/data"),
-        std::sync::Arc::new(|_| None),
-        std::sync::Arc::new(|_| {}),
-    );
-    confirm(&mut harness, FILE);
-    let _taken = thread.take_restore();
-    let (new_store, _new_worker) = Store::fake();
-
-    thread.emit(done(new_store));
-    harness.run();
-
-    let app = harness.state();
-    assert_eq!(
-        app.backup_status.last,
-        Some(LastBackup::Restored("old.sqlite3".to_owned()))
-    );
-    assert!(!app.backup_status.restoring);
-    assert_eq!(app.settings(), settings);
-    assert_eq!(app.backup_settings.interval, oh3_core::BackupInterval::Hours4);
-    assert!(app.backups.is_some(), "the backup thread's handle");
-    assert!(app.backup_status.failing, "the status of the thread");
-    assert_eq!(
-        app.backup_tab.default_folder(),
-        PathBuf::from("/data").join(oh3_storage::BACKUP_DIR_NAME),
-        "the tab"
-    );
-    assert_eq!((app.clock)(), fixed_clock());
-    assert_eq!(app.os_language, Language::English);
-    // Still the thread of before: it hears the next command.
-    harness.state_mut().backup_now();
-    assert_eq!(thread.commands(), [oh3_ui::backup::BackupCommand::Now]);
-}
-
-#[test]
-fn finishing_the_backups_while_restoring_takes_the_handle_for_the_exit() {
-    let (mut harness, _worker, thread) = app();
-    confirm(&mut harness, FILE);
-    let _taken = thread.take_restore();
-    assert!(is_restoring(&harness));
-
-    harness.state_mut().finish_backups();
-
-    assert!(harness.state().backups.is_none(), "the handle was not used up");
 }
 
 #[rstest]

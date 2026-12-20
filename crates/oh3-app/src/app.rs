@@ -424,6 +424,8 @@ mod store_events;
 pub(crate) mod unpaid_list;
 
 #[cfg(test)]
+mod backup_exit_tests;
+#[cfg(test)]
 mod backup_tests;
 #[cfg(test)]
 mod booking_tests;
@@ -435,6 +437,10 @@ mod customer_tests;
 mod entry_tests;
 #[cfg(test)]
 mod gone_worker_tests;
+#[cfg(test)]
+mod restore_done_tests;
+#[cfg(test)]
+mod restore_saves_tests;
 #[cfg(test)]
 mod restore_tests;
 #[cfg(test)]
