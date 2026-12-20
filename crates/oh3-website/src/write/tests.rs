@@ -5,6 +5,7 @@ use std::time::SystemTime;
 
 use jiff::civil::{Date, date};
 use oh3_core::{DayBusy, StudioId, TimeRange};
+use rstest::rstest;
 use tempfile::TempDir;
 use uuid::Uuid;
 
@@ -409,4 +410,31 @@ fn a_directory_named_studios_ics_is_an_error_and_stays() {
         "{error}"
     );
     assert!(blocked.is_dir());
+}
+
+#[rstest]
+#[case::a_studio_html("studio-0193f4a2-7b3c-7d4e-8f5a-abcdef012345.html", true)]
+#[case::a_studio_json("studio-0193f4a2-7b3c-7d4e-8f5a-abcdef012345.json", true)]
+#[case::a_studio_ics("studio-0193f4a2-7b3c-7d4e-8f5a-abcdef012345.ics", true)]
+#[case::the_combined_html("studios.html", true)]
+#[case::the_combined_json("studios.json", true)]
+#[case::the_combined_ics("studios.ics", true)]
+#[case::an_uppercase_uuid("studio-0193F4A2-7B3C-7D4E-8F5A-ABCDEF012345.html", false)]
+#[case::a_uuid_without_hyphens("studio-0193f4a27b3c7d4e8f5aabcdef012345.json", false)]
+#[case::not_a_uuid("studio-notauuid.html", false)]
+#[case::another_extension_of_a_studio("studio-0193f4a2-7b3c-7d4e-8f5a-abcdef012345.css", false)]
+#[case::another_extension_of_the_combined("studios.css", false)]
+#[case::our_temp_file("studios.json.tmp", false)]
+#[case::our_hidden_temp_file(".studios.json.tmp", false)]
+#[case::a_foreign_name("index.html", false)]
+fn is_generated_is_true_exactly_for_the_names_written(#[case] name: &str, #[case] expected: bool) {
+    assert_eq!(is_generated(name), expected, "{name}");
+}
+
+#[test]
+fn is_generated_is_true_for_the_names_of_file_stem() {
+    let stem = file_stem(studio(7));
+    for extension in ["html", "json", "ics"] {
+        assert!(is_generated(&format!("{stem}.{extension}")), "{stem}.{extension}");
+    }
 }

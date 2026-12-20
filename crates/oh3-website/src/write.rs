@@ -92,7 +92,7 @@ fn remove_stale(folder: &Path, stems: &[String]) -> Result<usize, WebsiteError> 
         let name = entry.file_name();
         let Some(name) = name.to_str() else { continue };
         let stale = match name.strip_prefix('.').and_then(|rest| rest.strip_suffix(".tmp")) {
-            Some(generated) => stem_of(generated).is_some() || is_combined(generated),
+            Some(generated) => is_generated(generated),
             None => stem_of(name).is_some_and(|stem| !stems.iter().any(|known| known == stem)),
         };
         if is_file && stale {
@@ -101,6 +101,12 @@ fn remove_stale(folder: &Path, stems: &[String]) -> Result<usize, WebsiteError> 
         }
     }
     Ok(removed)
+}
+
+/// Whether `name` is one of the files [`write_calendars()`] writes: `studio-<uuid>.html|json|ics` exactly in the form
+/// [`file_stem()`] makes, or the combined `studios.html|json|ics`. Our temp files `.<name>.tmp` are not.
+pub fn is_generated(name: &str) -> bool {
+    stem_of(name).is_some() || is_combined(name)
 }
 
 /// Whether `name` is `studios.html`, `studios.json` or `studios.ics`, the combined calendar's files.

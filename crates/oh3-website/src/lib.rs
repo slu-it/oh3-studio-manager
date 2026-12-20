@@ -13,7 +13,7 @@ mod render;
 mod write;
 
 pub(crate) use render::{render_html, render_json};
-pub use write::write_calendars;
+pub use write::{is_generated, write_calendars};
 
 /// The folder's name inside the data folder (the caller joins it).
 pub const FOLDER_NAME: &str = "website";
