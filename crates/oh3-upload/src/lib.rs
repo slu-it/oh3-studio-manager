@@ -8,6 +8,9 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::path::PathBuf;
 
+#[cfg(any(test, feature = "test-support"))]
+pub mod fake;
+
 /// Where the files go: the server, the login and the folder. The password is not part of it, so no `Debug` output
 /// of a target can show it.
 #[derive(Debug, Clone, PartialEq, Eq)]
