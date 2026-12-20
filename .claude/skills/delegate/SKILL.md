@@ -18,7 +18,8 @@ sit where it was?), two records with long texts one after the other, a window ma
 failing save for anything that writes
 (a second connection holding `BEGIN IMMEDIATE` on a copy of the data folder). A package that makes a web page: the
 main session serves it and looks at headless Chromium screenshots (`chromium --headless --screenshot`, narrow and wide,
-`--lang`/`LANGUAGE` for each language) before the merge; node tests do not see CSS. After the last package: a cross-package review, `full-build.sh`, a last real-app check, then
+`--lang`/`LANGUAGE` for each language, and with the longest user text it can show, e.g. a 40-character studio name)
+before the merge; node tests do not see CSS. After the last package: a cross-package review, `full-build.sh`, a last real-app check, then
 remove the worktrees (never before the gate is green).
 
 One implementer at a time: worktrees still share the target dir and the mutation-run folder. One mutation run at a time
