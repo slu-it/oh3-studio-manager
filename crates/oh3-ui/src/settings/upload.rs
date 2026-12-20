@@ -88,6 +88,14 @@ impl UploadSettings {
         (host.trim() == self.host.trim() && *port == self.port).then_some(key)
     }
 
+    /// Forgets a trusted key that belongs to another host or port than the current ones, so that setting them back
+    /// later does not bring it back (ADR 0027: changing the host or the port forgets the key).
+    pub fn forget_foreign_key(&mut self) {
+        if self.trusted().is_none() {
+            self.trusted = None;
+        }
+    }
+
     /// Trusts `key` for the current host and port.
     pub fn trust(&mut self, key: HostKey) {
         self.trusted = Some((key, self.host.clone(), self.port));

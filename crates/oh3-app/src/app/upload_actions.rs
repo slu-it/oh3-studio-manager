@@ -80,6 +80,7 @@ impl OH3App {
             return;
         }
         self.upload.settings = settings;
+        self.upload.settings.forget_foreign_key();
         self.apply_pending_trust();
         self.clear_test_result();
         let Some(password) = password else {

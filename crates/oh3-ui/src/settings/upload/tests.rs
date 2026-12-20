@@ -222,3 +222,23 @@ fn complete_means_host_user_and_a_valid_port(
 
     assert_eq!(settings.is_complete(), complete);
 }
+
+#[rstest]
+#[case::host(|settings: &mut UploadSettings| settings.host = "other.example.de".to_owned())]
+#[case::port(|settings: &mut UploadSettings| settings.port = 22)]
+fn a_key_of_another_server_is_forgotten_for_good(#[case] away: fn(&mut UploadSettings)) {
+    let mut settings = UploadSettings::load(Some(&complete()));
+    let home = settings.clone();
+    away(&mut settings);
+    settings.forget_foreign_key();
+    settings.host.clone_from(&home.host);
+    settings.port = home.port;
+    assert_eq!(settings.trusted(), None);
+}
+
+#[test]
+fn the_key_of_the_current_server_is_kept() {
+    let mut settings = UploadSettings::load(Some(&complete()));
+    settings.forget_foreign_key();
+    assert_eq!(settings.trusted(), Some(&key()));
+}

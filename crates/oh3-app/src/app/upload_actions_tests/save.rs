@@ -132,6 +132,27 @@ fn a_changed_host_or_port_drops_the_trusted_key(#[case] change: fn(&mut UploadSe
     assert_eq!(sent[0].as_ref().map(|config| config.trusted.clone()), Some(None));
 }
 
+#[rstest]
+#[case::host(|s: &mut UploadSettings| s.host = "other.example.de".to_owned(), |s: &mut UploadSettings| s.host = "sftp.example.de".to_owned())]
+#[case::port(|s: &mut UploadSettings| s.port = 22, |s: &mut UploadSettings| s.port = 2222)]
+fn saving_another_server_and_then_the_first_again_does_not_bring_the_key_back(
+    #[case] away: fn(&mut UploadSettings),
+    #[case] back: fn(&mut UploadSettings),
+) {
+    let (mut app, thread) = app(trusted_settings(), Some(OLD));
+
+    // The tab's copy of the settings is made from what the app has saved.
+    let first = but(app.upload.settings.clone(), away);
+    let _first = ask(&mut app, save(first, None));
+    let second = but(app.upload.settings.clone(), back);
+    let _second = ask(&mut app, save(second, None));
+
+    assert_eq!(app.upload.settings.trusted(), None);
+    let sent = set_uploads(&thread);
+    assert_eq!(sent.len(), 2);
+    assert_eq!(sent[1].as_ref().map(|config| config.trusted.clone()), Some(None));
+}
+
 #[test]
 fn a_save_clears_the_test_result() {
     let (mut app, _thread) = app(trusted_settings(), Some(OLD));
