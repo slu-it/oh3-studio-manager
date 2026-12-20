@@ -10,8 +10,9 @@ Where the studio's data lives and how the app opens it. Decision and reasons: AD
 - The same folder holds `settings.ron`, the language and theme choices and the window geometry
   ([configuration](configuration.md)).
 - It also holds `backup-staging/`, where a backup is first written with `VACUUM INTO` and checked before it is copied
-  into the backup folder, and where a file picked for a restore is checked and staged. It is empty after every backup and every
-  restore, whatever the outcome, except after a removal that failed (logged) or a crash, which may leave a staging file.
+  into the backup folder, and where a file picked for a restore is checked and staged. It is empty after every backup
+  and every restore, whatever the outcome, except after a removal that failed (logged) or a crash, which may leave a
+  staging file.
   When the file's schema is older than the app's (version 1 to below the known one), a `pre-update` backup is written
   into the backup folder (or the next one that works) before anything is written to the file; if none works, nothing is
   migrated and the start fails with the reason (the window says that no backup could be written before updating the
@@ -176,7 +177,9 @@ with the folders from `BackupSettings::pre_update_targets()` (`oh3-ui`, shared w
 `crates/oh3-storage`: `default_data_dir()`, `Database::open_in()`, `Database::open_in_with_backup()` (the pre-update
 backup), `StorageError`; migrations in `migrations.rs`; backups in `backup/` (ADR 0024): names (`BackupName`,
 `BackupKind`) in `name.rs`; `backups_in`, `prune`, `newest`, `remove_stale_temps` in `retention.rs`; `BackupSource`
-(`open_in`, `data_version`, `write`), `BackupTarget`, `STAGING_DIR_NAME`, `BACKUP_DIR_NAME` in `write.rs`;
+(`open_in`, `data_version`, `write`), `BackupTarget`, `STAGING_DIR_NAME`, `BACKUP_DIR_NAME`, `default_backup_dir()` (the
+one place the default
+folder is built) in `write.rs`;
 `stage_restore` and `swap_in` in `restore.rs`;
 studio methods (`studios`, `add_studio`, `update_studio` (name and colour together), `delete_studio` (with its
 entries), `reorder_studios`) in `studios.rs`; entry type methods (`entry_types`, `add_entry_type`,

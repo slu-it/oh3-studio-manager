@@ -381,3 +381,11 @@ fn a_folder_whose_sync_fails_after_the_rename_still_gets_the_backup_and_the_prun
     assert_eq!(failed, [&folder], "the prune ran and could not list the folder");
     assert_eq!(written.pruned.deleted, Vec::<PathBuf>::new());
 }
+
+#[test]
+fn the_default_backup_folder_is_backups_in_the_data_folder() {
+    assert_eq!(
+        super::default_backup_dir(Path::new("/data")),
+        Path::new("/data/backups")
+    );
+}

@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 
-use oh3_storage::{BACKUP_DIR_NAME, STAGING_DIR_NAME};
+use oh3_storage::{STAGING_DIR_NAME, default_backup_dir};
 
 /// What the dialog is asked for.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -66,7 +66,7 @@ pub(crate) fn check_pick(picked: &Path, data_dir: &Path) -> Result<Option<PathBu
     if here.starts_with(data.join(STAGING_DIR_NAME)) {
         return Err(Refusal::Staging);
     }
-    if here == data.join(BACKUP_DIR_NAME) {
+    if here == default_backup_dir(&data) {
         return Ok(None);
     }
     Ok(Some(picked.to_owned()))
@@ -139,7 +139,7 @@ impl PickerState {
         let spawned = std::thread::Builder::new()
             .name("oh3-picker".to_owned())
             .spawn(move || {
-                let default = data_dir.join(BACKUP_DIR_NAME);
+                let default = default_backup_dir(&data_dir);
                 let start = start_folder(current.as_deref(), &default);
                 let answer = picker(PickRequest::Folder { start }).map(|path| check_pick(&path, &data_dir));
                 // The page may be gone by now; nobody is left to tell.
@@ -164,7 +164,7 @@ impl PickerState {
         let spawned = std::thread::Builder::new()
             .name("oh3-picker".to_owned())
             .spawn(move || {
-                let default = data_dir.join(BACKUP_DIR_NAME);
+                let default = default_backup_dir(&data_dir);
                 let start = start_folder(current.as_deref(), &default);
                 let answer = picker(PickRequest::File {
                     start,

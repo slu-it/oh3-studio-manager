@@ -11,7 +11,7 @@ use egui::{Id, Key, Label, Response, RichText};
 use egui_phosphor::regular::{ARROW_COUNTER_CLOCKWISE, CLOCK_COUNTER_CLOCKWISE, FLOPPY_DISK, FOLDER, FOLDER_OPEN};
 use jiff::Timestamp;
 use oh3_core::{BackupInterval, local};
-use oh3_storage::{BACKUP_DIR_NAME, BackupKind, BackupName};
+use oh3_storage::{BackupKind, BackupName, default_backup_dir};
 use oh3_ui::format;
 use oh3_ui::settings::BackupSettings;
 use oh3_ui::widgets::{keys, segmented};
@@ -102,7 +102,7 @@ impl BackupTabState {
 
     /// The folder backups go to when none is picked.
     pub(crate) fn default_folder(&self) -> PathBuf {
-        self.data_dir.join(BACKUP_DIR_NAME)
+        default_backup_dir(&self.data_dir)
     }
 }
 

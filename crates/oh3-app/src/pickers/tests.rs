@@ -3,6 +3,8 @@
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
+use oh3_storage::BACKUP_DIR_NAME;
+
 use super::*;
 
 /// A data folder with its default and staging folders made.

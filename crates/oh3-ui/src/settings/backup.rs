@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 
 use oh3_core::BackupInterval;
-use oh3_storage::{BACKUP_DIR_NAME, BackupTarget};
+use oh3_storage::{BackupTarget, default_backup_dir};
 
 /// Storage key of the picked backup folder; missing or empty means the default folder.
 const FOLDER_KEY: &str = "backup_folder";
@@ -43,7 +43,7 @@ impl BackupSettings {
     /// The folder backups go to: the default one in `data_dir`, or the picked one.
     pub fn target(&self, data_dir: &Path) -> BackupTarget {
         match &self.folder {
-            None => BackupTarget::Default(data_dir.join(BACKUP_DIR_NAME)),
+            None => BackupTarget::Default(default_backup_dir(data_dir)),
             Some(folder) => BackupTarget::Picked(folder.clone()),
         }
     }
@@ -52,7 +52,7 @@ impl BackupSettings {
     /// in `data_dir`, left out when it is the first (ADR 0024).
     pub fn pre_update_targets(&self, data_dir: &Path) -> Vec<BackupTarget> {
         let mut targets = vec![self.target(data_dir)];
-        let default = BackupTarget::Default(data_dir.join(BACKUP_DIR_NAME));
+        let default = BackupTarget::Default(default_backup_dir(data_dir));
         if targets[0] != default {
             targets.push(default);
         }

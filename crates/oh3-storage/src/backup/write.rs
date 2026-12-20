@@ -19,8 +19,14 @@ const STALE_TEMP_AGE: Duration = Duration::from_secs(3600);
 /// The folder in the data folder where backups and restores are staged before they are copied or renamed.
 pub const STAGING_DIR_NAME: &str = "backup-staging";
 
-/// The default backup folder's name in the data folder; the callers build [`BackupTarget::Default`] with it.
+/// The default backup folder's name in the data folder.
 pub const BACKUP_DIR_NAME: &str = "backups";
+
+/// The default backup folder in `data_dir`, the one place that joins the two.
+#[must_use]
+pub fn default_backup_dir(data_dir: &Path) -> PathBuf {
+    data_dir.join(BACKUP_DIR_NAME)
+}
 
 /// The folder a backup is written into.
 #[derive(Debug, Clone, PartialEq, Eq)]
