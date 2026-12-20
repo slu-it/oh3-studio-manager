@@ -78,6 +78,8 @@ Read the finished brief against the plan's Decisions: a brief that says somethin
    owns which migration), repeated in every brief that provides or uses them.
 
 ## Review loop
+- While a package runs, the main session leaves the docs the brief names for it alone (an ADR amendment waits for
+  the merge): edits on both sides stop the merge at its autosquash.
 - Give the reviewer the diff command, the brief and the report, not your conclusions. Run the worktree's copy,
   `<worktree>/.claude/scripts/check-red.sh <base> --red <red.txt>` (its first line, `checkout=<root>`, names what it
   checked; from the main checkout it sees no new tests and fails), before the review. It goes back before the review
