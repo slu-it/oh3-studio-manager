@@ -16,6 +16,9 @@ The studio's data lives only on the user's Mac. Losing it costs bookings and mon
   rename replaces a file: each calendar file is written to a temp file `.<name>.tmp` and renamed over the old one, only
   when its bytes changed. The files are generated and can be made again at any time; nothing else in that folder is
   touched (ADR 0026).
+- The upload password's fallback file `<data folder>/website-upload.secret` is the third place where a rename replaces
+  a file: our own secret file, written to a temp file (created new, mode `0600`, synced) and renamed over the old one
+  (ADR 0027). It exists only where no keychain store can be made.
 
 ## Destructive actions
 - Ask first, name what is lost, Cancel is the default button. Reversible actions don't ask.
@@ -44,7 +47,9 @@ The studio's data lives only on the user's Mac. Losing it costs bookings and mon
 - Never logged, shown masked.
 - The upload password (ADR 0027) is kept in the system keychain (macOS Keychain, Linux Secret Service), or, where there
   is none, in `<data folder>/website-upload.secret` with permissions `0600`. It never goes into `settings.ron`, a log,
-  an error text or a `Debug` output, and its field is masked.
+  an error text or a `Debug` output, and its field is masked. A keychain that exists but refuses (locked, a dismissed
+  prompt) is an error: the password is never written to the file instead. The file is read only as a regular file (no
+  symlink, no folder) of at most 1 KB in UTF-8.
 
 ## Known deviations
 - `settings.ron` is written in place by eframe (no temp file plus rename), and a damaged one is replaced by the

@@ -198,6 +198,14 @@ a round adds its items to the topics they belong to.
 - [ ] Once the files are on the website: the web server sends `Content-Type: text/calendar` for `.ics` (`curl -I
       https://…/studios.ics`), and the `webcal://` link opens the subscribe dialog on the Mac and the iPhone.
 
+## Website upload (ADR 0027)
+- [ ] The password store: on the first save of an upload password the Mac asks for access to, or creates, a Keychain
+      item "de.oh3-studios.manager" (account "website-upload") in the login Keychain; the password is then there, and
+      no `website-upload.secret` file in the data folder. Note what the prompt says.
+- [ ] After an app update (the app is signed ad hoc), macOS may ask again for access to that item ("Immer erlauben").
+      Check whether it does, whether the saved password still loads after "Immer erlauben", and what the app shows if
+      the prompt is declined (a keychain error, not a file).
+
 ## Real data size
 - [ ] With a copy of real data or some hundred customers and bookings: searching, sorting and scrolling the tables and
       typing in the customer picker without lag on the Mac.

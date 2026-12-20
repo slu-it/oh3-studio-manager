@@ -103,6 +103,22 @@ Decided with Stefan on 2026-12-20, with the changes the spike brought (marked "s
   colour: "Kein Schlüsselbund gefunden: Das Passwort liegt in einer Datei, die nur Ihr Benutzer lesen kann." / "No
   keychain found: the password is in a file only your user can read." Once the keychain works again, the next save
   goes there and removes the file. Loading tries the keychain first, then the file.
+- **The store** (`oh3-upload::secret`, `SecretStore`). It is set up once: `new` makes the platform store and sets it
+  as keyring-core's default; where none can be made at all (no session bus, no Secret Service, an unsupported OS) it
+  remembers `Where::File`. **A store that exists but refuses** (a dismissed prompt, a locked keyring:
+  `NoStorageAccess`) is an error on save, load and forget, never a reason to use the file: the user refused the
+  keychain, so the password is not quietly written to a file. `save` returns where the password went, so the tab can
+  show the warning for `File`.
+- **The file** is read only when it is a regular file (`symlink_metadata`: a symlink or a folder is an error, and a
+  link is never read through), at most 1024 bytes (a longer one is an error, and at most 1025 bytes are ever read),
+  and valid UTF-8; an empty file is "no password". It is written as `.website-upload.secret.tmp` created new with mode
+  `0600` (a stale temp file is removed first, so its permissions are never reused), synced, and renamed over
+  `website-upload.secret`; our own temp file is removed on an error.
+- **Errors** carry the keyring error's text or the file's path, never the value: the keyring variants that hold the
+  secret's bytes or values (`BadEncoding`, `BadDataFormat`, `Invalid`, `Ambiguous`) become a fixed text.
+- **Blocking.** A call may wait for D-Bus or a macOS prompt, so the caller runs it off the UI thread.
+- **macOS.** The app is signed ad hoc, so after an update macOS may see a different app and ask again for access to
+  the item ("Immer erlauben" / "Always Allow"); that is a prompt, not an error, and a refused one is a keychain error.
 
 ### The connection test ("Verbindung testen")
 
