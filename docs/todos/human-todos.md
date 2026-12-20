@@ -165,7 +165,9 @@ a round adds its items to the topics they belong to.
 
 ## Website calendars (ADR 0026)
 - [ ] "Im Finder zeigen" on the Website tab opens `~/Library/Application Support/de.oh3-studios.manager/website` in Finder,
-      with one `studio-….html` and `.json` per studio, and `studios.html` and `studios.json`.
+      with one `studio-….html`, `.json` and `.ics` per studio, and `studios.html`, `studios.json` and `studios.ics`.
+- [ ] The list "Dateien je Studio" at the end of the Website tab: a file name marked with the mouse and copied with ⌘C
+      pastes as exactly that name (the sandbox cannot read the clipboard back).
 - [ ] Serve that folder (`cd …/website && python3 -m http.server`) and open a studio's page in Safari on the Mac and on an
       iPhone in the same network (`http://<Mac's IP>:8000/studio-….html`): day and week view, the shading of the past,
       the "… belegt" blocks at the right times, ‹ Heute › and Tag | Woche, German and English by the browser's
@@ -184,6 +186,17 @@ a round adds its items to the topics they belong to.
       ones as one.
 - [ ] The rule on real data: a day with shootings shows the break before and after them, and every studio busy where
       nobody is free; a requested booking shows nowhere. Is that what visitors should see?
+- [ ] Subscribe to a studio's `.ics` on the Mac (Calendar → File → New Calendar Subscription, while the folder is
+      served as above: `http://<Mac's IP>:8000/studio-….ics`; location iCloud, auto-refresh every 5 minutes): the
+      calendar is named after the studio, takes the studio's colour, umlauts show, the events say "… belegt" at the
+      right Berlin times (also one over midnight), and they do not make you look busy (transparent).
+- [ ] The same subscription on an iPhone (Settings → Apps → Calendar → Calendar Accounts → Add Account → Other → Add
+      Subscribed Calendar), and `studios.ics` ("Alle Studios", one event per studio at the same time where nobody is
+      free). Change a booking in the app: after the 3 minutes and the next refresh the phone shows the change.
+- [ ] A studio with no entries: its `.ics` has no events. Do Apple Calendar (and, once the files are on the website,
+      Google Calendar "From URL" and Outlook.com "Subscribe from web") accept the empty calendar?
+- [ ] Once the files are on the website: the web server sends `Content-Type: text/calendar` for `.ics` (`curl -I
+      https://…/studios.ics`), and the `webcal://` link opens the subscribe dialog on the Mac and the iPhone.
 
 ## Real data size
 - [ ] With a copy of real data or some hundred customers and bookings: searching, sorting and scrolling the tables and

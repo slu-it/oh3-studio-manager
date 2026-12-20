@@ -10,7 +10,8 @@ Not decided. Left out of the first calendar round (2026-12-13) on purpose:
 - **Configurable core hours and time zone:** today 10:00–22:00 and Europe/Berlin are fixed in the code.
 - **Multi-day and all-day entries:** an all-day strip above the time grid; entries that cross midnight.
 - **Search:** find entries by customer, title or note.
-- **Export and print:** iCal feed or file, a printable day or week plan.
+- **Export and print:** a printable day or week plan; an iCalendar export of the full calendar (names, bookings).
+  The public, anonymised iCalendar feed per studio exists (ADR 0026, amendment "subscribable calendars").
 - **Per-type icons:** a Phosphor icon per entry type, shown in the block.
 - **Undo for deletes:** delete at once with an undo banner instead of a confirm dialog.
 - **Type filter** (noted 2026-12-17, with the entry type patterns, ADR 0015): chips for the entry types beside the
