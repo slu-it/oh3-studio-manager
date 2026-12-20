@@ -192,6 +192,52 @@ The test changes no saved setting, except trusting a key on a click.
   "now" are parameters; the website thread in `oh3-ui` owns timing, retries and the map. An in-memory `FakeRemote`
   under the `test-support` feature reproduces the measured server answers for the tests of the crates above.
 
+### The transport (russh)
+
+Built in package P1b (2026-12-20) as decided above; these are its details.
+
+- **Entry points.** `upload` (connect, log in, the mirror run, close) and `test_connection` (the same, then the
+  write check) block the calling thread. Each call builds a current-thread tokio runtime, runs to the end and drops
+  it; the `Remote` over the SFTP session blocks on that runtime for each call. No async leaves the crate. Callers are
+  the website thread and the connection test's thread.
+- **Host key.** russh's `check_server_key` compares the offered key with the trusted one (`check_key`); a key that is
+  not trusted ends the handshake with `KeyUnknown` or `KeyChanged`, so the password is never sent (the in-process test
+  server counts the attempts: none). The trusted key is kept as `<algorithm> <base64>` (`HostKey::to_line`) and read
+  back with `HostKey::parse` (ssh-key, through russh's re-export), which also computes the fingerprint.
+- **Time limits.** The TCP connect: `connect_timeout` of 15 s on each resolved address in turn. The SSH handshake,
+  the login, opening the SFTP channel and opening the session: `tokio::time::timeout` of 15 s each. Each SFTP call:
+  russh-sftp's request timeout of 15 s. The session ends after 30 s without a packet (russh's `inactivity_timeout`).
+  The whole run: the caller's deadline, checked by the mirror before each call. One step limit for all of these
+  (`Transport::with_timeout`, 15 s by default) lets the tests stall a server for seconds, not minutes. Open point for
+  the caller: the deadline does not shorten the steps before the first SFTP call. The name lookup has no limit of its
+  own (the system resolver's), and a dead host can hold the caller up to 15 s per address plus 15 s per SSH step;
+  the website thread bounds these from outside (P3).
+- **Errors**, decided by what the library reports, never by its text; every detail is the library's text (russh never
+  repeats the password; the tests check every error's `Display` and `Debug` against it):
+  - name lookup or TCP connect: the connect timeout is `Timeout`; anything else (unknown name, refused, unreachable,
+    reset) is `Unreachable`
+  - SSH steps: an I/O error as above; `Disconnect`, closed by the server or the session gone is `Unreachable`; the
+    connection, keepalive or inactivity timeout and an elapsed step are `Timeout`; anything else is `Other`
+  - a refused password is `LoginRefused`
+  - SFTP calls: the status `NoSuchFile`, `PermissionDenied` and `Failure` keep their kind, `NoConnection` and
+    `ConnectionLost` are `Disconnected`, the request timeout is `Timeout`; a failure without a status after the
+    connection ended is `Disconnected`, otherwise `Other` (the mirror makes `Timeout` and `Disconnected` the run's
+    `Timeout` and `Unreachable`)
+  - opening the SFTP session: the channel's answer to the subsystem request is awaited, so a server that refuses SFTP
+    is `Other` ("the server refused SFTP") at once, not a timeout; a timeout stays `Timeout`, a lost connection
+    `Unreachable`, anything else `Other`
+- **Listing.** SFTP `READDIR` reports each entry's own attributes (OpenSSH showed a symlink as `Symlink`), so the
+  kinds come from the mode's type bits; `exists_dir` is `STAT`, which follows symlinks.
+- **Close.** The SFTP session is dropped (its channel gets EOF and the server closes it), then the connection ends
+  with a disconnect ("bye"), and the close waits up to 2 s for the session to send it. This also happens after a
+  failed mirror run, a refused password (OpenSSH keeps the session open and offers password again), a login that
+  timed out and a refused SFTP session.
+- **Tests.** `crates/oh3-upload/tests/sftp.rs` runs both entry points against an in-process russh server with a
+  russh-sftp handler over an in-memory tree with folders, files and symlinks (`tests/common/`, password login only,
+  `posix-rename@openssh.com` offered or not, stalls on demand; its module comment lists where it answers as OpenSSH
+  and where it is simpler), on `127.0.0.1` with a thread and runtime of its own; no sshd, no network beyond
+  loopback.
+
 ## Alternatives
 
 - **ssh2 / libssh2:** a C library, and OpenSSL to build and sign on the Mac. Rejected for pure Rust with `ring`.
