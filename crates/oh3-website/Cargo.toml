@@ -1,0 +1,22 @@
+[package]
+name = "oh3-website"
+description = "Public availability calendars of OH3 Studio Manager: page sources, rendering, writing the files"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+jiff.workspace = true
+oh3-core.workspace = true
+thiserror.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+rstest.workspace = true
+tempfile.workspace = true
+
+[lints]
+workspace = true

@@ -2753,6 +2753,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "oh3-website"
+version = "1.1.0"
+dependencies = [
+ "jiff",
+ "oh3-core",
+ "rstest",
+ "tempfile",
+ "thiserror 2.0.21",
+ "uuid",
+]
+
+[[package]]
 name = "once_cell"
 version = "1.21.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"

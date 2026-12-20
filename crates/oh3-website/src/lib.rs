@@ -1,0 +1,51 @@
+//! The public availability calendars (ADR 0026): per studio a JSON file with the busy days and an HTML page that
+//! shows it, written into a folder of our own. No thread, no clock, no network: the caller runs it.
+
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+
+use jiff::civil::Date;
+use oh3_core::{DayBusy, StudioId};
+
+mod render;
+mod write;
+
+pub use render::{render_html, render_json};
+pub use write::write_calendars;
+
+/// The folder's name inside the data folder (the caller joins it).
+pub const FOLDER_NAME: &str = "website";
+
+/// The window of hours the views show (start, end), a constant of the generator.
+pub const HOURS: (u8, u8) = (7, 23);
+
+/// What one studio's calendar shows.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StudioCalendar {
+    pub studio: StudioId,
+    pub days: BTreeMap<Date, Vec<DayBusy>>,
+}
+
+/// What a run of [`write_calendars()`] did; `changed` and `removed` count files.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Written {
+    pub studios: usize,
+    pub changed: usize,
+    pub removed: usize,
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum WebsiteError {
+    #[error("{}: {source}", path.display())]
+    Io { path: PathBuf, source: std::io::Error },
+    #[error("{} is not a folder", .0.display())]
+    NotAFolder(PathBuf),
+    /// Something that is not a regular file (a symlink, a folder) has the name of a file we write; it stays.
+    #[error("{} is not a regular file", .0.display())]
+    NotAFile(PathBuf),
+}
+
+/// `studio-<uuid>` (lowercase, hyphenated): the file stem of a studio's two files.
+pub fn file_stem(studio: StudioId) -> String {
+    format!("studio-{}", studio.0.hyphenated())
+}
