@@ -15,6 +15,9 @@ these needs a sync design first (which side is the source of truth, online or of
   cannot find what changed since the last one without comparing everything.
 - **No conflict rules.** Two clients renaming the same studio: last writer wins (needs comparable clocks or versions)
   or a merge that asks the user. Rename against delete needs its own rule.
+- **Backups of two clients in one folder.** Two Macs writing backups into one synced folder would prune each other's
+  interval and exit files, as retention counts every file of a kind in the folder (ADR 0024). Needs the client in the
+  file name, or a folder per client.
 
 Open: whether syncing is wanted at all, and with what (a server database, a file the clients share, peer to peer);
 which of the above the first version needs.

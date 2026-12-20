@@ -67,6 +67,7 @@ Grep this file for your task's words; open only matching docs. Row format:
 
 | Doc | Summary | Keywords | Related |
 |---|---|---|---|
+| [Backup extras](ideas/backup-extras.md) | List of backups, settings backup, compression, encryption, no-replace rename, dialog leftovers (not decided) | backup, list, settings, compression, encryption, rename, restore, dialog, zenity, journal | ADR 0024, backup |
 | [Calendar extras](ideas/calendar-extras.md) | Recurring entries, drag between studios, all-day, search, export, undo, type filter, pattern legend (not decided) | calendar, entry, recurring, drag, all-day, search, export, ical, undo, type filter, legend, pattern | calendar, ADR 0015 |
 | [Customer and booking extras](ideas/customer-and-booking-extras.md) | Merge customers; photographers, services, prices, editing todos, paid in the calendar, unpaid panel extras (not decided) | customer, booking, merge, duplicate, photographer, service, price, invoice, editing, paid, todo, unpaid | ADR 0014, customers, bookings |
 | [Customer erasure](ideas/customer-erasure.md) | Erase a customer's personal data for good (GDPR), restore archived customers and bookings (not decided) | customer, booking, erase, delete, gdpr, dsgvo, privacy, archive, restore, retention | ADR 0014, safety |
