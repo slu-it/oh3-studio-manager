@@ -1,6 +1,6 @@
 # 0026. Public availability calendars: an anonymised rule, static files per studio, generated on a thread of its own
 
-- **Status:** Accepted
+- **Status:** Accepted; amended 2026-12-20 (combined calendar and studio names)
 - **Date:** 2026-12-20
 
 ## Context
@@ -86,7 +86,8 @@ Examples (break 30 minutes; N people working):
 
 ### The JSON
 
-Written by hand (no serde): it holds only generated values, no user text.
+Written by hand (no serde). Since the amendment "combined calendar and studio names" it holds the studios' names
+(escaped) and the format is version 2; the example below is version 1.
 
 ```json
 {"version":1,"from":"2026-12-20","until":"2027-12-20","hours":[7,23],
@@ -99,7 +100,8 @@ file is written (and later uploaded); `from` changes once a day. `hours` is the 
 ### The page
 
 - The calendar's JavaScript, CSS and an HTML template are source files of the `oh3-website` crate; each studio's HTML
-  is the template with both inlined and its JSON file name filled in. No studio name, no user text.
+  is the template with both inlined and its JSON file name filled in. No heading; the studios' names come only through
+  the JSON (amendment below).
 - It fetches its JSON with `fetch(name + "?t=" + Date.now(), { cache: "no-store" })`: the query defeats proxies and
   CDNs, `no-store` the browser cache, whatever the server's headers say. A failure shows a short message.
 - Toolbar: ‹ Heute ›, the date or the week's range, a Tag | Woche toggle. A week starts on Monday. The first view is
@@ -145,6 +147,46 @@ Alternatives:
 - Rounding to the quarter hour: decided against (Stefan), exact minutes.
 - Only the break after a bound entry, as the staffing marks: a shooting booked on the website right before an existing
   one would leave the person no break (Stefan chose both sides).
+
+## Amendment: combined calendar and studio names (2026-12-20)
+
+Stefan wants one calendar over all studios beside the per-studio ones, with the studio(s) named on each busy block,
+and the per-studio blocks named too.
+
+- **Files.** Besides `studio-<uuid>.html|json`, always `studios.html` and `studios.json` in the same folder (also with
+  one studio, or none: then empty). Written only when changed; never removed as stale (that rule matches only
+  `studio-<uuid>.*`).
+- **The busy times per studio stay as decided above.** The combined calendar is built from the per-studio days.
+- **Split by the busy set.** Per day, the busy parts of all studios are cut wherever the set of busy studios changes;
+  each piece names its studios in the user's order; touching pieces with the same set are one piece. Examples:
+  - S1 10–12, S2 11–13 → 10–11 {S1}, 11–12 {S1, S2}, 12–13 {S2}.
+  - Two ending together: S1 10–12, S2 11–12 → 10–11 {S1}, 11–12 {S1, S2}. The mirror, one splitting: S1 10–12, S2
+    10–11 → 10–11 {S1, S2}, 11–12 {S1}.
+  - Touching, another studio: S1 10–12, S2 12–13 → 10–12 {S1}, 12–13 {S2}.
+  - Joining: S1 10–12 and S2 10–12 → 10–12 {S1, S2}.
+  - Every studio busy (for example nobody free) → all of them.
+  - The per-studio days are cut at midnight already: no piece crosses a day.
+- **JSON version 2**, one format for both kinds:
+  ```json
+  {"version":2,"from":"2026-12-20","until":"2027-12-20","hours":[7,23],
+   "studios":["Studio 1","Studio 2"],
+   "busy":{"2026-12-21":[["10:00","11:00",[0]],["11:00","12:00",[0,1]]]}}
+  ```
+  `studios` are the names in the user's order; each part lists the indices of its studios. A studio's own file has
+  its one name and every part `[0]`. The names are user text now: written as JSON strings, escaped exactly (`"`, `\`,
+  control characters as `\u00XX`, everything else as UTF-8). A renamed studio changes the files, so they are
+  rewritten. The page accepts only version 2; HTML and JSON are written in the same run.
+- **Label.** "{names} belegt" / "{names} booked", the names joined by the browser's list format (`Intl.ListFormat`,
+  conjunction): "Studio 1, Studio 2 und Studio 3". In `studios.html` a piece naming every studio, when there is more
+  than one, says "Alle Studios belegt" / "All studios booked". Text too long for its block is cut with "…"; the whole
+  text is the block's tooltip and, with the times, its accessible name. The page writes names as text nodes, never as
+  HTML.
+- **Look** as before: grey blocks, no studio colours, no heading.
+
+Alternatives (decided with Stefan):
+- Each studio's blocks side by side in a lane of its own: too narrow in the week view (seven days, four lanes).
+- Only the times where every studio is busy: the partial occupancy would not show.
+- Listing every name where all studios are busy: long, and cut in the week view.
 
 ## Consequences
 
