@@ -1,6 +1,7 @@
 # 0026. Public availability calendars: an anonymised rule, static files per studio, generated on a thread of its own
 
-- **Status:** Accepted; amended 2026-12-20 (combined calendar and studio names)
+- **Status:** Accepted; amended 2026-12-20 (combined calendar and studio names; entries, lanes and colours, which
+  replaces parts of the first amendment)
 - **Date:** 2026-12-20
 
 ## Context
@@ -151,6 +152,9 @@ Alternatives:
 
 ## Amendment: combined calendar and studio names (2026-12-20)
 
+Partly replaced by the next amendment: its split by busy set, "Alle Studios belegt", the joined names and JSON
+version 2 are gone; the files `studios.html|json`, the escaping and the short blocks without text stay.
+
 Stefan wants one calendar over all studios beside the per-studio ones, with the studio(s) named on each busy block,
 and the per-studio blocks named too.
 
@@ -189,6 +193,50 @@ Alternatives (decided with Stefan):
 - Each studio's blocks side by side in a lane of its own: too narrow in the week view (seven days, four lanes).
 - Only the times where every studio is busy: the partial occupancy would not show.
 - Listing every name where all studios are busy: long, and cut in the week view.
+
+## Amendment: entries, lanes and colours (2026-12-20)
+
+Visitors want to see when *their* studio is free (Stefan). The day view shows each studio in a lane of its own, the
+week view uses the studios' colours with a legend, and the page works out the blocks from the entries.
+
+- **Items per studio.** The rule's input and filters stay (requested, cancelled and archived bookings left out). Each
+  entry of a studio is one item: a bound entry (role Binds) from its break before (none on a start that took a break)
+  until its person is free (ADR 0018, hand-over included); every other entry over its own time. Each "nobody free"
+  span (the bound person spans number at least the people working) is one item **in every studio**, in that studio's
+  colour. Items are not merged; they are cut to the range and split at Berlin midnights with the DST hull, one item
+  per day part.
+- **Examples** (break 30): N = 1, A bound 10–12 in S1 → S1 items 09:30–12:30 (A) and 09:30–12:30 (nobody free), every
+  other studio 09:30–12:30. N = 2, A 10–12 in S1 and B 13–14 in S2 (other bookings) → S1 09:30–12:30, S2 12:30–14:30,
+  no nobody-free item. Hand-over, N = 1: E 10–12 in S1, F 12:10–13:00 in S2, same booking → S1 09:30–12:10 (E), S2
+  12:10–13:30 (F), every studio 09:30–13:30 (nobody free). Rentals in S1 10–12 and 12–14 → two items. A marker 10–12 in
+  S1 → the item 10–12 and nothing else. Bound 23:00–23:45 → 22:30–24:00 on the first day, 00:00–00:15 on the next.
+- **The page merges within a lane:** items of one studio that share an instant are one block (one inside another, or a
+  chain of overlaps, too); items that only touch stay two blocks, with a hairline gap. Studios never merge.
+- **JSON version 3**, both kinds; a studio's own file has its one studio and index 0 everywhere:
+  ```json
+  {"version":3,"from":"2026-12-20","until":"2027-12-20","hours":[7,23],
+   "studios":[{"name":"Studio 1","color":"#ff9500","text":"#000000"},{"name":"Studio 2","color":"#007aff","text":"#ffffff"}],
+   "busy":{"2026-12-21":[["09:30","12:30",0],["09:30","12:30",1],["12:30","14:00",0]]}}
+  ```
+  The colour is the app's light studio fill, the text colour black or white by the APCA mark (ADR 0021). Names are
+  escaped as before. Items of a day are sorted by start, then studio. The page accepts only version 3.
+- **Day view:** the day is split into one lane per studio, in the user's order. In `studios.html` each lane has a small
+  header with a coloured dot and the name (cut with "…"). Blocks in the studio's colour and text colour, "{Studio}
+  belegt" / "{Studio} booked" (cut with "…", no text under 30 minutes).
+- **Week view:** `studios.html` has thin lanes per studio in every day, same order, coloured blocks **without text**. A
+  studio's own calendar has one lane and text as in the day view.
+- **Lane tint:** every lane's background is a faint tint of its studio's colour, so free time reads as that studio's;
+  the shading of the past and of days without data lies above it.
+- **Legend** at the bottom: a swatch and the name of each studio (one in a studio's own calendar).
+- **Tooltip and tap:** every block's tooltip and accessible name is "{Studio} belegt 09:30–12:30". A tap or click on a
+  block shows that text in a line under the toolbar until the next tap or a navigation.
+
+Alternatives (decided with Stefan):
+- Merged busy time per studio in the JSON: less revealing, but Stefan wants the entries, and the page to do the layout.
+- Entry and its breaks as separate items, the breaks drawn lighter: visitors would wonder why that time is blocked.
+- "Nobody free" as a grey block of its own across all lanes: kept in each studio's colour instead.
+- Week view blocks at full width, overlaps stacked: positions would change from day to day.
+- No lane headers or no tint: a free studio could not be told apart.
 
 ## Consequences
 
