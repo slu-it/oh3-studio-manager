@@ -1,6 +1,6 @@
 //! The public availability calendars (ADR 0026): per studio and combined a JSON file with the studios' items per day,
-//! names and colours, and an HTML page that shows it, written into a folder of our own. No thread, no clock, no
-//! network: the caller runs it.
+//! names and colours, an HTML page that shows it, and an iCalendar file (`.ics`) to subscribe to, written into a
+//! folder of our own. No thread, no clock, no network: the caller runs it.
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -8,6 +8,7 @@ use std::path::PathBuf;
 use jiff::civil::Date;
 use oh3_core::{DayBusy, StudioId, TimeRange};
 
+mod ics;
 mod render;
 mod write;
 
@@ -55,10 +56,10 @@ pub enum WebsiteError {
     NotAFile(PathBuf),
 }
 
-/// The file stem of the combined calendar of all studios: `studios.html` and `studios.json`.
+/// The file stem of the combined calendar of all studios: `studios.html`, `studios.json` and `studios.ics`.
 pub(crate) const COMBINED_STEM: &str = "studios";
 
-/// `studio-<uuid>` (lowercase, hyphenated): the file stem of a studio's two files.
+/// `studio-<uuid>` (lowercase, hyphenated): the file stem of a studio's files.
 pub fn file_stem(studio: StudioId) -> String {
     format!("studio-{}", studio.0.hyphenated())
 }

@@ -1,4 +1,4 @@
-//! The combined calendar's files `studios.html` and `studios.json` (ADR 0026, amendment).
+//! The combined calendar's files `studios.html`, `studios.json` and `studios.ics` (ADR 0026, amendment).
 
 use std::fs;
 use std::time::SystemTime;
@@ -6,6 +6,7 @@ use std::time::SystemTime;
 use super::tests::{FIRST, LAST, calendar, folder, mtime, names, path};
 use super::*;
 use crate::COMBINED_STEM;
+use crate::ics::render_combined_ics;
 
 fn combined_path(folder: &Path, extension: &str) -> PathBuf {
     folder.join(format!("{COMBINED_STEM}.{extension}"))
@@ -32,6 +33,10 @@ fn the_combined_files_are_written_with_every_studio_and_its_items() {
     assert_eq!(
         fs::read_to_string(combined_path(&folder, "html")).unwrap(),
         render_html("studios.json")
+    );
+    assert_eq!(
+        fs::read_to_string(combined_path(&folder, "ics")).unwrap(),
+        render_combined_ics(FIRST, &calendars)
     );
 }
 
@@ -62,7 +67,7 @@ fn a_second_run_changes_none_of_the_combined_files() {
     let calendars = [named(1, "Studio 1", &[(600, 720)]), named(2, "Studio 2", &[])];
     write_calendars(&folder, FIRST, LAST, &calendars).unwrap();
     let old = SystemTime::UNIX_EPOCH;
-    for extension in ["json", "html"] {
+    for extension in ["json", "html", "ics"] {
         let file = fs::OpenOptions::new()
             .write(true)
             .open(combined_path(&folder, extension))
@@ -71,13 +76,13 @@ fn a_second_run_changes_none_of_the_combined_files() {
     }
     let written = write_calendars(&folder, FIRST, LAST, &calendars).unwrap();
     assert_eq!(written.changed, 0);
-    for extension in ["json", "html"] {
+    for extension in ["json", "html", "ics"] {
         assert_eq!(mtime(&combined_path(&folder, extension)), old, "{extension}");
     }
 }
 
 #[test]
-fn a_rename_rewrites_the_studios_json_and_the_combined_json_but_no_html() {
+fn a_rename_rewrites_the_studios_json_and_ics_and_the_combined_json_but_no_html() {
     let (_dir, folder) = folder();
     write_calendars(
         &folder,
@@ -93,9 +98,11 @@ fn a_rename_rewrites_the_studios_json_and_the_combined_json_but_no_html() {
         &[named(1, "Atelier", &[]), named(2, "Studio 2", &[])],
     )
     .unwrap();
-    assert_eq!(written.changed, 2);
+    assert_eq!(written.changed, 3, "no events, so the combined ics has nothing to say");
     let own = fs::read_to_string(path(&folder, 1, "json")).unwrap();
     assert!(own.contains(r#""studios":[{"name":"Atelier","#), "{own}");
+    let ics = fs::read_to_string(path(&folder, 1, "ics")).unwrap();
+    assert!(ics.contains("\r\nX-WR-CALNAME:Atelier\r\n"), "{ics}");
     let all = fs::read_to_string(combined_path(&folder, "json")).unwrap();
     assert!(
         all.contains(r##""studios":[{"name":"Atelier","color":"#ff9500","text":"#000000"},{"name":"Studio 2","##),
@@ -106,7 +113,7 @@ fn a_rename_rewrites_the_studios_json_and_the_combined_json_but_no_html() {
 }
 
 #[test]
-fn a_new_colour_rewrites_the_studios_json_and_the_combined_json_but_no_html() {
+fn a_new_colour_rewrites_the_studios_json_and_ics_and_the_combined_json_but_no_html() {
     let (_dir, folder) = folder();
     write_calendars(
         &folder,
@@ -121,7 +128,9 @@ fn a_new_colour_rewrites_the_studios_json_and_the_combined_json_but_no_html() {
         ..named(1, "Studio 1", &[])
     };
     let written = write_calendars(&folder, FIRST, LAST, &[blue, named(2, "Studio 2", &[])]).unwrap();
-    assert_eq!(written.changed, 2);
+    assert_eq!(written.changed, 3);
+    let ics = fs::read_to_string(path(&folder, 1, "ics")).unwrap();
+    assert!(ics.contains("\r\nX-APPLE-CALENDAR-COLOR:#007aff\r\n"), "{ics}");
     let own = fs::read_to_string(path(&folder, 1, "json")).unwrap();
     assert!(
         own.contains(r##""studios":[{"name":"Studio 1","color":"#007aff","text":"#ffffff"}]"##),
@@ -145,7 +154,8 @@ fn the_stale_rule_keeps_the_combined_files() {
     )
     .unwrap();
     let written = write_calendars(&folder, FIRST, LAST, &[named(1, "Studio 1", &[])]).unwrap();
-    assert_eq!(written.removed, 2);
+    assert_eq!(written.removed, 3);
+    assert!(combined_path(&folder, "ics").is_file());
     assert!(combined_path(&folder, "html").is_file());
     assert!(combined_path(&folder, "json").is_file());
 }
@@ -158,11 +168,15 @@ fn no_studios_still_write_both_files_with_an_empty_studios_list_and_busy() {
         written,
         Written {
             studios: 0,
-            changed: 2,
+            changed: 3,
             removed: 0
         }
     );
-    assert_eq!(names(&folder), ["studios.html", "studios.json"]);
+    assert_eq!(names(&folder), ["studios.html", "studios.ics", "studios.json"]);
+    assert_eq!(
+        fs::read_to_string(combined_path(&folder, "ics")).unwrap(),
+        render_combined_ics(FIRST, &[])
+    );
     let json = fs::read_to_string(combined_path(&folder, "json")).unwrap();
     assert!(json.ends_with(r#""studios":[],"busy":{}}"#), "{json}");
 }
@@ -182,7 +196,7 @@ fn one_studio_still_gets_a_combined_calendar_naming_it() {
 fn a_temp_file_of_the_combined_calendar_left_over_is_removed() {
     let (_dir, folder) = folder();
     fs::create_dir(&folder).unwrap();
-    for name in [".studios.json.tmp", ".studios.html.tmp"] {
+    for name in [".studios.json.tmp", ".studios.html.tmp", ".studios.ics.tmp"] {
         fs::write(folder.join(name), "half").unwrap();
     }
     let written = write_calendars(&folder, FIRST, LAST, &[]).unwrap();
@@ -190,11 +204,11 @@ fn a_temp_file_of_the_combined_calendar_left_over_is_removed() {
         written,
         Written {
             studios: 0,
-            changed: 2,
-            removed: 2
+            changed: 3,
+            removed: 3
         }
     );
-    assert_eq!(names(&folder), ["studios.html", "studios.json"]);
+    assert_eq!(names(&folder), ["studios.html", "studios.ics", "studios.json"]);
 }
 
 #[test]

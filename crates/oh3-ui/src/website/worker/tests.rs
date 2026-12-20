@@ -125,7 +125,7 @@ fn an_answer_with_data_writes_the_studios_files_and_the_combined_ones_and_is_don
             at: clock()(),
             written: Written {
                 studios: 2,
-                changed: 6,
+                changed: 9,
                 removed: 0
             }
         }
@@ -136,9 +136,10 @@ fn an_answer_with_data_writes_the_studios_files_and_the_combined_ones_and_is_don
             [
                 format!("{}.json", file_stem(studio)),
                 format!("{}.html", file_stem(studio)),
+                format!("{}.ics", file_stem(studio)),
             ]
         })
-        .chain(["studios.json".to_string(), "studios.html".to_string()])
+        .chain(["studios.json", "studios.html", "studios.ics"].map(String::from))
         .collect();
     assert_eq!(files(&folder), expected);
     // The names and colours reach the files: a studio's own and the combined one.

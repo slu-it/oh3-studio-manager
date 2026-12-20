@@ -4,11 +4,12 @@ use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 use jiff::civil::{Date, date};
-use oh3_core::{DayBusy, StudioId};
+use oh3_core::{DayBusy, StudioId, TimeRange};
 use tempfile::TempDir;
 use uuid::Uuid;
 
 use super::*;
+use crate::ics::{render_combined_ics, render_studio_ics};
 use crate::{FOLDER_NAME, file_stem, render_html, render_json};
 
 pub(super) const FIRST: Date = date(2026, 12, 20);
@@ -20,6 +21,18 @@ pub(super) fn studio(n: u128) -> StudioId {
 
 pub(super) fn calendar(n: u128, busy: &[(u16, u16)]) -> StudioCalendar {
     let parts = busy.iter().map(|&(from, until)| DayBusy { from, until }).collect();
+    let midnight = oh3_core::day_range(date(2026, 12, 21)).start();
+    let items = busy
+        .iter()
+        .map(|&(from, until)| {
+            let at = |minutes: u16| {
+                midnight
+                    .checked_add(jiff::Span::new().minutes(i64::from(minutes)))
+                    .unwrap()
+            };
+            TimeRange::new(at(from), at(until)).unwrap()
+        })
+        .collect();
     let days = if busy.is_empty() {
         BTreeMap::new()
     } else {
@@ -31,7 +44,7 @@ pub(super) fn calendar(n: u128, busy: &[(u16, u16)]) -> StudioCalendar {
         color: "#ff9500".to_string(),
         text: "#000000".to_string(),
         days,
-        items: Vec::new(),
+        items,
     }
 }
 
@@ -60,18 +73,26 @@ pub(super) fn folder() -> (TempDir, PathBuf) {
 }
 
 #[test]
-fn the_first_run_writes_two_files_per_studio_and_the_combined_two_and_creates_the_folder() {
+fn the_first_run_writes_three_files_per_studio_and_the_combined_three_and_creates_the_folder() {
     let (_dir, folder) = folder();
     let written = write_calendars(&folder, FIRST, LAST, &[calendar(1, &[(60, 120)]), calendar(2, &[])]).unwrap();
     assert_eq!(
         written,
         Written {
             studios: 2,
-            changed: 6,
+            changed: 9,
             removed: 0
         }
     );
-    assert_eq!(names(&folder).len(), 6);
+    assert_eq!(names(&folder).len(), 9);
+    let ics = fs::read_to_string(path(&folder, 1, "ics")).unwrap();
+    assert_eq!(ics, render_studio_ics(FIRST, &calendar(1, &[(60, 120)])));
+    assert!(ics.contains("DTSTART:20261221T000000Z"), "{ics}");
+    let combined = fs::read_to_string(folder.join("studios.ics")).unwrap();
+    assert_eq!(
+        combined,
+        render_combined_ics(FIRST, &[calendar(1, &[(60, 120)]), calendar(2, &[])])
+    );
     let json = fs::read_to_string(path(&folder, 1, "json")).unwrap();
     assert_eq!(json, render_json(FIRST, LAST, &[calendar(1, &[(60, 120)])]));
     assert!(
@@ -89,7 +110,7 @@ fn a_second_run_with_the_same_input_changes_nothing() {
     write_calendars(&folder, FIRST, LAST, &calendars).unwrap();
     // An old mtime, so that a rewrite shows without waiting for the clock to move on.
     let old = SystemTime::UNIX_EPOCH;
-    for extension in ["json", "html"] {
+    for extension in ["json", "html", "ics"] {
         let file = fs::OpenOptions::new()
             .write(true)
             .open(path(&folder, 1, extension))
@@ -105,13 +126,13 @@ fn a_second_run_with_the_same_input_changes_nothing() {
             removed: 0
         }
     );
-    for extension in ["json", "html"] {
+    for extension in ["json", "html", "ics"] {
         assert_eq!(mtime(&path(&folder, 1, extension)), old, "{extension}");
     }
 }
 
 #[test]
-fn a_changed_day_rewrites_only_that_studios_json_and_the_combined_json() {
+fn a_changed_day_rewrites_only_that_studios_json_and_ics_and_the_combined_two() {
     let (_dir, folder) = folder();
     write_calendars(
         &folder,
@@ -131,13 +152,15 @@ fn a_changed_day_rewrites_only_that_studios_json_and_the_combined_json() {
         written,
         Written {
             studios: 2,
-            changed: 2,
+            changed: 4,
             removed: 0
         }
     );
     let json = fs::read_to_string(path(&folder, 1, "json")).unwrap();
     assert!(json.contains(r#"["01:00","03:00",0]"#), "{json}");
-    assert_eq!(names(&folder).len(), 6, "no temp file is left");
+    let ics = fs::read_to_string(path(&folder, 1, "ics")).unwrap();
+    assert!(ics.contains("DTEND:20261221T020000Z"), "{ics}");
+    assert_eq!(names(&folder).len(), 9, "no temp file is left");
 }
 
 #[test]
@@ -155,7 +178,7 @@ fn a_new_range_rewrites_the_json() {
 }
 
 #[test]
-fn a_dropped_studios_two_files_are_removed() {
+fn a_dropped_studios_three_files_are_removed() {
     let (_dir, folder) = folder();
     write_calendars(&folder, FIRST, LAST, &[calendar(1, &[]), calendar(2, &[])]).unwrap();
     let written = write_calendars(&folder, FIRST, LAST, &[calendar(1, &[])]).unwrap();
@@ -164,15 +187,17 @@ fn a_dropped_studios_two_files_are_removed() {
         Written {
             studios: 1,
             changed: 1,
-            removed: 2
+            removed: 3
         }
     );
     assert_eq!(
         names(&folder),
         [
             format!("{}.html", file_stem(studio(1))),
+            format!("{}.ics", file_stem(studio(1))),
             format!("{}.json", file_stem(studio(1))),
             "studios.html".to_string(),
+            "studios.ics".to_string(),
             "studios.json".to_string(),
         ]
     );
@@ -185,6 +210,9 @@ fn foreign_files_stay() {
     let stale = file_stem(studio(9));
     let foreign = [
         "index.html".to_string(),
+        "notes.ics".to_string(),
+        format!("{stale}.ics.bak"),
+        format!(".{stale}.ics.txt"),
         "studio-1.json".to_string(),
         format!("{stale}.txt"),
         format!("{stale}.json.bak"),
@@ -232,6 +260,9 @@ fn a_temp_file_of_ours_left_over_is_removed() {
     let ours = [
         format!(".{}.json.tmp", file_stem(studio(1))),
         format!(".{}.html.tmp", file_stem(studio(9))),
+        format!(".{}.ics.tmp", file_stem(studio(9))),
+        format!(".{}.ics.tmp", file_stem(studio(1))),
+        ".studios.ics.tmp".to_string(),
     ];
     for name in &ours {
         fs::write(folder.join(name), "half").unwrap();
@@ -241,11 +272,11 @@ fn a_temp_file_of_ours_left_over_is_removed() {
         written,
         Written {
             studios: 1,
-            changed: 4,
-            removed: 2
+            changed: 6,
+            removed: 5
         }
     );
-    assert_eq!(names(&folder).len(), 4);
+    assert_eq!(names(&folder).len(), 6);
 }
 
 #[test]
@@ -306,6 +337,71 @@ fn a_directory_named_like_a_current_studios_file_is_an_error_and_stays() {
     let (_dir, folder) = folder();
     fs::create_dir(&folder).unwrap();
     let blocked = path(&folder, 1, "html");
+    fs::create_dir(&blocked).unwrap();
+    let error = write_calendars(&folder, FIRST, LAST, &[calendar(1, &[])]).unwrap_err();
+    assert!(
+        matches!(error, WebsiteError::NotAFile(ref p) if *p == blocked),
+        "{error}"
+    );
+    assert!(blocked.is_dir());
+}
+
+#[test]
+fn a_stale_ics_of_a_dropped_studio_is_removed_with_its_temp_file_and_a_foreign_ics_stays() {
+    let (_dir, folder) = folder();
+    fs::create_dir(&folder).unwrap();
+    let stale = [
+        format!("{}.ics", file_stem(studio(9))),
+        format!(".{}.ics.tmp", file_stem(studio(9))),
+        ".studios.ics.tmp".to_string(),
+    ];
+    for name in &stale {
+        fs::write(folder.join(name), "old").unwrap();
+    }
+    fs::write(folder.join("notes.ics"), "mine").unwrap();
+    let written = write_calendars(&folder, FIRST, LAST, &[calendar(1, &[])]).unwrap();
+    assert_eq!(written.removed, 3);
+    for name in &stale {
+        assert!(!folder.join(name).exists(), "{name}");
+    }
+    assert_eq!(fs::read_to_string(folder.join("notes.ics")).unwrap(), "mine");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_symlink_named_like_a_current_studios_ics_is_an_error_and_stays() {
+    let (dir, folder) = folder();
+    fs::create_dir(&folder).unwrap();
+    let target = dir.path().join("target.ics");
+    fs::write(&target, "mine").unwrap();
+    let link = path(&folder, 1, "ics");
+    std::os::unix::fs::symlink(&target, &link).unwrap();
+    let error = write_calendars(&folder, FIRST, LAST, &[calendar(1, &[(60, 120)])]).unwrap_err();
+    assert!(matches!(error, WebsiteError::NotAFile(ref p) if *p == link), "{error}");
+    assert!(fs::symlink_metadata(&link).unwrap().file_type().is_symlink());
+    assert_eq!(fs::read_to_string(&target).unwrap(), "mine");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_symlink_named_studios_ics_is_an_error_and_stays_also_without_studios() {
+    let (dir, folder) = folder();
+    fs::create_dir(&folder).unwrap();
+    let target = dir.path().join("target.ics");
+    fs::write(&target, "mine").unwrap();
+    let link = folder.join("studios.ics");
+    std::os::unix::fs::symlink(&target, &link).unwrap();
+    let error = write_calendars(&folder, FIRST, LAST, &[]).unwrap_err();
+    assert!(matches!(error, WebsiteError::NotAFile(ref p) if *p == link), "{error}");
+    assert!(fs::symlink_metadata(&link).unwrap().file_type().is_symlink());
+    assert_eq!(fs::read_to_string(&target).unwrap(), "mine");
+}
+
+#[test]
+fn a_directory_named_studios_ics_is_an_error_and_stays() {
+    let (_dir, folder) = folder();
+    fs::create_dir(&folder).unwrap();
+    let blocked = folder.join("studios.ics");
     fs::create_dir(&blocked).unwrap();
     let error = write_calendars(&folder, FIRST, LAST, &[calendar(1, &[])]).unwrap_err();
     assert!(

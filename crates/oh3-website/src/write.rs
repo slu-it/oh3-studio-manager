@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use jiff::civil::Date;
 use uuid::Uuid;
 
+use crate::ics::{render_combined_ics, render_studio_ics};
 use crate::{COMBINED_STEM, StudioCalendar, WebsiteError, Written, file_stem, render_html, render_json};
 
 fn io_error(path: &Path, source: std::io::Error) -> WebsiteError {
@@ -16,11 +17,11 @@ fn io_error(path: &Path, source: std::io::Error) -> WebsiteError {
     }
 }
 
-/// Writes every studio's two files and the combined calendar's two (`studios.html|json`, also without studios) into
-/// `folder` and removes the files of studios not in `calendars` and our temp files. `folder` is created when
-/// missing, its parent must exist. A file is written only when its bytes differ: into a temp file `.<name>.tmp`
-/// beside it, then renamed over the old one. Nothing else in the folder is touched (other names, directories,
-/// symlinks).
+/// Writes every studio's three files (`.html`, `.json`, `.ics`) and the combined calendar's three
+/// (`studios.html|json|ics`, also without studios) into `folder` and removes the files of studios not in `calendars`
+/// and our temp files. `folder` is created when missing, its parent must exist. A file is written only when its
+/// bytes differ: into a temp file `.<name>.tmp` beside it, then renamed over the old one. Nothing else in the folder
+/// is touched (other names, directories, symlinks).
 ///
 /// # Errors
 /// The folder cannot be made, is not a folder, a symlink or folder has the name of a file to write (it stays), or a
@@ -41,6 +42,8 @@ pub fn write_calendars(
         let html = render_html(&json_name);
         changed += usize::from(write_if_changed(folder, &json_name, json.as_bytes())?);
         changed += usize::from(write_if_changed(folder, &format!("{stem}.html"), html.as_bytes())?);
+        let ics = render_studio_ics(first, calendar);
+        changed += usize::from(write_if_changed(folder, &format!("{stem}.ics"), ics.as_bytes())?);
     }
     let json_name = format!("{COMBINED_STEM}.json");
     let json = render_json(first, last, calendars);
@@ -50,6 +53,12 @@ pub fn write_calendars(
         folder,
         &format!("{COMBINED_STEM}.html"),
         html.as_bytes(),
+    )?);
+    let ics = render_combined_ics(first, calendars);
+    changed += usize::from(write_if_changed(
+        folder,
+        &format!("{COMBINED_STEM}.ics"),
+        ics.as_bytes(),
     )?);
     Ok(Written {
         studios: calendars.len(),
@@ -72,8 +81,8 @@ fn make_folder(folder: &Path) -> Result<(), WebsiteError> {
     }
 }
 
-/// Removes regular files `studio-<uuid>.html|json` of studios not in `stems` and our temp files `.<that name>.tmp`
-/// (of every studio, also the ones listed, and of the combined `.studios.html|json.tmp`); returns how many. The
+/// Removes regular files `studio-<uuid>.html|json|ics` of studios not in `stems` and our temp files `.<that name>.tmp`
+/// (of every studio, also the ones listed, and of the combined `.studios.html|json|ics.tmp`); returns how many. The
 /// combined files themselves are never stale.
 fn remove_stale(folder: &Path, stems: &[String]) -> Result<usize, WebsiteError> {
     let mut removed = 0;
@@ -94,16 +103,19 @@ fn remove_stale(folder: &Path, stems: &[String]) -> Result<usize, WebsiteError> 
     Ok(removed)
 }
 
-/// Whether `name` is `studios.html` or `studios.json`, the combined calendar's files.
+/// Whether `name` is `studios.html`, `studios.json` or `studios.ics`, the combined calendar's files.
 fn is_combined(name: &str) -> bool {
-    [".html", ".json"]
+    [".html", ".json", ".ics"]
         .iter()
         .any(|extension| name.strip_suffix(extension) == Some(COMBINED_STEM))
 }
 
-/// The stem of a generated name `studio-<uuid>.html|json`, exactly in the form [`file_stem()`] writes it.
+/// The stem of a generated name `studio-<uuid>.html|json|ics`, exactly in the form [`file_stem()`] writes it.
 fn stem_of(name: &str) -> Option<&str> {
-    let stem = name.strip_suffix(".html").or_else(|| name.strip_suffix(".json"))?;
+    let stem = name
+        .strip_suffix(".html")
+        .or_else(|| name.strip_suffix(".json"))
+        .or_else(|| name.strip_suffix(".ics"))?;
     let id = Uuid::try_parse(stem.strip_prefix("studio-")?).ok()?;
     (stem == format!("studio-{}", id.hyphenated())).then_some(stem)
 }
