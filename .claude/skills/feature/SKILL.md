@@ -19,7 +19,8 @@ description: Plan a new feature with the user by asking until nothing is open, t
    entry points, key bindings, persistence and migrations, German and English wording, platforms, naming, and what
    is out of scope. Don't ask what the code answers.
 6. **Plan file sections:** Context; Decisions (every answer — this is the spec); Packages (sized per the delegate
-   skill, each with model, files, test levels, docs); Interactions (which thread does what, who starts and
+   skill, each with model, files, test levels, docs; a package that adds crate-private API also uses it, or clippy's
+   dead-code lint fails it); Interactions (which thread does what, who starts and
    stops background work, which package owns which migration and shared type); Order;
    Verification; Network (every host a download needs, asked once).
 7. **After approval:** write a round note in memory (plan path, decisions, progress line with clock times per step).
