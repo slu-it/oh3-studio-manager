@@ -24,6 +24,7 @@ fn calendar(n: u128, name: &str, days: BTreeMap<Date, Vec<DayBusy>>) -> StudioCa
         color: "#ff9500".to_string(),
         text: "#000000".to_string(),
         days,
+        items: Vec::new(),
     }
 }
 

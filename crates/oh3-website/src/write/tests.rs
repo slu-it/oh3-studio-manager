@@ -31,6 +31,7 @@ pub(super) fn calendar(n: u128, busy: &[(u16, u16)]) -> StudioCalendar {
         color: "#ff9500".to_string(),
         text: "#000000".to_string(),
         days,
+        items: Vec::new(),
     }
 }
 

@@ -57,8 +57,8 @@ pub(super) fn run(
 }
 
 /// Every studio's calendar from the store's data, in the studios' order: the rule's items
-/// ([`oh3_core::availability()`]) split into Berlin days ([`oh3_core::item_days()`]), the studio's light fill and the
-/// mark on it ([`fill()`], [`contrast_mark()`]) as its colours.
+/// ([`oh3_core::availability()`], kept as `items`) split into Berlin days ([`oh3_core::item_days()`]), the studio's
+/// light fill and the mark on it ([`fill()`], [`contrast_mark()`]) as its colours.
 pub(super) fn calendars(data: &PublicCalendarData) -> Vec<StudioCalendar> {
     let ids: Vec<StudioId> = data.studios.iter().map(|studio| studio.id).collect();
     oh3_core::availability(
@@ -81,6 +81,7 @@ pub(super) fn calendars(data: &PublicCalendarData) -> Vec<StudioCalendar> {
             color: hex(light),
             text: hex(contrast_mark(light)),
             days: oh3_core::item_days(&items, data.first, data.last),
+            items,
         }
     })
     .collect()

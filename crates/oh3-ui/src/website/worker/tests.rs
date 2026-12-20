@@ -91,6 +91,7 @@ fn the_calendars_are_the_rules_items_per_studio_split_into_days_with_the_studios
             color: color.to_string(),
             text: text.to_string(),
             days: oh3_core::item_days(&items, FIRST, LAST),
+            items,
         })
         .collect();
     assert_eq!(calendars, expected);

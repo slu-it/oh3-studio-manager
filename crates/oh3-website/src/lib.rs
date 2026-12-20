@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use jiff::civil::Date;
-use oh3_core::{DayBusy, StudioId};
+use oh3_core::{DayBusy, StudioId, TimeRange};
 
 mod render;
 mod write;
@@ -32,6 +32,8 @@ pub struct StudioCalendar {
     pub text: String,
     /// The studio's items per Berlin day, each day's parts sorted by start, then until.
     pub days: BTreeMap<Date, Vec<DayBusy>>,
+    /// The rule's items, cut to the range, not merged; the iCalendar events are made from them.
+    pub items: Vec<TimeRange>,
 }
 
 /// What a run of [`write_calendars()`] did; `changed` and `removed` count files.
