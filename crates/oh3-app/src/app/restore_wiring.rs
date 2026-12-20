@@ -56,6 +56,7 @@ impl OH3App {
         self.backup_status.restoring = false;
         match outcome {
             RestoreOutcome::Done { store, restored, .. } => {
+                // No saves to fail: `start_again` drops the sheets and the quick saves with the old session.
                 self.start_again(store);
                 self.backup_status.restored(restored);
             }
@@ -74,6 +75,8 @@ impl OH3App {
     /// The restore changed nothing the page shows: the app goes on with `store` on the old data and says why.
     fn restore_refused(&mut self, store: Store, detail: String, put_back: bool) {
         self.state = State::Ready(store);
+        // The saves sent to the old store were never answered, and the new one knows nothing of them.
+        self.fail_what_waits_for_a_replaced_store();
         let detail = if put_back {
             format!("{detail} {}", t!("backup.restore_put_back"))
         } else {

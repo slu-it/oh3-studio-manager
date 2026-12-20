@@ -147,11 +147,26 @@ impl OH3App {
         if !self.worker_gone() {
             return;
         }
+        self.fail_dialogs_that_wait();
+    }
+
+    /// Fails every pending save of a sheet and a delete dialog's check.
+    fn fail_dialogs_that_wait(&mut self) {
         let pending: Vec<SaveId> = self.dialogs.pending_saves().collect();
         for save in pending {
             self.saved(save, Err(gone()));
         }
         self.dialogs.check_failed();
+    }
+
+    /// Fails everything that waits for the answer of a store that was replaced: its worker will never answer. The
+    /// sheets unlock with the failure, and a quick save gives back its value with the banner.
+    pub(super) fn fail_what_waits_for_a_replaced_store(&mut self) {
+        let picked: Vec<SaveId> = self.quick_saves.iter().map(|waiting| waiting.save).collect();
+        for save in picked {
+            self.quick_saved(save, Some(gone()));
+        }
+        self.fail_dialogs_that_wait();
     }
 }
 
