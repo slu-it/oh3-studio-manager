@@ -11,6 +11,7 @@ use crate::StudioCalendar;
 const TEMPLATE: &str = include_str!("../assets/page.html");
 const STYLE: &str = include_str!("../assets/calendar.css");
 const LABELS: &str = include_str!("../assets/labels.js");
+const LAYOUT: &str = include_str!("../assets/layout.js");
 const SCRIPT: &str = include_str!("../assets/calendar.js");
 
 /// A calendar's JSON (ADR 0026, amendment "entries, lanes and colours"), compact, version 3: `studios` holds each
@@ -89,15 +90,15 @@ fn clock(minutes: u16) -> String {
     format!("{:02}:{:02}", minutes / 60, minutes % 60)
 }
 
-/// The page: the template with the style and the two scripts (labels first) inlined and the JSON's file name filled
-/// in. The same
-/// for every run of one build.
+/// The page: the template with the style and the three scripts (labels, layout, calendar: each uses the ones before)
+/// inlined and the JSON's file name filled in. The same for every run of one build.
 pub(crate) fn render_html(json_file: &str) -> String {
     // The name goes in first and the sources last, so that nothing inlined is searched for placeholders again.
     TEMPLATE
         .replace("@@JSON@@", &escape_attribute(json_file))
         .replace("@@STYLE@@", STYLE)
         .replace("@@LABELS@@", LABELS)
+        .replace("@@LAYOUT@@", LAYOUT)
         .replace("@@SCRIPT@@", SCRIPT)
 }
 

@@ -117,12 +117,14 @@ fn the_html_inlines_the_css_and_the_js_once_and_names_the_json() {
     let html = render_html("studio-abc.json");
     assert_eq!(count(&html, include_str!("../../assets/calendar.css")), 1);
     assert_eq!(count(&html, include_str!("../../assets/labels.js")), 1);
+    assert_eq!(count(&html, include_str!("../../assets/layout.js")), 1);
     assert_eq!(count(&html, include_str!("../../assets/calendar.js")), 1);
     let labels = html.find(include_str!("../../assets/labels.js")).unwrap();
+    let layout = html.find(include_str!("../../assets/layout.js")).unwrap();
     let calendar = html.find(include_str!("../../assets/calendar.js")).unwrap();
     assert!(
-        labels < calendar,
-        "the labels come first: the calendar's script uses them"
+        labels < layout && layout < calendar,
+        "the labels and the layout come first: the calendar's script uses them"
     );
     assert_eq!(count(&html, "studio-abc.json"), 1);
     assert!(html.starts_with("<!DOCTYPE html>"), "{}", &html[..html.len().min(40)]);
@@ -147,6 +149,7 @@ fn inlining_cannot_end_the_script_or_style_element_early() {
     for js in [
         include_str!("../../assets/calendar.js"),
         include_str!("../../assets/labels.js"),
+        include_str!("../../assets/layout.js"),
     ] {
         let js = js.to_ascii_lowercase();
         assert!(!js.contains("</script"));
