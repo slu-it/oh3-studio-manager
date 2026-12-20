@@ -138,40 +138,6 @@ impl OH3App {
         Self::with_state(state, parts, settings, backup_settings, os_language, Timestamp::now)
     }
 
-    /// A ready app on `store`, without opening a database: view tests pass [`Store::fake`].
-    #[cfg(test)]
-    pub(crate) fn with_store(store: Store) -> Self {
-        Self::with_state(
-            State::Ready(store),
-            BackupParts::inert(),
-            Settings::default(),
-            BackupSettings::default(),
-            Language::German,
-            Timestamp::now,
-        )
-    }
-
-    /// The open page and where a booking's page leads back to.
-    #[cfg(test)]
-    pub(crate) fn navigation(&self) -> &Navigation {
-        &self.navigation
-    }
-
-    /// The display settings as the user last picked them.
-    #[cfg(test)]
-    pub(crate) fn settings(&self) -> Settings {
-        self.settings
-    }
-
-    /// This app with other settings and OS language (view tests); the calendar starts again from them.
-    #[cfg(test)]
-    pub(crate) fn with_settings(mut self, settings: Settings, os_language: Language) -> Self {
-        self.settings = settings;
-        self.os_language = os_language;
-        self.calendars = calendar_wiring::Calendars::new(settings, self.clock);
-        self
-    }
-
     fn with_state(
         state: State,
         BackupParts { backups, tab }: BackupParts,
@@ -225,42 +191,6 @@ impl OH3App {
     )]
     pub(crate) fn studios(&self) -> &[Studio] {
         &self.studios
-    }
-
-    /// All entry types in the user's order, as last confirmed by the storage worker.
-    #[cfg(test)]
-    pub(crate) fn entry_types(&self) -> &[EntryType] {
-        &self.entry_types
-    }
-
-    /// The planning settings, as last confirmed by the storage worker or set by the user since.
-    #[cfg(test)]
-    pub(crate) fn planning(&self) -> Option<Planning> {
-        self.planning
-    }
-
-    /// The entries of the current watch, as last confirmed by the storage worker.
-    #[cfg(test)]
-    pub(crate) fn entries(&self) -> &[CalendarEntry] {
-        &self.entries
-    }
-
-    /// The Bookings page's state.
-    #[cfg(test)]
-    pub(crate) fn bookings_state(&self) -> &BookingsState {
-        &self.bookings_state
-    }
-
-    /// The Customers page's state.
-    #[cfg(test)]
-    pub(crate) fn customers_state(&self) -> &CustomersState {
-        &self.customers_state
-    }
-
-    /// The last entry count the storage worker reported.
-    #[cfg(test)]
-    pub(crate) fn entry_count(&self) -> Option<(CountOf, u64)> {
-        self.entry_count
     }
 
     /// Asks for the entries in `watch`. A different watch than the current one is sent to the worker; a new calendar
@@ -509,6 +439,8 @@ mod gone_worker_tests;
 mod restore_tests;
 #[cfg(test)]
 mod studio_tests;
+#[cfg(test)]
+mod test_access;
 
 #[cfg(test)]
 mod window_tests;
