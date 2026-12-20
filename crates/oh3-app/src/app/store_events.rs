@@ -147,26 +147,29 @@ impl OH3App {
         if !self.worker_gone() {
             return;
         }
-        self.fail_dialogs_that_wait();
+        self.fail_dialogs_that_wait(&gone());
     }
 
-    /// Fails every pending save of a sheet and a delete dialog's check.
-    fn fail_dialogs_that_wait(&mut self) {
+    /// Fails every pending save of a sheet with `failure`, and a delete dialog's check.
+    fn fail_dialogs_that_wait(&mut self, failure: &Failure) {
         let pending: Vec<SaveId> = self.dialogs.pending_saves().collect();
         for save in pending {
-            self.saved(save, Err(gone()));
+            self.saved(save, Err(failure.clone()));
         }
         self.dialogs.check_failed();
     }
 
-    /// Fails everything that waits for the answer of a store that was replaced: its worker will never answer. The
-    /// sheets unlock with the failure, and a quick save gives back its value with the banner.
-    pub(super) fn fail_what_waits_for_a_replaced_store(&mut self) {
-        let picked: Vec<SaveId> = self.quick_saves.iter().map(|waiting| waiting.save).collect();
-        for save in picked {
-            self.quick_saved(save, Some(gone()));
-        }
-        self.fail_dialogs_that_wait();
+    /// Settles what waits for the answers of a store the restore closed and replaced; they never come. A quick save is
+    /// dropped without taking its value back: closing the store finished its write, and the new store's lists show the
+    /// value it holds. A sheet save or a delete dialog's check cannot wait at a restore in practice (the pick waits
+    /// until no sheet is open, and a sheet waiting for its save is open); any that does fails, saying why.
+    pub(super) fn drop_what_waits_for_a_replaced_store(&mut self) {
+        self.quick_saves.clear();
+        let failure = Failure::new(
+            FailureKind::Save,
+            "the restore replaced the storage worker; check whether it was saved",
+        );
+        self.fail_dialogs_that_wait(&failure);
     }
 }
 

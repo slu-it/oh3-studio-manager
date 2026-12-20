@@ -60,12 +60,16 @@ impl OH3App {
                 self.start_again(store);
                 self.backup_status.restored(restored);
             }
-            RestoreOutcome::Refused { store, detail } => self.restore_refused(store, detail, false),
+            RestoreOutcome::Refused {
+                store,
+                detail,
+                reopened,
+            } => self.restore_refused(store, detail, false, reopened),
             RestoreOutcome::Failed {
                 store,
                 detail,
                 put_back,
-            } => self.restore_refused(store, detail, put_back),
+            } => self.restore_refused(store, detail, put_back, true),
             RestoreOutcome::Lost { detail, old_data } => {
                 self.state = State::Failed(StartupError::RestoreLost { detail, old_data });
             }
@@ -73,18 +77,23 @@ impl OH3App {
     }
 
     /// The restore changed nothing the page shows: the app goes on with `store` on the old data and says why.
-    fn restore_refused(&mut self, store: Store, detail: String, put_back: bool) {
+    /// `reopened` says that `store` is a new one: the one handed over was closed, so what waited for its answers never
+    /// gets one. A store given back unused still answers its saves.
+    fn restore_refused(&mut self, store: Store, detail: String, put_back: bool, reopened: bool) {
         self.state = State::Ready(store);
-        // The saves sent to the old store were never answered, and the new one knows nothing of them.
-        self.fail_what_waits_for_a_replaced_store();
+        if reopened {
+            self.drop_what_waits_for_a_replaced_store();
+        }
         let detail = if put_back {
             format!("{detail} {}", t!("backup.restore_put_back"))
         } else {
             detail
         };
         self.last_error = Some(Failure::new(FailureKind::Restore, detail));
-        // The new store knows no watch: the calendars and pages would wait for entries for good.
-        self.send(StoreCommand::Watch(self.watch));
+        if reopened {
+            // The new store knows no watch: the calendars and pages would wait for entries for good.
+            self.send(StoreCommand::Watch(self.watch));
+        }
     }
 
     /// Ends a restore the backup thread did not answer: it ended while it held the store.

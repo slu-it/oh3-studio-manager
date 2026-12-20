@@ -177,9 +177,15 @@ fn a_file_that_is_no_database_is_refused_with_the_same_store_and_no_backup() {
 
     let (events, outcome) = until_restored(&thread);
     assert_eq!(events, vec![]);
-    let RestoreOutcome::Refused { store, detail } = outcome else {
+    let RestoreOutcome::Refused {
+        store,
+        detail,
+        reopened,
+    } = outcome
+    else {
         panic!("{outcome:?}");
     };
+    assert!(!reopened, "the store handed over comes back");
     let refused = StorageError::NotRestorable {
         path: picked,
         reason: oh3_storage::NotRestorable::NotDatabase,
@@ -221,9 +227,15 @@ fn a_failed_pre_restore_backup_refuses_with_a_new_store_on_the_unchanged_data() 
             }
         ]
     );
-    let RestoreOutcome::Refused { store, detail } = outcome else {
+    let RestoreOutcome::Refused {
+        store,
+        detail,
+        reopened,
+    } = outcome
+    else {
         panic!("{outcome:?}");
     };
+    assert!(reopened, "the handed-over store was closed for the backup");
     assert_eq!(detail, failure);
     // A new store: its notify is the thread's.
     assert_eq!(

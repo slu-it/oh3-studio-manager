@@ -17,7 +17,7 @@ use std::path::PathBuf;
 
 pub(super) const FILE: &str = "/backups/old.sqlite3";
 
-pub(super) fn backup_name(kind: BackupKind) -> BackupName {
+fn backup_name(kind: BackupKind) -> BackupName {
     let time = date(2026, 12, 18).at(18, 5, 0, 0).in_tz("Europe/Berlin").unwrap();
     BackupName::new(&time, kind)
 }
@@ -202,7 +202,7 @@ pub(super) fn on_customers() -> (Harness<'static, OH3App>, FakeWorker, FakeBacku
 }
 
 #[rstest]
-#[case::refused(RestoreOutcome::Refused { store: Store::fake().0, detail: "not a backup".to_owned() }, "not a backup")]
+#[case::refused(RestoreOutcome::Refused { store: Store::fake().0, detail: "not a backup".to_owned(), reopened: true }, "not a backup")]
 #[case::failed(RestoreOutcome::Failed { store: Store::fake().0, detail: "rename failed".to_owned(), put_back: false }, "rename failed")]
 #[case::put_back(
     RestoreOutcome::Failed { store: Store::fake().0, detail: "rename failed".to_owned(), put_back: true },
@@ -246,6 +246,23 @@ fn the_english_put_back_sentence_follows_the_detail() {
 }
 
 #[test]
+fn the_store_handed_over_and_given_back_is_not_told_the_watch_again() {
+    let (mut harness, worker, thread) = app();
+    confirm(&mut harness, FILE);
+    let (_, handed_over) = thread.take_restore().unwrap();
+
+    thread.emit(BackupEvent::Restored(RestoreOutcome::Refused {
+        store: handed_over,
+        detail: "x".to_owned(),
+        reopened: false,
+    }));
+    harness.run();
+
+    assert_eq!(worker.commands(), []);
+    assert!(matches!(harness.state().state, State::Ready(_)));
+}
+
+#[test]
 fn after_a_refusal_the_new_store_hears_the_watch_and_is_the_one_the_app_uses() {
     let (mut harness, _worker, thread) = app();
     confirm(&mut harness, FILE);
@@ -257,6 +274,7 @@ fn after_a_refusal_the_new_store_hears_the_watch_and_is_the_one_the_app_uses() {
     thread.emit(BackupEvent::Restored(RestoreOutcome::Refused {
         store: new_store,
         detail: "x".to_owned(),
+        reopened: true,
     }));
     harness.run();
 

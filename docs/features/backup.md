@@ -103,9 +103,14 @@ small window; everything that takes the focus keeps it in view. Top to bottom (G
   / "Restored: <file name>" (`LastBackup::Restored`).
 - **Refused, Failed.** `Ready(store)`, the page stays; the banner (`FailureKind::Restore`, title "Wiederherstellen
   fehlgeschlagen" / "Restore failed") shows the detail, followed by "Die bisherigen Daten wurden wiederhergestellt." /
-  "The previous data was put back." when `put_back`. Saves still waiting for the old store (a sheet's, a quick status or
-  paid pick) fail as for a gone worker: the sheet unlocks with the failure, the pick is taken back. (After Done the
-  fresh start drops them with the old session.) The lists are not cleared: the new store sends them at start; the watch
+  "The previous data was put back." when `put_back`. When the store is a new one (`reopened`: every Failed, and a
+  Refused after a failed pre-restore backup), the quick saves (a status or paid pick) still waiting are dropped: the old
+  store finished their writes when it closed, so the value stays as picked and the new store's lists show the real one.
+  A sheet save or a delete dialog's check waiting then (not reachable in practice: the pick waits until no sheet is
+  open) fails with "the restore replaced the storage worker; check whether it was saved". A Refused with the store
+  handed over (`reopened` false) changes nothing: it still answers its saves, and is not told the watch again. (After
+  Done the fresh start drops them with the old session.) The lists are not cleared: the new store sends them at start;
+  the watch
   is sent again so the calendars get their entries.
 - **Lost.** `State::Failed(StartupError::RestoreLost)`: "Die Wiederherstellung ist fehlgeschlagen, und die bisherigen
   Daten konnten nicht wieder geöffnet werden. Sie liegen hier: <path>. Bitte die App neu starten." with the technical
@@ -118,9 +123,10 @@ small window; everything that takes the focus keeps it in view. Top to bottom (G
 `Backups::restore(picked, store)` hands the app's `Store` to the backup thread. The
 thread runs the steps of ADR 0024 in `backup/restore.rs` and answers with one `BackupEvent::Restored(RestoreOutcome)`
 (ADR 0008, the amendment on backups):
-- **Refused** (nothing changed): the picked file is no database of this app, is damaged or in use (`stage_restore`;
-  the same store comes back), or the pre-restore backup failed (its `Running` and `Failed` come first, as for any
-  backup; a new store on the unchanged data comes back, as the one handed over was closed first).
+- **Refused** (nothing changed): the picked file is no database of this app, is damaged or in use (`stage_restore`; the
+  same store comes back, `reopened` false), or the pre-restore backup failed (its `Running` and `Failed` come first, as
+  for any backup; a new store on the unchanged data comes back, `reopened` true, as the one handed over was closed
+  first).
 - The store handed over is closed before the pre-restore backup, so the backup holds every write still queued.
 - **Done** (a new store on the restored file): the pre-restore backup (`…_pre-restore.sqlite3` in the backup folder,
   with its `Running` and `Done`) holds the data replaced; an older file was migrated after its pre-update backup.

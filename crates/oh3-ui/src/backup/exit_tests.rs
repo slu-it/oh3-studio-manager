@@ -326,10 +326,11 @@ fn a_fake_answers_a_restore_through_emit() {
     thread.emit(BackupEvent::Restored(RestoreOutcome::Refused {
         store,
         detail: "refused".to_owned(),
+        reopened: false,
     }));
 
     let events = backups.try_events();
-    let [BackupEvent::Restored(RestoreOutcome::Refused { store, detail })] = events.as_slice() else {
+    let [BackupEvent::Restored(RestoreOutcome::Refused { store, detail, .. })] = events.as_slice() else {
         panic!("{events:?}");
     };
     assert_eq!(detail, "refused");

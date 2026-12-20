@@ -119,7 +119,11 @@ Measured on 2026-12-19 with rusqlite 0.44 (bundled SQLite) on Linux, in a scratc
 1. The user picks a file and confirms (Cancel is the default).
 2. The app hands its `Store` to the backup thread and shows a blocking layer.
 3. The file is checked and staged (step 7): SQLite, `quick_check`, `user_version` from 1 to the known version. A refused
-   file gives the same `Store` back, and nothing has changed.
+   file gives the same `Store` back, and nothing has changed (`RestoreOutcome::Refused { reopened: false }`). A failed
+   pre-restore backup gives a new `Store` (`reopened: true`), as does every `Failed`: what the app still waited for from
+   the closed store never gets an answer. The app drops the waiting quick saves without taking their values back (their
+   writes were finished when the store closed; the new store's lists show the real values) and fails a waiting sheet
+   save, which cannot happen in practice, as the pick waits until no sheet is open.
 4. The `Store` is dropped: its worker finishes the writes still queued, so the next step backs up every one of them.
    Backed up first, a write queued at the handover would land in the old file after the backup and be lost with the
    swap. A `pre-restore` backup is then written through the backup connection. If it fails, the restore stops here:

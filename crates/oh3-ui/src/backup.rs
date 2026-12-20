@@ -72,7 +72,13 @@ pub enum RestoreOutcome {
     /// The picked file was refused, or the pre-restore backup failed: nothing changed, and `store` is a store on the
     /// unchanged data. It is the one handed over, untouched, only when the file was refused; after a failed pre-restore
     /// backup it is a new one, since the one handed over was closed for that backup.
-    Refused { store: Store, detail: String },
+    /// `reopened` says which: `false` for the store handed over, `true` for a new one. Writes the handed-over store
+    /// still had queued were finished when it closed, and it answers no save any more.
+    Refused {
+        store: Store,
+        detail: String,
+        reopened: bool,
+    },
     /// The restore failed after the store was closed; `store` is a new one on the old data. `put_back` says whether the
     /// picked file was already the database and the pre-restore backup was put back in its place; `detail` is the
     /// first error.

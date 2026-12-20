@@ -22,6 +22,7 @@ impl Worker<'_> {
                 return RestoreOutcome::Refused {
                     store,
                     detail: error.to_string(),
+                    reopened: false,
                 };
             }
         };
@@ -38,6 +39,7 @@ impl Worker<'_> {
                 return answer(detail, reopened, database, |store, detail| RestoreOutcome::Refused {
                     store,
                     detail,
+                    reopened: true,
                 });
             }
         };
