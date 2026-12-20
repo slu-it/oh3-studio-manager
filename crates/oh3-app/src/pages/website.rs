@@ -93,8 +93,6 @@ fn rows(ui: &mut egui::Ui, view: WebsiteView<'_>) {
         tab.reveal = reveal(tab.folder.clone(), true, Arc::clone(&tab.runner), ui.ctx());
     }
 
-    files_per_studio(ui, studios);
-
     let (line, failed) = status_line(status.last.as_ref());
     ui.add_space(ui.spacing().item_spacing.y);
     let line = RichText::new(line);
@@ -121,6 +119,9 @@ fn rows(ui: &mut egui::Ui, view: WebsiteView<'_>) {
     ui.add_space(ui.spacing().item_spacing.y);
     let minutes = oh3_ui::website::QUIET.as_secs() / 60;
     ui.add(Label::new(RichText::new(t!("website.hint", minutes = minutes)).weak()).wrap());
+
+    // Last, so that the status and "Jetzt erzeugen" stay in view above a long list.
+    files_per_studio(ui, studios);
 }
 
 /// The names of the files of each studio, then of the combined calendar: the files are named by studio ID, so this

@@ -259,13 +259,23 @@ fn tab_goes_from_the_folder_button_to_generate_now() {
 }
 
 #[rstest]
-#[case::de("de", "Dateien je Studio", "Alle Studios", "Noch nicht erzeugt")]
-#[case::en("en", "Files per studio", "All studios", "Not generated yet")]
-fn the_files_of_each_studio_are_listed_in_order_between_the_folder_button_and_the_status(
+#[case::de(
+    "de",
+    "Dateien je Studio",
+    "Alle Studios",
+    "Änderungen erscheinen 3 Minuten nach der letzten Änderung in den Dateien."
+)]
+#[case::en(
+    "en",
+    "Files per studio",
+    "All studios",
+    "Changes reach the files 3 minutes after the last edit."
+)]
+fn the_files_of_each_studio_are_listed_in_order_after_the_hint(
     #[case] locale: &str,
     #[case] heading: &str,
     #[case] all: &str,
-    #[case] status: &str,
+    #[case] hint: &str,
 ) {
     // Nord has the higher id: sorting by id would put Loft first.
     let nord = studio(2, "Studio Nord");
@@ -274,12 +284,9 @@ fn the_files_of_each_studio_are_listed_in_order_between_the_folder_button_and_th
 
     let [nord_html, nord_ics] = names_of(&nord);
     let [loft_html, loft_ics] = names_of(&loft);
-    let reveal = harness
-        .get_by_role_and_label(Role::Button, reveal_name(locale))
-        .rect()
-        .max
-        .y;
+    // The status, "Jetzt erzeugen" and the hint stay in view above a long list.
     let tops = [
+        top(&harness, hint),
         top(&harness, heading),
         top(&harness, "Studio Nord"),
         top(&harness, &nord_html),
@@ -290,12 +297,7 @@ fn the_files_of_each_studio_are_listed_in_order_between_the_folder_button_and_th
         top(&harness, all),
         top(&harness, "studios.html"),
         top(&harness, "studios.ics"),
-        top(&harness, status),
     ];
-    assert!(
-        reveal <= tops[0],
-        "the heading is below the folder button: {reveal} {tops:?}"
-    );
     assert!(tops.windows(2).all(|pair| pair[0] < pair[1]), "in order: {tops:?}");
 }
 
