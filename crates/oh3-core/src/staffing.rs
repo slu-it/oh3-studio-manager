@@ -186,18 +186,18 @@ fn free_at(entry: &Busy, rest: SignedDuration) -> Timestamp {
 
 /// When `entry` stops keeping its person busy: at `cut`, the start that took its break ([`hand_overs()`]), else after a
 /// full break of `rest`.
-fn freed(entry: &Busy, cut: Option<Timestamp>, rest: SignedDuration) -> Timestamp {
+pub(crate) fn freed(entry: &Busy, cut: Option<Timestamp>, rest: SignedDuration) -> Timestamp {
     cut.unwrap_or_else(|| free_at(entry, rest))
 }
 
 /// The hand-overs within bookings (ADR 0018, same booking), by index into `busy`: where an entry's break ends early because
 /// an entry of its booking starts in it and takes its person on, and which entries' starts take a break so.
 #[derive(Debug)]
-struct HandOvers {
+pub(crate) struct HandOvers {
     /// Where the entry's break ends: at the start of the entry that took it; `None` for a full break.
-    cuts: Vec<Option<Timestamp>>,
+    pub(crate) cuts: Vec<Option<Timestamp>>,
     /// Whether the entry's start took a break: the person who was there goes straight on, nobody else is needed.
-    continues: Vec<bool>,
+    pub(crate) continues: Vec<bool>,
 }
 
 /// Matches each start of a booking's entries to at most one break (of `rest`) of the same booking that it lies in
@@ -205,7 +205,7 @@ struct HandOvers {
 /// that ended last (the person who just finished goes straight on, the others rest), on a tie the one that started
 /// first, then the lower id. Starts are taken in time order, then by id. Breaks no start takes stay full; standalone
 /// entries never hand over. Per booking, a heap of the open breaks by end: O(n log n).
-fn hand_overs(busy: &[Busy], rest: SignedDuration) -> HandOvers {
+pub(crate) fn hand_overs(busy: &[Busy], rest: SignedDuration) -> HandOvers {
     let mut by_booking: HashMap<BookingId, Vec<usize>> = HashMap::new();
     for (index, entry) in busy.iter().enumerate() {
         if let Some(booking) = entry.booking {
@@ -247,7 +247,7 @@ fn hand_overs(busy: &[Busy], rest: SignedDuration) -> HandOvers {
 
 /// What happens to an entry at an instant, in the order the sweeps take them at the same instant.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-enum Change {
+pub(crate) enum Change {
     /// It starts running and keeps its person busy.
     Start,
     /// It stops running; its break begins.
@@ -293,7 +293,11 @@ fn overlaps(busy: &[Busy], changes: &[(Timestamp, Change, usize)], people: usize
 /// The maximal spans `[from, until)` where at least `count` entries are counted, sorted and apart: an entry counts from
 /// its start until its change `leaves` ([`Change::End`]: while it runs, [`Change::Free`]: while it keeps its person
 /// busy).
-fn spans(changes: &[(Timestamp, Change, usize)], leaves: Change, count: usize) -> Vec<(Timestamp, Timestamp)> {
+pub(crate) fn spans(
+    changes: &[(Timestamp, Change, usize)],
+    leaves: Change,
+    count: usize,
+) -> Vec<(Timestamp, Timestamp)> {
     let mut spans = Vec::new();
     let mut counted = 0_usize;
     let mut since = None;
