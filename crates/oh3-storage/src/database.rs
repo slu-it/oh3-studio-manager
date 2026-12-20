@@ -116,7 +116,9 @@ pub struct Database {
 }
 
 impl Database {
-    /// Opens (creating if needed) [`DATABASE_FILE_NAME`] in `dir`, creating `dir` and its parents first.
+    /// Opens (creating if needed) [`DATABASE_FILE_NAME`] in `dir`, creating `dir` and its parents first. Like
+    /// [`Database::open`] it migrates without a `pre-update` backup, for the tests and the seed example; the app uses
+    /// [`Database::open_in_with_backup`].
     ///
     /// # Errors
     /// As [`Database::open`], plus [`StorageError::CreateDir`].
@@ -141,7 +143,8 @@ impl Database {
         })
     }
 
-    /// Opens (creating if needed) the database file at `path` and migrates it.
+    /// Opens (creating if needed) the database file at `path` and migrates it, without a `pre-update` backup: this serves
+    /// the tests and the seed example. The app opens with [`Database::open_in_with_backup`] (`docs/safety.md`).
     ///
     /// A file that is no SQLite database, or whose schema is newer than this app knows, is refused before anything is
     /// written to it. (Closing the connection may still fold a `-wal` file a newer version left behind into the main

@@ -98,13 +98,15 @@ small window; everything that takes the focus keeps it in view. Top to bottom (G
   fehlgeschlagen"; the status line then shows the backup thread as ended.
 - **Done.** `State::Ready(new store)` and the app starts again as if fresh (`start_again()`: `with_state`'s defaults
   for the lists, `Directory`, entries, watch, dialogs, page states and calendars; `last_error` is empty; the Overview
-  opens). Kept: the display and backup settings (the calendars' mode and zoom as they are at that moment), the backup thread's handle, status and tab, the clock and the OS
-  language. The status line reads "Wiederhergestellt: <file name>" / "Restored: <file name>"
-  (`LastBackup::Restored`).
+  opens). Kept: the display and backup settings (the calendars' mode and zoom as they are at that moment), the backup
+  thread's handle, status and tab, the clock and the OS language. The status line reads "Wiederhergestellt: <file name>"
+  / "Restored: <file name>" (`LastBackup::Restored`).
 - **Refused, Failed.** `Ready(store)`, the page stays; the banner (`FailureKind::Restore`, title "Wiederherstellen
   fehlgeschlagen" / "Restore failed") shows the detail, followed by "Die bisherigen Daten wurden wiederhergestellt." /
-  "The previous data was put back." when `put_back`. The lists are not cleared: the new store sends them at start; the
-  watch is sent again so the calendars get their entries.
+  "The previous data was put back." when `put_back`. Saves still waiting for the old store (a sheet's, a quick status or
+  paid pick) fail as for a gone worker: the sheet unlocks with the failure, the pick is taken back. (After Done the
+  fresh start drops them with the old session.) The lists are not cleared: the new store sends them at start; the watch
+  is sent again so the calendars get their entries.
 - **Lost.** `State::Failed(StartupError::RestoreLost)`: "Die Wiederherstellung ist fehlgeschlagen, und die bisherigen
   Daten konnten nicht wieder geöffnet werden. Sie liegen hier: <path>. Bitte die App neu starten." with the technical
   detail below in monospace. **Cut off.** The thread ended without an answer: `StartupError::RestoreCutOff`, "Die

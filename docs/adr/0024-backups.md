@@ -47,9 +47,8 @@ Measured on 2026-12-19 with rusqlite 0.44 (bundled SQLite) on Linux, in a scratc
 **Thread and connection**
 - A thread `oh3-backup` (in `oh3-ui`, like the storage worker of ADR 0008) owns its own connection to the database file.
   It opens it read-write but only reads: only `VACUUM INTO` and pragmas run on it. Read-write, so that whichever
-  connection closes last removes `-wal` and `-shm`. If `PRAGMA query_only = ON` lets `VACUUM INTO` run, it is set
-  (measured by a test in `oh3-storage`); otherwise it is left off.
-  Measured: under `query_only = ON`, `VACUUM INTO` fails ("attempt to write a readonly database"), so it is left off.
+  connection closes last removes `-wal` and `-shm`. `PRAGMA query_only` is left off: `VACUUM INTO` fails with it
+  ("attempt to write a readonly database"), measured by a test in `oh3-storage`.
 - The thread reads `data_version` right after opening, as the baseline. The storage worker is never involved and never
   blocked.
 

@@ -39,7 +39,7 @@ Every external dependency has a row here (versions live in the workspace `Cargo.
 | `tempfile` | `oh3-storage`, `oh3-ui` (dev), `oh3-app` (dev) | Temp dirs in tests; never the user's real data dir. |
 | `eframe`, `egui` | `oh3-ui`, `oh3-app`; `oh3-calendar` and `oh3-sheets` (`egui` only) | GUI toolkit and native window/renderer (wgpu) (ADR 0004). eframe's `persistence` feature (brings `serde`, `ron`; turned on by `oh3-app`) stores the settings and the window geometry (ADR 0010); `oh3-ui` needs only the `eframe::Storage` trait, which has no feature gate. |
 | `egui-phosphor` (Regular) | `oh3-ui`, `oh3-calendar`, `oh3-sheets`, `oh3-app` | Icon font (Phosphor) installed at startup: icon-only buttons with an SF-Symbols-like look (ADR 0009). |
-| `rfd` (0.18, `default-features = false`, `xdg-portal`) | `oh3-app` | The folder picker of the Backup tab, on a thread of its own (ADR 0024): `NSOpenPanel` on macOS, the XDG portal or `zenity` on Linux; with neither, `None`. |
+| `rfd` (0.18, `default-features = false`, `xdg-portal`) | `oh3-app` | The folder picker of the Backup tab and the file dialog of the restore, on a thread of its own (ADR 0024): `NSOpenPanel` on macOS, the XDG portal or `zenity` on Linux; with neither, `None`. |
 | `rust-i18n` | `oh3-ui`, `oh3-calendar`, `oh3-sheets`, `oh3-app` | German/English strings from `locales/app.toml` via `t!` (ADR 0005); one `i18n!` per crate that uses `t!` (ADR 0022). |
 | `sys-locale` | `oh3-app` | The OS language at startup (ADR 0005). |
 | `tracing`, `tracing-subscriber` | `oh3-storage` and `oh3-ui` (`tracing`), `oh3-app` | Logging to stderr, filtered by `RUST_LOG`; the subscriber is set up in `oh3-app`. In `oh3-storage`: only a failed folder sync after a backup's or restore's rename (ADR 0024). |
