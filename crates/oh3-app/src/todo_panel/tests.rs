@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::app::OH3App;
-use crate::style::TODO_STRIP_WIDTH;
+use crate::style::{CARD_PADDING, TODO_STRIP_WIDTH};
 use crate::test_support::click_sidebar;
 use eframe::{App as _, Storage as _};
 use egui::accesskit::Role;
@@ -13,11 +13,13 @@ use egui_kittest::kittest::{NodeT as _, Queryable};
 use egui_phosphor::regular::CARET_LEFT;
 use jiff::civil::date;
 use oh3_core::BookingStatus::{Confirmed, Editing, Requested};
-use oh3_core::{Language, Page};
+use oh3_core::{BookingSummary, Language, Page};
+use oh3_ui::booking_status;
+use oh3_ui::directory::Directory;
 use oh3_ui::settings::Settings;
 use oh3_ui::store::{FakeWorker, Store, StoreCommand, StoreEvent};
 use oh3_ui::style::SIDEBAR_WIDTH;
-use oh3_ui::style::{HIGHLIGHT_CORNER, ICON_HIGHLIGHT_GAP, sidebar_fill};
+use oh3_ui::style::{CARD_CORNER, HIGHLIGHT_CORNER, ICON_HIGHLIGHT_GAP, sidebar_fill};
 use oh3_ui::test_support::MemoryStorage;
 use oh3_ui::test_support::{
     booked, booking_id, customer, filled, filled_rects, focused_name, has, pointer_button, shapes, with_entry,
