@@ -28,17 +28,45 @@ pub(super) fn error_text(error: &UploadError) -> String {
             .into_owned();
         }
         UploadError::Folder { path, source } if source.kind == RemoteErrorKind::PermissionDenied => (
-            t!("upload.error_folder_denied", path = path.as_str()),
-            source.detail.clone(),
+            if path == LOGIN_FOLDER {
+                t!("upload.error_login_folder_denied")
+            } else {
+                t!("upload.error_folder_denied", path = path.as_str())
+            },
+            once(&source.detail).to_owned(),
         ),
-        UploadError::Folder { path, source } => (t!("upload.error_folder", path = path.as_str()), source.to_string()),
-        UploadError::File { name, source } => (t!("upload.error_file", name = name.as_str()), source.to_string()),
+        UploadError::Folder { path, source } => (
+            if path == LOGIN_FOLDER {
+                t!("upload.error_login_folder")
+            } else {
+                t!("upload.error_folder", path = path.as_str())
+            },
+            remote_text(source),
+        ),
+        UploadError::File { name, source } => (t!("upload.error_file", name = name.as_str()), remote_text(source)),
         UploadError::Local { path, source } => (t!("upload.error_local"), format!("{}: {source}", path.display())),
         UploadError::Other { detail } => (t!("upload.error_other"), detail.clone()),
     };
+    let detail = once(&detail);
     if detail.is_empty() {
         sentence.into_owned()
     } else {
         format!("{sentence}: {detail}")
     }
+}
+
+/// A remote error as `kind: detail`, the detail shown once when it repeats itself.
+fn remote_text(source: &oh3_upload::RemoteError) -> String {
+    format!("{}: {}", source.kind, once(&source.detail))
+}
+
+/// How the mirror names the folder the login lands in.
+const LOGIN_FOLDER: &str = ".";
+
+/// `detail` as OpenSSH often gives it, `X: X` ("Permission denied: Permission denied"), shown once; else unchanged.
+fn once(detail: &str) -> &str {
+    detail
+        .split_once(": ")
+        .filter(|(before, after)| before == after)
+        .map_or(detail, |(before, _)| before)
 }

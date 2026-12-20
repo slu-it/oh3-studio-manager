@@ -181,6 +181,8 @@ error_unreachable = { de = "Server nicht erreichbar", en = "Server not reachable
 error_timeout = { de = "Zeitüberschreitung", en = "Timed out" }
 error_login = { de = "Anmeldung abgelehnt: Benutzer oder Passwort falsch", en = "Login refused: user or password wrong" }
 error_folder_denied = { de = "Keine Schreibrechte im Ordner %{path}", en = "No permission to write in %{path}" }
+error_login_folder_denied = { de = "Keine Schreibrechte im Anmeldeordner", en = "No permission to write in the login folder" }
+error_login_folder = { de = "Anmeldeordner nicht nutzbar", en = "Cannot use the login folder" }
 error_folder = { de = "Ordner %{path} nicht nutzbar", en = "Cannot use folder %{path}" }
 error_file = { de = "Datei %{name} nicht hochgeladen", en = "File %{name} not uploaded" }
 error_local = { de = "Lokale Datei nicht lesbar", en = "Local file not readable" }

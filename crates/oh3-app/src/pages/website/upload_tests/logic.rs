@@ -39,6 +39,61 @@ fn remote(kind: RemoteErrorKind, detail: &str) -> RemoteError {
     UploadError::Folder { path: "kalender".into(), source: remote(RemoteErrorKind::Failure, "boom") },
     "Cannot use folder kalender: failure: boom"
 )]
+#[case::denied_in_the_login_folder_de(
+    "de",
+    UploadError::Folder { path: ".".into(), source: remote(RemoteErrorKind::PermissionDenied, "no way") },
+    "Keine Schreibrechte im Anmeldeordner: no way"
+)]
+#[case::denied_in_the_login_folder_en(
+    "en",
+    UploadError::Folder { path: ".".into(), source: remote(RemoteErrorKind::PermissionDenied, "no way") },
+    "No permission to write in the login folder: no way"
+)]
+#[case::unusable_login_folder_de(
+    "de",
+    UploadError::Folder { path: ".".into(), source: remote(RemoteErrorKind::Failure, "boom") },
+    "Anmeldeordner nicht nutzbar: failure: boom"
+)]
+#[case::unusable_login_folder_en(
+    "en",
+    UploadError::Folder { path: ".".into(), source: remote(RemoteErrorKind::Failure, "boom") },
+    "Cannot use the login folder: failure: boom"
+)]
+#[case::a_folder_named_with_a_dot_inside_is_a_folder(
+    "en",
+    UploadError::Folder { path: "./a".into(), source: remote(RemoteErrorKind::Failure, "boom") },
+    "Cannot use folder ./a: failure: boom"
+)]
+#[case::a_repeated_detail_shows_once(
+    "en",
+    UploadError::Folder { path: "/html".into(), source: remote(RemoteErrorKind::PermissionDenied, "Permission denied: Permission denied") },
+    "No permission to write in /html: Permission denied"
+)]
+#[case::a_repeated_detail_of_another_error_shows_once(
+    "en",
+    UploadError::Unreachable { detail: "refused: refused".into() },
+    "Server not reachable: refused"
+)]
+#[case::a_detail_with_two_different_parts_stays(
+    "en",
+    UploadError::Unreachable { detail: "refused: by peer".into() },
+    "Server not reachable: refused: by peer"
+)]
+#[case::a_detail_repeating_only_its_start_stays(
+    "en",
+    UploadError::Unreachable { detail: "refused: refused by peer".into() },
+    "Server not reachable: refused: refused by peer"
+)]
+#[case::a_repeated_detail_of_a_file_error_shows_once(
+    "en",
+    UploadError::File { name: "a.ics".into(), source: remote(RemoteErrorKind::Failure, "Failure: Failure") },
+    "File a.ics not uploaded: failure: Failure"
+)]
+#[case::a_repeated_detail_of_a_folder_error_shows_once(
+    "en",
+    UploadError::Folder { path: "kalender".into(), source: remote(RemoteErrorKind::Failure, "Failure: Failure") },
+    "Cannot use folder kalender: failure: Failure"
+)]
 #[case::file_de(
     "de",
     UploadError::File { name: "a.ics".into(), source: remote(RemoteErrorKind::Failure, "boom") },
