@@ -87,6 +87,9 @@ a round adds its items to the topics they belong to.
       three radios of "Personalplanung" and its (i) in the entry type sheet (radio look on Retina, both themes); the entry sheet with both warning
       boxes ("+N weitere" on the title row), and the tighter title row of every warning box (the similar-customers one
       too).
+- [ ] The Backup tab (path, buttons, interval, status line in its error colour), the four Configuration tabs at the
+      smallest window, the "Datensicherung fehlgeschlagen" banner, the restore confirmation and the "Daten werden
+      wiederhergestellt …" layer.
 
 ## Trackpad, mouse, touch
 - [ ] Pinch over the calendar zooms the hours around the pointer (day, week) and steps the month view's weeks;
