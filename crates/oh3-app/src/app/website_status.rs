@@ -22,14 +22,8 @@ pub(crate) enum LastWebsite {
 /// The newest result of an upload: one slot.
 #[derive(Debug)]
 pub(crate) enum LastUpload {
-    /// The files went up at this time: so many written, so many stale ones removed.
-    Done {
-        at: ZonedDateTime,
-        #[expect(dead_code, reason = "the tab names the time of an upload, not the counts")]
-        uploaded: usize,
-        #[expect(dead_code, reason = "the tab names the time of an upload, not the counts")]
-        removed: usize,
-    },
+    /// The files went up at this time.
+    Done { at: ZonedDateTime },
     /// The last upload failed; an unknown or changed key keeps the keys for the prompt to trust one.
     Failed(UploadError),
     /// No uploads: switched off, or no password stored.
@@ -83,7 +77,8 @@ impl WebsiteStatus {
             WebsiteEvent::Uploaded {
                 at, uploaded, removed, ..
             } => {
-                self.upload = Some(LastUpload::Done { at, uploaded, removed });
+                tracing::info!(uploaded, removed, "website files uploaded");
+                self.upload = Some(LastUpload::Done { at });
                 self.upload_failing = false;
                 None
             }

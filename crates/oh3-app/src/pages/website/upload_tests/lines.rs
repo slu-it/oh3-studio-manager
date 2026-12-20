@@ -5,8 +5,8 @@ use rstest::rstest;
 use super::*;
 
 #[rstest]
-#[case::saved_de("de", SaveState::Saved(Where::Keychain), "Gespeichert.", false)]
-#[case::saved_en("en", SaveState::Saved(Where::Keychain), "Saved.", false)]
+#[case::saved_de("de", SaveState::Saved, "Gespeichert.", false)]
+#[case::saved_en("en", SaveState::Saved, "Saved.", false)]
 #[case::failed_de(
     "de",
     SaveState::Failed(secret_failure()),
@@ -33,7 +33,7 @@ fn the_save_result_has_a_line(#[case] locale: &str, #[case] save: SaveState, #[c
 fn a_save_into_a_file_says_saved_and_warns() {
     let mut harness = tab("de", on());
     change(&mut harness, |fixture| {
-        fixture.save = SaveState::Saved(Where::File);
+        fixture.save = SaveState::Saved;
         fixture.place = Some(Where::File);
     });
 

@@ -159,14 +159,7 @@ fn an_upload_is_the_upload_status_ends_its_failures_and_leaves_the_files_status(
     let banner = status.apply(uploaded(3));
 
     assert_eq!(banner, None);
-    assert_eq!(
-        status.upload,
-        Some(LastUpload::Done {
-            at: berlin(3),
-            uploaded: 6,
-            removed: 1
-        })
-    );
+    assert_eq!(status.upload, Some(LastUpload::Done { at: berlin(3) }));
     assert!(!status.upload_failing);
     assert_eq!(status.last, Some(LastWebsite::Failed("disk full".to_owned())));
     assert!(status.failing);

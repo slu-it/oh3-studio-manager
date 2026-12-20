@@ -196,8 +196,6 @@ fn done() -> LastUpload {
             .at(14, 3, 0, 0)
             .in_tz("Europe/Berlin")
             .unwrap(),
-        uploaded: 3,
-        removed: 1,
     }
 }
 

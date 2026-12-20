@@ -34,7 +34,7 @@ fn a_typed_password_is_stored_off_the_ui_thread_and_the_website_thread_gets_it_a
     answered(&mut app, &signals);
     assert_eq!(*calls.lock().unwrap(), [NEW]);
     assert_eq!(set_uploads(&thread), vec![Some(config(NEW, true))]);
-    assert_eq!(shown(app.upload_view().save), format!("Saved({place:?})"));
+    assert_eq!(shown(app.upload_view().save), "Saved");
     assert_eq!(app.upload_view().password_place, Some(place));
     assert_eq!(memory(&app), Some(NEW));
     assert_eq!(app.upload_view().settings, &trusted_settings());

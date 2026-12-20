@@ -144,7 +144,7 @@ fn while_saving_save_is_disabled_and_says_so(#[case] locale: &str, #[case] savin
 #[case::en("en", "Testing …", "Test connection")]
 fn while_testing_the_test_is_disabled_and_says_so(#[case] locale: &str, #[case] testing: &str, #[case] test: &str) {
     let mut harness = tab(locale, on());
-    change(&mut harness, |fixture| fixture.test = TestState::Running(server()));
+    change(&mut harness, |fixture| fixture.test = TestState::Running);
 
     assert!(disabled(&harness, testing));
     assert!(!has(&harness, Role::Button, test));

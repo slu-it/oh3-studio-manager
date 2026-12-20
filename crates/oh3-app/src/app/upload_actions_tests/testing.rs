@@ -242,7 +242,8 @@ fn a_test_names_the_server_it_tested_while_it_runs_and_when_it_is_done(#[case] s
 
     let signals = ask(&mut app, test(fields, None));
     if stored.is_some() {
-        assert!(matches!(app.upload_view().test, TestState::Running(server) if *server == other));
+        assert!(matches!(app.upload_view().test, TestState::Running));
+        assert_eq!(app.upload.testing.as_ref().map(|testing| &testing.server), Some(&other));
         gate.open();
         answered(&mut app, &signals);
     }

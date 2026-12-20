@@ -154,7 +154,7 @@ fn edit(ui: &mut Ui, id: Id, label: &str, edit: TextEdit<'_>, hint: Option<&str>
 fn buttons(ui: &mut Ui, form: &mut UploadForm, view: UploadView<'_>) -> Option<UploadRequest> {
     let invalid = form.problems(view.password_place.is_some()).any();
     let saving = matches!(view.save, SaveState::Saving);
-    let running = matches!(view.test, TestState::Running(_));
+    let running = matches!(view.test, TestState::Running);
     let mut request = None;
     ui.add_space(ui.spacing().item_spacing.y);
     ui.horizontal_wrapped(|ui| {
@@ -218,7 +218,7 @@ fn lines(ui: &mut Ui, form: &UploadForm, view: UploadView<'_>) -> Option<UploadR
     let mut request = None;
     match view.save {
         SaveState::Idle | SaveState::Saving => {}
-        SaveState::Saved(_) => line(ui, None, t!("upload.saved").into_owned()),
+        SaveState::Saved => line(ui, None, t!("upload.saved").into_owned()),
         SaveState::Failed(failure) => line(
             ui,
             Some(error),
@@ -255,7 +255,7 @@ fn lines(ui: &mut Ui, form: &UploadForm, view: UploadView<'_>) -> Option<UploadR
     }
     match view.last_upload {
         None | Some(LastUpload::Off) => {}
-        Some(LastUpload::Done { at, .. }) => {
+        Some(LastUpload::Done { at }) => {
             let text = t!("upload.uploaded", when = when(at.timestamp()));
             ui.add(Label::new(RichText::new(text).weak()).wrap());
         }

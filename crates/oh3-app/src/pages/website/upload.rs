@@ -33,14 +33,8 @@ pub(crate) enum SaveState {
     Idle,
     /// The password is being stored; a second save is ignored meanwhile.
     Saving,
-    /// The password was stored here.
-    Saved(
-        #[expect(
-            dead_code,
-            reason = "the tab warns by where the password is stored, which the view has too"
-        )]
-        Where,
-    ),
+    /// The password was stored; the tab warns by where from the view's password state.
+    Saved,
     /// The password could not be stored: the old one stays; the settings were saved.
     Failed(SecretError),
     /// The save could not run to its end (no thread, or it ended without an answer); the reason. The old password
@@ -72,10 +66,8 @@ pub(crate) struct TestedServer {
 pub(crate) enum TestState {
     #[default]
     Idle,
-    /// A test of this server runs; a second one is ignored meanwhile.
-    Running(
-        #[cfg_attr(not(test), expect(dead_code, reason = "the tab only needs to know that a test runs"))] TestedServer,
-    ),
+    /// A test runs (its server is in the app's `Testing`); a second one is ignored meanwhile.
+    Running,
     /// The newest result for this server, kept until the next test, a save or a [`UploadRequest::ClearTest`] (the
     /// tab or the page was left).
     Done(TestedServer, TestResult),

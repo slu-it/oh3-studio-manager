@@ -157,7 +157,7 @@ impl OH3App {
                 self.upload.loading = None;
                 self.upload.password = Some(password);
                 self.upload.place = Some(place);
-                self.upload.save = SaveState::Saved(place);
+                self.upload.save = SaveState::Saved;
             }
             Some(Err(error)) => {
                 tracing::warn!(%error, "the upload password cannot be stored");
@@ -179,7 +179,7 @@ impl OH3App {
         password: Option<Password>,
         notify: impl Fn() + Send + 'static,
     ) {
-        if matches!(self.upload.test, TestState::Running(_)) {
+        if matches!(self.upload.test, TestState::Running) {
             return;
         }
         let target = settings.target();
@@ -202,7 +202,7 @@ impl OH3App {
             });
         match spawned {
             Ok(_) => {
-                self.upload.test = TestState::Running(server.clone());
+                self.upload.test = TestState::Running;
                 self.upload.testing = Some(Testing {
                     server,
                     answer: answers,

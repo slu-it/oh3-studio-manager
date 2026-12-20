@@ -211,7 +211,7 @@ pub(super) fn settled(app: &mut OH3App, done: impl Fn(&OH3App) -> bool) {
 pub(super) fn outcome(state: &TestState) -> String {
     match state {
         TestState::Idle => "Idle".to_owned(),
-        TestState::Running(_) => "Running".to_owned(),
+        TestState::Running => "Running".to_owned(),
         TestState::Done(_, result) => format!("Done({result:?})"),
     }
 }
