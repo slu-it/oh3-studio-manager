@@ -33,13 +33,18 @@ The studio's data lives only on the user's Mac. Losing it costs bookings and mon
   own, and kills the child after 10 s (`crates/oh3-app/src/reveal.rs`; ADR 0024).
 
 ## Network
-- No network access in the background or on startup unless an ADR decided it. Currently: none.
+- No network access in the background or on startup unless an ADR decided it. Currently: the SFTP upload of the
+  website files to the host configured on the Website tab, only that host and only while the upload is switched on
+  (ADR 0027). Its server key is checked before the password is sent.
 
 ## Untrusted input
 - Imported files are parsed with limits on what is read and tested with hostile input.
 
 ## Secrets
 - Never logged, shown masked.
+- The upload password (ADR 0027) is kept in the system keychain (macOS Keychain, Linux Secret Service), or, where there
+  is none, in `<data folder>/website-upload.secret` with permissions `0600`. It never goes into `settings.ron`, a log,
+  an error text or a `Debug` output, and its field is masked.
 
 ## Known deviations
 - `settings.ron` is written in place by eframe (no temp file plus rename), and a damaged one is replaced by the

@@ -45,6 +45,7 @@ Grep this file for your task's words; open only matching docs. Row format:
 | [0024 Backups](adr/0024-backups.md) | VACUUM INTO on an own thread, staged copy + rename to new names only, retention per kind, timer, restore in place | backup, datensicherung, vacuum into, retention, icloud, cloud, restore, wiederherstellen, rfd, interval, exit, pre-update | ADR 0003, ADR 0008, ADR 0010, safety, data-storage |
 | [0025 To-do panel](adr/0025-todo-panel.md) | Overview panel "Zu erledigen": unpaid and editing lists in fixed halves, strip total + turned title, no pill | todo, zu erledigen, editing, nachbearbeitung, unpaid, offene zahlungen, panel, halves, strip, pill, overview | ADR 0017, ADR 0016, todo-panel, navigation |
 | [0026 Website availability](adr/0026-website-availability.md) | Anonymised busy times per studio, break and nobody-free rules; HTML, JSON, .ics, made on its own thread | website, public calendar, iframe, javascript, oh3-website, ics, icalendar, subscription, abo, webcal, belegt | ADR 0018, ADR 0023, ADR 0024, ADR 0008, ADR 0022, safety |
+| [0027 Website upload (SFTP)](adr/0027-website-upload-sftp.md) | Mirror of the website files to the web host by SFTP: settings, password store, host key on first use, retries | sftp, upload, hochladen, ssh, host key, fingerprint, keychain, schlüsselbund, password, network, russh, web host | ADR 0026, ADR 0022, safety, website-calendar |
 
 ## Features
 
