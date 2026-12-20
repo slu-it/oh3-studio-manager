@@ -109,7 +109,8 @@ file is written (and later uploaded); `from` changes once a day. `hours` is the 
 - "Now" is the visitor's clock in Europe/Berlin (`Intl`), so a JSON made days ago still shows today right. The day view
   goes from today, the week view from the current week, neither beyond `until`. Time already past (earlier days of the
   week, past hours of today) is shaded and shows no busy blocks; days outside `from..until` are shaded as without data.
-- A busy block says "Belegt" / "Booked" and carries the times in its accessible name. Free time is blank.
+- A busy block says "Belegt" / "Booked" and carries the times in its accessible name (since the amendment below:
+  "{Studio} belegt"). Free time is blank.
 - German where `navigator.language` starts with `de`, else English.
 - A neutral light look: white, grey blocks, the system font; the colours are CSS variables at the top of the file.
 
@@ -179,8 +180,9 @@ and the per-studio blocks named too.
 - **Label.** "{names} belegt" / "{names} booked", the names joined by the browser's list format (`Intl.ListFormat`,
   conjunction): "Studio 1, Studio 2 und Studio 3". In `studios.html` a piece naming every studio, when there is more
   than one, says "Alle Studios belegt" / "All studios booked". Text too long for its block is cut with "…"; the whole
-  text is the block's tooltip and, with the times, its accessible name. The page writes names as text nodes, never as
-  HTML.
+  text is the block's tooltip and, with the times, its accessible name. A block shorter than 30 minutes shows no text
+  (half a line would be cut at its bottom); its tooltip and accessible name stay. The page writes names as text nodes,
+  never as HTML.
 - **Look** as before: grey blocks, no studio colours, no heading.
 
 Alternatives (decided with Stefan):
