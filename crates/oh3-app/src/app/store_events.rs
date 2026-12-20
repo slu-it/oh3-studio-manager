@@ -65,7 +65,11 @@ impl OH3App {
                 }
                 StoreEvent::CustomerUpcoming(id, upcoming) => self.customer_upcoming = Some((id, upcoming)),
                 StoreEvent::PublicCalendar(result) => self.website_answered(result),
+                // A list that could not be read after a write arrives as a failure in its place: the write may have
+                // changed the calendars all the same (ADR 0026). A failure that changed nothing costs a run that writes
+                // nothing.
                 StoreEvent::Failed(failure) => {
+                    self.website_changed();
                     tracing::warn!(?failure, "storage failed");
                     // A failed check of a customer arrives like any failed read, without naming the customer: a
                     // delete dialog that waits for the answer must not wait for good.

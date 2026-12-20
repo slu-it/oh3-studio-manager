@@ -21,7 +21,8 @@ Decided with Stefan on 2026-12-20. Nothing is measured here; the rule is decided
 
 ### Which entries ("website entries")
 
-Every entry except those of a booking whose status is **cancelled** or **requested**. Standalone entries (also
+Every entry except those of a booking whose status is **cancelled** or **requested**, and those of an archived booking
+(the store never reads them, as for the app's calendar; ADR 0014). Standalone entries (also
 "Blockiert") count. The entries of a requested or cancelled booking are dropped before every rule below: they never
 show, neither in their studio nor through the person rules.
 
@@ -73,7 +74,7 @@ Examples (break 30 minutes; N people working):
 ### Files
 
 - Folder `<data folder>/website/`, beside the default `backups/`, created when missing.
-- Per studio (all studios, in no particular use of their order) `studio-<uuid>.html` and `studio-<uuid>.json`, named by
+- Per studio (all studios; their order does not matter) `studio-<uuid>.html` and `studio-<uuid>.json`, named by
   the studio's id so that a rename keeps the iframe's address.
 - A file is written only when its content changed: a temp file `.<name>.tmp` in the folder, then a rename over the old
   one. This is the one place where a rename replaces a file other than the restore (`safety.md`): the files are
@@ -113,13 +114,14 @@ file is written (and later uploaded); `from` changes once a day. `hours` is the 
 ### When it generates (thread `oh3-website`)
 
 - At start, once the store is up; 3 minutes after the last change to calendar data (every change starts the 3 minutes
-  again); when the Berlin
-  date changes (wall clock, checked at least every 60 s, as the backups do, ADR 0024); after a restore; and on "Jetzt
-  erzeugen". Not at exit: the next start makes them.
+  again); when the Berlin date changes (wall clock, checked at least every 60 s, as the backups do, ADR 0024); and on
+  "Jetzt erzeugen". A restore counts as a change: the restored lists arrive at the new store's start, and the files
+  follow 3 minutes later. Not at exit: the next start makes them.
 - A change is what the storage worker reports anyway: it sends the studios, the entry types, the bookings or the
   planning again after every command that may have changed them (an entry's change sends the bookings, whose summaries
   name their entries; ADR 0008), and all of them at start, also after a restore. The app counts each such list as a
-  change; the customers' list does not count. A failed command sends its lists too: one extra run, which writes
+  change, and a storage failure too (a list that cannot be read after a write comes as a failure in its place); the
+  customers' list does not count. A failed command sends its lists too: one extra run, which writes
   nothing, as the files did not change.
 - The storage worker stays the only owner of the database (ADR 0008): the thread asks for its data through the app,
   which sends `StoreCommand::PublicCalendar` and hands the answer on. No connection of its own: a third connection

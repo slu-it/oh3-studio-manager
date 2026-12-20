@@ -7,7 +7,7 @@ use egui::accesskit::Role;
 use egui_kittest::kittest::Queryable;
 use jiff::civil::{Date, date};
 use oh3_core::{ConfigTab, Page};
-use oh3_ui::store::{FailureKind, StoreCommand, StoreEvent};
+use oh3_ui::store::{Failure, FailureKind, StoreCommand, StoreEvent};
 use oh3_ui::website::{FakeWebsiteThread, Website, WebsiteCommand, WebsiteEvent};
 use rstest::rstest;
 
@@ -143,10 +143,12 @@ fn asked(worker: &oh3_ui::store::FakeWorker) -> Vec<Date> {
 #[case::entry_types(StoreEvent::EntryTypes(Vec::new()), 1)]
 #[case::bookings(StoreEvent::Bookings(Vec::new()), 1)]
 #[case::planning(StoreEvent::Planning(Planning::default()), 1)]
+// A list that could not be read after a write arrives as a failure in its place (ADR 0026).
+#[case::failed(StoreEvent::Failed(Failure::new(FailureKind::Load, "no list")), 1)]
 #[case::customers(StoreEvent::Customers(Vec::new()), 0)]
 #[case::entries(StoreEvent::Entries(Watch::default(), Vec::new()), 0)]
 #[case::entry_count(StoreEvent::EntryCount(CountOf::Studio(oh3_ui::test_support::id(1)), 3), 0)]
-fn a_list_of_the_calendar_data_counts_as_one_change_and_the_others_do_not(
+fn a_list_of_the_calendar_data_or_a_failure_counts_as_one_change_and_the_others_do_not(
     #[case] event: StoreEvent,
     #[case] changes: usize,
 ) {
