@@ -176,6 +176,8 @@ pub enum FailureKind {
     Save,
     /// A backup failed (ADR 0024); the detail is the backup thread's technical text.
     Backup,
+    /// A restore failed or was refused (ADR 0024); the detail is the backup thread's technical text.
+    Restore,
 }
 
 /// A failure the worker reports: its kind and the technical text (the `StorageError`'s or the OS error's).

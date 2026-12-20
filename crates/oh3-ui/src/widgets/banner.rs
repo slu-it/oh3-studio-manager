@@ -51,6 +51,7 @@ pub fn show(ui: &mut Ui, failure: &Failure, directory: &Directory) -> bool {
                             FailureKind::Load => t!("banner.load_failed"),
                             FailureKind::Save => t!("banner.save_failed"),
                             FailureKind::Backup => t!("banner.backup_failed"),
+                            FailureKind::Restore => t!("banner.restore_failed"),
                         });
                         ui.label(RichText::new(detail(failure, directory)).small().weak());
                     });
@@ -167,6 +168,27 @@ mod tests {
 
         harness.get_by_label(title);
         harness.get_by_label("no space left");
+    }
+
+    #[rstest::rstest]
+    #[case::german("de", "Wiederherstellen fehlgeschlagen")]
+    #[case::english("en", "Restore failed")]
+    fn a_restore_failure_has_its_own_title_and_shows_the_text(#[case] locale: &str, #[case] title: &str) {
+        rust_i18n::set_locale(locale);
+        let mut harness = Harness::builder()
+            .with_size(egui::vec2(700.0, 300.0))
+            .with_context_setup(crate::style::apply)
+            .build_ui(|ui| {
+                show(
+                    ui,
+                    &Failure::new(FailureKind::Restore, "not a backup"),
+                    &Directory::default(),
+                );
+            });
+        harness.run();
+
+        harness.get_by_label(title);
+        harness.get_by_label("not a backup");
     }
 
     #[test]
