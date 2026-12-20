@@ -17,9 +17,12 @@ use crate::app::website_status::{LastWebsite, WebsiteStatus};
 use crate::reveal::{Revealed, Runner, reveal};
 
 mod upload;
+mod upload_form;
+mod upload_text;
+mod upload_view;
 pub(crate) use upload::{PendingTrust, SaveState, TestResult, TestState, TestedServer, UploadRequest, UploadView};
 
-/// What the tab keeps between frames: the folder and the reveal thread's answer.
+/// What the tab keeps between frames: the folder, the reveal thread's answer and the upload section's form.
 pub(crate) struct WebsiteTabState {
     /// The folder the calendars are written into; empty when the app has no database.
     folder: PathBuf,
@@ -27,12 +30,15 @@ pub(crate) struct WebsiteTabState {
     reveal: Option<Receiver<Revealed>>,
     /// "Jetzt erzeugen" was clicked since the app last took it.
     generate_now: bool,
+    /// The upload section's fields: made from the saved settings when it is first drawn, dropped when the tab is left.
+    form: Option<upload_form::UploadForm>,
 }
 
 impl fmt::Debug for WebsiteTabState {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("WebsiteTabState")
             .field("folder", &self.folder)
+            .field("form", &self.form)
             .finish_non_exhaustive()
     }
 }
@@ -50,7 +56,14 @@ impl WebsiteTabState {
             runner,
             reveal: None,
             generate_now: false,
+            form: None,
         }
+    }
+
+    /// Another tab or page is shown: the next visit starts from the saved settings. Whether there was a form, that is
+    /// whether the app should forget a finished connection test too.
+    pub(crate) fn leave(&mut self) -> bool {
+        self.form.take().is_some()
     }
 
     /// Whether "Jetzt erzeugen" was clicked since the last call, which the app hands to the website thread.
@@ -67,7 +80,6 @@ pub(crate) struct WebsiteView<'a> {
     pub(crate) studios: &'a [Studio],
     pub(crate) tab: &'a mut WebsiteTabState,
     /// What the upload section reads.
-    #[expect(dead_code, reason = "the Website tab's upload section (P4b) reads it")]
     pub(crate) upload: UploadView<'a>,
 }
 
@@ -89,7 +101,7 @@ fn rows(ui: &mut egui::Ui, view: WebsiteView<'_>) -> Option<UploadRequest> {
         status,
         studios,
         tab,
-        upload: _,
+        upload,
     } = view;
     take_answer(tab);
     super::configuration::row(ui, &t!("website.folder"), |ui| {
@@ -133,9 +145,11 @@ fn rows(ui: &mut egui::Ui, view: WebsiteView<'_>) -> Option<UploadRequest> {
     let minutes = oh3_ui::website::QUIET.as_secs() / 60;
     ui.add(Label::new(RichText::new(t!("website.hint", minutes = minutes)).weak()).wrap());
 
-    // Last, so that the status and "Jetzt erzeugen" stay in view above a long list.
+    let request = upload_view::show(ui, tab, upload);
+
+    // Last, so that the status and the buttons stay in view above a long list.
     files_per_studio(ui, studios);
-    None
+    request
 }
 
 /// The names of the files of each studio, then of the combined calendar: the files are named by studio ID, so this
@@ -187,3 +201,5 @@ fn status_line(last: Option<&LastWebsite>) -> (String, bool) {
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod upload_tests;

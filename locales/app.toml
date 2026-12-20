@@ -141,6 +141,59 @@ all_studios = { de = "Alle Studios", en = "All studios" }
 # %{minutes} is the quiet time of the website thread (oh3_ui::website::QUIET), 3.
 hint = { de = "Änderungen erscheinen %{minutes} Minuten nach der letzten Änderung in den Dateien.", en = "Changes reach the files %{minutes} minutes after the last edit." }
 
+# The upload section of the Website tab (ADR 0027).
+[upload]
+heading = { de = "Hochladen (SFTP)", en = "Upload (SFTP)" }
+enable = { de = "Auf einen Server hochladen (SFTP)", en = "Upload to a server (SFTP)" }
+host = { de = "Server", en = "Server" }
+host_hint = { de = "z. B. ssh.example.de", en = "e.g. ssh.example.com" }
+port = { de = "Port", en = "Port" }
+user = { de = "Benutzer", en = "User" }
+password = { de = "Passwort", en = "Password" }
+# The hint of the empty password field while a password is stored.
+password_saved = { de = "gespeichert", en = "saved" }
+folder = { de = "Ordner", en = "Folder" }
+folder_hint = { de = "Anmeldeordner", en = "login folder" }
+folder_note = { de = "Leer: der Ordner nach der Anmeldung. Ein Ordner wie „kalender“ liegt darin, „/html/kalender“ ist absolut.", en = "Empty: the folder you land in after login. A folder like \"kalender\" lies inside it, \"/html/kalender\" is absolute." }
+error_host = { de = "Bitte einen Server angeben.", en = "Please enter a server." }
+error_user = { de = "Bitte einen Benutzer angeben.", en = "Please enter a user." }
+error_port = { de = "Port von 1 bis 65535.", en = "Port 1 to 65535." }
+error_password = { de = "Bitte ein Passwort angeben.", en = "Please enter a password." }
+save = { de = "Speichern", en = "Save" }
+saving = { de = "Wird gespeichert …", en = "Saving …" }
+test = { de = "Verbindung testen", en = "Test connection" }
+testing = { de = "Teste …", en = "Testing …" }
+saved = { de = "Gespeichert.", en = "Saved." }
+# %{detail} is the keychain's or the file's own text.
+password_failed = { de = "Passwort nicht gespeichert: %{detail}", en = "Password not saved: %{detail}" }
+not_done = { de = "Speichern nicht abgeschlossen: %{detail}", en = "Save not finished: %{detail}" }
+file_warning = { de = "Kein Schlüsselbund gefunden: Das Passwort liegt in einer Datei, die nur Ihr Benutzer lesen kann.", en = "No keychain found: the password is in a file only your user can read." }
+test_ok = { de = "Verbindung in Ordnung.", en = "Connection OK." }
+test_folder_missing = { de = "Verbindung in Ordnung. Der Ordner fehlt und wird beim Hochladen angelegt.", en = "Connection OK. The folder is missing and will be created when uploading." }
+test_no_password = { de = "Kein Passwort.", en = "No password." }
+# %{when} is "So., 20.12.2026, 14:03".
+uploaded = { de = "Hochgeladen: %{when}", en = "Uploaded: %{when}" }
+upload_failed = { de = "Hochladen fehlgeschlagen: %{error}", en = "Upload failed: %{error}" }
+password_unreadable = { de = "Passwort nicht lesbar: %{detail}", en = "Password not readable: %{detail}" }
+password_load_ended = { de = "Das Passwort konnte nicht geladen werden.", en = "The password could not be loaded." }
+# The error texts: a sentence, then ": detail" where there is one (the code adds it).
+error_unreachable = { de = "Server nicht erreichbar", en = "Server not reachable" }
+error_timeout = { de = "Zeitüberschreitung", en = "Timed out" }
+error_login = { de = "Anmeldung abgelehnt: Benutzer oder Passwort falsch", en = "Login refused: user or password wrong" }
+error_folder_denied = { de = "Keine Schreibrechte im Ordner %{path}", en = "No permission to write in %{path}" }
+error_folder = { de = "Ordner %{path} nicht nutzbar", en = "Cannot use folder %{path}" }
+error_file = { de = "Datei %{name} nicht hochgeladen", en = "File %{name} not uploaded" }
+error_local = { de = "Lokale Datei nicht lesbar", en = "Local file not readable" }
+error_other = { de = "Fehler", en = "Error" }
+# The key prompt.
+key_unknown = { de = "Neuer Server-Schlüssel (%{algorithm}): %{fingerprint}", en = "New server key (%{algorithm}): %{fingerprint}" }
+key_compare = { de = "Vergleichen Sie ihn mit den Angaben Ihres Anbieters.", en = "Compare it with what your host publishes." }
+key_trust = { de = "Schlüssel vertrauen", en = "Trust key" }
+key_changed = { de = "Der Schlüssel des Servers hat sich geändert. Bisher: %{before} Jetzt: %{now}", en = "The server's key has changed. Before: %{before} Now: %{now}" }
+key_check = { de = "Prüfen Sie das mit Ihrem Anbieter, bevor Sie ihm vertrauen.", en = "Check this with your host before you trust it." }
+key_trust_new = { de = "Neuen Schlüssel vertrauen", en = "Trust new key" }
+key_pending = { de = "Schlüssel vertraut, wird mit „Speichern“ übernommen.", en = "Key trusted, saved with \"Save\"." }
+
 # Buttons shared by the sheet, the dialog and the detail page.
 [action]
 cancel = { de = "Abbrechen", en = "Cancel" }

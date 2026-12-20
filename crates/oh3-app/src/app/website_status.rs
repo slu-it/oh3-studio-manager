@@ -21,12 +21,13 @@ pub(crate) enum LastWebsite {
 
 /// The newest result of an upload: one slot.
 #[derive(Debug)]
-#[expect(dead_code, reason = "the Website tab's upload section (P4b) reads it")]
 pub(crate) enum LastUpload {
     /// The files went up at this time: so many written, so many stale ones removed.
     Done {
         at: ZonedDateTime,
+        #[expect(dead_code, reason = "the tab names the time of an upload, not the counts")]
         uploaded: usize,
+        #[expect(dead_code, reason = "the tab names the time of an upload, not the counts")]
         removed: usize,
     },
     /// The last upload failed; an unknown or changed key keeps the keys for the prompt to trust one.

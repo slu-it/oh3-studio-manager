@@ -36,6 +36,17 @@ fn recording() -> (Runner, Arc<Mutex<Vec<PathBuf>>>) {
 }
 
 fn tab_with(locale: &str, status: WebsiteStatus, studios: Vec<Studio>, folder: &Path, runner: Runner) -> TabHarness {
+    tab_sized(egui::vec2(800.0, 600.0), locale, (status, studios), folder, runner)
+}
+
+/// [`tab_with`] in a window of `size`.
+fn tab_sized(
+    size: egui::Vec2,
+    locale: &str,
+    (status, studios): (WebsiteStatus, Vec<Studio>),
+    folder: &Path,
+    runner: Runner,
+) -> TabHarness {
     rust_i18n::set_locale(locale);
     let fixture = Fixture {
         status,
@@ -45,7 +56,7 @@ fn tab_with(locale: &str, status: WebsiteStatus, studios: Vec<Studio>, folder: &
         clicks: 0,
     };
     let mut harness = Harness::builder()
-        .with_size(egui::vec2(800.0, 600.0))
+        .with_size(size)
         .with_context_setup(oh3_ui::style::apply)
         .build_ui_state(
             |ui, fixture: &mut Fixture| {
@@ -130,7 +141,7 @@ fn reveal_name(locale: &str) -> &'static str {
 }
 
 /// The colour of the first glyph of the text `text` painted in the last frame.
-fn text_color(harness: &TabHarness, text: &str) -> egui::Color32 {
+pub(super) fn text_color<S>(harness: &Harness<'static, S>, text: &str) -> egui::Color32 {
     let found: Vec<_> = oh3_ui::test_support::shapes(harness)
         .into_iter()
         .filter_map(|shape| match shape {
@@ -370,7 +381,14 @@ fn a_long_studio_name_wraps_inside_the_window() {
 
 #[test]
 fn a_file_name_can_be_marked_with_the_mouse_and_copied() {
-    let mut harness = tab_of("de", vec![studio(1, "Studio Nord")]);
+    // Tall enough for the list to be in view below the upload section.
+    let mut harness = tab_sized(
+        egui::vec2(800.0, 900.0),
+        "de",
+        (WebsiteStatus::default(), vec![studio(1, "Studio Nord")]),
+        Path::new("/data/website"),
+        recording().0,
+    );
     let name = harness.get_by_role_and_label(Role::Label, "studios.html").rect();
 
     oh3_ui::test_support::drag(

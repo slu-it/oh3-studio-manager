@@ -1,8 +1,5 @@
-//! What the Website tab's upload section asks the app to do and what it reads (ADR 0027). Types only: the section's
-//! drawing comes with the view. The app saves, tests and trusts; the tab only returns requests.
-
-// What the view builds (the requests) and reads (the states and the view) is dead until then.
-#![expect(dead_code, reason = "the Website tab's upload section (P4b) returns and reads them")]
+//! What the Website tab's upload section asks the app to do and what it reads (ADR 0027). The section's drawing is
+//! in `upload_view`. The app saves, tests and trusts; the tab only returns requests.
 
 use oh3_ui::settings::UploadSettings;
 use oh3_upload::secret::{SecretError, Where};
@@ -37,7 +34,13 @@ pub(crate) enum SaveState {
     /// The password is being stored; a second save is ignored meanwhile.
     Saving,
     /// The password was stored here.
-    Saved(Where),
+    Saved(
+        #[expect(
+            dead_code,
+            reason = "the tab warns by where the password is stored, which the view has too"
+        )]
+        Where,
+    ),
     /// The password could not be stored: the old one stays; the settings were saved.
     Failed(SecretError),
     /// The save could not run to its end (no thread, or it ended without an answer); the reason. The old password
@@ -70,7 +73,9 @@ pub(crate) enum TestState {
     #[default]
     Idle,
     /// A test of this server runs; a second one is ignored meanwhile.
-    Running(TestedServer),
+    Running(
+        #[cfg_attr(not(test), expect(dead_code, reason = "the tab only needs to know that a test runs"))] TestedServer,
+    ),
     /// The newest result for this server, kept until the next test, a save or a [`UploadRequest::ClearTest`] (the
     /// tab or the page was left).
     Done(TestedServer, TestResult),
