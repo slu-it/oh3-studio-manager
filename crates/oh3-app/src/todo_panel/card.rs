@@ -1,5 +1,6 @@
 //! A booking's card in the to-do panel: its size, its lines, its accessible name.
 
+use std::borrow::Cow;
 use std::sync::Arc;
 
 use egui::accesskit::Role;
@@ -14,22 +15,77 @@ use oh3_ui::format;
 use oh3_ui::style::{CARD_CORNER, MIN_TOUCH, keep_focus_in_view};
 use oh3_ui::{booking_status, names};
 
+/// Which of the panel's two lists a card is in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Section {
+    /// The bookings not yet paid: a past day is overdue.
+    Unpaid,
+    /// The bookings in editing: never overdue, paid or not.
+    Editing,
+}
+
+impl Section {
+    /// The first part of a card's id: a booking in both lists has two cards, whose ids differ by it.
+    fn card_id_prefix(self) -> &'static str {
+        match self {
+            Self::Unpaid => "unpaid_card",
+            Self::Editing => "editing_card",
+        }
+    }
+
+    /// The subheading over the list, without its count.
+    pub(super) fn heading(self) -> Cow<'static, str> {
+        match self {
+            Self::Unpaid => t!("todo.unpaid"),
+            Self::Editing => t!("todo.editing"),
+        }
+    }
+
+    /// The text of the list when it holds no booking.
+    pub(super) fn empty_text(self) -> Cow<'static, str> {
+        match self {
+            Self::Unpaid => t!("todo.unpaid_empty"),
+            Self::Editing => t!("todo.editing_empty"),
+        }
+    }
+
+    /// The id salt of the list's scroll area, and of its half of the panel around it: egui keeps each list's position
+    /// under it.
+    pub(super) fn scroll_salt(self) -> &'static str {
+        match self {
+            Self::Unpaid => "unpaid_cards",
+            Self::Editing => "editing_cards",
+        }
+    }
+
+    /// Whether a past day of a booking in this list is overdue.
+    fn overdue_applies(self) -> bool {
+        self == Self::Unpaid
+    }
+
+    /// Whether `booking`'s day is overdue by `today`, in this list.
+    fn is_overdue(self, booking: &oh3_core::Booking, today: Date) -> bool {
+        self.overdue_applies() && oh3_core::is_overdue(booking.day, today)
+    }
+}
+
 /// Gap between a card's lines.
 pub(super) const LINE_GAP: f32 = 2.0;
 /// Gap between the status icon and the date in a card's first line.
 pub(super) const ICON_GAP: f32 = 6.0;
 
-/// The card of the booking `summary` as wide as `ui`: its status icon and day (in the warning colour when overdue by
-/// `today`), its customer and its title (the line left out when there is none), each cut with "…". One button for screen
-/// readers; its id is made from the booking. Its height comes from its number of lines of `row` points, so that a card
-/// far from the view takes its room without its texts: `None` for a card more than two of its heights from the view,
-/// which the list cannot be scrolled or tabbed to at once.
+/// The card of the booking `summary` in `section` as wide as `ui`: its status icon and day (in the warning colour when
+/// overdue by `today`, in the unpaid list only), its customer and its title (the line left out when there is none),
+/// each cut with "…". One button for screen readers; its id is made from the booking and the list. Its height comes
+/// from its number of lines of `row` points, so that a card far from the view takes its room without its texts: `None`
+/// for a card more than two of its heights from the view, which the list cannot be scrolled or tabbed to at once.
 pub(super) fn card(
     ui: &mut Ui,
     summary: &BookingSummary,
     directory: &Directory,
     today: Date,
     row: f32,
+    section: Section,
 ) -> Option<Response> {
     let booking = &summary.booking;
     let title = booking.details.title();
@@ -40,17 +96,30 @@ pub(super) fn card(
     if !ui.clip_rect().expand2(vec2(0.0, 2.0 * height)).intersects(rect) {
         return None;
     }
-    let response = ui.interact(rect, Id::unique(("unpaid_card", booking.id)), Sense::click());
-    response.widget_info(|| WidgetInfo::labeled(Role::Button, ui.is_enabled(), card_name(summary, directory, today)));
+    let response = ui.interact(rect, Id::unique((section.card_id_prefix(), booking.id)), Sense::click());
+    response.widget_info(|| {
+        WidgetInfo::labeled(
+            Role::Button,
+            ui.is_enabled(),
+            card_name(summary, directory, today, section),
+        )
+    });
     keep_focus_in_view(&response);
     if ui.is_rect_visible(rect) {
-        paint_card(ui, &response, summary, directory, today);
+        paint_card(ui, &response, summary, directory, today, section);
     }
     Some(response)
 }
 
 /// Paints the card of `summary` over `response`'s rect.
-fn paint_card(ui: &Ui, response: &Response, summary: &BookingSummary, directory: &Directory, today: Date) {
+fn paint_card(
+    ui: &Ui,
+    response: &Response,
+    summary: &BookingSummary,
+    directory: &Directory,
+    today: Date,
+    section: Section,
+) {
     let booking = &summary.booking;
     let rect = response.rect;
     let inner = (rect.width() - 2.0 * CARD_PADDING).max(0.0);
@@ -75,7 +144,7 @@ fn paint_card(ui: &Ui, response: &Response, summary: &BookingSummary, directory:
         painter.rect_stroke(rect, CARD_CORNER, visuals.selection.stroke, StrokeKind::Inside);
     }
     let text = visuals.text_color();
-    let day_color = if oh3_core::is_overdue(booking.day, today) {
+    let day_color = if section.is_overdue(booking, today) {
         visuals.warn_fg_color
     } else {
         text
@@ -105,9 +174,10 @@ fn line(ui: &Ui, text: &str, width: f32) -> Arc<Galley> {
     WidgetText::from(text).into_galley(ui, Some(TextWrapMode::Truncate), width, TextStyle::Body)
 }
 
-/// A card's accessible name: "Bestätigt, Di., 1.6.2027, Anna Weber, Shooting", the title left out when it is empty, and
-/// ", Überfällig" at the end when the booking's day is before `today`.
-pub(crate) fn card_name(summary: &BookingSummary, directory: &Directory, today: Date) -> String {
+/// A card's accessible name: "Bestätigt, Di., 1.6.2027, Anna Weber, Shooting", the title left out when it is empty,
+/// and ", Überfällig" at the end when the booking's day is before `today` and `section` is the unpaid list (a card in
+/// editing is never overdue).
+pub(crate) fn card_name(summary: &BookingSummary, directory: &Directory, today: Date, section: Section) -> String {
     let booking = &summary.booking;
     let mut parts = vec![
         booking_status::name(booking.status),
@@ -118,7 +188,7 @@ pub(crate) fn card_name(summary: &BookingSummary, directory: &Directory, today: 
     if !title.is_empty() {
         parts.push(title.to_owned());
     }
-    if oh3_core::is_overdue(booking.day, today) {
+    if section.is_overdue(booking, today) {
         parts.push(t!("todo.overdue").into_owned());
     }
     parts.join(", ")

@@ -14,6 +14,8 @@ const PANEL_SEPARATOR: f32 = 1.0;
 pub(crate) const TODO_STRIP_WIDTH: f32 = MIN_TOUCH + 2.0 * TODO_MARGIN_X as f32 + PANEL_SEPARATOR;
 /// Gap between two cards of the to-do panel.
 pub(crate) const TODO_CARD_GAP: f32 = 8.0;
+/// Gap between the open to-do panel's two halves.
+pub(crate) const TODO_SECTION_GAP: f32 = 12.0;
 /// Space between a card's edges and its text, on every side.
 pub(crate) const CARD_PADDING: f32 = 10.0;
 /// Height of a submenu row.

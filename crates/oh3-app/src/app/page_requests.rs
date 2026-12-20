@@ -25,7 +25,7 @@ impl OH3App {
             });
         if self.navigation.page() == Page::Overview {
             let open = &mut self.settings.todo_open;
-            if let Some(id) = todo_panel::show(ui, self.todo.unpaid(), self.todo.total(), &self.directory, now, open) {
+            if let Some(id) = todo_panel::show(ui, &self.todo, &self.directory, now, open) {
                 self.navigation.go(Page::Booking(id));
                 // The page would be drawn in the panel's width this once: show the frame drawn again without it.
                 ui.ctx().request_discard("a card opened a booking");

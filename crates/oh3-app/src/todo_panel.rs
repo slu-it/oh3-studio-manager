@@ -1,12 +1,12 @@
-//! The to-do panel at the right of the Overview: one card per unpaid booking, earliest first, that opens it; it
-//! collapses to a strip with the total of the lists and the headline turned to read upwards (ADR 0025, ADR 0017,
-//! `docs/features/todo-panel.md`).
+//! The to-do panel at the right of the Overview: two lists of cards, the unpaid bookings and the bookings in editing,
+//! earliest first, each card opening its booking; it collapses to a strip with the total of the lists and the headline
+//! turned to read upwards (ADR 0025, ADR 0017, `docs/features/todo-panel.md`).
 
 use egui::accesskit::Role;
 use egui::epaint::TextShape;
 use egui::{
-    Align2, FontId, Frame, Id, Key, Label, RichText, Sense, TextStyle, TextWrapMode, Ui, WidgetInfo, WidgetText, pos2,
-    vec2,
+    Align2, FontId, Frame, Id, Key, Label, Rect, RichText, Sense, TextStyle, TextWrapMode, Ui, UiBuilder, WidgetInfo,
+    WidgetText, pos2, vec2,
 };
 use egui_phosphor::regular::{CARET_LEFT, CARET_RIGHT};
 use jiff::Timestamp;
@@ -15,7 +15,8 @@ use oh3_core::BookingId;
 use rust_i18n::t;
 use std::f32::consts::FRAC_PI_2;
 
-use crate::style::{TODO_CARD_GAP, TODO_MARGIN, TODO_STRIP_WIDTH};
+use crate::app::todo_lists::TodoLists;
+use crate::style::{TODO_CARD_GAP, TODO_MARGIN, TODO_SECTION_GAP, TODO_STRIP_WIDTH};
 use oh3_calendar::until_next_minute;
 use oh3_ui::directory::Directory;
 use oh3_ui::style::{BODY, HIGHLIGHT_CORNER, ICON_HIGHLIGHT_GAP, MIN_TOUCH, SIDEBAR_WIDTH, sidebar_fill};
@@ -24,7 +25,7 @@ use oh3_ui::widgets::keys;
 mod card;
 #[cfg(test)]
 use card::{ICON_GAP, LINE_GAP, card_name};
-use card::{card, row_height};
+use card::{Section, card, row_height};
 
 /// Gap between the total (or the button, when no total shows) and the top end of the turned headline in the strip.
 const TITLE_GAP: f32 = 8.0;
@@ -35,13 +36,13 @@ fn toggle_id() -> Id {
     Id::unique("unpaid_toggle")
 }
 
-/// Draws the panel at the right of `ui`, open or as the strip as `open` says, with a card for each booking of `ids` that
-/// `directory` has, overdue by the day of `now`; the toggle flips `open`. As the strip it shows `total` under the button
-/// and puts it in the button's name. Returns the booking whose card was clicked.
+/// Draws the panel at the right of `ui`, open or as the strip as `open` says; the toggle flips `open`. Open, it has two
+/// halves of the same height: a card for each booking of `lists.unpaid()` that `directory` has (overdue by the day of
+/// `now`), and one for each of `lists.editing()` (never overdue). As the strip it shows `lists.total()` under the
+/// button and puts it in the button's name. Returns the booking whose card was clicked, in either list.
 pub(crate) fn show(
     ui: &mut Ui,
-    ids: &[BookingId],
-    total: usize,
+    lists: &TodoLists,
     directory: &Directory,
     now: Timestamp,
     open: &mut bool,
@@ -59,29 +60,66 @@ pub(crate) fn show(
         .frame(frame)
         .show(ui, |ui| {
             if *open {
-                list(ui, ids, directory, today, open)
+                list(ui, lists, directory, today, open)
             } else {
-                strip(ui, total, open);
+                strip(ui, lists.total(), open);
                 None
             }
         })
         .inner
 }
 
-/// The open panel: the title row, then the cards or the text that none is unpaid. Returns the booking clicked.
-fn list(ui: &mut Ui, ids: &[BookingId], directory: &Directory, today: Date, open: &mut bool) -> Option<BookingId> {
+/// The open panel: the title row, then two halves of the same height a gap apart, the unpaid bookings above and the
+/// bookings in editing below. Returns the booking clicked, in either list.
+fn list(ui: &mut Ui, lists: &TodoLists, directory: &Directory, today: Date, open: &mut bool) -> Option<BookingId> {
     ui.horizontal(|ui| {
         if toggle(ui, CARET_RIGHT, &t!("todo.collapse")) {
             *open = false;
         }
         ui.add(Label::new(RichText::new(t!("todo.title")).strong()).truncate());
     });
+    let top = ui.cursor().top();
+    let below = ui.max_rect().bottom() - top;
+    let half = ((below - TODO_SECTION_GAP) / 2.0).max(0.0);
+    let (left, width) = (ui.max_rect().left(), ui.max_rect().width());
+    let mut opened = None;
+    for (section, ids, offset) in [
+        (Section::Unpaid, lists.unpaid(), 0.0),
+        (Section::Editing, lists.editing(), half + TODO_SECTION_GAP),
+    ] {
+        // Each half has its rect whatever its list holds: the scroll area fills what is left of it.
+        let area = Rect::from_min_size(pos2(left, top + offset), vec2(width, half));
+        let builder = UiBuilder::new().max_rect(area).id_salt(section.scroll_salt());
+        let clicked = ui
+            .scope_builder(builder, |ui| half_list(ui, section, ids, directory, today))
+            .inner;
+        opened = opened.or(clicked);
+    }
+    opened
+}
+
+/// One half of the open panel: the subheading of `section` with the count of `ids`, then the cards of the bookings
+/// `ids` names in a scroll area of their own, or the text that the list is empty. Returns the booking clicked.
+fn half_list(
+    ui: &mut Ui,
+    section: Section,
+    ids: &[BookingId],
+    directory: &Directory,
+    today: Date,
+) -> Option<BookingId> {
+    let title = section.heading();
+    let heading = if ids.is_empty() {
+        title.into_owned()
+    } else {
+        t!("todo.heading_count", title = title, count = ids.len()).into_owned()
+    };
+    ui.add(Label::new(RichText::new(heading).small().strong()).truncate());
     if ids.is_empty() {
-        ui.add(Label::new(RichText::new(t!("todo.unpaid_empty")).weak()).wrap());
+        ui.add(Label::new(RichText::new(section.empty_text()).weak()).wrap());
         return None;
     }
     egui::ScrollArea::vertical()
-        .id_salt("unpaid_cards")
+        .id_salt(section.scroll_salt())
         .auto_shrink(false)
         .show(ui, |ui| {
             ui.spacing_mut().item_spacing.y = TODO_CARD_GAP;
@@ -89,7 +127,7 @@ fn list(ui: &mut Ui, ids: &[BookingId], directory: &Directory, today: Date, open
             let mut opened = None;
             for id in ids {
                 if let Some(summary) = directory.booking(*id)
-                    && card(ui, summary, directory, today, row).is_some_and(|card| card.clicked())
+                    && card(ui, summary, directory, today, row, section).is_some_and(|card| card.clicked())
                 {
                     opened = Some(*id);
                 }

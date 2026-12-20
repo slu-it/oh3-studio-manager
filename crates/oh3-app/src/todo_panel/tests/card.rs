@@ -27,7 +27,7 @@ fn card_alone(width: f32) -> Harness<'static> {
         .with_size(vec2(width, 300.0))
         .with_context_setup(oh3_ui::style::apply)
         .build_ui(move |ui| {
-            card(ui, &summary, &directory, TODAY, row_height(ui));
+            card(ui, &summary, &directory, TODAY, row_height(ui), Section::Unpaid);
         });
     harness.run();
     harness

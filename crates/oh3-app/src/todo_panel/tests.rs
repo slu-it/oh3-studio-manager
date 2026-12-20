@@ -3,6 +3,7 @@
 
 use super::*;
 use crate::app::OH3App;
+use crate::app::todo_lists::TodoLists;
 use crate::style::{CARD_PADDING, TODO_STRIP_WIDTH};
 use crate::test_support::click_sidebar;
 use eframe::{App as _, Storage as _};
@@ -28,6 +29,7 @@ use rstest::rstest;
 
 mod card;
 mod open;
+mod sections;
 mod strip;
 
 /// The window of the view tests.
@@ -94,6 +96,17 @@ fn three_unpaid() -> Vec<BookingSummary> {
     ]
 }
 
+/// Bert's paid booking 8 of yesterday in editing, "Nachlauf": in the list of editing only.
+fn in_editing() -> BookingSummary {
+    let mut summary = booked(EDITING_ID, 2, YESTERDAY, Editing, "Nachlauf", "");
+    summary.booking.paid = true;
+    summary
+}
+
+/// The id of [`in_editing`] and its card's name: a day before today, and no ", Überfällig".
+const EDITING_ID: u128 = 8;
+const IN_EDITING: &str = "Nachbearbeitung, Di., 15.12.2026, Bert Braun, Nachlauf";
+
 /// The id of Bert's "Früher": the cards are listed 3, 1, 2, in neither id order.
 const EARLIER_ID: u128 = 1;
 const LATER: &str = "Bestätigt, Mi., 16.12.2026, Anna Weber, Später";
@@ -153,16 +166,38 @@ fn directory() -> Directory {
     "de",
     1,
     date(2027, 6, 2),
+    Section::Unpaid,
     "Bestätigt, Di., 1.6.2027, Anna Weber, Shooting, Überfällig"
 )]
-#[case::with_title_today("de", 1, DAY, "Bestätigt, Di., 1.6.2027, Anna Weber, Shooting")]
-#[case::deleted_customer_without_title("de", 2, DAY, "Angefragt, Di., 1.6.2027, Dora Gone (gelöscht)")]
-#[case::english_overdue("en", 2, date(2027, 7, 1), "Requested, Tue 1 Jun 2027, Dora Gone (deleted), Overdue")]
-#[case::english_with_title("en", 1, date(2027, 5, 31), "Confirmed, Tue 1 Jun 2027, Anna Weber, Shooting")]
+#[case::with_title_today("de", 1, DAY, Section::Unpaid, "Bestätigt, Di., 1.6.2027, Anna Weber, Shooting")]
+#[case::deleted_customer_without_title("de", 2, DAY, Section::Unpaid, "Angefragt, Di., 1.6.2027, Dora Gone (gelöscht)")]
+#[case::english_overdue(
+    "en",
+    2,
+    date(2027, 7, 1),
+    Section::Unpaid,
+    "Requested, Tue 1 Jun 2027, Dora Gone (deleted), Overdue"
+)]
+#[case::english_with_title(
+    "en",
+    1,
+    date(2027, 5, 31),
+    Section::Unpaid,
+    "Confirmed, Tue 1 Jun 2027, Anna Weber, Shooting"
+)]
+// An unpaid booking whose day is over, in the list of editing: never overdue there.
+#[case::past_and_unpaid_in_editing(
+    "de",
+    1,
+    date(2027, 6, 2),
+    Section::Editing,
+    "Bestätigt, Di., 1.6.2027, Anna Weber, Shooting"
+)]
 fn a_card_is_named_by_status_day_customer_title_and_overdue(
     #[case] locale: &str,
     #[case] booking: u128,
     #[case] today: Date,
+    #[case] section: Section,
     #[case] expected: &str,
 ) {
     // nextest runs every test in its own process, so the global locale cannot leak into other tests.
@@ -170,7 +205,7 @@ fn a_card_is_named_by_status_day_customer_title_and_overdue(
     let directory = directory();
     let summary = directory.booking(oh3_ui::test_support::booking_id(booking)).unwrap();
 
-    assert_eq!(card_name(summary, &directory, today), expected);
+    assert_eq!(card_name(summary, &directory, today, section), expected);
 }
 
 /// The rects painted in the sidebar's shade: the sidebar's and the panel's, left to right.
@@ -327,7 +362,7 @@ fn the_panel_asks_for_a_frame_at_the_next_full_minute() {
         .with_context_setup(oh3_ui::style::apply)
         .build_ui(move |ui| {
             let now = "2026-12-16T11:00:15Z".parse().unwrap();
-            show(ui, &[], 0, &directory, now, &mut open);
+            show(ui, &TodoLists::default(), &directory, now, &mut open);
         });
     harness.run();
 
@@ -404,11 +439,12 @@ fn only_the_cards_in_view_and_near_it_are_drawn_and_heard() {
     assert_eq!(cards[0].0, "Bestätigt, Fr., 1.1.2027, Anna Weber, Shooting");
     assert!(cards.len() < 15, "{cards:?}");
     // The cards below the view within two card heights are there for Tab to move to: 84-pt cards 92 pt apart, two of
-    // them start within 168 pt below the view.
+    // them start within 168 pt below the view, which ends a gap above the second half.
+    let view_bottom = painted_in_panel(&harness, "Nachbearbeitung")[0].0.top() - crate::style::TODO_SECTION_GAP;
     let below: Vec<Rect> = cards
         .iter()
         .map(|(_, rect)| *rect)
-        .filter(|rect| rect.top() > SIZE.y)
+        .filter(|rect| rect.top() > view_bottom)
         .collect();
     assert_eq!(cards[0].1.height(), 84.0, "setup");
     assert_eq!(below.len(), 2, "{below:?}");

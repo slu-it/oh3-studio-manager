@@ -38,6 +38,11 @@ impl TodoLists {
         &self.unpaid
     }
 
+    /// The ids of the bookings in editing, paid or not, oldest first.
+    pub(crate) fn editing(&self) -> &[BookingId] {
+        &self.editing
+    }
+
     /// How many bookings are in either list, each counted once.
     pub(crate) fn total(&self) -> usize {
         self.total
