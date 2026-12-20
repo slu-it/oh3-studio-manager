@@ -14,6 +14,8 @@ exclude_re = [
   " FakeWorker::",
   " Backups::fake( |$)",
   " FakeBackupThread::",
+  " Website::fake( |$)",
+  " FakeWebsiteThread::",
   " Directory::(of_customers|replace_customers|replace_bookings|of)( |$)",
   " StatusSet::of( |$)",
   " RowCache::computed( |$)",

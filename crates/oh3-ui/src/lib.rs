@@ -1,7 +1,7 @@
 //! The UI kit of OH3 Studio Manager: style and theme, studio and staffing colours, entry type patterns, booking
-//! status and text, names, the settings, the storage worker (`store`), the backup thread (`backup`), the customer and
-//! booking directory, date and time formatting, customer rows and the reusable widgets. The calendar, the sheets and
-//! the app build on it (ADR 0022).
+//! status and text, names, the settings, the storage worker (`store`), the backup thread (`backup`), the website thread
+//! (`website`), the customer and booking directory, date and time formatting, customer rows and the reusable widgets.
+//! The calendar, the sheets and the app build on it (ADR 0022).
 
 pub mod backup;
 pub mod booking_status;
