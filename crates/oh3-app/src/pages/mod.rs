@@ -172,6 +172,7 @@ pub(crate) fn show(ui: &mut egui::Ui, cx: &mut PageContext<'_>) {
                     },
                     website: website::WebsiteView {
                         status: cx.website_status,
+                        studios: cx.studios,
                         tab: &mut *cx.website_tab,
                     },
                 },

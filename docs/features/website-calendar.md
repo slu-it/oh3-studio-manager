@@ -80,7 +80,15 @@ Beside the JSON, every studio has `studio-<uuid>.ics` and there is `studios.ics`
 
 ## The Website tab
 Fifth tab of the Configuration page ([configuration](configuration.md)), top to bottom: the folder's path and "Im Finder
-zeigen" (the folder is made first if it is not there yet, as the default backup folder is); the last result of this
-session ("Zuletzt erzeugt: So., 20.12.2026, 14:03" in Berlin time, "Fehlgeschlagen: <detail>" in the error colour, or
-"Noch nicht erzeugt"); "Jetzt erzeugen"; the hint "Änderungen erscheinen 3 Minuten nach der letzten Änderung in den
-Dateien." The click is left in `WebsiteTabState`; the app takes it each frame and calls `Website::generate_now()`.
+zeigen" (the folder is made first if it is not there yet, as the default backup folder is); the list
+"Dateien je Studio" / "Files per studio"; the last result of this session ("Zuletzt erzeugt: So., 20.12.2026, 14:03"
+in Berlin time, "Fehlgeschlagen: <detail>" in the error colour, or "Noch nicht erzeugt"); "Jetzt erzeugen"; the hint
+"Änderungen erscheinen 3 Minuten nach der letzten Änderung in den Dateien."
+
+The list exists because the files are named by studio ID, so it says which is which. It has one block per studio in the
+studio list's order (the name, below it `studio-<uuid>.html` and `studio-<uuid>.ics`, built with
+`oh3_website::file_stem`), then "Alle Studios" with `studios.html` and `studios.ics` (`oh3_website::COMBINED_STEM`);
+the `.json` names are not shown. The file names are weak, selectable text (mark and copy; they take no keyboard
+focus), long text wraps. The list has its own id scope, so a studio list that changes length moves no id after it.
+
+The click is left in `WebsiteTabState`; the app takes it each frame and calls `Website::generate_now()`.

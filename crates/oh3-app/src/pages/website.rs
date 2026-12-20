@@ -8,6 +8,7 @@ use std::sync::mpsc::{Receiver, TryRecvError};
 
 use egui::{Id, Label, RichText};
 use egui_phosphor::regular::{ARROWS_CLOCKWISE, FOLDER};
+use oh3_core::Studio;
 use rust_i18n::t;
 
 use super::backup::{clicked, when};
@@ -59,6 +60,8 @@ impl WebsiteTabState {
 #[derive(Debug)]
 pub(crate) struct WebsiteView<'a> {
     pub(crate) status: &'a WebsiteStatus,
+    /// All studios in the user's order: the tab lists the files of each.
+    pub(crate) studios: &'a [Studio],
     pub(crate) tab: &'a mut WebsiteTabState,
 }
 
@@ -74,7 +77,7 @@ pub(crate) fn show(ui: &mut egui::Ui, view: WebsiteView<'_>) {
 
 /// The rows of the tab.
 fn rows(ui: &mut egui::Ui, view: WebsiteView<'_>) {
-    let WebsiteView { status, tab } = view;
+    let WebsiteView { status, studios, tab } = view;
     take_answer(tab);
     super::configuration::row(ui, &t!("website.folder"), |ui| {
         ui.add(Label::new(tab.folder.display().to_string()).wrap())
@@ -89,6 +92,8 @@ fn rows(ui: &mut egui::Ui, view: WebsiteView<'_>) {
         // The folder is not there before the first run: it is made, as the default backup folder is.
         tab.reveal = reveal(tab.folder.clone(), true, Arc::clone(&tab.runner), ui.ctx());
     }
+
+    files_per_studio(ui, studios);
 
     let (line, failed) = status_line(status.last.as_ref());
     ui.add_space(ui.spacing().item_spacing.y);
@@ -116,6 +121,35 @@ fn rows(ui: &mut egui::Ui, view: WebsiteView<'_>) {
     ui.add_space(ui.spacing().item_spacing.y);
     let minutes = oh3_ui::website::QUIET.as_secs() / 60;
     ui.add(Label::new(RichText::new(t!("website.hint", minutes = minutes)).weak()).wrap());
+}
+
+/// The names of the files of each studio, then of the combined calendar: the files are named by studio ID, so this
+/// says which is which. The names can be marked and copied. The list is in its own id scope, so that a studio coming
+/// or going moves no id after it.
+fn files_per_studio(ui: &mut egui::Ui, studios: &[Studio]) {
+    ui.push_id("website-files", |ui| {
+        ui.add_space(ui.spacing().item_spacing.y);
+        ui.add(Label::new(RichText::new(t!("website.files")).strong()).wrap());
+        for studio in studios {
+            ui.push_id(studio.id, |ui| {
+                file_block(ui, studio.name.as_str(), &oh3_website::file_stem(studio.id));
+            });
+        }
+        file_block(ui, &t!("website.all_studios"), oh3_website::COMBINED_STEM);
+    });
+}
+
+/// A block: `name` on a line, below it `stem`.html and `stem`.ics as names to copy.
+fn file_block(ui: &mut egui::Ui, name: &str, stem: &str) {
+    ui.add_space(ui.spacing().item_spacing.y);
+    ui.add(Label::new(name).wrap());
+    for extension in ["html", "ics"] {
+        ui.add(
+            Label::new(RichText::new(format!("{stem}.{extension}")).weak())
+                .wrap()
+                .selectable(true),
+        );
+    }
 }
 
 /// Takes in what the reveal thread answered since the last frame.

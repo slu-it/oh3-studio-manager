@@ -134,6 +134,10 @@ last = { de = "Zuletzt erzeugt: %{when}", en = "Last generated: %{when}" }
 failed = { de = "Fehlgeschlagen: %{detail}", en = "Failed: %{detail}" }
 none = { de = "Noch nicht erzeugt", en = "Not generated yet" }
 now = { de = "Jetzt erzeugen", en = "Generate now" }
+# The heading of the list of file names per studio (the files are named by studio ID), and the label of the combined
+# calendar of all studios (studios.html, studios.ics) at its end.
+files = { de = "Dateien je Studio", en = "Files per studio" }
+all_studios = { de = "Alle Studios", en = "All studios" }
 # %{minutes} is the quiet time of the website thread (oh3_ui::website::QUIET), 3.
 hint = { de = "Änderungen erscheinen %{minutes} Minuten nach der letzten Änderung in den Dateien.", en = "Changes reach the files %{minutes} minutes after the last edit." }
 

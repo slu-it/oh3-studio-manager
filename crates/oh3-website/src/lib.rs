@@ -57,7 +57,7 @@ pub enum WebsiteError {
 }
 
 /// The file stem of the combined calendar of all studios: `studios.html`, `studios.json` and `studios.ics`.
-pub(crate) const COMBINED_STEM: &str = "studios";
+pub const COMBINED_STEM: &str = "studios";
 
 /// `studio-<uuid>` (lowercase, hyphenated): the file stem of a studio's files.
 pub fn file_stem(studio: StudioId) -> String {

@@ -5,8 +5,9 @@ use std::sync::{Arc, Mutex};
 
 use egui::accesskit::Role;
 use egui_kittest::Harness;
-use egui_kittest::kittest::Queryable;
+use egui_kittest::kittest::{NodeT as _, Queryable};
 use jiff::civil::date;
+use oh3_ui::test_support::studio;
 use rstest::rstest;
 
 use super::*;
@@ -16,6 +17,7 @@ type TabHarness = Harness<'static, Fixture>;
 
 struct Fixture {
     status: WebsiteStatus,
+    studios: Vec<Studio>,
     tab: WebsiteTabState,
     /// How often the tab left a click on "Jetzt erzeugen".
     clicks: usize,
@@ -31,10 +33,11 @@ fn recording() -> (Runner, Arc<Mutex<Vec<PathBuf>>>) {
     )
 }
 
-fn tab_with(locale: &str, status: WebsiteStatus, folder: &Path, runner: Runner) -> TabHarness {
+fn tab_with(locale: &str, status: WebsiteStatus, studios: Vec<Studio>, folder: &Path, runner: Runner) -> TabHarness {
     rust_i18n::set_locale(locale);
     let fixture = Fixture {
         status,
+        studios,
         tab: WebsiteTabState::new(folder.to_owned(), runner),
         clicks: 0,
     };
@@ -45,6 +48,7 @@ fn tab_with(locale: &str, status: WebsiteStatus, folder: &Path, runner: Runner) 
             |ui, fixture: &mut Fixture| {
                 let view = WebsiteView {
                     status: &fixture.status,
+                    studios: &fixture.studios,
                     tab: &mut fixture.tab,
                 };
                 show(ui, view);
@@ -62,7 +66,42 @@ fn tab_in(locale: &str, last: Option<LastWebsite>) -> TabHarness {
     let (runner, _) = recording();
     let mut status = WebsiteStatus::default();
     status.last = last;
-    tab_with(locale, status, Path::new("/data/website"), runner)
+    tab_with(locale, status, Vec::new(), Path::new("/data/website"), runner)
+}
+
+/// The page's file names of `studio`: `[html, ics]`.
+fn names_of(studio: &Studio) -> [String; 2] {
+    let stem = format!("studio-{}", studio.id.0.hyphenated());
+    [format!("{stem}.html"), format!("{stem}.ics")]
+}
+
+/// The tab with `studios` in a window 800 points wide.
+fn tab_of(locale: &str, studios: Vec<Studio>) -> TabHarness {
+    tab_with(
+        locale,
+        WebsiteStatus::default(),
+        studios,
+        Path::new("/data/website"),
+        recording().0,
+    )
+}
+
+/// How many labels of the tab contain `part`.
+fn labels_containing(harness: &TabHarness, part: &str) -> usize {
+    harness
+        .query_all_by_role(Role::Label)
+        .filter(|node| {
+            // egui puts a label's text in its value, kittest finds it there too.
+            let node = node.accesskit_node();
+            let text = node.value().or_else(|| node.label()).unwrap_or_default();
+            text.contains(part)
+        })
+        .count()
+}
+
+/// The top of the label `text`.
+fn top(harness: &TabHarness, text: &str) -> f32 {
+    harness.get_by_role_and_label(Role::Label, text).rect().min.y
 }
 
 fn berlin(h: i8, min: i8) -> jiff::ZonedDateTime {
@@ -178,7 +217,7 @@ fn the_folder_button_shows_the_folder_in_the_file_manager() {
     let (runner, seen) = recording();
     let data = tempfile::tempdir().unwrap();
     let folder = data.path().join("website");
-    let mut harness = tab_with("de", WebsiteStatus::default(), &folder, runner);
+    let mut harness = tab_with("de", WebsiteStatus::default(), Vec::new(), &folder, runner);
 
     harness.get_by_role_and_label(Role::Button, reveal_name("de")).click();
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
@@ -217,6 +256,154 @@ fn tab_goes_from_the_folder_button_to_generate_now() {
         oh3_ui::test_support::focused_name(&harness).as_deref(),
         Some("Jetzt erzeugen")
     );
+}
+
+#[rstest]
+#[case::de("de", "Dateien je Studio", "Alle Studios", "Noch nicht erzeugt")]
+#[case::en("en", "Files per studio", "All studios", "Not generated yet")]
+fn the_files_of_each_studio_are_listed_in_order_between_the_folder_button_and_the_status(
+    #[case] locale: &str,
+    #[case] heading: &str,
+    #[case] all: &str,
+    #[case] status: &str,
+) {
+    // Nord has the higher id: sorting by id would put Loft first.
+    let nord = studio(2, "Studio Nord");
+    let loft = studio(1, "Loft");
+    let harness = tab_of(locale, vec![nord.clone(), loft.clone()]);
+
+    let [nord_html, nord_ics] = names_of(&nord);
+    let [loft_html, loft_ics] = names_of(&loft);
+    let reveal = harness
+        .get_by_role_and_label(Role::Button, reveal_name(locale))
+        .rect()
+        .max
+        .y;
+    let tops = [
+        top(&harness, heading),
+        top(&harness, "Studio Nord"),
+        top(&harness, &nord_html),
+        top(&harness, &nord_ics),
+        top(&harness, "Loft"),
+        top(&harness, &loft_html),
+        top(&harness, &loft_ics),
+        top(&harness, all),
+        top(&harness, "studios.html"),
+        top(&harness, "studios.ics"),
+        top(&harness, status),
+    ];
+    assert!(
+        reveal <= tops[0],
+        "the heading is below the folder button: {reveal} {tops:?}"
+    );
+    assert!(tops.windows(2).all(|pair| pair[0] < pair[1]), "in order: {tops:?}");
+}
+
+#[rstest]
+#[case::de("de", "Dateien je Studio", "Alle Studios")]
+#[case::en("en", "Files per studio", "All studios")]
+fn without_studios_the_list_has_only_the_heading_and_the_combined_files(
+    #[case] locale: &str,
+    #[case] heading: &str,
+    #[case] all: &str,
+) {
+    let harness = tab_of(locale, Vec::new());
+
+    let studio_files = labels_containing(&harness, "studio-");
+    assert_eq!(studio_files, 0);
+    assert!(top(&harness, heading) < top(&harness, all));
+    assert!(top(&harness, all) < top(&harness, "studios.html"));
+    assert!(top(&harness, "studios.html") < top(&harness, "studios.ics"));
+}
+
+#[test]
+fn the_json_files_are_not_listed() {
+    let harness = tab_of("de", vec![studio(1, "Studio Nord")]);
+
+    let json = labels_containing(&harness, ".json");
+    assert_eq!(json, 0);
+}
+
+#[rstest]
+#[case::one_less(1)]
+#[case::one_more(3)]
+fn a_list_that_changes_length_leaves_the_focus_on_generate_now(#[case] after: usize) {
+    let mut harness = tab_of("de", vec![studio(1, "A"), studio(2, "B")]);
+    harness.get_by_role_and_label(Role::Button, "Jetzt erzeugen").focus();
+    harness.run();
+    assert_eq!(
+        oh3_ui::test_support::focused_name(&harness).as_deref(),
+        Some("Jetzt erzeugen")
+    );
+
+    // Only the length changes: A and B stay, B goes or C comes.
+    let names = ["A", "B", "C"];
+    harness.state_mut().studios = (1..=after).map(|n| studio(n as u128, names[n - 1])).collect();
+    harness.run();
+
+    assert_eq!(
+        oh3_ui::test_support::focused_name(&harness).as_deref(),
+        Some("Jetzt erzeugen")
+    );
+}
+
+#[test]
+fn with_studios_tab_still_goes_from_the_folder_button_to_generate_now() {
+    let mut harness = tab_of("de", vec![studio(1, "Studio Nord"), studio(2, "Loft")]);
+    harness.get_by_role_and_label(Role::Button, reveal_name("de")).focus();
+    harness.run();
+
+    oh3_ui::test_support::press(&mut harness, egui::Key::Tab);
+    harness.run();
+
+    assert_eq!(
+        oh3_ui::test_support::focused_name(&harness).as_deref(),
+        Some("Jetzt erzeugen")
+    );
+}
+
+#[test]
+fn a_long_studio_name_wraps_inside_the_window() {
+    // The longest name a studio can have: wider than the window in one line.
+    let long = "Studio mit einem sehr langen Namen der nicht in eine Zeile passt und deshalb umbrechen muss 12345678";
+    assert_eq!(long.chars().count(), oh3_core::MAX_NAME_CHARS);
+    let harness = tab_of("de", vec![studio(1, long)]);
+
+    let name = harness.get_by_role_and_label(Role::Label, long).rect();
+    assert!(name.max.x <= 800.0, "{name:?}");
+    // It wraps instead of running on: more than one line high.
+    let line = harness
+        .get_by_role_and_label(Role::Label, "studios.html")
+        .rect()
+        .height();
+    assert!(name.height() > line * 1.5, "{name:?} {line}");
+}
+
+#[test]
+fn a_file_name_can_be_marked_with_the_mouse_and_copied() {
+    let mut harness = tab_of("de", vec![studio(1, "Studio Nord")]);
+    let name = harness.get_by_role_and_label(Role::Label, "studios.html").rect();
+
+    oh3_ui::test_support::drag(
+        &mut harness,
+        egui::pos2(name.min.x + 1.0, name.center().y),
+        egui::pos2(name.max.x - 1.0, name.center().y),
+    );
+    harness.event(egui::Event::Copy);
+    // One frame: the output of the frame that took the event.
+    harness.step();
+
+    let copied: Vec<String> = harness
+        .output()
+        .platform_output
+        .commands
+        .iter()
+        .filter_map(|command| match command {
+            egui::OutputCommand::CopyText(text) => Some(text.clone()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(copied, ["studios.html"]);
 }
 
 #[test]
