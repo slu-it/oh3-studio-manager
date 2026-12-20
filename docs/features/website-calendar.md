@@ -12,8 +12,8 @@ reasons: ADR 0026. The thread that times and writes them lives in `oh3-ui` (`web
   arrive; a `Due` that went out during the swap is answered or given up after the 5-minute answer timeout. Only when
   the database opened: without one there is no thread.
 - **Wiring** (`app/website_wiring.rs`, `WebsiteParts` in `OH3App::website`):
-  - `StoreEvent::Studios`, `EntryTypes`, `Bookings` and `Planning` each call `Website::changed()`; the customers and
-    the entries do not.
+  - `StoreEvent::Studios`, `EntryTypes`, `Bookings`, `Planning` and `Failed` each call `Website::changed()` (a list
+    that cannot be read after a write comes as a failure in its place); the customers and the entries do not.
   - `WebsiteEvent::Due(today)` becomes `StoreCommand::PublicCalendar { today }`. While a restore runs the app has no store:
     the date is kept and sent once the store is back, once. `StoreEvent::PublicCalendar(result)` goes to
     `Website::answer()`.

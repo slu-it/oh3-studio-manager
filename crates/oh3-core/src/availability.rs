@@ -48,8 +48,8 @@ pub fn availability_read_range(first: Date, last: Date) -> TimeRange {
 /// hand-overs of a booking); and in every studio wherever such person spans, all studios together, number at least the
 /// people working. `statuses`: the status of each booking the entries link to; entries of a requested or cancelled
 /// booking are left out of everything, and an entry linked to a booking missing from it counts as if the booking were
-/// confirmed (blocks rather than shows a slot free; the store never sends one: it reads no entries of archived
-/// bookings). Entries of a studio not in `studios` still count for the person
+/// confirmed (blocks rather than shows a slot free; a caller that reads no entries of archived bookings never passes
+/// one). Entries of a studio not in `studios` still count for the person
 /// rule but get no row. Sorting and one sweep: O(n log n) plus the studios' rows.
 pub fn availability<S: BuildHasher>(
     entries: &[CalendarEntry],
