@@ -18,8 +18,8 @@ pub const FILE_NAME: &str = "settings.ron";
 const LANGUAGE_KEY: &str = "language";
 /// Storage key of the theme choice.
 const THEME_KEY: &str = "theme";
-/// Storage key of whether the Overview's unpaid panel is open: `true` or `false`.
-const UNPAID_OPEN_KEY: &str = "overview_unpaid_open";
+/// Storage key of whether the Overview's to-do panel is open: `true` or `false`.
+const TODO_OPEN_KEY: &str = "overview_unpaid_open";
 
 /// The mode and zoom one page (the Overview or the studio pages) keeps for its calendar.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -78,12 +78,12 @@ pub struct Settings {
     pub theme: ThemeChoice,
     pub overview: CalendarSettings,
     pub studio: CalendarSettings,
-    /// Whether the Overview's panel of unpaid bookings is open, not collapsed to its strip.
-    pub unpaid_open: bool,
+    /// Whether the Overview's to-do panel is open, not collapsed to its strip.
+    pub todo_open: bool,
 }
 
 impl Default for Settings {
-    /// System language and theme; the Overview in the Day view with the unpaid panel open, the studio pages in the Week
+    /// System language and theme; the Overview in the Day view with the to-do panel open, the studio pages in the Week
     /// view.
     fn default() -> Self {
         Self {
@@ -91,7 +91,7 @@ impl Default for Settings {
             theme: ThemeChoice::default(),
             overview: CalendarSettings::in_mode(CalendarMode::Day),
             studio: CalendarSettings::in_mode(CalendarMode::Week),
-            unpaid_open: true,
+            todo_open: true,
         }
     }
 }
@@ -107,19 +107,19 @@ impl Settings {
             theme: read(THEME_KEY).map_or_else(Default::default, |code| ThemeChoice::from_code(&code)),
             overview: CalendarSettings::read(&read, OVERVIEW_PREFIX, default.overview),
             studio: CalendarSettings::read(&read, STUDIO_PREFIX, default.studio),
-            unpaid_open: read(UNPAID_OPEN_KEY)
+            todo_open: read(TODO_OPEN_KEY)
                 .and_then(|flag| flag_of(&flag))
-                .unwrap_or(default.unpaid_open),
+                .unwrap_or(default.todo_open),
         }
     }
 
-    /// Writes the choices, both calendars' mode and zoom and the unpaid panel's flag; eframe flushes them to the file.
+    /// Writes the choices, both calendars' mode and zoom and the to-do panel's flag; eframe flushes them to the file.
     pub fn save(self, storage: &mut dyn eframe::Storage) {
         storage.set_string(LANGUAGE_KEY, self.language.code().to_owned());
         storage.set_string(THEME_KEY, self.theme.code().to_owned());
         self.overview.write(storage, OVERVIEW_PREFIX);
         self.studio.write(storage, STUDIO_PREFIX);
-        storage.set_string(UNPAID_OPEN_KEY, self.unpaid_open.to_string());
+        storage.set_string(TODO_OPEN_KEY, self.todo_open.to_string());
     }
 }
 
@@ -209,7 +209,7 @@ mod tests {
         assert_eq!(settings.theme, ThemeChoice::System);
         assert_eq!(settings.overview.mode, CalendarMode::Day);
         assert_eq!(settings.studio.mode, CalendarMode::Week);
-        assert!(settings.unpaid_open, "the unpaid panel starts closed");
+        assert!(settings.todo_open, "the to-do panel starts open");
         for set in [settings.overview, settings.studio] {
             assert_eq!(set.span.hours(), 14.0);
             assert_eq!(set.weeks.weeks(), 6);
@@ -361,9 +361,9 @@ mod tests {
     #[rstest]
     #[case::collapsed(false, "false")]
     #[case::open(true, "true")]
-    fn the_unpaid_panel_flag_is_saved_and_loads_again(#[case] open: bool, #[case] stored: &str) {
+    fn the_todo_panel_flag_is_saved_and_loads_again(#[case] open: bool, #[case] stored: &str) {
         let settings = Settings {
-            unpaid_open: open,
+            todo_open: open,
             ..Settings::default()
         };
         let mut storage = MemoryStorage::default();
@@ -385,13 +385,13 @@ mod tests {
     #[case::garbage(Some("yes"))]
     #[case::wrong_case(Some("False"))]
     #[case::empty(Some(""))]
-    fn a_missing_or_bad_unpaid_panel_flag_gives_open(#[case] stored: Option<&str>) {
+    fn a_missing_or_bad_todo_panel_flag_gives_open(#[case] stored: Option<&str>) {
         let mut storage = stored_calendar("overview", "month", "8", "3");
         if let Some(value) = stored {
             storage.set_string("overview_unpaid_open", value.to_owned());
         }
 
-        assert!(Settings::load(Some(&storage)).unpaid_open);
+        assert!(Settings::load(Some(&storage)).todo_open);
     }
 
     /// The commands the context queued for the window during one pass.

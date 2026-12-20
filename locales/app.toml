@@ -36,18 +36,17 @@ back = { de = "Zurück zu %{page}", en = "Back to %{page}" }
 # Accessible name of the button "‹ Übersicht" above the title of a booking's page opened from the Overview.
 back_overview = { de = "Zurück zur Übersicht", en = "Back to Overview" }
 
-# The panel of unpaid bookings at the right of the Overview (ADR 0017).
-[unpaid]
-# The panel's title, beside the button that collapses it.
-title = { de = "Offene Zahlungen", en = "Unpaid bookings" }
-# Under the title when no booking is unpaid.
-empty = { de = "Alle Buchungen sind bezahlt", en = "All bookings are paid" }
+# The to-do panel at the right of the Overview (ADR 0025, ADR 0017).
+[todo]
+# The panel's title, beside the button that collapses it, and turned in its strip.
+title = { de = "Zu erledigen", en = "To do" }
 # Accessible names of the caret buttons that collapse the panel to its strip and open it again.
-collapse = { de = "Offene Zahlungen zuklappen", en = "Collapse unpaid bookings" }
-expand = { de = "Offene Zahlungen aufklappen", en = "Expand unpaid bookings" }
-# The count of unpaid bookings in two accessible names: after the expand button's name, as the strip shows a bare number
-# ("Offene Zahlungen aufklappen, 3 offen"), and after the sidebar's Overview row ("Übersicht, 3 offen").
-count = { de = "%{count} offen", en = "%{count} unpaid" }
+collapse = { de = "Zu erledigen zuklappen", en = "Collapse to do" }
+expand = { de = "Zu erledigen aufklappen", en = "Expand to do" }
+# The total of the strip in the expand button's name, as the strip shows a bare number ("Zu erledigen aufklappen, 3 offen").
+count = { de = "%{count} offen", en = "%{count} open" }
+# Under the title when no booking is unpaid.
+unpaid_empty = { de = "Alle Buchungen sind bezahlt", en = "All bookings are paid" }
 # The end of a card's accessible name when its day is over: "Bestätigt, Di., 1.6.2027, Anna Weber, Überfällig".
 overdue = { de = "Überfällig", en = "Overdue" }
 

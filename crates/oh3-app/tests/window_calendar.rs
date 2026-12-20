@@ -14,11 +14,11 @@ use oh3_core::{EntryDetails, NewEntry, Quarter, StudioColor, StudioName, TimeRan
 use oh3_storage::Database;
 
 /// An x in the single studio column of the combined Day view at 1200 × 800, right of the block's text: the content area
-/// ends at 1200 − 280 (the panel of unpaid bookings, open on the first start) − 24 (the page's margin) = 896.
+/// ends at 1200 − 280 (the to-do panel, open on the first start) − 24 (the page's margin) = 896.
 const COLUMN_X: u16 = 800;
 
 /// Pixels of a two-hour block at the default zoom: 14 hours fill a body about 390 pt tall (window 800 less the page's
-/// margins, title, toolbar and header row; beside the open panel of unpaid bookings the toolbar takes three rows,
+/// margins, title, toolbar and header row; beside the open to-do panel the toolbar takes three rows,
 /// `docs/features/calendar.md`), so about 56 (measured 56 in both themes); the bounds leave room for the now line and
 /// rounding.
 const BLOCK_PIXELS: std::ops::RangeInclusive<usize> = 40..=80;

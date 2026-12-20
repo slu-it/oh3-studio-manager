@@ -1,9 +1,9 @@
-//! The unpaid panel: the cards' accessible names, and the panel on the Overview of the whole app, on Wednesday 16
+//! The to-do panel: the cards' accessible names, and the panel on the Overview of the whole app, on Wednesday 16
 //! December 2026, 12:00 in Berlin.
 
 use super::*;
 use crate::app::OH3App;
-use crate::style::UNPAID_STRIP_WIDTH;
+use crate::style::TODO_STRIP_WIDTH;
 use crate::test_support::click_sidebar;
 use eframe::{App as _, Storage as _};
 use egui::accesskit::Role;
@@ -12,7 +12,7 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable};
 use egui_phosphor::regular::CARET_LEFT;
 use jiff::civil::date;
-use oh3_core::BookingStatus::{Confirmed, Requested};
+use oh3_core::BookingStatus::{Confirmed, Editing, Requested};
 use oh3_core::{Language, Page};
 use oh3_ui::settings::Settings;
 use oh3_ui::store::{FakeWorker, Store, StoreCommand, StoreEvent};
@@ -104,7 +104,7 @@ fn cards(harness: &Harness<'static, OH3App>) -> Vec<(String, Rect)> {
         .query_all_by_role(Role::Button)
         .filter(|node| node.rect().center().x > SIZE.x - SIDEBAR_WIDTH)
         .map(|node| (node.accesskit_node().label().unwrap_or_default(), node.rect()))
-        .filter(|(name, _)| !name.starts_with("Offene Zahlungen"))
+        .filter(|(name, _)| !name.starts_with("Zu erledigen"))
         .collect();
     cards.sort_by(|a, b| a.1.top().total_cmp(&b.1.top()));
     cards
@@ -119,12 +119,12 @@ fn card_names(harness: &Harness<'static, OH3App>) -> Vec<String> {
 fn the_overview_shows_the_title_and_the_unpaid_bookings_earliest_first_and_the_bookings_page_does_not() {
     let (mut harness, _worker) = app(three_unpaid());
 
-    assert!(has(&harness, "Offene Zahlungen"), "no title");
+    assert!(has(&harness, "Zu erledigen"), "no title");
     assert_eq!(card_names(&harness), [OVERDUE, EARLIER, LATER]);
 
     click_sidebar(&mut harness, "Buchungen");
 
-    assert!(!has(&harness, "Offene Zahlungen"), "the title is on the Bookings page");
+    assert!(!has(&harness, "Zu erledigen"), "the title is on the Bookings page");
     for card in [OVERDUE, EARLIER, LATER] {
         assert!(!has(&harness, card), "{card} is on the Bookings page");
     }
@@ -181,10 +181,10 @@ fn shaded(harness: &Harness<'static, OH3App>) -> Vec<Rect> {
 
 #[rstest]
 #[case::open(true, SIDEBAR_WIDTH)]
-#[case::collapsed(false, UNPAID_STRIP_WIDTH)]
+#[case::collapsed(false, TODO_STRIP_WIDTH)]
 fn the_panel_takes_its_width_at_the_right_of_the_window_over_its_full_height(#[case] open: bool, #[case] width: f32) {
     let settings = Settings {
-        unpaid_open: open,
+        todo_open: open,
         ..Settings::default()
     };
     let (harness, _worker) = app_with(settings, three_unpaid());
@@ -325,7 +325,7 @@ fn the_panel_asks_for_a_frame_at_the_next_full_minute() {
         .with_context_setup(oh3_ui::style::apply)
         .build_ui(move |ui| {
             let now = "2026-12-16T11:00:15Z".parse().unwrap();
-            show(ui, &[], &directory, now, &mut open);
+            show(ui, &[], 0, &directory, now, &mut open);
         });
     harness.run();
 

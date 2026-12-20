@@ -7,7 +7,7 @@ use oh3_storage::Upcoming;
 use self::backup_status::BackupStatus;
 use self::backup_wiring::BackupParts;
 use self::startup_error::StartupError;
-use self::unpaid_list::UnpaidList;
+use self::todo_lists::TodoLists;
 use crate::pages;
 use crate::pages::PageContext;
 use crate::pages::backup::BackupTabState;
@@ -39,8 +39,8 @@ pub(crate) struct OH3App {
     planning: Option<Planning>,
     /// All customers and bookings, as the storage worker last reported them, found by id.
     directory: Directory,
-    /// The ids of the unpaid bookings in `directory`, for the Overview's panel.
-    unpaid: UnpaidList,
+    /// The ids of the bookings in `directory` that the Overview's to-do panel lists.
+    todo: TodoLists,
     /// The entries in the time ranges of the current watch, as the storage worker last reported them; empty until it has
     /// answered. Whose entry it is, its link says, never the list that holds it: an edit that changes the link stays in
     /// the lists the entry was in until the worker answers.
@@ -152,7 +152,7 @@ impl OH3App {
             entry_types: Vec::new(),
             planning: None,
             directory: Directory::default(),
-            unpaid: UnpaidList::default(),
+            todo: TodoLists::default(),
             entries: Vec::new(),
             entries_known: false,
             booking_entries: Vec::new(),
@@ -243,7 +243,7 @@ impl OH3App {
     pub(crate) fn show(&mut self, ui: &mut egui::Ui) {
         self.apply_store_events();
         self.apply_backup_events();
-        self.unpaid.update(&self.directory);
+        self.todo.update(&self.directory);
         let now = (self.clock)();
         match &self.state {
             State::Ready(_) => {
@@ -421,7 +421,7 @@ mod page_requests;
 mod restore_wiring;
 mod startup_error;
 mod store_events;
-pub(crate) mod unpaid_list;
+pub(crate) mod todo_lists;
 
 #[cfg(test)]
 mod backup_exit_tests;

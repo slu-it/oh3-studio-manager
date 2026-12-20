@@ -4,12 +4,14 @@ use super::*;
 use crate::app::OH3App;
 use crate::style::SUB_ROW_HEIGHT;
 use crate::test_support::{click_sidebar, harness_with, sidebar_button, sidebar_buttons};
-use egui::accesskit::Toggled;
+use egui::Shape;
+use egui::accesskit::{Role, Toggled};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable};
+use jiff::civil::date;
 use oh3_ui::store::{FakeWorker, StoreEvent};
-use oh3_ui::style::ROW_HEIGHT;
-use oh3_ui::test_support::{booking_id, customer_id, heading, id, studio};
+use oh3_ui::style::{ROW_HEIGHT, SIDEBAR_WIDTH};
+use oh3_ui::test_support::{booking, booking_id, customer_id, heading, id, shapes, studio};
 use rstest::rstest;
 
 #[rstest]
@@ -400,4 +402,34 @@ fn the_entries_are_english_with_locale_en() {
 
     click_sidebar(&mut harness, "Studios");
     assert!(has_button(&harness, "Collapse Studios"));
+}
+
+#[rstest]
+#[case::german("de", "Übersicht")]
+#[case::english("en", "Overview")]
+fn the_overview_row_is_named_by_its_label_and_paints_nothing_else_while_bookings_are_unpaid(
+    #[case] locale: &str,
+    #[case] name: &str,
+) {
+    let (mut harness, worker) = harness_with(locale, vec![]);
+    let unpaid: Vec<_> = (1..=3).map(|n| booking(n, 1, date(2026, 12, 20))).collect();
+    worker.emit(StoreEvent::Bookings(unpaid));
+    harness.run();
+
+    let rows: Vec<_> = harness
+        .query_all_by_role(Role::Button)
+        .filter(|node| node.rect().center().x < SIDEBAR_WIDTH)
+        .filter(|node| node.accesskit_node().label().is_some_and(|l| l.starts_with(name)))
+        .collect();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].accesskit_node().label().as_deref(), Some(name));
+    let row = rows[0].rect();
+    let texts: Vec<String> = shapes(&harness)
+        .into_iter()
+        .filter_map(|shape| match shape {
+            Shape::Text(text) if row.contains(text.pos) => Some(text.galley.text().to_owned()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(texts, [name]);
 }

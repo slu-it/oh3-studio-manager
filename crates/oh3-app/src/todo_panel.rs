@@ -1,9 +1,12 @@
-//! The panel of unpaid bookings at the right of the Overview: one card per booking, earliest first, that opens it; it
-//! collapses to a strip with the count (ADR 0017, `docs/features/todo-panel.md`).
+//! The to-do panel at the right of the Overview: one card per unpaid booking, earliest first, that opens it; it
+//! collapses to a strip with the total of the lists and the headline turned to read upwards (ADR 0025, ADR 0017,
+//! `docs/features/todo-panel.md`).
 
+use std::f32::consts::FRAC_PI_2;
 use std::sync::Arc;
 
 use egui::accesskit::Role;
+use egui::epaint::TextShape;
 use egui::{
     Align2, FontId, Frame, Galley, Id, Key, Label, Response, RichText, Sense, StrokeKind, TextStyle, TextWrapMode, Ui,
     WidgetInfo, WidgetText, pos2, vec2,
@@ -14,7 +17,7 @@ use jiff::civil::Date;
 use oh3_core::{BookingId, BookingSummary};
 use rust_i18n::t;
 
-use crate::style::{CARD_PADDING, UNPAID_CARD_GAP, UNPAID_MARGIN, UNPAID_STRIP_WIDTH};
+use crate::style::{CARD_PADDING, TODO_CARD_GAP, TODO_MARGIN, TODO_STRIP_WIDTH};
 use oh3_calendar::until_next_minute;
 use oh3_ui::directory::Directory;
 use oh3_ui::format;
@@ -29,6 +32,9 @@ const LINE_GAP: f32 = 2.0;
 /// Gap between the status icon and the date in a card's first line.
 const ICON_GAP: f32 = 6.0;
 
+/// Gap between the total (or the button, when no total shows) and the top end of the turned headline in the strip.
+const TITLE_GAP: f32 = 8.0;
+
 /// The id of the button that collapses the panel and opens it again: one for both, so that the keyboard focus stays on
 /// it.
 fn toggle_id() -> Id {
@@ -36,10 +42,12 @@ fn toggle_id() -> Id {
 }
 
 /// Draws the panel at the right of `ui`, open or as the strip as `open` says, with a card for each booking of `ids` that
-/// `directory` has, overdue by the day of `now`; the toggle flips `open`. Returns the booking whose card was clicked.
+/// `directory` has, overdue by the day of `now`; the toggle flips `open`. As the strip it shows `total` under the button
+/// and puts it in the button's name. Returns the booking whose card was clicked.
 pub(crate) fn show(
     ui: &mut Ui,
     ids: &[BookingId],
+    total: usize,
     directory: &Directory,
     now: Timestamp,
     open: &mut bool,
@@ -47,9 +55,9 @@ pub(crate) fn show(
     // Overdue follows the clock: a frame a minute at the latest, so that a card turns overdue at midnight.
     ui.ctx().request_repaint_after(until_next_minute(now));
     let today = oh3_core::local(now).0;
-    let width = if *open { SIDEBAR_WIDTH } else { UNPAID_STRIP_WIDTH };
+    let width = if *open { SIDEBAR_WIDTH } else { TODO_STRIP_WIDTH };
     let frame = Frame::side_top_panel(ui.style())
-        .inner_margin(UNPAID_MARGIN)
+        .inner_margin(TODO_MARGIN)
         .fill(sidebar_fill(ui.visuals()));
     egui::Panel::right("unpaid")
         .resizable(false)
@@ -59,7 +67,7 @@ pub(crate) fn show(
             if *open {
                 list(ui, ids, directory, today, open)
             } else {
-                strip(ui, ids.len(), open);
+                strip(ui, total, open);
                 None
             }
         })
@@ -69,20 +77,20 @@ pub(crate) fn show(
 /// The open panel: the title row, then the cards or the text that none is unpaid. Returns the booking clicked.
 fn list(ui: &mut Ui, ids: &[BookingId], directory: &Directory, today: Date, open: &mut bool) -> Option<BookingId> {
     ui.horizontal(|ui| {
-        if toggle(ui, CARET_RIGHT, &t!("unpaid.collapse")) {
+        if toggle(ui, CARET_RIGHT, &t!("todo.collapse")) {
             *open = false;
         }
-        ui.add(Label::new(RichText::new(t!("unpaid.title")).strong()).truncate());
+        ui.add(Label::new(RichText::new(t!("todo.title")).strong()).truncate());
     });
     if ids.is_empty() {
-        ui.add(Label::new(RichText::new(t!("unpaid.empty")).weak()).wrap());
+        ui.add(Label::new(RichText::new(t!("todo.unpaid_empty")).weak()).wrap());
         return None;
     }
     egui::ScrollArea::vertical()
         .id_salt("unpaid_cards")
         .auto_shrink(false)
         .show(ui, |ui| {
-            ui.spacing_mut().item_spacing.y = UNPAID_CARD_GAP;
+            ui.spacing_mut().item_spacing.y = TODO_CARD_GAP;
             let row = row_height(ui);
             let mut opened = None;
             for id in ids {
@@ -97,18 +105,19 @@ fn list(ui: &mut Ui, ids: &[BookingId], directory: &Directory, today: Date, open
         .inner
 }
 
-/// The collapsed panel: the button that opens it and under it the count of unpaid bookings, none at 0. The count is
-/// painted, not a label: a screen reader hears it in the button's name, "Offene Zahlungen aufklappen, 3 offen".
-fn strip(ui: &mut Ui, count: usize, open: &mut bool) {
-    let mut name = t!("unpaid.expand").into_owned();
-    if count > 0 {
-        name = format!("{name}, {}", t!("unpaid.count", count = count));
+/// The collapsed panel: the button that opens it, under it the total of both lists, none at 0, and under that the
+/// headline turned to read upwards. Both are painted, not labels: a screen reader hears the total in the button's name,
+/// "Zu erledigen aufklappen, 3 offen".
+fn strip(ui: &mut Ui, total: usize, open: &mut bool) {
+    let mut name = t!("todo.expand").into_owned();
+    if total > 0 {
+        name = format!("{name}, {}", t!("todo.count", count = total));
     }
     if toggle(ui, CARET_LEFT, &name) {
         *open = true;
     }
-    if count > 0 {
-        let galley = WidgetText::from(RichText::new(count.to_string()).small()).into_galley(
+    if total > 0 {
+        let galley = WidgetText::from(RichText::new(total.to_string()).small()).into_galley(
             ui,
             Some(TextWrapMode::Extend),
             f32::INFINITY,
@@ -118,6 +127,25 @@ fn strip(ui: &mut Ui, count: usize, open: &mut bool) {
         let pos = pos2(rect.center().x - galley.size().x / 2.0, rect.top());
         ui.painter().galley(pos, galley, ui.visuals().text_color());
     }
+    // The cursor stands one item spacing under the last thing allocated, the total or the button.
+    let bottom = ui.cursor().top() - ui.spacing().item_spacing.y;
+    let title = turned_title(ui, bottom + TITLE_GAP);
+    ui.painter().add(title);
+}
+
+/// The headline in body text and the text colour turned by a quarter to read from bottom to top: its top end at `top`,
+/// centred across `ui`'s width. epaint turns a text shape about its `pos`, the galley's top-left: the galley's box
+/// (w wide, h tall) turned by -π/2 covers x from `pos.x` to `pos.x + h` and y from `pos.y - w` to `pos.y`.
+fn turned_title(ui: &Ui, top: f32) -> TextShape {
+    let galley = WidgetText::from(t!("todo.title").into_owned()).into_galley(
+        ui,
+        Some(TextWrapMode::Extend),
+        f32::INFINITY,
+        TextStyle::Body,
+    );
+    let size = galley.size();
+    let pos = pos2(ui.max_rect().center().x - size.y / 2.0, top + size.x);
+    TextShape::new(pos, galley, ui.visuals().text_color()).with_angle(-FRAC_PI_2)
 }
 
 /// The 44 × 44 button with `icon`, named `name` for screen readers; returns whether it was clicked, by the pointer or
@@ -237,7 +265,7 @@ pub(crate) fn card_name(summary: &BookingSummary, directory: &Directory, today: 
         parts.push(title.to_owned());
     }
     if oh3_core::is_overdue(booking.day, today) {
-        parts.push(t!("unpaid.overdue").into_owned());
+        parts.push(t!("todo.overdue").into_owned());
     }
     parts.join(", ")
 }

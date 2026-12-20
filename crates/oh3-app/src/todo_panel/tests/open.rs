@@ -47,7 +47,7 @@ fn the_booking_a_card_opened_leads_back_to_the_overview_by_its_button() {
     harness.run();
 
     assert_eq!(harness.state().navigation().page(), Page::Overview);
-    assert!(has(&harness, "Offene Zahlungen"), "the panel is back");
+    assert!(has(&harness, "Zu erledigen"), "the panel is back");
 }
 
 #[test]
