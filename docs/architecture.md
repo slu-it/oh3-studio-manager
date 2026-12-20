@@ -4,14 +4,15 @@
 
 | Crate | Kind | Responsibility | May depend on |
 |---|---|---|---|
-| `oh3-core` | lib | Toolkit-free model and logic: commands in, state out (studios, entry types, entries, customers, bookings, what is upcoming for a customer, the unpaid and editing lists, staffing conflicts, people working and the planning role of entry types (ADR 0018, 0023), text search and sort keys, calendar time and view, language, settings choices, navigation). No egui, no SQLite; no file, network or database I/O; only the ids' `new()` (`StudioId`, `EntryId`, `EntryTypeId`, `CustomerId`, `BookingId`) read the clock and OS randomness (ADR 0011); "now" and "today" are parameters (ADR 0013). | – |
+| `oh3-core` | lib | Toolkit-free model and logic: commands in, state out (studios, entry types, entries, customers, bookings, what is upcoming for a customer, the unpaid and editing lists, staffing conflicts, people working and the planning role of entry types (ADR 0018, 0023), the public availability rule (ADR 0026), text search and sort keys, calendar time and view, language, settings choices, navigation). No egui, no SQLite; no file, network or database I/O; only the ids' `new()` (`StudioId`, `EntryId`, `EntryTypeId`, `CustomerId`, `BookingId`) read the clock and OS randomness (ADR 0011); "now" and "today" are parameters (ADR 0013). | – |
 | `oh3-storage` | lib | Data directory resolution, SQLite connection, schema migrations, the tables (studios, entry types, entries, customers, bookings, planning). Example `seed`: plants scenarios for real-app checks through the public API (`run-app.sh --seed`, docs/testing.md). | `oh3-core` (model types: used since the studios table) |
+| `oh3-website` | lib | The public availability calendars (ADR 0026): per studio the JSON of the busy days and the HTML page (the template with the calendar's JavaScript and CSS inlined, sources in `assets/`), and writing them into a folder (only changed files, by temp file and rename; stale files removed). No thread, no clock, no network; the thread that calls it lives in `oh3-ui`. The page's pure functions are tested with node (`js-tests/`, run by one Rust test). | `oh3-core` |
 | `oh3-ui` | lib | The UI kit the views share (ADR 0022): style and theme, studio and staffing colours, entry type patterns, booking status and text, contact lines, names, the settings (eframe storage), the storage worker and its channels (`store`), the backup thread `oh3-backup` with its timer and the restore (`backup`, ADR 0024), `Directory` (customers and bookings by id), date and time formatting (`format`), customer rows, the widgets. Feature `test-support`: the test hooks and `test_support` (fixtures, painted-shape queries, interactions) for the crates above. | `oh3-core`, `oh3-storage` |
 | `oh3-calendar` | lib | The calendar (ADR 0022): toolbar, day, week and month views, entry blocks, dragging and resizing, the filter, staffing marks; reports what the user asked for (`CalendarAction`). Feature `test-support`: the test hooks of `State` and `test_support` (`Fixture`, entries, drag and touch helpers) for the whole-app tests of `oh3-app`. | `oh3-core`, `oh3-ui` |
 | `oh3-sheets` | lib | The sheets (ADR 0022): the modals that add or edit a studio, an entry type, an entry, a booking or a customer, and the confirmation of a delete; `Dialogs` (which are open, the saves they wait for) and `Known` (what the app last confirmed). Feature `test-support`: the test hooks of `Dialogs` (`open_waiting_customer`, `customer_sheet_failure`) for the whole-app tests of `oh3-app`. | `oh3-core`, `oh3-storage`, `oh3-ui`, `oh3-calendar` |
 | `oh3-app` | bin `oh3-studio-manager` | egui views (thin adapters): app, pages, sidebar, to-do panel; wiring of core, storage and the kit, startup; the locale file's completeness test. | `oh3-core`, `oh3-storage`, `oh3-ui`, `oh3-calendar`, `oh3-sheets` |
 
-Direction: `oh3-app` → `oh3-sheets` → `oh3-calendar` → `oh3-ui` → (`oh3-core`, `oh3-storage`) (ADR 0022).
+Direction: `oh3-app` → `oh3-sheets` → `oh3-calendar` → `oh3-ui` → (`oh3-website` → `oh3-core`, `oh3-storage`) (ADR 0022, 0026).
 Model and storage crates never depend on a UI crate or on egui; a UI crate never depends on one above it, also not in
 its tests. When storage needs model types, `oh3-storage` may depend on `oh3-core`, never the reverse. Unrelated feature
 crates do not depend on each other; the app crate wires them. A piece two crates need goes into a small shared crate.
@@ -24,19 +25,21 @@ Public surface: `pub` only for what another crate uses, with every module on its
 Strings: one `locales/app.toml` at the workspace root; every crate that uses `t!` has `i18n!` at its root and a
 `build.rs` that watches `../../locales` (ADR 0005, ADR 0022).
 
+Node (not a crate dependency) runs the page's JavaScript tests: `crates/oh3-website/tests/js.rs` starts `node --test` over `js-tests/*.test.mjs`; node must be on the machine and on CI (ADR 0026).
+
 ## Dependencies
 
 Every external dependency has a row here (versions live in the workspace `Cargo.toml`).
 
 | Dependency | Used by | Why |
 |---|---|---|
-| `rstest` | all (dev) | Parameterized tests instead of copied tests. |
+| `rstest` | all (dev), `oh3-website` (dev) | Parameterized tests instead of copied tests. |
 | `rusqlite` (bundled, uuid) | `oh3-storage`, `oh3-ui` (dev), `oh3-app` (dev) | SQLite access; bundled SQLite gives every platform the same version (ADR 0003). The `uuid` feature stores a `Uuid` as a 16-byte BLOB (ADR 0011). In `oh3-ui` and app tests: a second connection that breaks the file in ways the app never would. |
-| `jiff` (std, tzdb-bundle-always; no default features) | `oh3-core`, `oh3-storage`, `oh3-ui`, `oh3-calendar`, `oh3-sheets`, `oh3-app` | Dates and instants for the calendar; Europe/Berlin from the tzdb compiled into the binary, so every OS uses the same rules and never reads its own zoneinfo (ADR 0013). `oh3-core` exposes `jiff::Timestamp` and `jiff::civil::Date` in its API, and the zone (`berlin()`) for the backup thread's clock; the app names them in the calendar and reads the clock (`Timestamp::now`) in one place, `OH3App::clock`. The backup thread reads its own clock (`oh3_ui::backup::berlin_now`, injected; ADR 0024), which `oh3-app` also uses for the pre-update backup. |
-| `uuid` (v7) | `oh3-core`, `oh3-ui` and `oh3-calendar` (optional: `test-support`; dev), `oh3-sheets` (dev), `oh3-app` (dev) | Entity ids: `StudioId` wraps a UUIDv7 the app makes (ADR 0011). In tests and `oh3_ui::test_support`: fixed ids from small numbers. |
+| `jiff` (std, tzdb-bundle-always; no default features) | `oh3-core`, `oh3-website`, `oh3-storage`, `oh3-ui`, `oh3-calendar`, `oh3-sheets`, `oh3-app` | Dates and instants for the calendar; Europe/Berlin from the tzdb compiled into the binary, so every OS uses the same rules and never reads its own zoneinfo (ADR 0013). `oh3-core` exposes `jiff::Timestamp` and `jiff::civil::Date` in its API, and the zone (`berlin()`) for the backup thread's clock; the app names them in the calendar and reads the clock (`Timestamp::now`) in one place, `OH3App::clock`. The backup thread reads its own clock (`oh3_ui::backup::berlin_now`, injected; ADR 0024), which `oh3-app` also uses for the pre-update backup. |
+| `uuid` (v7) | `oh3-core`, `oh3-website` (the file names `studio-<uuid>`), `oh3-ui` and `oh3-calendar` (optional: `test-support`; dev), `oh3-sheets` (dev), `oh3-app` (dev) | Entity ids: `StudioId` wraps a UUIDv7 the app makes (ADR 0011). In tests and `oh3_ui::test_support`: fixed ids from small numbers. |
 | `dirs` | `oh3-storage` | The OS per-user data directory (`~/Library/Application Support`, `$XDG_DATA_HOME`). |
-| `thiserror` | `oh3-storage` | Typed errors in library crates. |
-| `tempfile` | `oh3-storage`, `oh3-ui` (dev), `oh3-app` (dev) | Temp dirs in tests; never the user's real data dir. |
+| `thiserror` | `oh3-storage`, `oh3-website` | Typed errors in library crates. |
+| `tempfile` | `oh3-website` (dev), `oh3-storage`, `oh3-ui` (dev), `oh3-app` (dev) | Temp dirs in tests; never the user's real data dir. |
 | `eframe`, `egui` | `oh3-ui`, `oh3-app`; `oh3-calendar` and `oh3-sheets` (`egui` only) | GUI toolkit and native window/renderer (wgpu) (ADR 0004). eframe's `persistence` feature (brings `serde`, `ron`; turned on by `oh3-app`) stores the settings and the window geometry (ADR 0010); `oh3-ui` needs only the `eframe::Storage` trait, which has no feature gate. |
 | `egui-phosphor` (Regular) | `oh3-ui`, `oh3-calendar`, `oh3-sheets`, `oh3-app` | Icon font (Phosphor) installed at startup: icon-only buttons with an SF-Symbols-like look (ADR 0009). |
 | `rfd` (0.18, `default-features = false`, `xdg-portal`) | `oh3-app` | The folder picker of the Backup tab and the file dialog of the restore, on a thread of its own (ADR 0024): `NSOpenPanel` on macOS, the XDG portal or `zenity` on Linux; with neither, `None`. |

@@ -6,6 +6,7 @@
 |---|---|---|---|
 | Unit | `#[cfg(test)] mod tests` next to the code | `verify.sh` | nothing |
 | Headless UI | `crates/oh3-ui`, `crates/oh3-calendar`, `crates/oh3-sheets` and `crates/oh3-app` unit tests with `egui_kittest` (shared helpers: `oh3_ui::test_support`, `oh3_calendar::test_support`, and `oh3-app`'s `test_support` for the whole app) | `verify.sh` | nothing (AccessKit tree, no rendering) |
+| JavaScript | `crates/oh3-website/js-tests/*.test.mjs` (the page's pure functions and its DOM part on a fake document, loading `assets/calendar.js` with `node:vm`) | `verify.sh`: one Rust test (`crates/oh3-website/tests/js.rs`) runs `node --test` with a deadline | node (24 in the sandbox; on the CI runners) |
 | Window | `crates/oh3-app/tests/window_*.rs`, `#[ignore]`d | `verify.sh --ui`, `full-build.sh` | Xvfb display (`setup-display.sh`) |
 
 ## Running a subset
