@@ -507,3 +507,23 @@ fn the_calendars_mode_changed_in_this_session_is_still_saved_after_a_restore() {
         oh3_core::CalendarMode::Month
     );
 }
+
+#[test]
+fn a_picked_file_waits_for_the_sheet_that_is_open_and_asks_when_it_is_closed() {
+    let (mut harness, _worker, _thread) = app();
+    harness.state_mut().dialogs.open_new_customer();
+    harness.run();
+    harness.state_mut().backup_tab =
+        crate::pages::backup::BackupTabState::inert().with_restore_pick(PathBuf::from(FILE));
+
+    harness.run_steps(3);
+    assert!(
+        harness.query_by_label("Daten wiederherstellen?").is_none(),
+        "above the sheet"
+    );
+
+    egui_kittest::kittest::Queryable::get_by_role_and_label(&harness, Role::Button, "Abbrechen").click();
+    harness.run_steps(3);
+
+    harness.get_by_label("Daten wiederherstellen?");
+}

@@ -14,7 +14,10 @@ impl OH3App {
     /// Asks to confirm the file the tab returned, and starts the restore the user confirmed. Called once a frame after the
     /// dialogs were drawn, which is where the confirmation is answered.
     pub(super) fn apply_restore_requests(&mut self, ctx: &egui::Context) {
-        if let Some(file) = self.backup_tab.take_restore_pick() {
+        // A sheet the sidebar opened meanwhile has the window: the pick waits until it is closed.
+        if !self.dialogs.is_open()
+            && let Some(file) = self.backup_tab.take_restore_pick()
+        {
             let label = crate::pages::backup::restore_label(&file);
             self.dialogs.open_restore(file, label);
             ctx.request_repaint();
