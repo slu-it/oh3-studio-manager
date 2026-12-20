@@ -96,6 +96,13 @@ comes with a later package; this is the background side.
   `Off`, `PasswordUnreadable` or `PasswordLoadEnded`. A failure reaches the banner (`FailureKind::WebsiteUpload`, "Die Website-Dateien
   konnten nicht hochgeladen werden.") when it is the first of a run of upload failures or from "Jetzt erzeugen", as for
   the files; the two runs of failures are counted apart.
+- **Saving, testing and trusting** (the tab returns `UploadRequest`s; `app/upload_actions.rs`; ADR 0027, "What the tab
+  asks of the app"). A save keeps the settings at once and stores a typed password on a thread of its own; the website
+  thread gets the new configuration after that answer (a failed save keeps the old password and says so). A save with the upload on and no password in
+  memory loads it again, as the start does. A save does not upload; the next run does. "Verbindung testen" runs on a thread of its own with the fields as they stand, the
+  typed or the stored password and the key trusted for that server; its result names the server tested and stays until the
+  next test, a save or `UploadRequest::ClearTest` (sent when the tab or the page is left). Trusting a key for the saved server saves it and lets the website thread upload again; for a
+  server not saved yet it waits as a pending trust for the save of that server.
 - **At exit** (`Website::finish`, called first in `Drop for OH3App`, while the storage worker still runs; the backups
   end after it). The app sends `WebsiteCommand::Exit { deadline }` with the end of a 15 s budget (`EXIT_BUDGET`), and
   the thread answers what is left (`ExitWork`):

@@ -235,6 +235,37 @@ Built in package P3 (2026-12-20).
   the commands queue up meanwhile; at exit, nothing waits for the thread longer than the budget, whatever a name lookup
   or a dead host takes.
 
+### What the tab asks of the app, as built
+
+The tab returns an `UploadRequest` (`pages/website/upload.rs`, passed up like `BackupChanges`) and reads an `UploadView`
+the app builds per frame: the saved settings, where the password is stored, the save state (`Idle`, `Saving`,
+`Saved(Where)`, `Failed`), the test state (`Idle`, `Running`, `Done(TestResult)`), the website thread's `LastUpload` and
+the pending trust. The app does the work (`app/upload_actions.rs`); no `Debug` of any of it shows a password.
+
+- **Save.** The settings go into the app's `UploadParts.settings` at once (`OH3App::save` writes them; eframe flushes
+  soon after, ADR 0010); a trusted key of another `host:port` is dropped by `UploadSettings`; a pending trust for
+  exactly this `host:port` is applied. A typed password is stored by `SavePassword` on a thread `oh3-secret-save`
+  (`SecretStore::save` may block). Only its answer puts the password in memory and records where it went, and then the
+  website thread gets `SetUpload` (`send_upload_config()`). A failed save is shown (`Failed`); the old password stays in
+  memory and in the store, and the website thread gets the saved settings with that old password. Without a typed
+  password `SetUpload` goes at once, with the password in memory; with the upload on and no password in memory (it
+  was off or incomplete at start, so none was loaded) the save also starts the password load, as the start does, and
+  its answer sends the configuration. A password saved meanwhile wins over a load still running (the load is dropped).
+  A thread that cannot start or ends without an answer is `NotDone`. A save never uploads by itself: the first upload comes
+  with the next run. One save at a time; a second `Save` is ignored. A save clears a finished test's result and leaves a running test.
+- **Test.** `TestConnection` (`oh3_upload::test_connection`) runs on a thread `oh3-upload-test` with the request's
+  target, the typed password or else the one in memory, and the key trusted for that `host:port`: the saved settings'
+  or a pending trust. Without any password the result `NoPassword` is there at once, with no thread. One test at a
+  time. The result (`Reached(TestOutcome)`, `Failed(UploadError)`, which keeps the keys for the prompt, or `NoPassword`)
+  comes with a repaint and names the tested `host:port` (`TestedServer`, also while it runs), which a `Trust` for its key
+  uses, whatever the fields say by then. It stays until the next test, a save or `UploadRequest::ClearTest`, which the
+  tab sends when the tab or the page is left (a running test stays running).
+- **Trust.** For the saved `host:port` the app trusts the key in the settings (saved with them) and sends `SetUpload`,
+  which clears a stop of the website thread. For another server (a test of unsaved fields) the key is a **pending
+  trust**: the next save of that `host:port` applies it, and tests of that `host:port` use it; a save of a third server
+  leaves it. Trusting clears the test result.
+- A save or test thread still running at exit is not waited for: it is detached, and the process ends.
+
 ### Where the code lives
 
 - `oh3-upload` (a new crate, `oh3-ui` → `oh3-upload` → `oh3-website`): the types, the errors, a synchronous `Remote`
