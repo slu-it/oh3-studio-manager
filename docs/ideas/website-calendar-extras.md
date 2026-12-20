@@ -7,7 +7,8 @@ Ideas around the public availability calendars (ADR 0026) that step 1 left out. 
   a setting for the target and a status on the Website tab. Possibly an upload at exit, since step 1 makes nothing then.
 - **Per-studio opt-in:** a checkbox "Auf der Website zeigen" in the studio sheet (a migration with a column, default off
   or on), for a studio that is not rented out.
-- **Studio name or colour in the page:** a heading or an accent from the app, at the cost of user text in the files.
+- **Studio heading or colour in the page:** a heading or an accent from the app (the names on the busy blocks are
+  decided: ADR 0026, amendment).
 - **Dark mode:** a variant by `prefers-color-scheme`, if the website switches to dark.
 - **Configurable hours:** the 07:00–23:00 window as a setting, or per studio (opening hours).
 - **Refetch while open:** the page fetches its JSON again every few minutes or when it becomes visible again.

@@ -165,10 +165,15 @@ a round adds its items to the topics they belong to.
 
 ## Website calendars (ADR 0026)
 - [ ] "Im Finder zeigen" on the Website tab opens `~/Library/Application Support/de.oh3-studios.manager/website` in Finder,
-      with one `studio-….html` and `.json` per studio.
+      with one `studio-….html` and `.json` per studio, and `studios.html` and `studios.json`.
 - [ ] Serve that folder (`cd …/website && python3 -m http.server`) and open a studio's page in Safari on the Mac and on an
       iPhone in the same network (`http://<Mac's IP>:8000/studio-….html`): day and week view, the shading of the past,
-      the "Belegt" blocks at the right times, ‹ Heute › and Tag | Woche, German and English by the browser's language.
+      the "… belegt" blocks at the right times, ‹ Heute › and Tag | Woche, German and English by the browser's
+      language.
+- [ ] `studios.html` the same way: a block names its studio(s) ("Studio 1 und Studio 2 belegt", "Alle Studios belegt"),
+      a block too small for its text ends in "…" and shows the whole text as a tooltip on the Mac, one shorter than 30
+      minutes shows no text; the list of names reads right in Safari (`Intl.ListFormat`), also on the iPhone; blocks
+      that touch (two studios one after the other) still read as separate blocks.
 - [ ] The rule on real data: a day with shootings shows the break before and after them, and every studio busy where
       nobody is free; a requested booking shows nowhere. Is that what visitors should see?
 
