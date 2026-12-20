@@ -20,14 +20,25 @@ files' contents in `oh3-website`; this page is the app's side and what the user 
   the text colour on it, black or white by the APCA mark (`oh3_ui::studio_colors::{fill, contrast_mark}`), both as
   lowercase `#rrggbb`. Each item is `["09:30","12:30",0]`: from, until, the index of its studio; a day's items are
   sorted by start, then index. A studio's own file has its one studio and index 0 in every item. The HTML and the JSON
-  are written in the same run. (The page's reading of version 3 is the next step; until then it accepts only
-  version 2.)
-- **The blocks' text.** A busy block says "Studio 1 und Studio 2 belegt" / "Studio 1 and Studio 2 booked" (the names
-  joined by the browser's `Intl.ListFormat`), and "Alle Studios belegt" / "All studios booked" in a piece that names
-  every one of several studios. A block shorter than 30 minutes shows no text; a longer one too small for its text cuts
-  it with "…" (CSS); the whole text is the block's tooltip, and with the times its accessible name ("Studio 1 belegt
-  10:00–12:00"). The names are set as text, never as HTML. Browsers without
-  `Intl.ListFormat` (Safari before 14.1) get the list joined by hand.
+  are written in the same run. The page accepts only version 3: a file with another version, a studio that is not an
+  object with a name and two `#rrggbb` colours, a day that is not a list, or any other shape of the file is refused with
+  "Der Kalender konnte nicht geladen werden." A single item that is malformed (not a list, an unparsable time, an index
+  that names no studio) is skipped, not refused: the app writes the files, and the page shows the rest.
+- **The page** (`assets/layout.js`, `labels.js`, `calendar.js`): every day is split into one lane per studio, in the
+  file's order, in both views; the lane's background is a faint tint of its studio's colour, and the shading of the
+  past and of days without data lies above it. More than one studio is the combined calendar: its day view has a small
+  header per lane under the day's header (a dot in the colour and the name, cut with "…"), its week view thin lanes
+  with coloured blocks and no visible text. A studio's own calendar has one lane, no lane header and text in both
+  views. A legend at the bottom shows a swatch and the name of each studio. Colours and names reach the page only
+  through the DOM API (text nodes, `setAttribute`, `style.setProperty` of a validated `#rrggbb`), never as HTML.
+- **The blocks.** The page merges within a lane: a studio's items of one day that share an instant are one block
+  (one inside another and chains of overlaps too); items that only touch stay two blocks, with a hairline between them;
+  studios never merge. A block has its studio's colour and text colour and says "Studio 1 belegt" / "Studio 1 booked"
+  (cut with "…" by CSS; no text under 30 minutes, nor in the combined week view). Its tooltip and accessible name are
+  the text with the merged block's times ("Studio 1 belegt 09:30–12:30").
+- **The tap line.** A click or tap on a block shows its tooltip text in a line under the toolbar (a polite live region)
+  until the next block replaces it, a click elsewhere in the grid, or a navigation (‹ › Heute, Tag | Woche) clears it;
+  this is how a touch screen reads a block without a tooltip.
 - **When.** At start, 3 minutes after the last change, at a new Berlin date, after a restore and on "Jetzt erzeugen";
   not at exit (ADR 0026, "When it generates"). After a restore the files come 3 minutes after the restored lists
   arrive; a `Due` that went out during the swap is answered or given up after the 5-minute answer timeout. Only when

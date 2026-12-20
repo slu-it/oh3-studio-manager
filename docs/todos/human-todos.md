@@ -170,10 +170,17 @@ a round adds its items to the topics they belong to.
       iPhone in the same network (`http://<Mac's IP>:8000/studio-….html`): day and week view, the shading of the past,
       the "… belegt" blocks at the right times, ‹ Heute › and Tag | Woche, German and English by the browser's
       language.
-- [ ] `studios.html` the same way: a block names its studio(s) ("Studio 1 und Studio 2 belegt", "Alle Studios belegt"),
-      a block too small for its text ends in "…" and shows the whole text as a tooltip on the Mac, one shorter than 30
-      minutes shows no text; the list of names reads right in Safari (`Intl.ListFormat`), also on the iPhone; blocks
-      that touch (two studios one after the other) still read as separate blocks.
+- [ ] `studios.html` in Safari on the Mac and on an iPhone: each studio in a lane of its own in the day view with a
+      small header (dot, name, cut with "…" in a narrow lane), thin coloured lanes without text in the week view, the
+      studios' colours and the faint tint of the lanes (free time reads as that studio's, the grey of the past lies
+      over it), the text on the blocks legible in its colour.
+- [ ] The same at a frame 400 px wide (iPhone portrait, the day view) with three or four studios: lane headers and
+      block texts cut with "…", nothing overflows.
+- [ ] Tap line on an iPhone: a tap on a block shows "Studio 1 belegt 09:30–12:30" under the toolbar, a tap on another
+      block replaces it, a tap elsewhere or ‹ › Heute Tag Woche clears it; VoiceOver announces it.
+- [ ] The legend at the bottom: a swatch and the name per studio, in the studios' order; wraps in a narrow frame.
+- [ ] Blocks of one studio that touch (a rental 10–12 and one 12–14) read as two blocks with a hairline, overlapping
+      ones as one.
 - [ ] The rule on real data: a day with shootings shows the break before and after them, and every studio busy where
       nobody is free; a requested booking shows nowhere. Is that what visitors should see?
 
