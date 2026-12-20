@@ -68,7 +68,7 @@ fn pairs(merged: &[TimeRange]) -> Vec<(String, String)> {
 }
 
 #[test]
-fn utc_formats_in_utc_whatever_the_zone() {
+fn utc_formats_winter_and_summer_instants() {
     let winter = at(DAY, "09:30");
     let summer = at(date(2027, 7, 1), "09:30");
     assert_eq!(utc(winter), "20261221T083000Z");
@@ -271,7 +271,7 @@ fn lines_of(calendar: &StudioCalendar) -> Vec<String> {
 }
 
 #[test]
-fn the_combined_file_orders_same_start_by_studio_position_then_by_end() {
+fn the_combined_file_orders_same_start_by_studio_position() {
     let calendars = [
         studio(9, "Neun", vec![range(DAY, "10:00", "12:00")]),
         studio(1, "Eins", vec![range(DAY, "10:00", "11:00")]),

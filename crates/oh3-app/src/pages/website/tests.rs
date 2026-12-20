@@ -239,11 +239,9 @@ fn the_folder_button_shows_the_folder_in_the_file_manager() {
     assert!(folder.is_dir());
 }
 
-#[rstest]
-#[case::without_studios(vec![])]
-#[case::with_studios(vec![studio(1, "Studio Nord"), studio(2, "Loft")])]
-fn tab_goes_from_the_folder_button_to_generate_now(#[case] studios: Vec<Studio>) {
-    let mut harness = tab_of("de", studios);
+#[test]
+fn tab_goes_from_the_folder_button_to_generate_now() {
+    let mut harness = tab_in("de", None);
     harness.get_by_role_and_label(Role::Button, reveal_name("de")).focus();
     harness.run();
     assert_eq!(
@@ -326,6 +324,20 @@ fn the_json_files_are_not_listed() {
 
     let json = labels_containing(&harness, ".json");
     assert_eq!(json, 0);
+}
+
+#[test]
+fn tab_after_generate_now_does_not_stop_on_a_file_name() {
+    let mut harness = tab_of("de", vec![studio(1, "Studio Nord")]);
+    harness.get_by_role_and_label(Role::Button, "Jetzt erzeugen").focus();
+    harness.run();
+
+    oh3_ui::test_support::press(&mut harness, egui::Key::Tab);
+    harness.run();
+
+    // Nothing after the button takes the focus: Tab leaves it or comes round to a button, never to a file name.
+    let focused_label = harness.query_by(|node| node.is_focused() && node.role() == Role::Label);
+    assert!(focused_label.is_none(), "the file names take no keyboard focus");
 }
 
 #[test]

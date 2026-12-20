@@ -133,8 +133,8 @@ later is cut at the window's edge.
   which sends `StoreCommand::PublicCalendar` and hands the answer on. No connection of its own: a third connection
   would keep `-wal`/`-shm` beside the database and make a restore's swap refuse (ADR 0024).
 - The thread runs the rule, renders and writes. The app shows the last result on the Configuration page's tab
-  "Website" (folder, "Im Finder zeigen", last result, "Jetzt erzeugen"). A failure also goes to the banner
-  (`FailureKind::Website`): the first of a run of failures, and every failed "Jetzt erzeugen".
+  "Website" (folder, last result, "Jetzt erzeugen"; the whole tab: feature page "website calendar"). A failure also
+  goes to the banner (`FailureKind::Website`): the first of a run of failures, and every failed "Jetzt erzeugen".
 
 ### Crate
 

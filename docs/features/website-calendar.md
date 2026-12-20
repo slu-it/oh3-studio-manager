@@ -9,8 +9,8 @@ files' contents in `oh3-website`; this page is the app's side and what the user 
   `studio-<uuid>.json` (the studio's items) and `studio-<uuid>.ics` (the iCalendar file to subscribe to) for each
   studio, and always `studios.html`, `studios.json` and `studios.ics`, the calendar of all studios together (also with
   one studio, or none: then without items). Only changed files are written; those of removed studios go, `studios.*`
-  stay. A rename or a new colour of a studio rewrites its own JSON and `.ics` and `studios.json`, and `studios.ics`
-  when the studio has events.
+  stay. A rename or a new colour of a studio rewrites its own JSON and `.ics` and `studios.json`; a rename also
+  rewrites `studios.ics` when the studio has events (`studios.ics` carries no colour).
 - **Items** (`oh3_core::availability`, ADR 0026, amendment "entries, lanes and colours"): per studio one item per
   entry (a bound entry from its break before, none on a hand-over start, until its person is free; any other entry
   over its own time), and each "nobody free" span as one item in every studio. Not merged: items that overlap or touch
@@ -67,7 +67,7 @@ Beside the JSON, every studio has `studio-<uuid>.ics` and there is `studios.ics`
 "subscribable calendars"). Calendar apps subscribe to the URL once and keep fetching it.
 - **Content.** The same anonymised items as the JSON, as events "<studio> belegt" in UTC, transparent (they do not
   block the subscriber's own time). A studio's items that share an instant are merged into one event; items that only
-  touch stay two. Nothing is cut to the page's 10-22 window or to now. `studios.ics` is named "Alle Studios", has no
+  touch stay two. Nothing is split at midnight or cut to the page's 10-22 window or to now. `studios.ics` is named "Alle Studios", has no
   colour and holds every studio's events; a studio's file carries its colour for Apple. The files hold no clock and
   no random value, so a run on the same data rewrites nothing.
 - **Linking it on the website** (host and path are the website's own):
@@ -90,7 +90,6 @@ The list exists because the files are named by studio ID, so it says which is wh
 studio list's order (the name, below it `studio-<uuid>.html` and `studio-<uuid>.ics`, built with
 `oh3_website::file_stem`), then "Alle Studios" with `studios.html` and `studios.ics` (`oh3_website::COMBINED_STEM`);
 the `.json` names are not shown. The file names are weak, selectable text (mark and copy; they take no keyboard
-focus), long text wraps. The list comes last, so the status and "Jetzt erzeugen" never move with the number of
-studios.
+focus), long text wraps.
 
 The click is left in `WebsiteTabState`; the app takes it each frame and calls `Website::generate_now()`.
