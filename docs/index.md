@@ -44,6 +44,7 @@ Grep this file for your task's words; open only matching docs. Row format:
 | [0023 Planning role, nobody free](adr/0023-planning-role-and-nobody-free.md) | Entry type role Binds/NeedsFree/Marker (migration 3); a watched entry is warned where everybody working is bound | planning role, staffing role, marker, blockiert, needs free, niemand frei, nobody free, watched, migration 3, needs person | ADR 0018, ADR 0019, entry-types, staffing-conflicts, data-storage |
 | [0024 Backups](adr/0024-backups.md) | VACUUM INTO on an own thread, staged copy + rename to new names only, retention per kind, timer, restore in place | backup, datensicherung, vacuum into, retention, icloud, cloud, restore, wiederherstellen, rfd, interval, exit, pre-update | ADR 0003, ADR 0008, ADR 0010, safety, data-storage |
 | [0025 To-do panel](adr/0025-todo-panel.md) | Overview panel "Zu erledigen": unpaid and editing lists in fixed halves, strip total + turned title, no pill | todo, zu erledigen, editing, nachbearbeitung, unpaid, offene zahlungen, panel, halves, strip, pill, overview | ADR 0017, ADR 0016, todo-panel, navigation |
+| [0026 Website availability](adr/0026-website-availability.md) | Anonymised busy times per studio with break and nobody-free rules; static HTML+JSON in data/website; oh3-website thread | website, availability, public calendar, iframe, json, html, javascript, anonymised, oh3-website, upload, belegt | ADR 0018, ADR 0023, ADR 0024, ADR 0008, ADR 0022, safety |
 
 ## Features
 

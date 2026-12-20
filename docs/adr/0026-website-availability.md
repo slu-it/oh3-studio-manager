@@ -1,0 +1,144 @@
+# 0026. Public availability calendars: an anonymised rule, static files per studio, generated on a thread of its own
+
+- **Status:** Accepted
+- **Date:** 2026-12-20
+
+## Context
+
+The studio's website is to show, per studio, when the studio can be booked: a day view and a week view, from today
+on. The data must be anonymised: a slot is busy or not, never who booked it or what kind of entry it is. The planning
+rules of ADR 0018 and 0023 apply: a person bound by a shooting needs a break, and when nobody of the team is free, no
+studio can be booked even if its room is empty.
+
+The app runs on one Mac with a local SQLite file (ADR 0003) and is to stay so: no server. The calendars are therefore
+generated as static files and uploaded to the website (a later step; this ADR covers the generation into a local
+folder). A series of edits should not produce a series of uploads: the files are made after 3 minutes without a
+change. The production web server's cache headers are unknown.
+
+Decided with Stefan on 2026-12-20. Nothing is measured here; the rule is decided.
+
+## Decision
+
+### Which entries ("website entries")
+
+Every entry except those of a booking whose status is **cancelled** or **requested**. Standalone entries (also
+"Blockiert") count. The entries of a requested or cancelled booking are dropped before every rule below: they never
+show, neither in their studio nor through the person rules.
+
+### The rule (`oh3_core::availability`)
+
+The busy time of a studio S is the union, merged (spans that touch join: 10–12 and 12–13 give 10–13), of:
+1. **Its entries:** every website entry in S over `[start, end)`, whatever its planning role (Binds, NeedsFree,
+   Marker).
+2. **Person spans:** every website entry in S of a type that binds (`StaffingRole::Binds`) over
+   `[start − break, free)`:
+   - `free` is when the person is free (ADR 0018): `end + break`, or the start of the entry of the same booking that
+     takes its break (the hand-over).
+   - An entry whose start took a break (it continues the person of its booking) gets no break before it: its span
+     starts at its start.
+   - The break before is the break a new shooting booked on the website would need before the person goes on to this
+     one; the break after is the person's own.
+3. **Nobody free:** in **every** studio, wherever the person spans of rule 2 (all studios together) number **at least**
+   the people working.
+
+The break and the people working are the stored `Planning` at generation time. Bound = an entry of a type with the role
+Binds; an entry without a type or of a type not in the list is not bound (it counts in rule 1 only).
+
+Examples (break 30 minutes; N people working):
+- N = 1: A bound 10:00–12:00 in S1 → S1 busy 09:30–12:30, and every studio busy 09:30–12:30.
+- N = 2: A bound 10–12 in S1, B bound 13:00–14:00 in S2 (other bookings): the spans 09:30–12:30 and 12:30–14:30 only
+  touch → no all-studio block; S1 09:30–12:30, S2 12:30–14:30.
+- N = 2: A 10–12 in S1, B 12:45–14:00 in S2: the spans overlap 12:15–12:30 → every studio busy 12:15–12:30 (a new
+  shooting there would leave nobody a break).
+- Two ending together, N = 2: A and B bound 10–12 in S1 and S2 → every studio busy 09:30–12:30. The mirror, one into
+  two: A 10–12 in S1, B and C bound 12:00–13:00 in S2 and S3 (another booking than A), N = 2: three spans over
+  11:30–12:30 → every studio busy 11:30–12:30; S2 and S3 busy 11:30–13:30.
+- Hand-over, N = 1: E 10–12 in S1 and F 12:10–13:00 in S2, same booking: E's span 09:30–12:10, F's 12:10–13:30 (no
+  break before F) → S1 09:30–12:10, S2 12:10–13:30, every studio 09:30–13:30. The same with N = 2: no all-studio block.
+- A NeedsFree or Marker entry 10–12 in S1: S1 busy 10–12 only; no break, never counted.
+- A requested booking's shooting: nothing anywhere.
+- Edges of a day: bound 23:00–23:45 → day 1 busy 22:30–24:00, day 2 00:00–00:15. Bound 00:10–01:00 → the day before
+  busy 23:40–24:00.
+
+### Range and days
+
+- From the generation day (Berlin) 00:00 until the end of the same date 12 months later (inclusive; 29 February gives 28
+  February). The entries are read 60 minutes (`BreakLength::MAX`) wider on each side, plus every entry overlapping;
+  the spans are cut to the range.
+- The spans are split per Berlin day and written as Berlin wall-clock minutes, exactly (no rounding); a span to
+  midnight ends at `24:00`. A span over the spring-forward gap keeps its wall times (01:30–03:30). In the repeated
+  fall-back hour a span is written as the hull of its wall times on that day (from its earliest to its latest wall time).
+
+### Files
+
+- Folder `<data folder>/website/`, beside the default `backups/`, created when missing.
+- Per studio (all studios, in no particular use of their order) `studio-<uuid>.html` and `studio-<uuid>.json`, named by
+  the studio's id so that a rename keeps the iframe's address.
+- A file is written only when its content changed: a temp file `.<name>.tmp` in the folder, then a rename over the old
+  one. This is the one place where a rename replaces a file other than the restore (`safety.md`): the files are
+  generated, in a folder of our own, and can be made again at any time.
+- Files of the pattern `studio-<uuid>.html|json` of studios that no longer exist, and temp files of ours, are removed.
+  Nothing else in the folder is touched (no directories, no symlinks, no foreign names).
+
+### The JSON
+
+Written by hand (no serde): it holds only generated values, no user text.
+
+```json
+{"version":1,"generated":"2026-12-20T14:03:00+01:00","from":"2026-12-20","until":"2027-12-20",
+ "hours":[7,23],"busy":{"2026-12-21":[["09:30","12:30"],["14:00","24:00"]]}}
+```
+
+Days with nothing busy are left out. `hours` is the window the views show, 07:00 to 23:00, a constant of the generator.
+
+### The page
+
+- The calendar's JavaScript, CSS and an HTML template are source files of the `oh3-website` crate; each studio's HTML
+  is the template with both inlined and its JSON file name filled in. No studio name, no user text.
+- It fetches its JSON with `fetch(name + "?t=" + Date.now(), { cache: "no-store" })`: the query defeats proxies and
+  CDNs, `no-store` the browser cache, whatever the server's headers say. A failure shows a short message.
+- Toolbar: ‹ Heute ›, the date or the week's range, a Tag | Woche toggle. A week starts on Monday. The first view is
+  the week where the frame is at least 600 px wide, else the day.
+- "Now" is the visitor's clock in Europe/Berlin (`Intl`), so a JSON made days ago still shows today right. The day view
+  goes from today, the week view from the current week, neither beyond `until`. Time already past (earlier days of the
+  week, past hours of today) is shaded and shows no busy blocks; days outside `from..until` are shaded as without data.
+- A busy block says "Belegt" / "Booked" and carries the times in its accessible name. Free time is blank.
+- German where `navigator.language` starts with `de`, else English.
+- A neutral light look: white, grey blocks, the system font; the colours are CSS variables at the top of the file.
+
+### When it generates (thread `oh3-website`)
+
+- At start, once the store is up; 3 minutes after the last change to calendar data (any successful save touching
+  studios, entry types, bookings, entries or the planning; every change starts the 3 minutes again); when the Berlin
+  date changes (wall clock, checked at least every 60 s, as the backups do, ADR 0024); after a restore; and on "Jetzt
+  erzeugen". Not at exit: the next start makes them.
+- The storage worker stays the only owner of the database (ADR 0008): the thread asks for its data through the app,
+  which sends `StoreCommand::PublicCalendar` and hands the answer on. No connection of its own: a third connection
+  would keep `-wal`/`-shm` beside the database and make a restore's swap refuse (ADR 0024).
+- The thread runs the rule, renders and writes. The app shows the last result on the Configuration page's tab
+  "Website" (folder, "Im Finder zeigen", last result, "Jetzt erzeugen"). A failure also goes to the banner
+  (`FailureKind::Website`): the first of a run of failures, and every failed "Jetzt erzeugen".
+
+### Crate
+
+A new crate `oh3-website` between `oh3-core` and `oh3-ui` (ADR 0022 layering): the page's sources, the rendering and the
+file writing; it depends on `oh3-core` only and takes the folder as a path. The thread lives in `oh3-ui`, as the backup
+thread does.
+
+Alternatives:
+- A server, or a hosted calendar the app pushes entries to: decided against, the app stays local.
+- The data inside the HTML: one file per studio, but the page is then cached as a whole; the JSON beside it can be
+  fetched past any cache.
+- A database connection of the thread's own, polling `data_version` as the backup thread does: blocks a restore's swap.
+- File names from the studio's name: readable, but a rename breaks the website's iframe.
+- Rounding to the quarter hour: decided against (Stefan), exact minutes.
+- Only the break after a bound entry, as the staffing marks: a shooting booked on the website right before an existing
+  one would leave the person no break (Stefan chose both sides).
+
+## Consequences
+
+- The upload (a later step) has the files ready and can compare them; it needs its own ADR (network, `safety.md`).
+- A calendar not regenerated for a long time shows a shrinking horizon; the date change at midnight regenerates while
+  the app runs.
+- With one person working, every shooting blocks every studio for its time and a break on each side.
+- Node is needed to run the page's tests (`node --test`), in the sandbox and on CI.
