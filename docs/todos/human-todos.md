@@ -88,8 +88,8 @@ a round adds its items to the topics they belong to.
       three radios of "Personalplanung" and its (i) in the entry type sheet (radio look on Retina, both themes); the entry sheet with both warning
       boxes ("+N weitere" on the title row), and the tighter title row of every warning box (the similar-customers one
       too).
-- [ ] The Backup tab (path, buttons, interval, status line in its error colour), the four Configuration tabs at the
-      smallest window, the "Datensicherung fehlgeschlagen" banner, the restore confirmation and the "Daten werden
+- [ ] The Backup tab (path, buttons, interval, status line in its error colour), the five Configuration tabs at the
+      smallest window, the Website tab, the "Datensicherung fehlgeschlagen" banner, the restore confirmation and the "Daten werden
       wiederhergestellt …" layer.
 
 ## Trackpad, mouse, touch
@@ -162,6 +162,15 @@ a round adds its items to the topics they belong to.
 - [ ] "Wiederherstellen …" opens the file panel in the backup folder, filtered to `.sqlite3`; restoring a backup from
       iCloud that is not downloaded yet (cloud icon in Finder) works (macOS downloads it first) or fails with a clear
       banner, never with half the data.
+
+## Website calendars (ADR 0026)
+- [ ] "Ordner öffnen" on the Website tab opens `~/Library/Application Support/de.oh3-studios.manager/website` in Finder,
+      with one `studio-….html` and `.json` per studio.
+- [ ] Serve that folder (`cd …/website && python3 -m http.server`) and open a studio's page in Safari on the Mac and on an
+      iPhone in the same network (`http://<Mac's IP>:8000/studio-….html`): day and week view, the shading of the past,
+      the "Belegt" blocks at the right times, ‹ Heute › and Tag | Woche, German and English by the browser's language.
+- [ ] The rule on real data: a day with shootings shows the break before and after them, and every studio busy where
+      nobody is free; a requested booking shows nowhere. Is that what visitors should see?
 
 ## Real data size
 - [ ] With a copy of real data or some hundred customers and bookings: searching, sorting and scrolling the tables and
