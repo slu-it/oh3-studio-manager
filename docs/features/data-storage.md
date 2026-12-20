@@ -10,10 +10,8 @@ Where the studio's data lives and how the app opens it. Decision and reasons: AD
 - The same folder holds `settings.ron`, the language and theme choices and the window geometry
   ([configuration](configuration.md)).
 - It also holds `backup-staging/`, where a backup is first written with `VACUUM INTO` and checked before it is copied
-  into the backup folder, and where a file picked for a restore is checked and staged. Between runs it is empty, except
-  for `restore.sqlite3` after a restore that was staged but not swapped in (refused because the database was still in
-  use, with `-wal`, `-shm` or `-journal` beside it; the pre-restore backup failed; or the swap itself failed): nothing
-  deletes it then, and the next restore replaces the file. A run cut short by a crash may leave its staging file too.
+  into the backup folder, and where a file picked for a restore is checked and staged. It is empty after every backup and every
+  restore, whatever the outcome, except after a removal that failed (logged) or a crash, which may leave a staging file.
   When the file's schema is older than the app's (version 1 to below the known one), a `pre-update` backup is written
   into the backup folder (or the next one that works) before anything is written to the file; if none works, nothing is
   migrated and the start fails with the reason (the window says that no backup could be written before updating the

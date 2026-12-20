@@ -128,7 +128,8 @@ thread runs the steps of ADR 0024 in `backup/restore.rs` and answers with one `B
   was swapped back in. A pre-update backup of the restored file may be in the folder.
 - **Lost** (no store): the old data did not open again either; `old_data` names where it is: the database file when
   the pre-restore backup had failed, else the pre-restore backup.
-- `backup-staging/` is empty after each of them. If the thread has ended, `restore` gives the store back at once.
+- `backup-staging/` is empty after each of them, except after a removal that failed (logged) or a crash. If the thread
+  has ended, `restore` gives the store back at once.
 - Commands and the exit sent after `restore` run after it: the exit backup holds the restored data. The next interval
   backup after a restore is always written.
 
