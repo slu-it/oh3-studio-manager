@@ -2,7 +2,8 @@
 
 The studio's database is copied to a backup folder while the app runs, when it closes and before an update. Decision
 and reasons: ADR 0024; the thread beside the storage worker: ADR 0008. The Backup tab (folder, interval, "Back up now",
-status) is described below; the restore is not built yet.
+status) is described below; of the restore, the backup thread's side is built (below), its button and dialogs are not
+yet.
 
 ## Behaviour
 - **When.**
@@ -74,8 +75,26 @@ small window; everything that takes the focus keeps it in view. Top to bottom (G
   `backup_now`; `BackupTabState` (the dialog, the reveal answer, the last refusal, the data folder) is one field of
   `OH3App`.
 
+## Restore (the thread's side)
+`Backups::restore(picked, store)` hands the app's `Store` to the backup thread; nothing in the app calls it yet. The
+thread runs the steps of ADR 0024 in `backup/restore.rs` and answers with one `BackupEvent::Restored(RestoreOutcome)`
+(ADR 0008, the amendment on backups):
+- **Refused** (the same store, nothing changed): the picked file is no database of this app, is damaged or in use
+  (`stage_restore`), or the pre-restore backup failed (its `Running` and `Failed` come first, as for any backup).
+- **Done** (a new store on the restored file): the pre-restore backup (`…_pre-restore.sqlite3` in the backup folder,
+  with its `Running` and `Done`) holds the data replaced; an older file was migrated after its pre-update backup.
+- **Failed, not put back** (a new store on the old data): the swap was refused, because another connection still has
+  the database open (`-wal` or `-shm` beside it), or the rename failed.
+- **Failed, put back** (a new store on the old data): the restored file did not open or migrate; the pre-restore backup
+  was swapped back in. A pre-update backup of the restored file may be in the folder.
+- **Lost** (no store): the old data did not open again either; the answer names the pre-restore backup's path.
+- `backup-staging/` is empty after each of them. If the thread has ended, `restore` gives the store back at once.
+- Commands and the exit sent after `restore` run after it: the exit backup holds the restored data. The next interval
+  backup after a restore is always written.
+
 ## Code
-- `crates/oh3-ui/src/backup.rs` (+ `backup/`): the thread, `Backups`, `BackupCommand`, `BackupEvent`, `ExitOutcome`;
+- `crates/oh3-ui/src/backup.rs` (+ `backup/`): the thread, `Backups`, `BackupCommand`, `BackupEvent`, `ExitOutcome`,
+  `RestoreOutcome`; the restore's steps in `backup/restore.rs`, its tests in `backup/restore_tests.rs`;
   `settings/backup.rs`: `BackupSettings`.
 - `crates/oh3-app/src/app/backup_status.rs`: `BackupStatus`, `LastBackup`, `banner_for()`;
   `app/backup_wiring.rs`: draining events, the setters, `finish_backups()`, called from `Drop`;

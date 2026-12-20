@@ -133,7 +133,17 @@ Measured on 2026-12-19 with rusqlite 0.44 (bundled SQLite) on Linux, in a scratc
 8. `Database::open_in_with_backup` opens the database, migrating an older file with a pre-update backup first. A new
    `Store` is started, and the app restarts as if freshly started (Overview, no sheet, lists cleared).
 
-Any failure after step 5 reopens the old database.
+Any failure after step 5 reopens the old database. Before the rename (step 6 or a failed rename) that is the file as
+it was; the staged file is removed. After the rename (the restored file does not open or migrate in step 8, which may
+have written its pre-update backup first) the old data is only in the pre-restore backup of step 4: it is checked,
+staged and renamed over the database as in steps 3 and 7, and opened. The answer names the first error and says that
+the old data was put back.
+
+If the old database does not open again (the put-back is refused, say because a `-wal` lies beside the pre-restore
+backup, or its rename or open fails), the restore ends without a `Store`. The app shows the startup error screen with
+the path of the pre-restore backup, which holds the old data.
+
+The thread's side (`Backups::restore`, the drop order, the answers): ADR 0008, the amendment on backups.
 
 ## Consequences
 - Backups use only the database file and never the storage worker. A backup takes milliseconds for the studio's size.

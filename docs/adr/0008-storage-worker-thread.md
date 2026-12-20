@@ -4,7 +4,7 @@
   amended 2026-12-16 (customers and bookings: each command names its lists; a save without a sheet);
   amended 2026-12-17 (the watched customer); amended 2026-12-18 (people working); amended 2026-12-18 (a new
   booking the list lacks is added without entries); amended 2026-12-19 (planning: people working and break);
-  amended 2026-12-19 (backups)
+  amended 2026-12-19 (backups; 2026-12-20 the restore)
 - Since 2026-12-16 the code calls a booking of this ADR a calendar entry (`CalendarEntry`); only the last amendment
   means the bookings of ADR 0014.
 - **Date:** 2026-12-13
@@ -249,3 +249,26 @@ drops an app on a fake does not wait for the timeout.
   with 300 queued writes fails with the order reversed. Like the `Store`'s `Drop`, it relies on eframe 0.38 dropping
   the `App` on the main thread, and it runs only from `Drop`, never inside a frame: `notify` (`request_repaint`) runs
   on the backup thread meanwhile. The backup thread starts only when the database opened.
+- **The restore hands the `Store` over** (ADR 0024, Restore). `Backups::restore(picked, store)` sends the app's `Store`
+  to the backup thread with the picked file and never blocks; if the thread is gone, the store comes back at once in
+  `Err`. Until the answer the app has no store and sends nothing. The thread answers with one
+  `BackupEvent::Restored(RestoreOutcome)`, after the pre-restore backup's own `Running` and `Done` (or `Failed`), which
+  the status shows as any backup's. Commands and an exit queued after the restore run after it, so an exit backup holds
+  the restored data.
+  - Order on the thread: stage the picked file; write the pre-restore backup; drop the `BackupSource`, then the `Store`
+    (its worker finishes the commands already queued and its read-write connection closes); swap the file in; open it
+    with `Database::open_in_with_backup` and `Store::start` a new store with the app's notify. Both connections are
+    read-write, so either closing last removes `-wal` and `-shm`; which goes first cannot be observed, and `swap_in`
+    refuses the file while any side file is left.
+  - `RestoreOutcome`: `Done { store, restored, pre_restore }` (the new store on the restored file); `Refused { store,
+    detail }` (the file was refused or the pre-restore backup failed; the same store, untouched); `Failed { store,
+    detail, put_back }` (a new store on the old data: the swap was refused, `put_back` false, or the restored file did not
+    open and the pre-restore backup was put back, `put_back` true); `Lost { detail, pre_restore }` (no store; the old
+    data is in that backup).
+  - The notify is shared by the backup thread and the new store's worker (`Arc<dyn Fn() + Send + Sync>`, the app's
+    closure behind a mutex). `BackupEvent` is neither `Clone` nor `PartialEq`, as the `Store` it may carry.
+  - The backup connection is opened again at the next backup, on the file that is the database then; that backup is
+    written even when nothing changed, as the first of a session. The pre-restore backup counts as the timer's last
+    backup; nothing else of the restore touches the schedule.
+  - `FakeBackupThread::take_restore` gives a view test the picked file and the store; it answers with `emit` of a
+    `Restored` (a store for it: `Store::fake()`).
