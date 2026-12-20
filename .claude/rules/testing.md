@@ -40,3 +40,8 @@ Implementers: read this before planning tests, not only when a test file opens.
 - Tests use temp dirs (`tempfile`), never the user's home or data dir; compare paths canonicalized (macOS `/private`).
 - An `accepted.tsv` entry matches every mutant with that text in the function, whatever its line: make an equivalent
   mutant's text unique (extract a plain `fn`) before accepting it, or it hides real survivors beside it.
+- A test for one failing read breaks only that read: a fixture that breaks a shared table (dropping it) also fails the
+  reads beside it and hides whether each one's error is handled. Find an input only the named read refuses.
+- Code that reads a time zone (JS dates, the visitor's clock) is tested in zones far from the sandbox's
+  (`TZ=Europe/Berlin`) and CI's (UTC), one behind and one ahead of UTC: both give the same answers for local and UTC
+  getters.

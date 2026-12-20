@@ -16,7 +16,9 @@ what tests cannot do: a press and move within one frame (`app-drive.sh press`), 
 through every field, Enter right after a change (does the focus still
 sit where it was?), two records with long texts one after the other, a window made larger while scrolled to its end, and a
 failing save for anything that writes
-(a second connection holding `BEGIN IMMEDIATE` on a copy of the data folder). After the last package: a cross-package review, `full-build.sh`, a last real-app check, then
+(a second connection holding `BEGIN IMMEDIATE` on a copy of the data folder). A package that makes a web page: the
+main session serves it and looks at headless Chromium screenshots (`chromium --headless --screenshot`, narrow and wide,
+`--lang`/`LANGUAGE` for each language) before the merge; node tests do not see CSS. After the last package: a cross-package review, `full-build.sh`, a last real-app check, then
 remove the worktrees (never before the gate is green).
 
 One implementer at a time: worktrees still share the target dir and the mutation-run folder. One mutation run at a time
