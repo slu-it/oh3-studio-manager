@@ -1,4 +1,4 @@
-//! The public availability calendars' rule (ADR 0026): anonymised busy times per studio from the stored entries.
+//! The public availability calendars' rule (ADR 0026): anonymised busy items per studio from the stored entries.
 
 use std::collections::HashMap;
 use std::hash::BuildHasher;
@@ -40,17 +40,18 @@ pub fn availability_read_range(first: Date, last: Date) -> TimeRange {
     .expect("the widened range of whole days is not empty")
 }
 
-/// Busy spans per studio (ADR 0026), in the order of `studios`, each sorted, merged (touching spans joined) and cut to
-/// Berlin midnight of `first` .. the midnight after `last`.
+/// Items per studio (ADR 0026, amendment "entries, lanes and colours"), in the order of `studios`, each sorted by start,
+/// then end, not merged, cut to Berlin midnight of `first` .. the midnight after `last` (an item empty after the cut is
+/// dropped).
 ///
-/// A studio is busy over its entries' times; over the span a bound entry (a type that binds,
-/// [`StaffingRole::Binds`]) keeps its person busy, from a break before it until the person is free (ADR 0018, with the
-/// hand-overs of a booking); and in every studio wherever such person spans, all studios together, number at least the
-/// people working. `statuses`: the status of each booking the entries link to; entries of a requested or cancelled
-/// booking are left out of everything, and an entry linked to a booking missing from it counts as if the booking were
-/// confirmed (blocks rather than shows a slot free; a caller that reads no entries of archived bookings never passes
-/// one). Entries of a studio not in `studios` still count for the person
-/// rule but get no row. Sorting and one sweep: O(n log n) plus the studios' rows.
+/// Each entry of a studio is one item of it: a bound entry (a type that binds, [`StaffingRole::Binds`]) over the span
+/// it keeps its person busy, from a break before it (none on a start that took a break) until the person is free (ADR
+/// 0018, with the hand-overs of a booking); any other entry over its own time. Each span where such person spans, all
+/// studios together, number at least the people working ("nobody free") is one item in every studio. `statuses`: the
+/// status of each booking the entries link to; entries of a requested or cancelled booking are left out of everything,
+/// and an entry linked to a booking missing from it counts as if the booking were confirmed (blocks rather than shows a
+/// slot free; a caller that reads no entries of archived bookings never passes one). Entries of a studio not in
+/// `studios` still count for the person rule but get no row. Sorting and one sweep: O(n log n) plus the studios' rows.
 pub fn availability<S: BuildHasher>(
     entries: &[CalendarEntry],
     statuses: &HashMap<BookingId, BookingStatus, S>,
@@ -62,13 +63,10 @@ pub fn availability<S: BuildHasher>(
 ) -> Vec<(StudioId, Vec<TimeRange>)> {
     let rest = planning.break_length.duration();
     let roles: HashMap<EntryTypeId, StaffingRole> = types.iter().map(|kind| (kind.id, kind.staffing)).collect();
-    let mut busy: HashMap<StudioId, Vec<(Timestamp, Timestamp)>> = HashMap::new();
+    let mut items: HashMap<StudioId, Vec<(Timestamp, Timestamp)>> = HashMap::new();
     let mut bound: Vec<Busy> = Vec::new();
     let mut bound_studios: Vec<StudioId> = Vec::new();
     for entry in entries.iter().filter(|entry| counts(entry, statuses)) {
-        busy.entry(entry.studio)
-            .or_default()
-            .push((entry.time.start(), entry.time.end()));
         if entry.kind.and_then(|kind| roles.get(&kind)) == Some(&StaffingRole::Binds) {
             bound.push(Busy {
                 id: entry.id,
@@ -76,20 +74,25 @@ pub fn availability<S: BuildHasher>(
                 booking: entry.link.booking(),
             });
             bound_studios.push(entry.studio);
+        } else {
+            items
+                .entry(entry.studio)
+                .or_default()
+                .push((entry.time.start(), entry.time.end()));
         }
     }
     let persons = person_spans(&bound, rest);
     for (&studio, &span) in bound_studios.iter().zip(&persons) {
-        busy.entry(studio).or_default().push(span);
+        items.entry(studio).or_default().push(span);
     }
     let nobody_free = nobody_free(&persons, usize::from(planning.people.get()));
     let range = (day_range(first).start(), day_range(last).end());
     studios
         .iter()
         .map(|studio| {
-            let mut own = busy.get(studio).cloned().unwrap_or_default();
+            let mut own = items.get(studio).cloned().unwrap_or_default();
             own.extend_from_slice(&nobody_free);
-            (*studio, merged(own, range))
+            (*studio, cut(&own, range))
         })
         .collect()
 }
@@ -132,23 +135,14 @@ fn nobody_free(persons: &[(Timestamp, Timestamp)], people: usize) -> Vec<(Timest
     spans(&changes, Change::Free, people)
 }
 
-/// `spans` sorted, with those that overlap or touch joined, cut to `range` (`[from, until)`).
-fn merged(mut spans: Vec<(Timestamp, Timestamp)>, range: (Timestamp, Timestamp)) -> Vec<TimeRange> {
-    spans.sort_unstable();
-    let mut joined: Vec<(Timestamp, Timestamp)> = Vec::new();
-    for span in spans
-        .into_iter()
-        .filter_map(|(from, until)| TimeRange::new(from.max(range.0), until.min(range.1)))
-    {
-        match joined.last_mut() {
-            Some(last) if span.start() <= last.1 => last.1 = last.1.max(span.end()),
-            _ => joined.push((span.start(), span.end())),
-        }
-    }
-    joined
-        .into_iter()
-        .filter_map(|(from, until)| TimeRange::new(from, until))
-        .collect()
+/// `items` cut to `range` (`[from, until)`), those empty after the cut dropped, sorted by start, then end.
+fn cut(items: &[(Timestamp, Timestamp)], range: (Timestamp, Timestamp)) -> Vec<TimeRange> {
+    let mut cut: Vec<TimeRange> = items
+        .iter()
+        .filter_map(|&(from, until)| TimeRange::new(from.max(range.0), until.min(range.1)))
+        .collect();
+    cut.sort_unstable_by_key(|item| (item.start(), item.end()));
+    cut
 }
 
 #[cfg(test)]

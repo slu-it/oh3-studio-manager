@@ -1,4 +1,5 @@
-//! Tests of the public availability rule (ADR 0026): the examples of "The rule", the range and the merging.
+//! Tests of the public availability rule (ADR 0026): the examples of "The rule" and of the amendment "entries, lanes
+//! and colours" as items, the range and the cut.
 
 use std::collections::BTreeMap;
 
@@ -106,8 +107,8 @@ fn four_studios() -> Vec<StudioId> {
     (1..=4).map(studio).collect()
 }
 
-/// The busy spans of [`DAY`] in `studios`, `entries` and their bookings' `statuses`, with `n` people working.
-fn busy_on_day(
+/// The items of [`DAY`] in `studios`, `entries` and their bookings' `statuses`, with `n` people working.
+fn items_on_day(
     entries: &[CalendarEntry],
     statuses: &HashMap<BookingId, BookingStatus>,
     studios: &[StudioId],
@@ -116,84 +117,124 @@ fn busy_on_day(
     availability(entries, statuses, &types(), studios, people(n), DAY, DAY)
 }
 
-/// Studio `n` (counting from 1) with its spans on [`DAY`], each a pair of wall times.
-fn rows(spans: &[&[(&str, &str)]]) -> Vec<(StudioId, Vec<TimeRange>)> {
+/// Studio `n` (counting from 1) with its items on [`DAY`], each a pair of wall times.
+fn rows(items: &[&[(&str, &str)]]) -> Vec<(StudioId, Vec<TimeRange>)> {
     (1..)
-        .zip(spans)
-        .map(|(n, spans)| {
+        .zip(items)
+        .map(|(n, items)| {
             (
                 studio(n),
-                spans.iter().map(|&(from, until)| on(DAY, from, until)).collect(),
+                items.iter().map(|&(from, until)| on(DAY, from, until)).collect(),
             )
         })
         .collect()
 }
 
+/// Entry `n` of a type that needs somebody free (bound to nobody) in studio `place`, from `start` to `end` on [`DAY`].
+fn unbound(n: u128, place: u128, start: &str, end: &str) -> CalendarEntry {
+    entry(n, place, Some(NEEDS_FREE), on(DAY, start, end))
+}
+
 #[rstest]
-#[case::one_person_blocks_every_studio_for_a_bound_entry_and_a_break_on_each_side(
+#[case::one_person_bound_gives_its_span_in_its_studio_and_a_nobody_free_item_in_every_studio(
     vec![bound(1, 1, "10:00", "12:00")],
     1,
-    [&[("09:30", "12:30")][..], &[("09:30", "12:30")], &[("09:30", "12:30")], &[("09:30", "12:30")]],
+    [
+        &[("09:30", "12:30"), ("09:30", "12:30")][..],
+        &[("09:30", "12:30")],
+        &[("09:30", "12:30")],
+        &[("09:30", "12:30")],
+    ],
 )]
-#[case::two_people_whose_spans_only_touch_block_no_other_studio(
+#[case::two_people_whose_spans_only_touch_give_no_nobody_free_item(
     vec![bound(1, 1, "10:00", "12:00"), bound(2, 2, "13:00", "14:00")],
     2,
     [&[("09:30", "12:30")][..], &[("12:30", "14:30")], &[], &[]],
 )]
-#[case::two_people_whose_spans_overlap_block_every_studio_there(
+#[case::two_people_whose_spans_overlap_give_a_nobody_free_item_there(
     vec![bound(1, 1, "10:00", "12:00"), bound(2, 2, "12:45", "14:00")],
     2,
-    [&[("09:30", "12:30")][..], &[("12:15", "14:30")], &[("12:15", "12:30")], &[("12:15", "12:30")]],
+    [
+        &[("09:30", "12:30"), ("12:15", "12:30")][..],
+        &[("12:15", "12:30"), ("12:15", "14:30")],
+        &[("12:15", "12:30")],
+        &[("12:15", "12:30")],
+    ],
 )]
-#[case::two_people_bound_by_two_entries_ending_together_block_every_studio(
+#[case::two_people_bound_by_two_entries_ending_together_are_nobody_free_over_both(
     vec![bound(1, 1, "10:00", "12:00"), bound(2, 2, "10:00", "12:00")],
     2,
-    [&[("09:30", "12:30")][..], &[("09:30", "12:30")], &[("09:30", "12:30")], &[("09:30", "12:30")]],
+    [
+        &[("09:30", "12:30"), ("09:30", "12:30")][..],
+        &[("09:30", "12:30"), ("09:30", "12:30")],
+        &[("09:30", "12:30")],
+        &[("09:30", "12:30")],
+    ],
 )]
-#[case::three_people_and_one_entry_into_two_block_every_studio_where_all_three_spans_meet(
+#[case::three_people_and_one_entry_into_two_are_nobody_free_where_all_three_spans_meet(
     vec![bound(1, 1, "10:00", "12:00"), bound(2, 2, "12:00", "13:00"), bound(3, 3, "12:00", "13:00")],
     3,
-    [&[("09:30", "12:30")][..], &[("11:30", "13:30")], &[("11:30", "13:30")], &[("11:30", "12:30")]],
+    [
+        &[("09:30", "12:30"), ("11:30", "12:30")][..],
+        &[("11:30", "12:30"), ("11:30", "13:30")],
+        &[("11:30", "12:30"), ("11:30", "13:30")],
+        &[("11:30", "12:30")],
+    ],
 )]
-#[case::two_people_and_one_entry_into_two_block_every_studio_where_two_spans_meet(
+#[case::two_people_and_one_entry_into_two_are_nobody_free_where_two_spans_meet(
     vec![bound(1, 1, "10:00", "12:00"), bound(2, 2, "12:00", "13:00"), bound(3, 3, "12:00", "13:00")],
     2,
-    [&[("09:30", "13:30")][..], &[("11:30", "13:30")], &[("11:30", "13:30")], &[("11:30", "13:30")]],
+    [
+        &[("09:30", "12:30"), ("11:30", "13:30")][..],
+        &[("11:30", "13:30"), ("11:30", "13:30")],
+        &[("11:30", "13:30"), ("11:30", "13:30")],
+        &[("11:30", "13:30")],
+    ],
 )]
-#[case::an_entry_that_needs_somebody_free_blocks_only_its_own_studio_for_its_own_time(
-    vec![entry(1, 1, Some(NEEDS_FREE), on(DAY, "10:00", "12:00"))],
+#[case::an_entry_that_needs_somebody_free_is_an_item_of_its_own_studio_over_its_own_time(
+    vec![unbound(1, 1, "10:00", "12:00")],
     1,
     [&[("10:00", "12:00")][..], &[], &[], &[]],
 )]
-#[case::a_marker_entry_blocks_only_its_own_studio_for_its_own_time(
+#[case::a_marker_entry_is_an_item_of_its_own_studio_over_its_own_time(
     vec![entry(1, 1, Some(MARKER), on(DAY, "10:00", "12:00"))],
     1,
     [&[("10:00", "12:00")][..], &[], &[], &[]],
 )]
-#[case::an_entry_without_a_type_blocks_only_its_own_studio_for_its_own_time(
+#[case::an_entry_without_a_type_is_an_item_of_its_own_studio_over_its_own_time(
     vec![entry(1, 1, None, on(DAY, "10:00", "12:00"))],
     1,
     [&[("10:00", "12:00")][..], &[], &[], &[]],
 )]
-#[case::an_entry_of_an_unknown_type_blocks_only_its_own_studio_for_its_own_time(
+#[case::an_entry_of_an_unknown_type_is_an_item_of_its_own_studio_over_its_own_time(
     vec![entry(1, 1, Some(UNKNOWN), on(DAY, "10:00", "12:00"))],
     1,
     [&[("10:00", "12:00")][..], &[], &[], &[]],
 )]
-#[case::an_entry_a_person_span_and_a_block_of_every_studio_that_touch_join_into_one(
+#[case::an_entry_a_person_span_and_a_nobody_free_item_that_touch_stay_apart(
     vec![
-        entry(1, 1, Some(NEEDS_FREE), on(DAY, "08:00", "09:30")),
+        unbound(1, 1, "08:00", "09:30"),
         bound(2, 1, "10:00", "12:00"),
         bound(3, 2, "13:00", "13:30"),
         bound(4, 3, "13:00", "13:30"),
     ],
     2,
-    [&[("08:00", "14:00")][..], &[("12:30", "14:00")], &[("12:30", "14:00")], &[("12:30", "14:00")]],
+    [
+        &[("08:00", "09:30"), ("09:30", "12:30"), ("12:30", "14:00")][..],
+        &[("12:30", "14:00"), ("12:30", "14:00")],
+        &[("12:30", "14:00"), ("12:30", "14:00")],
+        &[("12:30", "14:00")],
+    ],
 )]
-#[case::one_person_handed_over_within_a_booking_blocks_every_studio_from_the_first_break_to_the_last(
+#[case::one_person_handed_over_within_a_booking_is_nobody_free_from_the_first_break_to_the_last(
     vec![of_booking(bound(1, 1, "10:00", "12:00"), 7), of_booking(bound(2, 2, "12:10", "13:00"), 7)],
     1,
-    [&[("09:30", "13:30")][..], &[("09:30", "13:30")], &[("09:30", "13:30")], &[("09:30", "13:30")]],
+    [
+        &[("09:30", "12:10"), ("09:30", "13:30")][..],
+        &[("09:30", "13:30"), ("12:10", "13:30")],
+        &[("09:30", "13:30")],
+        &[("09:30", "13:30")],
+    ],
 )]
 #[case::two_people_and_a_hand_over_within_a_booking_need_no_break_before_the_second_entry(
     vec![of_booking(bound(1, 1, "10:00", "12:00"), 7), of_booking(bound(2, 2, "12:10", "13:00"), 7)],
@@ -203,15 +244,31 @@ fn rows(spans: &[&[(&str, &str)]]) -> Vec<(StudioId, Vec<TimeRange>)> {
 #[case::two_people_and_the_same_entries_of_two_bookings_need_both_breaks(
     vec![of_booking(bound(1, 1, "10:00", "12:00"), 7), of_booking(bound(2, 2, "12:10", "13:00"), 8)],
     2,
-    [&[("09:30", "12:30")][..], &[("11:40", "13:30")], &[("11:40", "12:30")], &[("11:40", "12:30")]],
+    [
+        &[("09:30", "12:30"), ("11:40", "12:30")][..],
+        &[("11:40", "12:30"), ("11:40", "13:30")],
+        &[("11:40", "12:30")],
+        &[("11:40", "12:30")],
+    ],
 )]
-fn busy_times_follow_the_rule(
-    #[case] entries: Vec<CalendarEntry>,
-    #[case] n: u8,
-    #[case] expected: [&[(&str, &str)]; 4],
-) {
+#[case::two_rentals_that_touch_stay_two_items(
+    vec![unbound(1, 1, "10:00", "12:00"), unbound(2, 1, "12:00", "14:00")],
+    1,
+    [&[("10:00", "12:00"), ("12:00", "14:00")][..], &[], &[], &[]],
+)]
+#[case::two_entries_that_overlap_in_one_studio_stay_two_items(
+    vec![unbound(1, 1, "10:00", "12:00"), unbound(2, 1, "11:00", "13:00")],
+    1,
+    [&[("10:00", "12:00"), ("11:00", "13:00")][..], &[], &[], &[]],
+)]
+#[case::items_are_sorted_by_start_then_end(
+    vec![unbound(1, 1, "11:00", "12:00"), unbound(2, 1, "10:00", "13:00"), unbound(3, 1, "10:00", "12:00")],
+    1,
+    [&[("10:00", "12:00"), ("10:00", "13:00"), ("11:00", "12:00")][..], &[], &[], &[]],
+)]
+fn items_follow_the_rule(#[case] entries: Vec<CalendarEntry>, #[case] n: u8, #[case] expected: [&[(&str, &str)]; 4]) {
     assert_eq!(
-        busy_on_day(&entries, &HashMap::new(), &four_studios(), n),
+        items_on_day(&entries, &HashMap::new(), &four_studios(), n),
         rows(&expected)
     );
 }
@@ -219,12 +276,12 @@ fn busy_times_follow_the_rule(
 /// An entry of booking 7 with `status` (none: the booking is not in the statuses) in studio 1 and a standalone one in
 /// studio 2, both bound 10–12, two people working.
 #[rstest]
-#[case::a_requested_booking_blocks_nothing_anywhere(Some(BookingStatus::Requested), false)]
-#[case::a_cancelled_booking_blocks_nothing_anywhere(Some(BookingStatus::Cancelled), false)]
-#[case::a_confirmed_booking_blocks(Some(BookingStatus::Confirmed), true)]
-#[case::a_booking_being_edited_blocks(Some(BookingStatus::Editing), true)]
-#[case::a_done_booking_blocks(Some(BookingStatus::Done), true)]
-#[case::a_booking_without_a_status_blocks(None, true)]
+#[case::a_requested_booking_gives_no_item_anywhere(Some(BookingStatus::Requested), false)]
+#[case::a_cancelled_booking_gives_no_item_anywhere(Some(BookingStatus::Cancelled), false)]
+#[case::a_confirmed_booking_gives_items(Some(BookingStatus::Confirmed), true)]
+#[case::a_booking_being_edited_gives_items(Some(BookingStatus::Editing), true)]
+#[case::a_done_booking_gives_items(Some(BookingStatus::Done), true)]
+#[case::a_booking_without_a_status_gives_items(None, true)]
 fn only_a_requested_or_cancelled_booking_s_entries_are_left_out(
     #[case] status: Option<BookingStatus>,
     #[case] counts: bool,
@@ -234,13 +291,14 @@ fn only_a_requested_or_cancelled_booking_s_entries_are_left_out(
         bound(2, 2, "10:00", "12:00"),
     ];
     let statuses: HashMap<BookingId, BookingStatus> = status.map(|status| (booking(7), status)).into_iter().collect();
+    let both: &[(&str, &str)] = &[("09:30", "12:30"), ("09:30", "12:30")];
     let expected: [&[(&str, &str)]; 3] = if counts {
-        [&[("09:30", "12:30")], &[("09:30", "12:30")], &[("09:30", "12:30")]]
+        [both, both, &[("09:30", "12:30")]]
     } else {
         [&[], &[("09:30", "12:30")], &[]]
     };
 
-    let found = busy_on_day(&entries, &statuses, &[studio(1), studio(2), studio(3)], 2);
+    let found = items_on_day(&entries, &statuses, &[studio(1), studio(2), studio(3)], 2);
 
     assert_eq!(found, rows(&expected));
 }
@@ -259,13 +317,13 @@ fn person_spans_that_only_touch_never_meet() {
 fn every_listed_studio_gets_a_row_in_the_order_given_and_an_unlisted_one_still_binds_a_person() {
     let entries = [bound(1, 1, "10:00", "12:00"), bound(2, 5, "11:00", "12:00")];
 
-    let found = busy_on_day(&entries, &HashMap::new(), &[studio(3), studio(1), studio(2)], 2);
+    let found = items_on_day(&entries, &HashMap::new(), &[studio(3), studio(1), studio(2)], 2);
 
     assert_eq!(
         found,
         vec![
             (studio(3), vec![on(DAY, "10:30", "12:30")]),
-            (studio(1), vec![on(DAY, "09:30", "12:30")]),
+            (studio(1), vec![on(DAY, "09:30", "12:30"), on(DAY, "10:30", "12:30")]),
             (studio(2), vec![on(DAY, "10:30", "12:30")]),
         ]
     );
@@ -273,27 +331,41 @@ fn every_listed_studio_gets_a_row_in_the_order_given_and_an_unlisted_one_still_b
 
 #[rstest]
 #[case::a_break_from_the_day_before_reaches_into_the_first_day(
-    entry(1, 1, Some(BINDS), on(date(2026, 5, 31), "23:50", "23:55")),
+    vec![entry(1, 1, Some(BINDS), on(date(2026, 5, 31), "23:50", "23:55"))],
     vec![on(DAY, "00:00", "00:25")],
 )]
 #[case::a_break_before_an_entry_after_the_last_day_reaches_into_it(
-    entry(1, 1, Some(BINDS), on(NEXT_DAY, "00:20", "01:00")),
+    vec![entry(1, 1, Some(BINDS), on(NEXT_DAY, "00:20", "01:00"))],
     vec![on(DAY, "23:50", "24:00")],
 )]
-fn spans_are_cut_to_the_days(#[case] entry: CalendarEntry, #[case] expected: Vec<TimeRange>) {
-    let found = busy_on_day(&[entry], &HashMap::new(), &[studio(1)], 2);
+#[case::items_entirely_before_or_after_the_days_are_dropped(
+    vec![
+        entry(1, 1, Some(NEEDS_FREE), on(date(2026, 5, 31), "10:00", "11:00")),
+        entry(2, 1, Some(NEEDS_FREE), on(NEXT_DAY, "10:00", "11:00")),
+    ],
+    vec![],
+)]
+#[case::items_cut_at_the_first_midnight_are_sorted_by_their_ends_after_the_cut(
+    vec![
+        entry(1, 1, Some(NEEDS_FREE), on(date(2026, 5, 31), "23:00", "25:00")),
+        entry(2, 1, Some(NEEDS_FREE), on(date(2026, 5, 31), "23:30", "24:30")),
+    ],
+    vec![on(DAY, "00:00", "00:30"), on(DAY, "00:00", "01:00")],
+)]
+fn items_are_cut_to_the_days(#[case] entries: Vec<CalendarEntry>, #[case] expected: Vec<TimeRange>) {
+    let found = items_on_day(&entries, &HashMap::new(), &[studio(1)], 2);
 
     assert_eq!(found, vec![(studio(1), expected)]);
 }
 
-/// The busy days of studio 1 from [`DAY`] through [`NEXT_DAY`] with `entries` and one person working.
+/// The items of studio 1 from [`DAY`] through [`NEXT_DAY`] with `entries` and two people working, split into days.
 fn days_of_studio_one(entries: &[CalendarEntry]) -> BTreeMap<Date, Vec<DayBusy>> {
     let found = availability(
         entries,
         &HashMap::new(),
         &types(),
         &[studio(1)],
-        people(1),
+        people(2),
         DAY,
         NEXT_DAY,
     );
@@ -313,7 +385,7 @@ fn busy(from: u16, until: u16) -> DayBusy {
     entry(1, 1, Some(BINDS), on(NEXT_DAY, "00:10", "01:00")),
     vec![(DAY, vec![busy(1420, 1440)]), (NEXT_DAY, vec![busy(0, 90)])],
 )]
-fn busy_spans_are_split_at_midnight(#[case] entry: CalendarEntry, #[case] expected: Vec<(Date, Vec<DayBusy>)>) {
+fn items_are_split_at_midnight(#[case] entry: CalendarEntry, #[case] expected: Vec<(Date, Vec<DayBusy>)>) {
     assert_eq!(days_of_studio_one(&[entry]), expected.into_iter().collect());
 }
 
@@ -330,7 +402,7 @@ fn patterned(n: u128) -> CalendarEntry {
 }
 
 #[test]
-fn ten_thousand_entries_leave_every_studio_free_only_around_the_dropped_ones() {
+fn ten_thousand_entries_give_each_studio_its_spans_and_the_nobody_free_runs_around_the_dropped_ones() {
     let entries: Vec<CalendarEntry> = (0..10_000).map(patterned).collect();
     let statuses: HashMap<BookingId, BookingStatus> = (0..10_000)
         .filter(|n| n % 7 == 3)
@@ -339,19 +411,31 @@ fn ten_thousand_entries_leave_every_studio_free_only_around_the_dropped_ones() {
     let last = DAY.checked_add(jiff::Span::new().days(900)).unwrap();
     let rest = SignedDuration::from_mins(30);
 
-    // One person: the kept entries' spans join wherever neighbours are both kept, and block every studio. A run of kept
-    // entries from a to b is busy from a's start minus the break (cut at midnight of DAY) to b's end plus the break.
+    // One person: each kept entry is an item of its studio from its start minus the break (cut at midnight of DAY) to
+    // its end plus the break; nobody is free over each run of kept neighbours, whose spans touch: from a's span start
+    // to b's span end, an item in every studio.
+    let mut own: HashMap<StudioId, Vec<TimeRange>> = HashMap::new();
     let mut runs: Vec<TimeRange> = Vec::new();
     for n in (0..10_000).filter(|n| n % 7 != 3) {
-        let time = patterned(n).time;
-        let from = time.start().checked_sub(rest).unwrap().max(wall(DAY, "00:00"));
-        let until = time.end().checked_add(rest).unwrap();
+        let kept = patterned(n);
+        let from = kept.time.start().checked_sub(rest).unwrap().max(wall(DAY, "00:00"));
+        let until = kept.time.end().checked_add(rest).unwrap();
+        own.entry(kept.studio)
+            .or_default()
+            .push(TimeRange::new(from, until).unwrap());
         match runs.last_mut() {
             Some(run) if run.end() == from => *run = TimeRange::new(run.start(), until).unwrap(),
             _ => runs.push(TimeRange::new(from, until).unwrap()),
         }
     }
-    let expected: Vec<(StudioId, Vec<TimeRange>)> = (1..=3).map(|n| (studio(n), runs.clone())).collect();
+    let expected: Vec<(StudioId, Vec<TimeRange>)> = (1..=3)
+        .map(|n| {
+            let mut items = own.remove(&studio(n)).unwrap();
+            items.extend_from_slice(&runs);
+            items.sort_by_key(|item| (item.start(), item.end()));
+            (studio(n), items)
+        })
+        .collect();
 
     let found = availability(
         &entries,
