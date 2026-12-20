@@ -53,6 +53,7 @@ pub fn show(ui: &mut Ui, failure: &Failure, directory: &Directory) -> bool {
                             FailureKind::Backup => t!("banner.backup_failed"),
                             FailureKind::Restore => t!("banner.restore_failed"),
                             FailureKind::Website => t!("banner.website_failed"),
+                            FailureKind::WebsiteUpload => t!("banner.website_upload_failed"),
                         });
                         ui.label(RichText::new(detail(failure, directory)).small().weak());
                     });
@@ -190,6 +191,30 @@ mod tests {
 
         harness.get_by_label(title);
         harness.get_by_label("permission denied");
+    }
+
+    #[rstest::rstest]
+    #[case::german("de", "Die Website-Dateien konnten nicht hochgeladen werden.")]
+    #[case::english("en", "The website files could not be uploaded.")]
+    fn a_website_upload_failure_has_its_own_title_and_shows_the_technical_text(
+        #[case] locale: &str,
+        #[case] title: &str,
+    ) {
+        rust_i18n::set_locale(locale);
+        let mut harness = Harness::builder()
+            .with_size(egui::vec2(700.0, 300.0))
+            .with_context_setup(crate::style::apply)
+            .build_ui(|ui| {
+                show(
+                    ui,
+                    &Failure::new(FailureKind::WebsiteUpload, "login refused"),
+                    &Directory::default(),
+                );
+            });
+        harness.run();
+
+        harness.get_by_label(title);
+        harness.get_by_label("login refused");
     }
 
     #[rstest::rstest]

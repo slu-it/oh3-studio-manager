@@ -436,6 +436,7 @@ deleted_customer = { de = "%{name} ist gelöscht. Neue oder künftige Kalenderei
 backup_failed = { de = "Datensicherung fehlgeschlagen", en = "Backup failed" }
 restore_failed = { de = "Wiederherstellen fehlgeschlagen", en = "Restore failed" }
 website_failed = { de = "Die Kalender für die Website konnten nicht erzeugt werden.", en = "The website calendars could not be made." }
+website_upload_failed = { de = "Die Website-Dateien konnten nicht hochgeladen werden.", en = "The website files could not be uploaded." }
 load_failed = { de = "Die Daten konnten nicht geladen werden.", en = "The data could not be loaded." }
 dismiss = { de = "Meldung schließen", en = "Dismiss message" }
 

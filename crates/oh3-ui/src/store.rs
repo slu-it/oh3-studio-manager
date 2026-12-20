@@ -209,6 +209,8 @@ pub enum FailureKind {
     Restore,
     /// The public calendars could not be read or written (ADR 0026); the detail is the website thread's technical text.
     Website,
+    /// The website files could not be uploaded (ADR 0027); the detail is the upload error's text.
+    WebsiteUpload,
 }
 
 /// A failure the worker reports: its kind and the technical text (the `StorageError`'s or the OS error's).
