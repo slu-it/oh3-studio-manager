@@ -67,9 +67,9 @@ Beside the JSON, every studio has `studio-<uuid>.ics` and there is `studios.ics`
 "subscribable calendars"). Calendar apps subscribe to the URL once and keep fetching it.
 - **Content.** The same anonymised items as the JSON, as events "<studio> belegt" in UTC, transparent (they do not
   block the subscriber's own time). A studio's items that share an instant are merged into one event; items that only
-  touch stay two. Nothing is split at midnight or cut to the page's 10-22 window or to now. `studios.ics` is named "Alle Studios", has no
-  colour and holds every studio's events; a studio's file carries its colour for Apple. The files hold no clock and
-  no random value, so a run on the same data rewrites nothing.
+  touch stay two. Nothing is split at midnight or cut to the page's 10-22 window or to now. `studios.ics` is named
+  "Alle Studios", has no colour and holds every studio's events; a studio's file carries its colour for Apple. The
+  files hold no clock and no random value, so a run on the same data rewrites nothing.
 - **Linking it on the website** (host and path are the website's own):
   - `webcal://<host>/<path>/studio-<uuid>.ics` for Apple and desktop Outlook
   - `https://calendar.google.com/calendar/r?cid=webcal://<host>/<path>/studio-<uuid>.ics` for Google
