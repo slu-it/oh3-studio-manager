@@ -112,3 +112,25 @@ test("hasLaneHeads: only the combined calendar's day view", () => {
   assert.equal(Y.hasLaneHeads({ studios }, "week"), false);
   assert.equal(Y.hasLaneHeads({ studios: studios.slice(0, 1) }, "day"), false);
 });
+
+const lane = (...blocks) => blocks.map(([from, until]) => span(from, until));
+
+test("cutLanes: a block is cut to the window and keeps its real times", () => {
+  const cut = plain(Y.cutLanes([lane([570, 750]), lane([1300, 1440])], 600, 1380));
+  assert.deepEqual(cut, [
+    [{ from: 600, until: 750, real: { from: 570, until: 750 } }],
+    [{ from: 1300, until: 1380, real: { from: 1300, until: 1440 } }],
+  ]);
+});
+
+test("cutLanes: a block with nothing left in the window is dropped, a minute is enough to stay", () => {
+  assert.deepEqual(plain(Y.cutLanes([lane([540, 600], [1380, 1440], [599, 601])], 600, 1380)), [
+    [{ from: 600, until: 601, real: { from: 599, until: 601 } }],
+  ]);
+});
+
+test("cutLanes: the input is left as it was", () => {
+  const lanes = [lane([570, 750])];
+  Y.cutLanes(lanes, 600, 700);
+  assert.deepEqual(plain(lanes), [lane([570, 750])]);
+});

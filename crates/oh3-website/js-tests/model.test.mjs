@@ -19,7 +19,8 @@ const data = {
   },
 };
 const noon = { date: "2026-12-21", minutes: 12 * 60 };
-const span = (from, until) => ({ from, until });
+// A block: what is drawn (from, until) and the real times of the merged items (real), which default to the drawn ones.
+const span = (from, until, realFrom = from, realUntil = until) => ({ from, until, real: { from: realFrom, until: realUntil } });
 const lanesOn = (date, d = data, now = noon) => plain(C.dayModel(date, d, now).lanes);
 
 test("dayModel: an earlier day is past and shows no blocks, with a lane per studio", () => {
@@ -32,8 +33,8 @@ test("dayModel: today is shaded up to now and shows only the busy time after now
   const model = plain(C.dayModel("2026-12-21", data, noon));
   assert.equal(model.state, "open");
   assert.equal(model.pastUntil, 12 * 60);
-  // 06:00-08:00 is before the hours and before now, 09:30-12:30 is clipped to now, 22:00-24:00 to the hours.
-  assert.deepEqual(model.lanes, [[span(12 * 60, 12 * 60 + 30), span(22 * 60, 23 * 60)], []]);
+  // 06:00-08:00 is before the hours and before now, 09:30-12:30 is drawn from now, 22:00-24:00 to the hours; the real times stay.
+  assert.deepEqual(model.lanes, [[span(12 * 60, 12 * 60 + 30, 570, 750), span(22 * 60, 23 * 60, 22 * 60, 24 * 60)], []]);
 });
 
 test("dayModel: today before the hours has no shading, after them it is all shaded", () => {
@@ -47,7 +48,7 @@ test("dayModel: a later day clips its blocks to the hours and has no shading", (
   const model = plain(C.dayModel("2026-12-24", data, noon));
   assert.equal(model.state, "open");
   assert.equal(model.pastUntil, 7 * 60);
-  assert.deepEqual(model.lanes, [[span(7 * 60, 8 * 60), span(22 * 60, 23 * 60)], []]);
+  assert.deepEqual(model.lanes, [[span(7 * 60, 8 * 60, 6 * 60, 8 * 60), span(22 * 60, 23 * 60, 22 * 60, 24 * 60)], []]);
   // Before the hours or after them, a block is gone.
   assert.deepEqual(lanesOn("2026-12-22"), [[], []]);
 });
@@ -60,7 +61,7 @@ test("dayModel: a free day is open without blocks", () => {
 
 test("dayModel: a block a minute in the window stays, one touching its edge goes", () => {
   const edge = { ...data, busy: { "2026-12-22": [["06:00", "07:00", 0], ["22:59", "24:00", 0], ["23:00", "24:00", 0]] } };
-  assert.deepEqual(lanesOn("2026-12-22", edge), [[span(22 * 60 + 59, 23 * 60)], []]);
+  assert.deepEqual(lanesOn("2026-12-22", edge), [[span(22 * 60 + 59, 23 * 60, 22 * 60 + 59, 24 * 60)], []]);
 });
 
 test("dayModel: days outside from..until are without data, and still have their lanes", () => {
@@ -113,4 +114,44 @@ test("strings: German and English texts for the controls", () => {
   assert.equal(C.strings("en").week, "Week");
   assert.ok(C.strings("de").failed.length > 0);
   assert.notEqual(C.strings("de").failed, C.strings("en").failed);
+});
+
+const windowFrom10 = { ...data, hours: [10, 23] };
+const on = (parts, d = windowFrom10, now = noon, date = "2026-12-22") => lanesOn(date, { ...d, busy: { [date]: parts } }, now);
+
+test("dayModel: a block that starts before the window is drawn from the window and keeps its real times", () => {
+  assert.deepEqual(on([["09:30", "12:30", 0]]), [[span(600, 750, 570, 750)], []]);
+});
+
+test("dayModel: today the block is drawn from now and still has its real times", () => {
+  const eleven = { date: "2026-12-22", minutes: 11 * 60 };
+  assert.deepEqual(on([["09:30", "12:30", 0]], windowFrom10, eleven), [[span(660, 750, 570, 750)], []]);
+});
+
+test("dayModel: today a block that ended before now is not drawn", () => {
+  const one = { date: "2026-12-22", minutes: 13 * 60 };
+  assert.deepEqual(on([["09:30", "12:30", 0]], windowFrom10, one), [[], []]);
+});
+
+test("dayModel: items that overlap only outside the window are one block with the real times of both", () => {
+  assert.deepEqual(on([["08:00", "10:30", 0], ["09:00", "11:00", 0]]), [[span(600, 660, 480, 660)], []]);
+});
+
+test("dayModel: items that touch at the window's edge stay apart, and the one outside is not drawn", () => {
+  assert.deepEqual(on([["09:00", "10:00", 0], ["10:00", "11:00", 0]]), [[span(600, 660)], []]);
+});
+
+test("dayModel: an item that ends where the window ends, or starts where it ends, is not drawn", () => {
+  assert.deepEqual(on([["08:00", "10:00", 0], ["23:00", "24:00", 0]]), [[], []]);
+});
+
+test("dayModel: an item whose real times are invalid is skipped, whatever the window", () => {
+  // The unparsable item would void the valid block if it got in; inverted and empty ones are dropped by the cut
+  // either way.
+  const parts = [["12:00", "11:00", 0], ["12:00", "12:00", 0], ["11:00", "x", 0], ["10:30", "13:00", 0]];
+  assert.deepEqual(on(parts), [[span(630, 780)], []]);
+});
+
+test("dayModel: a block that runs past the window's end is cut there and says its real end", () => {
+  assert.deepEqual(on([["22:00", "24:00", 0]]), [[span(1320, 1380, 1320, 1440)], []]);
 });

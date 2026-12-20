@@ -12,6 +12,8 @@ test("blockText: the name is text as it is, with no escaping of any kind", () =>
 });
 
 test("blockLabel: the text and the times, the accessible name", () => {
-  assert.equal(C.blockLabel("Studio 1 belegt", { from: 600, until: 720 }), "Studio 1 belegt 10:00–12:00");
-  assert.equal(C.blockLabel("Studio 2 booked", { from: 1320, until: 1380 }), "Studio 2 booked 22:00–23:00");
+  assert.equal(C.blockLabel("Studio 1 belegt", { from: 600, until: 720, real: { from: 600, until: 720 } }), "Studio 1 belegt 10:00–12:00");
+  assert.equal(C.blockLabel("Studio 2 booked", { from: 1320, until: 1380, real: { from: 1320, until: 1380 } }), "Studio 2 booked 22:00–23:00");
+  // The times are the real ones, not the drawn ones.
+  assert.equal(C.blockLabel("Studio 1 booked", { from: 600, until: 1380, real: { from: 570, until: 1440 } }), "Studio 1 booked 09:30–24:00");
 });

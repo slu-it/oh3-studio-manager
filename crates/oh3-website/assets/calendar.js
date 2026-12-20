@@ -150,9 +150,10 @@ var OH3Calendar = (function () {
   }
 
   // What one day shows. "past": before today, shaded, no blocks. "nodata": outside from..until, shaded.
-  // "open": busy blocks clipped to the hours (and, today, to now); the time before `pastUntil` is shaded.
-  // `lanes` holds one list of blocks { from, until } per studio, in the file's order, items of a studio that share
-  // an instant merged.
+  // "open": busy blocks; the time before `pastUntil` is shaded.
+  // `lanes` holds one list of blocks per studio, in the file's order: a studio's items that share an instant are
+  // merged on their real times first, then each block is cut to the hours (and, today, to now) for drawing. A block
+  // is { from, until, real: { from, until } }: what is drawn, and the real times that its label says.
   function dayModel(date, data, now) {
     var start = data.hours[0] * 60;
     var end = data.hours[1] * 60;
@@ -169,8 +170,8 @@ var OH3Calendar = (function () {
       if (!Array.isArray(part)) {
         return;
       }
-      var from = Math.max(parseClock(part[0]), start, today ? now.minutes : 0);
-      var until = Math.min(parseClock(part[1]), end);
+      var from = parseClock(part[0]);
+      var until = parseClock(part[1]);
       if (from < until) {
         // An index that names no studio of the file lands in no lane.
         items.push({ from: from, until: until, studio: part[2] });
@@ -180,13 +181,13 @@ var OH3Calendar = (function () {
       state: "open",
       date: date,
       pastUntil: today ? clamp(now.minutes, start, end) : start,
-      lanes: OH3Layout.lanesOf(items, count),
+      lanes: OH3Layout.cutLanes(OH3Layout.lanesOf(items, count), Math.max(start, today ? now.minutes : 0), end),
     };
   }
 
-  // The block's accessible name: its text and the times.
+  // The block's accessible name: its text and its real times, whatever part of it is drawn.
   function blockLabel(text, block) {
-    return text + " " + timeLabel(block.from) + "–" + timeLabel(block.until);
+    return text + " " + timeLabel(block.real.from) + "–" + timeLabel(block.real.until);
   }
 
   function parts(date) {

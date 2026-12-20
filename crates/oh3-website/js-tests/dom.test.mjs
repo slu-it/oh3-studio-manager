@@ -146,6 +146,40 @@ test("a block's title and label are the merged block's times", async () => {
   assert.deepEqual(blocks(root).map((n) => n.getAttribute("title")), ["Studio 1 booked 09:30–14:00", "Studio 1 booked 14:00–15:00"]);
 });
 
+const cutData = (parts) => ({ ...data(["Studio 1"], parts), hours: [10, 23] });
+
+test("a block cut by the window is drawn from the window and says its real times, in title, label and tap line", async () => {
+  const { root } = await shown(cutData([["09:30", "12:30", 0]]), { width: 599 });
+  nextDay(root);
+  const [block] = blocks(root);
+  assert.equal(block.getAttribute("title"), "Studio 1 booked 09:30–12:30");
+  assert.equal(block.getAttribute("aria-label"), "Studio 1 booked 09:30–12:30");
+  // Drawn 10:00-12:30 of the 10:00-23:00 window.
+  assert.equal(block.getAttribute("style"), `top:0%;height:${(150 / 780) * 100}%`);
+  block.click();
+  assert.equal(tapLine(root).textContent(), "Studio 1 booked 09:30–12:30");
+});
+
+test("items that overlap only outside the window are one block with both real times", async () => {
+  const { root } = await shown(cutData([["08:00", "10:30", 0], ["09:00", "11:00", 0]]), { width: 599 });
+  nextDay(root);
+  assert.deepEqual(blocks(root).map((n) => n.getAttribute("title")), ["Studio 1 booked 08:00–11:00"]);
+});
+
+test("an item that only touches the window's edge stays apart and is not drawn", async () => {
+  const { root } = await shown(cutData([["09:00", "10:00", 0], ["10:00", "11:00", 0]]), { width: 599 });
+  nextDay(root);
+  assert.deepEqual(blocks(root).map((n) => n.getAttribute("title")), ["Studio 1 booked 10:00–11:00"]);
+});
+
+test("the short-block rule counts the drawn length, not the real one", async () => {
+  const { root } = await shown(cutData([["09:50", "10:20", 0], ["12:00", "12:29", 0], ["14:00", "14:30", 0]]), { width: 599 });
+  nextDay(root);
+  const found = blocks(root);
+  assert.deepEqual(found.map((n) => n.getAttribute("class")), ["block short", "block short", "block"]);
+  assert.equal(found[0].getAttribute("title"), "Studio 1 booked 09:50–10:20");
+});
+
 test("a name with markup is a text node, never an element, and the attributes hold it as it is", async () => {
   const name = '<b>Studio</b> "1" & <script>';
   const { root, start } = page(data([name, "B"], [["10:00", "12:00", 0]]), { width: 599 });

@@ -176,8 +176,9 @@ a round adds its items to the topics they belong to.
       over it), the text on the blocks legible in its colour.
 - [ ] The same at a frame 400 px wide (iPhone portrait, the day view) with three or four studios: lane headers and
       block texts cut with "…", nothing overflows.
-- [ ] Tap line on an iPhone: a tap on a block shows "Studio 1 belegt 09:30–12:30" under the toolbar, a tap on another
-      block replaces it, a tap elsewhere or ‹ › Heute Tag Woche clears it; VoiceOver announces it.
+- [ ] Tap line on an iPhone: a tap on a block shows "Studio 1 belegt 09:30–12:30" under the toolbar (the block's real
+      times, even where it is drawn from 10:00 or from now: not a bug), a tap on another block replaces it, a tap
+      elsewhere or ‹ › Heute Tag Woche clears it; VoiceOver announces it.
 - [ ] The legend at the bottom: a swatch and the name per studio, in the studios' order; wraps in a narrow frame.
 - [ ] Blocks of one studio that touch (a rental 10–12 and one 12–14) read as two blocks with a hairline, overlapping
       ones as one.

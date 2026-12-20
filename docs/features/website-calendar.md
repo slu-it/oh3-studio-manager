@@ -25,7 +25,7 @@ files' contents in `oh3-website`; this page is the app's side and what the user 
   "Der Kalender konnte nicht geladen werden." A single item that is malformed (not a list, an unparsable time, an index
   that names no studio) is skipped, not refused: the app writes the files, and the page shows the rest.
 - **The window:** the views show 10:00 to 22:00 (`HOURS`, written into the JSON as `hours`); a block that starts
-  earlier or ends later is cut at the edge.
+  earlier or ends later is drawn cut at the edge (its label still says its real times, see "The blocks").
 - **The page** (`assets/layout.js`, `labels.js`, `calendar.js`): every day is split into one lane per studio, in the
   file's order, in both views; the lane's background is a faint tint of its studio's colour, and the shading of the
   past and of days without data lies above it. More than one studio is the combined calendar: its day view has a small
@@ -33,11 +33,14 @@ files' contents in `oh3-website`; this page is the app's side and what the user 
   with coloured blocks and no visible text. A studio's own calendar has one lane, no lane header and text in both
   views. A legend at the bottom shows a swatch and the name of each studio. Colours and names reach the page only
   through the DOM API (text nodes, `setAttribute`, `style.setProperty` of a validated `#rrggbb`), never as HTML.
-- **The blocks.** The page merges within a lane: a studio's items of one day that share an instant are one block
-  (one inside another and chains of overlaps too); items that only touch stay two blocks, with a hairline between them;
+- **The blocks.** The page merges within a lane, on the items' real times: a studio's items of one day that share an
+  instant are one block (one inside another and chains of overlaps too, also where they overlap only outside the
+  window); items that only touch stay two blocks, with a hairline between them. Only then is each merged block cut to
+  the window and, today, to now, for drawing; a block with nothing left to draw is not drawn;
   studios never merge. A block has its studio's colour and text colour and says "Studio 1 belegt" / "Studio 1 booked"
-  (cut with "…" by CSS; no text under 30 minutes, nor in the combined week view). Its tooltip and accessible name are
-  the text with the merged block's times ("Studio 1 belegt 09:30–12:30").
+  (cut with "…" by CSS; no text under 30 minutes of the drawn length, nor in the combined week view). Its tooltip and
+  accessible name are the text with the merged block's **real** times ("Studio 1 belegt 09:30–12:30"), not the cut
+  ones: a block drawn from 10:00 (window) or from 11:00 (now, today) still says 09:30 if it starts then.
 - **The tap line.** A click or tap on a block shows its tooltip text in a line under the toolbar (a polite live region)
   until the next block replaces it, a click elsewhere in the grid, or a navigation (‹ › Heute, Tag | Woche) clears it;
   this is how a touch screen reads a block without a tooltip.

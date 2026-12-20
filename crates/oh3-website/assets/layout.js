@@ -49,6 +49,22 @@ var OH3Layout = (function () {
     return lanes;
   }
 
+  // Every lane's blocks cut to `low`..`high` (minutes) for drawing: { from, until, real: { from, until } }, the
+  // real times as the merge made them. A block with nothing left inside is dropped.
+  function cutLanes(lanes, low, high) {
+    return lanes.map(function (blocks) {
+      var cut = [];
+      blocks.forEach(function (block) {
+        var from = Math.max(block.from, low);
+        var until = Math.min(block.until, high);
+        if (from < until) {
+          cut.push({ from: from, until: until, real: { from: block.from, until: block.until } });
+        }
+      });
+      return cut;
+    });
+  }
+
   // A studio of the file: its name and its two colours, "#rrggbb" each.
   function isStudio(studio) {
     return (
@@ -231,6 +247,7 @@ var OH3Layout = (function () {
     isStudio: isStudio,
     mergeLane: mergeLane,
     lanesOf: lanesOf,
+    cutLanes: cutLanes,
     kindOf: kindOf,
     showsText: showsText,
     hasLaneHeads: hasLaneHeads,
