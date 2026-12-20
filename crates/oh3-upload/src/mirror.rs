@@ -121,10 +121,11 @@ pub fn run(
 }
 
 /// The connection test's check of `folder`: a missing folder is [`TestOutcome::FolderMissing`] and nothing is made;
-/// else it writes `.oh3-test.tmp` there and removes it again.
+/// else it lists the folder, then writes `.oh3-test.tmp` there and removes it again.
 ///
 /// # Errors
-/// A remote call fails, e.g. the write in a folder that is not writable (`Folder` with `PermissionDenied`).
+/// A remote call fails, e.g. the write in a folder that is not writable (`Folder` with `PermissionDenied`); or the
+/// listing has `.oh3-test.tmp` as anything but a regular file (a symlink, a folder): `File`, nothing is written.
 pub fn test_folder(remote: &mut dyn Remote, folder: &str) -> Result<TestOutcome, UploadError> {
     let folder = Folder::parse(folder);
     let mut session = Session {
@@ -135,6 +136,9 @@ pub fn test_folder(remote: &mut dyn Remote, folder: &str) -> Result<TestOutcome,
     if !folder.levels().is_empty() && !session.folder_step(&path, |remote| remote.exists_dir(&path))? {
         return Ok(TestOutcome::FolderMissing);
     }
+    // Listed first: the server would write through a symlink of that name to wherever it points.
+    let listing = session.folder_step(&path, |remote| remote.list(&path))?;
+    only_files_in_the_way(&listing, TEST_FILE)?;
     let file = folder.file(TEST_FILE);
     session.folder_step(&path, |remote| remote.write(&file, &[]))?;
     session.folder_step(&path, |remote| remote.remove(&file))?;
