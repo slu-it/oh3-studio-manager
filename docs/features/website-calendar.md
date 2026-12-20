@@ -66,8 +66,8 @@ files' contents in `oh3-website`; this page is the app's side and what the user 
 
 ## Upload
 With the upload on, the website thread copies the files to a folder on the studio's web host by SFTP after it wrote them
-(ADR 0027; the crate `oh3-upload` does the transfer, the thread in `oh3-ui` the timing). The Website tab's section for it
-comes with a later package; this is the background side.
+(ADR 0027; the crate `oh3-upload` does the transfer, the thread in `oh3-ui` the timing). The Website tab's section for it is
+[below](#the-website-tab); this is the background side.
 - **Settings** (`oh3_ui::settings::UploadSettings`, in `settings.ron` beside the backup settings; keys in
   [configuration](configuration.md)): on or off, server, port (default 22), user, folder, and the trusted host key with
   the `host:port` it was trusted for. A key is only valid for its server: loading a key stored for another `host:port`,
@@ -141,8 +141,8 @@ Fifth tab of the Configuration page ([configuration](configuration.md)), top to 
 zeigen" (the folder is made first if it is not there yet, as the default backup folder is); the last result of this
 session ("Zuletzt erzeugt: So., 20.12.2026, 14:03" in Berlin time, "Fehlgeschlagen: <detail>" in the error colour, or
 "Noch nicht erzeugt"); "Jetzt erzeugen"; the hint "Änderungen erscheinen 3 Minuten nach der letzten Änderung in den
-Dateien."; last the list "Dateien je Studio" / "Files per studio", so that the status and the button stay in view
-above it with many studios.
+Dateien."; then the upload section ([below](#the-upload-section)); last the list "Dateien je Studio" / "Files per
+studio", so that the status and the buttons stay in view above it with many studios.
 
 The list exists because the files are named by studio ID, so it says which is which. It has one block per studio in the
 studio list's order (the name, below it `studio-<uuid>.html` and `studio-<uuid>.ics`, built with
@@ -151,3 +151,49 @@ the `.json` names are not shown. The file names are weak, selectable text (mark 
 focus), long text wraps.
 
 The click is left in `WebsiteTabState`; the app takes it each frame and calls `Website::generate_now()`.
+
+### The upload section
+`pages/website/upload_view.rs` draws it, `upload_form.rs` holds the fields and what is wrong with them,
+`upload_text.rs` the error texts. It reads an `UploadView` and returns an `UploadRequest` ([Upload](#upload)); it
+starts no thread and stores nothing. Top to bottom:
+- The heading "Hochladen (SFTP)" and the checkbox "Auf einen Server hochladen (SFTP)" / "Upload to a server (SFTP)".
+- While it is ticked, the fields, each a label above a single-line field (the look of the sheets' fields, 44 pt high):
+  "Server" (hint "z. B. ssh.example.de"), "Port" (digits only: other characters are dropped as typed), "Benutzer",
+  "Passwort" (dots; the hint "gespeichert" while a password is stored, and an empty field keeps it) and "Ordner" (the
+  placeholder "Anmeldeordner", and a weak line: empty is the folder after login, "kalender" lies inside it,
+  "/html/kalender" is absolute). Every field has its label as its accessible name; the password's value is not in the
+  accessibility tree (egui gives a password field's value as bullets, one per character).
+- **Problems** under a field, in the error colour, once the field was edited or the focus left it: "Bitte einen Server
+  angeben." (host empty), "Bitte einen Benutzer angeben.", "Port von 1 bis 65535." and "Bitte ein Passwort angeben."
+  (none stored and none typed). While any holds with the box ticked, both buttons are disabled; a fresh form shows
+  no message before the user touches a field, though its buttons are disabled already.
+- The buttons in one row, each under an id of its own, so that the focus stays on it while the lines around it change:
+  "Speichern" (also with the box unticked, so that "off" can be saved) and, while ticked, "Verbindung testen". Both
+  return their request with the settings of the **saved** settings' clone edited with the fields (the clone keeps the
+  trusted key, which `UploadSettings` drops for another host or port; an invalid port keeps the saved one) and the typed
+  password, `None` when the field is empty. A save clears the typed password at once (a password typed before the box
+  was unticked is not sent with the save of "off"); a test keeps it. While a save runs the button reads "Wird
+  gespeichert …" and is disabled, while a test runs "Teste …".
+- Under the buttons, each line only when it applies, in this order: the save ("Gespeichert.", "Passwort nicht
+  gespeichert: <detail>" or "Speichern nicht abgeschlossen: <detail>", the last two in the error colour); the file
+  warning whenever the password is in the fallback file ("Kein Schlüsselbund gefunden: …", in the warning colour); the
+  test ("Verbindung in Ordnung.", the same with "Der Ordner fehlt und wird beim Hochladen angelegt.", "Kein Passwort.",
+  or the error); the note "Schlüssel vertraut, wird mit „Speichern“ übernommen." while a pending trust is for the
+  form's server; the last upload ("Hochgeladen: So., 20.12.2026, 14:03", "Hochladen fehlgeschlagen: <error>" in the
+  error colour, "Passwort nicht lesbar: <detail>", "Das Passwort konnte nicht geladen werden."; none for "off").
+- **Error texts** (`upload_text::error_text`): a sentence, then ": <detail>" where there is one: "Server nicht
+  erreichbar", "Zeitüberschreitung", "Anmeldung abgelehnt: Benutzer oder Passwort falsch", "Keine Schreibrechte im
+  Ordner <path>" (a folder the server refuses), "Ordner <path> nicht nutzbar", "Datei <name> nicht hochgeladen" (a file
+  has no path, so a refused file is this too), "Lokale Datei nicht lesbar", "Fehler".
+- **The key prompt** takes the place of the error text for a test or an upload that failed on the host key. An unknown
+  key: "Neuer Server-Schlüssel (ssh-ed25519): SHA256:…" (selectable), "Vergleichen Sie ihn mit den Angaben Ihres
+  Anbieters." and "Schlüssel vertrauen". A changed key: in the error colour "Der Schlüssel des Servers hat sich
+  geändert. Bisher: … Jetzt: …", "Prüfen Sie das mit Ihrem Anbieter, bevor Sie ihm vertrauen." and "Neuen Schlüssel
+  vertrauen". The button returns `Trust` with the key shown and, for a test, the server the test ran against
+  (`TestState` carries it), for the upload status the saved settings' server. Tab order: the checkbox, the fields, the
+  buttons, then the trust buttons.
+- **The form's life.** `WebsiteTabState` makes the fields from the saved settings when the section is first drawn and
+  again when a save changed the shown settings (a change of the trusted key alone keeps the edits). Leaving the tab or
+  the page drops unsaved edits and the typed password: `pages::show` calls `WebsiteTabState::leave()` on every frame on
+  another page or tab and, if there was a form, returns `UploadRequest::ClearTest`, so the app forgets a finished
+  test. The typed password is never in a `Debug` text of the tab.

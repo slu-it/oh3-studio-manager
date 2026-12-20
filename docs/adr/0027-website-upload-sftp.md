@@ -264,6 +264,11 @@ the pending trust. The app does the work (`app/upload_actions.rs`); no `Debug` o
   which clears a stop of the website thread. For another server (a test of unsaved fields) the key is a **pending
   trust**: the next save of that `host:port` applies it, and tests of that `host:port` use it; a save of a third server
   leaves it. Trusting clears the test result.
+- **The form** lives in `WebsiteTabState` (`upload_view.rs`, `upload_form.rs`): the checkbox, the field texts and the
+  typed password, made from the saved settings when the section is first drawn and again when a save changed them.
+  Leaving the tab or the page drops unsaved edits (decided 2026-12-20: the next visit starts from the saved settings)
+  and sends `ClearTest`. "Speichern" sends the saved settings' clone edited with the fields, so the trusted key
+  survives; the typed password is cleared once the request is returned.
 - A save or test thread still running at exit is not waited for: it is detached, and the process ends.
 
 ### Where the code lives

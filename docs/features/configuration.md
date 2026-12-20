@@ -41,7 +41,8 @@
 - Backup tab (`pages/backup.rs`): the backup folder, the interval, "Jetzt sichern" / "Back up now" and the status line;
   see [backup](backup.md#the-backup-tab).
 - Website tab (`pages/website.rs`): the folder of the public calendars with "Im Finder zeigen" / "Show in Finder", the
-  last result, "Jetzt erzeugen" / "Generate now", a hint about the 3 minutes and the file names per studio; see
+  last result, "Jetzt erzeugen" / "Generate now", a hint about the 3 minutes, the upload section (SFTP: checkbox, server,
+  port, user, password, folder, "Speichern" and "Verbindung testen", the key prompt) and the file names per studio; see
   [website calendar](website-calendar.md#the-website-tab).
 - Each segment is a button for screen readers with its selected state, can be focused and is activated with Enter or
   Space.
