@@ -74,10 +74,10 @@ a round adds its items to the topics they belong to.
       selected segment; the focus ring and the focused swatch's highlight (faint in the dark theme?).
 - [ ] The (i) icon beside "Titel" in the booking and entry sheets: big enough to notice, faint enough not to distract?
       Its focus ring and hover highlight, and the grey placeholder in the empty title (told apart from a typed title?).
-- [ ] The Overview's panel of unpaid bookings (ADR 0017): its shade beside the calendar, the cards (lighter on it, the
+- [ ] The Overview's to-do panel (ADR 0017, ADR 0025): its shade beside the calendar, the cards (lighter on it, the
       hover and focus highlight, the focus ring), the overdue day in the warning colour (orange: read as "late"?), the
-      collapsed strip with its small count; the count pill on the sidebar's Overview row, selected and not (number
-      sharp, ends round inside the highlight).
+      collapsed strip with its small total and the headline turned to read upwards under it (its place and sharpness, in
+      both themes).
 - [ ] Staffing conflicts (ADR 0018): the warning tape (6 pt, amber or red with black or white stripes) on all eight
       studio colours, in 15- and 30-minute blocks and behind a booking's own entries (mixed with the panel: still
       noticed?); text cut cleanly at the tape; the 4-pt tape on month chips; the drag preview's time tag below its top
