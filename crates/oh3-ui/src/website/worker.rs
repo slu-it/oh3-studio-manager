@@ -5,12 +5,14 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 use std::time::Duration;
 
+use egui::Color32;
 use oh3_core::StudioId;
 use oh3_website::StudioCalendar;
 
 use super::schedule::Schedule;
 use super::{Clock, WebsiteCommand, WebsiteEvent};
 use crate::store::{Failure, PublicCalendarData};
+use crate::studio_colors::{contrast_mark, fill};
 
 /// What the thread starts with.
 pub(super) struct Setup {
@@ -55,7 +57,8 @@ pub(super) fn run(
 }
 
 /// Every studio's calendar from the store's data, in the studios' order: the rule's items
-/// ([`oh3_core::availability()`]) split into Berlin days ([`oh3_core::item_days()`]).
+/// ([`oh3_core::availability()`]) split into Berlin days ([`oh3_core::item_days()`]), the studio's light fill and the
+/// mark on it ([`fill()`], [`contrast_mark()`]) as its colours.
 pub(super) fn calendars(data: &PublicCalendarData) -> Vec<StudioCalendar> {
     let ids: Vec<StudioId> = data.studios.iter().map(|studio| studio.id).collect();
     oh3_core::availability(
@@ -68,14 +71,24 @@ pub(super) fn calendars(data: &PublicCalendarData) -> Vec<StudioCalendar> {
         data.last,
     )
     .into_iter()
-    // The rule answers one row per studio in the order it was given: the names follow the same order.
+    // The rule answers one row per studio in the order it was given: the names and colours follow the same order.
     .zip(&data.studios)
-    .map(|((studio, items), named)| StudioCalendar {
-        studio,
-        name: named.name.as_str().to_owned(),
-        days: oh3_core::item_days(&items, data.first, data.last),
+    .map(|((studio, items), named)| {
+        let light = fill(named.color, false);
+        StudioCalendar {
+            studio,
+            name: named.name.as_str().to_owned(),
+            color: hex(light),
+            text: hex(contrast_mark(light)),
+            days: oh3_core::item_days(&items, data.first, data.last),
+        }
     })
     .collect()
+}
+
+/// `#rrggbb`, lowercase, of `color` (its alpha left out).
+fn hex(color: Color32) -> String {
+    format!("#{:02x}{:02x}{:02x}", color.r(), color.g(), color.b())
 }
 
 /// Makes the calendars from the store's answer and writes them into `folder`: `Done` at the clock's time, or `Failed`

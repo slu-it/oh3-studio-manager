@@ -20,6 +20,8 @@ fn studio(n: u128, parts: &[(u16, u16)]) -> StudioCalendar {
     StudioCalendar {
         studio: StudioId(Uuid::from_u128(n)),
         name: format!("S{n}"),
+        color: String::new(),
+        text: String::new(),
         days,
     }
 }

@@ -27,6 +27,11 @@ pub struct StudioCalendar {
     pub studio: StudioId,
     /// The studio's name as the user wrote it: user text, written escaped into the JSON.
     pub name: String,
+    /// The studio's colour as `#rrggbb` (lowercase): its blocks, its lane's tint and its swatch.
+    pub color: String,
+    /// The text colour on `color` as `#rrggbb` (lowercase): black or white.
+    pub text: String,
+    /// The studio's items per Berlin day, each day's parts sorted by start, then until.
     pub days: BTreeMap<Date, Vec<DayBusy>>,
 }
 

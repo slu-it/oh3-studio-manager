@@ -4,8 +4,8 @@ use crate::test_support::{id, kind, studio, type_id};
 use jiff::Timestamp;
 use jiff::civil::{Date, date};
 use oh3_core::{
-    BreakLength, CalendarEntry, EntryDetails, EntryId, EntryLink, PeopleWorking, Planning, StaffingRole, StudioId,
-    TimeRange, TypePattern,
+    BreakLength, CalendarEntry, EntryDetails, EntryId, EntryLink, PeopleWorking, Planning, StaffingRole, Studio,
+    StudioColor, StudioId, TimeRange, TypePattern,
 };
 use oh3_website::{Written, file_stem, write_calendars};
 use rstest::rstest;
@@ -25,15 +25,22 @@ fn clock() -> Clock {
     Arc::new(|| at("08:00").to_zoned_datetime(oh3_core::berlin().clone()))
 }
 
-/// Two studios, one person working with a break of 30 minutes, and one entry that binds the person in the first
-/// studio from 10:00 to 12:00 on [`FIRST`]: the rule makes both studios busy.
+fn coloured(studio: Studio, color: StudioColor) -> Studio {
+    Studio { color, ..studio }
+}
+
+/// Two studios (orange and blue), one person working with a break of 30 minutes, and one entry that binds the person
+/// in the first studio from 10:00 to 12:00 on [`FIRST`]: the rule makes both studios busy.
 fn data() -> PublicCalendarData {
     let mut binds = kind(1, "Shooting", TypePattern::Plain);
     binds.staffing = StaffingRole::Binds;
     PublicCalendarData {
         first: FIRST,
         last: LAST,
-        studios: vec![studio(1, "Studio 1"), studio(2, "Studio 2")],
+        studios: vec![
+            coloured(studio(1, "Studio 1"), StudioColor::Orange),
+            coloured(studio(2, "Studio 2"), StudioColor::Blue),
+        ],
         types: vec![binds],
         entries: vec![CalendarEntry {
             id: EntryId(uuid::Uuid::from_u128(1)),
@@ -60,7 +67,7 @@ fn files(folder: &Path) -> BTreeSet<String> {
 }
 
 #[test]
-fn the_calendars_are_the_rules_busy_spans_per_studio_split_into_days() {
+fn the_calendars_are_the_rules_items_per_studio_split_into_days_with_the_studios_colours() {
     let data = data();
 
     let calendars = calendars(&data);
@@ -77,10 +84,12 @@ fn the_calendars_are_the_rules_busy_spans_per_studio_split_into_days() {
     );
     let expected: Vec<StudioCalendar> = rule
         .into_iter()
-        .zip(["Studio 1", "Studio 2"])
-        .map(|((studio, items), name)| StudioCalendar {
+        .zip([("Studio 1", "#ff9500", "#000000"), ("Studio 2", "#007aff", "#ffffff")])
+        .map(|((studio, items), (name, color, text))| StudioCalendar {
             studio,
             name: name.to_string(),
+            color: color.to_string(),
+            text: text.to_string(),
             days: oh3_core::item_days(&items, FIRST, LAST),
         })
         .collect();

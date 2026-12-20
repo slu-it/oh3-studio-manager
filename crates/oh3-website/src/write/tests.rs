@@ -28,6 +28,8 @@ pub(super) fn calendar(n: u128, busy: &[(u16, u16)]) -> StudioCalendar {
     StudioCalendar {
         studio: studio(n),
         name: format!("Studio {n}"),
+        color: "#ff9500".to_string(),
+        text: "#000000".to_string(),
         days,
     }
 }
