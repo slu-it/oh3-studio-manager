@@ -406,6 +406,8 @@ fn spawn_thread(work: Box<dyn FnOnce() + Send>) -> io::Result<JoinHandle<()>> {
 #[cfg(test)]
 mod exit_tests;
 #[cfg(test)]
+mod lost_tests;
+#[cfg(test)]
 mod restore_tests;
 #[cfg(test)]
 mod settings_tests;

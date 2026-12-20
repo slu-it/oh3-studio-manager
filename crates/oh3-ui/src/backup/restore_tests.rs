@@ -10,7 +10,7 @@ use std::path::Path;
 use tempfile::TempDir;
 
 /// A closed database file holding the one studio `studio`, as a backup the user picks: `<folder>/<file_name>`.
-fn backup_holding(folder: &TempDir, file_name: &str, studio: &str) -> PathBuf {
+pub(super) fn backup_holding(folder: &TempDir, file_name: &str, studio: &str) -> PathBuf {
     let made = tempfile::tempdir().unwrap();
     let db = Database::open_in(made.path()).unwrap();
     db.add_studio(&name(studio), StudioColor::Blue).unwrap();
@@ -22,7 +22,7 @@ fn backup_holding(folder: &TempDir, file_name: &str, studio: &str) -> PathBuf {
 }
 
 /// The names of the studios in the database file at `path`, read without changing it.
-fn studios_in(path: &Path) -> Vec<String> {
+pub(super) fn studios_in(path: &Path) -> Vec<String> {
     let conn = rusqlite::Connection::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
     conn.prepare("SELECT name FROM studios ORDER BY position")
         .unwrap()
@@ -33,7 +33,7 @@ fn studios_in(path: &Path) -> Vec<String> {
 }
 
 /// The app's store on the database `db` holding the studio `studio`, with its own notify signals.
-fn live_store(db: Database, studio: &str) -> (Store, mpsc::Receiver<()>) {
+pub(super) fn live_store(db: Database, studio: &str) -> (Store, mpsc::Receiver<()>) {
     db.add_studio(&name(studio), StudioColor::Blue).unwrap();
     let (signal, signals) = mpsc::channel();
     let store = Store::start(db, move || {
@@ -72,7 +72,7 @@ fn events_until(thread: &Thread, last: fn(&BackupEvent) -> bool) -> Vec<BackupEv
 }
 
 /// The thread's events up to the restore's answer, and the answer.
-fn until_restored(thread: &Thread) -> (Vec<BackupEvent>, RestoreOutcome) {
+pub(super) fn until_restored(thread: &Thread) -> (Vec<BackupEvent>, RestoreOutcome) {
     let mut events = events_until(thread, |event| matches!(event, BackupEvent::Restored(_)));
     let Some(BackupEvent::Restored(outcome)) = events.pop() else {
         panic!("the answer comes last: {events:?}");
@@ -81,7 +81,7 @@ fn until_restored(thread: &Thread) -> (Vec<BackupEvent>, RestoreOutcome) {
 }
 
 /// The `Done` of the pre-restore backup written at `hh:mm` into `folder`.
-fn pre_restore_done(folder: &Path, time: &str) -> BackupEvent {
+pub(super) fn pre_restore_done(folder: &Path, time: &str) -> BackupEvent {
     BackupEvent::Done {
         name: BackupName::parse(&file(time, "pre-restore")).unwrap(),
         path: folder.join(file(time, "pre-restore")),
@@ -89,7 +89,7 @@ fn pre_restore_done(folder: &Path, time: &str) -> BackupEvent {
 }
 
 /// The staging folder of the data folder `tmp`.
-fn staging(tmp: &TempDir) -> PathBuf {
+pub(super) fn staging(tmp: &TempDir) -> PathBuf {
     tmp.path().join(STAGING_DIR_NAME)
 }
 
@@ -285,7 +285,7 @@ fn a_database_another_connection_holds_is_not_swapped_and_a_new_store_reads_the_
 
 /// A file of schema version 1 without a table, as the user picks it: it passes the restore's checks, but migration 2
 /// fails on its missing `planning` table.
-fn version_one_without_tables(folder: &TempDir) -> PathBuf {
+pub(super) fn version_one_without_tables(folder: &TempDir) -> PathBuf {
     let picked = folder.path().join(file("07:00", "manual"));
     let conn = rusqlite::Connection::open(&picked).unwrap();
     conn.pragma_update(None, "user_version", 1).unwrap();
@@ -346,66 +346,6 @@ fn a_restored_file_that_does_not_migrate_is_replaced_by_the_pre_restore_backup()
         set(&[file("08:10", "pre-restore"), file("08:10", "pre-update")])
     );
     assert_eq!(version_and_tables(&folder.join(file("08:10", "pre-update"))), (1, 0));
-    assert_eq!(files(&staging(&tmp)), set(&[]));
-}
-
-#[test]
-fn a_pre_restore_backup_that_cannot_be_put_back_loses_the_store_and_names_the_backup() {
-    let (tmp, db) = data_folder();
-    let saved = tempfile::tempdir().unwrap();
-    let picked = version_one_without_tables(&saved);
-    let (store, _store_signals) = live_store(db, "Neu");
-    // A `-wal` lands beside each backup (a sync client, say), so putting the pre-restore backup back is refused.
-    let mut thread = Thread::start_with_write(
-        tmp.path(),
-        BackupSettings::default(),
-        Box::new(|source, target, kind, now| {
-            let written = source.write(target, kind, now)?;
-            std::fs::write(format!("{}-wal", written.path.display()), "").unwrap();
-            Ok(written)
-        }),
-    );
-    assert_eq!(thread.until_now(), vec![BackupEvent::Latest(None)]);
-    thread.clock.set("08:10");
-
-    thread.backups.restore(picked, store).unwrap();
-
-    let (events, outcome) = until_restored(&thread);
-    let folder = default_folder(&tmp);
-    let pre_restore = folder.join(file("08:10", "pre-restore"));
-    assert_eq!(
-        events,
-        vec![
-            BackupEvent::Running(BackupKind::PreRestore),
-            pre_restore_done(&folder, "08:10")
-        ]
-    );
-    let RestoreOutcome::Lost { detail, old_data } = outcome else {
-        panic!("{outcome:?}");
-    };
-    assert_eq!(old_data, pre_restore);
-    let in_use = StorageError::NotRestorable {
-        path: pre_restore.clone(),
-        reason: oh3_storage::NotRestorable::InUse,
-    };
-    let migrate = format!(
-        "cannot migrate database {} to schema version 2: ",
-        tmp.path().join(DATABASE_FILE_NAME).display()
-    );
-    assert!(detail.starts_with(&migrate), "{detail}");
-    assert!(
-        detail.ends_with(&format!("; the old data did not open again: {in_use}")),
-        "{detail}"
-    );
-    assert_eq!(studios_in(&pre_restore), ["Neu"]);
-    assert_eq!(
-        files(&folder),
-        set(&[
-            file("08:10", "pre-restore"),
-            format!("{}-wal", file("08:10", "pre-restore")),
-            file("08:10", "pre-update")
-        ])
-    );
     assert_eq!(files(&staging(&tmp)), set(&[]));
 }
 
