@@ -1,1 +1,172 @@
-/* placeholder css */
+:root {
+  --bg: #ffffff;
+  --text: #1f2328;
+  --muted: #6b7280;
+  --line: #e3e5e8;
+  --shade: #f1f2f4;
+  --shade-nodata: repeating-linear-gradient(135deg, #f1f2f4, #f1f2f4 6px, #e9eaed 6px, #e9eaed 12px);
+  --busy: #c9cdd3;
+  --busy-text: #1f2328;
+  --accent: #1f2328;
+  --focus: #2563eb;
+  --hour-height: 2.4rem;
+  --radius: 6px;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  padding: 0.5rem;
+  background: var(--bg);
+  color: var(--text);
+  font: 14px/1.4 var(--font);
+}
+
+.message {
+  margin: 1rem 0;
+  color: var(--muted);
+}
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin-bottom: 0.5rem;
+}
+
+.nav,
+.toggle {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.range {
+  flex: 1 1 auto;
+  font-weight: 600;
+}
+
+button {
+  font: inherit;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 0.3rem 0.7rem;
+  cursor: pointer;
+}
+
+button:hover:not([disabled]) {
+  background: var(--shade);
+}
+
+button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+button[disabled] {
+  color: var(--muted);
+  cursor: default;
+  opacity: 0.5;
+}
+
+button[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--bg);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: 3rem repeat(var(--days), minmax(0, 1fr));
+  border-top: 1px solid var(--line);
+  border-left: 1px solid var(--line);
+}
+
+.col {
+  border-right: 1px solid var(--line);
+  min-width: 0;
+}
+
+.head {
+  padding: 0.3rem 0.25rem;
+  text-align: center;
+  font-weight: 600;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.head.today {
+  color: var(--bg);
+  background: var(--accent);
+}
+
+.body {
+  position: relative;
+  height: calc(var(--rows) * var(--hour-height));
+  border-bottom: 1px solid var(--line);
+  background-image: linear-gradient(to bottom, var(--line) 1px, transparent 1px);
+  background-size: 100% calc(100% / var(--rows));
+}
+
+.state-nodata .shade {
+  background: var(--shade-nodata);
+}
+
+.shade {
+  position: absolute;
+  left: 0;
+  right: 0;
+  background: var(--shade);
+  opacity: 0.9;
+}
+
+.block {
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  overflow: hidden;
+  padding: 0.15rem 0.4rem;
+  background: var(--busy);
+  color: var(--busy-text);
+  border-radius: var(--radius);
+  font-size: 0.85em;
+}
+
+.axis .body {
+  background: none;
+}
+
+.axis .head {
+  border-bottom-color: transparent;
+}
+
+.hour {
+  position: absolute;
+  right: 0.3rem;
+  transform: translateY(-50%);
+  color: var(--muted);
+  font-size: 0.8em;
+}
+
+/* Each label is centred on its line, the first sits just below the top line and the last just above the bottom one. */
+.axis .hour:first-child {
+  transform: none;
+}
+
+.axis .hour:last-child {
+  transform: translateY(-100%);
+}
+
+@media (max-width: 599px) {
+  .grid {
+    grid-template-columns: 2.6rem repeat(var(--days), minmax(0, 1fr));
+  }
+}
