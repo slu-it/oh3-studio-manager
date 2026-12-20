@@ -17,6 +17,9 @@ mod info_icon;
 mod layer_tests;
 mod name_field;
 mod opening;
+mod restore_confirm;
+#[cfg(test)]
+mod restore_confirm_tests;
 mod saving;
 mod sheet;
 #[cfg(test)]
@@ -105,6 +108,9 @@ pub struct Dialogs {
     /// Whether the entry sheet below asked for the booking sheet and gets the booking saved.
     booking_for_entry: bool,
     confirm: Option<confirm::ConfirmDelete>,
+    /// The open confirmation to restore a backup (ADR 0024), and the file once it was confirmed, for the app to take.
+    restore: Option<restore_confirm::ConfirmRestore>,
+    restore_confirmed: Option<std::path::PathBuf>,
     /// Whether the booking sheet open now is for a new booking that no entry asked for: its page opens once it is saved.
     open_saved_booking: bool,
     /// The booking to open next, for the app to take.
@@ -190,6 +196,16 @@ impl Dialogs {
         self.booking_to_open.take()
     }
 
+    /// Asks whether to restore the backup file `path`, which the dialog names with `label` ("Sicherung vom …").
+    pub fn open_restore(&mut self, path: std::path::PathBuf, label: String) {
+        self.restore = Some(restore_confirm::ConfirmRestore::new(path, label));
+    }
+
+    /// The file whose restore the user confirmed since the last call.
+    pub fn take_restore_confirmed(&mut self) -> Option<std::path::PathBuf> {
+        self.restore_confirmed.take()
+    }
+
     /// Opens a customer sheet whose save, sent at `now`, waits for its answer, and returns the attempt: a second sheet
     /// that waits, for tests of several pending saves.
     #[cfg(any(test, feature = "test-support"))]
@@ -229,6 +245,7 @@ impl Dialogs {
             || self.booking_sheet.is_some()
             || self.customer_sheet.is_some()
             || self.confirm.is_some()
+            || self.restore.is_some()
     }
 
     /// Whether `show` will send a dialog's question to the worker (the target's entry count, a customer's upcoming
@@ -346,6 +363,22 @@ impl Dialogs {
                     _ => {}
                 }
                 send(command);
+            }
+        }
+        self.show_restore(ctx);
+    }
+
+    /// Draws the restore confirmation, if open: above everything else.
+    fn show_restore(&mut self, ctx: &egui::Context) {
+        let Some(confirm) = &mut self.restore else {
+            return;
+        };
+        match confirm.show(ctx) {
+            restore_confirm::RestoreStep::Open => {}
+            restore_confirm::RestoreStep::Cancelled => self.restore = None,
+            restore_confirm::RestoreStep::Confirmed(path) => {
+                self.restore = None;
+                self.restore_confirmed = Some(path);
             }
         }
     }

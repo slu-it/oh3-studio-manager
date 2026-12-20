@@ -99,6 +99,15 @@ kind_manual = { de = "manuell", en = "manual" }
 kind_exit = { de = "beim Beenden", en = "on exit" }
 kind_pre_update = { de = "vor Update", en = "before update" }
 kind_pre_restore = { de = "vor Wiederherstellung", en = "before restore" }
+restore = { de = "Wiederherstellen …", en = "Restore …" }
+restore_title = { de = "Daten wiederherstellen?", en = "Restore data?" }
+# The dialog's first line names the file: %{when} and %{kind} as on the status line, or the file name when it is not one of ours.
+restore_what = { de = "Sicherung vom %{when} (%{kind})", en = "Backup of %{when} (%{kind})" }
+restore_file = { de = "Datei: %{name}", en = "File: %{name}" }
+restore_text = { de = "Alle jetzigen Daten werden durch diese Sicherung ersetzt. Vorher sichert die App die jetzigen Daten (vor Wiederherstellung).", en = "All current data is replaced by this backup. Before that, the app backs up the current data (before restore)." }
+restore_confirm = { de = "Wiederherstellen", en = "Restore" }
+restoring = { de = "Daten werden wiederhergestellt …", en = "Restoring data …" }
+restored = { de = "Wiederhergestellt: %{name}", en = "Restored: %{name}" }
 explanation = { de = "Die App sichert die Daten in diesen Ordner: im gewählten Abstand, wenn sich etwas geändert hat, beim Beenden und vor jedem Update der Daten. Sie behält die letzten 12 automatischen Sicherungen und die letzte vom Beenden; manuelle Sicherungen bleiben alle.", en = "The app backs up the data into this folder: at the chosen interval when something changed, on exit, and before every update of the data. It keeps the last 12 automatic backups and the last one from exit; manual backups are all kept." }
 
 # Buttons shared by the sheet, the dialog and the detail page.
