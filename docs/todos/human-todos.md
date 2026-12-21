@@ -205,6 +205,14 @@ a round adds its items to the topics they belong to.
 - [ ] After an app update (the app is signed ad hoc), macOS may ask again for access to that item ("Immer erlauben").
       Check whether it does, whether the saved password still loads after "Immer erlauben", and what the app shows if
       the prompt is declined (a keychain error, not a file).
+- [ ] With the upload switched off at start, ticking "Auf einen Server hochladen" asks the Keychain once (if a password
+      is stored) and then shows "gespeichert"; no prompt comes before the tick.
+- [ ] A real upload to the studio's web host: "Verbindung testen" shows the host's key fingerprint; compare it with
+      what the host publishes, trust it, save, "Jetzt erzeugen". The files then appear in the chosen folder (on many
+      hosts the login folder is not writable: use the web root's subfolder), the page loads from the website, and the
+      `.ics` subscription from there works on the iPhone (see the Website calendars topic).
+- [ ] The web host serves `.ics` as `text/calendar` (`curl -I https://…/studios.ics`); if not, an `.htaccess` line
+      `AddType text/calendar .ics` on Apache hosts.
 
 ## Real data size
 - [ ] With a copy of real data or some hundred customers and bookings: searching, sorting and scrolling the tables and

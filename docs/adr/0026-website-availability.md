@@ -282,7 +282,7 @@ feed would need a server, which this app does not have.
   `studios-<studio uuid>-<start>-<end>@oh3-studio-manager`, which keeps them apart from the per-studio ones.
 - **Transparent.** Events are `TRANSPARENT`: a subscriber's own free/busy is not blocked by the studio's bookings; the
   events are information.
-- The upload stays a later step.
+- The upload stays a later step (built since: ADR 0027).
 
 Alternatives (decided with Stefan):
 - The `icalendar` crate: active and widely used, but it needs chrono and uuid v4, and it silently adds `DTSTAMP=now`
@@ -303,7 +303,8 @@ pending, nothing happens. This replaces "Not at exit" in "When it generates".
 
 ## Consequences
 
-- The upload (a later step) has the files ready and can compare them; it needs its own ADR (network, `safety.md`).
+- The upload (a later step) has the files ready and can compare them; it needs its own ADR (network, `safety.md`):
+  ADR 0027.
 - A calendar not regenerated for a long time shows a shrinking horizon; the date change at midnight regenerates while
   the app runs.
 - With one person working, every shooting blocks every studio for its time and a break on each side.

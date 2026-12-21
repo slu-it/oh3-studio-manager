@@ -80,7 +80,8 @@ With the upload on, the website thread copies the files to a folder on the studi
   status `NoPassword`; a password that cannot be read, or a load that ended without an answer, sends `None` too, and the
   upload status says why. With the upload off or its settings incomplete, nothing is loaded and nothing is sent: the
   thread starts without an upload, and the upload status stays empty. A configuration sent (at start, or by the tab
-  after a save or a trusted key) starts a new run of upload failures for the banner.
+  after a save or a trusted key) starts a new run of upload failures for the banner and clears a status of no
+  password, an unreadable password or off.
 - **When it runs.** After every write that worked (`Done`) while an upload is set and not stopped, with a deadline of
   60 s; `SetUpload` itself uploads nothing: the first upload comes with the next run, and sends all files.
 - **The map.** The thread keeps, for the session, the bytes it last uploaded per file; a file goes up when its bytes

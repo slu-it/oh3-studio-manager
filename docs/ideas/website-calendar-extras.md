@@ -2,9 +2,13 @@
 
 Ideas around the public availability calendars (ADR 0026) that step 1 left out. None of them is decided.
 
-- **Upload** (the next step): copy the changed files of `<data folder>/website/` to the website after each run (SFTP,
-  WebDAV or an HTTP endpoint of the website). Needs an ADR (network, credentials stored in the Keychain, `safety.md`),
-  a setting for the target and a status on the Website tab. Possibly an upload at exit, since step 1 makes nothing then.
+- **Upload:** built by SFTP (ADR 0027). Left out there:
+  - **SSH key login** instead of a password (no secret to store; the key in `~/.ssh` or an agent).
+  - **FTP, FTPS or WebDAV** for hosts without SFTP.
+  - **Deleting the app's files on the old server** when the upload is switched off or moved to another server or
+    folder (today they stay).
+  - **A button to remove the stored password** (switching off keeps it in the keychain or the file).
+  - **A list of the remote files** on the Website tab, and **upload progress** for a slow connection.
 - **Detailed private feed for the team:** an iCalendar subscription with customers, booking names and entry types,
   for the studio's people. The website has no safe place for it (a secret URL on a public web space is only obscure);
   it needs a server of its own, e.g. if the data ever moves to one.

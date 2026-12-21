@@ -52,7 +52,9 @@ Read the finished brief against the plan's Decisions: a brief that says somethin
 3. Signatures and behaviour of new API, incl. which thread it runs on. External tools' behaviour as measured.
 4. Tests per behaviour with their level; the function to extract from a widget; existing test files to extend (one
    near 500 lines: name the new file to split into); the input on which only each new guard decides; the
-   failing-on-master test for a fix; hostile inputs.
+   failing-on-master test for a fix; hostile inputs. A feature split into an app-side package and a view package: the
+   view's brief lists every path of the app side it must reach and asks for a test per path driven through the view
+   (the SFTP round's "a save loads the stored password" was tested on the app side only, and the view could not reach it).
 5. Test targets beyond `verify.sh --changed`; whether the package needs the window-test mutation run (wiring only
    window tests reach). A package that changes what the window shows where (a panel, a margin, a page's layout) runs
    `verify.sh --ui` too: the window tests read pixels at fixed places.

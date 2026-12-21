@@ -28,3 +28,5 @@ paths:
 - In a line that may be cut at its end, the word that decides what it means comes first ("Überschneidung: 12:30 …").
 - A list that grows with the data (studios, files) goes after a page's status and actions, never between them: with a
   few rows it pushes the button below the fold (Website tab, 2026-12-20).
+- State the app keeps beside the data (settings, a password in memory, a running load) is swapped back in
+  `start_again` after a restore, with a test; `with_state` builds it from defaults (the upload settings were wiped once).
