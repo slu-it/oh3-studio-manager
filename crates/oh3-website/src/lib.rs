@@ -31,7 +31,9 @@ pub struct StudioCalendar {
     pub color: String,
     /// The text colour on `color` as `#rrggbb` (lowercase): black or white.
     pub text: String,
-    /// The studio's items per Berlin day, each day's parts sorted by start, then until.
+    /// The studio's items per Berlin day, each day's parts sorted by start, then until. A rest day holds one part over
+    /// the whole day instead, while `items` keeps its bookings; the caller closes the days
+    /// ([`oh3_core::close_rest_days()`]).
     pub days: BTreeMap<Date, Vec<DayBusy>>,
     /// The rule's items, cut to the range, not merged; the iCalendar events are made from them.
     pub items: Vec<TimeRange>,

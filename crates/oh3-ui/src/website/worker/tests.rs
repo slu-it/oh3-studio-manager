@@ -4,8 +4,8 @@ use crate::test_support::{id, kind, studio, type_id};
 use jiff::Timestamp;
 use jiff::civil::{Date, Weekday, date};
 use oh3_core::{
-    BreakLength, CalendarEntry, EntryDetails, EntryId, EntryLink, PeopleWorking, Planning, RestDays, StaffingRole,
-    Studio, StudioColor, StudioId, TimeRange, TypePattern,
+    BreakLength, CalendarEntry, DayBusy, EntryDetails, EntryId, EntryLink, PeopleWorking, Planning, RestDays,
+    StaffingRole, Studio, StudioColor, StudioId, TimeRange, TypePattern,
 };
 use oh3_website::{Written, file_stem, write_calendars};
 use rstest::rstest;
@@ -111,6 +111,29 @@ fn the_calendars_are_the_rules_items_per_studio_split_into_days_with_the_studios
         calendars.iter().all(|calendar| calendar.days.contains_key(&FIRST)),
         "the bound person blocks both studios: {calendars:?}"
     );
+}
+
+#[test]
+fn the_calendars_days_are_closed_on_rest_days_and_their_items_are_not() {
+    let monday = date(2026, 12, 21);
+    let mut data = data();
+    data.last = monday;
+    data.entries[0].time = TimeRange::new(
+        "2026-12-21T10:00:00+01:00".parse().unwrap(),
+        "2026-12-21T12:00:00+01:00".parse().unwrap(),
+    )
+    .unwrap();
+    let open = calendars(&data);
+    data.planning.rest_days = RestDays::NONE.with(Weekday::Monday, true);
+
+    let closed = calendars(&data);
+
+    for (closed, open) in closed.iter().zip(&open) {
+        assert_eq!(closed.days[&monday], [DayBusy { from: 0, until: 1440 }]);
+        assert!(!closed.items.is_empty(), "{closed:?}");
+        assert_eq!(closed.items, open.items);
+    }
+    assert_eq!(closed.len(), 2);
 }
 
 #[test]

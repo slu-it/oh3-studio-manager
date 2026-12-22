@@ -192,8 +192,9 @@ fn finish(
 }
 
 /// Every studio's calendar from the store's data, in the studios' order: the rule's items
-/// ([`oh3_core::availability()`], kept as `items`) split into Berlin days ([`oh3_core::item_days()`]), the studio's
-/// light fill and the mark on it ([`fill()`], [`contrast_mark()`]) as its colours.
+/// ([`oh3_core::availability()`], kept as `items`) split into Berlin days ([`oh3_core::item_days()`]) with the rest
+/// days closed ([`oh3_core::close_rest_days()`]), the studio's light fill and the mark on it ([`fill()`],
+/// [`contrast_mark()`]) as its colours.
 pub(super) fn calendars(data: &PublicCalendarData) -> Vec<StudioCalendar> {
     let ids: Vec<StudioId> = data.studios.iter().map(|studio| studio.id).collect();
     oh3_core::availability(
@@ -210,12 +211,15 @@ pub(super) fn calendars(data: &PublicCalendarData) -> Vec<StudioCalendar> {
     .zip(&data.studios)
     .map(|((studio, items), named)| {
         let light = fill(named.color, false);
+        let mut days = oh3_core::item_days(&items, data.first, data.last);
+        // The `.ics` needs the bookings of a rest day, so the items stay (ADR 0028).
+        oh3_core::close_rest_days(&mut days, data.planning.rest_days, data.first, data.last);
         StudioCalendar {
             studio,
             name: named.name.as_str().to_owned(),
             color: hex(light),
             text: hex(contrast_mark(light)),
-            days: oh3_core::item_days(&items, data.first, data.last),
+            days,
             items,
         }
     })
