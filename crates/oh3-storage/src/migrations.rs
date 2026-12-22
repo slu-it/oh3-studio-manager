@@ -8,10 +8,11 @@ use crate::StorageError;
 
 /// The app's schema migrations, oldest first. Append only from release 1.0 on: never edit or reorder a released entry.
 /// Entry 1 is the baseline of 2026-12-18 that replaced the pre-1.0 migrations (ADR 0019); entry 2 the first one after
-/// release 1.0; entry 3 the planning role of the entry types (ADR 0023). Files of the older history at versions 4 to 7
-/// are refused as too new; a development file at the old version 1 (studios only) fails migration 2 (it has no
-/// `planning` table), one at the old version 2 gets only migration 3 and one at the old version 3 opens as current:
-/// both fail at their first read or before. Test data only: delete it.
+/// release 1.0; entry 3 the planning role of the entry types (ADR 0023); entry 4 the rest days (ADR 0028). Development
+/// files of the older history do not open, or not usefully: those at the old versions 1 to 3 fail the first migration
+/// they get (2 and 4 find no `planning` table, 3 no `entry_types`) and stay as they are; one at the old version 4 opens
+/// as current, and its first read of the entry types fails; those at versions 5 to 7 are refused as too new. Test data
+/// only: delete it.
 ///
 /// The rebuild rule. A migration runs inside the migration transaction with `foreign_keys` ON, which it cannot switch
 /// off there. So references to other tables never have an `ON DELETE` (or `ON UPDATE`) action: dropping a table deletes
@@ -154,6 +155,13 @@ pub(crate) const MIGRATIONS: &[&str] = &[
     UPDATE entry_types SET staffing = 'binds' WHERE needs_person = 1;
     UPDATE entry_types SET staffing = 'marker' WHERE id = X'01a26cb3000070008000000000000004' AND needs_person = 0;
     ALTER TABLE entry_types DROP COLUMN needs_person;",
+    // 2026-12-22 (ADR 0028): `planning.rest_days`, the weekdays the studio is closed on, as the bits of
+    // `oh3_core::RestDays`: 1 is Monday, 64 Sunday, so 0 to 127. The existing row takes the DEFAULT, 0: no rest day, as
+    // until then. In this row because every machine must agree on them like on the people working. ADD COLUMN, no
+    // rebuild: as for `break_minutes` above, SQLite adds a column with a CHECK and a constant DEFAULT in place, and no
+    // row of any table is rewritten. typeof() for the same reason as on `people_working` (the baseline above).
+    "ALTER TABLE planning ADD COLUMN rest_days INTEGER NOT NULL DEFAULT 0
+        CHECK (typeof(rest_days) = 'integer' AND rest_days BETWEEN 0 AND 127);",
 ];
 
 /// The schema version this app knows: the number of migrations.

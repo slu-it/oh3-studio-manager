@@ -308,6 +308,11 @@ const PLANNING: &str = "SELECT * FROM planning";
 #[case::a_break_of_a_fraction("UPDATE planning SET break_minutes = 2.5")]
 #[case::a_break_as_word("UPDATE planning SET break_minutes = 'dreißig'")]
 #[case::a_null_break("UPDATE planning SET break_minutes = NULL")]
+#[case::rest_days_past_sunday("UPDATE planning SET rest_days = 128")]
+#[case::rest_days_below_none("UPDATE planning SET rest_days = -1")]
+#[case::rest_days_as_a_fraction("UPDATE planning SET rest_days = 2.5")]
+#[case::rest_days_as_word("UPDATE planning SET rest_days = 'x'")]
+#[case::null_rest_days("UPDATE planning SET rest_days = NULL")]
 #[case::a_second_row("INSERT INTO planning (id, people_working) VALUES (2, 3)")]
 #[case::a_row_without_id("INSERT INTO planning (people_working) VALUES (3)")]
 fn the_tables_refuse_a_role_that_is_no_key_a_number_outside_one_to_nine_and_a_second_row(#[case] sql: &str) {
@@ -337,6 +342,11 @@ fn the_tables_refuse_a_role_that_is_no_key_a_number_outside_one_to_nine_and_a_se
     "UPDATE planning SET break_minutes = '45'",
     "SELECT typeof(break_minutes), break_minutes FROM planning",
     45
+)]
+#[case::rest_days_on_every_weekday(
+    "UPDATE planning SET rest_days = '127'",
+    "SELECT typeof(rest_days), rest_days FROM planning",
+    127
 )]
 fn a_text_of_digits_is_stored_as_the_integer_it_spells(#[case] sql: &str, #[case] read: &str, #[case] stored: i64) {
     let tmp = tempfile::tempdir().unwrap();

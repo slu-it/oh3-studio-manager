@@ -19,13 +19,13 @@ fn names(conn: &rusqlite::Connection, kind: &str) -> Vec<String> {
 }
 
 #[test]
-fn a_new_database_is_at_the_version_of_the_three_migrations_and_has_exactly_these_tables() {
+fn a_new_database_is_at_the_version_of_the_four_migrations_and_has_exactly_these_tables() {
     let tmp = tempfile::tempdir().unwrap();
 
     let db = Database::open_in(tmp.path()).unwrap();
 
     // A tripwire: each new migration updates this test (released ones are never edited, ADR 0019).
-    assert_eq!(MIGRATIONS.len(), 3);
+    assert_eq!(MIGRATIONS.len(), 4);
     assert_eq!(
         current_version(db.connection(), db.path()).unwrap(),
         known_version(MIGRATIONS)
@@ -147,18 +147,18 @@ fn references_have_no_actions(#[case] table: &str, #[case] expected: &[&str]) {
 }
 
 #[test]
-fn planning_holds_one_row_with_one_person_working_and_a_break_of_half_an_hour() {
+fn planning_holds_one_row_with_one_person_working_a_break_of_half_an_hour_and_no_rest_day() {
     let tmp = tempfile::tempdir().unwrap();
     let db = Database::open_in(tmp.path()).unwrap();
 
     assert_eq!(
         rows(db.connection(), "SELECT * FROM planning"),
-        Ok(vec![vec![Value::Integer(1), Value::Integer(1), Value::Integer(30)]])
+        Ok(vec![[1, 1, 30, 0].map(Value::Integer).to_vec()])
     );
 }
 
-/// The rows of every table but `planning`, whose rows the second migration changes, in a fixed order (as the second
-/// migration left them: the third changes `entry_types`).
+/// Every row of every table but `planning`, in a fixed order: what the second and the fourth migration, which only add
+/// a column to `planning`, must leave as they are. (The third changes `entry_types`: `KEPT_BY_THE_THIRD`.)
 const UNCHANGED: [&str; 5] = [
     "SELECT * FROM studios ORDER BY id",
     "SELECT * FROM entry_types ORDER BY id",
@@ -229,8 +229,11 @@ const KEPT_BY_THE_THIRD: [&str; 6] = [
     "SELECT * FROM customers ORDER BY id",
     "SELECT * FROM bookings ORDER BY id",
     "SELECT * FROM calendar_entries ORDER BY id",
-    "SELECT * FROM planning",
+    KEPT_PLANNING,
 ];
+
+/// The planning columns that no migration after the third changes: the fourth adds one beside them.
+const KEPT_PLANNING: &str = "SELECT id, people_working, break_minutes FROM planning";
 
 /// Two people working, a studio, a customer with a booking, a type of the user that binds ("Eigener") and one that does
 /// not ("Anderer"), and an entry of each type (the first type's in the booking): a file the studio may hold.
@@ -248,8 +251,8 @@ const USER_ROWS: &str = "UPDATE planning SET people_working = 2;
             THEN x'00000000000000000000000000000009' END
         FROM entry_types;";
 
-// The live file of release 1.0 goes from version 1 to 3 in one opening: it gets the break and the roles, and keeps its
-// people working and every other row.
+// The live file of release 1.0 goes from version 1 to 4 in one opening: it gets the break, the roles and no rest day,
+// and keeps its people working and every other row.
 #[test]
 fn a_file_of_the_first_version_gets_the_break_and_a_role_per_type_and_keeps_its_rows() {
     let tmp = tempfile::tempdir().unwrap();
@@ -263,13 +266,13 @@ fn a_file_of_the_first_version_gets_the_break_and_a_role_per_type_and_keeps_its_
 
     let db = Database::open_in(tmp.path()).unwrap();
 
-    assert_eq!(current_version(db.connection(), db.path()).unwrap(), 3);
+    assert_eq!(current_version(db.connection(), db.path()).unwrap(), 4);
     assert_eq!(
         rows(
             db.connection(),
-            "SELECT id, people_working, break_minutes FROM planning"
+            "SELECT id, people_working, break_minutes, rest_days FROM planning"
         ),
-        Ok(vec![vec![Value::Integer(1), Value::Integer(2), Value::Integer(30)]])
+        Ok(vec![[1, 2, 30, 0].map(Value::Integer).to_vec()])
     );
     let kind = |name: &str, role: &str| vec![text(name), text(role)];
     assert_eq!(
@@ -315,7 +318,7 @@ fn a_file_of_the_second_version_gets_a_role_per_type_and_keeps_its_rows(#[case] 
 
     let db = Database::open_in(tmp.path()).unwrap();
 
-    assert_eq!(current_version(db.connection(), db.path()).unwrap(), 3);
+    assert_eq!(current_version(db.connection(), db.path()).unwrap(), 4);
     let kind = |name: &str, role: &str| vec![text(name), text(role)];
     assert_eq!(
         rows(
@@ -333,5 +336,36 @@ fn a_file_of_the_second_version_gets_a_role_per_type_and_keeps_its_rows(#[case] 
         ])
     );
     assert_eq!(KEPT_BY_THE_THIRD.map(|sql| rows(db.connection(), sql)), before);
+    assert_eq!(rows(db.connection(), "PRAGMA foreign_key_check"), Ok(vec![]));
+}
+
+// The rows go in at version 2, which they are written for (`needs_person`), and on to a file of the third version.
+#[test]
+fn a_file_of_the_third_version_gets_no_rest_day_and_keeps_its_rows() {
+    let tmp = tempfile::tempdir().unwrap();
+    let path = tmp.path().join(DATABASE_FILE_NAME);
+    let mut conn = rusqlite::Connection::open(&path).unwrap();
+    migrate(&mut conn, &path, &MIGRATIONS[..2]).unwrap();
+    conn.execute_batch(USER_ROWS).unwrap();
+    conn.execute_batch("UPDATE planning SET break_minutes = 45;").unwrap();
+    migrate(&mut conn, &path, &MIGRATIONS[..3]).unwrap();
+    assert_eq!(current_version(&conn, &path).unwrap(), 3);
+    let before = UNCHANGED.map(|sql| rows(&conn, sql).unwrap());
+    // Studio, types (five seeds and two), customer, booking and an entry per type.
+    assert_eq!(before.each_ref().map(Vec::len), [1, 7, 1, 1, 7]);
+    assert_eq!(
+        rows(&conn, "SELECT * FROM planning"),
+        Ok(vec![[1, 2, 45].map(Value::Integer).to_vec()])
+    );
+    drop(conn);
+
+    let db = Database::open_in(tmp.path()).unwrap();
+
+    assert_eq!(current_version(db.connection(), db.path()).unwrap(), 4);
+    assert_eq!(
+        rows(db.connection(), "SELECT * FROM planning"),
+        Ok(vec![[1, 2, 45, 0].map(Value::Integer).to_vec()])
+    );
+    assert_eq!(UNCHANGED.map(|sql| rows(db.connection(), sql).unwrap()), before);
     assert_eq!(rows(db.connection(), "PRAGMA foreign_key_check"), Ok(vec![]));
 }

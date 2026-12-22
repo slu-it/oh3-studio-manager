@@ -80,7 +80,7 @@ fn an_older_database_is_backed_up_at_start_and_the_exit_backup_follows_on_close(
             .all(|name| !name.ends_with("-wal") && !name.ends_with("-shm")),
         "side files beside the database: {beside:?}"
     );
-    assert_eq!(old_database::version_of(&file), 3, "migrated");
+    assert_eq!(old_database::version_of(&file), 4, "migrated");
 }
 
 #[test]

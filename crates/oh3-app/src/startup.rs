@@ -81,7 +81,7 @@ mod tests {
         assert_eq!(version_of(&folder.join(pre_update_name())), 1);
         assert_eq!(studios_in(&folder.join(pre_update_name())), ["Alt"]);
         drop(startup);
-        assert_eq!(version_of(&file), 3, "migrated after the backup");
+        assert_eq!(version_of(&file), 4, "migrated after the backup");
     }
 
     #[test]
