@@ -115,7 +115,7 @@ pub const WEEKDAYS: [Weekday; 7] = [
 ];
 
 /// The weekday's name: "Montag" / "Monday".
-pub(crate) fn weekday_long(weekday: Weekday) -> String {
+pub fn weekday_long(weekday: Weekday) -> String {
     // Literal keys, so the locale file's keys can be found by searching the code.
     let name = match weekday {
         Weekday::Monday => t!("calendar.weekday.mon"),

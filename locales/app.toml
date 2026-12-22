@@ -81,6 +81,12 @@ break_value = { de = "Pause nach jedem Eintrag: %{minutes} Minuten", en = "Break
 shorter = { de = "Kürzer", en = "Shorter" }
 longer = { de = "Länger", en = "Longer" }
 explanation = { de = "So viele Kalendereinträge, die eine Person aus dem Team binden, können gleichzeitig laufen. Nach jedem braucht die Person die eingestellte Pause. Kalender und Eintragsdialog warnen ab heute, wo das nicht reicht.", en = "This many calendar entries that need a team member can run at the same time. After each, that person needs the break set here. From today on, the calendar and the entry sheet warn where this is not enough." }
+rest_days = { de = "Ruhetage", en = "Rest days" }
+# The button shows the short weekday names; with none, this.
+rest_none = { de = "Keine", en = "None" }
+# The button's accessible name, with the full weekday names, "Keine"/"None" or "–".
+rest_days_value = { de = "Ruhetage: %{days}", en = "Rest days: %{days}" }
+rest_explanation = { de = "An Ruhetagen ist das Studio geschlossen: Ab heute sind sie im Kalender grau und auf der Website für alle Studios gesperrt.", en = "The studio is closed on rest days: from today on they are grey in the calendar and blocked for all studios on the website." }
 
 # The Backup tab: where, how often and when the database is backed up (ADR 0024).
 [backup]

@@ -1,9 +1,6 @@
 //! The Configuration page: a tab control and the open tab.
 
-use oh3_core::{
-    BreakLength, ConfigTab, EntryType, EntryTypeId, LanguageChoice, Navigation, Page, PeopleWorking, Planning,
-    ThemeChoice,
-};
+use oh3_core::{ConfigTab, EntryType, EntryTypeId, LanguageChoice, Navigation, Page, Planning, ThemeChoice};
 use rust_i18n::t;
 
 use super::backup::{BackupChanges, BackupView};
@@ -40,10 +37,8 @@ pub(crate) fn tab_label(tab: ConfigTab) -> String {
 pub(crate) struct Changes {
     /// The new order of all entry type ids when the user dropped a type in a new place.
     pub(crate) reordered_types: Option<Vec<EntryTypeId>>,
-    /// The number of people working the user stepped to.
-    pub(crate) people_working: Option<PeopleWorking>,
-    /// The break after each entry the user stepped to.
-    pub(crate) break_length: Option<BreakLength>,
+    /// What the user stepped to or ticked on the Planning tab.
+    pub(crate) planning_step: Option<PlanningStep>,
     /// What the user chose on the Backup tab.
     pub(crate) backup: BackupChanges,
     /// What the user asked of the Website tab's upload section.
@@ -86,16 +81,9 @@ pub(crate) fn show(
             reordered_types: super::entry_types::show(ui, types, dialogs),
             ..Changes::default()
         },
-        ConfigTab::Planning => match super::planning::show(ui, data.planning) {
-            Some(PlanningStep::People(people)) => Changes {
-                people_working: Some(people),
-                ..Changes::default()
-            },
-            Some(PlanningStep::Break(length)) => Changes {
-                break_length: Some(length),
-                ..Changes::default()
-            },
-            None => Changes::default(),
+        ConfigTab::Planning => Changes {
+            planning_step: super::planning::show(ui, data.planning),
+            ..Changes::default()
         },
         ConfigTab::Backup => Changes {
             backup: super::backup::show(ui, data.backup),

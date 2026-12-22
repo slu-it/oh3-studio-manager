@@ -1,12 +1,14 @@
-//! The app's side of what the window itself does for the pages: the sidebar, and the order, people and break the
-//! pages ask the storage worker to change.
+//! The app's side of what the window itself does for the pages: the sidebar, and the order, people, break and rest days
+//! the pages ask the storage worker to change.
 
 use jiff::Timestamp;
+use jiff::civil::Weekday;
 use oh3_core::{BreakLength, EntryTypeId, Page, PeopleWorking, Planning, StudioId};
 use oh3_ui::store::StoreCommand;
 use oh3_ui::style;
 
 use super::OH3App;
+use crate::pages::planning::PlanningStep;
 use crate::{sidebar, todo_panel};
 
 impl OH3App {
@@ -85,13 +87,28 @@ impl OH3App {
         }
     }
 
-    /// Applies what the Planning tab stepped to this frame, if anything.
-    pub(super) fn set_planning(&mut self, people: Option<PeopleWorking>, length: Option<BreakLength>) {
-        if let Some(people) = people {
-            self.set_people_working(people);
+    /// Applies what the Planning tab stepped to or ticked this frame, if anything.
+    pub(super) fn set_planning(&mut self, step: Option<PlanningStep>) {
+        match step {
+            Some(PlanningStep::People(people)) => self.set_people_working(people),
+            Some(PlanningStep::Break(length)) => self.set_break_length(length),
+            Some(PlanningStep::RestDay { day, rest }) => self.set_rest_day(day, rest),
+            None => {}
         }
-        if let Some(length) = length {
-            self.set_break_length(length);
+    }
+
+    /// Makes `day` a rest day (`rest`) or not at once and asks the worker to store it; like [`Self::set_people_working`],
+    /// the worker's answer replaces it.
+    pub(super) fn set_rest_day(&mut self, day: Weekday, rest: bool) {
+        let Some(before) = self.planning else {
+            return;
+        };
+        self.planning = Some(Planning {
+            rest_days: before.rest_days.with(day, rest),
+            ..before
+        });
+        if !self.send(StoreCommand::SetRestDay { day, rest }) {
+            self.planning = Some(before);
         }
     }
 

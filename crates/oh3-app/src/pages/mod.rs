@@ -9,7 +9,7 @@ pub(crate) mod customers;
 pub(crate) mod entry_types;
 mod note;
 pub(crate) mod overview;
-mod planning;
+pub(crate) mod planning;
 pub(crate) mod studio_detail;
 pub(crate) mod studios;
 mod table_page;
@@ -19,8 +19,8 @@ use egui::accesskit::Role;
 use egui_phosphor::regular::CARET_LEFT;
 use jiff::Timestamp;
 use oh3_core::{
-    BookingId, BookingStatus, BreakLength, CalendarEntry, ConfigTab, CustomerId, EntryId, EntryType, EntryTypeId,
-    Navigation, Page, PeopleWorking, Planning, Studio, StudioId,
+    BookingId, BookingStatus, CalendarEntry, ConfigTab, CustomerId, EntryId, EntryType, EntryTypeId, Navigation, Page,
+    Planning, Studio, StudioId,
 };
 use rust_i18n::t;
 
@@ -75,13 +75,11 @@ pub(crate) struct PageContext<'a> {
     /// Set by the Configuration page's entry types tab when the user dropped a type in a new place: the new order of
     /// all entry type ids.
     pub(crate) reordered_types: Option<Vec<EntryTypeId>>,
-    /// The planning settings (people working, break) as the worker last said, or as the last step set them at once,
-    /// before the worker answered; none until it has said.
+    /// The planning settings (people working, break, rest days) as the worker last said, or as the last step set them at
+    /// once, before the worker answered; none until it has said.
     pub(crate) planning: Option<Planning>,
-    /// Set by the Configuration page's Planning tab when the user stepped the number of people working: the new number.
-    pub(crate) set_people_working: Option<PeopleWorking>,
-    /// Set by the Planning tab when the user stepped the break after each entry: the new break.
-    pub(crate) set_break_length: Option<BreakLength>,
+    /// Set by the Configuration page's Planning tab when the user stepped or ticked something on it.
+    pub(crate) planning_step: Option<planning::PlanningStep>,
     /// What the backup thread last reported, for the Backup tab.
     pub(crate) backup_status: &'a BackupStatus,
     /// The backup folder and interval as the user last picked them.
@@ -185,8 +183,7 @@ pub(crate) fn show(ui: &mut egui::Ui, cx: &mut PageContext<'_>) {
                 },
             );
             cx.reordered_types = changes.reordered_types;
-            cx.set_people_working = changes.people_working;
-            cx.set_break_length = changes.break_length;
+            cx.planning_step = changes.planning_step;
             cx.set_backup_settings = changes.backup.settings;
             cx.backup_now = changes.backup.now;
             cx.upload_request = changes.upload;

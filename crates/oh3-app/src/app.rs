@@ -290,82 +290,72 @@ impl OH3App {
             State::Ready(_) => {
                 self.show_sides(ui, now);
                 let before = self.settings;
-                let (
-                    reordered,
-                    reordered_types,
-                    set_people_working,
-                    set_break_length,
-                    booking_change,
-                    shown,
-                    backup_request,
-                    upload_request,
-                ) = egui::CentralPanel::default()
-                    .frame(egui::Frame::central_panel(ui.style()).inner_margin(crate::style::CONTENT_MARGIN))
-                    .show(ui, |ui| {
-                        if let Some(failure) = &self.last_error {
-                            // A scope counts for one id, as the line below does without a banner: the page's widgets keep
-                            // theirs, and the focus, when the banner comes or goes.
-                            if ui.scope(|ui| banner::show(ui, failure, &self.directory)).inner {
-                                self.last_error = None;
+                let (reordered, reordered_types, planning_step, booking_change, shown, backup_request, upload_request) =
+                    egui::CentralPanel::default()
+                        .frame(egui::Frame::central_panel(ui.style()).inner_margin(crate::style::CONTENT_MARGIN))
+                        .show(ui, |ui| {
+                            if let Some(failure) = &self.last_error {
+                                // A scope counts for one id, as the line below does without a banner: the page's widgets keep
+                                // theirs, and the focus, when the banner comes or goes.
+                                if ui.scope(|ui| banner::show(ui, failure, &self.directory)).inner {
+                                    self.last_error = None;
+                                }
+                            } else {
+                                ui.skip_ahead_auto_ids(1);
                             }
-                        } else {
-                            ui.skip_ahead_auto_ids(1);
-                        }
-                        let mut cx = PageContext {
-                            studios: &self.studios,
-                            entry_types: &self.entry_types,
-                            entries: &self.entries,
-                            entries_known: self.entries_known,
-                            booking_entries: &self.booking_entries,
-                            customer_entries: self
-                                .customer_entries
-                                .as_ref()
-                                .map(|(customer, entries)| (*customer, entries.as_slice())),
-                            directory: &self.directory,
-                            navigation: &mut self.navigation,
-                            settings: &mut self.settings,
-                            dialogs: &mut self.dialogs,
-                            reordered: None,
-                            reordered_types: None,
-                            planning: self.planning,
-                            set_people_working: None,
-                            set_break_length: None,
-                            backup_status: &self.backup_status,
-                            backup_settings: &self.backup_settings,
-                            backup_tab: &mut self.backup_tab,
-                            set_backup_settings: None,
-                            backup_now: false,
-                            website_status: &self.website.status,
-                            website_tab: &mut self.website.tab,
-                            upload: upload_actions::upload_view(&self.upload, &self.website.status),
-                            upload_request: None,
-                            booking_change: None,
-                            bookings: &mut self.bookings_state,
-                            customers: &mut self.customers_state,
-                            customer_page: &mut self.customer_page,
-                            calendars: &mut self.calendars,
-                            now,
-                            calendar_output: None,
-                        };
-                        pages::show(ui, &mut cx);
-                        #[cfg(test)]
-                        if let Some(hook) = self.page_hook {
-                            hook(&mut cx);
-                        }
-                        (
-                            cx.reordered,
-                            cx.reordered_types,
-                            cx.set_people_working,
-                            cx.set_break_length,
-                            cx.booking_change,
-                            cx.calendar_output,
-                            (cx.set_backup_settings, cx.backup_now),
-                            cx.upload_request,
-                        )
-                    })
-                    .inner;
+                            let mut cx = PageContext {
+                                studios: &self.studios,
+                                entry_types: &self.entry_types,
+                                entries: &self.entries,
+                                entries_known: self.entries_known,
+                                booking_entries: &self.booking_entries,
+                                customer_entries: self
+                                    .customer_entries
+                                    .as_ref()
+                                    .map(|(customer, entries)| (*customer, entries.as_slice())),
+                                directory: &self.directory,
+                                navigation: &mut self.navigation,
+                                settings: &mut self.settings,
+                                dialogs: &mut self.dialogs,
+                                reordered: None,
+                                reordered_types: None,
+                                planning: self.planning,
+                                planning_step: None,
+                                backup_status: &self.backup_status,
+                                backup_settings: &self.backup_settings,
+                                backup_tab: &mut self.backup_tab,
+                                set_backup_settings: None,
+                                backup_now: false,
+                                website_status: &self.website.status,
+                                website_tab: &mut self.website.tab,
+                                upload: upload_actions::upload_view(&self.upload, &self.website.status),
+                                upload_request: None,
+                                booking_change: None,
+                                bookings: &mut self.bookings_state,
+                                customers: &mut self.customers_state,
+                                customer_page: &mut self.customer_page,
+                                calendars: &mut self.calendars,
+                                now,
+                                calendar_output: None,
+                            };
+                            pages::show(ui, &mut cx);
+                            #[cfg(test)]
+                            if let Some(hook) = self.page_hook {
+                                hook(&mut cx);
+                            }
+                            (
+                                cx.reordered,
+                                cx.reordered_types,
+                                cx.planning_step,
+                                cx.booking_change,
+                                cx.calendar_output,
+                                (cx.set_backup_settings, cx.backup_now),
+                                cx.upload_request,
+                            )
+                        })
+                        .inner;
                 self.apply_orders(reordered, reordered_types);
-                self.set_planning(set_people_working, set_break_length);
+                self.set_planning(planning_step);
                 if let Some(change) = booking_change {
                     self.change_booking(change);
                 }

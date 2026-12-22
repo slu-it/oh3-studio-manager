@@ -110,6 +110,31 @@ fn without_a_known_planning_a_step_of_the_break_sends_nothing() {
     assert_eq!((app.planning, app.last_error.clone()), (None, None));
 }
 
+#[test]
+fn a_rest_day_that_cannot_be_queued_is_taken_back() {
+    let mut app = app();
+    let before = oh3_core::Planning {
+        rest_days: oh3_core::RestDays::NONE.with(jiff::civil::Weekday::Sunday, true),
+        ..oh3_core::Planning::default()
+    };
+    app.planning = Some(before);
+
+    app.set_rest_day(jiff::civil::Weekday::Monday, true);
+
+    assert_eq!(app.planning, Some(before));
+    assert_eq!(app.last_error, Some(gone()));
+}
+
+// Nothing is sent, so the gone worker leaves no banner either.
+#[test]
+fn without_a_known_planning_a_tick_of_a_rest_day_sends_nothing() {
+    let mut app = app();
+
+    app.set_rest_day(jiff::civil::Weekday::Monday, true);
+
+    assert_eq!((app.planning, app.last_error.clone()), (None, None));
+}
+
 // The sheet that waits for the save shows its failure; a read changes nothing the user could think is done.
 #[rstest::rstest]
 #[case::save_entry(StoreCommand::SaveEntry { save: SAVE, editing: None, entry: entry(), today: TODAY })]
