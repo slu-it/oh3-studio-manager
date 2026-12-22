@@ -85,9 +85,8 @@ a round adds its items to the topics they belong to.
       bar. Amber and red told apart at a glance?
 - [ ] The Planning tab's steppers (− value +): people disabled at 1 and 9, the break ("30 Min.") disabled at 5 and 60,
       its value as wide at "5 Min." as at "60 Min."; the person and flag icons after a type's name in the entry types list; the
-      three radios of "Personalplanung" and its (i) in the entry type sheet (radio look on Retina, both themes); the entry sheet with both warning
-      boxes ("+N weitere" on the title row), and the tighter title row of every warning box (the similar-customers one
-      too).
+      three radios of "Personalplanung" and its (i) in the entry type sheet (radio look on Retina, both themes); the entry sheet with the warning boxes
+      ("+N weitere" on the title row), and the tighter title row of every warning box (the similar-customers one too).
 - [ ] The Backup tab (path, buttons, interval, status line in its error colour), the five Configuration tabs at the
       smallest window, the Website tab, the "Datensicherung fehlgeschlagen" banner, the restore confirmation and the "Daten werden
       wiederhergestellt …" layer.

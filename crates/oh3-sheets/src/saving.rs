@@ -136,9 +136,13 @@ fn saving_line(ui: &mut Ui) {
 /// technical text in small type on one row, cut with "…".
 fn save_failure(ui: &mut Ui, headline: &str, detail: &str) {
     let color = destructive(ui.visuals());
-    ui.horizontal(|ui| {
-        ui.label(RichText::new(WARNING).color(color));
-        ui.label(RichText::new(headline).color(color));
+    // A title row of the label's height, not of a touch target's, as in the warning boxes: a short window has no room.
+    ui.scope(|ui| {
+        ui.spacing_mut().interact_size.y = ui.text_style_height(&egui::TextStyle::Body);
+        ui.horizontal(|ui| {
+            ui.label(RichText::new(WARNING).color(color));
+            ui.label(RichText::new(headline).color(color));
+        });
     });
     ui.add(egui::Label::new(RichText::new(detail).small().color(color)).truncate());
 }

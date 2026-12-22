@@ -156,11 +156,12 @@ in the [configuration](configuration.md) and the [entry types](entry-types.md). 
   "Keine 30 Min. Pause: …" "Niemand frei: …" (EN "Overlap: …", "Nobody free: …", "No 30-min break: …"; key `entry.staffing_no_one_free`; the minutes are the planning's break). The time is
   the partner's part of the draft's day; a partner that has none there shows its start's day with the short date in front ("Di 15.12. 00:00–01:00 …"). The text is
   the main text, else "Eintrag" / "Entry". The spoken text is the shown text.
-- Lines per box: three and "+N weitere" / "+N more" on a row of its own for one box, like the overlap box. While both
-  boxes show, each shows one line and its count right-aligned on the title row (`WARNINGS_TOGETHER_LINES` in the sheet
-  frame, `warning_box` in `oh3-sheets/src/fields.rs`), so that the fields (three rows at least), both boxes and the
-  buttons fit 800 × 500 with the sheet's padding intact. The title row is as high as its label (not a touch target) in
-  every box.
+- Lines per box: three and "+N weitere" / "+N more" on a row of its own for one box, like the overlap box. While more
+  than one shows, each shows one line and its count right-aligned on the title row (`WARNINGS_TOGETHER_LINES` in the sheet
+  frame, `warning_box` in `oh3-sheets/src/fields.rs`), so that the fields (102 points at least, room for the focused
+  note), the boxes and the buttons fit 800 × 500 with the sheet's padding intact. After a failed save with all three
+  boxes, the heading and the buttons are still in that window, but the sheet's padding is partly outside it. The title
+  row is as high as its label (not a touch target) in every box.
 - `Contents::warnings` of the sheet frame gives the boxes in the order they are drawn; the footer height is measured from
   the last frame.
 - `Known.planning` is the app's `planning`.

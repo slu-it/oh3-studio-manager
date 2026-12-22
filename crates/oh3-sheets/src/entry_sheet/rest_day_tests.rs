@@ -8,9 +8,11 @@ use oh3_core::{
     BookingStatus, CalendarEntry, EntryDraft, Planning, RestDays, StaffingRole, TimeRange, TypePattern, at,
 };
 use oh3_ui::directory::Directory;
+use oh3_ui::store::{Failure, FailureKind, SaveId};
 use oh3_ui::test_support::{booked, click_button, kind as entry_type, type_id};
 use rstest::rstest;
 
+use super::super::sheet::{PADDING, WINDOW_GAP};
 use super::super::tests::{Fixture, working};
 use super::booking_tests::{ANNAS, bookings, customers, in_booking};
 use super::flow_tests::{edit_sheet, titled};
@@ -263,16 +265,72 @@ fn the_rest_day_box_is_above_the_overlap_and_the_staffing_box() {
 }
 
 #[test]
-fn three_boxes_keep_save_inside_the_minimum_window_and_the_title_above_them() {
+fn three_boxes_leave_the_gap_round_the_sheet_whole_in_the_minimum_window() {
     let size = egui::vec2(800.0, 500.0);
     let harness = all_three(size);
 
+    let heading = harness
+        .get_by_role_and_label(Role::Label, "Neuer Kalendereintrag")
+        .rect();
     let save = harness.get_by_role_and_label(Role::Button, "Speichern").rect();
-    let rest = harness.get_by_label("Ruhetag").rect();
-    let title = harness.get_by_role_and_label(Role::TextInput, "Titel").rect();
 
-    assert!(save.bottom() <= size.y, "{save:?} leaves the window");
-    assert!(title.bottom() <= rest.top(), "{title:?} not above {rest:?}");
+    assert!(
+        (heading.top() - (WINDOW_GAP + PADDING)).abs() <= 1.0,
+        "{heading:?} is not at the sheet's top edge"
+    );
+    assert!(
+        (save.bottom() - (size.y - WINDOW_GAP - PADDING)).abs() <= 1.0,
+        "{save:?} is not at the sheet's bottom edge"
+    );
+}
+
+/// The worker refuses the save the sheet just asked for.
+fn fail_the_save(harness: &mut Harness<'static, Fixture>) {
+    harness.run_steps(2);
+    assert_eq!(harness.state().sent.len(), 1, "setup");
+    let failure = Failure::new(FailureKind::Save, "database is locked");
+    harness.state_mut().dialogs.saved(SaveId(1), Err(failure));
+    harness.run_steps(8);
+}
+
+#[test]
+fn three_boxes_and_a_failed_save_keep_the_heading_and_the_buttons_inside_the_minimum_window() {
+    let size = egui::vec2(800.0, 500.0);
+    let mut harness = all_three(size);
+    click_button(&mut harness, "Speichern");
+    fail_the_save(&mut harness);
+
+    let window = egui::Rect::from_min_size(egui::Pos2::ZERO, size);
+    let heading = harness
+        .get_by_role_and_label(Role::Label, "Neuer Kalendereintrag")
+        .rect();
+    assert!(window.contains_rect(heading), "{heading:?} outside {window:?}");
+    for label in ["Speichern", "Abbrechen"] {
+        let button = harness.get_by_role_and_label(Role::Button, label).rect();
+        assert!(window.contains_rect(button), "{label} {button:?} outside {window:?}");
+    }
+}
+
+#[test]
+fn the_focused_note_is_in_view_after_a_failed_save_under_three_boxes() {
+    let mut harness = all_three(egui::vec2(800.0, 500.0));
+    harness.get_by_role_and_label(Role::MultilineTextInput, "Notiz").focus();
+    harness.run_steps(8);
+    // An accessibility click leaves the focus in the note.
+    harness.get_by_role_and_label(Role::Button, "Speichern").click();
+    fail_the_save(&mut harness);
+
+    let heading = harness
+        .get_by_role_and_label(Role::Label, "Neuer Kalendereintrag")
+        .rect();
+    let note = harness.get_by_role_and_label(Role::MultilineTextInput, "Notiz").rect();
+    let first_box = harness.get_by_label("Ruhetag").rect();
+    assert!(
+        note.top() >= heading.bottom() && note.bottom() <= first_box.top(),
+        "{note:?} outside {}..{}",
+        heading.bottom(),
+        first_box.top()
+    );
 }
 
 /// The sheet of a stored entry from Sunday 22:00 to Monday 01:00, both to come, with Monday a rest day.

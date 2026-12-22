@@ -11,14 +11,15 @@ use super::enter::{enter_pressed, enter_saves};
 use super::fields::{WARNING_LINES, warning_box};
 use super::saving::SaveState;
 use super::sheet::{PADDING, WIDTH, WINDOW_GAP};
-use oh3_ui::style::MIN_TOUCH;
 use oh3_ui::widgets::keys::{self, drop_presses};
 
-/// Least height the fields' scroll area keeps in a short window.
-const MIN_FIELDS_HEIGHT: f32 = 3.0 * MIN_TOUCH;
+/// Least height the fields' scroll area keeps in a short window: enough for the four rows of a focused note (94 points)
+/// and, with the space around it, three touch targets between the heading and the buttons. Not more than 102: with three
+/// warning boxes the sheet then still keeps its gap to the smallest window (800 × 500), within a point.
+const MIN_FIELDS_HEIGHT: f32 = 102.0;
 
-/// The lines each warning box shows while there are two: the rest is counted, so that both boxes, the fields and the
-/// buttons fit the smallest window (800 × 500).
+/// The lines each warning box shows while there is more than one: the rest is counted, so that the boxes, the fields
+/// and the buttons fit the smallest window (800 × 500).
 const WARNINGS_TOGETHER_LINES: usize = 1;
 
 /// A line of the warning box: what is drawn, and what a screen reader says for it (they differ where the line has icons).
@@ -223,8 +224,8 @@ impl SheetFrame {
             ui.ctx().request_repaint();
         }
 
-        // Two boxes together would leave a short window no room for the fields: each shows one line then, with its count
-        // on the title row.
+        // Several boxes would leave a short window no room for the fields: each shows one line then, with its count on
+        // the title row.
         let together = warnings.len() > 1;
         let per_box = if together {
             WARNINGS_TOGETHER_LINES
