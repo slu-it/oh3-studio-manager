@@ -122,9 +122,9 @@ a round adds its items to the topics they belong to.
 ## VoiceOver (the names are tested; whether VoiceOver reads them sensibly is not)
 - [ ] Sidebar and headings; the way back ("Zurück zu Kunden"); table rows
       ("Bestätigt, Nicht bezahlt, Mi., 16.12.2026, Anna Weber, …"), their pencil and bin; the status icons by name; the
-      status filter ("Status: Angefragt, Bestätigt, …", a list of checkboxes); the payment filter ("Zahlung: Alle
-      Zahlungen", a dropdown of three); segments (selected or not). Is "Nicht bezahlt" on every unpaid row sensible or
-      noise?
+      status filter ("Status: Angefragt, Bestätigt, …", a list of checkboxes); the rest days button on the Planning tab
+      ("Ruhetage: Montag, Sonntag", the same kind of list); the payment filter ("Zahlung: Alle Zahlungen", a dropdown of
+      three); segments (selected or not). Is "Nicht bezahlt" on every unpaid row sensible or noise?
 - [ ] The customer picker's button ("Kunde, …"), its rows ("Anna Weber, E-Mail …, Telefon …") and last row; moving the
       highlight with the arrows is not announced while the search field has the focus: a problem?
 - [ ] A customers table row ends in the bare bookings count ("…, 2"): understandable? A customer's facts ("E-Mail

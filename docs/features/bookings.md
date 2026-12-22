@@ -15,7 +15,8 @@ customer was deleted.
 - **Period:** "Anstehend"/Upcoming is the start: bookings of today and later (`oh3_core::is_upcoming`); "Vergangen"/Past:
   before today; "Alle"/All. Today is the Berlin date of the app's clock; the page asks for a frame every minute so the
   lists move on at midnight.
-- **Status filter** (`widgets/status_filter.rs`, a set of statuses `booking_status::StatusSet`): a button as wide as the
+- **Status filter** (`widgets/status_filter.rs` on `widgets/tick_list.rs`, a set of statuses
+  `booking_status::StatusSet`): a button as wide as the
   status dropdown, with its arrow, opens a list with a checkbox for each status in the order Requested, Confirmed,
   Editing, Done, Cancelled, each with its icon (`booking_status.rs`: Angefragt question mark, Bestätigt calendar with
   check, Nachbearbeitung magic wand, Abgeschlossen check, Storniert prohibition sign) and name. A tick or an untick
@@ -25,7 +26,8 @@ customer was deleted.
   start four), and "Kein Status"/"No status" with none (`booking.no_status`). Its accessible name is "Status: " and the
   ticked names (`booking.status_filter_name`), or "Alle Status"/"Kein Status" alone; its hover text and value are the
   names. Keys: the button is one Tab stop, Space or Enter opens the list, Tab and Shift+Tab move through the checkboxes,
-  Space ticks the focused one, Escape closes. Tab after the last checkbox goes on to the search field and closes the
+  Space ticks the focused one, Escape closes. A held Enter or Space acts once: it neither
+  ticks again nor reopens or closes the list. Tab after the last checkbox goes on to the search field and closes the
   list behind it (when the keyboard focus moves to a widget outside the button and the list while it is open), so the
   next Escape is the search field's; a focus that was elsewhere when the list opened (a screen reader) leaves it open.
   Each checkbox's id comes from its status. When the list closes while the keyboard focus was on the button or in the
@@ -185,7 +187,7 @@ outline, and those of a cancelled one are in no calendar, only on the booking's 
 ## Code
 `crates/oh3-app/src/pages/bookings/`: `mod.rs` (the page, its columns and cells, also for a customer's page), `rows.rs`
 (which bookings show and in which order, `Listing`, `RowCache`), `widths.rs`; `pages/table_page.rs` (the "new" button
-and the keys of both table pages). In `crates/oh3-ui/src/`: `widgets/status_filter.rs` (the page's status filter),
+and the keys of both table pages). In `crates/oh3-ui/src/`: `widgets/status_filter.rs` (the page's status filter, on `widgets/tick_list.rs`),
 `widgets/payment_filter.rs` (its payment filter), `widgets/status_dropdown.rs` (the status on the sheet and the
 booking's page), `booking_status.rs` (icons and names, `StatusSet`, `Payment`), `booking_text.rs` (people), `names.rs`
 (customer and studio names). `pages/booking_detail/`: `mod.rs` (the page, its header and day view), `facts.rs`,

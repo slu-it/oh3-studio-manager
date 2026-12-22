@@ -42,8 +42,9 @@
   the new page in the old width.
 
 - **Lists that open from a button:** a dropdown (egui's `ComboBox`) closes at a pick. A list that ticks several
-  (`widgets/status_filter.rs`, a `ComboBox` with `PopupCloseBehavior::CloseOnClickOutside` and a checkbox per item, ids from
-  the item) stays open while ticking with the mouse or Space; a click beside it or Escape closes it, and so does the keyboard
+  (`widgets/tick_list.rs`, a `ComboBox` with `PopupCloseBehavior::CloseOnClickOutside` and a checkbox per item, ids from
+  the item; used by the bookings' status filter and the Planning tab's rest days) stays open while ticking with the mouse,
+  Space or Enter; a click beside it or Escape closes it, and so does the keyboard
   focus moving to a widget outside it (Tab after the last item), so that no list stays open over the field that has the
   keys. egui ends the focus at Escape and drops the focus of a checkbox that is gone: where the keyboard was on the button
   or in the list, the list gives the focus back to its button when it closes. Ids that a closing frame needs, as the
@@ -114,9 +115,10 @@
   the top modal of the last frame have the focus, so this happens in the second frame without the layer; up to that
   frame Enter and Escape, which were meant for the layer, do nothing.
 - **Enter and Escape:** only a first press counts, not the repeats of a held key (`enter_pressed`, `escape_pressed`; a popup
-  closes by egui's rule). A dropdown that gives the focus back to its button (`widgets/payment_filter.rs`) drops the
-  repeats of a held Enter or Space while the button or an item has the focus (`widgets/keys.rs`, `drop_presses`);
-  otherwise the Enter that picked an item reopens the list. A modal with another layer above it checks `blocked` before Escape: egui still calls it the top one
+  closes by egui's rule). A dropdown that gives the focus back to its button (`widgets/payment_filter.rs`,
+  `widgets/tick_list.rs`) drops the repeats of a held Enter or Space while the button or an item has the focus
+  (`widgets/keys.rs`, `drop_presses`); otherwise the Enter that picked an item reopens the list, and a held key would tick
+  a checkbox again. A modal with another layer above it checks `blocked` before Escape: egui still calls it the top one
   in the frame after the layer opened. The shared frame also drops the repeats of the Enter that was down when the sheet opened or
   got its focus back, which would take the focus out of a text field or press a button; the studio and entry type sheets do not
   use the frame and lose the focus of their name field then. egui ends the focus at every Escape, repeats included: while the

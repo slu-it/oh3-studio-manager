@@ -15,7 +15,8 @@
   - "Erscheinungsbild" / "Theme": System, Hell / Light, Dunkel / Dark.
   Both default to System. A change applies at once: labels follow in the next frame, the window title is set again,
   the theme switches.
-- Planning tab (`pages/planning.rs`), top to bottom: the label "Personen im Dienst" / "People working" over a stepper, the
+- Planning tab (`pages/planning.rs`; it scrolls in a small window, and everything that takes the focus scrolls into view),
+  top to bottom: the label "Personen im Dienst" / "People working" over a stepper, the
   label "Pause nach jedem Eintrag" / "Break after each entry" over a second stepper, and under both the weak, wrapping
   explanation ("So viele Kalendereinträge, die eine Person aus dem Team binden, können gleichzeitig laufen. Nach jedem
   braucht die Person die eingestellte Pause. Kalender und Eintragsdialog warnen ab heute, wo das nicht reicht."/"This many
@@ -36,8 +37,18 @@
     the error banner and the stored value comes back. The buttons' ids come from fixed names, so the focus stays on `+`
     while the value changes (Space twice gives two steps). A button that reaches its limit is disabled and loses the focus,
     so the other button of the same stepper takes it when the stepped one had it.
-  The tab reports the step (`PlanningStep::{People, Break}`) through `PageContext::set_people_working` /
-  `set_break_length`; `app.rs` (`set_people_working`, `set_break_length`, called by `set_planning`) applies and sends it.
+  - Rest days ([ADR 0028](../adr/0028-rest-days.md)): below the steppers and their explanation the label "Ruhetage"/"Rest
+    days", a dropdown and the weak, wrapping explanation ("An Ruhetagen ist das Studio geschlossen: Ab heute sind sie im
+    Kalender grau und auf der Website für alle Studios gesperrt."/"The studio is closed on rest days: from today on they
+    are grey in the calendar and blocked for all studios on the website."). The dropdown is a tick list (`widgets/tick_list.rs`,
+    [ui conventions](../ui-conventions.md)) with a checkbox per weekday, Monday first, full names. Its button shows the
+    short names in week order ("Mo, So"), "Keine"/"None" for none, and is as wide as all seven need, so it never changes
+    width. It is named "Ruhetage: Montag, Sonntag"/"Rest days: Monday, Sunday". Until the worker has said the planning it
+    shows "–", is disabled and is named "Ruhetage: –". A tick shows at once and sends one `SetRestDay { day, rest }`; the
+    planning the worker sends back replaces it.
+  The tab reports what was picked (`PlanningStep::{People, Break, RestDay}`) through `PageContext::planning_step`;
+  `app/page_requests.rs` (`set_planning`, which calls `set_people_working`, `set_break_length` or `set_rest_day`) applies
+  and sends it.
 - Backup tab (`pages/backup.rs`): the backup folder, the interval, "Jetzt sichern" / "Back up now" and the status line;
   see [backup](backup.md#the-backup-tab).
 - Website tab (`pages/website.rs`): the folder of the public calendars with "Im Finder zeigen" / "Show in Finder", the
@@ -51,7 +62,8 @@
 - The number of people working is not in `settings.ron`: it is a row of the database's planning table
   ([data storage](data-storage.md)), so that every machine on the same data warns alike (ADR 0018). The same row holds
   the break after an entry (`break_minutes`, 5 to 60 minutes in steps of 5, 30 by default; ADR 0018 amendment
-  "configurable break"); the Planning tab steps it.
+  "configurable break"); the Planning tab steps it. The rest days are in the same row (`rest_days`, a bit per weekday;
+  ADR 0028), ticked on the Planning tab.
 - The choices are saved by eframe (on exit and every 30 s) as strings `language` (`system|de|en`) and `theme`
   (`system|light|dark`) in `settings.ron`, together with the calendars' mode and zoom, once for the Overview and
   once for the studio pages: `overview_mode`/`studio_mode` (`day|week|month`), `*_hours` (the zoom's hours as a
@@ -80,5 +92,5 @@
 
 ## Code
 `crates/oh3-app/src/pages/{configuration,entry_types,planning}.rs`,
-`crates/oh3-ui/src/{settings.rs,widgets/segmented.rs}`; the choices in
+`crates/oh3-ui/src/{settings.rs,widgets/segmented.rs,widgets/tick_list.rs}`; the choices in
 `crates/oh3-core/src/settings.rs`; strings under `display.` and `planning.` in `locales/app.toml`.
