@@ -178,7 +178,7 @@ fn cell_at(ui: &egui::Ui, grid: &MonthGrid<'_>, date: Date, cell: Rect, output: 
     );
     sort_chips(&mut chips, grid.data.studios);
     let day = format::day_label(date);
-    let rest = grid.data.is_rest_day(date, grid.today);
+    let closed = grid.data.is_rest_day(date, grid.today);
     let response = ui.interact(cell, ui.scope_id().with(("month cell", date)), Sense::click());
     response.widget_info(|| {
         let label = match chips.len() {
@@ -186,7 +186,7 @@ fn cell_at(ui: &egui::Ui, grid: &MonthGrid<'_>, date: Date, cell: Rect, output: 
             1 => t!("calendar.cell_one", day = day),
             count => t!("calendar.cell", day = day, count = count),
         };
-        WidgetInfo::labeled(Role::Button, ui.is_enabled(), rest_day_name(&label, rest))
+        WidgetInfo::labeled(Role::Button, ui.is_enabled(), rest_day_name(&label, closed))
     });
     keep_focus_in_view(&response);
     if response.clicked() {
@@ -197,7 +197,7 @@ fn cell_at(ui: &egui::Ui, grid: &MonthGrid<'_>, date: Date, cell: Rect, output: 
     }
     let visuals = ui.visuals();
     let painter = ui.painter().with_clip_rect(cell.intersect(ui.clip_rect()));
-    if rest {
+    if closed {
         painter.rect_filled(cell, 0.0, off_hours_fill(visuals));
     }
     painter.rect_stroke(
@@ -220,7 +220,7 @@ fn cell_at(ui: &egui::Ui, grid: &MonthGrid<'_>, date: Date, cell: Rect, output: 
     let Fit { shown, more } = fit(chips.len(), cell.height());
     // "+N" stands beside the number in a cell too short for a chip line.
     let row_taken = more > 0 && more_line(cell, shown).1 == Align2::RIGHT_CENTER;
-    if rest && !row_taken {
+    if closed && !row_taken {
         let label = rest_day_label(ui);
         if let Some(anchor) = label_anchor(cell, label.size().x) {
             let min = pos2(anchor.x - label.size().x, anchor.y - label.size().y / 2.0);

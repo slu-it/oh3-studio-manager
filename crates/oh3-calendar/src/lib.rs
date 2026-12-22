@@ -183,18 +183,15 @@ pub fn show(
     let covered = picker_open || !shortcuts;
     ui.input(|input| state.press.note(input, covered));
     let booking = scope.booking();
-    let clicked = match booking {
-        Some(id) => {
-            let rest = data.is_rest_day(state.view.anchor, today);
-            toolbar::show_zoom(ui, booking_day::note(id, data.directory, rest).as_deref())
-        }
-        None => {
-            // The one view in which neither a header nor a cell names the day.
-            let rest = scope == Scope::Combined
-                && state.view.mode == CalendarMode::Day
-                && data.is_rest_day(state.view.anchor, today);
-            toolbar::show(ui, state.view, today, rest, can_add)
-        }
+    let clicked = if let Some(id) = booking {
+        let rest = data.is_rest_day(state.view.anchor, today);
+        toolbar::show_zoom(ui, booking_day::note(id, data.directory, rest).as_deref())
+    } else {
+        // The one view in which neither a header nor a cell names the day.
+        let rest = scope == Scope::Combined
+            && state.view.mode == CalendarMode::Day
+            && data.is_rest_day(state.view.anchor, today);
+        toolbar::show(ui, state.view, today, rest, can_add)
     };
     let mut action = clicked.and_then(|clicked| state.apply(clicked, today));
     let dragging = state.press.drag().is_some();
