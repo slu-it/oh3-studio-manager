@@ -13,17 +13,18 @@ a round adds its items to the topics they belong to.
       first start, `backups/` in that folder holds one `oh3-backup_…_pre-update.sqlite3`; every studio, booking and
       entry is still there, the Planning tab shows a break of 30 minutes and Einstellungen › Eintragsarten the roles
       named under "Decide". Never delete the database to get past an error: send the startup error text instead.
-- [ ] Updating the studio from 1.1.0 to the release with the rest days (migration 4): the same steps, copy first, the new
-      build on every Mac before any of them starts it. At the first start one more `…_pre-update.sqlite3` is in
-      `backups/`, everything is still there, and Einstellungen › Planung shows "Ruhetage: Keine".
+- [ ] Updating the studio from 1.1.0 to 1.2.0 (migration 4, the rest days): the same steps, copy first, the new
+      build on every Mac before any of them starts it (1.1.0 refuses the file once 1.2.0 has opened it). At the
+      first start one more `…_pre-update.sqlite3` is in `backups/`, everything is still there, and Einstellungen ›
+      Planung shows "Ruhetage: Keine".
 
 ## CI, release, install (never ran: the sandbox cannot run GitHub Actions or build a dmg)
 - [ ] Push `master`. The `ci` run is green on Linux and macOS and lists three package artifacts
       (`…-linux-x86_64.tar.gz`, `…-macos-arm64.tar.gz`, `…-macos-arm64.dmg`) kept for 7 days, plus `test-reports-*`.
       If anything is red: download `test-reports-*` into `tmp/` and say "CI failed" (skill `ci-failure`).
-- [ ] Push a tag `v1.1.0` (`git tag v1.1.0 && git push origin v1.1.0`) on the newest `master` commit with version
-      1.1.0 whose master run passed (the release run tests again, so not on an older one that failed): the
-      `release` run attaches the three files to the GitHub Release "OH3 Studio Manager 1.1.0". Optional: a wrong tag
+- [ ] Push a tag `v1.2.0` (`git tag v1.2.0 && git push origin v1.2.0`) on the newest `master` commit with version
+      1.2.0 whose master run passed (the release run tests again, so not on an older one that failed): the
+      `release` run attaches the three files to the GitHub Release "OH3 Studio Manager 1.2.0". Optional: a wrong tag
       (e.g. `v9.9.9`) on a throwaway commit stops at "Validate tag"; delete it afterwards.
 - [ ] Open the dmg, drag the app to Applications, start it. Expect a Gatekeeper warning (unsigned); open it via System
       Settings › Privacy & Security › "Open Anyway" (steps in `docs/releasing.md`). The database then exists in

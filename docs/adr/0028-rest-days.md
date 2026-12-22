@@ -119,8 +119,8 @@ dragging an entry.
 - **The public `.ics` files show bookings on rest days that the website page hides.** Anybody who subscribes to them
   sees "Studio 1: Fotoshooting" on a day the page only calls closed. The events say there what they say on any other
   day: the studio and the entry type.
-- The schema is at version 4 and its diagram is regenerated. The first release with migration 4 closes the way back to
-  1.1.0 (`docs/releasing.md`); the pre-update backup (ADR 0024) is written before it.
+- The schema is at version 4 and its diagram is regenerated. Release 1.2.0, the first with migration 4, closes the way
+  back to 1.1.0 (`docs/releasing.md`); the pre-update backup (ADR 0024) is written before it.
 - The setting has no history: a weekday selected today leaves the past as it was, and one deselected frees all its
   coming days at once.
 - Restoring a backup from before migration 4 leaves no rest day selected, as the data was then: about 3 minutes later the
