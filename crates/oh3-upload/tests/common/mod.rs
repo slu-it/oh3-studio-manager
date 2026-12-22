@@ -44,6 +44,8 @@ use russh::keys::{Algorithm, HashAlg, PrivateKey, PublicKey};
 use russh::server::{Auth, Msg, Session};
 use russh::{Channel, ChannelId, MethodKind, MethodSet};
 use sftp::Sftp;
+use tokio::io::{AsyncWriteExt, DuplexStream};
+use tokio::net::TcpStream;
 
 /// What the server saw, for the tests to check.
 #[derive(Debug, Default)]
@@ -264,13 +266,33 @@ async fn serve(config: Arc<russh::server::Config>, login: Login, state: Shared, 
         let config = config.clone();
         let state = state.clone();
         tokio::spawn(async move {
-            let ended = match russh::server::run_stream(config, socket, handler).await {
+            let ended = match russh::server::run_stream(config, read_ahead(socket), handler).await {
                 Ok(session) => session.await.map_err(|error| error.to_string()),
                 Err(error) => Err(error.to_string()),
             };
             state.lock().unwrap().log.sessions.push(ended);
         });
     }
+}
+
+/// `socket` with everything the client sends taken off it at once, also while a handler sleeps. A server that answers a
+/// client which has left gets a reset, which on macOS seems to take what the server has not read yet, such as the
+/// client's disconnect; Linux still hands it out. This also hides a client that leaves too early: the test
+/// `the_client_leaves_only_after_the_server_closed_the_sftp_channel` checks that.
+fn read_ahead(socket: TcpStream) -> DuplexStream {
+    let (session, pump) = tokio::io::duplex(1 << 20);
+    let (mut from_client, mut to_client) = socket.into_split();
+    let (mut from_session, mut to_session) = tokio::io::split(pump);
+    // An error of either direction is that direction's end.
+    tokio::spawn(async move {
+        let _ = tokio::io::copy(&mut from_client, &mut to_session).await;
+        let _ = to_session.shutdown().await;
+    });
+    tokio::spawn(async move {
+        let _ = tokio::io::copy(&mut from_session, &mut to_client).await;
+        let _ = to_client.shutdown().await;
+    });
+    session
 }
 
 struct Ssh {
