@@ -58,6 +58,8 @@ Read the finished brief against the plan's Decisions: a brief that says somethin
 5. Test targets beyond `verify.sh --changed`; whether the package needs the window-test mutation run (wiring only
    window tests reach). A package that changes what the window shows where (a panel, a margin, a page's layout) runs
    `verify.sh --ui` too: the window tests read pixels at fixed places.
+   A package that adds a part to a frame others fill too (a warning box, a banner, a row) tests the fullest state: every
+   part at once, after a failed save, at 800 × 500.
 6. Docs to update (a package that replaces an API or command: grep `docs/` for its name and list every hit).
 7. Docs to read (with sections), so it skips the index.
 8. The agent's prompt names `prove-red.sh` (writes the red log, one line per new test and rstest case) and
