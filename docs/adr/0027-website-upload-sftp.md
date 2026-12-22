@@ -342,15 +342,20 @@ Built in package P1b (2026-12-20) as decided above; these are its details.
     `Unreachable`, anything else `Other`
 - **Listing.** SFTP `READDIR` reports each entry's own attributes (OpenSSH showed a symlink as `Symlink`), so the
   kinds come from the mode's type bits; `exists_dir` is `STAT`, which follows symlinks.
-- **Close.** The SFTP session is dropped (its channel gets EOF and the server closes it), then the connection ends
-  with a disconnect ("bye"), and the close waits up to 2 s for the session to send it. This also happens after a
-  failed mirror run, a refused password (OpenSSH keeps the session open and offers password again), a login that
-  timed out and a refused SFTP session.
+- **Close.** The SFTP session is dropped (its channel gets EOF), the close waits up to 2 s for the server to close the
+  channel (`Transport::with_close_wait` for the tests), then the connection ends with a disconnect ("bye"), for which it
+  waits up to 2 s more. A healthy server closes at once; a stalled one holds the caller for up to 4 s after the
+  mirror's deadline. A task of ours (`read_channel`) reads the channel and ends with its close, instead of russh's
+  `Channel::into_stream`: dropping that stream closes the channel from our side, and russh then ignores the server's
+  close. All this also happens after a failed mirror run. After a refused password (OpenSSH keeps the session open
+  and offers password again), a login that timed out and a refused SFTP session there is only the disconnect.
+  Until 2026-12-22 the client left without waiting, so the server's close could reach a closed socket. CI on macOS
+  saw the server's session end with `Connection reset by peer` (after the upload, so the files were complete).
 - **Tests.** `crates/oh3-upload/tests/sftp.rs` runs both entry points against an in-process russh server with a
   russh-sftp handler over an in-memory tree with folders, files and symlinks (`tests/common/`, password login only,
   `posix-rename@openssh.com` offered or not, stalls on demand; its module comment lists where it answers as OpenSSH
   and where it is simpler), on `127.0.0.1` with a thread and runtime of its own; no sshd, no network beyond
-  loopback.
+  loopback. It takes the client's bytes off the socket at once (`read_ahead`), for the reset described under Close.
 
 ## Alternatives
 

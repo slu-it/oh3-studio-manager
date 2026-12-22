@@ -124,6 +124,10 @@ Tests pass in the Linux aarch64 sandbox but run in CI on Linux x86_64 and macOS 
 - macOS file systems (APFS, HFS+) refuse file names that are not UTF-8 (`EILSEQ`): a test that writes one is
   `#[cfg(all(unix, not(target_os = "macos")))]` and imports what only it uses inside its body (else macOS clippy
   fails on unused imports); building such a path without touching the disk works everywhere.
+- A write to a TCP socket whose peer has closed draws a reset. On Linux the bytes that arrived before it can still be
+  read; on macOS the reader got `Connection reset by peer` (seen in CI; that macOS drops the unread bytes is inferred,
+  not measured). A client that promises a clean end waits for the peer's last message before it closes. A test server
+  that may answer a client which has left reads ahead (`read_ahead` in `crates/oh3-upload/tests/common/mod.rs`).
 - CI runners are slower and have fewer cores: no wall-clock limits in tests.
 - Window tests are Linux-only (`#![cfg(target_os = "linux")]`): they need Xvfb and xdotool.
 
