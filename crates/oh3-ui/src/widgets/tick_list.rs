@@ -140,3 +140,6 @@ fn checkbox_scope<K: Hash + Debug>(button: Id, key: K) -> Id {
 fn checkbox_id<K: Hash + Debug>(button: Id, key: K) -> Id {
     Id::unique(checkbox_scope(button, key).value().wrapping_add(1))
 }
+
+#[cfg(test)]
+mod tests;
