@@ -271,17 +271,23 @@ could not be saved." with the technical text below it in destructive red (the pa
 goes back to what had it, scrolled fully into view above the failure text once; the next Save is a new attempt and
 Cancel or Escape close the sheet as usual (ADR 0008). An entry the sheet cannot show exactly (off the 15-minute grid,
 across midnight) keeps its stored time, and is checked for overlaps with it, while the date, the start and the end stay
-as they opened; changing one of them sends the times of the sheet (ADR 0013). When the draft overlaps another entry of
-the same studio (touching is no overlap; the edited entry never overlaps itself), a warning box lists them
-("10:00–12:00" and the main text, else "Entry"); it only warns, Save still works. The box shows three lines of
-one row each (long titles are cut) and "+N weitere" for the rest (one line, the count on the title row, while the staffing box shows too); the footer's height is measured from the last frame,
-so the fields scroll and the buttons stay in the window. Under it, while the draft's type binds a person or needs somebody free (also an unknown type or no type; never a marker type) and
-too few people are free for it, a second box ("Nicht genug Personen im Dienst (N):") lists the entries it has staffing trouble with, in all
-studios; it too only warns ([staffing conflicts](staffing-conflicts.md#entry-sheet)). For this the app watches the sheet's day as well
-(`Watch.sheet_day`, set while the sheet is open and cleared on close; a change of only the sheet's day keeps the
-calendar's entries on screen until the answer comes). Edit has Delete on the left, which opens the entry delete
-confirm (the main text, else the time, and the day, all as the sheet opened; no count line, `docs/safety.md`); confirming sends `DeleteEntry` and
-closes both.
+as they opened; changing one of them sends the times of the sheet (ADR 0013). When the draft's time (the kept one, else
+the sheet's) covers part of a rest day from today on ([ADR 0028](../adr/0028-rest-days.md)), a warning box
+"Ruhetag"/"Rest day", the first of them, has a line per such weekday, in date order: "Montag ist als Ruhetag
+eingestellt."/"Monday is set as a rest day.". It shows for new and existing entries of every type, not for an entry of a
+cancelled booking, nor while the time is not valid or the rest days are not known yet; it only warns, Save still works.
+When the draft overlaps another entry of the same studio (touching is no overlap; the edited entry never overlaps
+itself), a warning box lists them ("10:00–12:00" and the main text, else "Entry"); it only warns, Save still works. The
+box shows three lines of one row each (long titles are cut) and "+N weitere" for the rest (each box shows one line, the
+count on the title row, while another box shows too); the footer's height is measured from the last frame, so the fields
+scroll and the buttons stay in the window. Under it, while the draft's type binds a person or needs somebody free (also
+an unknown type or no type; never a marker type) and too few people are free for it, another box ("Nicht genug Personen
+im Dienst (N):") lists the entries it has staffing trouble with, in all studios; it too only warns ([staffing
+conflicts](staffing-conflicts.md#entry-sheet)). For this the app watches the sheet's day as well (`Watch.sheet_day`, set
+while the sheet is open and cleared on close; a change of only the sheet's day keeps the calendar's entries on screen
+until the answer comes). Edit has Delete on the left, which opens the entry delete confirm (the main text, else the
+time, and the day, all as the sheet opened; no count line, `docs/safety.md`); confirming sends `DeleteEntry` and closes
+both.
 
 Keys in the sheet: Enter saves when the focus was in a text field or nowhere at the start of the frame (`enter_saves`,
 shared with the studio and entry type sheets; only a first press counts, not the repeat of a held key, so holding

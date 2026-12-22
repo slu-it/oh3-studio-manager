@@ -135,8 +135,9 @@ in the [configuration](configuration.md) and the [entry types](entry-types.md). 
   booking's status.
 
 ## Entry sheet
-- A second warning box under the studio overlap box (`entry.staffing_title`, "Nicht genug Personen im Dienst (N):" /
-  "Not enough people working (N):", N the number of people working). It only warns: Save still works.
+- The last warning box, below the rest day box and the studio overlap box (`entry.staffing_title`, "Nicht genug
+  Personen im Dienst (N):" / "Not enough people working (N):", N the number of people working). It only warns: Save still
+  works.
 - It shows when the draft's type binds a person or needs somebody free (also a draft without a type or with one not in
   the list: `Counted::Bound` for a type that binds, else `Counted::Watched`), never for a Marker type, the planning (people working, break) is known, its time (the kept one, else the
   draft's) is valid, its time ends after the start of today (some part of it lies on today or later), the draft is not an
