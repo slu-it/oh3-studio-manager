@@ -42,8 +42,9 @@ UI strings are German and English (rust-i18n); code, docs and commits are Englis
 - Significant decisions → ADR in `docs/adr/`; features → `docs/features/`; undecided ideas → `docs/ideas/`;
   generated diagrams → `docs/diagrams/` (never edited by hand); every doc gets an index row. A fix that replaces a
   mechanism updates its ADR and feature page.
-- What the sandbox cannot verify (macOS, packaging, signing, look on Retina, VoiceOver, trackpad) →
-  `docs/todos/human-todos.md`, by topic; behaviour that tests or the sandbox's app checks cover does not go there.
+- What the sandbox cannot verify in the app (macOS, look on Retina, VoiceOver, trackpad) → `docs/todos/human-todos.md`,
+  by topic; behaviour that tests or the sandbox's app checks cover does not go there, nor do release, install or update
+  steps (`docs/releasing.md`).
 - Big files: find with Grep, read ranges.
 - Commits: small, one logical step, imperative subject, compiles with its tests, no attribution. The main session
   commits finished steps on `master`; implementers commit on their worktree branch. Never push.
@@ -53,4 +54,4 @@ UI strings are German and English (rust-i18n); code, docs and commits are Englis
   worktree, reviewer (Opus) reviews every package and every main-session production fix. Subagents don't spawn
   agents. Built-in Explore, Plan and general-purpose agents are refused by a hook.
 - Load the `delegate` skill before handing work out. `/feature` plans a feature by asking. `/ci-failure` handles CI
-  reports dropped into `tmp/`.
+  reports dropped into `tmp/`. `/prepare-release` prepares a release up to the user's push and tag.
