@@ -316,6 +316,8 @@ staffing_no_one_free = { de = "Niemand frei: %{line}", en = "Nobody free: %{line
 staffing_no_break = { de = "Keine %{minutes} Min. Pause: %{line}", en = "No %{minutes}-min break: %{line}" }
 delete_title = { de = "Kalendereintrag löschen?", en = "Delete calendar entry?" }
 delete_text = { de = "„%{label}“ am %{date} wird endgültig gelöscht.", en = "\"%{label}\" on %{date} will be deleted permanently." }
+# The line of the warning on a rest day (ADR 0028): the full weekday name.
+rest_day = { de = "%{day} ist als Ruhetag eingestellt.", en = "%{day} is set as a rest day." }
 
 # The Customers page, the customer sheet and the dialog that deletes a customer.
 [customer]
@@ -517,7 +519,8 @@ month_mode = { de = "Monat", en = "Month" }
 zoom_out = { de = "Verkleinern", en = "Zoom out" }
 zoom_in = { de = "Vergrößern", en = "Zoom in" }
 new_entry = { de = "Neuer Eintrag", en = "New entry" }
-# On a rest day (ADR 0028): in the day's header or month cell, in the toolbar's date and above a booking's day.
+# On a rest day (ADR 0028): in the day's header or month cell, in the toolbar's date, above a booking's day and as the
+# title of the entry sheet's warning.
 rest_day = { de = "Ruhetag", en = "Rest day" }
 # Above the day view on the page of a cancelled booking.
 booking_cancelled = { de = "Storniert: Die Einträge stehen nicht im Kalender.", en = "Cancelled: the entries are not in the calendar." }

@@ -148,6 +148,30 @@ pub(super) fn staffing_lines(
         .collect()
 }
 
+/// The lines of the rest day warning (ADR 0028): one for each weekday that is a rest day, from today on, on a day the
+/// draft's time (`kept`, the stored time, instead of its own) covers part of, in date order. None while the planning is
+/// not known or the time is not valid, nor for an entry of a cancelled booking.
+pub(super) fn rest_day_lines(draft: &EntryDraft, kept: Option<TimeRange>, known: &Known<'_>) -> Vec<WarningLine> {
+    let time = kept.map_or_else(|| draft.time(), Ok);
+    let (Some(planning), Ok(time)) = (known.planning, time) else {
+        return Vec::new();
+    };
+    if !known.directory.shows(draft.link, None) {
+        return Vec::new();
+    }
+    let first = oh3_core::local(time.start()).0.max(known.today);
+    std::iter::successors(Some(first), |day| day.tomorrow().ok())
+        .take_while(|day| oh3_core::day_range(*day).start() < time.end())
+        // Seven days in a row name every weekday once.
+        .take(7)
+        .filter(|day| planning.rest_days.applies(*day, known.today))
+        .map(|day| {
+            let weekday = format::weekday_long(day.weekday());
+            WarningLine::plain(t!("entry.rest_day", day = weekday).into_owned())
+        })
+        .collect()
+}
+
 /// How a partner shares staffing trouble with the draft.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Shares {

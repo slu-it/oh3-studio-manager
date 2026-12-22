@@ -1,7 +1,7 @@
 //! The entry sheet: add an entry or edit one (ADR 0013). A modal with the title, studio, type, date, times, booking,
-//! customer and a note; inline errors from [`EntryDraft::validate`] and for a deleted customer, a warning (not an error) while another
-//! entry of the studio shares time with this one, a second while too few people work for it (ADR 0018), and Delete when
-//! editing.
+//! customer and a note; inline errors from [`EntryDraft::validate`] and for a deleted customer, warnings (not errors) on a
+//! rest day (ADR 0028), while another entry of the studio shares time with this one and while too few people work for it
+//! (ADR 0018), and Delete when editing.
 
 mod booking;
 #[cfg(test)]
@@ -32,6 +32,8 @@ mod nobody_free_tests;
 #[cfg(test)]
 mod open_booking_tests;
 #[cfg(test)]
+mod rest_day_tests;
+#[cfg(test)]
 mod saving_tests;
 #[cfg(test)]
 mod staffing_tests;
@@ -55,7 +57,7 @@ use rust_i18n::t;
 use self::booking::booking_in;
 use self::ids::{Field, Ids};
 pub(super) use self::logic::DeleteRequest;
-use self::logic::{Outcome, end_after_moving_start, outcome, overlap_line, overlaps, staffing_lines};
+use self::logic::{Outcome, end_after_moving_start, outcome, overlap_line, overlaps, rest_day_lines, staffing_lines};
 use super::booking_sheet::Preset;
 use super::fields as common;
 use super::saving::{SaveState, WaitingSheet};
@@ -241,9 +243,9 @@ impl Contents for Form {
         .into_owned()
     }
 
-    /// The entries of the draft's studio that share time with it, then, for a draft of a type that binds a person or
-    /// needs somebody free (also an unknown type or none; never a marker type), those it has staffing trouble with
-    /// ([`staffing_lines`]).
+    /// The rest days the draft's time is on ([`rest_day_lines`]), then the entries of its studio that share time with
+    /// it, then, for a draft of a type that binds a person or needs somebody free (also an unknown type or none; never a
+    /// marker type), those it has staffing trouble with ([`staffing_lines`]).
     fn warnings(&self, known: &Known<'_>) -> Vec<Warning> {
         let overlaps: Vec<WarningLine> = overlaps(
             self.editing,
@@ -256,7 +258,14 @@ impl Contents for Form {
         .map(|entry| WarningLine::plain(overlap_line(entry, self.draft.date, known.directory)))
         .collect();
         let staffing = staffing_lines(self.editing, &self.draft, self.kept_time(), known);
+        let rest_days = rest_day_lines(&self.draft, self.kept_time(), known);
         let mut warnings = Vec::new();
+        if !rest_days.is_empty() {
+            warnings.push(Warning {
+                title: t!("calendar.rest_day").into_owned(),
+                lines: rest_days,
+            });
+        }
         if !overlaps.is_empty() {
             warnings.push(Warning {
                 title: t!("entry.overlap").into_owned(),
