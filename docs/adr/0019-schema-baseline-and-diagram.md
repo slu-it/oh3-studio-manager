@@ -36,7 +36,12 @@ at a glance.
   data only: delete it.) (Since 2026-12-19 migration 3 too, `entry_types.staffing` in place of `needs_person`, ADR
   0023; the tripwire, now `a_new_database_is_at_the_version_of_the_three_migrations_and_has_exactly_these_tables`,
   asserts three. A pre-1.0 test file at the old version 2 gets only migration 3, one at the old version 3 opens as
-  current; both fail at their first read or before. Versions 4 to 7 stay refused.)
+  current; both fail at their first read or before. Versions 4 to 7 stay refused.) (Since 2026-12-22 migration 4 too,
+  `planning.rest_days`, ADR 0028; the tripwire, now
+  `a_new_database_is_at_the_version_of_the_four_migrations_and_has_exactly_these_tables`, asserts four. Tried with the
+  old migrations: a pre-1.0 test file at the old version 1 fails migration 2, one at the old version 2 migration 3 (it
+  has no `entry_types` table) and one at the old version 3 migration 4 (no `planning` table); one at the old version 4
+  opens as current, and its first read of the entry types fails; versions 5 to 7 stay refused.)
 - **Generated diagram.** `docs/diagrams/database-schema.mmd` holds a Mermaid `erDiagram` of a freshly opened database.
   `docs/diagrams/database-schema.md` links to it and lists the table-level rules and indexes. The diagram shows every
   column with its type, PK/FK, NOT NULL, DEFAULT and CHECK, and every reference with its cardinality (nullable → zero or

@@ -4,7 +4,7 @@
   amended 2026-12-16 (customers and bookings: each command names its lists; a save without a sheet);
   amended 2026-12-17 (the watched customer); amended 2026-12-18 (people working); amended 2026-12-18 (a new
   booking the list lacks is added without entries); amended 2026-12-19 (planning: people working and break);
-  amended 2026-12-19 (backups; 2026-12-20 the restore)
+  amended 2026-12-19 (backups; 2026-12-20 the restore); amended 2026-12-22 (planning: rest days)
 - Since 2026-12-16 the code calls a booking of this ADR a calendar entry (`CalendarEntry`); only the last amendment
   means the bookings of ADR 0014.
 - **Date:** 2026-12-13
@@ -213,7 +213,8 @@ The number of people working (ADR 0018) lives in the database, so it comes from 
 ## Amendment: planning, people working and break (2026-12-19)
 
 The break after an entry became a setting stored beside the number of people working (ADR 0018, amendment
-"configurable break"). The two travel together as `Planning`.
+"configurable break"). The two travel together as `Planning`; since 2026-12-22 the rest days are its third value
+(amendment "planning, rest days").
 
 - The list `Planning` is sent as `Planning(Planning)` (it replaces `PeopleWorking(PeopleWorking)`), read from the row in
   one query (`Database::planning()`); also last at start. The app keeps `planning: Option<Planning>`, `None` until the
@@ -224,6 +225,19 @@ The break after an entry became a setting stored beside the number of people wor
   | Command | Lists |
   | --- | --- |
   | `SetBreakLength` | planning |
+
+## Amendment: planning, rest days (2026-12-22)
+
+The weekdays the studio is closed on ([0028](0028-rest-days.md)) are stored in the same row and travel in the same
+`Planning`, read in the same query.
+
+- `SetRestDay { day, rest }` makes one weekday a rest day or a working day again and keeps the others. It never carries
+  the whole set, so quick clicks or a second app instance cannot undo each other's change. A failure is a `Failed(Save)`
+  followed by the stored planning, as for the other two. The table of the amendment "customers and bookings" gets a row:
+
+  | Command | Lists |
+  | --- | --- |
+  | `SetRestDay` | planning |
 
 ## Amendment: backups (2026-12-19)
 

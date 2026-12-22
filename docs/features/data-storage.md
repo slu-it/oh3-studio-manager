@@ -21,12 +21,13 @@ Where the studio's data lives and how the app opens it. Decision and reasons: AD
   data and that the data was not changed, with the technical text below). A new file and a current one get no backup.
   The database is opened in the eframe creator, after the backup settings are read, because the backup folder is one of
   them: the picked folder first, then `backups/` in the data folder. Decision: ADR 0024; behaviour: [backup](backup.md).
-- The schema is migrated to the version the app knows (currently 3: the baseline of 2026-12-18, ADR 0019, migration 2
-  of 2026-12-19, `planning.break_minutes`, the first after release 1.0, and migration 3 of 2026-12-19,
-  `entry_types.staffing` in place of `needs_person`, ADR 0023). A file of the pre-1.0 history at versions 4 to 7 (test
-  data only) is refused as too new; a development file at the old version 1 fails migration 2 (it has no `planning`
-  table) and the app does not start; one at the old version 2 gets only migration 3 and one at the old version 3 opens
-  as current: both fail at their first read or before. Delete any of them.
+- The schema is migrated to the version the app knows (currently 4: the baseline of 2026-12-18, ADR 0019, migration 2
+  of 2026-12-19, `planning.break_minutes`, the first after release 1.0, migration 3 of 2026-12-19,
+  `entry_types.staffing` in place of `needs_person`, ADR 0023, and migration 4 of 2026-12-22, `planning.rest_days`, ADR
+  0028). Development files of the pre-1.0 history (test data only) are of no use any more: one at the old versions 1 to
+  3 fails the first migration it gets (2 and 4 find no `planning` table, 3 no `entry_types`), stays as it is, and the
+  app does not start; one at the old version 4 opens as current, and its first read of the entry types fails; one at
+  versions 5 to 7 is refused as too new. Delete any of them.
 - Diagram of all tables, columns, rules and references, generated from a new database by a test:
   [database schema diagram](../diagrams/database-schema.mmd) (Mermaid); table rules and indexes:
   [database schema](../diagrams/database-schema.md).
@@ -84,11 +85,17 @@ Where the studio's data lives and how the app opens it. Decision and reasons: AD
       break_minutes % 5 = 0)`; 30 in a new database, and the existing row of a version-1 file gets 30 on update
       (`ALTER TABLE … ADD COLUMN` takes the DEFAULT). A digit text such as `'45'` is stored as the number; 0, 4, 7, 61,
       `2.5`, `'dreißig'` and NULL are refused.
-    - `planning()` reads both columns at once as a `Planning` (`PeopleWorking` and `BreakLength`); without the row (a
-      file changed by hand) it is `PlanningMissing`; a stored number outside 1 to 9 is `InvalidPeopleWorking` and a
-      stored break outside 5 to 60 in steps of 5 `InvalidBreakLength` (these two only by editing the file with the
-      CHECKs off). `set_people_working()` and
-      `set_break_length()` update their column of the row; without it, `PlanningMissing` and nothing is written.
+    - `rest_days` (migration 4, ADR 0028): the weekdays the studio is closed on, the bits of a `RestDays` (1 is Monday,
+      2 Tuesday, … 64 Sunday), `INTEGER NOT NULL DEFAULT 0` with `CHECK (typeof(rest_days) = 'integer' AND rest_days
+      BETWEEN 0 AND 127)`; 0, no rest day, in a new database and in the existing row of an older file on update. A digit
+      text such as `'127'` is stored as the number; 128, -1, `2.5`, `'x'` and NULL are refused.
+    - `planning()` reads the three columns at once as a `Planning` (`PeopleWorking`, `BreakLength` and `RestDays`);
+      without the row (a file changed by hand) it is `PlanningMissing`; a stored number outside 1 to 9 is
+      `InvalidPeopleWorking`, a stored break outside 5 to 60 in steps of 5 `InvalidBreakLength` and stored rest days
+      outside 0 to 127 `InvalidRestDays` (these three only by editing the file with the CHECKs off).
+      `set_people_working()` and `set_break_length()` update their column of the row. `set_rest_day(day, rest)` sets or
+      clears one weekday's bit in a single `UPDATE`, without reading the set first, so the other weekdays stay as the
+      file holds them, whoever set them. Without the row each of them is `PlanningMissing` and nothing is written.
   - `customers` (`WITHOUT ROWID`):
     - `id`: the `CustomerId`, a UUIDv7 as a 16-byte BLOB (same `CHECK`).
     - `name`: required, the rule and the `CHECK` of the studios' names. `email` (up to 200 characters), `phone` (40),
@@ -189,8 +196,8 @@ entries), `reorder_studios`) in `studios.rs`; entry type methods (`entry_types`,
 `entries_of_booking`, `entries_of_customer`, `add_entry`, `update_entry`, `link_entry`, `delete_entry`, `entry_count_for_studio`,
 `entry_count_for_type`) in `entries.rs`; customer methods (`customers`, `add_customer`, `update_customer`,
 `customer_upcoming`, `archive_customer`) in `customers.rs`; booking methods (`bookings`, `add_booking`,
-`update_booking`, `archive_booking`) in `bookings.rs`; `planning`, `set_people_working` and `set_break_length` in `planning.rs`; the
-write transaction and the delete/reorder of ordered tables
+`update_booking`, `archive_booking`) in `bookings.rs`; `planning`, `set_people_working`,
+`set_break_length` and `set_rest_day` in `planning.rs`; the write transaction and the delete/reorder of ordered tables
 shared in `database.rs`. All run on the storage worker thread (`crates/oh3-ui/src/store/worker.rs`, ADR 0008); which
 lists a command sends again is in `store/lists.rs`. Model types and their rules:
-`crates/oh3-core/src/{studio,entry,customer,booking,staffing}.rs`, shared text checks in `text.rs`.
+`crates/oh3-core/src/{studio,entry,customer,booking,staffing,rest_days}.rs`, shared text checks in `text.rs`.

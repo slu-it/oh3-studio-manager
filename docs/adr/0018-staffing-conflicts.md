@@ -6,6 +6,8 @@
 - Amended 2026-12-19 by [0023](0023-planning-role-and-nobody-free.md): the flag `needs_person` became the planning
   role `StaffingRole` (Binds is the flag; migration 3), `busy_entries` became `staffed_entries`, and entries that need
   somebody free are warned where everybody working is bound.
+- Since 2026-12-22 `Planning` also carries the rest days ([0028](0028-rest-days.md)), which the staffing rule does not
+  read; the amendment "configurable break" below describes the two values it does.
 - **Date:** 2026-12-18
 
 ## Context
