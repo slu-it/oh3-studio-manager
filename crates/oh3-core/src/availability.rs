@@ -1,4 +1,5 @@
-//! The public availability calendars' rule (ADR 0026): anonymised busy items per studio from the stored entries.
+//! The public availability calendars (ADR 0026) from the stored entries: the page's rule (anonymised busy items per
+//! studio) and the entries the iCalendar files show (each with its type's name).
 
 use std::collections::HashMap;
 use std::hash::BuildHasher;
@@ -9,7 +10,7 @@ use jiff::{SignedDuration, Span, Timestamp};
 use crate::staffing::{Change, freed, hand_overs, spans};
 use crate::{
     BookingId, BookingStatus, BreakLength, Busy, CalendarEntry, EntryType, EntryTypeId, Planning, StaffingRole,
-    StudioId, TimeRange, day_range,
+    StudioId, TimeRange, TypeName, day_range,
 };
 
 mod days;
@@ -93,6 +94,55 @@ pub fn availability<S: BuildHasher>(
             let mut own = items.get(studio).cloned().unwrap_or_default();
             own.extend_from_slice(&nobody_free);
             (*studio, cut(&own, range))
+        })
+        .collect()
+}
+
+/// An entry as the website's iCalendar files show it: its own time and its type's name.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StudioEntry {
+    pub time: TimeRange,
+    pub kind: Option<TypeName>,
+}
+
+/// The entries of each studio for the website's iCalendar files (ADR 0026, amendment "entry types in the
+/// subscriptions"), in the order of `studios`: every entry that counts (as for [`availability()`]) and overlaps Berlin
+/// midnight of `first` .. the midnight after `last`, with its own time (not cut) and its type's name (none for a type
+/// not in `types`). Not merged; sorted by start, then end, then entry id. Entries of a studio not in `studios` get no
+/// row.
+pub fn studio_entries<S: BuildHasher>(
+    entries: &[CalendarEntry],
+    statuses: &HashMap<BookingId, BookingStatus, S>,
+    types: &[EntryType],
+    studios: &[StudioId],
+    first: Date,
+    last: Date,
+) -> Vec<(StudioId, Vec<StudioEntry>)> {
+    let names: HashMap<EntryTypeId, &TypeName> = types.iter().map(|kind| (kind.id, &kind.name)).collect();
+    let from = day_range(first).start();
+    let until = day_range(last).end();
+    let mut own: HashMap<StudioId, Vec<&CalendarEntry>> = HashMap::new();
+    for entry in entries
+        .iter()
+        .filter(|entry| counts(entry, statuses))
+        .filter(|entry| entry.time.end() > from)
+        .filter(|entry| entry.time.start() < until)
+    {
+        own.entry(entry.studio).or_default().push(entry);
+    }
+    studios
+        .iter()
+        .map(|studio| {
+            let mut entries = own.get(studio).cloned().unwrap_or_default();
+            entries.sort_unstable_by_key(|entry| (entry.time.start(), entry.time.end(), entry.id));
+            let shown = entries
+                .into_iter()
+                .map(|entry| StudioEntry {
+                    time: entry.time,
+                    kind: entry.kind.and_then(|kind| names.get(&kind).map(|&name| name.clone())),
+                })
+                .collect();
+            (*studio, shown)
         })
         .collect()
 }
