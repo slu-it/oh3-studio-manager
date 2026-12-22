@@ -400,3 +400,8 @@ test("the toolbar's label ends with the time zone of the shown days, and follows
   buttons(root).find((b) => b.textContent() === "Week").click();
   assert.equal(range.textContent(), "22 Mar 2027 – 28 Mar 2027 · CET (UTC+1), Sun CEST (UTC+2)");
 });
+
+test("the toolbar's label names the zone in the page's language", async () => {
+  const { root } = await shown(data(), { now: "2027-07-05T11:00:00Z", language: "de-DE", width: 599 });
+  assert.equal(toolbar(root).range.textContent(), "Montag, 05.07.2027 · MESZ (UTC+2)");
+});
