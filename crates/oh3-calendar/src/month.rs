@@ -14,6 +14,7 @@ use super::staffing_marks::{self, Inset, Staffing};
 use super::{CalendarData, block, day_blocks};
 use crate::style::{
     MONTH_CELL_PADDING, MONTH_CHIP_GAP, MONTH_CHIP_HEIGHT, MONTH_HEADER_HEIGHT, MONTH_NUMBER_CIRCLE, MONTH_NUMBER_ROW,
+    off_hours_fill,
 };
 use oh3_ui::format;
 use oh3_ui::style::{BLOCK_CORNER, keep_focus_in_view};
@@ -195,6 +196,9 @@ fn cell_at(ui: &egui::Ui, grid: &MonthGrid<'_>, date: Date, cell: Rect, output: 
     }
     let visuals = ui.visuals();
     let painter = ui.painter().with_clip_rect(cell.intersect(ui.clip_rect()));
+    if grid.data.is_rest_day(date, grid.today) {
+        painter.rect_filled(cell, 0.0, off_hours_fill(visuals));
+    }
     painter.rect_stroke(
         cell,
         0.0,

@@ -145,3 +145,37 @@ fn every_column_of_a_rest_day_is_shaded_in_the_day_view(#[case] scope: Scope, #[
     let wanted: Vec<(&str, bool)> = columns.iter().map(|&name| (name, true)).collect();
     assert_shade(&harness, &wanted);
 }
+
+/// The rect of the month cell of `day` (German), whatever else its name says.
+fn cell(harness: &Harness<'static, Fixture>, day: &str) -> Rect {
+    let named = harness.query_all_by_role(Role::Button).find(|node| {
+        let label = node.accesskit_node().label();
+        label.is_some_and(|label| label.starts_with(&format!("{day},")))
+    });
+    named.unwrap_or_else(|| panic!("no cell {day}")).rect()
+}
+
+#[rstest]
+// The grid of December 2026 ends in January: its Monday is shaded like the others. The 7th is past.
+#[case::monday(&[Weekday::Monday], &[
+    "Montag, 14. Dezember 2026",
+    "Montag, 21. Dezember 2026",
+    "Montag, 28. Dezember 2026",
+    "Montag, 4. Januar 2027",
+])]
+#[case::no_day(&[], &[])]
+fn a_rest_days_month_cell_is_shaded_also_in_the_neighbouring_month(#[case] days: &[Weekday], #[case] shaded: &[&str]) {
+    let harness = resting(Fixture::new().mode(CalendarMode::Month), days).harness("de");
+
+    let wanted: Vec<Rect> = shaded.iter().map(|day| cell(&harness, day)).collect();
+    let mut found = shade(&harness);
+    found.sort_by(|a, b| a.top().total_cmp(&b.top()));
+    assert!(
+        found.len() == wanted.len()
+            && found
+                .iter()
+                .zip(&wanted)
+                .all(|(a, b)| a.min.distance(b.min) < 0.5 && a.max.distance(b.max) < 0.5),
+        "{found:?}\nexpected {wanted:?}"
+    );
+}
