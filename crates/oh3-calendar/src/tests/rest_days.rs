@@ -498,3 +498,88 @@ fn the_toolbar_says_nothing_of_a_past_day() {
 
     harness.get_by_role_and_label(Role::Button, "Montag, 7. Dezember 2026");
 }
+
+const CANCELLED: &str = "Storniert: Die Einträge stehen nicht im Kalender.";
+
+/// The page of the booking 5 on today, which has `status`, with `rest` as the rest days.
+fn booking_page(status: oh3_core::BookingStatus, rest: &[Weekday]) -> Fixture {
+    let fixture = Fixture {
+        directory: Directory::of(
+            vec![oh3_ui::test_support::customer(1, "Anna", "", "")],
+            vec![oh3_ui::test_support::booked(5, 1, TODAY, status, "", "")],
+        ),
+        ..Fixture::new().of_booking(5)
+    };
+    resting(fixture, rest)
+}
+
+#[rstest]
+#[case::a_rest_day(oh3_core::BookingStatus::Confirmed, &[Weekday::Monday], Some("Ruhetag".to_owned()))]
+#[case::cancelled_first(
+    oh3_core::BookingStatus::Cancelled,
+    &[Weekday::Monday],
+    Some(format!("{CANCELLED} · Ruhetag"))
+)]
+#[case::another_day(oh3_core::BookingStatus::Confirmed, &[Weekday::Tuesday], None)]
+#[case::cancelled_on_another_day(oh3_core::BookingStatus::Cancelled, &[], Some(CANCELLED.to_owned()))]
+fn a_bookings_page_says_a_rest_day_in_the_note_above_the_day(
+    #[case] status: oh3_core::BookingStatus,
+    #[case] days: &[Weekday],
+    #[case] note: Option<String>,
+) {
+    let harness = booking_page(status, days).harness("de");
+
+    let found: Vec<String> = harness
+        .query_all_by_role(Role::Label)
+        .filter_map(|node| node.accesskit_node().label().or_else(|| node.value()))
+        .filter(|text| text.contains("Ruhetag") || text.contains("Storniert"))
+        .collect();
+    assert_eq!(found, note.clone().into_iter().collect::<Vec<_>>());
+    if let Some(note) = note {
+        painted_one(&harness, &note);
+    }
+}
+
+#[test]
+fn a_click_on_a_rest_day_starts_an_entry_at_its_slot() {
+    let mut harness = resting(Fixture::new(), &[Weekday::Monday]).harness("de");
+    let column = header(&harness, "Mo 14.12.");
+
+    let at = pos2(
+        column.center().x,
+        y_of(column, &harness.state().state, 13.0 * 60.0 + 5.0),
+    );
+    click_at(&mut harness, at);
+
+    assert_eq!(
+        harness.state().actions,
+        [CalendarAction::NewAt {
+            studio: None,
+            date: TODAY,
+            start: oh3_ui::test_support::quarter("13:00")
+        }]
+    );
+}
+
+#[test]
+fn an_entry_dragged_onto_a_rest_day_is_dropped_there() {
+    let day = date(2026, 12, 15);
+    let entry = entry(7, 1, day, "10:00", "12:00", "Shooting", None);
+    let id = entry.id;
+    let mut harness = resting(Fixture::new().entries(vec![entry]), &[Weekday::Monday]).harness("de");
+    let at = |column: &str| {
+        let column = header(&harness, column);
+        pos2(column.center().x, y_of(column, &harness.state().state, 11.0 * 60.0))
+    };
+    let (from, to) = (at("Di 15.12."), at("Mo 14.12."));
+
+    oh3_ui::test_support::drag(&mut harness, from, to);
+
+    assert_eq!(
+        harness.state().actions,
+        [CalendarAction::Reschedule {
+            id,
+            time: range(TODAY, "10:00", "12:00")
+        }]
+    );
+}

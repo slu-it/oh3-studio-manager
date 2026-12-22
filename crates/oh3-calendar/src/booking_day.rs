@@ -18,10 +18,20 @@ pub(super) fn top_hour(booking: Option<BookingId>, directory: &Directory) -> f32
     first.map_or(f32::from(DEFAULT_TOP_HOUR), |start| f32::from(start) / 60.0 - 1.0)
 }
 
-/// The line above the day: a cancelled booking's entries are drawn here, but in no calendar.
-pub(super) fn note(booking: BookingId, directory: &Directory) -> Option<String> {
-    let cancelled = !directory.booking(booking)?.booking.status.occupies();
-    cancelled.then(|| t!("calendar.booking_cancelled").into_owned())
+/// The line above the day: a cancelled booking's entries are drawn here, but in no calendar; then, with `rest`, that
+/// the day is a rest day.
+pub(super) fn note(booking: BookingId, directory: &Directory, rest: bool) -> Option<String> {
+    let cancelled = directory
+        .booking(booking)
+        .is_some_and(|summary| !summary.booking.status.occupies());
+    let parts: Vec<_> = [
+        cancelled.then(|| t!("calendar.booking_cancelled")),
+        rest.then(|| t!("calendar.rest_day")),
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
+    (!parts.is_empty()).then(|| parts.join(" · "))
 }
 
 #[cfg(test)]

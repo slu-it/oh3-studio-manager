@@ -184,7 +184,10 @@ pub fn show(
     ui.input(|input| state.press.note(input, covered));
     let booking = scope.booking();
     let clicked = match booking {
-        Some(id) => toolbar::show_zoom(ui, booking_day::note(id, data.directory).as_deref()),
+        Some(id) => {
+            let rest = data.is_rest_day(state.view.anchor, today);
+            toolbar::show_zoom(ui, booking_day::note(id, data.directory, rest).as_deref())
+        }
         None => {
             // The one view in which neither a header nor a cell names the day.
             let rest = scope == Scope::Combined
