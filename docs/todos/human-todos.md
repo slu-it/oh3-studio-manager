@@ -13,6 +13,9 @@ a round adds its items to the topics they belong to.
       first start, `backups/` in that folder holds one `oh3-backup_…_pre-update.sqlite3`; every studio, booking and
       entry is still there, the Planning tab shows a break of 30 minutes and Einstellungen › Eintragsarten the roles
       named under "Decide". Never delete the database to get past an error: send the startup error text instead.
+- [ ] Updating the studio from 1.1.0 to the release with the rest days (migration 4): the same steps, copy first, the new
+      build on every Mac before any of them starts it. At the first start one more `…_pre-update.sqlite3` is in
+      `backups/`, everything is still there, and Einstellungen › Planung shows "Ruhetage: Keine".
 
 ## CI, release, install (never ran: the sandbox cannot run GitHub Actions or build a dmg)
 - [ ] Push `master`. The `ci` run is green on Linux and macOS and lists three package artifacts
@@ -170,7 +173,8 @@ a round adds its items to the topics they belong to.
 - [ ] Serve that folder (`cd …/website && python3 -m http.server`) and open a studio's page in Safari on the Mac and on an
       iPhone in the same network (`http://<Mac's IP>:8000/studio-….html`): day and week view, the shading of the past,
       the "… belegt" blocks at the right times, ‹ Heute › and Tag | Woche, German and English by the browser's
-      language.
+      language. With rest days set: one grey block "Ruhetag" / "Closed" over the whole day, today from now on; on the
+      iPhone's week view the word is cut ("Ru…") and a tap shows it whole.
 - [ ] `studios.html` in Safari on the Mac and on an iPhone: each studio in a lane of its own in the day view with a
       small header (dot, name, cut with "…" in a narrow lane), thin coloured lanes without text in the week view, the
       studios' colours and the faint tint of the lanes (free time reads as that studio's, the grey of the past lies
