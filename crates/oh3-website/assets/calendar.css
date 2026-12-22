@@ -53,6 +53,14 @@ body {
   font-weight: 600;
 }
 
+/* Too narrow for one row: the label gets its own below the buttons, so that no label's length moves them or the grid. */
+@media (max-width: 639px) {
+  .range {
+    order: 1;
+    flex-basis: 100%;
+  }
+}
+
 /* The time zone after the date; it wraps as a whole. */
 .zone {
   color: var(--muted);
