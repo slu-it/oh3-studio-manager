@@ -39,9 +39,10 @@ files' contents in `oh3-website`; this page is the app's side and what the user 
   with coloured blocks and no visible text. A studio's own calendar has one lane, no lane header and text in both
   views. A legend at the bottom shows a swatch and the name of each studio. Colours and names reach the page only
   through the DOM API (text nodes, `setAttribute`, `style.setProperty` of a validated `#rrggbb`), never as HTML.
-- **The lines.** Lines on white (the grid's frame, under the headers, between the lane headers, the buttons' edges) are
-  a mid grey with 3:1 contrast (`--line`), and the line between two days is 2 px instead of 1 px. The hour lines and
-  the lines between lanes lie on the tint and stay faint (`--line-inner`).
+- **The lines.** The grid's frame, the lines beside the time axis, under the headers and between the lane headers, and
+  the buttons' edges are a mid grey with 3:1 contrast against white (`--line`); the line between two days, in the same
+  grey, is 2 px instead of 1 px. The hour lines and the lines between lanes lie on the tint and stay faint
+  (`--line-inner`).
 - **A rest day** (ADR 0028) is one neutral grey block over all lanes and the whole window in both views and both kinds
   of calendar, with "Ruhetag" / "Closed" as its text (also in the combined week view), tooltip, accessible name and tap
   line, without times. Today it is cut at now (nothing left: no block; under 30 minutes: no visible text). A past day
