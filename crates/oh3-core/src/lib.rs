@@ -11,6 +11,7 @@ mod customer;
 mod entry;
 mod language;
 mod navigation;
+mod rest_days;
 mod settings;
 mod staffing;
 mod studio;
@@ -35,6 +36,7 @@ pub use entry::{
 };
 pub use language::Language;
 pub use navigation::{ConfigTab, Navigation, Page, Section};
+pub use rest_days::RestDays;
 pub use settings::{BackupInterval, LanguageChoice, ThemeChoice};
 pub use staffing::{
     BreakLength, Busy, Conflicts, Counted, EntryConflicts, PeopleWorking, Planning, Staffed, conflicts,
