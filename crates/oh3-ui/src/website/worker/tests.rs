@@ -2,10 +2,10 @@ use super::*;
 use crate::store::FailureKind;
 use crate::test_support::{id, kind, studio, type_id};
 use jiff::Timestamp;
-use jiff::civil::{Date, date};
+use jiff::civil::{Date, Weekday, date};
 use oh3_core::{
-    BreakLength, CalendarEntry, EntryDetails, EntryId, EntryLink, PeopleWorking, Planning, StaffingRole, Studio,
-    StudioColor, StudioId, TimeRange, TypePattern,
+    BreakLength, CalendarEntry, EntryDetails, EntryId, EntryLink, PeopleWorking, Planning, RestDays, StaffingRole,
+    Studio, StudioColor, StudioId, TimeRange, TypePattern,
 };
 use oh3_website::{Written, file_stem, write_calendars};
 use rstest::rstest;
@@ -158,6 +158,19 @@ fn an_answer_with_data_writes_the_studios_files_and_the_combined_ones_and_is_don
     );
 }
 
+#[test]
+fn the_written_files_name_the_rest_days_of_the_planning() {
+    let tmp = tempfile::tempdir().unwrap();
+    let folder = tmp.path().join("website");
+    let mut data = data();
+    data.planning.rest_days = RestDays::NONE.with(Weekday::Monday, true);
+
+    generate(&folder, Ok(data), false, &clock());
+
+    let all = std::fs::read_to_string(folder.join("studios.json")).unwrap();
+    assert!(all.contains(r#""rest":[0]"#), "{all}");
+}
+
 #[rstest]
 #[case::by_itself(false)]
 #[case::manual(true)]
@@ -188,7 +201,7 @@ fn a_failed_read_is_a_failure(#[case] manual: bool) {
 fn a_failed_write_is_a_failure_with_the_write_errors_text(#[case] manual: bool) {
     let tmp = tempfile::tempdir().unwrap();
     let folder = tmp.path().join("missing").join("website");
-    let error = write_calendars(&folder, FIRST, LAST, &calendars(&data())).unwrap_err();
+    let error = write_calendars(&folder, FIRST, LAST, RestDays::NONE, &calendars(&data())).unwrap_err();
 
     let event = generate(&folder, Ok(data()), manual, &clock());
 

@@ -5,6 +5,7 @@ use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
 
 use jiff::civil::Date;
+use oh3_core::RestDays;
 use uuid::Uuid;
 
 use crate::ics::{render_combined_ics, render_studio_ics};
@@ -30,6 +31,7 @@ pub fn write_calendars(
     folder: &Path,
     first: Date,
     last: Date,
+    rest: RestDays,
     calendars: &[StudioCalendar],
 ) -> Result<Written, WebsiteError> {
     make_folder(folder)?;
@@ -38,7 +40,7 @@ pub fn write_calendars(
     let mut changed = 0;
     for (calendar, stem) in calendars.iter().zip(&stems) {
         let json_name = format!("{stem}.json");
-        let json = render_json(first, last, std::slice::from_ref(calendar));
+        let json = render_json(first, last, rest, std::slice::from_ref(calendar));
         let html = render_html(&json_name);
         changed += usize::from(write_if_changed(folder, &json_name, json.as_bytes())?);
         changed += usize::from(write_if_changed(folder, &format!("{stem}.html"), html.as_bytes())?);
@@ -46,7 +48,7 @@ pub fn write_calendars(
         changed += usize::from(write_if_changed(folder, &format!("{stem}.ics"), ics.as_bytes())?);
     }
     let json_name = format!("{COMBINED_STEM}.json");
-    let json = render_json(first, last, calendars);
+    let json = render_json(first, last, rest, calendars);
     changed += usize::from(write_if_changed(folder, &json_name, json.as_bytes())?);
     let html = render_html(&json_name);
     changed += usize::from(write_if_changed(

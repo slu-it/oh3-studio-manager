@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use std::fmt::Write;
 
 use jiff::civil::Date;
-use oh3_core::DayBusy;
+use oh3_core::{DayBusy, RestDays};
 
 use crate::StudioCalendar;
 
@@ -17,8 +17,9 @@ const SCRIPT: &str = include_str!("../assets/calendar.js");
 /// A calendar's JSON (ADR 0026, amendment "entries, lanes and colours"), compact, version 3: `studios` holds each
 /// calendar's name, colour and text colour in the order given; `busy` holds only days with an item, in date order, each
 /// item `["HH:MM","HH:MM",index]` with the index of its calendar, sorted by start, then index (a calendar's parts of a
-/// day keep their order). A studio's own file is the calendar alone: its one studio, index 0 everywhere.
-pub(crate) fn render_json(first: Date, last: Date, calendars: &[StudioCalendar]) -> String {
+/// day keep their order). `rest` lists the selected rest days as weekdays, 0 for Monday (ADR 0028), before `studios`.
+/// A studio's own file is the calendar alone: its one studio, index 0 everywhere.
+pub(crate) fn render_json(first: Date, last: Date, rest: RestDays, calendars: &[StudioCalendar]) -> String {
     let studios: Vec<String> = calendars
         .iter()
         .map(|calendar| {
@@ -31,6 +32,7 @@ pub(crate) fn render_json(first: Date, last: Date, calendars: &[StudioCalendar])
         })
         .collect();
     let (hours_from, hours_until) = crate::HOURS;
+    let rest: Vec<String> = rest.iter().map(|day| day.to_monday_zero_offset().to_string()).collect();
     let busy: Vec<String> = items_by_day(calendars)
         .iter()
         .map(|(day, items)| {
@@ -42,7 +44,8 @@ pub(crate) fn render_json(first: Date, last: Date, calendars: &[StudioCalendar])
         })
         .collect();
     format!(
-        r#"{{"version":3,"from":"{first}","until":"{last}","hours":[{hours_from},{hours_until}],"studios":[{}],"busy":{{{}}}}}"#,
+        r#"{{"version":3,"from":"{first}","until":"{last}","hours":[{hours_from},{hours_until}],"rest":[{}],"studios":[{}],"busy":{{{}}}}}"#,
+        rest.join(","),
         studios.join(","),
         busy.join(",")
     )

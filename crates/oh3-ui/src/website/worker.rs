@@ -244,7 +244,13 @@ pub(super) fn generate(
             };
         }
     };
-    match oh3_website::write_calendars(folder, data.first, data.last, &calendars(&data)) {
+    match oh3_website::write_calendars(
+        folder,
+        data.first,
+        data.last,
+        data.planning.rest_days,
+        &calendars(&data),
+    ) {
         Ok(written) => WebsiteEvent::Done { at: clock(), written },
         Err(error) => WebsiteEvent::Failed {
             detail: error.to_string(),

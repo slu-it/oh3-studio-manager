@@ -23,8 +23,8 @@ fn named(n: u128, name: &str, busy: &[(u16, u16)]) -> StudioCalendar {
 fn the_combined_files_are_written_with_every_studio_and_its_items() {
     let (_dir, folder) = folder();
     let calendars = [named(1, "Studio 1", &[(600, 720)]), named(2, "Studio 2", &[(660, 780)])];
-    write_calendars(&folder, FIRST, LAST, &calendars).unwrap();
-    let expected = render_json(FIRST, LAST, &calendars);
+    write_calendars(&folder, FIRST, LAST, RestDays::NONE, &calendars).unwrap();
+    let expected = render_json(FIRST, LAST, RestDays::NONE, &calendars);
     assert_eq!(fs::read_to_string(combined_path(&folder, "json")).unwrap(), expected);
     assert!(
         expected.contains(r#""2026-12-21":[["10:00","12:00",0],["11:00","13:00",1]]"#),
@@ -47,6 +47,7 @@ fn a_studios_own_json_names_only_itself() {
         &folder,
         FIRST,
         LAST,
+        RestDays::NONE,
         &[named(1, "Studio 1", &[(600, 720)]), named(2, "Studio 2", &[])],
     )
     .unwrap();
@@ -65,7 +66,7 @@ fn a_studios_own_json_names_only_itself() {
 fn a_second_run_changes_none_of_the_combined_files() {
     let (_dir, folder) = folder();
     let calendars = [named(1, "Studio 1", &[(600, 720)]), named(2, "Studio 2", &[])];
-    write_calendars(&folder, FIRST, LAST, &calendars).unwrap();
+    write_calendars(&folder, FIRST, LAST, RestDays::NONE, &calendars).unwrap();
     let old = SystemTime::UNIX_EPOCH;
     for extension in ["json", "html", "ics"] {
         let file = fs::OpenOptions::new()
@@ -74,7 +75,7 @@ fn a_second_run_changes_none_of_the_combined_files() {
             .unwrap();
         file.set_modified(old).unwrap();
     }
-    let written = write_calendars(&folder, FIRST, LAST, &calendars).unwrap();
+    let written = write_calendars(&folder, FIRST, LAST, RestDays::NONE, &calendars).unwrap();
     assert_eq!(written.changed, 0);
     for extension in ["json", "html", "ics"] {
         assert_eq!(mtime(&combined_path(&folder, extension)), old, "{extension}");
@@ -88,6 +89,7 @@ fn a_rename_rewrites_the_studios_json_and_ics_and_the_combined_json_but_no_html(
         &folder,
         FIRST,
         LAST,
+        RestDays::NONE,
         &[named(1, "Studio 1", &[]), named(2, "Studio 2", &[])],
     )
     .unwrap();
@@ -95,6 +97,7 @@ fn a_rename_rewrites_the_studios_json_and_ics_and_the_combined_json_but_no_html(
         &folder,
         FIRST,
         LAST,
+        RestDays::NONE,
         &[named(1, "Atelier", &[]), named(2, "Studio 2", &[])],
     )
     .unwrap();
@@ -119,6 +122,7 @@ fn a_new_colour_rewrites_the_studios_json_and_ics_and_the_combined_json_but_no_h
         &folder,
         FIRST,
         LAST,
+        RestDays::NONE,
         &[named(1, "Studio 1", &[]), named(2, "Studio 2", &[])],
     )
     .unwrap();
@@ -127,7 +131,7 @@ fn a_new_colour_rewrites_the_studios_json_and_ics_and_the_combined_json_but_no_h
         text: "#ffffff".to_string(),
         ..named(1, "Studio 1", &[])
     };
-    let written = write_calendars(&folder, FIRST, LAST, &[blue, named(2, "Studio 2", &[])]).unwrap();
+    let written = write_calendars(&folder, FIRST, LAST, RestDays::NONE, &[blue, named(2, "Studio 2", &[])]).unwrap();
     assert_eq!(written.changed, 3);
     let ics = fs::read_to_string(path(&folder, 1, "ics")).unwrap();
     assert!(ics.contains("\r\nX-APPLE-CALENDAR-COLOR:#007aff\r\n"), "{ics}");
@@ -150,10 +154,11 @@ fn the_stale_rule_keeps_the_combined_files() {
         &folder,
         FIRST,
         LAST,
+        RestDays::NONE,
         &[named(1, "Studio 1", &[]), named(2, "Studio 2", &[])],
     )
     .unwrap();
-    let written = write_calendars(&folder, FIRST, LAST, &[named(1, "Studio 1", &[])]).unwrap();
+    let written = write_calendars(&folder, FIRST, LAST, RestDays::NONE, &[named(1, "Studio 1", &[])]).unwrap();
     assert_eq!(written.removed, 3);
     assert!(combined_path(&folder, "ics").is_file());
     assert!(combined_path(&folder, "html").is_file());
@@ -163,7 +168,7 @@ fn the_stale_rule_keeps_the_combined_files() {
 #[test]
 fn no_studios_still_write_both_files_with_an_empty_studios_list_and_busy() {
     let (_dir, folder) = folder();
-    let written = write_calendars(&folder, FIRST, LAST, &[]).unwrap();
+    let written = write_calendars(&folder, FIRST, LAST, RestDays::NONE, &[]).unwrap();
     assert_eq!(
         written,
         Written {
@@ -184,7 +189,14 @@ fn no_studios_still_write_both_files_with_an_empty_studios_list_and_busy() {
 #[test]
 fn one_studio_still_gets_a_combined_calendar_naming_it() {
     let (_dir, folder) = folder();
-    write_calendars(&folder, FIRST, LAST, &[named(1, "Studio 1", &[(60, 120)])]).unwrap();
+    write_calendars(
+        &folder,
+        FIRST,
+        LAST,
+        RestDays::NONE,
+        &[named(1, "Studio 1", &[(60, 120)])],
+    )
+    .unwrap();
     let json = fs::read_to_string(combined_path(&folder, "json")).unwrap();
     assert!(
         json.contains(r#""studios":[{"name":"Studio 1","#) && json.contains(r#"["01:00","02:00",0]"#),
@@ -199,7 +211,7 @@ fn a_temp_file_of_the_combined_calendar_left_over_is_removed() {
     for name in [".studios.json.tmp", ".studios.html.tmp", ".studios.ics.tmp"] {
         fs::write(folder.join(name), "half").unwrap();
     }
-    let written = write_calendars(&folder, FIRST, LAST, &[]).unwrap();
+    let written = write_calendars(&folder, FIRST, LAST, RestDays::NONE, &[]).unwrap();
     assert_eq!(
         written,
         Written {
@@ -217,7 +229,7 @@ fn a_directory_named_like_a_combined_file_is_an_error_and_stays() {
     fs::create_dir(&folder).unwrap();
     let blocked = combined_path(&folder, "json");
     fs::create_dir(&blocked).unwrap();
-    let error = write_calendars(&folder, FIRST, LAST, &[]).unwrap_err();
+    let error = write_calendars(&folder, FIRST, LAST, RestDays::NONE, &[]).unwrap_err();
     assert!(
         matches!(error, WebsiteError::NotAFile(ref p) if *p == blocked),
         "{error}"
