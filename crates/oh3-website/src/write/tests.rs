@@ -94,12 +94,20 @@ fn the_first_run_writes_three_files_per_studio_and_the_combined_three_and_create
     );
     assert_eq!(names(&folder).len(), 9);
     let ics = fs::read_to_string(path(&folder, 1, "ics")).unwrap();
-    assert_eq!(ics, render_studio_ics(FIRST, &calendar(1, &[(60, 120)])));
+    assert_eq!(
+        ics,
+        render_studio_ics(FIRST, LAST, RestDays::NONE, &calendar(1, &[(60, 120)]))
+    );
     assert!(ics.contains("DTSTART:20261221T000000Z"), "{ics}");
     let combined = fs::read_to_string(folder.join("studios.ics")).unwrap();
     assert_eq!(
         combined,
-        render_combined_ics(FIRST, &[calendar(1, &[(60, 120)]), calendar(2, &[])])
+        render_combined_ics(
+            FIRST,
+            LAST,
+            RestDays::NONE,
+            &[calendar(1, &[(60, 120)]), calendar(2, &[])]
+        )
     );
     let json = fs::read_to_string(path(&folder, 1, "json")).unwrap();
     assert_eq!(

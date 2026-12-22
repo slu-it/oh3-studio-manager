@@ -22,7 +22,9 @@ fn io_error(path: &Path, source: std::io::Error) -> WebsiteError {
 /// (`studios.html|json|ics`, also without studios) into `folder` and removes the files of studios not in `calendars`
 /// and our temp files. `folder` is created when missing, its parent must exist. A file is written only when its
 /// bytes differ: into a temp file `.<name>.tmp` beside it, then renamed over the old one. Nothing else in the folder
-/// is touched (other names, directories, symlinks).
+/// is touched (other names, directories, symlinks). The rest days `rest` of `first..=last` are named in every JSON and
+/// get their events in every `.ics` (ADR 0028); closing the calendars' `days` is the caller's work
+/// ([`oh3_core::close_rest_days()`]).
 ///
 /// # Errors
 /// The folder cannot be made, is not a folder, a symlink or folder has the name of a file to write (it stays), or a
@@ -44,7 +46,7 @@ pub fn write_calendars(
         let html = render_html(&json_name);
         changed += usize::from(write_if_changed(folder, &json_name, json.as_bytes())?);
         changed += usize::from(write_if_changed(folder, &format!("{stem}.html"), html.as_bytes())?);
-        let ics = render_studio_ics(first, calendar);
+        let ics = render_studio_ics(first, last, rest, calendar);
         changed += usize::from(write_if_changed(folder, &format!("{stem}.ics"), ics.as_bytes())?);
     }
     let json_name = format!("{COMBINED_STEM}.json");
@@ -56,7 +58,7 @@ pub fn write_calendars(
         &format!("{COMBINED_STEM}.html"),
         html.as_bytes(),
     )?);
-    let ics = render_combined_ics(first, calendars);
+    let ics = render_combined_ics(first, last, rest, calendars);
     changed += usize::from(write_if_changed(
         folder,
         &format!("{COMBINED_STEM}.ics"),
@@ -155,6 +157,8 @@ fn write_if_changed(folder: &Path, name: &str, bytes: &[u8]) -> Result<bool, Web
     Ok(true)
 }
 
+#[cfg(test)]
+mod rest_tests;
 #[cfg(test)]
 mod studios_tests;
 #[cfg(test)]

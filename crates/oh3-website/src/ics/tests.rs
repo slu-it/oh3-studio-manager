@@ -1,6 +1,6 @@
 use jiff::Timestamp;
-use jiff::civil::{Date, date};
-use oh3_core::{StudioId, TimeRange, berlin};
+use jiff::civil::{Date, Weekday, date};
+use oh3_core::{RestDays, StudioId, TimeRange, berlin};
 use rstest::rstest;
 use uuid::Uuid;
 
@@ -8,6 +8,7 @@ use super::*;
 
 const FIRST: Date = date(2026, 12, 20);
 const DAY: Date = date(2026, 12, 21);
+const LAST: Date = date(2027, 12, 20);
 
 /// Berlin wall-clock time `hh:mm` on `day`, `+n` meaning n days later.
 fn at(day: Date, time: &str) -> Timestamp {
@@ -87,7 +88,7 @@ fn a_small_file_is_exactly_the_rule() {
          SUMMARY:Atelier belegt\r\nTRANSP:TRANSPARENT\r\nCLASS:PUBLIC\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
         uuid(1)
     );
-    assert_eq!(render_studio_ics(FIRST, &calendar), expected);
+    assert_eq!(render_studio_ics(FIRST, LAST, RestDays::NONE, &calendar), expected);
 }
 
 #[rstest]
@@ -172,7 +173,12 @@ fn a_continuation_line_holds_74_octets_after_its_space() {
 
 #[test]
 fn the_uid_line_is_folded() {
-    let ics = render_studio_ics(FIRST, &studio(1, "A", vec![range(DAY, "10:00", "11:00")]));
+    let ics = render_studio_ics(
+        FIRST,
+        LAST,
+        RestDays::NONE,
+        &studio(1, "A", vec![range(DAY, "10:00", "11:00")]),
+    );
     let uid = ics.split("\r\n").position(|line| line.starts_with("UID:")).unwrap();
     let all: Vec<&str> = ics.split("\r\n").collect();
     assert_eq!(all[uid].len(), 75);
@@ -181,7 +187,12 @@ fn the_uid_line_is_folded() {
 
 #[test]
 fn name_and_summary_are_escaped_everywhere() {
-    let ics = render_studio_ics(FIRST, &studio(1, "A,B;C\\D\nE", vec![range(DAY, "10:00", "11:00")]));
+    let ics = render_studio_ics(
+        FIRST,
+        LAST,
+        RestDays::NONE,
+        &studio(1, "A,B;C\\D\nE", vec![range(DAY, "10:00", "11:00")]),
+    );
     let lines = lines(&ics);
     for expected in [
         "NAME:A\\,B\\;C\\\\D\\nE",
@@ -196,6 +207,8 @@ fn name_and_summary_are_escaped_everywhere() {
 fn every_line_ends_in_crlf_and_no_bare_newline_or_return_remains() {
     let ics = render_studio_ics(
         FIRST,
+        LAST,
+        RestDays::NONE,
         &studio(
             1,
             "a\r\nb\rc\nd",
@@ -209,7 +222,7 @@ fn every_line_ends_in_crlf_and_no_bare_newline_or_return_remains() {
 
 #[test]
 fn an_empty_calendar_is_the_header_and_the_end() {
-    let ics = render_studio_ics(FIRST, &studio(1, "Atelier", vec![]));
+    let ics = render_studio_ics(FIRST, LAST, RestDays::NONE, &studio(1, "Atelier", vec![]));
     let lines = lines(&ics);
     assert_eq!(lines.last().unwrap(), "END:VCALENDAR");
     assert_eq!(lines[lines.len() - 2], "X-APPLE-CALENDAR-COLOR:#ff9500");
@@ -220,13 +233,13 @@ fn an_empty_calendar_is_the_header_and_the_end() {
 }
 
 fn lines_of_combined(calendars: &[StudioCalendar]) -> Vec<String> {
-    lines(&render_combined_ics(FIRST, calendars))
+    lines(&render_combined_ics(FIRST, LAST, RestDays::NONE, calendars))
 }
 
 #[test]
 fn a_studios_events_are_sorted_by_start_then_end() {
     let items = vec![range(DAY, "14:00", "15:00"), range(DAY, "10:00", "11:00")];
-    let lines = lines(&render_studio_ics(FIRST, &studio(1, "A", items)));
+    let lines = lines(&render_studio_ics(FIRST, LAST, RestDays::NONE, &studio(1, "A", items)));
     let starts: Vec<&String> = lines.iter().filter(|line| line.starts_with("DTSTART:")).collect();
     assert_eq!(starts, ["DTSTART:20261221T090000Z", "DTSTART:20261221T130000Z"]);
 }
@@ -239,7 +252,7 @@ fn the_combined_file_has_its_own_name_no_colour_and_every_studios_events_in_orde
         studio(2, "Zwei", vec![item]),
         studio(3, "Drei", vec![item, range(DAY, "08:00", "09:00")]),
     ];
-    let ics = render_combined_ics(FIRST, &calendars);
+    let ics = render_combined_ics(FIRST, LAST, RestDays::NONE, &calendars);
     let lines = lines(&ics);
     assert!(lines.contains(&"NAME:Alle Studios".to_string()));
     assert!(lines.contains(&"X-WR-CALNAME:Alle Studios".to_string()));
@@ -267,7 +280,7 @@ fn the_combined_file_has_its_own_name_no_colour_and_every_studios_events_in_orde
 }
 
 fn lines_of(calendar: &StudioCalendar) -> Vec<String> {
-    lines(&render_studio_ics(FIRST, calendar))
+    lines(&render_studio_ics(FIRST, LAST, RestDays::NONE, calendar))
 }
 
 #[test]
@@ -296,7 +309,7 @@ fn studios_never_merge_in_the_combined_file() {
 #[case(date(2027, 7, 1), "DTSTAMP:20270630T220000Z")]
 fn dtstamp_is_berlin_midnight_of_the_first_day_in_utc(#[case] first: Date, #[case] expected: &str) {
     let calendar = studio(1, "A", vec![range(DAY, "10:00", "11:00"), range(DAY, "12:00", "13:00")]);
-    let lines = lines(&render_studio_ics(first, &calendar));
+    let lines = lines(&render_studio_ics(first, LAST, RestDays::NONE, &calendar));
     let stamps: Vec<&String> = lines.iter().filter(|line| line.starts_with("DTSTAMP:")).collect();
     assert_eq!(stamps, [expected, expected]);
 }
@@ -308,20 +321,155 @@ fn an_empty_name_and_a_long_name_are_written() {
     assert!(lines_empty.contains(&"NAME:".to_string()));
     assert!(lines_empty.contains(&"SUMMARY: belegt".to_string()));
     let long = "ä".repeat(200);
-    let ics = render_studio_ics(FIRST, &studio(1, &long, item));
+    let ics = render_studio_ics(FIRST, LAST, RestDays::NONE, &studio(1, &long, item));
     assert!(ics.split("\r\n").all(|line| line.len() <= 75));
     assert!(lines(&ics).contains(&format!("NAME:{long}")));
+}
+
+/// 2026-12-28 is a Monday.
+const MONDAY: Date = date(2026, 12, 28);
+
+fn set(days: &[Weekday]) -> RestDays {
+    days.iter().fold(RestDays::NONE, |rest, &day| rest.with(day, true))
+}
+
+fn mondays() -> RestDays {
+    set(&[Weekday::Monday])
+}
+
+/// The lines of the all-day event of the file `stem` on `day`, the next day `next`, both `YYYYMMDD`, with `stamp` of
+/// the range's first day.
+fn rest_event(stem: &str, stamp: &str, day: &str, next: &str) -> Vec<String> {
+    vec![
+        "BEGIN:VEVENT".to_string(),
+        format!("UID:{stem}-rest-{day}@oh3-studio-manager"),
+        format!("DTSTAMP:{stamp}"),
+        format!("DTSTART;VALUE=DATE:{day}"),
+        format!("DTEND;VALUE=DATE:{next}"),
+        "SUMMARY:Ruhetag".to_string(),
+        "TRANSP:TRANSPARENT".to_string(),
+        "CLASS:PUBLIC".to_string(),
+        "END:VEVENT".to_string(),
+    ]
+}
+
+/// The events of `lines`, each with its `BEGIN` and `END` line.
+fn events_of(lines: &[String]) -> Vec<Vec<String>> {
+    let mut events: Vec<Vec<String>> = Vec::new();
+    let mut inside = false;
+    for line in lines {
+        if line == "BEGIN:VEVENT" {
+            events.push(Vec::new());
+            inside = true;
+        }
+        if inside {
+            events.last_mut().unwrap().push(line.clone());
+        }
+        if line == "END:VEVENT" {
+            inside = false;
+        }
+    }
+    events
+}
+
+#[test]
+fn a_rest_day_is_one_all_day_event() {
+    let ics = render_studio_ics(MONDAY, MONDAY, mondays(), &studio(1, "Atelier", vec![]));
+
+    let stem = format!("studio-{}", uuid(1));
+    assert_eq!(
+        events_of(&lines(&ics)),
+        [rest_event(&stem, "20261227T230000Z", "20261228", "20261229")]
+    );
+}
+
+#[test]
+fn the_rest_day_at_the_years_end_ends_on_the_first_of_january() {
+    let last_day = date(2026, 12, 31);
+    let ics = render_studio_ics(last_day, last_day, set(&[Weekday::Thursday]), &studio(1, "A", vec![]));
+
+    let stem = format!("studio-{}", uuid(1));
+    assert_eq!(
+        events_of(&lines(&ics)),
+        [rest_event(&stem, "20261230T230000Z", "20261231", "20270101")]
+    );
+}
+
+#[test]
+fn the_first_and_the_last_day_of_the_range_have_an_event() {
+    let last = date(2027, 1, 4);
+    let ics = render_studio_ics(MONDAY, last, mondays(), &studio(1, "A", vec![]));
+
+    let stem = format!("studio-{}", uuid(1));
+    assert_eq!(
+        events_of(&lines(&ics)),
+        [
+            rest_event(&stem, "20261227T230000Z", "20261228", "20261229"),
+            rest_event(&stem, "20261227T230000Z", "20270104", "20270105"),
+        ]
+    );
+}
+
+#[test]
+fn the_rest_days_come_in_date_order_before_the_timed_events_which_stay() {
+    let day = date(2026, 12, 28);
+    let calendar = studio(1, "Eins", vec![range(day, "10:00", "11:00")]);
+    let ics = render_studio_ics(
+        DAY,
+        date(2027, 1, 3),
+        set(&[Weekday::Sunday, Weekday::Monday]),
+        &calendar,
+    );
+
+    let starts: Vec<String> = lines(&ics)
+        .into_iter()
+        .filter(|line| line.starts_with("DTSTART") || line.starts_with("SUMMARY:"))
+        .collect();
+    assert_eq!(
+        starts,
+        [
+            "DTSTART;VALUE=DATE:20261221",
+            "SUMMARY:Ruhetag",
+            "DTSTART;VALUE=DATE:20261227",
+            "SUMMARY:Ruhetag",
+            "DTSTART;VALUE=DATE:20261228",
+            "SUMMARY:Ruhetag",
+            "DTSTART;VALUE=DATE:20270103",
+            "SUMMARY:Ruhetag",
+            "DTSTART:20261228T090000Z",
+            "SUMMARY:Eins belegt",
+        ]
+    );
+}
+
+#[rstest]
+#[case::two_studios(&["Eins", "Zwei"])]
+#[case::no_studio(&[])]
+fn the_combined_file_has_each_rest_day_once(#[case] names: &[&str]) {
+    let calendars: Vec<StudioCalendar> = (1..)
+        .zip(names)
+        .map(|(n, name)| studio(n, name, vec![range(MONDAY, "10:00", "11:00")]))
+        .collect();
+
+    let ics = render_combined_ics(MONDAY, MONDAY, mondays(), &calendars);
+
+    let events = events_of(&lines(&ics));
+    assert_eq!(
+        events[0],
+        rest_event("studios", "20261227T230000Z", "20261228", "20261229")
+    );
+    assert_eq!(events.len(), 1 + names.len(), "{events:?}");
 }
 
 #[test]
 fn two_renders_give_the_same_bytes() {
     let calendars = [studio(1, "A", vec![range(DAY, "10:00", "11:00")])];
     assert_eq!(
-        render_studio_ics(FIRST, &calendars[0]),
-        render_studio_ics(FIRST, &calendars[0])
+        render_studio_ics(FIRST, LAST, RestDays::NONE, &calendars[0]),
+        render_studio_ics(FIRST, LAST, RestDays::NONE, &calendars[0])
     );
     assert_eq!(
-        render_combined_ics(FIRST, &calendars),
-        render_combined_ics(FIRST, &calendars)
+        render_combined_ics(FIRST, LAST, RestDays::NONE, &calendars),
+        render_combined_ics(FIRST, LAST, RestDays::NONE, &calendars)
     );
 }

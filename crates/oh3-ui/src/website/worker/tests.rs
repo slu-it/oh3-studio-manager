@@ -163,12 +163,18 @@ fn the_written_files_name_the_rest_days_of_the_planning() {
     let tmp = tempfile::tempdir().unwrap();
     let folder = tmp.path().join("website");
     let mut data = data();
+    data.last = date(2026, 12, 21);
     data.planning.rest_days = RestDays::NONE.with(Weekday::Monday, true);
 
     generate(&folder, Ok(data), false, &clock());
 
     let all = std::fs::read_to_string(folder.join("studios.json")).unwrap();
     assert!(all.contains(r#""rest":[0]"#), "{all}");
+    let ics = std::fs::read_to_string(folder.join("studios.ics")).unwrap();
+    assert!(
+        ics.contains("DTSTART;VALUE=DATE:20261221\r\nDTEND;VALUE=DATE:20261222\r\nSUMMARY:Ruhetag\r\n"),
+        "{ics}"
+    );
 }
 
 #[rstest]

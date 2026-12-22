@@ -1,19 +1,22 @@
 //! The iCalendar files (ADR 0026, amendment "subscribable calendars").
 
-use jiff::Timestamp;
 use jiff::civil::Date;
-use oh3_core::{TimeRange, day_range};
+use jiff::{Timestamp, ToSpan};
+use oh3_core::{RestDays, TimeRange, day_range};
 
 use crate::{COMBINED_STEM, StudioCalendar, file_stem};
 
 const CRLF: &str = "\r\n";
 const COMBINED_NAME: &str = "Alle Studios";
+/// The title of the all-day event of a rest day (ADR 0028).
+const REST_SUMMARY: &str = "Ruhetag";
 const UID_HOST: &str = "oh3-studio-manager";
 /// Octets a physical line may hold, without its CRLF.
 const LINE_LIMIT: usize = 75;
 
-/// A studio's own file (`studio-<uuid>.ics`): its items merged into events, with its colour.
-pub(crate) fn render_studio_ics(first: Date, calendar: &StudioCalendar) -> String {
+/// A studio's own file (`studio-<uuid>.ics`): an all-day event per rest day of `first..=last` (ADR 0028), then its
+/// items merged into events, with its colour.
+pub(crate) fn render_studio_ics(first: Date, last: Date, rest: RestDays, calendar: &StudioCalendar) -> String {
     let stem = file_stem(calendar.studio);
     let events: Vec<Event> = merge(&calendar.items)
         .into_iter()
@@ -24,11 +27,13 @@ pub(crate) fn render_studio_ics(first: Date, calendar: &StudioCalendar) -> Strin
             uid_stem: stem.clone(),
         })
         .collect();
-    render(first, &calendar.name, Some(&calendar.color), &events)
+    let rest_days = rest_dates(first, last, rest);
+    render(first, &stem, &calendar.name, Some(&calendar.color), &rest_days, &events)
 }
 
-/// `studios.ics`: every studio's events, named "Alle Studios", without a colour.
-pub(crate) fn render_combined_ics(first: Date, calendars: &[StudioCalendar]) -> String {
+/// `studios.ics`: each rest day of `first..=last` once, then every studio's events, named "Alle Studios", without a
+/// colour.
+pub(crate) fn render_combined_ics(first: Date, last: Date, rest: RestDays, calendars: &[StudioCalendar]) -> String {
     let mut events: Vec<Event> = Vec::new();
     for (index, calendar) in calendars.iter().enumerate() {
         let uid_stem = format!("{COMBINED_STEM}-{}", calendar.studio.0.hyphenated());
@@ -40,7 +45,8 @@ pub(crate) fn render_combined_ics(first: Date, calendars: &[StudioCalendar]) -> 
         }));
     }
     events.sort_by_key(Event::order);
-    render(first, COMBINED_NAME, None, &events)
+    let rest_days = rest_dates(first, last, rest);
+    render(first, COMBINED_STEM, COMBINED_NAME, None, &rest_days, &events)
 }
 
 struct Event<'a> {
@@ -58,7 +64,17 @@ impl Event<'_> {
     }
 }
 
-fn render(first: Date, name: &str, color: Option<&str>, events: &[Event]) -> String {
+/// The rest days of `first..=last` with `first` as today (ADR 0028), in date order.
+fn rest_dates(first: Date, last: Date, rest: RestDays) -> Vec<Date> {
+    first
+        .series(1.day())
+        .take_while(|&day| day <= last)
+        .filter(|&day| rest.applies(day, first))
+        .collect()
+}
+
+/// The file: its header, one all-day event per day of `rest_days` (`UID` from `stem`), then the `events`.
+fn render(first: Date, stem: &str, name: &str, color: Option<&str>, rest_days: &[Date], events: &[Event]) -> String {
     let mut out = String::new();
     let name = escape_text(name);
     for line in [
@@ -83,6 +99,22 @@ fn render(first: Date, name: &str, color: Option<&str>, events: &[Event]) -> Str
         out.push_str(&fold(&format!("X-APPLE-CALENDAR-COLOR:{color}")));
     }
     let stamp = utc(day_range(first).start());
+    for &day in rest_days {
+        // Only the last date jiff knows has no next one; it gets no event.
+        let Ok(next) = day.tomorrow() else {
+            continue;
+        };
+        let (day, next) = (day.strftime("%Y%m%d"), next.strftime("%Y%m%d"));
+        out.push_str(&fold("BEGIN:VEVENT"));
+        out.push_str(&fold(&format!("UID:{stem}-rest-{day}@{UID_HOST}")));
+        out.push_str(&fold(&format!("DTSTAMP:{stamp}")));
+        out.push_str(&fold(&format!("DTSTART;VALUE=DATE:{day}")));
+        out.push_str(&fold(&format!("DTEND;VALUE=DATE:{next}")));
+        out.push_str(&fold(&format!("SUMMARY:{REST_SUMMARY}")));
+        out.push_str(&fold("TRANSP:TRANSPARENT"));
+        out.push_str(&fold("CLASS:PUBLIC"));
+        out.push_str(&fold("END:VEVENT"));
+    }
     for event in events {
         let start = utc(event.range.start());
         let end = utc(event.range.end());

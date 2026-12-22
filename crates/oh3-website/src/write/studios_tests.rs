@@ -36,7 +36,7 @@ fn the_combined_files_are_written_with_every_studio_and_its_items() {
     );
     assert_eq!(
         fs::read_to_string(combined_path(&folder, "ics")).unwrap(),
-        render_combined_ics(FIRST, &calendars)
+        render_combined_ics(FIRST, LAST, RestDays::NONE, &calendars)
     );
 }
 
@@ -180,7 +180,7 @@ fn no_studios_still_write_both_files_with_an_empty_studios_list_and_busy() {
     assert_eq!(names(&folder), ["studios.html", "studios.ics", "studios.json"]);
     assert_eq!(
         fs::read_to_string(combined_path(&folder, "ics")).unwrap(),
-        render_combined_ics(FIRST, &[])
+        render_combined_ics(FIRST, LAST, RestDays::NONE, &[])
     );
     let json = fs::read_to_string(combined_path(&folder, "json")).unwrap();
     assert!(json.ends_with(r#""studios":[],"busy":{}}"#), "{json}");
