@@ -76,12 +76,19 @@ pub struct CalendarData<'a> {
     /// The booking whose page shows this calendar, as [`Scope::Booking`] says too: its entries are drawn also while it is
     /// cancelled, and only they can be dragged. `None`: no such page.
     pub booking: Option<BookingId>,
-    /// The number of people working and the break, for the staffing marks (ADR 0018); `None` until the worker has said:
-    /// no marks.
+    /// The studio's planning: people working and break for the staffing marks (ADR 0018), and the rest days (ADR 0028).
+    /// `None` until the worker has said: no marks, no grey and no rest day label.
     pub planning: Option<Planning>,
 }
 
 impl CalendarData<'_> {
+    /// Whether `date` is a rest day as of `today` ([`RestDays::applies()`](oh3_core::RestDays::applies), ADR 0028);
+    /// never while the planning is unknown.
+    pub(crate) fn is_rest_day(&self, date: Date, today: Date) -> bool {
+        self.planning
+            .is_some_and(|planning| planning.rest_days.applies(date, today))
+    }
+
     /// Whether this calendar draws `entry`, as far as its booking decides ([`Directory::shows`]).
     pub(crate) fn shows(&self, entry: &CalendarEntry) -> bool {
         self.directory.shows(entry.link, self.booking)

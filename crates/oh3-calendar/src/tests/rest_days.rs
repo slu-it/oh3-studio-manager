@@ -1,0 +1,147 @@
+//! Rest days seen through the calendar: the grey of the day, week and month views, and the label "Ruhetag" (ADR 0028).
+
+use super::*;
+use crate::style::off_hours_fill;
+use jiff::civil::Weekday;
+use oh3_core::{Planning, RestDays};
+use oh3_ui::style::DAY_EDGE;
+use oh3_ui::test_support::filled_rects;
+use rstest::rstest;
+
+const EVERY_DAY: [Weekday; 7] = [
+    Weekday::Monday,
+    Weekday::Tuesday,
+    Weekday::Wednesday,
+    Weekday::Thursday,
+    Weekday::Friday,
+    Weekday::Saturday,
+    Weekday::Sunday,
+];
+
+/// `fixture` with a studio that is closed on `days`.
+fn resting(fixture: Fixture, days: &[Weekday]) -> Fixture {
+    let rest_days = days.iter().fold(RestDays::NONE, |set, &day| set.with(day, true));
+    Fixture {
+        planning: Some(Planning {
+            rest_days,
+            ..Planning::default()
+        }),
+        ..fixture
+    }
+}
+
+/// The rect of the header cell of the day or studio named `name`, whatever else its name says.
+fn header(harness: &Harness<'static, Fixture>, name: &str) -> Rect {
+    let named = harness.query_all_by_role(Role::Label).find(|node| {
+        let label = node.accesskit_node().label().or_else(|| node.value());
+        label.is_some_and(|label| label == name || label.starts_with(&format!("{name},")))
+    });
+    named.unwrap_or_else(|| panic!("no header {name}")).rect()
+}
+
+/// The shade painted, left to right and top to bottom.
+fn shade(harness: &Harness<'static, Fixture>) -> Vec<Rect> {
+    let fill = off_hours_fill(&harness.ctx.global_style().visuals);
+    let mut rects = filled_rects(harness, fill);
+    rects.sort_by(|a, b| a.left().total_cmp(&b.left()).then(a.top().total_cmp(&b.top())));
+    rects
+}
+
+/// What should be shaded in the column headed `name`: all of it, or the hours outside the core hours.
+fn expected(harness: &Harness<'static, Fixture>, name: &str, rest: bool) -> Vec<Rect> {
+    let header = header(harness, name);
+    let y = |hour: f32| y_of(header, &harness.state().state, hour * 60.0);
+    let band = |top: f32, bottom: f32| Rect::from_x_y_ranges(header.x_range(), top..=bottom);
+    if rest {
+        vec![band(y(0.0) - DAY_EDGE, y(24.0) + DAY_EDGE)]
+    } else {
+        vec![band(y(0.0) - DAY_EDGE, y(10.0)), band(y(22.0), y(24.0) + DAY_EDGE)]
+    }
+}
+
+/// That exactly the columns `names` are shaded, those marked `true` over the whole day.
+fn assert_shade(harness: &Harness<'static, Fixture>, names: &[(&str, bool)]) {
+    let wanted: Vec<Rect> = names
+        .iter()
+        .flat_map(|&(name, rest)| expected(harness, name, rest))
+        .collect();
+    let found = shade(harness);
+    let near = |a: &Rect, b: &Rect| a.min.distance(b.min) < 0.5 && a.max.distance(b.max) < 0.5;
+    assert!(
+        found.len() == wanted.len() && found.iter().zip(&wanted).all(|(a, b)| near(a, b)),
+        "{found:?}\nexpected {wanted:?}"
+    );
+}
+
+const WEEK: [&str; 7] = [
+    "Mo 14.12.",
+    "Di 15.12.",
+    "Mi 16.12.",
+    "Do 17.12.",
+    "Fr 18.12.",
+    "Sa 19.12.",
+    "So 20.12.",
+];
+
+#[rstest]
+#[case::monday(&[Weekday::Monday], &[true, false, false, false, false, false, false])]
+#[case::sunday(&[Weekday::Sunday], &[false, false, false, false, false, false, true])]
+#[case::every_day(&EVERY_DAY, &[true; 7])]
+#[case::no_day(&[], &[false; 7])]
+fn a_rest_day_is_shaded_over_its_whole_column_once(#[case] days: &[Weekday], #[case] rest: &[bool; 7]) {
+    let harness = resting(Fixture::new(), days).harness("de");
+
+    let wanted: Vec<(&str, bool)> = WEEK.into_iter().zip(*rest).collect();
+    assert_shade(&harness, &wanted);
+}
+
+#[test]
+fn nothing_is_shaded_as_a_rest_day_while_the_planning_is_unknown() {
+    let harness = Fixture::new().harness("de");
+
+    assert_shade(&harness, &WEEK.map(|day| (day, false)));
+}
+
+#[test]
+fn next_week_is_shaded_and_last_week_is_not() {
+    let mut harness = resting(Fixture::new(), &[Weekday::Monday]).harness("de");
+    click(&mut harness, "Weiter");
+    assert_shade(
+        &harness,
+        &[
+            ("Mo 21.12.", true),
+            ("Di 22.12.", false),
+            ("Mi 23.12.", false),
+            ("Do 24.12.", false),
+            ("Fr 25.12.", false),
+            ("Sa 26.12.", false),
+            ("So 27.12.", false),
+        ],
+    );
+
+    click(&mut harness, "Zurück");
+    click(&mut harness, "Zurück");
+    assert_shade(
+        &harness,
+        &[
+            ("Mo 7.12.", false),
+            ("Di 8.12.", false),
+            ("Mi 9.12.", false),
+            ("Do 10.12.", false),
+            ("Fr 11.12.", false),
+            ("Sa 12.12.", false),
+            ("So 13.12.", false),
+        ],
+    );
+}
+
+#[rstest]
+#[case::all_studios(Scope::Combined, &["A", "B"])]
+#[case::one_studio(Scope::Studio(id(1)), &["Mo 14.12."])]
+#[case::a_bookings_day(Scope::Booking(oh3_ui::test_support::booking_id(5)), &["A", "B"])]
+fn every_column_of_a_rest_day_is_shaded_in_the_day_view(#[case] scope: Scope, #[case] columns: &[&str]) {
+    let harness = resting(Fixture::new().mode(CalendarMode::Day).scope(scope), &[Weekday::Monday]).harness("de");
+
+    let wanted: Vec<(&str, bool)> = columns.iter().map(|&name| (name, true)).collect();
+    assert_shade(&harness, &wanted);
+}

@@ -252,20 +252,22 @@ fn the_hours_outside_the_core_hours_are_shaded() {
     let bands = oh3_ui::test_support::filled_rects(&harness, shade);
 
     let y = |hour: f32| y_of(monday, state, hour * 60.0);
-    assert_eq!(bands.len(), 2, "{bands:?}");
-    for (band, (top, bottom)) in bands
-        .iter()
-        .zip([(y(0.0) - DAY_EDGE, y(10.0)), (y(22.0), y(24.0) + DAY_EDGE)])
-    {
+    // Two per column, the night's first: together the columns are covered from Monday's left to Sunday's right.
+    assert_eq!(bands.len(), 14, "{bands:?}");
+    let bounds = [(y(0.0) - DAY_EDGE, y(10.0)), (y(22.0), y(24.0) + DAY_EDGE)];
+    for (index, band) in bands.iter().enumerate() {
+        let (top, bottom) = bounds[index % 2];
+        let left = monday.left() + monday.width() * f32::from(u8::try_from(index / 2).unwrap());
         assert!(
             (band.top() - top).abs() < 0.5 && (band.bottom() - bottom).abs() < 0.5,
             "{band:?}"
         );
         assert!(
-            (band.left() - monday.left()).abs() < 0.5 && (band.right() - sunday.right()).abs() < 0.5,
+            (band.left() - left).abs() < 0.5 && (band.width() - monday.width()).abs() < 0.5,
             "{band:?}"
         );
     }
+    assert!((bands[13].right() - sunday.right()).abs() < 0.5, "{:?}", bands[13]);
 }
 
 #[test]

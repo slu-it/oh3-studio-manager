@@ -140,6 +140,19 @@ impl Geometry {
             (hour_y(end), self.content_size().y),
         ]
     }
+
+    /// What of column `index` is shaded: all of it on a rest day, else the two [`Geometry::shade_bands`], so that no
+    /// point is shaded twice.
+    pub(crate) fn shaded(&self, index: usize, rest: bool) -> Vec<Rect> {
+        let column = self.column_rect(index);
+        if rest {
+            return vec![column];
+        }
+        self.shade_bands()
+            .into_iter()
+            .map(|(top, bottom)| Rect::from_x_y_ranges(column.x_range(), top..=bottom))
+            .collect()
+    }
 }
 
 /// The body's height (the viewport less the header row) in a viewport `viewport_height` tall.
@@ -351,21 +364,20 @@ fn slots(ui: &egui::Ui, body: Rect) -> egui::Response {
     ui.interact(body, ui.scope_id().with("calendar slots"), Sense::CLICK | Sense::DRAG)
 }
 
-/// The shade outside the core hours, the hour and half-hour lines and the column separators.
+/// The shade outside the core hours and over rest days, the hour and half-hour lines and the column separators.
 fn paint_body(ui: &egui::Ui, grid: &Grid<'_>, origin: egui::Pos2) {
     let painter = ui.painter();
     let geometry = &grid.geometry;
-    let (left, right) = (
-        origin.x + TIME_AXIS_WIDTH,
-        origin.x + TIME_AXIS_WIDTH + geometry.column_width * as_f32(geometry.columns),
-    );
     let shade = off_hours_fill(ui.visuals());
-    for (top, bottom) in geometry.shade_bands() {
-        let band = Rect::from_min_max(pos2(left, origin.y + top), pos2(right, origin.y + bottom));
-        painter.rect_filled(band, 0.0, shade);
+    for (index, column) in grid.columns.iter().enumerate() {
+        let rest = grid.data.is_rest_day(column.date, grid.today);
+        for band in geometry.shaded(index, rest) {
+            painter.rect_filled(band.translate(origin.to_vec2()), 0.0, shade);
+        }
     }
     let stroke = ui.visuals().widgets.noninteractive.bg_stroke;
     let faint = Stroke::new(stroke.width, stroke.color.gamma_multiply(HALF_HOUR_OPACITY));
+    let left = origin.x + TIME_AXIS_WIDTH;
     let line_right = origin.x + geometry.width;
     for half_hour in 0..=48u16 {
         let y = origin.y + geometry.y_at(f32::from(half_hour) * 30.0);

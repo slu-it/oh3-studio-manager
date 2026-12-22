@@ -23,6 +23,7 @@ mod month_use;
 mod nobody_free;
 mod patterns;
 mod resize;
+mod rest_days;
 mod slots;
 mod staffing;
 mod staffing_text;

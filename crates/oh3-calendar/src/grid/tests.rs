@@ -138,6 +138,25 @@ fn the_shade_covers_the_top_edge_to_ten_and_ten_pm_to_the_bottom_edge() {
     );
 }
 
+#[test]
+fn a_rest_days_column_is_shaded_whole_and_once() {
+    let grid = geometry(7, 0.0);
+
+    assert_eq!(grid.shaded(2, true), [grid.column_rect(2)]);
+}
+
+#[test]
+fn another_days_column_is_shaded_in_its_two_bands() {
+    let grid = geometry(7, 0.0);
+    let column = grid.column_rect(2);
+
+    assert_eq!(
+        grid.shaded(2, false),
+        grid.shade_bands()
+            .map(|(top, bottom)| Rect::from_x_y_ranges(column.x_range(), top..=bottom))
+    );
+}
+
 #[rstest]
 #[case::room(CALENDAR_HEADER_HEIGHT + 700.0, 700.0)]
 #[case::shorter_than_the_header(CALENDAR_HEADER_HEIGHT - 10.0, 0.0)]
