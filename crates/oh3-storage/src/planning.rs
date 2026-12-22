@@ -1,25 +1,27 @@
-//! The `planning` table: the studio's planning settings every machine agrees on, in one row (ADR 0018).
+//! The `planning` table: the studio's planning settings every machine agrees on, in one row (ADR 0018, 0028).
 
-use oh3_core::{BreakLength, PeopleWorking, Planning};
+use jiff::civil::Weekday;
+use oh3_core::{BreakLength, PeopleWorking, Planning, RestDays};
 use rusqlite::OptionalExtension;
 
 use crate::database::query;
 use crate::{Database, StorageError};
 
 impl Database {
-    /// The planning settings: the number of people working and the break after an entry, read together.
+    /// The planning settings: the number of people working, the break after an entry and the rest days, read together.
     ///
     /// # Errors
     /// [`StorageError::PlanningMissing`] if the table has no row, [`StorageError::InvalidPeopleWorking`] if the stored
     /// number is not 1 to 9, [`StorageError::InvalidBreakLength`] if the stored break is not 5 to 60 minutes in steps
-    /// of 5 (these three only for a file changed outside the app), [`StorageError::Query`].
+    /// of 5, [`StorageError::InvalidRestDays`] if the stored rest days are not 0 to 127 (these four only for a file
+    /// changed outside the app), [`StorageError::Query`].
     pub fn planning(&self) -> Result<Planning, StorageError> {
-        let (people, minutes): (i64, i64) = self
+        let (people, minutes, days): (i64, i64, i64) = self
             .conn
             .query_row(
-                "SELECT people_working, break_minutes FROM planning WHERE id = 1",
+                "SELECT people_working, break_minutes, rest_days FROM planning WHERE id = 1",
                 [],
-                |row| Ok((row.get(0)?, row.get(1)?)),
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
             )
             .optional()
             .map_err(query)?
@@ -33,7 +35,10 @@ impl Database {
                 .ok()
                 .and_then(BreakLength::new)
                 .ok_or(StorageError::InvalidBreakLength { stored: minutes })?,
-            ..Planning::default()
+            rest_days: u8::try_from(days)
+                .ok()
+                .and_then(RestDays::from_bits)
+                .ok_or(StorageError::InvalidRestDays { stored: days })?,
         })
     }
 
@@ -64,6 +69,26 @@ impl Database {
                 [length.minutes()],
             )
             .map_err(query)?;
+        if changed == 0 {
+            return Err(StorageError::PlanningMissing);
+        }
+        Ok(())
+    }
+
+    /// Makes `day` a rest day (`rest`), or a working day again; the other weekdays stay as they are stored. One
+    /// statement changes the day's bit in the file, without reading the set first, so a change another app instance
+    /// made meanwhile stays.
+    ///
+    /// # Errors
+    /// [`StorageError::PlanningMissing`] if the table has no row (nothing written), [`StorageError::Query`].
+    pub fn set_rest_day(&self, day: Weekday, rest: bool) -> Result<(), StorageError> {
+        let sql = if rest {
+            "UPDATE planning SET rest_days = rest_days | ?1 WHERE id = 1"
+        } else {
+            "UPDATE planning SET rest_days = rest_days & ~?1 WHERE id = 1"
+        };
+        let bit = RestDays::NONE.with(day, true).bits();
+        let changed = self.conn.execute(sql, [bit]).map_err(query)?;
         if changed == 0 {
             return Err(StorageError::PlanningMissing);
         }

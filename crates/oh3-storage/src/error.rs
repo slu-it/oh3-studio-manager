@@ -146,6 +146,10 @@ pub enum StorageError {
     #[error("the break in the database is not 5 to 60 minutes in steps of 5: {stored}")]
     InvalidBreakLength { stored: i64 },
 
+    /// The stored rest days are not the bits of a set of weekdays (the file was changed outside the app).
+    #[error("the rest days in the database are not a set of weekdays (0 to 127): {stored}")]
+    InvalidRestDays { stored: i64 },
+
     /// A stored booking breaks the booking rules (the file was changed outside the app).
     #[error("booking {id} has invalid data in the database: {reason}")]
     InvalidBooking { id: BookingId, reason: String },
