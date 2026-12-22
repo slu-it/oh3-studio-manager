@@ -13,7 +13,7 @@ use std::thread::JoinHandle;
 use std::time::Instant;
 
 use jiff::Timestamp;
-use jiff::civil::Date;
+use jiff::civil::{Date, Weekday};
 use oh3_core::{
     BookingId, BookingStatus, BookingSummary, BreakLength, CalendarEntry, Customer, CustomerDetails, CustomerId,
     EntryId, EntryType, EntryTypeId, NewBooking, NewEntry, PeopleWorking, Planning, Studio, StudioColor, StudioId,
@@ -44,6 +44,12 @@ pub enum StoreCommand {
     SetPeopleWorking(PeopleWorking),
     /// Stores the break after an entry (ADR 0018, configurable break).
     SetBreakLength(BreakLength),
+    /// Makes one weekday a rest day, or a working day again (ADR 0028). It names one day, never the whole set, so that
+    /// quick clicks or a second app instance cannot undo each other's change.
+    SetRestDay {
+        day: Weekday,
+        rest: bool,
+    },
     // The records to save are boxed (`NewEntry`, `CustomerDetails`, `NewBooking`): inline, the largest of them would
     // set the size of every command, and of the dialogs' enums holding one.
     // Writes that could give a deleted customer something upcoming carry today, the Berlin date, for that rule
@@ -145,7 +151,7 @@ pub enum StoreEvent {
     Customers(Vec<Customer>),
     /// All bookings that are not archived, with a summary of their entries.
     Bookings(Vec<BookingSummary>),
-    /// The planning settings, as stored: the number of people working and the break after an entry.
+    /// The planning settings, as stored: the number of people working, the break after an entry and the rest days.
     Planning(Planning),
     /// The entries meeting either range of that watch, each once, ordered by start then id.
     Entries(Watch, Vec<CalendarEntry>),
@@ -258,7 +264,7 @@ pub struct Store {
 
 impl Store {
     /// Spawns the worker thread (name "oh3-storage"), which owns `db`. It first sends the current studios, entry types,
-    /// customers, bookings and the number of people working. After every event it calls `notify` (the app passes
+    /// customers, bookings and the planning settings. After every event it calls `notify` (the app passes
     /// `request_repaint`).
     pub fn start(db: Database, notify: impl Fn() + Send + 'static) -> Store {
         Self::start_with(db, notify, spawn_worker)

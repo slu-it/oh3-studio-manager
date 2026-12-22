@@ -262,6 +262,7 @@ fn execute(db: &Database, command: StoreCommand) -> Executed {
         StoreCommand::ReorderTypes(order) => db.reorder_entry_types(&order),
         StoreCommand::SetPeopleWorking(people) => db.set_people_working(people),
         StoreCommand::SetBreakLength(length) => db.set_break_length(length),
+        StoreCommand::SetRestDay { day, rest } => db.set_rest_day(day, rest),
         StoreCommand::UpdateEntry(id, entry, today) => db.update_entry(id, &entry, today),
         StoreCommand::DeleteEntry(id) => db.delete_entry(id),
         StoreCommand::LinkEntry(id, booking, today) => db.link_entry(id, booking, today),

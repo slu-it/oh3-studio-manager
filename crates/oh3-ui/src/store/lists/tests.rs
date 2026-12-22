@@ -7,7 +7,7 @@ use crate::store::customer_tests::details;
 use crate::store::{CountOf, SaveId, Watch};
 use crate::test_support::{id, name, type_fields, type_id};
 use jiff::Timestamp;
-use jiff::civil::date;
+use jiff::civil::{Weekday, date};
 use oh3_core::{BookingId, BookingStatus, CustomerId, EntryDetails, EntryId, EntryLink, NewEntry, StudioColor};
 use oh3_core::{BreakLength, PeopleWorking, TypePattern};
 use uuid::Uuid;
@@ -38,11 +38,12 @@ fn kind(command: &StoreCommand) -> usize {
         StoreCommand::SetPeopleWorking(_) => 19,
         StoreCommand::SetBreakLength(_) => 20,
         StoreCommand::PublicCalendar { .. } => 21,
+        StoreCommand::SetRestDay { .. } => 22,
     }
 }
 
 /// How many numbers [`kind`] gives.
-const KINDS: usize = 22;
+const KINDS: usize = 23;
 
 #[test]
 fn every_command_names_the_lists_it_may_have_changed() {
@@ -117,6 +118,13 @@ fn every_command_names_the_lists_it_may_have_changed() {
         (StoreCommand::SetPeopleWorking(PeopleWorking::MAX), &[Planning]),
         (StoreCommand::SetBreakLength(BreakLength::MAX), &[Planning]),
         (StoreCommand::PublicCalendar { today }, &[]),
+        (
+            StoreCommand::SetRestDay {
+                day: Weekday::Monday,
+                rest: true,
+            },
+            &[Planning],
+        ),
     ];
 
     for (number, (command, lists)) in table.iter().enumerate() {

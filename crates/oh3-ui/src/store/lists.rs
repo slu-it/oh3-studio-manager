@@ -12,7 +12,7 @@ pub(super) enum List {
     /// What the watch asks for: the entries of its ranges, if it has any, then those of its booking and of its customer, if
     /// it has them.
     Entries,
-    /// The number of people working.
+    /// The planning settings: the people working, the break and the rest days.
     Planning,
 }
 
@@ -45,7 +45,9 @@ pub(super) fn changes(command: &StoreCommand) -> Lists {
         | StoreCommand::UpdateEntry(..)
         | StoreCommand::DeleteEntry(_)
         | StoreCommand::LinkEntry(..) => &[Bookings, Entries],
-        StoreCommand::SetPeopleWorking(_) | StoreCommand::SetBreakLength(_) => &[Planning],
+        StoreCommand::SetPeopleWorking(_) | StoreCommand::SetBreakLength(_) | StoreCommand::SetRestDay { .. } => {
+            &[Planning]
+        }
         StoreCommand::Watch(_)
         | StoreCommand::CountEntries(_)
         | StoreCommand::CheckCustomer(..)
