@@ -2,7 +2,10 @@
   --bg: #ffffff;
   --text: #1f2328;
   --muted: #6b7280;
-  --line: #e3e5e8;
+  /* The lines on white: the frame, the headers, between the days, the buttons (3:1 against --bg). */
+  --line: #8b929d;
+  /* The hour and lane lines, on the lanes' tint. */
+  --line-inner: #e3e5e8;
   --shade: #f1f2f4;
   --shade-nodata: repeating-linear-gradient(135deg, #f1f2f4, #f1f2f4 6px, #e9eaed 6px, #e9eaed 12px);
   --busy: #c9cdd3;
@@ -93,6 +96,11 @@ button[aria-pressed="true"] {
   min-width: 0;
 }
 
+/* Between two days the line is twice as wide as the frame's and the time axis's. */
+.col:not(.axis):not(:last-child) {
+  border-right-width: 2px;
+}
+
 .head {
   padding: 0.3rem 0.25rem;
   text-align: center;
@@ -112,7 +120,7 @@ button[aria-pressed="true"] {
   position: relative;
   height: calc(var(--rows) * var(--hour-height));
   border-bottom: 1px solid var(--line);
-  background-image: linear-gradient(to bottom, var(--line) 1px, transparent 1px);
+  background-image: linear-gradient(to bottom, var(--line-inner) 1px, transparent 1px);
   background-size: 100% calc(100% / var(--rows));
 }
 
@@ -146,7 +154,7 @@ button[aria-pressed="true"] {
 }
 
 .lane + .lane {
-  border-left: 1px solid var(--line);
+  border-left: 1px solid var(--line-inner);
 }
 
 /* The small header of each lane under the day's header (the combined calendar's day view). */
