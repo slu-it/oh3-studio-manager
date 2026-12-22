@@ -52,7 +52,7 @@ a round adds its items to the topics they belong to.
       apart; white block text on red, blue, purple, pink and light teal, black on the rest (ADR 0021); a blue dot on the blue sidebar selection is visible.
 - [ ] Calendar: grid and half-hour lines, the now line and its dot, the off-hours shade, the selected range's tint, a
       dragged entry's faded original and time tag, patterned types (faint on yellow), the month view's day numbers and
-      chips.
+      chips; the grey of a rest day under them and its small weak "Ruhetag" (header cells, month cells).
 - [ ] Booking looks on blocks and chips in all eight colours: requested (paler, whole outline), cancelled on its booking's
       page (dashed outline, the dashes sharp), and on a booking's page the other entries at 25 % behind its own, their
       text greyed to 3:1: clearly not the booking's, yet still readable?
@@ -196,8 +196,9 @@ a round adds its items to the topics they belong to.
       free). Change a booking in the app: after the 3 minutes and the next refresh the phone shows the change. With
       a rest day set, "Ruhetag" shows as an all-day event on the right single day, once in `studios.ics` (not once per
       studio), and does not make you look busy.
-- [ ] A studio with no entries and no rest days set: its `.ics` has no events. Do Apple Calendar (and, once the files are on the website,
-      Google Calendar "From URL" and Outlook.com "Subscribe from web") accept the empty calendar?
+- [ ] A studio with no entries and no rest days set: its `.ics` has no events. Do Apple Calendar (and, once the
+      files are on the website, Google Calendar "From URL" and Outlook.com "Subscribe from web") accept the
+      empty calendar?
 - [ ] Once the files are on the website: the web server sends `Content-Type: text/calendar` for `.ics` (`curl -I
       https://…/studios.ics`), and the `webcal://` link opens the subscribe dialog on the Mac and the iPhone.
 

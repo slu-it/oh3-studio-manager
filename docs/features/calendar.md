@@ -40,6 +40,11 @@ the sheet, the blocks and chips, and the dragging below.
   is tighter than a page: 6 pt between controls, 8 pt button padding, 2 pt between ‹ and ›. The mode control is sized from
   its measured labels (`segmented::show_fitted`: equal segments, each the widest label plus 6 pt either side), so no
   label is ever cut ("Woche"/"Monat" and "Week"/"Month" were at a fixed 60 pt a segment).
+  On a rest day in the Day view of all studios the range label reads "Montag, 14. Dezember 2026 · Ruhetag"/"Monday 14
+  December 2026 · Rest day". Where that does not fit (between the two groups less the spacing in one row, else in the
+  label's own row) only the date shows and "Ruhetag" is its hover text; the rows and buttons are the same as on any other
+  day. The button's name for screen readers always says it. In the Week and Month view and on a studio's page the header
+  or cell says it instead.
 - **Range label** (24 hours, British English, written from `calendar.*` keys, no locale library): Day "Montag, 14.
   Dezember 2026" / "Monday 14 December 2026"; Week "KW 51 · 14.–20. Dez. 2026" / "Week 51 · 14–20 Dec 2026", across
   months "KW 49 · 30. Nov. – 6. Dez. 2026" / "Week 49 · 30 Nov – 6 Dec 2026", across years "KW 53 · 28. Dez. –
@@ -63,6 +68,11 @@ the sheet, the blocks and chips, and the dragging below.
     toolbar); in the combined Day the studio's colour dot (10 pt) and name, truncated with "…". Today's day cell is in
     the accent colour (`visuals.hyperlink_color`). Each cell is a label for screen readers. Today is marked by that
     header colour and the now line, not by a tinted column.
+  - Rest days (ADR 0028; `RestDays::applies`, today and later only, none while the planning is unknown): the whole
+    column of a rest day, edges included, gets the same shade as the hours outside the core hours, once (no night bands
+    on top). Its header cell of a day (week view, a studio's own day view) has a small weak "Ruhetag"/"Rest day" one
+    `TEXT_GAP` after the date, only where it fits whole; the combined Day's studio headers have none. Screen readers get
+    "Mo 14.12., Ruhetag" either way. Entries, the now line, clicks and drags work as on other days.
   - Hour lines (`widgets.noninteractive.bg_stroke`), half-hour lines at half opacity, a line between columns.
   - Core hours 10:00–22:00 (`CORE_HOURS`) unshaded; before and after, a shade per theme (`style::off_hours_fill`): dark, the
     panel colour a third of the way toward black (27 becomes 18, nine grey levels: night reads as night, darker than the
@@ -104,6 +114,9 @@ the sheet, the blocks and chips, and the dragging below.
   `sort_chips`,
   `is_other_month`. Another month, mode or scope shows the month from its top again (the scroll target `note_shown`
   sets tells the month's scroll area).
+  A rest day's cell, also of a neighbouring month, is shaded like the hours outside the core hours, with border, focus
+  ring, number, chips and "+N" over it; a small weak "Ruhetag"/"Rest day" stands right of the day number, right-aligned,
+  only where it fits whole and "+N" does not stand in that row. The cell's name ends ", Ruhetag" either way.
 - **Zoom gestures:** while the pointer is over the grid area (`rect_contains_pointer`, so not the toolbar, the filter
   row, or a sheet or dialog laid over it), `zoom_delta()` ≠ 1 zooms: a trackpad pinch (`Event::Zoom`), Cmd/Ctrl + scroll
   (egui turns it into zoom only; the grid does not scroll with it), two-finger touch. Day and week:
@@ -180,6 +193,8 @@ the sheet, the blocks and chips, and the dragging below.
   - It watches the booking's day and the booking (`Watch.booking`), whose entries arrive apart (ADR 0008).
     `app/booking_entries.rs` puts both lists together, each entry once; a click, a drop and the new time shown at once find
     entries that are only in the booking's list.
+  - On a rest day its columns are shaded like any rest day's and the line above the day says "Ruhetag", after the
+    cancelled booking's line if there is one ("… · Ruhetag").
 - **No studios:** the grid without entries and the hint "Lege zuerst ein Studio an"/"Add a studio first" centred in
   the body (the month too); New entry disabled; no chips.
 - **Watch:** every frame the shown page reports the range of its days; the app watches it and 60 minutes (`BreakLength::MAX`) before
@@ -363,21 +378,19 @@ customer and booking sheets above it);
 A click outside the open month picker only closes it: the
 frame's grid and month clicks are dropped (`oh3_calendar::show` reads `Popup::is_any_open` before the toolbar).
 `crates/oh3-calendar/src/` (crate `oh3-calendar`, ADR 0022): `state.rs` (`State`: mode, date, zoom, scroll target),
-`booking_day.rs` (top hour and
-line of a booking's page), `lib.rs` (`show`, `Scope`, `CalendarData`, `CalendarOutput`, `CalendarAction`,
-`until_next_minute`), `toolbar.rs`, `month.rs` (the month view), `zoom.rs` (pinch factor to weeks, the hour under a
-point), `keys.rs` (shortcuts), `filter.rs` (the chips), `crates/oh3-ui/src/format.rs` (labels), `grid.rs` (geometry as
-pure functions: `Geometry`, `columns`, `column_entries`, offsets; painting with the sticky header row and axis; header
-cells out of view keep their screen-reader name and are not laid out; axis labels out of view are not painted),
-`block.rs` (text, name, look, status icon, painting), `style.rs` (the calendar's sizes and opacities),
-`crates/oh3-ui/src/type_patterns.rs` (the patterns' geometry,
-colour and names; also for the entry types' sheet and list); tests of the calendar alone in `src/tests.rs`, `src/tests/`
-(grid,
-blocks, patterns, booking_look, booking_day, month, zoom, keys, filter) and `src/{grid,block,month}/tests.rs`, with the
-helpers other crates' tests use in `src/test_support.rs` (feature `test-support`); whole-app tests (they start `OH3App`:
-booking_page, deleted_customer, app wiring, entry sheet, the drag tests that open a sheet or send a command) in
-`crates/oh3-app/src/calendar_tests/`; `crates/oh3-ui/src/format/tests.rs`; window test
-`crates/oh3-app/tests/window_calendar.rs`.
+`booking_day.rs` (top hour and line of a booking's page), `lib.rs` (`show`, `Scope`, `CalendarData`, `CalendarOutput`,
+`CalendarAction`, `until_next_minute`), `toolbar.rs`, `month.rs` (the month view), `zoom.rs` (pinch factor to weeks,
+the hour under a point), `keys.rs` (shortcuts), `filter.rs` (the chips), `crates/oh3-ui/src/format.rs` (labels),
+`grid.rs` (geometry as pure functions: `Geometry`, `columns`, `column_entries`, offsets; painting with the time axis,
+`grid/header.rs` the sticky header row and its rest day label; header cells out of view keep their screen-reader name
+and are not laid out; axis labels out of view are not painted), `block.rs` (text, name, look, status icon, painting),
+`style.rs` (the calendar's sizes and opacities), `crates/oh3-ui/src/type_patterns.rs` (the patterns' geometry, colour
+and names; also for the entry types' sheet and list); tests of the calendar alone in `src/tests.rs`, `src/tests/`
+(grid, rest_days, blocks, patterns, booking_look, booking_day, month, zoom, keys, filter) and
+`src/{grid,block,month}/tests.rs`, with the helpers other crates' tests use in `src/test_support.rs` (feature
+`test-support`); whole-app tests (they start `OH3App`: booking_page, deleted_customer, app wiring, entry sheet, the
+drag tests that open a sheet or send a command) in `crates/oh3-app/src/calendar_tests/`;
+`crates/oh3-ui/src/format/tests.rs`; window test `crates/oh3-app/tests/window_calendar.rs`.
 Staffing marks: `staffing_marks.rs` (where a block's bars go, painting them, hover text, the kept conflicts) and
 `crates/oh3-ui/src/staffing_colors.rs` (their colours); tests in `staffing_marks/{tests,tape_tests}.rs` and
 `tests/{staffing,staffing_text}.rs` ([staffing conflicts](staffing-conflicts.md)).
