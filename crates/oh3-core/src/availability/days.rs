@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use jiff::Timestamp;
 use jiff::civil::{Date, DateTime};
 
-use crate::{TimeRange, berlin, day_range, local};
+use crate::{RestDays, TimeRange, berlin, day_range, local};
 
 /// Minutes from midnight to midnight on the wall clock, the minute of 24:00.
 const DAY_MINUTES: u16 = 1440;
@@ -47,6 +47,27 @@ pub fn item_days(items: &[TimeRange], first: Date, last: Date) -> BTreeMap<Date,
         parts.sort_unstable();
     }
     days
+}
+
+/// Makes every rest day of `first..=last` ([`RestDays::applies()`] with `first` as today, ADR 0028) one part over the
+/// whole day, in place of what `days` held for it; the other days stay. A `last` before `first` changes nothing.
+pub fn close_rest_days(days: &mut BTreeMap<Date, Vec<DayBusy>>, rest: RestDays, first: Date, last: Date) {
+    let mut date = first;
+    while date <= last {
+        if rest.applies(date, first) {
+            days.insert(
+                date,
+                vec![DayBusy {
+                    from: 0,
+                    until: DAY_MINUTES,
+                }],
+            );
+        }
+        let Ok(next) = date.tomorrow() else {
+            break;
+        };
+        date = next;
+    }
 }
 
 /// The wall-clock minutes `part` covers on its day, which ends at `midnight`: from the minute of its start to the minute

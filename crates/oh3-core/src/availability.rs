@@ -14,7 +14,7 @@ use crate::{
 
 mod days;
 
-pub use days::{DayBusy, item_days};
+pub use days::{DayBusy, close_rest_days, item_days};
 
 /// The days the public calendars show, from `today` through the same date 12 months later (jiff's date arithmetic:
 /// 2028-02-29 gives 2029-02-28). `(first, last)`, both inclusive.

@@ -15,6 +15,7 @@ use crate::{
 };
 
 mod days;
+mod rest_days;
 
 const DAY: Date = date(2026, 6, 1);
 const NEXT_DAY: Date = date(2026, 6, 2);

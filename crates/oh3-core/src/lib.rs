@@ -19,7 +19,7 @@ mod text;
 mod unpaid;
 mod upcoming;
 
-pub use availability::{DayBusy, availability, availability_read_range, item_days, public_days};
+pub use availability::{DayBusy, availability, availability_read_range, close_rest_days, item_days, public_days};
 pub use booking::{
     BookedEntry, Booking, BookingDraft, BookingErrors, BookingId, BookingInfo, BookingStatus, BookingSummary,
     NewBooking, RawBooking, moved_to_day,
