@@ -107,7 +107,8 @@ later is cut at the window's edge.
   the JSON (amendment below).
 - It fetches its JSON with `fetch(name + "?t=" + Date.now(), { cache: "no-store" })`: the query defeats proxies and
   CDNs, `no-store` the browser cache, whatever the server's headers say. A failure shows a short message.
-- Toolbar: ‹ Heute ›, the date or the week's range, a Tag | Woche toggle. A week starts on Monday. The first view is
+- Toolbar: ‹ Heute ›, the date or the week's range with the time zone of the times shown ("CET (UTC+1)", since
+  2026-12-22: customers abroad must see that the times are the studio's), a Tag | Woche toggle. A week starts on Monday. The first view is
   the week where the frame is at least 600 px wide, else the day.
 - "Now" is the visitor's clock in Europe/Berlin (`Intl`), so a JSON made days ago still shows today right. The day view
   goes from today, the week view from the current week, neither beyond `until`. Time already past (earlier days of the

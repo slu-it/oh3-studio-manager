@@ -53,6 +53,13 @@ body {
   font-weight: 600;
 }
 
+/* The time zone after the date; it wraps as a whole. */
+.zone {
+  color: var(--muted);
+  font-weight: 400;
+  white-space: nowrap;
+}
+
 button {
   font: inherit;
   color: var(--text);

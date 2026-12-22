@@ -17,6 +17,7 @@ var OH3Calendar = (function () {
       weekdays: ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"],
       weekdaysLong: ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"],
       months: ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"],
+      zones: { 1: "MEZ", 2: "MESZ" },
     },
     en: {
       today: "Today",
@@ -30,6 +31,7 @@ var OH3Calendar = (function () {
       weekdays: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
       weekdaysLong: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
       months: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
+      zones: { 1: "CET", 2: "CEST" },
     },
   };
 
@@ -233,6 +235,25 @@ var OH3Calendar = (function () {
     return fullDate(lang, monday) + " – " + fullDate(lang, sunday);
   }
 
+  // Berlin's offset from UTC in hours at noon UTC of `date`: on the day the clocks change (at 01:00 UTC) the new one.
+  function berlinOffset(date) {
+    return berlinNow(new Date(toMillis(date) + DAY_MS / 2)).minutes / 60 - 12;
+  }
+
+  // The zone of the times shown, for visitors elsewhere: "CET (UTC+1)". The clocks change on a Sunday, so that week
+  // names its last day's zone too: "CET (UTC+1), Sun CEST (UTC+2)".
+  function zoneLabel(lang, view, anchor) {
+    var t = strings(lang);
+    var days = visibleDays(view, anchor);
+    var last = days[days.length - 1];
+    function name(date) {
+      var offset = berlinOffset(date);
+      return t.zones[offset] + " (UTC+" + offset + ")";
+    }
+    var first = name(days[0]);
+    return name(last) === first ? first : first + ", " + t.weekdays[weekdayIndex(last)] + " " + name(last);
+  }
+
   // The `rest` of a file: weekdays as whole numbers, 0 = Monday .. 6 = Sunday.
   function isWeekdays(list) {
     return (
@@ -413,7 +434,8 @@ var OH3Calendar = (function () {
         while (bar.range.firstChild) {
           bar.range.removeChild(bar.range.firstChild);
         }
-        bar.range.appendChild(doc.createTextNode(text));
+        bar.range.appendChild(doc.createTextNode(text + " · "));
+        bar.range.appendChild(element(doc, "span", { class: "zone" }, [zoneLabel(lang, state.view, state.anchor)]));
       }
       var days = visibleDays(state.view, state.anchor);
       var columns = [axis(doc, data, state.view)].concat(
@@ -464,6 +486,7 @@ var OH3Calendar = (function () {
     blockLabel: blockLabel,
     dayLabel: dayLabel,
     rangeLabel: rangeLabel,
+    zoneLabel: zoneLabel,
     isValid: isValid,
     loadCalendar: loadCalendar,
     start: start,

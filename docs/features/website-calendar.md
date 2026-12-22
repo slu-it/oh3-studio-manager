@@ -39,6 +39,11 @@ files' contents in `oh3-website`; this page is the app's side and what the user 
   with coloured blocks and no visible text. A studio's own calendar has one lane, no lane header and text in both
   views. A legend at the bottom shows a swatch and the name of each studio. Colours and names reach the page only
   through the DOM API (text nodes, `setAttribute`, `style.setProperty` of a validated `#rrggbb`), never as HTML.
+- **The time zone.** The toolbar's label ends with the zone of the times shown, in lighter text, for visitors elsewhere:
+  "Monday, 21 Dec 2026 · CET (UTC+1)", in German "MEZ (UTC+1)", in summer "CEST (UTC+2)" / "MESZ (UTC+2)". It is that of
+  the shown days, not of now. The day the clocks change has its new zone (the change is at night); the week view of that
+  week names both: "CET (UTC+1), Sun CEST (UTC+2)". It is always Berlin's (`zoneLabel` in `calendar.js`), whatever the
+  visitor's clock. The `.ics` files need no such note: their times are UTC, and the subscriber's app converts them.
 - **The lines.** The grid's frame, the lines beside the time axis, under the headers and between the lane headers, and
   the buttons' edges are a mid grey with 3:1 contrast against white (`--line`); the line between two days, in the same
   grey, is 2 px instead of 1 px. The hour lines and the lines between lanes lie on the tint and stay faint

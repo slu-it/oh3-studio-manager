@@ -389,3 +389,14 @@ test("a file with a colour that is not #rrggbb is refused", async () => {
     assert.equal(root.all().find((n) => n.getAttribute("role") === "alert").textContent(), "The calendar could not be loaded.", color);
   }
 });
+
+test("the toolbar's label ends with the time zone of the shown days, and follows a navigation", async () => {
+  const { root } = await shown(data(), { now: "2027-03-27T11:00:00Z", width: 599 });
+  const { range } = toolbar(root);
+  assert.equal(range.textContent(), "Saturday, 27 Mar 2027 · CET (UTC+1)");
+  assert.deepEqual(byClass(range, "zone").map((n) => n.textContent()), ["CET (UTC+1)"]);
+  nextDay(root);
+  assert.equal(range.textContent(), "Sunday, 28 Mar 2027 · CEST (UTC+2)");
+  buttons(root).find((b) => b.textContent() === "Week").click();
+  assert.equal(range.textContent(), "22 Mar 2027 – 28 Mar 2027 · CET (UTC+1), Sun CEST (UTC+2)");
+});

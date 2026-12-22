@@ -106,6 +106,28 @@ test("labels: day and week in both languages", () => {
   assert.equal(C.rangeLabel("en", "week", "2026-12-28"), "28 Dec 2026 – 3 Jan 2027");
 });
 
+test("zoneLabel: Berlin's zone and offset on the shown day, winter and summer, in both languages", () => {
+  assert.equal(C.zoneLabel("de", "day", "2026-12-21"), "MEZ (UTC+1)");
+  assert.equal(C.zoneLabel("en", "day", "2026-12-21"), "CET (UTC+1)");
+  assert.equal(C.zoneLabel("de", "week", "2027-07-05"), "MESZ (UTC+2)");
+  assert.equal(C.zoneLabel("en", "week", "2027-07-05"), "CEST (UTC+2)");
+});
+
+test("zoneLabel: the week in which the clocks change names Sunday's zone too, the weeks beside it one zone", () => {
+  assert.equal(C.zoneLabel("en", "week", "2027-03-22"), "CET (UTC+1), Sun CEST (UTC+2)");
+  assert.equal(C.zoneLabel("de", "week", "2027-03-22"), "MEZ (UTC+1), So MESZ (UTC+2)");
+  assert.equal(C.zoneLabel("en", "week", "2027-10-25"), "CEST (UTC+2), Sun CET (UTC+1)");
+  assert.equal(C.zoneLabel("en", "week", "2027-03-15"), "CET (UTC+1)");
+  assert.equal(C.zoneLabel("en", "week", "2027-03-29"), "CEST (UTC+2)");
+});
+
+test("zoneLabel: the day the clocks change has the zone of its opening hours", () => {
+  assert.equal(C.zoneLabel("en", "day", "2027-03-27"), "CET (UTC+1)");
+  assert.equal(C.zoneLabel("en", "day", "2027-03-28"), "CEST (UTC+2)");
+  assert.equal(C.zoneLabel("en", "day", "2027-10-30"), "CEST (UTC+2)");
+  assert.equal(C.zoneLabel("en", "day", "2027-10-31"), "CET (UTC+1)");
+});
+
 test("strings: German and English texts for the controls", () => {
   assert.equal(C.strings("de").today, "Heute");
   assert.equal(C.strings("en").today, "Today");
