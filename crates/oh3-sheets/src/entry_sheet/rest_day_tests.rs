@@ -12,6 +12,7 @@ use oh3_ui::store::{Failure, FailureKind, SaveId};
 use oh3_ui::test_support::{booked, click_button, kind as entry_type, type_id};
 use rstest::rstest;
 
+use super::super::fields::WARNING_MARGIN;
 use super::super::sheet::{PADDING, WINDOW_GAP};
 use super::super::tests::{Fixture, working};
 use super::booking_tests::{ANNAS, bookings, customers, in_booking};
@@ -324,12 +325,14 @@ fn the_focused_note_is_in_view_after_a_failed_save_under_three_boxes() {
         .get_by_role_and_label(Role::Label, "Neuer Kalendereintrag")
         .rect();
     let note = harness.get_by_role_and_label(Role::MultilineTextInput, "Notiz").rect();
-    let first_box = harness.get_by_label("Ruhetag").rect();
+    // The fields' area ends above the first box: its title less the box's margin, its line and the space between them.
+    let gap = f32::from(WARNING_MARGIN) + 1.0 + harness.ctx.global_style().spacing.item_spacing.y;
+    let edge = harness.get_by_label("Ruhetag").rect().top() - gap;
+    // Its four rows are whole: of the 8 empty points below them the area may cut the last two.
     assert!(
-        note.top() >= heading.bottom() && note.bottom() <= first_box.top(),
-        "{note:?} outside {}..{}",
-        heading.bottom(),
-        first_box.top()
+        note.top() >= heading.bottom() && note.bottom() <= edge + 2.5,
+        "{note:?} outside {}..{edge}",
+        heading.bottom()
     );
 }
 

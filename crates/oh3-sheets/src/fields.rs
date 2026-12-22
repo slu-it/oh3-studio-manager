@@ -19,7 +19,7 @@ pub(super) const NOTE_MAX_ROWS: f32 = 8.0;
 /// Rows the note shows when empty.
 const NOTE_MIN_ROWS: usize = 4;
 /// Space inside the warning box's edge.
-const WARNING_MARGIN: i8 = 10;
+pub(super) const WARNING_MARGIN: i8 = 10;
 
 /// The warning lines shown before the rest is counted.
 pub(super) const WARNING_LINES: usize = 3;
