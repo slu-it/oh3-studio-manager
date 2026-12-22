@@ -44,7 +44,7 @@ file as too new (ADR 0003). The first such release is 1.1.0: it brings migration
 ADR 0018) and migration 3 (the planning role of the entry types, ADR 0023). The release after 1.1.0 closes it again: it
 brings migration 4 (the rest days, ADR 0028). Before the first start of either release, every machine that opens the
 same data gets that build. From 1.1.0 on, the app writes a `pre-update` backup into the backup folder before it
-migrates an older database (ADR 0024); a copy of the data folder made with the app closed is still kept until the new
+migrates an older database (ADR 0024). An older release cannot restore a backup the newer one wrote; a copy of the data folder made with the app closed is still kept until the new
 release has run for a while.
 
 ## First start of an unsigned build on macOS

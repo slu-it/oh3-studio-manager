@@ -122,5 +122,7 @@ dragging an entry.
   1.1.0 (`docs/releasing.md`); the pre-update backup (ADR 0024) is written before it.
 - The setting has no history: a weekday selected today leaves the past as it was, and one deselected frees all its
   coming days at once.
+- Restoring a backup from before migration 4 leaves no rest day selected, as the data was then: about 3 minutes later the
+  website offers those days as free again, until they are ticked once more on the Planning tab.
 - Midnight needs nothing new: "today" is a parameter of the rule, the calendar repaints every minute, and the website
   thread runs again on a new date.

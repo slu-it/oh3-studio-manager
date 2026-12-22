@@ -26,7 +26,7 @@ customer was deleted.
   start four), and "Kein Status"/"No status" with none (`booking.no_status`). Its accessible name is "Status: " and the
   ticked names (`booking.status_filter_name`), or "Alle Status"/"Kein Status" alone; its hover text and value are the
   names. Keys: the button is one Tab stop, Space or Enter opens the list, Tab and Shift+Tab move through the checkboxes,
-  Space ticks the focused one, Escape closes. A held Enter or Space acts once: it neither
+  Space or Enter ticks the focused one, Escape closes. A held Enter or Space acts once: it neither
   ticks again nor reopens or closes the list. Tab after the last checkbox goes on to the search field and closes the
   list behind it (when the keyboard focus moves to a widget outside the button and the list while it is open), so the
   next Escape is the search field's; a focus that was elsewhere when the list opened (a screen reader) leaves it open.
