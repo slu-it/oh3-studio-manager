@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 use jiff::civil::{Date, date};
-use oh3_core::{DayBusy, RestDays, StudioId, TimeRange};
+use oh3_core::{DayBusy, RestDays, StudioEntry, StudioId, TimeRange};
 use rstest::rstest;
 use tempfile::TempDir;
 use uuid::Uuid;
@@ -23,7 +23,7 @@ pub(super) fn studio(n: u128) -> StudioId {
 pub(super) fn calendar(n: u128, busy: &[(u16, u16)]) -> StudioCalendar {
     let parts = busy.iter().map(|&(from, until)| DayBusy { from, until }).collect();
     let midnight = oh3_core::day_range(date(2026, 12, 21)).start();
-    let items = busy
+    let entries = busy
         .iter()
         .map(|&(from, until)| {
             let at = |minutes: u16| {
@@ -31,7 +31,10 @@ pub(super) fn calendar(n: u128, busy: &[(u16, u16)]) -> StudioCalendar {
                     .checked_add(jiff::Span::new().minutes(i64::from(minutes)))
                     .unwrap()
             };
-            TimeRange::new(at(from), at(until)).unwrap()
+            StudioEntry {
+                time: TimeRange::new(at(from), at(until)).unwrap(),
+                kind: None,
+            }
         })
         .collect();
     let days = if busy.is_empty() {
@@ -45,7 +48,7 @@ pub(super) fn calendar(n: u128, busy: &[(u16, u16)]) -> StudioCalendar {
         color: "#ff9500".to_string(),
         text: "#000000".to_string(),
         days,
-        items,
+        entries,
     }
 }
 

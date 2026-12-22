@@ -1,8 +1,11 @@
-//! The iCalendar files (ADR 0026, amendment "subscribable calendars").
+//! The iCalendar files (ADR 0026, amendments "subscribable calendars" and "entry types in the subscriptions"): one
+//! event per entry with its type in the title, and the rest days as all-day events.
+
+use std::collections::HashMap;
 
 use jiff::civil::Date;
 use jiff::{Timestamp, ToSpan};
-use oh3_core::{RestDays, TimeRange, day_range};
+use oh3_core::{RestDays, StudioEntry, TimeRange, day_range};
 
 use crate::{COMBINED_STEM, StudioCalendar, file_stem};
 
@@ -14,19 +17,11 @@ const UID_HOST: &str = "oh3-studio-manager";
 /// Octets a physical line may hold, without its CRLF.
 const LINE_LIMIT: usize = 75;
 
-/// A studio's own file (`studio-<uuid>.ics`): an all-day event per rest day of `first..=last` (ADR 0028), then its
-/// items merged into events, with its colour.
+/// A studio's own file (`studio-<uuid>.ics`): an all-day event per rest day of `first..=last` (ADR 0028), then one
+/// event per entry, with its colour.
 pub(crate) fn render_studio_ics(first: Date, last: Date, rest: RestDays, calendar: &StudioCalendar) -> String {
     let stem = file_stem(calendar.studio);
-    let events: Vec<Event> = merge(&calendar.items)
-        .into_iter()
-        .map(|range| Event {
-            range,
-            studio: 0,
-            name: &calendar.name,
-            uid_stem: stem.clone(),
-        })
-        .collect();
+    let events = events(calendar, 0, &stem);
     let rest_days = rest_dates(first, last, rest);
     render(first, &stem, &calendar.name, Some(&calendar.color), &rest_days, &events)
 }
@@ -34,34 +29,58 @@ pub(crate) fn render_studio_ics(first: Date, last: Date, rest: RestDays, calenda
 /// `studios.ics`: each rest day of `first..=last` once, then every studio's events, named "Alle Studios", without a
 /// colour.
 pub(crate) fn render_combined_ics(first: Date, last: Date, rest: RestDays, calendars: &[StudioCalendar]) -> String {
-    let mut events: Vec<Event> = Vec::new();
+    let mut all: Vec<Event> = Vec::new();
     for (index, calendar) in calendars.iter().enumerate() {
-        let uid_stem = format!("{COMBINED_STEM}-{}", calendar.studio.0.hyphenated());
-        events.extend(merge(&calendar.items).into_iter().map(|range| Event {
-            range,
-            studio: index,
-            name: &calendar.name,
-            uid_stem: uid_stem.clone(),
-        }));
+        let stem = format!("{COMBINED_STEM}-{}", calendar.studio.0.hyphenated());
+        all.extend(events(calendar, index, &stem));
     }
-    events.sort_by_key(Event::order);
+    // Stable: events of one studio with the same start and end keep their order.
+    all.sort_by_key(Event::order);
     let rest_days = rest_dates(first, last, rest);
-    render(first, COMBINED_STEM, COMBINED_NAME, None, &rest_days, &events)
+    render(first, COMBINED_STEM, COMBINED_NAME, None, &rest_days, &all)
 }
 
-struct Event<'a> {
+struct Event {
     range: TimeRange,
     /// The studio's position in the calendars.
     studio: usize,
-    name: &'a str,
-    uid_stem: String,
+    /// The `UID` before its `@`.
+    uid: String,
+    /// The escaped `SUMMARY` value.
+    summary: String,
 }
 
-impl Event<'_> {
+impl Event {
     /// Sorted by start, then the studio's position, then end.
     fn order(&self) -> (Timestamp, usize, Timestamp) {
         (self.range.start(), self.studio, self.range.end())
     }
+}
+
+/// One event per entry of `calendar`, sorted by start, then end (those with both the same keep their order). The `UID`s
+/// are `<stem>-<start>-<end>`; the second of the same start and end gets `-2`, the third `-3`, and so on.
+fn events(calendar: &StudioCalendar, studio: usize, stem: &str) -> Vec<Event> {
+    let mut entries: Vec<&StudioEntry> = calendar.entries.iter().collect();
+    entries.sort_by_key(|entry| (entry.time.start(), entry.time.end()));
+    let name = escape_text(&calendar.name);
+    let mut same: HashMap<TimeRange, usize> = HashMap::new();
+    entries
+        .into_iter()
+        .map(|entry| {
+            let count = same.entry(entry.time).or_default();
+            *count += 1;
+            let number = if *count > 1 { format!("-{count}") } else { String::new() };
+            Event {
+                range: entry.time,
+                studio,
+                uid: format!("{stem}-{}-{}{number}", utc(entry.time.start()), utc(entry.time.end())),
+                summary: match &entry.kind {
+                    Some(kind) => format!("{name}: {}", escape_text(kind.as_str())),
+                    None => format!("{name} belegt"),
+                },
+            }
+        })
+        .collect()
 }
 
 /// The rest days of `first..=last` with `first` as today (ADR 0028), in date order.
@@ -119,37 +138,17 @@ fn render(first: Date, stem: &str, name: &str, color: Option<&str>, rest_days: &
         let start = utc(event.range.start());
         let end = utc(event.range.end());
         out.push_str(&fold("BEGIN:VEVENT"));
-        out.push_str(&fold(&format!("UID:{}-{start}-{end}@{UID_HOST}", event.uid_stem)));
+        out.push_str(&fold(&format!("UID:{}@{UID_HOST}", event.uid)));
         out.push_str(&fold(&format!("DTSTAMP:{stamp}")));
         out.push_str(&fold(&format!("DTSTART:{start}")));
         out.push_str(&fold(&format!("DTEND:{end}")));
-        out.push_str(&fold(&format!("SUMMARY:{} belegt", escape_text(event.name))));
+        out.push_str(&fold(&format!("SUMMARY:{}", event.summary)));
         out.push_str(&fold("TRANSP:TRANSPARENT"));
         out.push_str(&fold("CLASS:PUBLIC"));
         out.push_str(&fold("END:VEVENT"));
     }
     out.push_str(&fold("END:VCALENDAR"));
     out
-}
-
-/// The items as events: those sharing an instant become one from the earliest start to the latest end (chains too);
-/// items that only touch stay apart. Sorted by start, then end (callers need not sort).
-fn merge(items: &[TimeRange]) -> Vec<TimeRange> {
-    let mut sorted = items.to_vec();
-    sorted.sort_by_key(|range| (range.start(), range.end()));
-    let mut merged: Vec<TimeRange> = Vec::new();
-    for range in sorted {
-        match merged.last_mut() {
-            Some(last) if range.start() < last.end() => {
-                // Sorted by start, so `range` starts inside `last`; the range is non-empty by construction.
-                if let Some(joined) = TimeRange::new(last.start(), last.end().max(range.end())) {
-                    *last = joined;
-                }
-            }
-            _ => merged.push(range),
-        }
-    }
-    merged
 }
 
 /// A TEXT value (RFC 5545, 3.3.11): `\`, `;` and `,` escaped, a newline as `\n`, other control characters dropped

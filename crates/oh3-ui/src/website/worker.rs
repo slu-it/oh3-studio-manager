@@ -192,12 +192,12 @@ fn finish(
 }
 
 /// Every studio's calendar from the store's data, in the studios' order: the rule's items
-/// ([`oh3_core::availability()`], kept as `items`) split into Berlin days ([`oh3_core::item_days()`]) with the rest
-/// days closed ([`oh3_core::close_rest_days()`]), the studio's light fill and the mark on it ([`fill()`],
-/// [`contrast_mark()`]) as its colours.
+/// ([`oh3_core::availability()`]) split into Berlin days ([`oh3_core::item_days()`]) with the rest days closed
+/// ([`oh3_core::close_rest_days()`]), the entries of the `.ics` files ([`oh3_core::studio_entries()`]), the studio's
+/// light fill and the mark on it ([`fill()`], [`contrast_mark()`]) as its colours.
 pub(super) fn calendars(data: &PublicCalendarData) -> Vec<StudioCalendar> {
     let ids: Vec<StudioId> = data.studios.iter().map(|studio| studio.id).collect();
-    oh3_core::availability(
+    let items = oh3_core::availability(
         &data.entries,
         &data.statuses,
         &data.types,
@@ -205,25 +205,27 @@ pub(super) fn calendars(data: &PublicCalendarData) -> Vec<StudioCalendar> {
         data.planning,
         data.first,
         data.last,
-    )
-    .into_iter()
-    // The rule answers one row per studio in the order it was given: the names and colours follow the same order.
-    .zip(&data.studios)
-    .map(|((studio, items), named)| {
-        let light = fill(named.color, false);
-        let mut days = oh3_core::item_days(&items, data.first, data.last);
-        // The `.ics` needs the bookings of a rest day, so the items stay (ADR 0028).
-        oh3_core::close_rest_days(&mut days, data.planning.rest_days, data.first, data.last);
-        StudioCalendar {
-            studio,
-            name: named.name.as_str().to_owned(),
-            color: hex(light),
-            text: hex(contrast_mark(light)),
-            days,
-            items,
-        }
-    })
-    .collect()
+    );
+    let entries = oh3_core::studio_entries(&data.entries, &data.statuses, &data.types, &ids, data.first, data.last);
+    // Both answer one row per studio in the order it was given: the names and colours follow the same order.
+    items
+        .into_iter()
+        .zip(entries)
+        .zip(&data.studios)
+        .map(|(((studio, items), (_, entries)), named)| {
+            let light = fill(named.color, false);
+            let mut days = oh3_core::item_days(&items, data.first, data.last);
+            oh3_core::close_rest_days(&mut days, data.planning.rest_days, data.first, data.last);
+            StudioCalendar {
+                studio,
+                name: named.name.as_str().to_owned(),
+                color: hex(light),
+                text: hex(contrast_mark(light)),
+                days,
+                entries,
+            }
+        })
+        .collect()
 }
 
 /// `#rrggbb`, lowercase, of `color` (its alpha left out).

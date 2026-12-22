@@ -4,12 +4,13 @@ use crate::test_support::{id, kind, studio, type_id};
 use jiff::Timestamp;
 use jiff::civil::{Date, Weekday, date};
 use oh3_core::{
-    BreakLength, CalendarEntry, DayBusy, EntryDetails, EntryId, EntryLink, PeopleWorking, Planning, RestDays,
-    StaffingRole, Studio, StudioColor, StudioId, TimeRange, TypePattern,
+    BookingId, BookingStatus, BreakLength, CalendarEntry, CustomerId, DayBusy, EntryDetails, EntryId, EntryLink,
+    PeopleWorking, Planning, RawDetails, RestDays, StaffingRole, Studio, StudioColor, StudioEntry, StudioId, TimeRange,
+    TypeName, TypePattern,
 };
 use oh3_website::{Written, file_stem, write_calendars};
 use rstest::rstest;
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::Arc;
 
 const FIRST: Date = date(2026, 12, 19);
@@ -83,16 +84,22 @@ fn the_calendars_are_the_rules_items_per_studio_split_into_days_with_the_studios
         FIRST,
         LAST,
     );
+    // The entry's own time and type, while the days keep the break before it and after it and block the second studio.
+    let shooting = StudioEntry {
+        time: TimeRange::new(at("10:00"), at("12:00")).unwrap(),
+        kind: Some(TypeName::parse("Shooting").unwrap()),
+    };
     let expected: Vec<StudioCalendar> = rule
         .into_iter()
         .zip([("Studio 1", "#ff9500", "#000000"), ("Studio 2", "#007aff", "#ffffff")])
-        .map(|((studio, items), (name, color, text))| StudioCalendar {
+        .zip([vec![shooting.clone()], vec![]])
+        .map(|(((studio, items), (name, color, text)), entries)| StudioCalendar {
             studio,
             name: name.to_string(),
             color: color.to_string(),
             text: text.to_string(),
             days: oh3_core::item_days(&items, FIRST, LAST),
-            items,
+            entries,
         })
         .collect();
     assert_eq!(calendars, expected);
@@ -107,14 +114,17 @@ fn the_calendars_are_the_rules_items_per_studio_split_into_days_with_the_studios
             .collect::<Vec<_>>(),
         ["Studio 1", "Studio 2"]
     );
-    assert!(
-        calendars.iter().all(|calendar| calendar.days.contains_key(&FIRST)),
-        "the bound person blocks both studios: {calendars:?}"
-    );
+    // Its own item and the "nobody free" one in the first studio, the latter alone in the second.
+    let block = DayBusy { from: 570, until: 750 };
+    let parts: Vec<&[DayBusy]> = calendars
+        .iter()
+        .map(|calendar| calendar.days[&FIRST].as_slice())
+        .collect();
+    assert_eq!(parts, [&[block, block][..], &[block][..]]);
 }
 
 #[test]
-fn the_calendars_days_are_closed_on_rest_days_and_their_items_are_not() {
+fn the_calendars_days_are_closed_on_rest_days_and_their_entries_are_not() {
     let monday = date(2026, 12, 21);
     let mut data = data();
     data.last = monday;
@@ -130,9 +140,9 @@ fn the_calendars_days_are_closed_on_rest_days_and_their_items_are_not() {
 
     for (closed, open) in closed.iter().zip(&open) {
         assert_eq!(closed.days[&monday], [DayBusy { from: 0, until: 1440 }]);
-        assert!(!closed.items.is_empty(), "{closed:?}");
-        assert_eq!(closed.items, open.items);
+        assert_eq!(closed.entries, open.entries);
     }
+    assert!(!closed[0].entries.is_empty(), "{closed:?}");
     assert_eq!(closed.len(), 2);
 }
 
@@ -241,4 +251,99 @@ fn a_failed_write_is_a_failure_with_the_write_errors_text(#[case] manual: bool) 
             manual
         }
     );
+}
+
+/// The contents of every file in `folder`, by name.
+fn contents(folder: &Path) -> BTreeMap<String, String> {
+    files(folder)
+        .into_iter()
+        .map(|name| {
+            let text = std::fs::read_to_string(folder.join(&name)).unwrap();
+            (name, text)
+        })
+        .collect()
+}
+
+#[test]
+fn a_renamed_type_changes_the_ics_files_and_no_other_file() {
+    let tmp = tempfile::tempdir().unwrap();
+    let folder = tmp.path().join("website");
+    let mut data = data();
+    let second = CalendarEntry {
+        id: EntryId(uuid::Uuid::from_u128(2)),
+        studio: id(2),
+        ..data.entries[0].clone()
+    };
+    data.entries.push(second);
+    generate(&folder, Ok(data.clone()), false, &clock());
+    let before = contents(&folder);
+    data.types[0].name = TypeName::parse("Portrait").unwrap();
+
+    generate(&folder, Ok(data), false, &clock());
+
+    let changed: Vec<String> = contents(&folder)
+        .into_iter()
+        .filter(|(name, text)| before[name] != *text)
+        .map(|(name, _)| name)
+        .collect();
+    let mut ics: Vec<String> = [id(1), id(2)]
+        .map(|studio| format!("{}.ics", file_stem(studio)))
+        .into_iter()
+        .chain(["studios.ics".to_owned()])
+        .collect();
+    ics.sort();
+    assert_eq!(changed, ics);
+}
+
+#[test]
+fn no_file_names_an_entry_its_booking_its_title_its_note_or_its_customer() {
+    let tmp = tempfile::tempdir().unwrap();
+    let folder = tmp.path().join("website");
+    let entry_id = "01890a5d-ac96-774b-bcce-b302099a8057";
+    let customer_id = "01890a5d-ac96-7a3c-9e1f-5c7d2b4a6e90";
+    let mut data = data();
+    data.entries[0].id = EntryId(entry_id.parse().unwrap());
+    data.entries[0].link = EntryLink::Standalone(Some(CustomerId(customer_id.parse().unwrap())));
+    data.entries[0].details = EntryDetails::parse(&RawDetails {
+        title: "Geheimtitel".to_owned(),
+        note: "Geheimnotiz".to_owned(),
+    })
+    .unwrap();
+    // A second entry, part of a confirmed booking, in the other studio with a type of its own.
+    let booking_id = "01890a5d-ac96-7d10-8b4f-2a6c9e3f7b15";
+    let booking = BookingId(booking_id.parse().unwrap());
+    data.types.push(kind(2, "Mietstudio", TypePattern::Plain));
+    data.entries.push(CalendarEntry {
+        id: EntryId(uuid::Uuid::from_u128(2)),
+        studio: id(2),
+        kind: Some(type_id(2)),
+        link: EntryLink::Booking(booking),
+        ..data.entries[0].clone()
+    });
+    data.statuses.insert(booking, BookingStatus::Confirmed);
+
+    generate(&folder, Ok(data), false, &clock());
+
+    let written = contents(&folder);
+    for summary in ["SUMMARY:Studio 1: Shooting\r\n", "SUMMARY:Studio 2: Mietstudio\r\n"] {
+        assert!(
+            written["studios.ics"].contains(summary),
+            "{summary:?} is missing from studios.ics"
+        );
+    }
+    let hidden = [
+        "Geheimtitel",
+        "Geheimnotiz",
+        entry_id,
+        customer_id,
+        &entry_id.replace('-', ""),
+        &customer_id.replace('-', ""),
+        booking_id,
+        &booking_id.replace('-', ""),
+    ];
+    for (name, text) in &written {
+        for secret in hidden {
+            assert!(!text.contains(secret), "{secret} in {name}");
+        }
+    }
 }

@@ -1,10 +1,12 @@
 use jiff::Timestamp;
 use jiff::civil::{Date, Weekday, date};
-use oh3_core::{RestDays, StudioId, TimeRange, berlin};
+use oh3_core::{RestDays, StudioEntry, StudioId, TimeRange, TypeName, berlin};
 use rstest::rstest;
 use uuid::Uuid;
 
 use super::*;
+
+mod entries;
 
 const FIRST: Date = date(2026, 12, 20);
 const DAY: Date = date(2026, 12, 21);
@@ -34,14 +36,26 @@ fn id(n: u128) -> StudioId {
     StudioId(Uuid::from_u128(n))
 }
 
-fn studio(n: u128, name: &str, items: Vec<TimeRange>) -> StudioCalendar {
+/// Studio `n` with an entry without a type at each of `times`.
+fn studio(n: u128, name: &str, times: Vec<TimeRange>) -> StudioCalendar {
+    typed(n, name, times.into_iter().map(|time| entry(time, None)).collect())
+}
+
+fn entry(time: TimeRange, kind: Option<&str>) -> StudioEntry {
+    StudioEntry {
+        time,
+        kind: kind.map(|name| TypeName::parse(name).unwrap()),
+    }
+}
+
+fn typed(n: u128, name: &str, entries: Vec<StudioEntry>) -> StudioCalendar {
     StudioCalendar {
         studio: id(n),
         name: name.to_string(),
         color: "#ff9500".to_string(),
         text: "#000000".to_string(),
         days: std::collections::BTreeMap::new(),
-        items,
+        entries,
     }
 }
 
@@ -64,10 +78,6 @@ fn lines(ics: &str) -> Vec<String> {
         })
 }
 
-fn pairs(merged: &[TimeRange]) -> Vec<(String, String)> {
-    merged.iter().map(|r| (utc(r.start()), utc(r.end()))).collect()
-}
-
 #[test]
 fn utc_formats_winter_and_summer_instants() {
     let winter = at(DAY, "09:30");
@@ -78,51 +88,28 @@ fn utc_formats_winter_and_summer_instants() {
 
 #[test]
 fn a_small_file_is_exactly_the_rule() {
-    let calendar = studio(1, "Atelier", vec![range(DAY, "09:30", "12:30")]);
+    let calendar = typed(
+        1,
+        "Atelier",
+        vec![
+            entry(range(DAY, "09:30", "12:30"), Some("Fotoshooting")),
+            entry(range(DAY, "14:00", "15:00"), None),
+        ],
+    );
     let expected = format!(
         "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//OH3 Studios//OH3 Studio Manager//DE\r\nCALSCALE:GREGORIAN\r\n\
          METHOD:PUBLISH\r\nNAME:Atelier\r\nX-WR-CALNAME:Atelier\r\nX-WR-TIMEZONE:Europe/Berlin\r\n\
          REFRESH-INTERVAL;VALUE=DURATION:PT5M\r\nX-PUBLISHED-TTL:PT5M\r\nX-APPLE-CALENDAR-COLOR:#ff9500\r\n\
          BEGIN:VEVENT\r\nUID:studio-{}-20261221T083000Z-20261221T1\r\n 13000Z@oh3-studio-manager\r\n\
          DTSTAMP:20261219T230000Z\r\nDTSTART:20261221T083000Z\r\nDTEND:20261221T113000Z\r\n\
+         SUMMARY:Atelier: Fotoshooting\r\nTRANSP:TRANSPARENT\r\nCLASS:PUBLIC\r\nEND:VEVENT\r\n\
+         BEGIN:VEVENT\r\nUID:studio-{}-20261221T130000Z-20261221T1\r\n 40000Z@oh3-studio-manager\r\n\
+         DTSTAMP:20261219T230000Z\r\nDTSTART:20261221T130000Z\r\nDTEND:20261221T140000Z\r\n\
          SUMMARY:Atelier belegt\r\nTRANSP:TRANSPARENT\r\nCLASS:PUBLIC\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
+        uuid(1),
         uuid(1)
     );
     assert_eq!(render_studio_ics(FIRST, LAST, RestDays::NONE, &calendar), expected);
-}
-
-#[rstest]
-#[case::bound_entry_and_nobody_free(&[("09:30", "12:30"), ("09:30", "12:30")], &[("20261221T083000Z", "20261221T113000Z")])]
-#[case::same_end_long_first(&[("10:00", "12:00"), ("11:00", "12:00")], &[("20261221T090000Z", "20261221T110000Z")])]
-#[case::same_start_long_first(&[("10:00", "12:00"), ("10:00", "11:00")], &[("20261221T090000Z", "20261221T110000Z")])]
-#[case::chain(&[("10:00", "11:00"), ("10:30", "12:00"), ("11:30", "13:00")], &[("20261221T090000Z", "20261221T120000Z")])]
-#[case::touching_stays_two(&[("10:00", "12:00"), ("12:00", "14:00")], &[("20261221T090000Z", "20261221T110000Z"), ("20261221T110000Z", "20261221T130000Z")])]
-#[case::identical(&[("10:00", "12:00"), ("10:00", "12:00")], &[("20261221T090000Z", "20261221T110000Z")])]
-#[case::contained(&[("10:00", "14:00"), ("11:00", "12:00")], &[("20261221T090000Z", "20261221T130000Z")])]
-#[case::unsorted_input(&[("13:00", "14:00"), ("10:00", "11:00")], &[("20261221T090000Z", "20261221T100000Z"), ("20261221T120000Z", "20261221T130000Z")])]
-#[case::over_midnight(&[("22:30", "+00:15")], &[("20261221T213000Z", "20261221T231500Z")])]
-fn merge_examples(#[case] items: &[(&str, &str)], #[case] expected: &[(&str, &str)]) {
-    let items: Vec<TimeRange> = items
-        .iter()
-        .map(|&(from, to)| TimeRange::new(at(DAY, from), at(DAY, to)).unwrap())
-        .collect();
-    let expected: Vec<(String, String)> = expected.iter().map(|&(a, b)| (a.to_string(), b.to_string())).collect();
-    assert_eq!(pairs(&merge(&items)), expected);
-}
-
-#[test]
-fn merge_on_the_spring_forward_day_is_one_real_hour() {
-    let day = date(2027, 3, 28);
-    let item = TimeRange::new(at(day, "01:30"), at(day, "03:30")).unwrap();
-    assert_eq!(
-        pairs(&merge(&[item])),
-        [("20270328T003000Z".to_string(), "20270328T013000Z".to_string())]
-    );
-}
-
-#[test]
-fn merge_of_nothing_is_nothing() {
-    assert_eq!(merge(&[]), []);
 }
 
 #[rstest]
@@ -234,14 +221,6 @@ fn an_empty_calendar_is_the_header_and_the_end() {
 
 fn lines_of_combined(calendars: &[StudioCalendar]) -> Vec<String> {
     lines(&render_combined_ics(FIRST, LAST, RestDays::NONE, calendars))
-}
-
-#[test]
-fn a_studios_events_are_sorted_by_start_then_end() {
-    let items = vec![range(DAY, "14:00", "15:00"), range(DAY, "10:00", "11:00")];
-    let lines = lines(&render_studio_ics(FIRST, LAST, RestDays::NONE, &studio(1, "A", items)));
-    let starts: Vec<&String> = lines.iter().filter(|line| line.starts_with("DTSTART:")).collect();
-    assert_eq!(starts, ["DTSTART:20261221T090000Z", "DTSTART:20261221T130000Z"]);
 }
 
 #[test]
