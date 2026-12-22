@@ -11,7 +11,7 @@ use rust_i18n::t;
 use super::block::Place;
 use super::grid::{Column, column_entries};
 use super::staffing_marks::{self, Inset, Staffing};
-use super::{CalendarData, block, day_blocks};
+use super::{CalendarData, block, day_blocks, rest_day_label, rest_day_name};
 use crate::style::{
     MONTH_CELL_PADDING, MONTH_CHIP_GAP, MONTH_CHIP_HEIGHT, MONTH_HEADER_HEIGHT, MONTH_NUMBER_CIRCLE, MONTH_NUMBER_ROW,
     off_hours_fill,
@@ -178,6 +178,7 @@ fn cell_at(ui: &egui::Ui, grid: &MonthGrid<'_>, date: Date, cell: Rect, output: 
     );
     sort_chips(&mut chips, grid.data.studios);
     let day = format::day_label(date);
+    let rest = grid.data.is_rest_day(date, grid.today);
     let response = ui.interact(cell, ui.scope_id().with(("month cell", date)), Sense::click());
     response.widget_info(|| {
         let label = match chips.len() {
@@ -185,7 +186,7 @@ fn cell_at(ui: &egui::Ui, grid: &MonthGrid<'_>, date: Date, cell: Rect, output: 
             1 => t!("calendar.cell_one", day = day),
             count => t!("calendar.cell", day = day, count = count),
         };
-        WidgetInfo::labeled(Role::Button, ui.is_enabled(), &label)
+        WidgetInfo::labeled(Role::Button, ui.is_enabled(), rest_day_name(&label, rest))
     });
     keep_focus_in_view(&response);
     if response.clicked() {
@@ -196,7 +197,7 @@ fn cell_at(ui: &egui::Ui, grid: &MonthGrid<'_>, date: Date, cell: Rect, output: 
     }
     let visuals = ui.visuals();
     let painter = ui.painter().with_clip_rect(cell.intersect(ui.clip_rect()));
-    if grid.data.is_rest_day(date, grid.today) {
+    if rest {
         painter.rect_filled(cell, 0.0, off_hours_fill(visuals));
     }
     painter.rect_stroke(
@@ -217,6 +218,15 @@ fn cell_at(ui: &egui::Ui, grid: &MonthGrid<'_>, date: Date, cell: Rect, output: 
         is_other_month(date, grid.view.month()),
     );
     let Fit { shown, more } = fit(chips.len(), cell.height());
+    // "+N" stands beside the number in a cell too short for a chip line.
+    let row_taken = more > 0 && more_line(cell, shown).1 == Align2::RIGHT_CENTER;
+    if rest && !row_taken {
+        let label = rest_day_label(ui);
+        if let Some(anchor) = label_anchor(cell, label.size().x) {
+            let min = pos2(anchor.x - label.size().x, anchor.y - label.size().y / 2.0);
+            painter.galley(min, label, visuals.weak_text_color());
+        }
+    }
     for (line, &(entry, start, end)) in chips.iter().enumerate().take(shown) {
         let rect = line_rect(cell, line);
         if let Some(id) = chip(ui, rect, date, grid, entry, (start, end)) {
@@ -258,18 +268,30 @@ fn cell_at(ui: &egui::Ui, grid: &MonthGrid<'_>, date: Date, cell: Rect, output: 
 /// last chip, or, when the cell is too short for any chip line, right of the day number so it stays in the cell.
 fn more_line(cell: Rect, shown: usize) -> (Rect, Align2) {
     if shown == 0 && capacity(cell.height()) == 0 {
-        let top = cell.top();
-        let rect = Rect::from_min_max(
-            pos2(cell.left() + MONTH_CELL_PADDING + MONTH_NUMBER_CIRCLE, top),
-            pos2(
-                cell.right() - MONTH_CELL_PADDING,
-                (top + MONTH_NUMBER_ROW).min(cell.bottom()),
-            ),
-        );
-        (rect, Align2::RIGHT_CENTER)
+        (number_row_room(cell), Align2::RIGHT_CENTER)
     } else {
         (line_rect(cell, shown), Align2::LEFT_CENTER)
     }
+}
+
+/// The number row right of the day number's circle, inside the cell's padding and the cell.
+fn number_row_room(cell: Rect) -> Rect {
+    let top = cell.top();
+    Rect::from_min_max(
+        pos2(cell.left() + MONTH_CELL_PADDING + MONTH_NUMBER_CIRCLE, top),
+        pos2(
+            cell.right() - MONTH_CELL_PADDING,
+            (top + MONTH_NUMBER_ROW).min(cell.bottom()),
+        ),
+    )
+}
+
+/// Where the right end of a label `width` wide goes, on the middle line of the day number; `None` when it does not fit
+/// whole right of the number.
+fn label_anchor(cell: Rect, width: f32) -> Option<egui::Pos2> {
+    let room = number_row_room(cell);
+    let middle = cell.top() + MONTH_CELL_PADDING + MONTH_NUMBER_CIRCLE / 2.0;
+    fits(width, room.width()).then(|| pos2(room.right(), middle))
 }
 
 /// Whether a text `width` wide fits in `room`. The words of "+N more" that do not would run over the day number or out

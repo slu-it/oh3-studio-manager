@@ -254,3 +254,81 @@ fn the_studios_headers_of_the_day_view_carry_no_label() {
     assert_eq!(header_name(&harness, "A"), "A");
     assert_eq!(header_name(&harness, "B"), "B");
 }
+
+fn month() -> Fixture {
+    Fixture::new().mode(CalendarMode::Month)
+}
+
+/// The labels painted as `word`, top to bottom.
+fn labels(harness: &Harness<'static, Fixture>, word: &str) -> Vec<(Rect, Color32)> {
+    let mut found: Vec<_> = painted(harness, word)
+        .into_iter()
+        .map(|(rect, color, _)| (rect, color))
+        .collect();
+    found.sort_by(|a, b| a.0.top().total_cmp(&b.0.top()));
+    found
+}
+
+#[rstest]
+#[case::german("de", "Ruhetag", "Montag, 28. Dezember 2026, keine Einträge")]
+#[case::english("en", "Rest day", "Monday 28 December 2026, no entries")]
+fn a_rest_days_cell_says_so_right_of_its_number(#[case] locale: &str, #[case] word: &str, #[case] name: &str) {
+    let harness = resting(month(), &[Weekday::Monday]).harness(locale);
+
+    let found = labels(&harness, word);
+    assert_eq!(found.len(), 4, "14, 21 and 28 December and 4 January: {found:?}");
+    let cell = rect_of(&harness, Role::Button, &format!("{name}, {word}"));
+    let (number, ..) = painted_one(&harness, "28");
+    let (label, color) = found[2];
+    assert!(
+        (label.right() - (cell.right() - 4.0)).abs() < 0.5,
+        "{label:?} in {cell:?}"
+    );
+    assert!(
+        (label.center().y - number.center().y).abs() < 0.5,
+        "{label:?} beside {number:?}"
+    );
+    assert!(label.height() < number.height(), "small text: {label:?}");
+    assert_eq!(color, harness.ctx.global_style().visuals.weak_text_color());
+}
+
+#[test]
+fn another_days_cell_says_nothing_of_rest_days() {
+    let harness = resting(month(), &[Weekday::Monday]).harness("de");
+
+    harness.get_by_role_and_label(Role::Button, "Dienstag, 29. Dezember 2026, keine Einträge");
+    harness.get_by_role_and_label(Role::Button, "Montag, 7. Dezember 2026, keine Einträge");
+}
+
+/// Two entries on 28 December.
+fn crowded() -> Fixture {
+    let day = date(2026, 12, 28);
+    month().entries(vec![
+        entry(1, 1, day, "10:00", "11:00", "Eins", None),
+        entry(2, 1, day, "12:00", "13:00", "Zwei", None),
+    ])
+}
+
+#[rstest]
+// Cells too short for a chip line: "+2" stands in the number row.
+#[case::plus_n_beside_the_number(vec2(1000.0, 360.0), 3)]
+// Cells with room for chip lines: the number row is free.
+#[case::plus_n_below(vec2(1000.0, 700.0), 4)]
+fn the_label_gives_way_to_plus_n_in_the_number_row(#[case] size: egui::Vec2, #[case] count: usize) {
+    let harness = resting(crowded(), &[Weekday::Monday]).harness_sized("de", size);
+
+    assert_eq!(labels(&harness, "Ruhetag").len(), count);
+    rect_of(&harness, Role::Button, "Montag, 28. Dezember 2026, 2 Einträge, Ruhetag");
+}
+
+#[test]
+fn a_cell_too_narrow_has_no_label_and_only_screen_readers_are_told() {
+    let harness = resting(month(), &[Weekday::Monday]).harness_sized("de", vec2(500.0, 700.0));
+
+    assert_eq!(labels(&harness, "Ruhetag"), []);
+    rect_of(
+        &harness,
+        Role::Button,
+        "Montag, 28. Dezember 2026, keine Einträge, Ruhetag",
+    );
+}

@@ -151,3 +151,19 @@ fn the_plus_n_line_of_a_cell_with_chip_lines_follows_the_last_chip_left_aligned(
 fn a_text_fits_up_to_exactly_its_room(#[case] width: f32, #[case] room: f32, #[case] expected: bool) {
     assert_eq!(fits(width, room), expected);
 }
+
+/// The room right of the day number in a cell 100 wide: from the circle's right to the padding.
+const NUMBER_ROOM: f32 = 100.0 - 2.0 * MONTH_CELL_PADDING - crate::style::MONTH_NUMBER_CIRCLE;
+
+#[rstest]
+#[case::room_to_spare(NUMBER_ROOM - 10.0, true)]
+#[case::exactly(NUMBER_ROOM, true)]
+#[case::a_point_too_wide(NUMBER_ROOM + 1.0, false)]
+fn the_label_goes_right_of_the_number_on_its_middle_line_only_where_it_fits(#[case] width: f32, #[case] fits: bool) {
+    let cell = Rect::from_min_size(pos2(300.0, 200.0), vec2(100.0, 90.0));
+
+    let anchor = label_anchor(cell, width);
+
+    let middle = MONTH_CELL_PADDING + crate::style::MONTH_NUMBER_CIRCLE / 2.0;
+    assert_eq!(anchor, fits.then_some(pos2(400.0 - MONTH_CELL_PADDING, 200.0 + middle)));
+}
