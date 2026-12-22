@@ -58,6 +58,7 @@ fn people(n: u8) -> Planning {
     Planning {
         people: PeopleWorking::new(n).unwrap(),
         break_length: BreakLength(15),
+        ..Planning::default()
     }
 }
 

@@ -205,6 +205,7 @@ mod tests {
         let planning = |people, minutes| Planning {
             people: PeopleWorking::new(people).unwrap(),
             break_length: BreakLength::new(minutes).unwrap(),
+            ..Planning::default()
         };
 
         worker.emit(StoreEvent::Planning(planning(2, 15)));

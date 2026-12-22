@@ -54,6 +54,7 @@ fn data() -> PublicCalendarData {
         planning: Planning {
             people: PeopleWorking::new(1).unwrap(),
             break_length: BreakLength::new(30).unwrap(),
+            ..Planning::default()
         },
     }
 }

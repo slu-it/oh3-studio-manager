@@ -48,6 +48,7 @@ fn one_person_with_a_break_of(minutes: u8) -> Planning {
     Planning {
         people: PeopleWorking::MIN,
         break_length: BreakLength(minutes),
+        ..Planning::default()
     }
 }
 

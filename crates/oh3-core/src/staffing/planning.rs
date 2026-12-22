@@ -1,6 +1,9 @@
-//! The studio's planning settings the staffing rule reads: the number of people working and the break after an entry.
+//! The studio's planning settings: the number of people working and the break after an entry, which the staffing rule
+//! reads, and the rest days, which it does not (they are for the calendars and the website, ADR 0028).
 
 use jiff::SignedDuration;
+
+use crate::RestDays;
 
 /// The number of people working, 1 to 9.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -90,10 +93,12 @@ impl Default for BreakLength {
     }
 }
 
-/// The studio's planning settings the staffing rule reads, stored in the database so that every machine agrees: the
-/// number of people working and the break after each entry.
+/// The studio's planning settings, stored in the database so that every machine agrees: the number of people working
+/// and the break after each entry, which the staffing rule reads, and the weekdays the studio is closed on, which it
+/// does not.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Planning {
     pub people: PeopleWorking,
     pub break_length: BreakLength,
+    pub rest_days: RestDays,
 }

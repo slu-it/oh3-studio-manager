@@ -38,6 +38,7 @@ pub(super) fn working(people: u8) -> Planning {
     Planning {
         people: PeopleWorking::new(people).unwrap(),
         break_length: BreakLength::new(15).unwrap(),
+        ..Planning::default()
     }
 }
 

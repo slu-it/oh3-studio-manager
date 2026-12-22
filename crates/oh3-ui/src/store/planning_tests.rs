@@ -19,6 +19,7 @@ fn planning(n: u8, minutes: u8) -> Planning {
     Planning {
         people: people(n),
         break_length: BreakLength::new(minutes).unwrap(),
+        ..Planning::default()
     }
 }
 

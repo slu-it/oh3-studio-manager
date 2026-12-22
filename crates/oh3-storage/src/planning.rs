@@ -33,6 +33,7 @@ impl Database {
                 .ok()
                 .and_then(BreakLength::new)
                 .ok_or(StorageError::InvalidBreakLength { stored: minutes })?,
+            ..Planning::default()
         })
     }
 

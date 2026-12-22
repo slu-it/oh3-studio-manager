@@ -23,6 +23,7 @@ fn a_new_database_plans_one_person_working_and_a_break_of_half_an_hour() {
     let planned = Planning {
         people: people(1),
         break_length: minutes(30),
+        ..Planning::default()
     };
     assert!(matches!(read, Ok(planning) if planning == planned), "{read:?}");
 }

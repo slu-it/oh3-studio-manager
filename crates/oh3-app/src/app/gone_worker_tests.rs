@@ -64,6 +64,7 @@ fn a_number_of_people_working_that_cannot_be_queued_is_taken_back() {
     let before = oh3_core::Planning {
         people: two,
         break_length: oh3_core::BreakLength::MAX,
+        ..oh3_core::Planning::default()
     };
     app.planning = Some(before);
 
@@ -89,6 +90,7 @@ fn a_break_that_cannot_be_queued_is_taken_back() {
     let before = oh3_core::Planning {
         people: PeopleWorking::MIN,
         break_length: oh3_core::BreakLength::MAX,
+        ..oh3_core::Planning::default()
     };
     app.planning = Some(before);
 
