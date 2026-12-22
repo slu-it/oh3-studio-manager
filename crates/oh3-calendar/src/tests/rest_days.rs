@@ -73,6 +73,9 @@ fn assert_shade(harness: &Harness<'static, Fixture>, names: &[(&str, bool)]) {
     );
 }
 
+/// A window whose week columns hold a date and the label after it.
+const WIDE: egui::Vec2 = vec2(1400.0, 700.0);
+
 const WEEK: [&str; 7] = [
     "Mo 14.12.",
     "Di 15.12.",
@@ -178,4 +181,76 @@ fn a_rest_days_month_cell_is_shaded_also_in_the_neighbouring_month(#[case] days:
                 .all(|(a, b)| a.min.distance(b.min) < 0.5 && a.max.distance(b.max) < 0.5),
         "{found:?}\nexpected {wanted:?}"
     );
+}
+
+/// The name screen readers get for the header cell of the day `name`.
+fn header_name(harness: &Harness<'static, Fixture>, name: &str) -> String {
+    let rect = header(harness, name);
+    let found = harness.query_all_by_role(Role::Label).find(|node| node.rect() == rect);
+    let node = found.unwrap_or_else(|| panic!("no header {name}"));
+    node.accesskit_node()
+        .label()
+        .or_else(|| node.value())
+        .unwrap_or_default()
+}
+
+#[rstest]
+#[case::german_week("de", Scope::Combined, CalendarMode::Week, "Mo 14.12.", "Ruhetag")]
+#[case::english_week("en", Scope::Combined, CalendarMode::Week, "Mon 14 Dec", "Rest day")]
+#[case::a_studios_week("de", Scope::Studio(id(1)), CalendarMode::Week, "Mo 14.12.", "Ruhetag")]
+#[case::a_studios_day("de", Scope::Studio(id(1)), CalendarMode::Day, "Mo 14.12.", "Ruhetag")]
+fn a_rest_days_header_says_so_after_its_date(
+    #[case] locale: &str,
+    #[case] scope: Scope,
+    #[case] mode: CalendarMode,
+    #[case] day: &str,
+    #[case] word: &str,
+) {
+    let harness = resting(Fixture::new().scope(scope).mode(mode), &[Weekday::Monday]).harness_sized(locale, WIDE);
+
+    let (date, ..) = painted_one(&harness, day);
+    let (label, color, _) = painted_one(&harness, word);
+    assert!(
+        (label.left() - (date.right() + crate::grid::TEXT_GAP)).abs() < 0.5,
+        "{label:?} after {date:?}"
+    );
+    assert!(
+        (label.center().y - date.center().y).abs() < 0.5,
+        "{label:?} beside {date:?}"
+    );
+    assert!(label.height() < date.height(), "small text: {label:?}");
+    assert_eq!(color, harness.ctx.global_style().visuals.weak_text_color());
+    assert_eq!(header_name(&harness, day), format!("{day}, {word}"));
+}
+
+#[test]
+fn another_day_says_nothing_of_rest_days() {
+    let harness = resting(Fixture::new(), &[Weekday::Monday]).harness_sized("de", WIDE);
+
+    assert_eq!(header_name(&harness, "Di 15.12."), "Di 15.12.");
+    assert_eq!(painted(&harness, "Ruhetag").len(), 1);
+}
+
+#[test]
+fn a_header_too_narrow_keeps_its_date_and_only_screen_readers_are_told() {
+    let size = vec2(800.0, 700.0);
+    let harness = resting(Fixture::new(), &[Weekday::Monday]).harness_sized("de", size);
+    let without = Fixture::new().harness_sized("de", size);
+
+    assert_eq!(painted(&harness, "Ruhetag"), []);
+    assert_eq!(
+        painted_one(&harness, "Mo 14.12.").0,
+        painted_one(&without, "Mo 14.12.").0
+    );
+    assert_eq!(elided(&harness, "Mo 14.12."), [false]);
+    assert_eq!(header_name(&harness, "Mo 14.12."), "Mo 14.12., Ruhetag");
+}
+
+#[test]
+fn the_studios_headers_of_the_day_view_carry_no_label() {
+    let harness = resting(Fixture::new().mode(CalendarMode::Day), &[Weekday::Monday]).harness("de");
+
+    assert_eq!(painted(&harness, "Ruhetag"), []);
+    assert_eq!(header_name(&harness, "A"), "A");
+    assert_eq!(header_name(&harness, "B"), "B");
 }

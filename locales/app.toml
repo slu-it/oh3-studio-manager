@@ -517,6 +517,8 @@ month_mode = { de = "Monat", en = "Month" }
 zoom_out = { de = "Verkleinern", en = "Zoom out" }
 zoom_in = { de = "Vergrößern", en = "Zoom in" }
 new_entry = { de = "Neuer Eintrag", en = "New entry" }
+# On a rest day (ADR 0028): in the day's header or month cell, in the toolbar's date and above a booking's day.
+rest_day = { de = "Ruhetag", en = "Rest day" }
 # Above the day view on the page of a cancelled booking.
 booking_cancelled = { de = "Storniert: Die Einträge stehen nicht im Kalender.", en = "Cancelled: the entries are not in the calendar." }
 # The month picker's arrows (accessible names).

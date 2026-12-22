@@ -21,7 +21,10 @@ rust_i18n::i18n!("../../locales", fallback = "de");
 
 use std::collections::HashSet;
 use std::rc::Rc;
+use std::sync::Arc;
 use std::time::Duration;
+
+use egui::{Galley, TextStyle, TextWrapMode, WidgetText};
 
 use jiff::Timestamp;
 use jiff::civil::Date;
@@ -141,6 +144,25 @@ pub struct CalendarOutput {
     pub range: TimeRange,
     /// What the user asked for in this frame, if anything.
     pub action: Option<CalendarAction>,
+}
+
+/// The label "Ruhetag" as a header or a month cell draws it: small text on one line.
+pub(crate) fn rest_day_label(ui: &egui::Ui) -> Arc<Galley> {
+    WidgetText::from(t!("calendar.rest_day")).into_galley(
+        ui,
+        Some(TextWrapMode::Extend),
+        f32::INFINITY,
+        TextStyle::Small,
+    )
+}
+
+/// The name screen readers get for a day named `name`, which says when it is a rest day.
+pub(crate) fn rest_day_name(name: &str, rest: bool) -> String {
+    if rest {
+        format!("{name}, {}", t!("calendar.rest_day"))
+    } else {
+        name.to_owned()
+    }
 }
 
 /// Draws the toolbar and the grid of `scope` filling the rest of `ui`, as of `now`, and reports the shown range and

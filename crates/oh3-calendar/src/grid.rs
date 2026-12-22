@@ -11,6 +11,8 @@ use oh3_core::{
 mod header;
 
 use header::header_row;
+#[cfg(test)]
+use header::label_x;
 
 use super::drag::Press;
 use super::staffing_marks::Staffing;

@@ -5,6 +5,7 @@ use egui::{Rect, Sense, TextStyle, TextWrapMode, WidgetInfo, WidgetText, pos2};
 
 use super::{Grid, TEXT_GAP};
 use crate::style::{CALENDAR_HEADER_HEIGHT, TIME_AXIS_WIDTH};
+use crate::{rest_day_label, rest_day_name};
 use oh3_ui::format;
 use oh3_ui::studio_colors;
 use oh3_ui::style::CALENDAR_DOT;
@@ -45,12 +46,14 @@ pub(super) fn header_row(ui: &mut egui::Ui, grid: &Grid<'_>, screen: Rect, to_sc
                 None,
             ),
         };
+        // A studio's cell is not a day's: the toolbar says it there.
+        let rest = studio.is_none() && grid.data.is_rest_day(column.date, grid.today);
         let response = header_ui.interact(
             cell,
             header_ui.scope_id().with(("calendar header", index)),
             Sense::hover(),
         );
-        response.widget_info(|| WidgetInfo::labeled(Role::Label, true, &text));
+        response.widget_info(|| WidgetInfo::labeled(Role::Label, true, rest_day_name(&text, rest)));
         // Out of view: named for screen readers, but nothing to lay out.
         if !header_ui.is_rect_visible(cell) {
             continue;
@@ -72,6 +75,23 @@ pub(super) fn header_row(ui: &mut egui::Ui, grid: &Grid<'_>, screen: Rect, to_sc
             TextStyle::Body,
         );
         let top = cell.center().y - galley.size().y / 2.0;
+        let date_right = left + galley.size().x;
         header_ui.painter().galley(pos2(left, top), galley, color);
+        if rest {
+            let label = rest_day_label(&header_ui);
+            if let Some(x) = label_x(date_right, label.size().x, cell.right()) {
+                let top = cell.center().y - label.size().y / 2.0;
+                header_ui
+                    .painter()
+                    .galley(pos2(x, top), label, visuals.weak_text_color());
+            }
+        }
     }
+}
+
+/// Where a label `width` wide starts after a date that ends at `date_right`, in a cell that ends at `cell_right`:
+/// `None` when it does not fit whole, with the space the date keeps to the cell's edge.
+pub(super) fn label_x(date_right: f32, width: f32, cell_right: f32) -> Option<f32> {
+    let x = date_right + TEXT_GAP;
+    (x + width <= cell_right - TEXT_GAP).then_some(x)
 }

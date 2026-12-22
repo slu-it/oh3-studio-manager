@@ -138,6 +138,14 @@ fn the_shade_covers_the_top_edge_to_ten_and_ten_pm_to_the_bottom_edge() {
     );
 }
 
+#[rstest]
+#[case::room_to_spare(200.0, Some(106.0))]
+#[case::exactly(162.0, Some(106.0))]
+#[case::a_point_short(161.0, None)]
+fn a_label_stands_after_its_date_only_where_it_fits_whole(#[case] cell_right: f32, #[case] x: Option<f32>) {
+    assert_eq!(label_x(100.0, 50.0, cell_right), x);
+}
+
 #[test]
 fn a_rest_days_column_is_shaded_whole_and_once() {
     let grid = geometry(7, 0.0);
