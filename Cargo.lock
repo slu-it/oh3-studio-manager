@@ -3327,7 +3327,7 @@ dependencies = [
 
 [[package]]
 name = "oh3-app"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "eframe",
  "egui",
@@ -3356,7 +3356,7 @@ dependencies = [
 
 [[package]]
 name = "oh3-calendar"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "egui",
  "egui-phosphor",
@@ -3371,7 +3371,7 @@ dependencies = [
 
 [[package]]
 name = "oh3-core"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "jiff",
  "rstest",
@@ -3380,7 +3380,7 @@ dependencies = [
 
 [[package]]
 name = "oh3-sheets"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "egui",
  "egui-phosphor",
@@ -3397,7 +3397,7 @@ dependencies = [
 
 [[package]]
 name = "oh3-storage"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "dirs",
  "jiff",
@@ -3411,7 +3411,7 @@ dependencies = [
 
 [[package]]
 name = "oh3-ui"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "eframe",
  "egui",
@@ -3432,7 +3432,7 @@ dependencies = [
 
 [[package]]
 name = "oh3-upload"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "apple-native-keyring-store",
  "bytes",
@@ -3449,7 +3449,7 @@ dependencies = [
 
 [[package]]
 name = "oh3-website"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "jiff",
  "oh3-core",
