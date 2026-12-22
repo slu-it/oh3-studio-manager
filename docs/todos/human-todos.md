@@ -1,37 +1,12 @@
 # Human todos
 
-What only the user can check, because it needs the Mac (Retina, VoiceOver, trackpad, macOS itself, packaging, signing),
-and decisions only the user can make. Behaviour that is the same on Linux is covered by the automated tests and the
-agent's real-app checks in the sandbox (both themes, German and English, 1200 × 800 and 800 × 500) and is not listed.
+What only the user can check in the app, because it needs the Mac (Retina, VoiceOver, trackpad, macOS itself), and
+decisions only the user can make. Release steps (push, tag, install, update) are not listed: the `prepare-release` skill
+hands them over and `docs/releasing.md` describes them. Behaviour that is the same on Linux is covered by the automated
+tests and the agent's real-app checks in the sandbox (both themes, German and English, 1200 × 800 and 800 × 500) and is
+not listed.
 Tick a box when done, or write a note under the item; notes become bug reports for the next round. Grouped by topic;
 a round adds its items to the topics they belong to.
-
-## Before the first start of a new build
-- [ ] Updating the studio from 1.0.0 to 1.1.0 (migrations 2 and 3; `docs/releasing.md`): with 1.0.0 closed, copy
-      `~/Library/Application Support/de.oh3-studios.manager/` somewhere safe, and install 1.1.0 on every Mac that
-      opens the same data before any of them starts it (1.0.0 refuses the file once 1.1.0 has opened it). At the
-      first start, `backups/` in that folder holds one `oh3-backup_…_pre-update.sqlite3`; every studio, booking and
-      entry is still there, the Planning tab shows a break of 30 minutes and Einstellungen › Eintragsarten the roles
-      named under "Decide". Never delete the database to get past an error: send the startup error text instead.
-- [ ] Updating the studio from 1.1.0 to 1.2.0 (migration 4, the rest days): the same steps, copy first, the new
-      build on every Mac before any of them starts it (1.1.0 refuses the file once 1.2.0 has opened it). At the
-      first start one more `…_pre-update.sqlite3` is in `backups/`, everything is still there, and Einstellungen ›
-      Planung shows "Ruhetage: Keine".
-
-## CI, release, install (never ran: the sandbox cannot run GitHub Actions or build a dmg)
-- [ ] Push `master`. The `ci` run is green on Linux and macOS and lists three package artifacts
-      (`…-linux-x86_64.tar.gz`, `…-macos-arm64.tar.gz`, `…-macos-arm64.dmg`) kept for 7 days, plus `test-reports-*`.
-      If anything is red: download `test-reports-*` into `tmp/` and say "CI failed" (skill `ci-failure`).
-- [ ] Push a tag `v1.2.0` (`git tag v1.2.0 && git push origin v1.2.0`) on the newest `master` commit with version
-      1.2.0 whose master run passed (the release run tests again, so not on an older one that failed): the
-      `release` run attaches the three files to the GitHub Release "OH3 Studio Manager 1.2.0". Optional: a wrong tag
-      (e.g. `v9.9.9`) on a throwaway commit stops at "Validate tag"; delete it afterwards.
-- [ ] Open the dmg, drag the app to Applications, start it. Expect a Gatekeeper warning (unsigned); open it via System
-      Settings › Privacy & Security › "Open Anyway" (steps in `docs/releasing.md`). The database then exists in
-      `~/Library/Application Support/de.oh3-studios.manager/`. The window and the Dock show "OH3 Studio Manager".
-- [ ] `cargo run` works natively (rustup installs the pinned toolchain 1.100.1 on first use); `./local-dev.sh` keeps its
-      data and settings in `tmp/dev-data`; with `brew install watchexec`, `./local-dev.sh --watch` restarts the window
-      when a `.rs` file is saved and Ctrl-C stops everything (restart time acceptable?).
 
 ## macOS integration
 - [ ] Theme "System" follows the macOS appearance, also when it changes while the app runs; the window's title bar
@@ -48,6 +23,10 @@ a round adds its items to the topics they belong to.
 - [ ] Scroll bars with macOS "Show scroll bars: Always" and "When scrolling"; momentum scrolling feels right.
 - [ ] Text fields with a dead key pending (`´` then Enter) and with an input method composing (e.g. Japanese): Enter and
       Escape in the sheets do not save or cancel half-typed text; note anything odd.
+- [ ] The installed app: the window and the Dock show "OH3 Studio Manager".
+- [ ] `cargo run` works natively (rustup installs the pinned toolchain 1.100.1 on first use); `./local-dev.sh` keeps its
+      data and settings in `tmp/dev-data`; with `brew install watchexec`, `./local-dev.sh --watch` restarts the window
+      when a `.rs` file is saved and Ctrl-C stops everything (restart time acceptable?).
 
 ## Look on Retina (both themes)
 - [ ] Text and icons are sharp; every icon renders (Phosphor font), none shows as a box. Sidebar, cards, rows and sheets

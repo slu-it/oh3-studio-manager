@@ -51,8 +51,8 @@ releases. There is no Apple developer account yet. The workflows cannot run in t
 
 ## Consequences
 
-- The workflows, the dmg and the app on a real Mac are unverifiable in the sandbox; first real run and a manual
-  install are in `docs/todos/human-todos.md`.
+- The workflows, the dmg and the app on a real Mac are unverifiable in the sandbox; the user sees them when pushing,
+  tagging and installing (`docs/releasing.md`).
 - Users see the Gatekeeper warning on first start until signing and notarization are added (needs a developer
   account; a later ADR). The app icon: ADR 0020.
 - Linux builds do not run on distributions older than ubuntu-24.04; a musl or older-glibc build is a later option.

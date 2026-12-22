@@ -33,7 +33,8 @@ reading all docs or none, unbounded polling shells, forgotten workarounds in rea
   Opus implementers only for storage/schema, concurrency, a new ADR's core rule, timing widgets and a package that
   failed review twice: on UI packages Opus passed its first review no more often than Sonnet (31 % vs 27 %) at about
   five times the cost.
-- What the sandbox cannot show (macOS, packaging, signing) goes to `docs/todos/human-todos.md` and is never claimed.
+- What the sandbox cannot show is never claimed; what to check in the app on the Mac goes to
+  `docs/todos/human-todos.md`. Release steps do not: the `prepare-release` skill hands them over.
 - The agent commits finished steps on `master`; the user pushes.
 
 ## Consequences
