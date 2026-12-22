@@ -16,11 +16,16 @@ files' contents in `oh3-website`; this page is the app's side and what the user 
   over its own time), and each "nobody free" span as one item in every studio. Not merged: items that overlap or touch
   stay apart (the page merges within a lane). Cut to the range and split at Berlin midnights
   (`oh3_core::item_days`, with the DST hull), one part per item and day.
+- **Rest days** (ADR 0028). Every rest day from the generation day on is fully blocked: its days hold exactly one whole
+  day item per studio (`oh3_core::close_rest_days`), in place of what they held. The bookings of those days stay in the
+  `.ics` files. Past days are never rest days.
 - **The files' format.** One JSON format, version 3, for both kinds: `studios` holds per studio in the user's order
   `{"name","color","text"}`: the name (user text, written as an escaped JSON string), the app's light studio fill and
   the text colour on it, black or white by the APCA mark (`oh3_ui::studio_colors::{fill, contrast_mark}`), both as
   lowercase `#rrggbb`. Each item is `["09:30","12:30",0]`: from, until, the index of its studio; a day's items are
-  sorted by start, then index. A studio's own file has its one studio and index 0 in every item. The HTML and the JSON
+  sorted by start, then index. A studio's own file has its one studio and index 0 in every item. `"rest":[0,6]`, the
+  selected rest days as weekdays with 0 for Monday (`[]` for none), is written between `hours` and `studios`; a file
+  without it counts as none, anything but a list of whole numbers 0 to 6 is refused. The HTML and the JSON
   are written in the same run. The page accepts only version 3: a file with another version, a studio that is not an
   object with a name and two `#rrggbb` colours, a day that is not a list, or any other shape of the file is refused with
   "Der Kalender konnte nicht geladen werden." A single item that is malformed (not a list, an unparsable time, an index
@@ -34,6 +39,10 @@ files' contents in `oh3-website`; this page is the app's side and what the user 
   with coloured blocks and no visible text. A studio's own calendar has one lane, no lane header and text in both
   views. A legend at the bottom shows a swatch and the name of each studio. Colours and names reach the page only
   through the DOM API (text nodes, `setAttribute`, `style.setProperty` of a validated `#rrggbb`), never as HTML.
+- **A rest day** (ADR 0028) is one neutral grey block over all lanes and the whole window in both views and both kinds
+  of calendar, with "Ruhetag" / "Closed" as its text (also in the combined week view), tooltip, accessible name and tap
+  line, without times. Today it is cut at now (nothing left: no block; under 30 minutes: no visible text). A past day
+  stays shaded without a block, a day outside `from..until` stays without data.
 - **The blocks.** The page merges within a lane, on the items' real times: a studio's items of one day that share an
   instant are one block (one inside another and chains of overlaps too, also where they overlap only outside the
   window); items that only touch stay two blocks, with a hairline between them. Only then is each merged block cut to
@@ -41,11 +50,13 @@ files' contents in `oh3-website`; this page is the app's side and what the user 
   studios never merge. A block has its studio's colour and text colour and says "Studio 1 belegt" / "Studio 1 booked"
   (cut with "…" by CSS; no text under 30 minutes of the drawn length, nor in the combined week view). Its tooltip and
   accessible name are the text with the merged block's **real** times ("Studio 1 belegt 09:30–12:30"), not the cut
-  ones: a block drawn from 10:00 (window) or from 11:00 (now, today) still says 09:30 if it starts then.
-- **The tap line.** A click or tap on a block shows its tooltip text in a line under the toolbar (a polite live region)
-  until the next block replaces it, a click elsewhere in the grid, or a navigation (‹ › Heute, Tag | Woche) clears it;
-  this is how a touch screen reads a block without a tooltip.
-- **When.** At start, 3 minutes after the last change, at a new Berlin date, after a restore and on "Jetzt erzeugen";
+  ones: a block drawn from 10:00 (window) or from 11:00 (now, today) still says 09:30 if it starts then. The rest
+  day's block is the exception: its own text and no times.
+- **The tap line.** A click or tap on a block (the rest day's too) shows its tooltip text in a line under the toolbar
+  (a polite live region) until the next block replaces it, a click elsewhere in the grid, or a navigation (‹ › Heute,
+  Tag | Woche) clears it; this is how a touch screen reads a block without a tooltip.
+- **When.** At start, 3 minutes after the last change (a change of the rest days is one, through
+  `StoreEvent::Planning`), at a new Berlin date, after a restore and on "Jetzt erzeugen";
   at exit only when a change still waits for its 3 minutes or for its data (ADR 0026, amendment "made at exit";
   [Upload](#upload), "At exit"). After a restore the files come 3 minutes after the restored lists
   arrive; a `Due` that went out during the swap is answered or given up after the 5-minute answer timeout. Only when
@@ -127,7 +138,9 @@ Beside the JSON, every studio has `studio-<uuid>.ics` and there is `studios.ics`
 - **Content.** The same anonymised items as the JSON, as events "<studio> belegt" in UTC, transparent (they do not
   block the subscriber's own time). A studio's items that share an instant are merged into one event; items that only
   touch stay two. Nothing is split at midnight or cut to the page's 10-22 window or to now. `studios.ics` is named
-  "Alle Studios", has no colour and holds every studio's events; a studio's file carries its colour for Apple. The
+  "Alle Studios", has no colour and holds every studio's events; a studio's file carries its colour for Apple. Every
+  file has, before the timed events, one transparent all-day event "Ruhetag" per rest day of the range, once in
+  `studios.ics` (ADR 0028); the studios' own events stay on those days. The
   files hold no clock and no random value, so a run on the same data rewrites nothing.
 - **Linking it on the website** (host and path are the website's own):
   - `webcal://<host>/<path>/studio-<uuid>.ics` for Apple and desktop Outlook

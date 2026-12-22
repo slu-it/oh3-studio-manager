@@ -1,7 +1,7 @@
 # 0026. Public availability calendars: an anonymised rule, static files per studio, generated on a thread of its own
 
 - **Status:** Accepted; amended 2026-12-20 (combined calendar and studio names; entries, lanes and colours, which
-  replaces parts of the first amendment; subscribable calendars (iCalendar))
+  replaces parts of the first amendment; subscribable calendars (iCalendar)) and 2026-12-22 (rest days)
 - **Date:** 2026-12-20
 
 ## Context
@@ -300,6 +300,20 @@ With the upload (ADR 0027, "At exit"), the files are made at exit too when a cha
 server when the upload is on. The data is read from the storage worker, which still runs then: the website's exit
 comes first in `Drop for OH3App`, the backups' after it. Making and uploading together take at most 15 s; nothing
 pending, nothing happens. This replaces "Not at exit" in "When it generates".
+
+## Amendment: rest days (2026-12-22)
+
+The studio's closed weekdays are blocked on the website. Decision, worked cases and reasons: ADR 0028; this is what
+changes here. From the generation day on, within `from..until`:
+
+- **JSON.** Still version 3, with one field more, `"rest":[0,6]` (the selected weekdays, 0 = Monday, ascending; `[]`
+  for none, always written) between `"hours"` and `"studios"`. In `busy` a rest day holds exactly one
+  `["00:00","24:00",i]` per studio `i`, so that a page cached with the old script shows the day as booked.
+- **Page.** A rest day is one neutral grey block over all lanes and the hours window, "Ruhetag" / "Closed", today cut
+  at now; no studio's block is drawn. A missing `rest` counts as none, a malformed one refuses the file.
+- **`.ics`.** Every file has, before the timed events, one transparent all-day event "Ruhetag" per rest day (once, also
+  in `studios.ics`), `UID` `<stem>-rest-<YYYYMMDD>@oh3-studio-manager`. The studios' own events stay.
+- **The rule** (the items) does not change: `oh3_core::close_rest_days` replaces what a rest day holds afterwards.
 
 ## Consequences
 
