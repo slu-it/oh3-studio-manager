@@ -189,16 +189,18 @@ a round adds its items to the topics they belong to.
       ones as one.
 - [ ] The rule on real data: a day with shootings shows the break before and after them, and every studio busy where
       nobody is free; a requested booking shows nowhere. Is that what visitors should see?
-- [ ] Subscribe to a studio's `.ics` on the Mac (Calendar → File → New Calendar Subscription, while the folder is
-      served as above: `http://<Mac's IP>:8000/studio-….ics`; location iCloud, auto-refresh every 5 minutes): the
-      calendar is named after the studio, takes the studio's colour, umlauts show, the events say "… belegt" at the
-      right Berlin times (also one over midnight), and they do not make you look busy (transparent). With a rest day
-      set, "Ruhetag" shows as an all-day event on that one day (not the next one too) and does not make you look busy.
+- [ ] Subscribe to a studio's `.ics` on the Mac (Calendar → File → New Calendar Subscription, while the folder is served
+      as above: `http://<Mac's IP>:8000/studio-….ics`; location iCloud, auto-refresh every 5 minutes): the calendar is
+      named after the studio, takes the studio's colour, umlauts show, the events say "<studio>: <type>" ("… belegt"
+      without a type), one per entry, at the entry's own times (no breaks), at the right Berlin times (also one over
+      midnight), and they do not make you look busy (transparent). With a rest day set, "Ruhetag" shows as an all-day
+      event on that one day (not the next one too) and does not make you look busy.
 - [ ] The same subscription on an iPhone (Settings → Apps → Calendar → Calendar Accounts → Add Account → Other → Add
-      Subscribed Calendar), and `studios.ics` ("Alle Studios", one event per studio at the same time where nobody is
-      free). Change a booking in the app: after the 3 minutes and the next refresh the phone shows the change. With
-      a rest day set, "Ruhetag" shows as an all-day event on the right single day, once in `studios.ics` (not once per
-      studio), and does not make you look busy.
+      Subscribed Calendar), and `studios.ics` ("Alle Studios", every studio's entries, no events for the time when
+      nobody of the team is free). Change a booking in the app: after the 3 minutes and the next refresh the phone shows
+      the change; change an entry's type in the app: the phone shows the new title at the next refresh. With a rest day
+      set, "Ruhetag" shows as an all-day event on the right single day, once in `studios.ics` (not once per studio), and
+      does not make you look busy.
 - [ ] A studio with no entries and no rest days set: its `.ics` has no events. Do Apple Calendar (and, once the
       files are on the website, Google Calendar "From URL" and Outlook.com "Subscribe from web") accept the
       empty calendar?

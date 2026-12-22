@@ -1,7 +1,8 @@
 # 0026. Public availability calendars: an anonymised rule, static files per studio, generated on a thread of its own
 
 - **Status:** Accepted; amended 2026-12-20 (combined calendar and studio names; entries, lanes and colours, which
-  replaces parts of the first amendment; subscribable calendars (iCalendar)) and 2026-12-22 (rest days)
+  replaces parts of the first amendment; subscribable calendars (iCalendar)) and 2026-12-22 (rest days; entry types in
+  the subscriptions, which replaces parts of "subscribable calendars")
 - **Date:** 2026-12-20
 
 ## Context
@@ -246,6 +247,10 @@ Alternatives (decided with Stefan):
 
 ## Amendment: subscribable calendars (iCalendar) (2026-12-20)
 
+Partly replaced by the amendment "entry types in the subscriptions": the merged events, the items with their breaks and
+"nobody free", the cut to the range, the `SUMMARY` "<name> belegt", the `UID` of entries with the same times (now `-2`,
+`-3`) and the anonymity of the `.ics` files. The alternative "No merging", listed here as rejected, is now the decision.
+
 **Why.** The staff want the free times on their iPhones: when someone calls while they are out, and as part of their
 own schedule. Regular customers can use it too, as a bonus. The data is the public, anonymised one; a detailed private
 feed would need a server, which this app does not have.
@@ -313,8 +318,54 @@ changes here. From the generation day on, within `from..until`:
 - **Page.** A rest day is one neutral grey block over all lanes and the hours window, "Ruhetag" / "Closed", today cut
   at now; no studio's block is drawn. A missing `rest` counts as none, a malformed one refuses the file.
 - **`.ics`.** Every file has, before the timed events, one transparent all-day event "Ruhetag" per rest day (once, also
-  in `studios.ics`), `UID` `<stem>-rest-<YYYYMMDD>@oh3-studio-manager`. The studios' own events stay.
+  in `studios.ics`), `UID` `<stem>-rest-<YYYYMMDD>@oh3-studio-manager`. The studios' own events stay (since "entry
+  types in the subscriptions" one per entry).
 - **The rule** (the items) does not change: `oh3_core::close_rest_days` replaces what a rest day holds afterwards.
+
+## Amendment: entry types in the subscriptions (2026-12-22)
+
+**Why.** The staff want to see what is going on in the studios, not only that they are busy. A type's name is no
+customer data. Decided by Stefan.
+
+**Decisions.**
+- **One event per calendar entry**, never merged: overlapping, touching and identical entries stay separate events.
+- **`SUMMARY`** is `<studio>: <type>` ("Studio 1: Fotoshooting"), `<studio> belegt` without a type. A type id that is
+  not in the list of types counts as no type. Studio and type name are escaped.
+- **The entry's real times.** No break before or after, no hand-over, no person rule; "nobody free" is not exported.
+- **Which entries.** Every website entry (see "Which entries") that overlaps Berlin midnight of the first day .. the
+  midnight after the last. Its times are not cut: an entry from yesterday 22:00 to today 01:00 keeps 22:00. One that
+  ends exactly at the range's start or starts exactly at its end is out.
+- **`UID`** `<stem>-<start>-<end>@oh3-studio-manager` as before. Of a studio's entries with the same start and end, the
+  second gets `<stem>-<start>-<end>-2@…`, the third `-3`, and so on, in entry id order; counted per studio, also in
+  `studios.ics`. No entry id reaches a file (a UUID v7 reveals when it was made), nor do customer, booking, title or
+  note.
+- **Order.** By start, then end, then entry id; in `studios.ics` by start, studio position, end, then entry id.
+- **Unchanged.** The JSON and the HTML; the header, colour, `DTSTAMP`, `TRANSP`, `CLASS`; the rest days' all-day
+  events; bookings on rest days stay; the same data gives the same bytes.
+- **Code.** `oh3_core::studio_entries` picks and orders the entries (`StudioCalendar.entries`), `ics.rs` writes one
+  event each. The page's `days` still come from the items of `oh3_core::availability`.
+
+**Worked cases** (one person working, a break of 30 minutes, S1 and S2 two studios):
+
+| Entries | Events |
+|---|---|
+| Fotoshooting (binds) 10-12 in S1 | S1: "Studio 1: Fotoshooting" 10-12; S2: nothing |
+| Fotoshooting 10-12 and Mietstudio 11-13 in S1 | two events, 10-12 and 11-13 |
+| 10-12 and 12-14 in S1 | two events |
+| two entries 10-12 in S1 | two events, the second's `UID` has `-2` |
+| no type, 10-12 in S1 | "Studio 1 belegt" 10-12 |
+| 22:30 to 00:15 the next day | one event, not split |
+| a shooting of a requested or cancelled booking | nothing |
+
+**Accepted consequences.**
+- The subscription no longer shows when a studio can be booked: a slot can look free although a break or a missing
+  team member blocks it. The website page and the app are the reference.
+- The files are public, so type names are readable by anyone with the address, and the app gives no hint of that.
+
+Alternatives (decided against):
+- Merged events that list their types.
+- Breaks inside the event, or as events of their own.
+- "Nobody free" as events.
 
 ## Consequences
 

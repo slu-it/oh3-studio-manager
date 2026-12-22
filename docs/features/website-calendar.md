@@ -9,12 +9,15 @@ files' contents in `oh3-website`; this page is the app's side and what the user 
   `studio-<uuid>.json` (the studio's items) and `studio-<uuid>.ics` (the iCalendar file to subscribe to) for each
   studio, and always `studios.html`, `studios.json` and `studios.ics`, the calendar of all studios together (also with
   one studio, or none: then without items). Only changed files are written; those of removed studios go, `studios.*`
-  stay. A rename or a new colour of a studio rewrites its own JSON and `.ics` and `studios.json`; a rename also
-  rewrites `studios.ics` when the studio has events (`studios.ics` carries no colour).
-- **Items** (`oh3_core::availability`, ADR 0026, amendment "entries, lanes and colours"): per studio one item per
-  entry (a bound entry from its break before, none on a hand-over start, until its person is free; any other entry
-  over its own time), and each "nobody free" span as one item in every studio. Not merged: items that overlap or touch
-  stay apart (the page merges within a lane). Cut to the range and split at Berlin midnights
+  stay. A rename or a new colour of a studio rewrites its own JSON and `.ics` and `studios.json`; a rename also rewrites
+  `studios.ics` when the studio has events (`studios.ics` carries no colour). Renaming an entry type rewrites the `.ics`
+  files that hold entries of it, and no `.json` or `.html`. Deleting one sets its entries' type to none: their `.ics`
+  files are rewritten, and when the type binds a person its breaks and "nobody free" items go, so the JSON of every
+  studio can change too. No `.html` changes in either case.
+- **Items** (`oh3_core::availability`, ADR 0026, amendment "entries, lanes and colours"; they feed only the JSON): per
+  studio one item per entry (a bound entry from its break before, none on a hand-over start, until its person is free;
+  any other entry over its own time), and each "nobody free" span as one item in every studio. Not merged: items that
+  overlap or touch stay apart (the page merges within a lane). Cut to the range and split at Berlin midnights
   (`oh3_core::item_days`, with the DST hull), one part per item and day.
 - **Rest days** (ADR 0028). Every rest day from the generation day on is fully blocked: its days hold exactly one whole
   day item per studio (`oh3_core::close_rest_days`), in place of what they held. The bookings of those days stay in the
@@ -146,13 +149,16 @@ With the upload on, the website thread copies the files to a folder on the studi
 ## The subscription (iCalendar)
 Beside the JSON, every studio has `studio-<uuid>.ics` and there is `studios.ics` for all studios (ADR 0026, amendment
 "subscribable calendars"). Calendar apps subscribe to the URL once and keep fetching it.
-- **Content.** The same anonymised items as the JSON, as events "<studio> belegt" in UTC, transparent (they do not
-  block the subscriber's own time). A studio's items that share an instant are merged into one event; items that only
-  touch stay two. Nothing is split at midnight or cut to the page's 10-22 window or to now. `studios.ics` is named
-  "Alle Studios", has no colour and holds every studio's events; a studio's file carries its colour for Apple. Every
-  file has, before the timed events, one transparent all-day event "Ruhetag" per rest day of the range, once in
-  `studios.ics` (ADR 0028); the studios' own events stay on those days. The
-  files hold no clock and no random value, so a run on the same data rewrites nothing.
+- **Content** (ADR 0026, amendment "entry types in the subscriptions"; `oh3_core::studio_entries`). One event per
+  calendar entry, never merged, "<studio>: <type>" ("Studio 1: Fotoshooting"), "<studio> belegt" without a type, with
+  the entry's own times in UTC, transparent (they do not block the subscriber's own time). No breaks and no "nobody
+  free" time, so a slot can look free although it cannot be booked: the page and the app are the reference. Every entry
+  but those of a requested or cancelled booking that overlaps the range of days, not cut to it, not split at midnight,
+  not cut to the page's 10-22 window or to now. Type names are public; customer, booking, title, note and entry id are
+  in no file. `studios.ics` is named "Alle Studios", has no colour and holds every studio's events; a studio's file
+  carries its colour for Apple. Every file has, before the timed events, one transparent all-day event "Ruhetag" per
+  rest day of the range, once in `studios.ics` (ADR 0028); the studios' own events stay on those days. The files hold
+  no clock and no random value, so a run on the same data rewrites nothing.
 - **Linking it on the website** (host and path are the website's own):
   - `webcal://<host>/<path>/studio-<uuid>.ics` for Apple and desktop Outlook
   - `https://calendar.google.com/calendar/r?cid=webcal://<host>/<path>/studio-<uuid>.ics` for Google

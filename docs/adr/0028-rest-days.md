@@ -80,8 +80,8 @@ Monday.
 rest day in the range, before the timed events; `studios.ics` gets it once, not per studio.
 - `DTSTART;VALUE=DATE` is the day and `DTEND;VALUE=DATE` the next one; the event is transparent; its `UID` is
   `<stem>-rest-<YYYYMMDD>@oh3-studio-manager`.
-- **The bookings of a rest day stay in the `.ics`** as "Studio 1 belegt" (Stefan's choice): the staff read them on their
-  phones.
+- **The bookings of a rest day stay in the `.ics`**, one event per entry as on any other day ("Studio 1: Fotoshooting";
+  ADR 0026, amendment "entry types in the subscriptions") (Stefan's choice): the staff read them on their phones.
 
 **The export delay.** A change of the rest days starts the 3 minutes before an export again, and is exported at exit
 when it is still pending, like every other change (ADR 0026). It needs no wiring of its own: the change arrives as
@@ -117,7 +117,8 @@ dragging an entry.
 ## Consequences
 
 - **The public `.ics` files show bookings on rest days that the website page hides.** Anybody who subscribes to them
-  sees "Studio 1 belegt" on a day the page only calls closed. The entries are as anonymous there as on any other day.
+  sees "Studio 1: Fotoshooting" on a day the page only calls closed. The events say there what they say on any other
+  day: the studio and the entry type.
 - The schema is at version 4 and its diagram is regenerated. The first release with migration 4 closes the way back to
   1.1.0 (`docs/releasing.md`); the pre-update backup (ADR 0024) is written before it.
 - The setting has no history: a weekday selected today leaves the past as it was, and one deselected frees all its

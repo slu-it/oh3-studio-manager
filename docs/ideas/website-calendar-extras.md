@@ -9,9 +9,9 @@ Ideas around the public availability calendars (ADR 0026) that step 1 left out. 
     folder (today they stay).
   - **A button to remove the stored password** (switching off keeps it in the keychain or the file).
   - **A list of the remote files** on the Website tab, and **upload progress** for a slow connection.
-- **Detailed private feed for the team:** an iCalendar subscription with customers, booking names and entry types,
-  for the studio's people. The website has no safe place for it (a secret URL on a public web space is only obscure);
-  it needs a server of its own, e.g. if the data ever moves to one.
+- **Detailed private feed for the team:** an iCalendar subscription with customers and booking names, for the studio's
+  people (the entry types are in the public files already, ADR 0026). The website has no safe place for it (a secret URL
+  on a public web space is only obscure); it needs a server of its own, e.g. if the data ever moves to one.
 - **Subscribe buttons on the website:** per studio a `webcal://` link (Apple, desktop Outlook) and a Google link
   (`https://calendar.google.com/calendar/r?cid=webcal://…`) beside the calendar page; work on the website, not in the
   app (the feature page "website calendar" lists the links).
