@@ -441,3 +441,54 @@ fn a_click_into_a_text_field_closes_the_list_and_leaves_the_focus_in_the_field(#
     assert!(!is_open(&harness), "closed");
     assert_eq!(focused_name(&harness).as_deref(), Some(field));
 }
+
+/// Holds `key` down and lets the next frames see its repeats.
+fn hold_long(harness: &mut Harness<'static, Fixture>, key: Key) {
+    hold(harness, key);
+    harness.step();
+    hold(harness, key);
+    harness.step();
+    hold(harness, key);
+    harness.step();
+    release(harness, key);
+}
+
+#[rstest]
+#[case::space(Key::Space)]
+#[case::enter(Key::Enter)]
+fn a_held_space_or_enter_on_a_checkbox_ticks_it_once(#[case] key: Key) {
+    let mut harness = harness("de", StatusSet::default_filter());
+    open_with_the_keyboard(&mut harness);
+    press(&mut harness, Key::Tab);
+    assert_eq!(focused_name(&harness).as_deref(), Some("Angefragt"), "setup");
+
+    hold_long(&mut harness, key);
+
+    assert_eq!(harness.state().reported, 1);
+    assert_eq!(
+        harness.state().selected,
+        StatusSet::of(&[oh3_core::BookingStatus::Confirmed, Editing, Done])
+    );
+    assert!(is_open(&harness), "open");
+}
+
+#[rstest]
+#[case::space(Key::Space)]
+#[case::enter(Key::Enter)]
+fn a_held_space_or_enter_on_the_button_leaves_the_list_open(#[case] key: Key) {
+    let mut harness = harness("de", StatusSet::default_filter());
+    harness.get_by_role(Role::ComboBox).focus();
+    harness.run();
+
+    hold(&mut harness, key);
+    harness.step();
+    hold(&mut harness, key);
+    // A list reopened or closed by a repeat shows in the next frame.
+    harness.step();
+    harness.step();
+
+    assert!(is_open(&harness), "open with the key still down");
+    release(&mut harness, key);
+    assert!(is_open(&harness), "open");
+    assert_eq!(harness.state().reported, 0);
+}

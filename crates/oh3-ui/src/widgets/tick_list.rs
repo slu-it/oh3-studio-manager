@@ -5,9 +5,10 @@ use std::fmt::Debug;
 use std::hash::Hash;
 
 use egui::accesskit::Role;
-use egui::{Atoms, Checkbox, ComboBox, Id, IdSalt, PopupCloseBehavior, Response, Ui, UiBuilder, WidgetInfo};
+use egui::{Atoms, Checkbox, ComboBox, Id, IdSalt, Key, PopupCloseBehavior, Response, Ui, UiBuilder, WidgetInfo};
 
 use crate::style::keep_focus_in_view;
+use crate::widgets::keys::drop_presses;
 
 /// What the button shows and says.
 #[derive(Debug)]
@@ -47,6 +48,7 @@ pub fn show<K: Copy + Hash + Debug>(
     let ids: Vec<Id> = std::iter::once(button)
         .chain(items.iter().map(|item| checkbox_id(button, item.key)))
         .collect();
+    ignore_repeats(ui, &ids);
     let mut changed = None;
     let response = ComboBox::from_id_salt(id)
         .width(width)
@@ -96,6 +98,15 @@ pub fn show<K: Copy + Hash + Debug>(
         close_when_the_focus_left(ui, button, &ids, was_open);
     }
     (response, changed)
+}
+
+/// Takes the repeats of a held Enter or Space out of this frame's input while the button or a checkbox has the focus: only
+/// a first press counts. egui lets a repeat click the focused widget, which would tick a checkbox again, or open and close
+/// the list again.
+fn ignore_repeats(ui: &Ui, ours: &[Id]) {
+    if ui.memory(|memory| memory.focused().is_some_and(|id| ours.contains(&id))) {
+        ui.input_mut(|input| drop_presses(input, &[Key::Enter, Key::Space], true));
+    }
 }
 
 /// Closes the open list whose button has the id `button` when the keyboard focus went to another widget than those of

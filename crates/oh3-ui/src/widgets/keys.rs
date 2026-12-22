@@ -1,5 +1,5 @@
-//! Which presses of a key count: a first press, not the repeats of a held key. The sheets (Enter, Escape) and the payment
-//! filter (Enter, Space) share these.
+//! Which presses of a key count: a first press, not the repeats of a held key. The sheets (Enter, Escape), the payment
+//! filter and the tick lists (Enter, Space) share these.
 
 use egui::{Event, InputState, Key};
 
