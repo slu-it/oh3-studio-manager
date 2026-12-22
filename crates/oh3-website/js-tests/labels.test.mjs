@@ -17,3 +17,8 @@ test("blockLabel: the text and the times, the accessible name", () => {
   // The times are the real ones, not the drawn ones.
   assert.equal(C.blockLabel("Studio 1 booked", { from: 600, until: 1380, real: { from: 570, until: 1440 } }), "Studio 1 booked 09:30–24:00");
 });
+
+test("restText: 'Ruhetag' in German, 'Closed' in English", () => {
+  assert.equal(L.restText("de"), "Ruhetag");
+  assert.equal(L.restText("en"), "Closed");
+});

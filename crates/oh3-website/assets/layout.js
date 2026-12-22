@@ -155,31 +155,43 @@ var OH3Layout = (function () {
     );
   }
 
-  // One block of a studio's lane.
-  // `ctx`: lang, data (the file), view, onTap (called with the block's label), labelOf(text, block).
-  function blockNode(doc, ctx, studio, block) {
-    var geometry = blockGeometry(block, ctx.data.hours);
-    var text = OH3Labels.blockText(ctx.lang, studio.name);
-    var label = ctx.labelOf(text, block);
+  // A block drawn over `part` ({ from, until } in minutes): its accessible name and tooltip are `label`, a tap shows
+  // it. `ctx`: lang, data (the file), view, onTap (called with the label), labelOf(text, block).
+  function drawnBlock(doc, ctx, part, label, children) {
+    var geometry = blockGeometry(part, ctx.data.hours);
     var node = element(
       doc,
       "div",
       {
-        class: block.until - block.from < SHORT_BLOCK ? "block short" : "block",
+        class: part.until - part.from < SHORT_BLOCK ? "block short" : "block",
         role: "img",
         "aria-label": label,
         title: label,
         style: "top:" + percent(geometry.top) + ";height:" + percent(geometry.height),
       },
-      showsText(ctx.data, ctx.view) ? [text] : []
+      children
     );
-    paint(node, "background-color", studio.color);
-    paint(node, "color", studio.text);
     node.addEventListener("click", function (event) {
       event.stopPropagation();
       ctx.onTap(label);
     });
     return node;
+  }
+
+  // One block of a studio's lane, in the studio's colours.
+  function blockNode(doc, ctx, studio, block) {
+    var text = OH3Labels.blockText(ctx.lang, studio.name);
+    var node = drawnBlock(doc, ctx, block, ctx.labelOf(text, block), showsText(ctx.data, ctx.view) ? [text] : []);
+    paint(node, "background-color", studio.color);
+    paint(node, "color", studio.text);
+    return node;
+  }
+
+  // The one block of a rest day, over all lanes: the neutral grey of the style, with the word also where studios'
+  // blocks have no text.
+  function restNode(doc, ctx, rest) {
+    var text = OH3Labels.restText(ctx.lang);
+    return drawnBlock(doc, ctx, rest, text, [text]);
   }
 
   // The lanes of a day (`model.lanes`): one per studio in the file's order, tinted with its colour.
@@ -239,6 +251,7 @@ var OH3Layout = (function () {
     percent: percent,
     blockGeometry: blockGeometry,
     lanesNode: lanesNode,
+    restNode: restNode,
     paint: paint,
     laneHeads: laneHeads,
     legend: legend,

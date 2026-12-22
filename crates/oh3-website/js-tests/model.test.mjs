@@ -155,3 +155,66 @@ test("dayModel: an item whose real times are invalid is skipped, whatever the wi
 test("dayModel: a block that runs past the window's end is cut there and says its real end", () => {
   assert.deepEqual(on([["22:00", "24:00", 0]]), [[span(1320, 1380, 1320, 1440)], []]);
 });
+
+// Rest days (ADR 0028). 2026-12-21, "today" at noon, is a Monday; 2026-12-28 the Monday after it.
+const mondays = {
+  ...data,
+  rest: [0],
+  busy: {
+    "2026-12-21": [["09:30", "14:30", 0]],
+    "2026-12-28": [["10:00", "12:00", 0], ["13:00", "14:00", 1]],
+    "2026-12-29": [["10:00", "12:00", 0]],
+  },
+};
+const restOn = (date, now = noon, d = mondays) => plain(C.dayModel(date, d, now));
+const at = (hours, minutes = 0) => ({ date: "2026-12-21", minutes: hours * 60 + minutes });
+
+test("dayModel: a later rest day is one part over the hours, with every lane empty whatever busy holds", () => {
+  const model = restOn("2026-12-28");
+  assert.equal(model.state, "open");
+  assert.equal(model.pastUntil, 7 * 60);
+  assert.deepEqual(model.rest, { from: 7 * 60, until: 23 * 60 });
+  assert.deepEqual(model.lanes, [[], []]);
+});
+
+test("dayModel: today's rest day before the hours is the whole window", () => {
+  assert.deepEqual(restOn("2026-12-21", at(3)).rest, { from: 7 * 60, until: 23 * 60 });
+});
+
+test("dayModel: today's rest day is cut at now and has no lane blocks", () => {
+  const model = restOn("2026-12-21");
+  assert.deepEqual(model.rest, { from: 12 * 60, until: 23 * 60 });
+  assert.equal(model.pastUntil, 12 * 60);
+  assert.deepEqual(model.lanes, [[], []]);
+});
+
+test("dayModel: today's rest day after the hours has no part", () => {
+  const model = restOn("2026-12-21", at(23));
+  assert.equal(model.rest, null);
+});
+
+test("dayModel: a past rest weekday is past, without a rest part", () => {
+  const model = restOn("2026-12-14");
+  assert.equal(model.state, "past");
+  assert.equal(model.rest, null);
+});
+
+test("dayModel: a rest weekday outside from..until is without data and has no rest part", () => {
+  for (const [date, d] of [["2027-12-27", mondays], ["2026-12-28", { ...mondays, from: "2026-12-29" }]]) {
+    const model = restOn(date, noon, d);
+    assert.equal(model.state, "nodata", date);
+    assert.equal(model.rest, null, date);
+  }
+});
+
+test("dayModel: a weekday that is not in rest keeps its blocks and has no rest part", () => {
+  const model = restOn("2026-12-29");
+  assert.equal(model.rest, null);
+  assert.deepEqual(model.lanes, [[span(600, 720)], []]);
+});
+
+test("dayModel: a file without rest has no rest part", () => {
+  const model = restOn("2026-12-28", noon, { ...mondays, rest: undefined });
+  assert.equal(model.rest, null);
+  assert.equal(model.lanes[0].length, 1);
+});

@@ -37,7 +37,18 @@ class Node {
 
 const respond = (json) => new Response(JSON.stringify(json));
 
-export function page(json, { language = "en-US", width = 1000, fetch, autostart = false } = {}) {
+// A clock that says `instant` for "now" (milliseconds since the epoch), and is the real `Date` otherwise.
+const clockAt = (instant) =>
+  class extends Date {
+    constructor(...args) {
+      super(...(args.length ? args : [instant]));
+    }
+    static now() {
+      return instant;
+    }
+  };
+
+export function page(json, { language = "en-US", width = 1000, fetch, autostart = false, now } = {}) {
   const root = new Node("div");
   const body = new Node("body");
   body.setAttribute("data-json", "studio-x.json");
@@ -53,7 +64,8 @@ export function page(json, { language = "en-US", width = 1000, fetch, autostart 
   const win = { navigator: { language }, innerWidth: width, setInterval: (callback) => ticks.push(callback) };
   const fetches = [];
   const fakeFetch = fetch ?? (async (url, options) => (fetches.push([url, options]), respond(json)));
-  const calendar = load({ fetch: fakeFetch });
+  const clock = now === undefined ? {} : { Date: clockAt(Date.parse(now)) };
+  const calendar = load({ fetch: fakeFetch, ...clock });
   if (autostart) {
     load({ fetch: fakeFetch, document: doc, window: win });
   }

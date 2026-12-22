@@ -91,3 +91,12 @@ test("isValid: a studio is an object with a name and two #rrggbb colours", () =>
     assert.equal(C.isValid({ ...good, studios: [studio("B"), one] }), false, JSON.stringify(one));
   }
 });
+
+test("isValid: rest is missing or a list of whole weekday numbers 0 to 6", () => {
+  for (const rest of [undefined, [], [0, 6]]) {
+    assert.equal(C.isValid({ ...good, rest }), true, JSON.stringify(rest));
+  }
+  for (const rest of [null, "0", {}, [7], [-1], [1.5], ["0"]]) {
+    assert.equal(C.isValid({ ...good, rest }), false, JSON.stringify(rest));
+  }
+});

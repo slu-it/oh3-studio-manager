@@ -150,7 +150,9 @@ var OH3Calendar = (function () {
   }
 
   // What one day shows. "past": before today, shaded, no blocks. "nodata": outside from..until, shaded.
-  // "open": busy blocks; the time before `pastUntil` is shaded.
+  // "open": busy blocks; the time before `pastUntil` is shaded. On a rest day (ADR 0028) every lane is empty and
+  // `rest` is the drawn part, { from, until }: the hours, today from now; null where nothing is left and on every
+  // other day.
   // `lanes` holds one list of blocks per studio, in the file's order: a studio's items that share an instant are
   // merged on their real times first, then each block is cut to the hours (and, today, to now) for drawing. A block
   // is { from, until, real: { from, until } }: what is drawn, and the real times that its label says.
@@ -159,12 +161,18 @@ var OH3Calendar = (function () {
     var end = data.hours[1] * 60;
     var count = data.studios.length;
     if (date < now.date) {
-      return { state: "past", date: date, pastUntil: end, lanes: OH3Layout.lanesOf([], count) };
+      return { state: "past", date: date, pastUntil: end, rest: null, lanes: OH3Layout.lanesOf([], count) };
     }
     if (date < data.from || date > data.until) {
-      return { state: "nodata", date: date, pastUntil: start, lanes: OH3Layout.lanesOf([], count) };
+      return { state: "nodata", date: date, pastUntil: start, rest: null, lanes: OH3Layout.lanesOf([], count) };
     }
     var today = date === now.date;
+    var pastUntil = today ? clamp(now.minutes, start, end) : start;
+    var low = Math.max(start, today ? now.minutes : 0);
+    if ((data.rest || []).indexOf(weekdayIndex(date)) !== -1) {
+      var rest = low < end ? { from: low, until: end } : null;
+      return { state: "open", date: date, pastUntil: pastUntil, rest: rest, lanes: OH3Layout.lanesOf([], count) };
+    }
     var items = [];
     (data.busy[date] || []).forEach(function (part) {
       if (!Array.isArray(part)) {
@@ -180,8 +188,9 @@ var OH3Calendar = (function () {
     return {
       state: "open",
       date: date,
-      pastUntil: today ? clamp(now.minutes, start, end) : start,
-      lanes: OH3Layout.cutLanes(OH3Layout.lanesOf(items, count), Math.max(start, today ? now.minutes : 0), end),
+      pastUntil: pastUntil,
+      rest: null,
+      lanes: OH3Layout.cutLanes(OH3Layout.lanesOf(items, count), low, end),
     };
   }
 
@@ -224,6 +233,16 @@ var OH3Calendar = (function () {
     return fullDate(lang, monday) + " – " + fullDate(lang, sunday);
   }
 
+  // The `rest` of a file: weekdays as whole numbers, 0 = Monday .. 6 = Sunday.
+  function isWeekdays(list) {
+    return (
+      Array.isArray(list) &&
+      list.every(function (day) {
+        return Number.isInteger(day) && day >= 0 && day <= 6;
+      })
+    );
+  }
+
   function isValid(data) {
     return (
       typeof data === "object" &&
@@ -240,6 +259,7 @@ var OH3Calendar = (function () {
       data.hours[0] >= 0 &&
       data.hours[0] < data.hours[1] &&
       data.hours[1] <= 24 &&
+      (data.rest === undefined || isWeekdays(data.rest)) &&
       Array.isArray(data.studios) &&
       data.studios.every(OH3Layout.isStudio) &&
       typeof data.busy === "object" &&
@@ -277,9 +297,13 @@ var OH3Calendar = (function () {
   function column(doc, lang, date, data, now, view, onTap) {
     var model = dayModel(date, data, now);
     var rows = data.hours[1] - data.hours[0];
+    var ctx = { lang: lang, data: data, view: view, onTap: onTap, labelOf: blockLabel };
     var body = element(doc, "div", { class: "body state-" + model.state, style: "--rows:" + rows }, [
-      OH3Layout.lanesNode(doc, { lang: lang, data: data, view: view, onTap: onTap, labelOf: blockLabel }, model),
+      OH3Layout.lanesNode(doc, ctx, model),
     ]);
+    if (model.rest) {
+      body.appendChild(OH3Layout.restNode(doc, ctx, model.rest));
+    }
     var shaded = (model.pastUntil - data.hours[0] * 60) / (rows * 60);
     if (model.state !== "open") {
       body.appendChild(element(doc, "div", { class: "shade", style: "top:0;height:100%" }));

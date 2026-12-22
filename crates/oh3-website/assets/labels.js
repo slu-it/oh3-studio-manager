@@ -1,12 +1,12 @@
-// The text of a busy block (ADR 0026): the studio's name and "booked". One classic script, inlined into the page
-// before layout.js and calendar.js: it defines the global OH3Labels with a pure function (tested with node,
-// js-tests/).
+// The text of a block (ADR 0026): the studio's name and "booked", or the word of a rest day (ADR 0028). One classic
+// script, inlined into the page before layout.js and calendar.js: it defines the global OH3Labels with pure functions
+// (tested with node, js-tests/).
 var OH3Labels = (function () {
   "use strict";
 
   var TEXTS = {
-    de: { booked: "belegt" },
-    en: { booked: "booked" },
+    de: { booked: "belegt", rest: "Ruhetag" },
+    en: { booked: "booked", rest: "Closed" },
   };
 
   // "Studio 1 belegt". The name stays text: nothing here escapes or interprets it.
@@ -15,5 +15,10 @@ var OH3Labels = (function () {
     return name + " " + t.booked;
   }
 
-  return { blockText: blockText };
+  // What a rest day's block says, in its text, tooltip, name and tap line.
+  function restText(lang) {
+    return lang === "de" ? TEXTS.de.rest : TEXTS.en.rest;
+  }
+
+  return { blockText: blockText, restText: restText };
 })();
