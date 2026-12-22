@@ -481,6 +481,56 @@ fn a_connection_ends_with_the_sftp_channel_closed_and_a_disconnect(
 }
 
 #[test]
+fn the_client_leaves_only_after_the_server_closed_the_sftp_channel() {
+    let server = TestServer::start(USER, PASSWORD);
+    let key = trusted(&server);
+    // Later than the default wait of 2 s.
+    server.stall_close(Duration::from_secs(3));
+    let target = target(&server, "");
+    let password = password();
+    let start = Instant::now();
+    Transport::new(&target, &password, Some(&key))
+        .with_close_wait(Duration::from_secs(60))
+        .test_connection()
+        .unwrap();
+    assert_eq!(server.closes(), 1);
+    // The server's close ended the wait, not its limit nor the session's 30 s of silence.
+    assert!(start.elapsed() < Duration::from_secs(15), "{:?}", start.elapsed());
+}
+
+#[test]
+fn a_server_that_does_not_close_the_sftp_channel_holds_the_client_for_the_close_wait_only() {
+    let server = TestServer::start(USER, PASSWORD);
+    let key = trusted(&server);
+    server.stall_close(Duration::from_secs(20));
+    let target = target(&server, "");
+    let password = password();
+    let start = Instant::now();
+    Transport::new(&target, &password, Some(&key))
+        .with_close_wait(Duration::from_millis(100))
+        .test_connection()
+        .unwrap();
+    assert!(start.elapsed() < Duration::from_secs(10), "{:?}", start.elapsed());
+    assert_eq!(server.closes(), 0);
+}
+
+#[test]
+fn a_server_that_ends_the_sftp_output_but_keeps_the_channel_open_fails_the_test_at_once() {
+    let server = TestServer::start(USER, PASSWORD);
+    let key = trusted(&server);
+    server.end_sftp_at_once();
+    let target = target(&server, "");
+    let password = password();
+    let start = Instant::now();
+    let error = Transport::new(&target, &password, Some(&key))
+        .with_timeout(Duration::from_secs(20))
+        .test_connection()
+        .unwrap_err();
+    assert!(matches!(error, UploadError::Other { .. }), "{error:?}");
+    assert!(start.elapsed() < Duration::from_secs(10), "{:?}", start.elapsed());
+}
+
+#[test]
 fn the_servers_key_line_parses_to_the_fingerprint_of_its_key_and_back() {
     let server = TestServer::start(USER, PASSWORD);
     let key = HostKey::parse(&server.key_line()).unwrap();

@@ -16,6 +16,9 @@ mod remote;
 /// and each SFTP call.
 const TIMEOUT: Duration = Duration::from_secs(15);
 
+/// How long the end of a session waits for the server to close the SFTP channel.
+const CLOSE_WAIT: Duration = Duration::from_secs(2);
+
 /// One server, login and trusted key to upload to or test, with the time limit of each step.
 #[derive(Debug, Clone, Copy)]
 pub struct Transport<'a> {
@@ -23,6 +26,7 @@ pub struct Transport<'a> {
     password: &'a Password,
     trusted: Option<&'a HostKey>,
     timeout: Duration,
+    close_wait: Duration,
 }
 
 impl<'a> Transport<'a> {
@@ -34,6 +38,7 @@ impl<'a> Transport<'a> {
             password,
             trusted,
             timeout: TIMEOUT,
+            close_wait: CLOSE_WAIT,
         }
     }
 
@@ -41,6 +46,12 @@ impl<'a> Transport<'a> {
     #[must_use]
     pub fn with_timeout(self, timeout: Duration) -> Self {
         Self { timeout, ..self }
+    }
+
+    /// How long the end of the session waits for the server to close the SFTP channel, instead of 2 s: for the tests.
+    #[must_use]
+    pub fn with_close_wait(self, close_wait: Duration) -> Self {
+        Self { close_wait, ..self }
     }
 
     /// See [`upload()`].
@@ -76,7 +87,7 @@ impl<'a> Transport<'a> {
             })?;
         let connection = runtime.block_on(connect::open(self.target, self.password, self.trusted, self.timeout))?;
         let result = work(&mut SftpRemote::new(&runtime, &connection));
-        runtime.block_on(connection.close());
+        runtime.block_on(connection.close(self.close_wait));
         result
     }
 }

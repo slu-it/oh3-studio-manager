@@ -52,6 +52,8 @@ pub struct Log {
     pub password_attempts: usize,
     /// Every channel the client sent EOF on.
     pub eofs: usize,
+    /// Every channel the server closed after the client's EOF.
+    pub closes: usize,
     /// The renames by `posix-rename@openssh.com`.
     pub posix_renames: usize,
     /// The plain SFTP renames.
@@ -81,8 +83,12 @@ pub(crate) struct State {
     no_posix_rename: bool,
     /// How long the server sleeps before answering a password; none: it answers at once.
     stall_login: Option<Duration>,
+    /// How long the server sleeps between a channel's EOF and closing it; none: it closes at once.
+    stall_close: Option<Duration>,
     /// Whether the server refuses the `sftp` subsystem.
     no_sftp: bool,
+    /// Whether the server ends its side of the `sftp` channel at once and leaves the channel open.
+    sftp_eof: bool,
 }
 
 pub(crate) type Shared = Arc<Mutex<State>>;
@@ -175,9 +181,19 @@ impl TestServer {
         self.state().no_sftp = true;
     }
 
+    /// From now on, the `sftp` subsystem starts and ends its output at once, with the channel left open.
+    pub fn end_sftp_at_once(&self) {
+        self.state().sftp_eof = true;
+    }
+
     /// From now on, each password is answered after `delay`.
     pub fn stall_login(&self, delay: Duration) {
         self.state().stall_login = Some(delay);
+    }
+
+    /// From now on, each channel is closed `delay` after the client's EOF.
+    pub fn stall_close(&self, delay: Duration) {
+        self.state().stall_close = Some(delay);
     }
 
     /// From now on, each `stat` and `opendir` is answered after `delay`.
@@ -196,6 +212,11 @@ impl TestServer {
 
     pub fn eofs(&self) -> usize {
         self.state().log.eofs
+    }
+
+    /// The channels the server closed after the client's EOF.
+    pub fn closes(&self) -> usize {
+        self.state().log.closes
     }
 
     /// The renames so far: by `posix-rename@openssh.com`, and plain.
@@ -295,7 +316,15 @@ impl russh::server::Handler for Ssh {
 
     /// Like sshd: the client's EOF ends the sftp-server, and the channel is closed.
     async fn channel_eof(&mut self, channel: ChannelId, session: &mut Session) -> Result<(), Self::Error> {
-        self.state.lock().unwrap().log.eofs += 1;
+        let stall = {
+            let mut state = self.state.lock().unwrap();
+            state.log.eofs += 1;
+            state.stall_close
+        };
+        if let Some(delay) = stall {
+            tokio::time::sleep(delay).await;
+        }
+        self.state.lock().unwrap().log.closes += 1;
         session.close(channel)?;
         Ok(())
     }
@@ -306,8 +335,16 @@ impl russh::server::Handler for Ssh {
         name: &str,
         session: &mut Session,
     ) -> Result<(), Self::Error> {
-        let refused = self.state.lock().unwrap().no_sftp;
+        let (refused, eof) = {
+            let state = self.state.lock().unwrap();
+            (state.no_sftp, state.sftp_eof)
+        };
         match (name, self.channels.remove(&channel)) {
+            ("sftp", Some(open)) if eof => {
+                session.channel_success(channel)?;
+                session.eof(channel)?;
+                self.channels.insert(channel, open);
+            }
             ("sftp", Some(open)) if !refused => {
                 session.channel_success(channel)?;
                 russh_sftp::server::run(open.into_stream(), Sftp::new(self.state.clone())).await;

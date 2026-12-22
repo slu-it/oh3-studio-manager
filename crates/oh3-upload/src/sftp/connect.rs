@@ -8,8 +8,10 @@ use std::time::Duration;
 
 use russh::client::{self, Handle};
 use russh::keys::PublicKeyOrCertificate;
-use russh::{Channel, ChannelMsg, Disconnect};
+use russh::{Channel, ChannelMsg, ChannelReadHalf, Disconnect};
 use russh_sftp::client::SftpSession;
+use tokio::io::{AsyncWriteExt, DuplexStream};
+use tokio::task::JoinHandle;
 
 use super::errors::{key_verdict, opening_error, sftp_error, ssh_error, tcp_error};
 use crate::{HostKey, Password, Target, UploadError, check_key};
@@ -17,13 +19,18 @@ use crate::{HostKey, Password, Target, UploadError, check_key};
 /// How long the session may be silent before russh ends it.
 const INACTIVITY: Duration = Duration::from_secs(30);
 
-/// How long the close waits for the session to send its goodbye and end.
-const CLOSE_WAIT: Duration = Duration::from_secs(2);
+/// How long the goodbye waits for the session to send it and end.
+const GOODBYE_WAIT: Duration = Duration::from_secs(2);
+
+/// How many of the server's bytes wait between the channel and the SFTP session.
+const READ_BUFFER: usize = 65_536;
 
 /// A logged-in connection and its SFTP session.
 pub(super) struct Connection {
     pub(super) handle: Handle<KeyCheck>,
     pub(super) sftp: SftpSession,
+    /// Reads the SFTP channel ([`read_channel`]); ends once the server has closed it or the SSH session has ended.
+    channel: JoinHandle<()>,
 }
 
 /// Connects to `target`, checks the server's key against `trusted` (a key that is not trusted ends the connection
@@ -51,7 +58,7 @@ pub(super) async fn open(
         return Err(error);
     }
     match open_sftp(&handle, timeout).await {
-        Ok(sftp) => Ok(Connection { handle, sftp }),
+        Ok((sftp, channel)) => Ok(Connection { handle, sftp, channel }),
         Err(error) => {
             goodbye(handle).await;
             Err(error)
@@ -60,21 +67,22 @@ pub(super) async fn open(
 }
 
 impl Connection {
-    /// Closes the SFTP session (its channel gets EOF and the server closes it) and ends the connection with a
-    /// disconnect.
-    pub(super) async fn close(self) {
+    /// Closes the SFTP session (its channel gets EOF and the server closes it, for which this waits at most `wait`) and
+    /// then ends the connection with a disconnect.
+    pub(super) async fn close(self, wait: Duration) {
         // Dropping the session ends its writer, which closes the channel's write half: the server gets EOF. (Its
         // `close()` would send the same EOF; the tests cannot tell the two apart.)
         drop(self.sftp);
-        // Lets the writer send its EOF before the disconnect goes out.
-        tokio::task::yield_now().await;
+        // The server answers the EOF by closing the channel. A client that leaves before lets that answer reach a closed
+        // socket, and the reset it draws can end the server's session with an error instead of the disconnect.
+        let _ = tokio::time::timeout(wait, self.channel).await;
         goodbye(self.handle).await;
     }
 }
 
-/// Sends the disconnect and waits until the session has sent it and ended, both within [`CLOSE_WAIT`].
+/// Sends the disconnect and waits until the session has sent it and ended, both within [`GOODBYE_WAIT`].
 async fn goodbye(handle: Handle<KeyCheck>) {
-    let _ = tokio::time::timeout(CLOSE_WAIT, async {
+    let _ = tokio::time::timeout(GOODBYE_WAIT, async {
         let _ = handle.disconnect(Disconnect::ByApplication, "bye", "").await;
         let _ = handle.await;
     })
@@ -133,8 +141,9 @@ async fn login(
     }
 }
 
-/// Opens the SFTP channel and session, each SFTP call limited to `timeout` in whole seconds (at least one).
-async fn open_sftp(handle: &Handle<KeyCheck>, timeout: Duration) -> Result<SftpSession, UploadError> {
+/// Opens the SFTP channel and session, each SFTP call limited to `timeout` in whole seconds (at least one). The task
+/// reads the channel ([`read_channel`]).
+async fn open_sftp(handle: &Handle<KeyCheck>, timeout: Duration) -> Result<(SftpSession, JoinHandle<()>), UploadError> {
     let mut channel = within(timeout, handle.channel_open_session())
         .await?
         .map_err(|error| ssh_error(&error))?;
@@ -146,9 +155,34 @@ async fn open_sftp(handle: &Handle<KeyCheck>, timeout: Duration) -> Result<SftpS
         request_timeout_secs: timeout.as_secs().max(1),
         ..Default::default()
     };
-    within(timeout, SftpSession::new_with_config(channel.into_stream(), config))
+    // Not `Channel::into_stream`: dropping that stream closes the channel from this side at once, and russh then ignores
+    // the server's close, which the end of the connection waits for.
+    let (from_server, to_server) = channel.split();
+    let (reader, bytes) = tokio::io::duplex(READ_BUFFER);
+    let channel = tokio::spawn(read_channel(from_server, bytes));
+    let stream = tokio::io::join(reader, to_server.make_writer());
+    let sftp = within(timeout, SftpSession::new_with_config(stream, config))
         .await?
-        .map_err(|error| opening_error(&sftp_error(&error, handle.is_closed())))
+        .map_err(|error| opening_error(&sftp_error(&error, handle.is_closed())))?;
+    Ok((sftp, channel))
+}
+
+/// Hands the channel's data on to `bytes` until the server closes the channel or the SSH session ends; the server's EOF
+/// ends `bytes` too.
+async fn read_channel(mut channel: ChannelReadHalf, mut bytes: DuplexStream) {
+    // An error means that the SFTP session is gone: what still comes is dropped, but the close is still awaited.
+    // After the close, and when the session ends, `wait` gives `None`.
+    while let Some(message) = channel.wait().await {
+        match message {
+            ChannelMsg::Data { data } => {
+                let _ = bytes.write_all(&data).await;
+            }
+            ChannelMsg::Eof => {
+                let _ = bytes.shutdown().await;
+            }
+            _ => {}
+        }
+    }
 }
 
 /// The server's answer to the request for the SFTP subsystem.
