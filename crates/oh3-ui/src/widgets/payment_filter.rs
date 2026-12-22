@@ -104,7 +104,7 @@ fn item_scope(button: Id, item: Payment) -> Id {
 }
 
 /// The id of the button of `item`, drawn or not: it is the first widget in [`item_scope`], and egui 0.38 gives the first
-/// widget of a `Ui` with an explicit scope id that id's value plus one (`Ui::new_child`), as `status_filter` relies on
+/// widget of a `Ui` with an explicit scope id that id's value plus one (`Ui::new_child`), as `tick_list` relies on
 /// for its checkboxes. The focus tests fail if it ever does otherwise.
 fn item_id(button: Id, item: Payment) -> Id {
     Id::unique(item_scope(button, item).value().wrapping_add(1))

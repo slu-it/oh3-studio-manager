@@ -15,3 +15,4 @@ pub mod status_dropdown;
 pub mod status_filter;
 pub mod swatches;
 pub mod table;
+pub mod tick_list;
