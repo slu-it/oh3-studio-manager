@@ -139,11 +139,18 @@ fn the_shade_covers_the_top_edge_to_ten_and_ten_pm_to_the_bottom_edge() {
 }
 
 #[rstest]
-#[case::room_to_spare(200.0, Some(106.0))]
-#[case::exactly(162.0, Some(106.0))]
-#[case::a_point_short(161.0, None)]
-fn a_label_stands_after_its_date_only_where_it_fits_whole(#[case] cell_right: f32, #[case] x: Option<f32>) {
-    assert_eq!(label_x(100.0, 50.0, cell_right), x);
+#[case::beside_exactly(&[42.0], 40.0, LabelPlace::Beside)]
+#[case::a_point_short_beside(&[43.0], 40.0, LabelPlace::Under)]
+#[case::one_date_of_the_row_too_wide(&[30.0, 43.0, 30.0], 40.0, LabelPlace::Under)]
+#[case::every_date_with_room(&[30.0, 42.0], 40.0, LabelPlace::Beside)]
+#[case::under_exactly(&[50.0], 88.0, LabelPlace::Under)]
+#[case::a_point_short_under(&[50.0], 89.0, LabelPlace::Nowhere)]
+fn a_rows_rest_day_labels_go_beside_the_dates_else_under_them_else_nowhere(
+    #[case] dates: &[f32],
+    #[case] label: f32,
+    #[case] place: LabelPlace,
+) {
+    assert_eq!(label_place(dates.iter().copied(), label, 100.0), place);
 }
 
 #[test]

@@ -47,7 +47,11 @@ checkbox per weekday (Monday first, full names) that stays open while ticking, l
   while the planning is unknown.
 - A small weak label "Ruhetag" / "Rest day" is drawn only where it fits whole and left out otherwise; screen readers
   always get it.
-  - Week view and a studio's own day view: in the day's header, after the date.
+  - Week view and a studio's own day view: in the day's header, after the date. Where it does not fit there but fits
+    the column by itself, it stands on a second line under the date; both start where the date starts, and the pair is
+    centred in the header row, which keeps its height. The whole row takes one place, so that a week never mixes both:
+    after the date only if it fits there in every rest day's cell. The second line is needed because in the Overview's
+    week, beside the to-do panel, the label does not fit after the date even in a 1600 pt window (seen in the real app).
   - Month view: right of the day's number; left out where "+N" takes that place.
   - Day view of all studios: in the toolbar's date, "Montag, 28. Dezember 2026 · Ruhetag". Without room only the date
     shows, and the label is its hover text. The toolbar has the same rows on a rest day as on any other day.

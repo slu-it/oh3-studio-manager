@@ -70,9 +70,12 @@ the sheet, the blocks and chips, and the dragging below.
     header colour and the now line, not by a tinted column.
   - Rest days (ADR 0028; `RestDays::applies`, today and later only, none while the planning is unknown): the whole
     column of a rest day, edges included, gets the same shade as the hours outside the core hours, once (no night bands
-    on top). Its header cell of a day (week view, a studio's own day view) has a small weak "Ruhetag"/"Rest day" one
-    `TEXT_GAP` after the date, only where it fits whole; the combined Day's studio headers have none. Screen readers get
-    "Mo 14.12., Ruhetag" either way. Entries, the now line, clicks and drags work as on other days.
+    on top). Its header cell of a day (week view, a studio's own day view) has a small weak "Ruhetag"/"Rest day": one
+    `TEXT_GAP` after the date where it fits whole there in every rest day's cell of the row; else on a second line under
+    the date, left-aligned with it, the pair centred in the header row (its height stays), where the label alone fits the
+    column less a `TEXT_GAP` on each side; else none. The date is cut as on any other day. The combined Day's studio
+    headers have no label. Screen readers get "Mo 14.12., Ruhetag" either way. Entries, the now line, clicks and drags
+    work as on other days.
   - Hour lines (`widgets.noninteractive.bg_stroke`), half-hour lines at half opacity, a line between columns.
   - Core hours 10:00–22:00 (`CORE_HOURS`) unshaded; before and after, a shade per theme (`style::off_hours_fill`): dark, the
     panel colour a third of the way toward black (27 becomes 18, nine grey levels: night reads as night, darker than the

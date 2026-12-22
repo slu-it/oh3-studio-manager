@@ -12,7 +12,7 @@ mod header;
 
 use header::header_row;
 #[cfg(test)]
-use header::label_x;
+use header::{LabelPlace, label_place};
 
 use super::drag::Press;
 use super::staffing_marks::Staffing;

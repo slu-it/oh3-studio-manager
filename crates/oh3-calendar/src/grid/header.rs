@@ -1,7 +1,9 @@
 //! The grid's header row: each column's day or studio.
 
+use std::sync::Arc;
+
 use egui::accesskit::Role;
-use egui::{Rect, Sense, TextStyle, TextWrapMode, WidgetInfo, WidgetText, pos2};
+use egui::{Galley, Rect, Sense, TextStyle, TextWrapMode, WidgetInfo, WidgetText, pos2};
 
 use super::{Grid, TEXT_GAP};
 use crate::style::{CALENDAR_HEADER_HEIGHT, TIME_AXIS_WIDTH};
@@ -26,6 +28,17 @@ pub(super) fn header_row(ui: &mut egui::Ui, grid: &Grid<'_>, screen: Rect, to_sc
         strip.bottom(),
         visuals.widgets.noninteractive.bg_stroke,
     );
+    // One place for every rest day of the row, so that a week never mixes both. A studio's cell is not a day's.
+    let is_rest = |date| !grid.studio_headers && grid.data.is_rest_day(date, grid.today);
+    let label = rest_day_label(&header_ui);
+    let column_width = grid.geometry.column_width;
+    // Measured uncut: a date too wide for its cell has no room after it either.
+    let dates = grid.columns.iter().filter(|column| is_rest(column.date)).map(|column| {
+        cell_text(&header_ui, format::day_header(column.date), f32::INFINITY)
+            .size()
+            .x
+    });
+    let place = label_place(dates, label.size().x, column_width);
     for (index, column) in grid.columns.iter().enumerate() {
         let column_rect = to_screen(grid.geometry.column_rect(index));
         let cell = Rect::from_x_y_ranges(column_rect.x_range(), strip.y_range());
@@ -46,8 +59,7 @@ pub(super) fn header_row(ui: &mut egui::Ui, grid: &Grid<'_>, screen: Rect, to_sc
                 None,
             ),
         };
-        // A studio's cell is not a day's: the toolbar says it there.
-        let rest = studio.is_none() && grid.data.is_rest_day(column.date, grid.today);
+        let rest = is_rest(column.date);
         let response = header_ui.interact(
             cell,
             header_ui.scope_id().with(("calendar header", index)),
@@ -68,30 +80,51 @@ pub(super) fn header_row(ui: &mut egui::Ui, grid: &Grid<'_>, screen: Rect, to_sc
             );
             left += CALENDAR_DOT + TEXT_GAP;
         }
-        let galley = WidgetText::from(text).into_galley(
-            &header_ui,
-            Some(TextWrapMode::Truncate),
-            (cell.right() - TEXT_GAP - left).max(0.0),
-            TextStyle::Body,
-        );
-        let top = cell.center().y - galley.size().y / 2.0;
-        let date_right = left + galley.size().x;
-        header_ui.painter().galley(pos2(left, top), galley, color);
+        let date = cell_text(&header_ui, text, cell.right() - TEXT_GAP - left);
+        let size = date.size();
+        let under = rest && place == LabelPlace::Under;
+        let lines = if under { size.y + label.size().y } else { size.y };
+        let top = cell.center().y - lines / 2.0;
+        header_ui.painter().galley(pos2(left, top), date, color);
         if rest {
-            let label = rest_day_label(&header_ui);
-            if let Some(x) = label_x(date_right, label.size().x, cell.right()) {
-                let top = cell.center().y - label.size().y / 2.0;
-                header_ui
-                    .painter()
-                    .galley(pos2(x, top), label, visuals.weak_text_color());
+            let at = match place {
+                LabelPlace::Beside => Some(pos2(left + size.x + TEXT_GAP, cell.center().y - label.size().y / 2.0)),
+                LabelPlace::Under => Some(pos2(left, top + size.y)),
+                LabelPlace::Nowhere => None,
+            };
+            if let Some(at) = at {
+                header_ui.painter().galley(at, label.clone(), visuals.weak_text_color());
             }
         }
     }
 }
 
-/// Where a label `width` wide starts after a date that ends at `date_right`, in a cell that ends at `cell_right`:
-/// `None` when it does not fit whole, with the space the date keeps to the cell's edge.
-pub(super) fn label_x(date_right: f32, width: f32, cell_right: f32) -> Option<f32> {
-    let x = date_right + TEXT_GAP;
-    (x + width <= cell_right - TEXT_GAP).then_some(x)
+/// A header cell's text on one line, cut to `room`.
+fn cell_text(ui: &egui::Ui, text: String, room: f32) -> Arc<Galley> {
+    WidgetText::from(text).into_galley(ui, Some(TextWrapMode::Truncate), room.max(0.0), TextStyle::Body)
+}
+
+/// Where the rest days of a header row have their label.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum LabelPlace {
+    /// After the date, on its line.
+    Beside,
+    /// On a second line, under the date.
+    Under,
+    /// Only screen readers are told.
+    Nowhere,
+}
+
+/// Where a label `label` wide goes in the cells of columns `column` wide whose rest days have dates `dates` wide:
+/// after the date when it fits there in each of them, else under it where it fits alone; each keeps `TEXT_GAP` to the
+/// cell's edges.
+pub(super) fn label_place(dates: impl IntoIterator<Item = f32>, label: f32, column: f32) -> LabelPlace {
+    let room = column - 2.0 * TEXT_GAP;
+    if dates.into_iter().all(|date| date + TEXT_GAP + label <= room) {
+        LabelPlace::Beside
+    } else if label <= room {
+        LabelPlace::Under
+    } else {
+        LabelPlace::Nowhere
+    }
 }

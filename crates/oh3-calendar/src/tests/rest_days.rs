@@ -1,5 +1,6 @@
 //! Rest days seen through the calendar: the grey of the day, week and month views, and the label "Ruhetag" (ADR 0028).
 
+mod headers;
 mod support;
 
 use super::*;
@@ -157,7 +158,7 @@ fn another_day_says_nothing_of_rest_days() {
 
 #[test]
 fn a_header_too_narrow_keeps_its_date_and_only_screen_readers_are_told() {
-    let size = vec2(800.0, 700.0);
+    let size = vec2(450.0, 700.0);
     let harness = resting(Fixture::new(), &[Weekday::Monday]).harness_sized("de", size);
     let without = Fixture::new().harness_sized("de", size);
 
@@ -166,7 +167,7 @@ fn a_header_too_narrow_keeps_its_date_and_only_screen_readers_are_told() {
         painted_one(&harness, "Mo 14.12.").0,
         painted_one(&without, "Mo 14.12.").0
     );
-    assert_eq!(elided(&harness, "Mo 14.12."), [false]);
+    assert_eq!(elided(&harness, "Mo 14.12."), elided(&without, "Mo 14.12."));
     assert_eq!(header_name(&harness, "Mo 14.12."), "Mo 14.12., Ruhetag");
 }
 
