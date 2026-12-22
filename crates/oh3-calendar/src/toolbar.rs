@@ -53,20 +53,28 @@ pub(super) fn label_width(ui: &egui::Ui, text: &str) -> f32 {
         .x
 }
 
-/// Draws the toolbar for `view` on `today`; New entry is enabled when `can_add`. Returns what was clicked.
+/// Draws the toolbar for `view` on `today`; New entry is enabled when `can_add`. With `rest` the range label's day is a
+/// rest day that nothing below says so: the label says it after the date, or as its hover text where that does not fit.
+/// The rows and buttons are the same either way. Returns what was clicked.
 ///
 /// The left group (Today, back, forward, the mode) sits at the left edge, the right group (zoom, New entry) at the
 /// right edge and the range label in the middle of the space between them, so no button moves when the label's width
 /// changes. Where that space is smaller than [`LABEL_ROOM`] (and the spacing on both sides) the label gets a row of its
 /// own under the buttons, centred. The right group's width is measured from its texts before anything is drawn; the
 /// groups are placed in rects computed from the widths, in the order of the keyboard focus.
-pub(super) fn show(ui: &mut egui::Ui, view: CalendarView, today: Date, can_add: bool) -> Option<ToolbarAction> {
+pub(super) fn show(
+    ui: &mut egui::Ui,
+    view: CalendarView,
+    today: Date,
+    rest: bool,
+    can_add: bool,
+) -> Option<ToolbarAction> {
     ui.scope(|ui| {
         ui.spacing_mut().button_padding.x = BUTTON_PADDING;
         ui.spacing_mut().item_spacing.x = SPACING;
         let area = ui.available_rect_before_wrap();
         let mut bar = ui.new_child(egui::UiBuilder::new().max_rect(area));
-        let action = toolbar(&mut bar, view, today, can_add);
+        let action = toolbar(&mut bar, view, today, rest, can_add);
         ui.allocate_rect(bar.min_rect(), egui::Sense::hover());
         action
     })
@@ -106,7 +114,7 @@ pub(super) fn show_zoom(ui: &mut egui::Ui, note: Option<&str>) -> Option<Toolbar
 }
 
 /// [`show`] with the toolbar's spacing applied, drawn into `bar`.
-fn toolbar(bar: &mut egui::Ui, view: CalendarView, today: Date, can_add: bool) -> Option<ToolbarAction> {
+fn toolbar(bar: &mut egui::Ui, view: CalendarView, today: Date, rest: bool, can_add: bool) -> Option<ToolbarAction> {
     let area = bar.max_rect();
     let right_width = right_group_width(bar);
     let left_width = left_group_width(bar);
@@ -120,7 +128,12 @@ fn toolbar(bar: &mut egui::Ui, view: CalendarView, today: Date, can_add: bool) -
     let left = bar.scope_builder(egui::UiBuilder::new().max_rect(left_room), |ui| {
         ui.horizontal_wrapped(|ui| left_group(ui, view.mode)).inner
     });
-    let label_width = label_width(bar, &format::range_label(view)) + 2.0 * BUTTON_PADDING;
+    let range = format::range_label(view);
+    let label = RangeLabel::new(range, rest, |text| {
+        let text_width = label_width(bar, text);
+        label_fits(text_width, area.width(), (left_width, right_width), one_row)
+    });
+    let label_width = label_width(bar, &label.shown) + 2.0 * BUTTON_PADDING;
     let centre = if one_row {
         pos2(
             (area.left() + left_width + right.left()) / 2.0,
@@ -136,6 +149,7 @@ fn toolbar(bar: &mut egui::Ui, view: CalendarView, today: Date, can_add: bool) -
         bar,
         view,
         today,
+        &label,
         Rect::from_center_size(centre, vec2(label_width, MIN_TOUCH)),
     );
     let right_action = bar
@@ -214,13 +228,69 @@ fn left_group(ui: &mut egui::Ui, mode: CalendarMode) -> Option<ToolbarAction> {
     action
 }
 
-/// The range label in `rect`; it opens the month picker below it.
-fn range_label(ui: &mut egui::Ui, view: CalendarView, today: Date, rect: Rect) -> Option<ToolbarAction> {
-    let label = Button::new(RichText::new(format::range_label(view)).strong())
+/// What the range label says.
+struct RangeLabel {
+    /// The text on the button.
+    shown: String,
+    /// The button's name for screen readers, which always says the rest day.
+    name: String,
+    /// The hover text: the rest day, where the button's text could not say it.
+    hover: Option<String>,
+}
+
+impl RangeLabel {
+    /// The label of `range`, saying a rest day when `rest`: in the text where `fits` says it has room, else on hover.
+    fn new(range: String, rest: bool, fits: impl FnOnce(&str) -> bool) -> RangeLabel {
+        if !rest {
+            return RangeLabel {
+                name: range.clone(),
+                shown: range,
+                hover: None,
+            };
+        }
+        let word = t!("calendar.rest_day").into_owned();
+        let name = format!("{range} · {word}");
+        let (shown, hover) = if fits(&name) {
+            (name.clone(), None)
+        } else {
+            (range, Some(word))
+        };
+        RangeLabel { shown, name, hover }
+    }
+}
+
+/// Whether a label's text `width` wide fits in its place: between the two groups less the spacing on both sides in one
+/// row, else the whole row of the `area` less the padding of its button.
+fn label_fits(width: f32, area: f32, (left, right): (f32, f32), one_row: bool) -> bool {
+    let place = if one_row {
+        area - left - right - 2.0 * SPACING
+    } else {
+        area - 2.0 * BUTTON_PADDING
+    };
+    width <= place
+}
+
+/// The range label `label` in `rect`; it opens the month picker below it.
+fn range_label(
+    ui: &mut egui::Ui,
+    view: CalendarView,
+    today: Date,
+    label: &RangeLabel,
+    rect: Rect,
+) -> Option<ToolbarAction> {
+    let button = Button::new(RichText::new(&label.shown).strong())
         .frame(false)
         .wrap_mode(egui::TextWrapMode::Extend)
         .min_size(rect.size());
-    let range = ui.put(rect, label);
+    let mut range = ui.put(rect, button);
+    range.widget_info(|| WidgetInfo::labeled(Role::Button, range.enabled(), &label.name));
+    if let Some(hover) = &label.hover {
+        // Not `on_hover_text`, which also makes it the button's description: the name says it already.
+        range = range.on_hover_ui(|ui| {
+            ui.set_max_width(ui.spacing().tooltip_width);
+            ui.label(hover);
+        });
+    }
     month_picker::popup(ui, &range, view.anchor, today).map(ToolbarAction::GoTo)
 }
 
@@ -263,4 +333,24 @@ fn icon_button(ui: &mut egui::Ui, icon: &str, label: &str) -> bool {
     response.widget_info(|| WidgetInfo::labeled(Role::Button, ui.is_enabled(), label));
     keep_focus_in_view(&response);
     response.clicked()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[rstest::rstest]
+    #[case::one_row_exactly(188.0, true, true)]
+    #[case::one_row_a_point_too_wide(189.0, true, false)]
+    #[case::the_whole_row_exactly(584.0, false, true)]
+    #[case::wider_than_the_row(585.0, false, false)]
+    fn a_label_fits_between_the_groups_in_one_row_and_else_in_the_row(
+        #[case] width: f32,
+        #[case] one_row: bool,
+        #[case] fits: bool,
+    ) {
+        // 600 less groups of 250 and 150 and the spacing on both sides of the label: 188; the whole row less the button's
+        // padding: 584.
+        assert_eq!(label_fits(width, 600.0, (250.0, 150.0), one_row), fits);
+    }
 }

@@ -332,3 +332,169 @@ fn a_cell_too_narrow_has_no_label_and_only_screen_readers_are_told() {
         "Montag, 28. Dezember 2026, keine Einträge, Ruhetag",
     );
 }
+
+/// The day view of all studios, with Monday (today) as a rest day.
+fn combined_day() -> Fixture {
+    resting(Fixture::new().mode(CalendarMode::Day), &[Weekday::Monday])
+}
+
+#[rstest]
+#[case::german("de", "Montag, 14. Dezember 2026", "Montag, 14. Dezember 2026 · Ruhetag")]
+#[case::english("en", "Monday 14 December 2026", "Monday 14 December 2026 · Rest day")]
+fn the_toolbars_date_says_a_rest_day_in_the_day_view_of_all_studios(
+    #[case] locale: &str,
+    #[case] date: &str,
+    #[case] long: &str,
+) {
+    let harness = combined_day().harness_sized(locale, WIDE);
+
+    painted_one(&harness, long);
+    assert_eq!(painted(&harness, date), []);
+    harness.get_by_role_and_label(Role::Button, long);
+}
+
+/// Every button of the toolbar, in the given language.
+fn buttons(harness: &Harness<'static, Fixture>, locale: &str) -> Vec<Rect> {
+    let names = if locale == "de" {
+        TOOLBAR
+    } else {
+        [
+            "Today",
+            "Previous",
+            "Next",
+            "Day",
+            "Week",
+            "Month",
+            "Zoom out",
+            "Zoom in",
+            "New entry",
+        ]
+    };
+    names.map(|name| rect_of(harness, Role::Button, name)).into()
+}
+
+#[rstest]
+#[case::german("de", "Montag, 14. Dezember 2026", "Montag, 14. Dezember 2026 · Ruhetag")]
+#[case::english("en", "Monday 14 December 2026", "Monday 14 December 2026 · Rest day")]
+fn a_rest_day_moves_no_button_and_no_row_at_any_width(#[case] locale: &str, #[case] date: &str, #[case] long: &str) {
+    let (mut cut_in_one_row, mut whole_in_one_row, mut two_rows) = (0, 0, 0);
+    for width in (700..=1100u16).step_by(10) {
+        let size = vec2(f32::from(width), 700.0);
+        let other = Fixture::new().mode(CalendarMode::Day).harness_sized(locale, size);
+        let rest = combined_day().harness_sized(locale, size);
+
+        assert_eq!(buttons(&rest, locale), buttons(&other, locale), "width {width}");
+        let name = rest.get_by_role_and_label(Role::Button, long).rect();
+        assert!(
+            (name.center().y - other.get_by_role_and_label(Role::Button, date).rect().center().y).abs() < 0.5,
+            "width {width}: another row"
+        );
+        let buttons = buttons(&rest, locale);
+        let one_row = (name.center().y - buttons[0].center().y).abs() < 1.0;
+        let whole = !painted(&rest, long).is_empty();
+        let shown = painted_one(&rest, if whole { long } else { date }).0;
+        if one_row {
+            // Month is the last button of the left group, Zoom out the first of the right one.
+            assert!(
+                shown.left() >= buttons[5].right() && shown.right() <= buttons[6].left(),
+                "width {width}: {shown:?} over a button"
+            );
+            if whole {
+                whole_in_one_row += 1;
+            } else {
+                cut_in_one_row += 1;
+            }
+        } else {
+            assert!(whole, "width {width}: the whole row holds the text");
+            two_rows += 1;
+        }
+    }
+    assert!(
+        cut_in_one_row > 0 && whole_in_one_row > 0 && two_rows > 0,
+        "{cut_in_one_row} {whole_in_one_row} {two_rows}"
+    );
+}
+
+#[test]
+fn a_rest_day_does_not_widen_the_page_where_the_date_has_a_row_of_its_own() {
+    // One studio: its column is as wide as the page less the time axis.
+    let one = |fixture: Fixture| fixture.studios(vec![coloured(1, "A", StudioColor::Blue)]);
+    for width in 290..=330u16 {
+        let size = vec2(f32::from(width), 700.0);
+        let other = one(Fixture::new().mode(CalendarMode::Day)).harness_sized("de", size);
+        let rest = one(combined_day()).harness_sized("de", size);
+
+        assert_eq!(header(&rest, "A").width(), header(&other, "A").width(), "width {width}");
+    }
+}
+
+#[rstest]
+#[case::german("de", "Montag, 14. Dezember 2026", "Montag, 14. Dezember 2026 · Ruhetag", "Ruhetag")]
+#[case::english("en", "Monday 14 December 2026", "Monday 14 December 2026 · Rest day", "Rest day")]
+fn a_date_without_room_for_the_word_has_it_as_hover_text(
+    #[case] locale: &str,
+    #[case] date: &str,
+    #[case] long: &str,
+    #[case] word: &str,
+) {
+    // The widest window of the sweep that shows the date alone in one row.
+    let mut harness = (700..=1100u16)
+        .rev()
+        .step_by(2)
+        .map(|width| combined_day().harness_sized(locale, vec2(f32::from(width), 700.0)))
+        .find(|harness| !painted(harness, date).is_empty())
+        .expect("a width without room");
+    assert_eq!(painted(&harness, word), [], "no hover yet");
+    let node = harness.get_by_role_and_label(Role::Button, long);
+    // The name says it: a description would have a screen reader say it twice.
+    assert_eq!(node.accesskit_node().description(), None);
+
+    let button = node.rect();
+    harness.hover_at(button.center());
+    for _ in 0..8 {
+        harness.step();
+    }
+
+    painted_one(&harness, word);
+}
+
+#[test]
+fn a_date_with_the_word_has_no_hover_text() {
+    let mut harness = combined_day().harness_sized("de", WIDE);
+
+    let button = harness
+        .get_by_role_and_label(Role::Button, "Montag, 14. Dezember 2026 · Ruhetag")
+        .rect();
+    harness.hover_at(button.center());
+    for _ in 0..8 {
+        harness.step();
+    }
+
+    assert_eq!(painted(&harness, "Ruhetag"), []);
+}
+
+#[rstest]
+#[case::week(Scope::Combined, CalendarMode::Week, "KW 51 · 14.–20. Dez. 2026")]
+#[case::month(Scope::Combined, CalendarMode::Month, "Dezember 2026")]
+#[case::a_studios_day(Scope::Studio(id(1)), CalendarMode::Day, "Montag, 14. Dezember 2026")]
+fn the_toolbar_says_nothing_where_a_header_or_a_cell_does(
+    #[case] scope: Scope,
+    #[case] mode: CalendarMode,
+    #[case] label: &str,
+) {
+    let harness = resting(Fixture::new().scope(scope).mode(mode), &EVERY_DAY).harness_sized("de", WIDE);
+
+    harness.get_by_role_and_label(Role::Button, label);
+    painted_one(&harness, label);
+}
+
+#[test]
+fn the_toolbar_says_nothing_of_a_past_day() {
+    let mut harness = combined_day().harness_sized("de", WIDE);
+
+    for _ in 0..7 {
+        click(&mut harness, "Zurück");
+    }
+
+    harness.get_by_role_and_label(Role::Button, "Montag, 7. Dezember 2026");
+}
