@@ -8,6 +8,7 @@ paths:
 
 Implementers: read this before planning tests, not only when a test file opens.
 
+- Run tests through `verify.sh`, never `cargo test` (the i18n locale is process-global; ADR 0005).
 - Red before green: each test fails on its assertion before its code exists, shown with `prove-red.sh`. A compile
   error or a `todo!()` panic is not red. A test that passes at once gets a sharper input, never a weaker assertion.
 - Guards, filters and wiring lines get their test last, one at a time, so the red proves only that guard decides.
@@ -42,8 +43,5 @@ Implementers: read this before planning tests, not only when a test file opens.
   mutant's text unique (extract a plain `fn`) before accepting it, or it hides real survivors beside it.
 - A test for one failing read breaks only that read: a fixture that breaks a shared table (dropping it) also fails the
   reads beside it and hides whether each one's error is handled. Find an input only the named read refuses.
-- Code that reads a time zone (JS dates, the visitor's clock) is tested in zones far from the sandbox's
-  (`TZ=Europe/Berlin`) and CI's (UTC), one behind and one ahead of UTC: both give the same answers for local and UTC
-  getters.
 - `test_support::focused_name` reads the accesskit label; a `Label`'s text is its value. "The focus is not on that
   label" is asserted by the focused node's role (`Role::Label`), or it cannot fail.
