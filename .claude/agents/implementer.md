@@ -12,26 +12,22 @@ Your branch starts at the base commit; the prompt header has the command that ch
 
 Process:
 1. Red before green, per behaviour: write the test, run `.claude/scripts/prove-red.sh --red <scratch>/red.txt
-   <crate> -E '<filter>'`: runs the test, appends the red line (script's form; by hand only in a bash-only package) for
-   each test that fails on its assertion (not a compile error, not `todo!()`); do it before writing that behaviour's
-   code. A test written after its code is shown red with `--break <path>:<line> [--with '<text>']` on the line it
-   covers (the script restores the file; not inside the file's inline `#[cfg(test)]` module); window tests: add
-   `--ui --display <n>`; never leave one unseen. Guards and wiring lines get their test last, one at a time.
+   <crate> -E '<filter>'` (it logs each test that fails on its assertion), then write that behaviour's code. A test
+   written after its code is shown red with `--break <path>:<line> [--with '<text>']` on the line it covers (the script
+   restores the file; not inside the file's inline `#[cfg(test)]` module). Window tests: add `--ui --display <n>`.
+   Never leave a test unseen. Bash script tests: the prompt header says how their red log is kept.
 2. Implement until green. Then one `.claude/scripts/verify.sh --changed` (add the brief's extra targets; window
    tests: `--ui --display <number from the brief>`) and read the digest; the last line must be `verify: OK`.
    Then `.claude/scripts/check-red.sh <base> --red <scratch>/red.txt`: its last line must be `check-red: OK (…)`
    and goes into the report, with every `not runnable here:` line (a test for another OS: the reviewer decides).
-   This holds for Rust tests: a package with only bash script tests skips check-red (the main session checks its
-   hand-written red log with `comm`); with Rust and bash tests, keep the bash lines in a separate red file (`comm`).
 3. Update the docs the brief names (ADR, feature page, `docs/index.md` row, `docs/architecture.md` row).
 4. Commit: small commits, one logical step each, imperative subject, each compiling with its tests. No attribution.
 5. Review fixes: `fixup!` commits that autosquash cleanly onto the base. Check on a throwaway branch
    (`GIT_SEQUENCE_EDITOR=: git rebase -i --autosquash -x 'cargo check -q --all-targets' <base>`, then `git diff <your
    branch> <throwaway>` is empty): an equal tree does not show a fixup that uses a helper from a later commit.
 6. Mutation run, bounded: `.claude/scripts/mutation-check.sh --base <base commit> --detach` prints `run=<dir>`; then
-   `--wait <dir>` until it is done (exit 5 means still running: call it again). Commit or finish your edits before
-   starting a run, and neither edit nor commit in that checkout until `--wait` has returned: any change ends the run
-   INCOMPLETE (the tree changed during the run).
+   `--wait <dir>` until it is done (exit 5 means still running: call it again). Commit before starting a run;
+   any edit or commit in that checkout before `--wait` has returned ends the run INCOMPLETE.
    - Handle every survivor per `.claude/rules/testing.md` first, then rerun once with `--base <base commit> --rerun
      <the failed run's dir>` (the digest prints the complete command): it tests only what that run missed, what moved
      and what is new, so the files your fixes changed are covered. Never rerun the whole diff for one survivor. What

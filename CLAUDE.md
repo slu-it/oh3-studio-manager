@@ -26,8 +26,6 @@ UI strings are German and English (rust-i18n); code, docs and commits are Englis
 - Test set of a move-only package: `.claude/scripts/test-inventory.sh --out <file>` before, `--compare <file>` after.
 - Run the real app: `.claude/scripts/run-app.sh` (throwaway home, own Xvfb display, screenshots; `--seed <scenario>`,
   `--close PID`); drive it with `.claude/scripts/app-drive.sh` (click, drag, key, type, shot).
-- Main session's round tools: `.claude/scripts/new-brief.sh`, `.claude/scripts/merge-package.sh`,
-  `.claude/scripts/cleanup-agent.sh` (usage in their headers; the delegate skill says when).
 - Workflow script tests: `.claude/scripts/tests/run.sh` (also part of `full-build.sh`).
 - Missing cargo tools (and lld on aarch64 Linux): `.claude/scripts/setup-tools.sh`; display tools:
   `.claude/scripts/setup-display.sh`.
@@ -43,9 +41,8 @@ UI strings are German and English (rust-i18n); code, docs and commits are Englis
 - Significant decisions → ADR in `docs/adr/`; features → `docs/features/`; undecided ideas → `docs/ideas/`;
   generated diagrams → `docs/diagrams/` (never edited by hand); every doc gets an index row. A fix that replaces a
   mechanism updates its ADR and feature page.
-- What the sandbox cannot verify in the app (macOS, look on Retina, VoiceOver, trackpad) → `docs/todos/human-todos.md`,
-  by topic; behaviour that tests or the sandbox's app checks cover does not go there, nor do release, install or update
-  steps (`docs/releasing.md`).
+- What only the user can check in the app on the Mac, or decide → `docs/todos/human-todos.md` (its header says what
+  belongs there).
 - Big files: find with Grep, read ranges.
 - Commits: small, one logical step, imperative subject, compiles with its tests, no attribution. The main session
   commits finished steps on `master`; implementers commit on their worktree branch. Never push or open a

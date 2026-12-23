@@ -5,9 +5,8 @@
 #   new-brief.sh <package> --display N --scratch <dir> [--force]
 #
 # Writes <dir>/<package>/brief.md: a title line, "Base commit:" (the output of git rev-parse master, never typed),
-# "Display:", "Scratch folder:" (<dir>/<package>), then one heading per brief item 1-10 of the delegate skill
-# ("The brief"), numbered as there, each with a one-line reminder of what goes there (items 8, red log form, and 9,
-# base, display, scratch, say that the prompt header and the lines above hold them), and an unnumbered "Report"
+# "Display:", "Scratch folder:" (<dir>/<package>), then one heading per brief item 1-8 of the delegate skill
+# ("The brief"), numbered as there, each with a one-line reminder of what goes there, and an unnumbered "Report"
 # heading last. Prints "brief=<path>" and the prompt header: the role file to follow, the brief's path, the base
 # commit with the reset command, the scratch folder, the display and the red-log rule (prove-red.sh --red,
 # check-red.sh <base> --red; a package with only bash script tests skips check-red and writes its red log by hand).
@@ -84,13 +83,7 @@ Grep docs/ for the name of every replaced API or command and list each hit.
 ## 7. Docs to read
 The docs with their sections, so the agent skips the index.
 
-## 8. Red log form
-Held by the prompt header (and the lines above); write only exceptions here.
-
-## 9. Base, display, scratch
-Held by the prompt header (and the lines above); write only exceptions here.
-
-## 10. Interactions
+## 8. Interactions
 What the plan decided: which thread does what, who starts and stops background work, which package owns which migration.
 
 ## Report

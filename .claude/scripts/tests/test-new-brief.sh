@@ -30,16 +30,9 @@ want="## 1. Goal and acceptance criteria
 ## 5. Test targets
 ## 6. Docs to update
 ## 7. Docs to read
-## 8. Red log form
-## 9. Base, display, scratch
-## 10. Interactions
+## 8. Interactions
 ## Report"
 if [ "$(grep '^## ' "$brief")" = "$want" ]; then pass "brief: one heading per brief item, in order"; else fail "brief: one heading per brief item, in order" "got $(grep '^## ' "$brief" | tr '\n' ';')"; fi
-# items 8 and 9 are held by the prompt header and the lines above the headings
-for item in "8. Red log form" "9. Base, display, scratch"; do
-  got="$(grep -A1 -F -- "## $item" "$brief" | tail -n 1)"
-  if [ "$got" = "Held by the prompt header (and the lines above); write only exceptions here." ]; then pass "brief: item ${item%%.*} says the prompt header holds it"; else fail "brief: item ${item%%.*} says the prompt header holds it" "got '$got'"; fi
-done
 if grep -qF "check-red.sh last line (Rust tests)" "$brief"; then pass "brief: the Report heading asks for check-red's last line for Rust tests"; else fail "brief: the Report heading asks for check-red's last line for Rust tests" "$(tail -n 1 "$brief")"; fi
 if [ "$(tail -n 2 "$brief" | head -n 1)" = "## Report" ]; then pass "brief: Report is the last heading, unnumbered"; else fail "brief: Report is the last heading, unnumbered" "got '$(tail -n 2 "$brief" | head -n 1)'"; fi
 # every heading is followed by a one-line reminder and a blank line

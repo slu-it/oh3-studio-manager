@@ -26,10 +26,8 @@ description: Plan a new feature with the user by asking until nothing is open, t
    Verification; Network (every host a download needs, asked once).
 7. **After approval:** write a round note in memory (plan path, decisions, progress line with clock times per step).
    A resumed session checks `git log` first.
-8. **Build** with the `delegate` skill. Report what was built, commits, Sonnet/Opus counts, Nits dropped, what was
-   not verified, timings per package.
+8. **Build** with the `delegate` skill, which also says what the round report holds.
 9. **Close the round:** lessons go where they belong (one-line rule in `.claude/rules/`, workflow step in a skill,
    role behaviour in `.claude/agents/`, the story in `docs/process-lessons.md` or the ADR); user checks go to
-   `docs/todos/human-todos.md` (only what needs the Mac or the user's decision, added to its topic; behaviour the tests
-   and the sandbox's app checks cover stays out, and so do release and update steps; update items the round
-   changed); agent-side leftovers to an open-follow-ups memory note; delete the round note.
+   `docs/todos/human-todos.md` (its header says what belongs there; update items the round changed); agent-side
+   leftovers to an open-follow-ups memory note; delete the round note.

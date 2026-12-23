@@ -18,7 +18,7 @@ The agent does everything up to the commits; the user pushes and tags at once. B
    The diff of `Cargo.lock` holds only the `oh3-*` crates. `packaging/check-tag.sh v<version>` passes.
 5. **Docs.** With a new migration: add the version's row to the table "Releases that migrate" in `docs/releasing.md`.
    Grep `docs/` for text that waits for this release ("next release", "the release after", "first release with") and
-   name the version there. Nothing goes to `docs/todos/human-todos.md`: no push, tag, install or update steps.
+   name the version there. Nothing goes to `docs/todos/human-todos.md`.
 6. **Gate.** `.claude/scripts/full-build.sh` in the background, after the last edit. Read its output in full; it must end
    with `full-build: OK`. A failure is fixed as its own commit before the release commits, then the gate runs again.
 7. **Commit** on `master`: "Set the workspace version to <version>" (`Cargo.toml`, `Cargo.lock`), then the docs, if
