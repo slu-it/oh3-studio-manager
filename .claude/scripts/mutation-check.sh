@@ -49,10 +49,9 @@
 #    failing one (1.5-4 s; with --test-workspace=true oh3-app's roughly 2000 tests come first, so a mutant only an
 #    oh3-core test catches waited about 12 s).
 # 3. pass 2, only when pass 1 left a missed or timeout mutant in a crate other workspace crates depend on
-#    (with_dependents in lib/common.sh: every crate with dependents gets a pass 2, today oh3-core, oh3-storage, oh3-ui,
-#    oh3-calendar and oh3-sheets): --test-workspace=true --iterate over the same
-#    diff, its output folder $run/pass2 prepared with pass 1's caught, previously_caught and unviable lists, so only
-#    the uncaught mutants run again, now with every test.
+#    (with_dependents in lib/common.sh: every crate with dependents, today all but oh3-app):
+#    --test-workspace=true --iterate over the same diff, its output folder $run/pass2 prepared with
+#    pass 1's caught, previously_caught and unviable lists, so only the uncaught mutants run again, now with every test.
 # The digest merges the passes: caught = both, missed and timeout = pass 2's when it ran, else pass 1's, unviable =
 # pass 1's; "passes=1|2" says which ran. caught= counts only what this run's passes caught (caught_now); carried=
 # counts what earlier runs caught and a --rerun skipped. Accepted/gaps entries work on the merged missed lists, the

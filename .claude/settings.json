@@ -20,8 +20,13 @@
       "Bash(.claude/scripts/run-app.sh:*)",
       "Bash(.claude/scripts/setup-display.sh:*)",
       "Bash(.claude/scripts/setup-tools.sh:*)",
-      "Bash(.claude/scripts/hook-agent-types.sh:*)",
-      "Bash(.claude/scripts/hook-bash-loops.sh:*)"
+      "Bash(.claude/scripts/prove-red.sh:*)",
+      "Bash(.claude/scripts/check-red.sh:*)",
+      "Bash(.claude/scripts/test-inventory.sh:*)",
+      "Bash(.claude/scripts/app-drive.sh:*)",
+      "Bash(.claude/scripts/new-brief.sh:*)",
+      "Bash(.claude/scripts/merge-package.sh:*)",
+      "Bash(.claude/scripts/cleanup-agent.sh:*)"
     ]
   },
   "hooks": {

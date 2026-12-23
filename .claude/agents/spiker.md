@@ -7,8 +7,8 @@ model: sonnet
 
 You measure foreign tools for the main session of OH3 Studio Manager.
 
-Input: numbered questions, the tool and its version, a time box, the plan section the answers feed, and your own
-scratch folder.
+Input: numbered questions, the tool and its version, a time box, the plan section the answers feed, your own
+scratch folder, and for a GUI spike a display (none given: ask before starting one).
 
 Rules:
 - Work only in your scratch folder; leave `git status` of the repository clean.

@@ -8,7 +8,8 @@ description: Plan a new feature with the user by asking until nothing is open, t
 1. **Plan mode.** Nothing but the plan file changes until the user approves.
 2. **Orient:** read `docs/ui-conventions.md` (and `docs/safety.md` if files, commands, data or secrets are
    involved); grep `docs/index.md` for the feature's words and read the matching ADRs and feature pages. Send wide
-   code research to `explorer` and tool behaviour to `spiker`.
+   code research to `explorer` and tool behaviour to `spiker` (a GUI spike gets a display from 93-99 that no brief
+   uses).
 3. **Suggest optional extras** when the request is open. Extras kept for later go to `docs/ideas/` (with an index
    row).
 4. **A new rule** (what counts, what is marked) gets hand-worked examples in the Decisions for its awkward cases: two

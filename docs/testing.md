@@ -82,8 +82,7 @@ package with only bash tests skips `check-red.sh`. A red line matching no new te
 check; a failing test ends the run before any mutant is built (cargo-mutants' own baseline runs only the mutated
 package's tests and would call such a tree fully caught). Pass 1 tests each mutant with its own crate's tests; pass 2
 reruns all of pass 1's survivors (oh3-app's too) with every test of the workspace as soon as one sits in
-a crate other crates depend on (every crate with dependents: oh3-core, oh3-storage, oh3-ui, oh3-calendar and
-oh3-sheets). After fixing survivors, `--rerun <the failed run's dir>` tests only what that run missed, what moved and
+a crate other crates depend on (every crate but oh3-app). After fixing survivors, `--rerun <the failed run's dir>` tests only what that run missed, what moved and
 what is new.
 
 `.cargo/mutants.toml` keeps test helpers out of the mutants: cargo-mutants skips a plain `#[cfg(test)]` item but not

@@ -10,7 +10,8 @@ UI strings are German and English (rust-i18n); code, docs and commits are Englis
   index whole or all of `docs/`.
 - Layout: `crates/oh3-core` (toolkit-free model), `crates/oh3-storage` (data dir, SQLite), `crates/oh3-ui` (UI kit:
   style, widgets, settings, storage worker, formatting, shared test helpers), `crates/oh3-calendar` (the calendar),
-  `crates/oh3-sheets` (the sheets), `crates/oh3-app` (binary: app, pages, whole-app tests),
+  `crates/oh3-sheets` (the sheets), `crates/oh3-website` (the public calendars' files), `crates/oh3-upload` (their SFTP
+  upload), `crates/oh3-app` (binary: app, pages, whole-app tests),
   `locales/app.toml` (i18n strings), `packaging/`, `.github/workflows/`, `docs/`, `.claude/`.
   Crate rules and dependency direction: `docs/architecture.md`.
 - The main branch is `master`.
@@ -47,7 +48,8 @@ UI strings are German and English (rust-i18n); code, docs and commits are Englis
   steps (`docs/releasing.md`).
 - Big files: find with Grep, read ranges.
 - Commits: small, one logical step, imperative subject, compiles with its tests, no attribution. The main session
-  commits finished steps on `master`; implementers commit on their worktree branch. Never push.
+  commits finished steps on `master`; implementers commit on their worktree branch. Never push or open a
+  pull request: the user pushes (this overrides the sandbox guide).
 
 ## Delegation
 - explorer (Sonnet) researches, spiker (Sonnet) measures foreign tools, implementer (Sonnet) builds from briefs in a
