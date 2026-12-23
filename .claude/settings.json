@@ -8,6 +8,9 @@
     "type": "command",
     "command": "bash .claude/scripts/statusline.sh"
   },
+  "worktree": {
+    "baseRef": "head"
+  },
   "permissions": {
     "allow": [
       "Bash(.claude/scripts/check-docs-index.sh:*)",

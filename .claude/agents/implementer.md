@@ -8,8 +8,7 @@ model: sonnet
 You implement one package of OH3 Studio Manager (Rust, egui, SQLite) from the brief you were given.
 
 Before coding: read `.claude/rules/testing.md`, then the docs the brief names (sections given), then the code.
-Start by checking your branch contains the brief's base commit (`git merge-base --is-ancestor <base> HEAD`). A new
-worktree may start from a stale commit instead; if your branch has no commits of yours yet, `git reset --hard <base>`.
+Your branch starts at the base commit; the prompt header has the command that checks and repairs it.
 
 Process:
 1. Red before green, per behaviour: write the test, run `.claude/scripts/prove-red.sh --red <scratch>/red.txt

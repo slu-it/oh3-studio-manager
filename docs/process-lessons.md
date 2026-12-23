@@ -6,7 +6,7 @@ Add a row whenever a rule, hook or script is added because something went wrong.
 | Date | What happened | Rule / script that fixes it |
 |---|---|---|
 | 2026-12-12 | Inherited from the previous project (polling loops, vacuous tests, unindexed docs, expensive built-in agents); see ADR 0001. | Loop and agent-type hooks, mutation runs, docs index check. |
-| 2026-12-12 | A worktree agent started from a stale dangling commit (likely the HEAD recorded at session start), not current `master`. | implementer.md: check the base, reset an empty branch onto it. |
+| 2026-12-12 | A worktree agent started from a stale commit, not current `master`. Cause found 2026-12-23: Claude Code's default `worktree.baseRef` (`fresh`) branches from `origin/master`, which is behind while a round is unpushed; 84 of 123 implementers had run the reset. | `worktree.baseRef: "head"` in `.claude/settings.json`; the prompt header of `new-brief.sh` keeps the check. |
 | 2026-12-12 | Agent role files created mid-session were not available as agent types right away (they appeared later in the session). | Use `claude` + "follow .claude/agents/<role>.md" until they are listed. |
 | 2026-12-12 | Mutants in `oh3-storage` survived because cargo-mutants tested only the mutated crate; the window test in `oh3-app` never ran. | `mutation-check.sh` passes `--test-workspace=true`. |
 | 2026-12-12 | The release tag check passed on a wrong tag: a caller workflow has no `pipefail` without `defaults.run.shell: bash`, so `check \| tee` took tee's exit code. Found by the Opus review. | `shell: bash` default in every workflow; guard in the publish step. |
